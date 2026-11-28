@@ -93,18 +93,19 @@ export class SendBacks {
     private readonly now: () => number = Date.now,
     private readonly store?: SendBacksStore,
   ) {
-    const saved = store?.load();
-    if (!saved) return;
-    const at = this.now();
-    for (const [job, n] of saved.counts ?? []) {
-      if (JOB_ID.test(job) && Number.isInteger(n) && n > 0) {
-        this.counts.set(job, n);
-      }
+    let saved: SendBacksSnapshot | null | undefined;
+    try {
+      saved = store?.load();
+    } catch {
+      return;
     }
-    for (const [job, until] of saved.spentUntil ?? []) {
-      if (JOB_ID.test(job) && Number.isFinite(until) && until > at) {
-        this.spentUntil.set(job, until);
-      }
+    if (!saved || typeof saved !== 'object') return;
+    const at = this.now();
+    for (const [job, n] of savedEntries(saved.counts)) {
+      if (Number.isInteger(n) && n > 0) this.counts.set(job, n);
+    }
+    for (const [job, until] of savedEntries(saved.spentUntil)) {
+      if (until > at) this.spentUntil.set(job, until);
     }
   }
 
@@ -148,6 +149,26 @@ export class SendBacks {
       spentUntil: [...this.spentUntil],
     });
   }
+}
+
+/**
+ * A saved collection's well-formed entries ([job id, finite number]), at most the newest
+ * {@link SendBacks.MAX_JOBS} (a Map saves oldest first). Anything else in the file (a
+ * hand-edited or half-written one) is ignored, so it never stops the worker starting.
+ */
+function savedEntries(value: unknown): [string, number][] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .slice(-SendBacks.MAX_JOBS)
+    .filter(
+      (e): e is [string, number] =>
+        Array.isArray(e) &&
+        e.length === 2 &&
+        typeof e[0] === 'string' &&
+        JOB_ID.test(e[0]) &&
+        typeof e[1] === 'number' &&
+        Number.isFinite(e[1]),
+    );
 }
 
 /** Drops the oldest entries past {@link SendBacks.MAX_JOBS}. */

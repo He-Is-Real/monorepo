@@ -1,6 +1,6 @@
 import type { CheckResult } from './bunny';
 import type { RenderPass, RenderResult } from './render';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -475,6 +475,47 @@ describe('a job sent back to the queue (the retries rule, RT-9)', () => {
       expect(new SendBacks(() => now, sendBacksFile(file)).spent(JOB)).toBe(
         false,
       );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('starts with nothing remembered from a state file it cannot use, keeping its good entries', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'send-backs-'));
+    const now = Date.parse('2026-11-28T12:00:00Z');
+    const until = Date.parse('2026-11-28T17:55:00Z');
+    const fromFile = (saved: unknown) => {
+      const file = join(dir, 'send-backs.json');
+      writeFileSync(file, JSON.stringify(saved));
+      return new SendBacks(() => now, sendBacksFile(file));
+    };
+    try {
+      for (const saved of [
+        { counts: {} },
+        { counts: [null] },
+        { spentUntil: [3] },
+        { counts: 'x', spentUntil: [[JOB]] },
+        {
+          spentUntil: [
+            [JOB, '9'],
+            [7, until],
+            [OTHER_JOB, until, 1],
+          ],
+        },
+        [],
+        7,
+      ]) {
+        const sendBacks = fromFile(saved);
+        expect(sendBacks.spent(JOB)).toBe(false);
+        expect(sendBacks.spent(OTHER_JOB)).toBe(false);
+        expect(sendBacks.failed(JOB)).toBe(1);
+      }
+      const mixed = fromFile({
+        counts: [null, [OTHER_JOB, 2]],
+        spentUntil: [[JOB, until], 'x'],
+      });
+      expect(mixed.spent(JOB)).toBe(true);
+      expect(mixed.failed(OTHER_JOB)).toBe(3);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

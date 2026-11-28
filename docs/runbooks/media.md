@@ -392,9 +392,10 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
      Each evening at 18:00 London time (when Joel's machine is on) the housekeeping Job's media
      resend sends every job not ended whose last send (or, never sent, its writing) is over 12
      hours old again, adds the reason `resent` and counts the send, for three evenings: until the
-     job has been sent 4 times (its first send and three evenings), or is over 84 hours old (so a
-     failed send still uses up its evening). Ages are counted to 18:00 that day, so a run that
-     starts late loses no evening; a run started at another time counts as a late run of the last
+     job has been sent 4 times (its first send and three evenings), or its third London calendar
+     evening (the first 18:00 over 12 hours after it was written, and the next two) has passed, so a
+     failed send still uses up its evening and a clock change neither adds nor takes one. Ages are
+     counted to 18:00 that day, so a run that starts late loses no evening; a run started at another time counts as a late run of the last
      18:00. Once its last send is made, or a send fails on its last evening by age, the run logs
      one `retry_limit` ERROR line (`what: media_job_resend`; a manual rerun that evening logs it
      again only if that last send failed); after that it isn't sent again, and 12 hours on the moderators' list shows "a

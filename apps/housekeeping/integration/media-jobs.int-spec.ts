@@ -13,6 +13,7 @@ import type { Surreal } from 'surrealdb';
 import { RUNS } from '../src/app/chores';
 import { housekeepingConfig, RefusedError } from '../src/app/config';
 import {
+  dueTimes,
   type MediaJobMessage,
   type MediaJobs,
   resendEvening,
@@ -42,6 +43,11 @@ describe('housekeeping: media jobs', () => {
   let housekeeping: Surreal;
   let pat: Surreal;
   let queue: FakeQueue;
+  /**
+   * The test's one clock: fixtures count to its evening and every sweep runs at it, so a test
+   * that starts just before 18:00 London time and sweeps just after reads the same.
+   */
+  let now: Date;
   const logs: Record<string, unknown>[] = [];
   let n = 0;
 
@@ -76,7 +82,7 @@ describe('housekeeping: media jobs', () => {
       migrator,
       `UPDATE type::record('mediaJob', $job) SET sends += 1,
          sentAt = <datetime> $evening - <duration> $ago`,
-      { job, ago, evening: resendEvening(new Date()).toISOString() },
+      { job, ago, evening: resendEvening(now).toISOString() },
     );
   /** As the result writer ends it (`ago` ago: only a system user may say when). */
   const ended = (
@@ -114,7 +120,7 @@ describe('housekeeping: media jobs', () => {
         mediaJobs: queue,
         dryRun: false,
         maxDeletions: 50,
-        now: new Date(),
+        now,
         ...over,
       },
       (entry) => logs.push(entry),
@@ -155,6 +161,7 @@ describe('housekeeping: media jobs', () => {
   });
   beforeEach(() => {
     queue = new FakeQueue();
+    now = new Date();
   });
   afterAll(() => t?.close());
 
@@ -169,6 +176,52 @@ describe('housekeeping: media jobs', () => {
       expect(at('2026-07-01T16:59:59Z')).toBe('2026-06-30T17:00:00.000Z');
       // Across the autumn clock change (25 October 2026).
       expect(at('2026-10-25T12:00:00Z')).toBe('2026-10-24T17:00:00.000Z');
+    });
+
+    // A job's evenings are London calendar evenings: across a clock change two 18:00s are 23 or
+    // 25 hours apart, which must give no job a fourth evening and take no job's third.
+    it('gives a never-sent job three evenings and one last one across both clock changes', () => {
+      const hour = 60 * 60 * 1000;
+      const evenings = (queuedAt: number) => {
+        const out: { evening: string; final: boolean }[] = [];
+        // A run 7 minutes late each evening, for six evenings after the job was written.
+        let evening = resendEvening(new Date(queuedAt)).getTime();
+        for (let k = 0; k < 7; k++) {
+          const t = dueTimes(new Date(evening + 7 * 60 * 1000));
+          // The resend's conditions on a job never sent (DUE): written no earlier than overAt,
+          // over 12 hours before the evening; its last evening if written before finalAt.
+          if (
+            queuedAt >= Date.parse(t.overAt) &&
+            queuedAt < Date.parse(t.eveningAt) - 12 * hour
+          ) {
+            out.push({
+              evening: t.eveningAt,
+              final: queuedAt < Date.parse(t.finalAt),
+            });
+          }
+          evening = resendEvening(new Date(evening + 30 * hour)).getTime();
+        }
+        return out;
+      };
+      // Spring (29 March 2026): the review's case, then every half hour over two days.
+      expect(evenings(Date.parse('2026-03-26T05:05:00Z'))).toEqual([
+        { evening: '2026-03-26T18:00:00.000Z', final: false },
+        { evening: '2026-03-27T18:00:00.000Z', final: false },
+        { evening: '2026-03-28T18:00:00.000Z', final: true },
+      ]);
+      // Autumn (25 October 2026): its first evening still in summer time.
+      expect(evenings(Date.parse('2026-10-23T05:30:00Z'))).toEqual([
+        { evening: '2026-10-24T17:00:00.000Z', final: false },
+        { evening: '2026-10-25T18:00:00.000Z', final: false },
+        { evening: '2026-10-26T18:00:00.000Z', final: true },
+      ]);
+      for (const start of ['2026-03-26T00:00:00Z', '2026-10-22T23:00:00Z']) {
+        for (let h = 0; h < 72; h += 0.5) {
+          const got = evenings(Date.parse(start) + h * hour);
+          expect(got.length).toBe(3);
+          expect(got.map((e) => e.final)).toEqual([false, false, true]);
+        }
+      }
     });
 
     it('sends again only open jobs last sent over 12 hours ago, as api-user sends them, and records it', async () => {
@@ -269,8 +322,8 @@ describe('housekeeping: media jobs', () => {
       // Unanswered 13 hours on: not sent again, nothing more logged, and the moderators see it.
       await run(
         migrator,
-        `UPDATE type::record('mediaJob', $job) SET sentAt = time::now() - 13h`,
-        { job: used.job },
+        `UPDATE type::record('mediaJob', $job) SET sentAt = <datetime> $evening - 13h`,
+        { job: used.job, evening: resendEvening(now).toISOString() },
       );
       queue = new FakeQueue();
       lines = await retryLimits(() => sweep(RUNS['media-resend']));
@@ -304,7 +357,9 @@ describe('housekeeping: media jobs', () => {
       const hour = 60 * 60 * 1000;
       // Its first evening: the first 18:00 over 12 hours after it was written. Each run starts 7
       // minutes late, which must cost no evening.
-      const first = resendEvening(new Date(Date.now() + 36 * hour)).getTime();
+      const first = resendEvening(
+        new Date(now.getTime() + 36 * hour),
+      ).getTime();
       const evenings: { tried: boolean; lines: unknown[] }[] = [];
       for (let k = 0; k < 4; k++) {
         const evening = resendEvening(new Date(first + (24 * k + 3) * hour));

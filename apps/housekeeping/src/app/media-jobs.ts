@@ -14,7 +14,7 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   resend at 18:00 UK local time, as that is when my pc is on and will have a worker
  *   available"), its own run (modules/gcp/housekeeping.tf): every job not ended whose last send
  *   (or, if it was never sent, its writing) is over 12 hours old goes to the queue again, so a job
- *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS_OVER});
+ *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS});
  * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended. While their
  *   story waits for review or is off the site because the site took it off (fn::media::job_kept),
  *   the tidy-up skips them; once that ends, the next run deletes those already over
@@ -84,12 +84,14 @@ export const RESEND_AFTER = '12h';
 export const MAX_SENDS = 1 + MAX_TRIES;
 /**
  * The same three evenings by the job's age, so a failed publish, or a first send that never
- * happened, still uses up an evening. The run is at 18:00 each day and sends a job 12 hours
- * after its last send or its writing, so a job's first evening comes 12 to 36 hours after it was
- * written, its third 60 to 84 hours after, and a fourth never under 84 hours: {@link LAST_EVENING}
- * marks the third, {@link EVENINGS_OVER} ends them. The age and the 12 hours are counted to the
- * run's evening ({@link resendEvening}, 18:00 that day), not to when the run started, so a run
- * that starts late neither loses a job's third evening nor gives a job a fourth.
+ * happened, still uses up an evening. The run is at 18:00 London time each day and sends a job 12
+ * hours after its last send or its writing, so a job's first evening is the first 18:00 over 12
+ * hours after it was written, and its evenings are that one and the next two London calendar
+ * evenings. They are counted as calendar evenings ({@link eveningsBefore}), not as hours: across
+ * a clock change two evenings are 23 or 25 hours apart, and an hour count would give a job a
+ * fourth evening or take its third. The run's evening ({@link resendEvening}, 18:00 that day) is
+ * what counts, not when the run started, so a run that starts late neither loses a job's third
+ * evening nor gives a job a fourth.
  *
  * The shared ERROR line is written once the job's last allowed send has been made (published and
  * recorded), or when a send fails on the job's last evening by age (no later evening picks it
@@ -97,11 +99,11 @@ export const MAX_SENDS = 1 + MAX_TRIES;
  * manual rerun the same evening repeats the line only for a job whose last send failed in the
  * first run (nothing stored says the line was written). If the job stays unanswered, the
  * moderators' list shows "Can't be reviewed yet: a problem on our side"
- * (fn::media::our_problem's `unanswered`, which holds the same 4 sends, 84 hours and 12 hours). If
- * the worker answers later (Pub/Sub keeps the message 31 days), the job ends as usual.
+ * (fn::media::our_problem's `unanswered`, which holds the same 4 sends, and 84 hours and 12 hours
+ * as plain hours: off by an hour only for a job whose evenings cross a clock change). If the
+ * worker answers later (Pub/Sub keeps the message 31 days), the job ends as usual.
  */
-const LAST_EVENING = '60h';
-const EVENINGS_OVER = '84h';
+const EVENINGS = MAX_TRIES;
 
 /**
  * The evening resend's hour, London time (housekeeping.tf, `media_resend_schedule` "0 18 * * *"
@@ -129,25 +131,48 @@ function londonWallClock(ms: number): number {
 }
 
 /**
+ * 18:00 London time on the London calendar day `day` (a UTC date's year, month and day, which
+ * may overflow: Date.UTC carries it). 18:00 never falls in a clock change (those are at 01:00
+ * UTC), so the offset read at that day's 18:00 is exact.
+ */
+function eveningOn(year: number, month: number, day: number): number {
+  const wallEvening = Date.UTC(year, month, day, RESEND_HOUR_LONDON);
+  return wallEvening - (londonWallClock(wallEvening) - wallEvening);
+}
+
+/**
  * The evening a run belongs to: the latest 18:00 London time at or before `now`. A run started at
  * 18:07 belongs to that 18:00; a manual run at 10:00 to the evening before (as a late rerun of
- * it). 18:00 never falls in a clock change (those are at 01:00 UTC), so the offset read at that
- * day's 18:00 is exact.
+ * it).
  */
 export function resendEvening(now: Date): Date {
   const at = now.getTime();
   const wall = new Date(londonWallClock(at));
   for (let day = 0; ; day--) {
-    const wallEvening = Date.UTC(
+    const evening = eveningOn(
       wall.getUTCFullYear(),
       wall.getUTCMonth(),
       wall.getUTCDate() + day,
-      RESEND_HOUR_LONDON,
     );
-    const evening = wallEvening - (londonWallClock(wallEvening) - wallEvening);
     if (evening <= at) return new Date(evening);
   }
 }
+
+/** The 18:00 London time `days` calendar days before `evening` (itself an 18:00). */
+function eveningsBefore(evening: Date, days: number): Date {
+  const wall = new Date(londonWallClock(evening.getTime()));
+  return new Date(
+    eveningOn(
+      wall.getUTCFullYear(),
+      wall.getUTCMonth(),
+      wall.getUTCDate() - days,
+    ),
+  );
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+/** {@link RESEND_AFTER} in milliseconds. */
+const RESEND_AFTER_MS = 12 * HOUR_MS;
 
 /** How long an ended job is kept; the table's delete permission says the same. */
 const KEEP_ENDED = '30d';
@@ -168,17 +193,38 @@ interface DueJob {
 /**
  * The longest-waiting jobs to send again, oldest first (so a story's stay in order). Every time is
  * counted to `$evening`, the evening the run belongs to ({@link resendEvening}), never to when it
- * started.
+ * started. `$overAt`: a job written before it had its last evening before this one; `$finalAt`: a
+ * job written before it (and not before `$overAt`) has its last evening now ({@link dueTimes}).
  */
 const DUE = `LET $evening = <datetime> $eveningAt;
+  LET $final = <datetime> $finalAt;
   SELECT record::id(id) AS job, kind, record::id(file) AS video,
     record::id(file.story) AS story, queuedAt,
-    sends + 1 >= ${MAX_SENDS} OR queuedAt < $evening - ${LAST_EVENING} AS last,
-    queuedAt < $evening - ${LAST_EVENING} AS final
+    sends + 1 >= ${MAX_SENDS} OR queuedAt < $final AS last,
+    queuedAt < $final AS final
   FROM mediaJob WHERE doneAt = NONE AND sends < ${MAX_SENDS}
-    AND queuedAt >= $evening - ${EVENINGS_OVER}
+    AND queuedAt >= <datetime> $overAt
     AND (sentAt ?? queuedAt) < $evening - ${RESEND_AFTER}
   ORDER BY queuedAt ASC LIMIT $limit`;
+
+/**
+ * The run's evening and the two age limits, by London calendar evenings. A job's first evening is
+ * the first one over 12 hours after it was written, so it is still in its {@link EVENINGS}
+ * evenings if written no earlier than 12 hours before the evening {@link EVENINGS} days back, and
+ * in its last if written before 12 hours before the evening {@link EVENINGS} - 1 days back.
+ */
+export function dueTimes(now: Date) {
+  const evening = resendEvening(now);
+  const before = (days: number) =>
+    new Date(
+      eveningsBefore(evening, days).getTime() - RESEND_AFTER_MS,
+    ).toISOString();
+  return {
+    eveningAt: evening.toISOString(),
+    overAt: before(EVENINGS),
+    finalAt: before(EVENINGS - 1),
+  };
+}
 
 /** Records a resend, only if the job is still open. */
 const RESENT = `UPDATE type::record('mediaJob', $job)
@@ -191,7 +237,7 @@ export const mediaResendTask: Task = {
     if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
     const found = (
       await runQuery(ctx.db, DUE, {
-        eveningAt: resendEvening(ctx.now).toISOString(),
+        ...dueTimes(ctx.now),
         limit: ctx.maxDeletions + 1,
       })
     ).at(-1) as DueJob[] | undefined;
