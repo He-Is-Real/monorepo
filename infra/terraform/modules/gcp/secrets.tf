@@ -70,7 +70,7 @@ resource "google_service_account_iam_member" "surrealdb_secrets_wi" {
 # delete an erased person's Clerk account (M2 plan PR 11); the nightly
 # housekeeping, to retry such a deletion that failed (housekeeping.tf); and
 # api-admin, to set staff roles from the Staff page and put the baseline admins
-# back on each start (M3, S-4, Joel 2026-11-11).
+# back on each start.
 resource "google_secret_manager_secret" "clerk_secret_key" {
   project   = var.project_id
   secret_id = "clerk-secret-key"

@@ -662,7 +662,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     });
   });
 
-  describe('failures (J4: the table replaces dead letters)', () => {
+  describe('failures (the table replaces dead letters)', () => {
     it('says "try again" twice, then gives up on the third and drops later calls', async () => {
       const { video } = await videoStory();
       const id = await queue(video);
@@ -715,7 +715,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     });
   });
 
-  describe('one open job per file and kind (J1 check a)', () => {
+  describe('one open job per file and kind', () => {
     it('a new reason joins the open job; once it has ended, the next opens a new one', async () => {
       const { story, video } = await videoStory();
       const id = await queue(video, 'bunny_finished');

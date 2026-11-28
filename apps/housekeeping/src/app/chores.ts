@@ -20,7 +20,7 @@ import { orphanVideosTask } from './videos';
  * files stories stopped showing, then the file rows that no longer count (whose media jobs
  * go with them), a new check of
  * each waiting story whose media job gave up on our side (Part 1a), then ended media jobs 30 days
- * old (J2), last.
+ * old, last.
  *
  * To add a chore: a Task in its own file, listed here, with the database permission it needs
  * for service:housekeeping (in libs/database/schema) and any secret granted to the housekeeping

@@ -18,7 +18,7 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * /admin/limits (W3): the submission limits everyone shares stories under, in
+ * /admin/limits: the submission limits everyone shares stories under, in
  * plain words with their units, and saving new ones after a confirmation. For Admin and above
  * (the role on their Clerk account): the page asks api-admin from the browser with the person's own token, and
  * api-admin refuses anyone else; web's server renders the same shell for everyone and only

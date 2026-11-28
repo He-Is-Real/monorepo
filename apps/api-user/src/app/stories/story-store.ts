@@ -112,7 +112,7 @@ export interface StoryMine {
   socialMediaSharingConsent: Agreement | null;
 }
 
-/** The contract's `SubmissionLimits`: what the submit page shows and checks (W3). */
+/** The contract's `SubmissionLimits`: what the submit page shows and checks. */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };
   themes: { min: number; max: number };
@@ -693,7 +693,7 @@ export class StoryStore {
     }
   }
 
-  /** The settings in force (W3), read in the person's session (everyone reads them). */
+  /** The settings in force, read in the person's session (everyone reads them). */
   async settings(): Promise<SubmissionSettings> {
     const [set] = (await runQuery(this.person, SUBMISSION_SETTINGS_SQL)) as [
       SubmissionSettings,
@@ -755,7 +755,7 @@ export class StoryStore {
     };
   }
 
-  /** The settings' maximums on what a command writes (W3); the database checks them too. */
+  /** The settings' maximums on what a command writes; the database checks them too. */
   private checkLimits(
     set: SubmissionSettings,
     f: StoryFields,

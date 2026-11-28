@@ -26,7 +26,7 @@ import {
 // api-public-read (and, for the signed-in server's browser, a stub api-user), across the device
 // matrix in light and dark. Screenshots land in
 // test-output/e2e/screenshots (CI uploads them). More copies of the server cover Go live
-// (indexing on, D48 off), api-public-read down, api-public-read slow to give site videos, a
+// (indexing on), api-public-read down, api-public-read slow to give site videos, a
 // signed-in visitor and saved pages (servers.ts). Nothing
 // is loaded over the internet: the real Clerk is checked on dev (apps/dev-seed/behavioural).
 const root = `${resolve(__dirname, '../../..')}/`;

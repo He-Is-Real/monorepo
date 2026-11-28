@@ -13,7 +13,7 @@ import {
 export const LIMITS = {
   titleMax: 140,
   descriptionMax: 5000,
-  bodyMax: 10_000, // A3
+  bodyMax: 10_000, // a story's text, written or not
   bodyMinSubmitted: 200, // once sent (pending, approved)
   themesMax: 5, // the default themesMax: every seeded story can be submitted
   themeNameMax: 40,

@@ -586,7 +586,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
           { id },
         ),
       ).toEqual([true]);
-      // Still one open render: the new reason joins it (J1 check a).
+      // Still one open render: the new reason joins it.
       expect(await openJobs(audio)).toEqual([
         { kind: 'render', reasons: ['picture_changed'] },
       ]);

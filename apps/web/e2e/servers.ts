@@ -23,9 +23,9 @@ export const E2E_FIXTURE_USER_ID = 'user_e2efixture';
 export const fixtureToken = (session = '', sub = E2E_FIXTURE_USER_ID) =>
   `e2e.${Buffer.from(JSON.stringify({ sub, session })).toString('base64url')}.fixture`;
 
-/** Dev as it is: indexing off, D48 on, the E2E_FIXTURES stand-in for Clerk. Every suite's baseURL. */
+/** Dev as it is: indexing off, the E2E_FIXTURES stand-in for Clerk. Every suite's baseURL. */
 export const WEB_PORT = base;
-/** Go live: INDEXING=allow, D48 off (indexing.e2e.ts) and Stripe's Buy Buttons (donate.e2e.ts). */
+/** Go live: INDEXING=allow (indexing.e2e.ts) and Stripe's Buy Buttons (donate.e2e.ts). */
 export const WEB_LIVE_PORT = base + 1;
 export const WEB_LIVE_URL = `http://localhost:${WEB_LIVE_PORT}`;
 /** api-public-read down: every API request answers 503. */

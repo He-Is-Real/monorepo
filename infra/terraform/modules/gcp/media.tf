@@ -6,10 +6,10 @@
 #   media-jobs ──pull──▶ the media worker (Dapr, Joel's machine, outbound only; apps/media-worker)
 #   media worker ──direct call, as media-worker──▶ result writer (Cloud Run, apps/workflow)
 #   result writer ──workflow login──▶ SurrealDB: the storyFile row and the job's end, one transaction
-#   result writer ──▶ media-jobs: the render and check jobs it opens itself (J1 check e)
+#   result writer ──▶ media-jobs: the render and check jobs it opens itself
 #   result writer ──library key──▶ Bunny: an audio story's picture video, a video's picture (A)
 # The subscription delivers in order per ordering key, which is the story's id (Joel, 2026-11-06,
-# video-bundle-rethink part A). No answers queue and no dead letters (Joel, 2026-11-07, J4/J5): the
+# video-bundle-rethink part A). No answers queue and no dead letters (Joel, 2026-11-07): the
 # job table records failures, and a job that fails 5 times gives up there.
 #
 # Everything stays in London: the topic stores messages in europe-west2 only, enforced in transit
@@ -83,7 +83,7 @@ resource "google_pubsub_subscription" "media_worker" {
     ttl = ""
   }
   # The worker doesn't mark a job taken (Bunny or the writer unreachable, or under 5 failures):
-  # Pub/Sub redelivers it, backing off 10 seconds up to 10 minutes. No dead-letter policy (J4).
+  # Pub/Sub redelivers it, backing off 10 seconds up to 10 minutes. No dead-letter policy.
   retry_policy {
     minimum_backoff = "10s"
     maximum_backoff = "600s"
@@ -140,8 +140,8 @@ resource "google_pubsub_topic_iam_member" "api_user_media_jobs" {
 }
 
 # --- The result writer (apps/workflow) ------------------------------------------------------------
-# It opens render and check jobs itself and sends them (Joel, 2026-11-07: media-job-table.html J1
-# check e, "the writer gets permission to send to the job queue").
+# It opens render and check jobs itself and sends them (Joel, 2026-11-07: media-job-table.html,
+# "the writer gets permission to send to the job queue").
 resource "google_pubsub_topic_iam_member" "result_writer_media_jobs" {
   count = local.media_ready ? 1 : 0
 
@@ -177,7 +177,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
   deletion_protection = var.run_deletion_protection
   labels              = local.labels
 
-  # The worker calls it from Joel's machine (J5), so it takes traffic from the internet; Cloud Run
+  # The worker calls it from Joel's machine, so it takes traffic from the internet; Cloud Run
   # refuses any request without a Google ID token of a run.invoker (media-worker only) before it
   # reaches our code.
   ingress              = "INGRESS_TRAFFIC_ALL"
@@ -303,7 +303,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
   ]
 }
 
-# Only the worker may call the result writer (J5).
+# Only the worker may call the result writer.
 resource "google_cloud_run_v2_service_iam_member" "result_writer_worker" {
   count = local.media_ready ? 1 : 0
 

@@ -194,7 +194,7 @@ type Loaded =
   | { status: 'ready'; settings: Settings };
 
 /**
- * The submission limits for staff (W3), Admin and above (api-admin checks it
+ * The submission limits for staff, Admin and above (api-admin checks it
  * too). Every limit is a plain question with its unit, pre-filled with the value in force;
  * Save lists what changes and asks to confirm, then saves the whole set at the version read. If
  * another admin saved meanwhile, api-admin refuses (412) and the page asks to reload.

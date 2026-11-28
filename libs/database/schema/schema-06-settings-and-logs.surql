@@ -45,7 +45,7 @@ DEFINE EVENT OVERWRITE idempotencyKey_owner ON idempotencyKey
   };
 DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- housekeeping's expired-request-keys
 
--- ---------------------------------------------------------------- submissionSettings (W3)
+-- ---------------------------------------------------------------- submissionSettings
 -- The limits an admin adjusts (Joel, 2026-10-28: "adjustable from the admin account view"), one
 -- record, submissionSettings:current, created by data/0006 with today's values (the defaults
 -- here, so a missing field reads as them too):

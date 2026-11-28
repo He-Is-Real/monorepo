@@ -6,7 +6,7 @@ import { withTimeout } from '@heisreal/secrets';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * The media job table's chores (Joel, 2026-11-07: media-job-table.html J1/J2,
+ * The media job table's chores (Joel, 2026-11-07: media-job-table.html,
  * media-worker-final.html section 1 step 7). A job lives in the mediaJob table until the result
  * writer ends it; Google's queue (media-jobs) is only the delivery route, which can drop a job
  * (31 days' retention, a failed send). So:
@@ -15,7 +15,7 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   available"), its own run (modules/gcp/housekeeping.tf): every job not ended whose last send
  *   (or, if it was never sent, its writing) is over 12 hours old goes to the queue again, so a job
  *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS_OVER});
- * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended (J2). While their
+ * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended. While their
  *   story waits for review or is off the site because the site took it off (fn::media::job_kept),
  *   the tidy-up skips them; once that ends, the next run deletes those already over
  *   30 days. The database lets housekeeping delete only those (mediaJob's permissions,
@@ -99,7 +99,7 @@ export const MAX_SENDS = 1 + MAX_TRIES;
  */
 const LAST_EVENING = '60h';
 const EVENINGS_OVER = '84h';
-/** How long an ended job is kept (J2); the table's delete permission says the same. */
+/** How long an ended job is kept; the table's delete permission says the same. */
 const KEEP_ENDED = '30d';
 /** Ended jobs are tiny rows: a run deletes up to this many times maxDeletions of them. */
 const JOBS_PER_DELETION = 20;

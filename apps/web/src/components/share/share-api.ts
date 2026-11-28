@@ -102,7 +102,7 @@ export interface StoryPicture {
  */
 export const TITLE_MAX = 140;
 
-/** The contract's `SubmissionLimits`: the admin's settings and the person's own (W3). */
+/** The contract's `SubmissionLimits`: the admin's settings and the person's own. */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };
   themes: { min: number; max: number };

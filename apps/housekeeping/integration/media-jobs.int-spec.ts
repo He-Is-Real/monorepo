@@ -29,7 +29,7 @@ class FakeQueue implements MediaJobs {
  * The media job table's chores (Joel, 2026-11-07), against a real SurrealDB as
  * service:housekeeping: the 18:00 run sends every unfinished job last sent over 12 hours ago
  * again, in the same message api-user sends, and records it; the nightly run never resends, and
- * deletes ended jobs 30 days after they ended (J2).
+ * deletes ended jobs 30 days after they ended.
  */
 describe('housekeeping: media jobs', () => {
   let t: TestDatabase;

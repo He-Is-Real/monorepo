@@ -92,7 +92,7 @@ their fence (see "Transactions").
   before the delete lives 10 minutes. A story can't be created while its folder row is still
   queued (except by a system user), so an old row never deletes a new story's pictures. Specs:
   `erasure`, `images`, housekeeping's `housekeeping`.
-- **`staffMember`** (the Staff page's list; S-1 to S-4, Joel 2026-11-11): id = the
+- **`staffMember`** (the Staff page's list): id = the
   email, lower-case (`staffMember:⟨ann@heisreal.today⟩`); `email` (the same, `@heisreal.today` only),
   `role` (`Moderator` or `Admin`), `addedBy` (the adding Admin's email from their token; NONE = the
   deploy's baseline step; set once), `addedAt`. Only api-admin's login reads, creates, updates and
@@ -336,7 +336,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   themes, as a theme rename or delete does, so a row built from a snapshot can't commit alongside
   a rename or delete of one of its themes. Its own table because BM25 counts every indexed row:
   drafts in the index moved published stories' scores. Specs: `story-search`.
-- **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3, J1-J6): every
+- **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3): every
   media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`),
   `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `submitted`, `picture_changed`,
   `resent`, `rendered`), `queuedAt`, `sentAt`, `sends`, `failures`, `lastError` (a short code),
@@ -357,7 +357,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   reasons, `sentAt`, `sends`), housekeeping (the 18:00 resend: `sentAt`, `sends`, the reason
   `resent`), workflow (all of it); only workflow writes
   `failures`, `lastError`, `madeFile`, `doneAt`, `outcome` and `errorType`. **Delete:** housekeeping, a job 30
-  days after it ended (J2), but never while its file's story is waiting for review (Joel
+  days after it ended, but never while its file's story is waiting for review (Joel
   2026-11-14) or off the site because the site took it off itself (2026-11-14), so its
   give-ups keep counting and its 3 nightly retries never start again; `fn::media::job_kept`. A file's row going deletes its
   jobs (`storyFile_jobs`). Every write

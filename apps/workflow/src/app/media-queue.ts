@@ -5,7 +5,7 @@ import { withTimeout } from '@heisreal/secrets';
 import type { SurrealQueryable } from 'surrealdb';
 
 /**
- * The jobs the result writer opens itself (Joel, 2026-11-07: media-job-table.html J1 check e,
+ * The jobs the result writer opens itself (Joel, 2026-11-07: media-job-table.html,
  * "the writer gets permission to send to the job queue"): an audio file's picture video once a
  * check finds it ready, again when the story's picture changed, and the check of a picture video
  * it just made. Like api-user, it writes each job first (in the answer's own transaction) and then

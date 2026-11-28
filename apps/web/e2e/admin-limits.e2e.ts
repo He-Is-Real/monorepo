@@ -9,7 +9,7 @@ import {
 } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
-// /admin/limits (W3): an admin sees the limits in force in plain words with
+// /admin/limits: an admin sees the limits in force in plain words with
 // their units, changes one, confirms the change and it's saved; a save on limits another admin
 // changed meanwhile asks to reload; anyone else is refused. The page and its confirmation fit
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin

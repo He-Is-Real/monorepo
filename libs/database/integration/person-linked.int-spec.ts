@@ -34,8 +34,8 @@ const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   submissionLog: 'linked', // person (recent submissions)
   storyFile: 'linked', // person, story (the files api-user made for them)
   storySearch: 'linked', // story → submitter (search option A: a published story's words)
-  mediaJob: 'linked', // file → person (media ready, J1: a job about one of their files)
-  submissionSettings: 'none', // the limits an admin sets (W3)
+  mediaJob: 'linked', // file → person (media ready: a job about one of their files)
+  submissionSettings: 'none', // the limits an admin sets
   // The Staff page's list: staff work emails and roles, no link to `user`; not story
   // data, so erasure doesn't touch it (removed on the Staff page instead).
   staffMember: 'none',

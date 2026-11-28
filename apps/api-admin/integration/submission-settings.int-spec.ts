@@ -15,7 +15,7 @@ import { AppModule } from '../src/app/app.module';
 import { useBodyParser } from '../src/app/body-parser';
 
 /**
- * The submission limits (W3) through api-admin's real AppModule on its own
+ * The submission limits through api-admin's real AppModule on its own
  * login and a real SurrealDB, as /admin/limits calls them: read them with their version,
  * save the whole set at that version (If-Match), and the audit row the database writes. Every
  * answer is checked against api-admin.yaml.

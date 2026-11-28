@@ -21,14 +21,14 @@ info:
     - Paths are under `/v1` except `/health`; errors are RFC 9457 `application/problem+json`.
 
     **Media ready (M2 plan item 13; media-worker-final.html).** Built now, ahead of the M7
-    jobs above. Every media job is written to the `mediaJob` table first (J1), then sent as a
+    jobs above. Every media job is written to the `mediaJob` table first, then sent as a
     `MediaJob` on Pub/Sub topic `media-jobs` (ordering key: the story's id, so a story's jobs are
     delivered in order). api-user does this for Bunny's webhook, and housekeeping sends every job
     not ended whose last send is over 12 hours old again each evening at 18:00 London time (the same
     message, without `eventId`). The media worker (Dapr's Pub/Sub
     building block only, off Google Cloud, outbound only) pulls it, asks Bunny itself and calls the
-    result writer (`workflow` on Cloud Run) directly, signed in as the media-worker Google account
-    (J5): `POST /v1/media-jobs/{jobId}/answer` with what it found, or `/failed` with a short reason
+    result writer (`workflow` on Cloud Run) directly, signed in as the media-worker Google account:
+    `POST /v1/media-jobs/{jobId}/answer` with what it found, or `/failed` with a short reason
     code. Both carry the job's `videoId`. It marks the job taken (acks it) after a `2xx`, unless
     `/failed` answers `retry: true`, and after a `404` (the job is gone); a `400` on an answer is
     reported to `/failed` as `answer_rejected`, and a `400` on `/failed` is logged and the job
@@ -92,7 +92,7 @@ paths:
         sets it at Bunny when the story is sent (Joel, 2026-11-17).
 
         The worker's answer about the job's Bunny video, made fresh at Bunny just before the call. In one
-        database transaction, signed in as `service:workflow` (Joel, 2026-11-07: F1, J5 and the round 3
+        database transaction, signed in as `service:workflow` (Joel, 2026-11-07: F1, the worker calling the writer directly, and the round 3
         fix), the writer applies it to the job's storyFile row and ends the job:
         - `gone`: the file isn't one its story shows now (replaced, removed, the story deleted), or a
           `ready` answer's `title` isn't the story's id. Nothing is written to the file.
@@ -164,7 +164,7 @@ paths:
       operationId: failMediaJob
       summary: Record that the media worker couldn't do a job
       description: |
-        Counts the failure on the job (`failures`, `lastError`; J4: the table replaces dead letters).
+        Counts the failure on the job (`failures`, `lastError`; the table replaces dead letters).
         Under 3 failures: `retry: true`, and the worker leaves the job in the queue, which redelivers it
         later. At the third: the job ends as `gave_up` (with `errorType` from the code: `bunny_*` codes
         `bunny_unavailable`, the worker's own `worker_error`, anything else `other`; never

@@ -57,7 +57,7 @@ export class MediaJobNotFound extends Error {
 }
 
 /**
- * After this many failures a job gives up (J4: the table replaces dead letters), and the nightly
+ * After this many failures a job gives up (the table replaces dead letters), and the nightly
  * clean-up's new check picks its file up (the retries rule, kind 2: it was 5; Joel,
  * 2026-11-27). The queue redelivers 10 s, then 20 s, apart, so a job gives up after about 30
  * seconds of trouble.
@@ -205,7 +205,7 @@ export function parseFailure(input: unknown): string {
 /**
  * The answer's whole write, as one transaction's body (no BEGIN/COMMIT, so a test can hold it
  * open): read the job and its file, decide, write the file's facts and end the job, together
- * (Joel, 2026-11-07: F1, J5 and the round 3 fix; nothing is computed from an earlier read).
+ * (Joel, 2026-11-07: F1, the worker calling the writer directly, and the round 3 fix; nothing is computed from an earlier read).
  * - gone: the file isn't one its story shows now (replaced, removed, the story deleted), it isn't
  *   a video or audio file, or a `ready` answer's title isn't the story's id;
  * - stale: an answer that reached the writer at or after this one's `$at` is already in
@@ -440,7 +440,7 @@ const FAILURE_SQL = `BEGIN TRANSACTION;
   COMMIT TRANSACTION;`;
 
 /**
- * Counts the worker's failure on the job, with its short code (J4). Under {@link MAX_FAILURES}:
+ * Counts the worker's failure on the job, with its short code. Under {@link MAX_FAILURES}:
  * try again later (the worker doesn't mark it taken, and the queue redelivers it). At the third:
  * the job ends as gave_up, with why ({@link errorTypeOf}: always ours, never the file's; Part 1a),
  * and the worker marks it taken so the story's later jobs carry on. A

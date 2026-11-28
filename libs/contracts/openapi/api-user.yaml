@@ -175,7 +175,7 @@ paths:
       operationId: getMySubmissionLimits
       summary: The limits that apply to me (for the submit page)
       description: |
-        The text and theme limits an admin sets (W3: `submissionSettings`) and the person's own weekly
+        The text and theme limits an admin sets (`submissionSettings`) and the person's own weekly
         limits (the settings, or the admin's override for them): open drafts (`max` null =
         unlimited, as for a trusted submitter) and how many they have, and submissions per rolling 7
         days with when they may next submit (`nextAvailableAt` null = now). How many submissions and
@@ -681,7 +681,7 @@ paths:
         person has agreed to the latest terms of use and testimony consent (`403`
         `terms_agreement_required` / `testimony_consent_required`; plan 4e): nothing is stored before.
 
-        **Limits (W3):** open drafts per person (default 3: the admin's setting, or their
+        **Limits:** open drafts per person (default 3: the admin's setting, or their
         override for this person; none for a trusted submitter); one more answers `409`
         `draft_limit_reached`. Text longer than the settings allow answers `400` (`/body`); a theme
         that doesn't exist answers `400` `themes_changed` (`/themeIds`: "Themes have changed, please
@@ -736,7 +736,7 @@ paths:
         that it never changes (Joel 2026-11-12). Needs
         the latest terms of use and testimony consent agreed (`403`, plan 4e). A stale `If-Match` answers `412`: the client
         re-reads, re-applies its change when nothing it touched has changed, and asks the person only
-        on a real clash. An edit that makes the text longer beyond the settings' maximum (W3)
+        on a real clash. An edit that makes the text longer beyond the settings' maximum
         answers `400` (`/body`); one that trims a draft that's still over a newly lowered maximum is
         accepted, so it can be fixed (Joel, 2026-10-30). A theme that doesn't exist answers `400`
         `themes_changed` (`/themeIds`). Answers `ETag` with the new version. Also accepts
@@ -910,7 +910,7 @@ paths:
         `story-submitted` for the worker tier. Needs the latest terms of use and testimony consent agreed
         (`403` `terms_agreement_required` / `testimony_consent_required`, plan 4e); the testimony
         consent covers publishing every story the person submits. A written story needs the settings' minimum of
-        text (W3: default 200 characters, not counting leading and trailing spaces); shorter is `400`
+        text (default 200 characters, not counting leading and trailing spaces); shorter is `400`
         with `code: story_text_too_short` and an `errors` entry for `/body`. The database refuses it too.
         Every story needs from themesMin to themesMax themes (default 1–5; otherwise `400`
         `theme_count`, `/themeIds`, "Choose 1–5 themes"), checked only here (themes plan v3); a theme
