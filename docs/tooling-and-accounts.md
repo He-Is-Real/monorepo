@@ -91,7 +91,8 @@ must show `"storage": "secure_storage"` and no `api_key` field in the profile. I
 
 **Optional AI tools.** PRs are built and reviewed with Claude Code and the Codex CLI (Joel's global
 mise: `claude`, `codex`). The review briefs live outside this repo. Neither is needed to build,
-test or contribute.
+test or contribute. The shared `.claude/settings.json` turns Claude Code's project memory off: a rule
+that must last goes into this repo by pull request.
 
 **In CI** `python3` comes preinstalled on the `ubuntu-latest` runner image (no workflow sets it
 up), as do Docker and kind. The workflows install the same OpenTofu, gitleaks and kubeconform versions, pinned
