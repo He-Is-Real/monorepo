@@ -760,7 +760,7 @@ DEFINE INDEX OVERWRITE story_submitter ON story FIELDS submitter, createdAt;
 -- An element index (`slugHistory.*`): the old-slug lookup's `CONTAINS` uses it; a plain index over
 -- the array is never used (EXPLAIN on 3.2.4, 2026-11-05: a table scan).
 DEFINE INDEX OVERWRITE story_slughist  ON story FIELDS slugHistory.*;
-DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides themes with no published stories
+DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides themes with no published stories unless highlighted
 -- No search index on story: search goes over storySearch (below), which holds published stories'
 -- words only.
 
