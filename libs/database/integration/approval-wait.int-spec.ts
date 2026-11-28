@@ -20,7 +20,7 @@ import { draft, processed, step, submit } from './support/world';
  * An Admin may approve anyway, and the approval records it. Neither rule touches the system
  * hiding or showing again an approved story when its files change.
  */
-describe('a moderator’s approval waits for the media (decision 5, J6)', () => {
+describe('a moderator’s approval waits for the media (decision 5)', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let apiUser: Surreal;
@@ -239,7 +239,7 @@ describe('a moderator’s approval waits for the media (decision 5, J6)', () => 
     });
   });
 
-  describe('an open media job (J6)', () => {
+  describe('an open media job', () => {
     it('refuses while a job for the story’s video is open, and approves once it ends', async () => {
       const id = await waiting({ video: '1d' });
       const job = await openJob(`${id}-media`);

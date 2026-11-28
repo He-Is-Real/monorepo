@@ -3,7 +3,7 @@ import { STORY_CEILINGS, trimmedTextLength } from '@heisreal/database';
 
 /**
  * Validation of the story commands' bodies (components.yaml `CreateDraftStory`, `StoryPatch`)
- * against the hard ceilings; the store then checks the settings' limits (W3). The database checks
+ * against the hard ceilings; the store then checks the settings' limits. The database checks
  * both (schema-04-stories.surql, `story`, `story_text_limits`); this answers `400` with field errors first. Errors never echo what was sent (it could be testimony text).
  */
 
@@ -226,7 +226,7 @@ export function parseSubmit(body: unknown): SubmitInput {
   return { socialMediaSharingConsent: { version: version as number } };
 }
 
-/** Over the settings' limits (W3): text too long (`400`). */
+/** Over the settings' limits: text too long (`400`). */
 export function overLimit(errors: FieldError[]): never {
   throw new BadRequestException({
     code: 'validation_failed',

@@ -311,8 +311,8 @@ Scheduler starts it at 03:30 London time; both are in `europe-west2`, written ou
 `project/context/research/m2-media-ready-plan.html` and `media-worker-final.html`; how to run it:
 [docs/runbooks/media.md](../../docs/runbooks/media.md), "Media ready"). Bunny posts video events to
 api-user, which writes a job to the `mediaJob` table and queues it; the media worker on Joel's
-machine pulls it and calls the result writer on Cloud Run directly (J5), which writes
-the answer. No answers queue and no dead letters (Joel, 2026-11-07, J4): the job table records
+machine pulls it and calls the result writer on Cloud Run directly, which writes
+the answer. No answers queue and no dead letters (Joel, 2026-11-07): the job table records
 failures, and a job gives up after 3 (the retries rule).
 
 - **Topic** `media-jobs`: messages stored in London only (`allowed_persistence_regions`,

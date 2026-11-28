@@ -57,7 +57,7 @@ type Loaded =
 type Note = { kind: 'done' | 'error'; text: ReactNode } | null;
 
 /**
- * The Staff page (S-1 to S-4; Joel 2026-11-11), Admins only (api-admin checks it
+ * The Staff page, Admins only (api-admin checks it
  * too): the staff list, adding an @heisreal.today email as a Moderator or an Admin, changing a
  * role and removing someone. api-admin writes each change to Clerk, where roles live, then to the
  * list.

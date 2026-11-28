@@ -72,7 +72,7 @@ DEFINE FIELD OVERWRITE description   ON story TYPE string ASSERT string::len($va
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
 DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- written stories
-  -- A hard ceiling; the limit itself is a setting (W3: storyTextMax, story_text_limits).
+  -- A hard ceiling; the limit itself is a setting (storyTextMax, story_text_limits).
   ASSERT $value = NONE OR string::len($value) <= 50000
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
@@ -236,7 +236,7 @@ DEFINE FUNCTION OVERWRITE fn::text::trimmed_length($text: option<string>) {
 -- once sent (pending, approved, hidden), and may lack it while editing or rejected.
 -- The status is the story's newest status entry's, so moving the pointer is checked too.
 -- The files' own sizes and shapes are checked on their rows (storyFile_shape).
--- A written story's minimum length (Joel, 2026-10-23, from the POC; a setting since W3) is
+-- A written story's minimum length (Joel, 2026-10-23, from the POC; now an admin setting) is
 -- checked when it's submitted (story_text_limits), so a short draft can still be saved.
 -- Used by the story_shape event.
 DEFINE FUNCTION OVERWRITE fn::story::shape_problem($s: any) {
@@ -544,7 +544,7 @@ DEFINE EVENT OVERWRITE story_limits ON story
       CREATE submissionLog CONTENT { person: $after.submitter } RETURN NONE;
     };
   };
--- W3 (Joel, 2026-10-28): the text and theme limits come from the settings an admin adjusts.
+-- The text and theme limits come from the settings an admin adjusts (Joel, 2026-10-28).
 -- No grandfathering (Joel, 2026-10-30: "make people stick to new rules even if they had
 -- progress under old rule"): every later action meets the limits in force, drafts started under
 -- older ones included. Which action checks what, by whoever writes:
@@ -1644,9 +1644,9 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
     WHERE story = $story AND person = $person RETURN VALUE renewedAt)[0];
 };
 
--- ---------------------------------------------------------------- mediaJob (media ready; J1-J6)
+-- ---------------------------------------------------------------- mediaJob (media ready)
 -- Every media job, written down before it is sent to Google's queue (media-jobs), so none is ever
--- lost (Joel, 2026-11-07: media-job-table.html J1, media-worker-final.html section 3). The queue is
+-- lost (Joel, 2026-11-07: media-job-table.html, media-worker-final.html section 3). The queue is
 -- only the delivery route: the worker answers through the result writer (apps/workflow), which
 -- records the answer and the job's end in one transaction. One row per piece of work:
 -- - file: the story file the job is about (a Bunny video or audio file). Its row going (erasure,
@@ -1655,13 +1655,13 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 -- - kind: 'check' (is the media ready at Bunny?) or 'render' (an audio story's picture video,
 --   made from the job's file; madeFile is the new Bunny video, so a retry reuses it).
 -- - reasons: why it exists ('rendered': the check of a picture video the writer just made). At
---   most one open job per file and kind (J1 check a): a new reason for
+--   most one open job per file and kind: a new reason for
 --   an open job is added to it (fn::media::queue_job), never a second row.
 -- - queuedAt: when it was first written; sentAt and sends: when it last went to the queue and how
 --   often (the first send and later resends).
 -- - failures and lastError: how often the worker reported it failed, and the last reason as a
---   short code (never file contents or personal details). At 3 failures it ends as gave_up (J4:
---   the table replaces dead letters).
+--   short code (never file contents or personal details). At 3 failures it ends as gave_up (the
+--   table replaces dead letters).
 -- - doneAt and outcome: set once, when it ends: applied (the answer was saved), stale (a newer
 --   answer was already in), gone (the file or story was deleted) or gave_up.
 -- - errorType (Part 1a): why it gave up, set with gave_up and only then.
@@ -1670,7 +1670,7 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 -- the nightly retry of a waiting story's file after our own give-up (a check, reason resent);
 -- api-user records its sends and new reasons, housekeeping its resends; only workflow
 -- ends a job. Housekeeping
--- deletes done jobs 30 days after they ended (J2). Person-linked through its file: every write
+-- deletes done jobs 30 days after they ended. Person-linked through its file: every write
 -- needs the person to exist and not be erased, and bumps their fence, so it conflicts with an
 -- erasure that overlaps it (classified in integration/person-linked.int-spec.ts).
 DEFINE TABLE OVERWRITE mediaJob SCHEMAFULL PERMISSIONS          -- id = mediaJob:<ulid>
@@ -1679,7 +1679,7 @@ DEFINE TABLE OVERWRITE mediaJob SCHEMAFULL PERMISSIONS          -- id = mediaJob
   FOR create WHERE $auth IN [service:api_user, service:workflow]
     OR ($auth = service:housekeeping AND kind = 'check' AND reasons = ['resent']),
   FOR update WHERE $auth IN [service:api_user, service:workflow, service:housekeeping],
-  -- The 30-day tidy-up (J2) skips the jobs fn::media::job_kept keeps (Part 1a).
+  -- The 30-day tidy-up skips the jobs fn::media::job_kept keeps (Part 1a).
   FOR delete WHERE $auth = service:housekeeping AND doneAt != NONE AND doneAt <= time::now() - 30d
     AND !fn::media::job_kept(file);
 DEFINE FIELD OVERWRITE file       ON mediaJob TYPE record<storyFile> READONLY;
@@ -1760,7 +1760,7 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
 -- A file's row going takes its jobs with it (erasure, housekeeping's tidy-up).
 DEFINE EVENT OVERWRITE storyFile_jobs ON storyFile
   WHEN $event = 'DELETE' THEN { DELETE mediaJob WHERE file = $before.id };
--- Opens a job for `$file` (a check or render), or adds `$reason` to the open one (J1 check a), on
+-- Opens a job for `$file` (a check or render), or adds `$reason` to the open one, on
 -- the caller's login. Returns the job's id, the story's id (the queue's ordering key) and the
 -- Bunny video id, or NONE if there is no such file or its retries are used (Part 1a:
 -- mediaJob_rules takes such a new job away; an open job still gets the reason).
@@ -1795,7 +1795,7 @@ DEFINE FUNCTION OVERWRITE fn::story::keeps_media_jobs($s: any) {
   RETURN fn::story::waiting($s) OR ($s.currentStatus.status = 'hidden'
     AND $s.currentStatus.hiddenReason != NONE);
 };
--- Part 1a: the media jobs the 30-day tidy-up (J2) keeps, until the file itself goes
+-- Part 1a: the media jobs the 30-day tidy-up keeps, until the file itself goes
 -- (storyFile_jobs): every job of a story fn::story::keeps_media_jobs keeps. `$file`:
 -- the job's.
 DEFINE FUNCTION OVERWRITE fn::media::job_kept($file: record<storyFile>) {
@@ -1853,7 +1853,7 @@ DEFINE FUNCTION OVERWRITE fn::media::retries_used($file: record<storyFile>,
   RETURN fn::story::keeps_media_jobs($file.story) AND fn::media::our_problem($file, $opening).ours;
 };
 -- The jobs a person's own steps need (Joel, 2026-11-07: media-worker-final.html section 1 steps 1
--- to 3, media-job-table.html J1 check e; audio-picture-video "also assumed"), written in the
+-- to 3, media-job-table.html; audio-picture-video "also assumed"), written in the
 -- same transaction as the step, so none is lost if sending it fails (api-user sends it after,
 -- and the 18:00 resend sends any it couldn't):
 -- - submitting a video or audio story: a check of its file (reason submitted), so its facts are

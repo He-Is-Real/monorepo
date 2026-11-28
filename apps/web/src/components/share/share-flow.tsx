@@ -112,7 +112,7 @@ import { OwnMediaPreview, previewHref } from './own-media';
  */
 
 /**
- * The limits an admin sets and the person's own (W3, `GET /v1/account/limits`): the page
+ * The limits an admin sets and the person's own (`GET /v1/account/limits`): the page
  * shows and checks these, never numbers of its own.
  */
 /** The account's field for each text a person agrees to. */

@@ -139,7 +139,7 @@ const missing = () =>
   );
 
 /**
- * api-admin.yaml, tag SubmissionSettings (W3): the submission limits everyone
+ * api-admin.yaml, tag SubmissionSettings: the submission limits everyone
  * submits under, in the one record `submissionSettings:current`, for Admin and above. An
  * admin reads them at /admin/limits and saves the whole set at the version they read (If-Match);
  * a new value applies to everyone's next action, with no grandfathering (Joel, 2026-10-30). The

@@ -47,7 +47,7 @@ tags:
   - name: Admin
     description: 'Users (M5).'
   - name: Staff
-    description: 'The staff list and staff roles, at /admin/staff (Admins only; S-1 to S-4).'
+    description: 'The staff list and staff roles, at /admin/staff (Admins only).'
   - name: BlockList
     description: 'Blocked emails and IP addresses, at /admin/block-list (Admins only).'
   - name: Themes
@@ -55,7 +55,7 @@ tags:
   - name: LegalDocuments
     description: 'The privacy policy and terms of use: their numbered versions and publishing.'
   - name: SubmissionSettings
-    description: 'The submission limits everyone submits under (W3), adjusted at /admin/limits.'
+    description: 'The submission limits everyone submits under, adjusted at /admin/limits.'
   - name: AllStories
     description: 'Every story in every status, drafts included, read-only, for admins.'
 
@@ -670,7 +670,7 @@ paths:
       description: |
         Every staff member on the list (`staffMember`), A–Z by email: their email, role, who added them
         (the Admin's email; `null` when the deploy's baseline step added them) and when. `baseline` marks
-        the baseline admins (S-4, `apps/api-admin/src/app/staff/baseline-admins.json`): each deploy makes
+        the baseline admins (`apps/api-admin/src/app/staff/baseline-admins.json`): each deploy makes
         sure they are Admin again. Roles live in Clerk; this is the list Admins keep.
       x-required-role: Admin
       x-milestone: M3
@@ -707,7 +707,7 @@ paths:
       operationId: setStaffRole
       summary: Add someone to the staff list with a role, or change their role
       description: |
-        Command `SetStaffRole` (S-1 to S-3). api-admin first writes the role to Clerk, the source of
+        Command `SetStaffRole`. api-admin first writes the role to Clerk, the source of
         truth: `publicMetadata.role` on the Clerk user with that verified email. There are no invitations
         (S-7): the person creates an account with that email first, and with no such account the change
         is refused (`400`, nothing changed). Then it adds or updates the list. The role counts only while

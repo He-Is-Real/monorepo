@@ -25,7 +25,7 @@ import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
     { provide: APP_INTERCEPTOR, useClass: DatabaseAvailabilityInterceptor },
-    // Bunny's library key and the images token key, and the job queue (J1 check e).
+    // Bunny's library key and the images token key, and the job queue for the jobs it opens itself.
     {
       provide: WRITER_BUNNY,
       inject: [SecretsService],

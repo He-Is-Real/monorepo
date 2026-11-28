@@ -1,6 +1,6 @@
 /**
  * The result writer (apps/workflow on Cloud Run): the worker calls it directly, signed in as the
- * media-worker Google account (J5). Cloud Run checks the Google ID token (audience = the writer's
+ * media-worker Google account. Cloud Run checks the Google ID token (audience = the writer's
  * URL) and refuses anyone without run.invoker before the request reaches the writer.
  */
 

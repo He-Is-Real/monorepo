@@ -55,7 +55,7 @@ class FakeClerk implements StaffClerk {
 }
 
 /**
- * The Staff page's routes (S-1 to S-4; Joel 2026-11-11) through api-admin's real
+ * The Staff page's routes through api-admin's real
  * AppModule on its own login and a real SurrealDB, with Clerk faked at its one client: each change
  * goes to Clerk first, then the list; the baseline admins are put back on every start; only
  * Admins may use any of it. Every answer is checked against api-admin.yaml.
@@ -150,7 +150,7 @@ describe('the staff list (api-admin)', () => {
     await t?.close();
   });
 
-  it('on start, makes the baseline admins Admin in Clerk and on the list (S-4)', async () => {
+  it('on start, makes the baseline admins Admin in Clerk and on the list', async () => {
     expect(Object.fromEntries(fake.roles)).toEqual({
       'info@heisreal.today': 'Admin',
       'joel@heisreal.today': 'Admin',

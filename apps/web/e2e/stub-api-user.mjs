@@ -56,7 +56,7 @@
 //   Admins; everyone else 403). Each text starts with legal-fixtures.mjs's versions; a save is
 //   checked like the real one (409 `document_changed` unless `version` is the next number) and
 //   kept per session.
-// - api-admin's submission limits (W3): `GET`/`PUT /v1/admin/submission-settings`, Admins
+// - api-admin's submission limits: `GET`/`PUT /v1/admin/submission-settings`, Admins
 //   only, kept per session from data 0006's values; a save is checked like the real one (bounds,
 //   minimum ≤ maximum, 428 without If-Match, 412 unless it's the version read).
 // - api-admin's themes (themes plan v3): `GET`/`PUT /v1/admin/themes`, Admins only, kept per
@@ -231,7 +231,7 @@ async function publishDocument(req, res, session, document) {
   return send(res, 201, { version: body.version, releaseDate });
 }
 
-// --- api-admin: the submission limits (W3) ---------------------------------------
+// --- api-admin: the submission limits ---------------------------------------
 const MIB = 1_048_576;
 /** As api-admin's BOUNDS. */
 const SETTING_BOUNDS = {
@@ -1349,7 +1349,7 @@ async function listFavourites(req, res, url, mine) {
 
 // --- The submit flow (M2 plan PR 4) ---------------------------------------------------------
 // Per test session (the fixture token’s `session`): the person’s agreements, the limits (seedable
-// settings, W3), their stories, and CreateDraftStory / EditStory / SubmitStory, with the rules
+// settings), their stories, and CreateDraftStory / EditStory / SubmitStory, with the rules
 // the real service and database apply (agreements, If-Match, Idempotency-Key, the text and theme
 // limits, the content lock and the weekly limit). A test seeds its session with
 // `POST /__e2e/sessions/<session>` (not part of api-user).
@@ -1360,7 +1360,7 @@ const DRAFT_RETENTION_MS = 186 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
 const REJECTED_RETENTION_MS = 90 * DAY_MS;
 const EDITING_RETENTION_MS = 186 * DAY_MS;
-/** The settings' defaults (W3, submissionSettings); a test may seed others. */
+/** The settings' defaults (submissionSettings); a test may seed others. */
 const SETTINGS = {
   storyTextMin: 200,
   storyTextMax: 10000,

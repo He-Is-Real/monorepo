@@ -189,14 +189,14 @@ export function requireWritten<T>(result: unknown, what: string): T {
 
 /**
  * The hard ceilings on a story (schema-04-stories.surql: `story.body`, `story.themeRefs`). The limits themselves
- * are settings an admin adjusts (W3: `submissionSettings`, read with `SUBMISSION_SETTINGS_SQL`).
+ * are settings an admin adjusts (`submissionSettings`, read with `SUBMISSION_SETTINGS_SQL`).
  */
 export const STORY_CEILINGS = {
   textLength: 50_000,
   themes: 20,
 } as const;
 
-/** The submission settings in force (W3), with their defaults: `fn::settings::submission`. */
+/** The submission settings in force, with their defaults: `fn::settings::submission`. */
 export interface SubmissionSettings {
   storyTextMin: number;
   storyTextMax: number;

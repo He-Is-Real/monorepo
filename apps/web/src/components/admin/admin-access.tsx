@@ -20,7 +20,7 @@ import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { Card, Text } from '@heisreal/web-ui';
 
 type Role = Account['role'];
-/** The roles in order: each role can do what the ones before it can (S-1: Moderator, then Admin). */
+/** The roles in order: each role can do what the ones before it can (Moderator, then Admin). */
 const RANK: Record<Role, number> = {
   Viewer: 0,
   User: 1,

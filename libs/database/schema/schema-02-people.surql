@@ -289,7 +289,7 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
 };
 
 -- ---------------------------------------------------------------- staffMember (Staff page; Joel 2026-11-11)
--- The list of staff the Admins see and edit on the Staff page (S-1 to S-4). Clerk is
+-- The list of staff the Admins see and edit on the Staff page. Clerk is
 -- the source of truth for roles: each staff member's role is on their Clerk account
 -- (publicMetadata.role) and travels in their session token, so no authorization reads this
 -- table. api-admin writes the role to Clerk first, then this row. One row per email; the id is
@@ -297,7 +297,7 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
 --   email: lower-case, @heisreal.today only ("just enforce @heisreal.today domain emails");
 --   role: 'Moderator' or 'Admin' (the Clerk role it was given);
 --   addedBy: the email of the Admin who added them (from their session token), NONE when the
---     deploy's baseline step added them (S-4); addedAt: when they were added.
+--     deploy's baseline step added them; addedAt: when they were added.
 -- Only api-admin's login reads or writes it, and only for an Admin (it checks the role);
 -- the migrator as a system user. Not personal story data: staff work emails, not on the
 -- erasure checklist.

@@ -35,7 +35,7 @@ export interface VerifiedClerkToken {
   /**
    * The person's primary email, lower-case, from the `email` claim, only when the token says it is
    * verified (`email_verified`, infra/clerk/dev.json). The Staff page names who added someone with
-   * it (S-1 to S-4), and a staff role counts only when it is `@heisreal.today` (S-5 A). Undefined
+   * it, and a staff role counts only when it is `@heisreal.today` (S-5 A). Undefined
    * otherwise.
    */
   email?: string;

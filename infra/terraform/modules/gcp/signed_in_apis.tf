@@ -150,7 +150,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
       # Moderation (M3 plan PR 1): api-admin signs moderators' one-hour player and picture
       # links with the same two token auth keys (the bunny root grants the access).
       # Staff roles (M3): api-admin writes them to Clerk with its secret key, named here
-      # (never the value), read when first needed; the baseline admins (S-4) on each start.
+      # (never the value), read when first needed; the baseline admins on each start.
       dynamic "env" {
         for_each = each.key == "api-admin" ? {
           CLERK_SECRET_KEY_SECRET = google_secret_manager_secret.clerk_secret_key.secret_id

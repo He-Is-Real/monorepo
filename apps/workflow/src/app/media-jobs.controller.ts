@@ -41,7 +41,7 @@ import {
 } from './render';
 
 /**
- * The result writer's routes (media-worker-final.html, sections 1 and 2; J5; audio-picture-video,
+ * The result writer's routes (media-worker-final.html, sections 1 and 2; the worker calls it directly; audio-picture-video,
  * the one-hour upload pass for the render's two): the media worker on Joel's machine calls them directly,
  * for each job it pulled from `media-jobs`. Cloud Run is
  * the gate: only the media-worker Google account holds run.invoker

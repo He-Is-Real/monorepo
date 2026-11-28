@@ -2,7 +2,7 @@ import type { Surreal } from 'surrealdb';
 import { createPeople, outcome, rows, TestDatabase } from './support/harness';
 
 /**
- * The Staff page's list, `staffMember` (S-1 to S-4; Joel 2026-11-11). Clerk holds the
+ * The Staff page's list, `staffMember`. Clerk holds the
  * roles; this table is the list Admins see and edit, through api-admin. The database itself
  * keeps three rules: only api-admin's login may read or write it, only @heisreal.today emails
  * (for staff), and never without an Admin.

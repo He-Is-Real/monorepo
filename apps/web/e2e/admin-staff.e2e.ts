@@ -9,7 +9,7 @@ import {
 } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
-// /admin/staff (S-1 to S-4; Joel 2026-11-11): an Admin sees the staff list, adds an
+// /admin/staff: an Admin sees the staff list, adds an
 // @heisreal.today email as a Moderator, makes them an Admin and removes them; the last Admin can't
 // be removed. Moderators see only Moderation; every other staff page is for Admins. The page fits
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin

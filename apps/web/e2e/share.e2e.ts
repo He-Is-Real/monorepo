@@ -519,7 +519,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].status).toBe('editing');
   });
 
-  test('the page shows and applies the admin’s limits, not numbers of its own (W3)', async ({
+  test('the page shows and applies the admin’s limits, not numbers of its own', async ({
     page,
     request,
   }) => {

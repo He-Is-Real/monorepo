@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { WEB_LIVE_URL } from './servers';
 
-// Go live (indexing on, D48 off) on its own server: crawlers are invited, the sitemap lists
+// Go live (indexing on) on its own server: crawlers are invited, the sitemap lists
 // the pages and published stories, and nothing says noindex. Dev's side (indexing off) is in
 // static-pages.e2e.ts. One device: none of this depends on the screen.
 

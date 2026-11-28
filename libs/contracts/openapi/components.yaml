@@ -396,7 +396,7 @@ components:
     Role:
       type: string
       description: |
-        Viewer(0) < User(1) < Moderator(2) < Admin(3) (S-1, Joel 2026-11-11: the old Admin is now Moderator, the old
+        Viewer(0) < User(1) < Moderator(2) < Admin(3) (the old Admin is now Moderator, the old
         SuperAdmin is now Admin). Held in Clerk `publicMetadata.role`; set on the Staff page.
       enum: [Viewer, User, Moderator, Admin]
 
@@ -1160,7 +1160,7 @@ components:
           type: string
           maxLength: 50000
           description: |
-            Required when `primaryFormat` is `written`. At most the settings' maximum (W3: default
+            Required when `primaryFormat` is `written`. At most the settings' maximum (default
             10,000 characters, `GET /v1/account/limits`; 50,000 is the hard ceiling). A written story
             may be saved shorter, but needs the settings' minimum (default 200, not counting leading and
             trailing spaces) to be submitted.
@@ -1198,7 +1198,7 @@ components:
         body:
           type: [string, 'null']
           maxLength: 50000
-          description: At most the settings' maximum (W3, default 10,000); the minimum applies at submit.
+          description: At most the settings' maximum (default 10,000); the minimum applies at submit.
         bylineName:
           type: [string, 'null']
           maxLength: 80
@@ -1217,7 +1217,7 @@ components:
     SubmissionLimits:
       type: object
       description: |
-        The limits that apply to the signed-in person (W3): the text and theme limits an admin
+        The limits that apply to the signed-in person: the text and theme limits an admin
         sets, and their own open-drafts and weekly-submission limits (the settings, or the admin's override
         for them; `null` = no limit, e.g. a trusted submitter).
       required: [storyText, themes, openDrafts, submissions, uploads]
@@ -1586,7 +1586,7 @@ components:
           format: date-time
         baseline:
           type: boolean
-          description: A baseline admin (S-4); each deploy makes them Admin again.
+          description: A baseline admin; each deploy makes them Admin again.
 
     BlockedEmail:
       type: object
@@ -1854,7 +1854,7 @@ components:
     SubmissionSettingsValues:
       type: object
       description: |
-        Every submission limit (W3), as `UpdateSubmissionSettings` takes them and
+        Every submission limit, as `UpdateSubmissionSettings` takes them and
         `GET /v1/admin/submission-settings` returns them. Each must be within its `bounds`, and
         `storyTextMin` ≤ `storyTextMax`, `themesMin` ≤ `themesMax`.
       required:

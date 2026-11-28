@@ -24,7 +24,7 @@ import { currentEvent, note, traceAttributes } from '@heisreal/logging/event';
  * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13; media-worker-final.html):
  * Bunny tells us a video finished encoding, failed or was deleted; we check the message really is
  * Bunny's, for our library, write a check job for its file to the mediaJob table first (a new
- * reason for an open job is added to it, J1), then send the job on `media-jobs` for the media
+ * reason for an open job is added to it), then send the job on `media-jobs` for the media
  * worker, which asks Bunny itself (the notice only says "go and look"), and then record the send
  * (sentAt, sends). The answer comes back through the result writer (apps/workflow).
  *
@@ -121,7 +121,7 @@ const errorName = (err: unknown) => (err instanceof Error ? err.name : 'error');
  * Sends a story's open jobs that haven't been sent yet. The database writes them itself when a
  * person submits a video or audio story (the check before it can be approved) or changes an
  * audio story's picture (a new picture video): Joel, 2026-11-07, audio-picture-video.html and
- * media-job-table.html J1. Runs on api-user's own login after the person's write; never throws,
+ * media-job-table.html. Runs on api-user's own login after the person's write; never throws,
  * as a job that couldn't be sent stays in the table for the 18:00 resend.
  */
 export async function sendStoryJobs(
@@ -248,7 +248,7 @@ export class BunnyWebhookController {
     const videoId = event['VideoGuid'];
     const eventId = event['EventId'];
     try {
-      // Written down first (J1), on api-user's own login: the check job for the file this video
+      // Written down first, on api-user's own login: the check job for the file this video
       // is (storyFile:<video id>), or the reason added to its open one.
       const queued = await retryOnConflict(
         async () =>

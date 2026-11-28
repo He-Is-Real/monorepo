@@ -1,6 +1,6 @@
 /**
  * workflow: the media result writer (M2 plan item 13; media-worker-final.html). A Cloud Run
- * service the media worker calls directly with its answers (J5); it writes them to the storyFile
+ * service the media worker calls directly with its answers; it writes them to the storyFile
  * rows and ends their mediaJob rows, signed in as service:workflow. Never on GKE; only the
  * media-worker Google account may call it (Cloud Run IAM).
  */

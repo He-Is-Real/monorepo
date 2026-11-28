@@ -42,7 +42,7 @@ const STAFF_ROLES: readonly StaffRole[] = ['Moderator', 'Admin'];
 /** Joel, 2026-11-11: "just enforce @heisreal.today domain emails only". */
 const STAFF_EMAIL = /^[a-z0-9._%+-]+@heisreal\.today$/;
 
-/** The baseline admins (S-4), from `baseline-admins.json`, lower-case. */
+/** The baseline admins, from `baseline-admins.json`, lower-case. */
 export const BASELINE_ADMINS: readonly string[] = baseline.admins.map((e) =>
   e.toLowerCase(),
 );
@@ -293,7 +293,7 @@ export class Staff {
 }
 
 /**
- * api-admin.yaml, tag Staff (S-1 to S-4; Joel 2026-11-11): the Staff page's list
+ * api-admin.yaml, tag Staff: the Staff page's list
  * and its changes, for Admins only. A change takes effect when the person's session token
  * is next renewed, within about a minute.
  */

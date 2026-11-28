@@ -1,7 +1,7 @@
 # Media ready (M2 plan item 13; D78, D126; media-worker-final.html): the job topic keeps messages in
-# London only and is the only media topic (no answers queue, no dead letters: Joel, 2026-11-07,
-# J4/J5); the worker's subscription never expires; only the worker may call the result writer;
-# the worker may pull jobs and call the writer but read no database password; only organisation
+# London only and is the only media topic (no answers queue, no dead letters: Joel, 2026-11-07);
+# the worker's subscription never expires; only the worker may call the result writer; the worker
+# may pull jobs and call the writer but read no database password; only organisation
 # people may act as it. Mock providers.
 
 mock_provider "google" {
@@ -107,7 +107,7 @@ run "jobs_wait_while_the_worker_is_off" {
       length(google_pubsub_subscription.media_worker[0].dead_letter_policy) == 0 &&
       google_pubsub_subscription.media_worker[0].enable_message_ordering == true
     )
-    error_message = "The worker's pull subscription never expires, keeps jobs 31 days, delivers in order per story and has no dead letters (J4)."
+    error_message = "The worker's pull subscription never expires, keeps jobs 31 days, delivers in order per story and has no dead letters."
   }
 }
 

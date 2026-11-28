@@ -11,12 +11,12 @@ import {
 import { draft, edit, ERASE, submit } from './support/world';
 
 /**
- * The submission limits, adjustable by an admin (W3: submissionSettings, with
+ * The submission limits, adjustable by an admin (submissionSettings, with
  * per-person overrides and the trusted mark in submitterLimits), and the 7-day submission record
  * that story deletion doesn't touch. The database enforces all of it, so no client or
  * api-user bug can get round it.
  */
-describe('submission limits, their settings and per-person overrides (D94, W3, D112, D113)', () => {
+describe('submission limits, their settings and per-person overrides (D94, D112, D113)', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let admin: Surreal;
