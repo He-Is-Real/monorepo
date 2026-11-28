@@ -197,8 +197,9 @@ export class ThemesController {
       // A deleted theme's fence (fence:theme-<id>) conflicts with a story adding it at the same
       // moment; the retry sees that story and takes the theme off it. Another admin's save at
       // the same moment fails the version check on the retry instead.
-      results = (await retryOnConflict(() =>
-        runQuery(this.db, SAVE_SQL, { ...changes, version, user, role }),
+      results = (await retryOnConflict(
+        () => runQuery(this.db, SAVE_SQL, { ...changes, version, user, role }),
+        { record: 'themeCatalog:current' },
       )) as unknown[];
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ERASE_ACCOUNT,
   type ErasureReason,
+  identityFence,
   PENDING_DELETION_DONE,
   PENDING_DELETION_FAILED,
   PENDING_DELETIONS_DUE,
@@ -61,13 +62,16 @@ export class Erasure {
   async erase(clerkUserId: string, reason: ErasureReason): Promise<void> {
     // Three tries, like every save a person waits on (the retries rule, it was 8). After
     // the third the person sees the usual error and presses Delete again; nothing is half-deleted.
-    const [user, pending] = await retryOnConflict(async () => {
-      const results = await runQuery(this.db, ERASE_ACCOUNT, {
-        clerkUserId,
-        reason,
-      });
-      return results[results.length - 2] as [string | undefined, string[]];
-    });
+    const [user, pending] = await retryOnConflict(
+      async () => {
+        const results = await runQuery(this.db, ERASE_ACCOUNT, {
+          clerkUserId,
+          reason,
+        });
+        return results[results.length - 2] as [string | undefined, string[]];
+      },
+      { record: identityFence(clerkUserId) },
+    );
     if (user) {
       // The record backup recovery replays from: on the request's event, or its own line
       // (same ref) if the caller already hung up and the event was written.

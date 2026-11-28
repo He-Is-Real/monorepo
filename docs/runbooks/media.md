@@ -341,7 +341,8 @@ delivery of a job is marked taken instead, with a `retry_limit` ERROR line
 (`what: media_job_delivery`), and the job, still open in the table, waits for the 18:00 resend.
 Any other copy of that job in the queue over the next 6 hours is marked taken unworked (the
 evening's resend, 12 hours after the last send, is tried as usual). The worker counts these in its
-memory (a restart starts again). Waiting does not count: a render while another render runs, or
+memory and in `$XDG_STATE_HOME/heisreal/media-worker/send-backs.json` (job ids and counts only),
+so a restart keeps them; delete that file to start every count again. Waiting does not count: a render while another render runs, or
 the writer's "not yet" (Bunny hasn't settled a picture, or doesn't agree yet that a video failed;
 a failed call to Bunny on a "failed" answer gets the same reply, so the worker can't count it,
 but the writer's own count still ends the job at its third). A message that isn't a job it can read is
@@ -391,10 +392,13 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
      Each evening at 18:00 London time (when Joel's machine is on) the housekeeping Job's media
      resend sends every job not ended whose last send (or, never sent, its writing) is over 12
      hours old again, adds the reason `resent` and counts the send, for three evenings: until the
-     job has been sent 4 times (its first send and three evenings), or is over 84 hours old (so a
-     failed send still uses up its evening). The run that makes its last send logs one
-     `retry_limit` ERROR line (`what: media_job_resend`; a manual rerun that evening may log it
-     again); after that it isn't sent again, and 12 hours on the moderators' list shows "a
+     job has been sent 4 times (its first send and three evenings), or its third London calendar
+     evening (the first 18:00 over 12 hours after it was written, and the next two) has passed, so a
+     failed send still uses up its evening and a clock change neither adds nor takes one. Ages are
+     counted to 18:00 that day, so a run that starts late loses no evening; a run started at another time counts as a late run of the last
+     18:00. Once its last send is made, or a send fails on its last evening by age, the run logs
+     one `retry_limit` ERROR line (`what: media_job_resend`; a manual rerun that evening logs it
+     again only if that last send failed); after that it isn't sent again, and 12 hours on the moderators' list shows "a
      problem on our side" until the worker answers it. Starting the worker is usually enough: the queue
      still holds the earlier sends for 31 days. A redelivered
      duplicate is harmless. To resend now: `gcloud run jobs execute housekeeping --region europe-west2 --wait
@@ -405,7 +409,7 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
      file, the person was asked for a new one: nothing to do), or ours, after 3 failures
      (`bunny_unavailable`, `worker_error`, `other`). For ours, the nightly housekeeping
      (`media-retry`) opens a new check of the file of a waiting story, or of a published story the
-     site took off itself, on up to 3 nights; the night that opens the third logs one
+     site took off itself, on up to 3 nights; the night that opens the third (once it is open) logs one
      `retry_limit` ERROR line (`what: media_nightly_retry`); after that the moderators' list shows
      "a problem on our side", and a story off the site stays off (never deleted automatically,
      Joel 2026-11-14). The jobs of a waiting story or one the site took off aren't tidied away after 30

@@ -1,6 +1,15 @@
 import type { CheckResult } from './bunny';
 import type { RenderPass, RenderResult } from './render';
-import { handleJob, type JobDeps, RenderSlot, SendBacks } from './worker';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  handleJob,
+  type JobDeps,
+  RenderSlot,
+  SendBacks,
+  sendBacksFile,
+} from './worker';
 import type { WriterCall, WriterReply } from './writer';
 
 /**
@@ -9,6 +18,7 @@ import type { WriterCall, WriterReply } from './writer';
  * worker.yaml: ack after a 2xx unless `/failed` says retry; redeliver after anything else.
  */
 const JOB = '01JC00000000000000000000AB';
+const OTHER_JOB = '01JC00000000000000000000CD';
 const VIDEO = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const READY: CheckResult = {
   answer: {
@@ -444,6 +454,71 @@ describe('a job sent back to the queue (the retries rule, RT-9)', () => {
     expect(sendBacks.spent(JOB)).toBe(true);
     now = Date.parse('2026-11-29T18:00:00Z');
     expect(sendBacks.spent(JOB)).toBe(false);
+  });
+
+  it('keeps its counts and spent jobs across a restart', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'send-backs-'));
+    try {
+      const file = join(dir, 'state', 'send-backs.json');
+      let now = Date.parse('2026-11-28T10:00:00Z');
+      const before = new SendBacks(() => now, sendBacksFile(file));
+      before.spend(JOB);
+      expect(before.failed(OTHER_JOB)).toBe(1);
+      // The worker restarts: a copy of the spent job is still marked taken, and the other
+      // job's count carries on.
+      now = Date.parse('2026-11-28T12:00:00Z');
+      const after = new SendBacks(() => now, sendBacksFile(file));
+      expect(after.spent(JOB)).toBe(true);
+      expect(after.failed(OTHER_JOB)).toBe(2);
+      // The memory still ends before that evening's resend.
+      now = Date.parse('2026-11-28T18:00:00Z');
+      expect(new SendBacks(() => now, sendBacksFile(file)).spent(JOB)).toBe(
+        false,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('starts with nothing remembered from a state file it cannot use, keeping its good entries', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'send-backs-'));
+    const now = Date.parse('2026-11-28T12:00:00Z');
+    const until = Date.parse('2026-11-28T17:55:00Z');
+    const fromFile = (saved: unknown) => {
+      const file = join(dir, 'send-backs.json');
+      writeFileSync(file, JSON.stringify(saved));
+      return new SendBacks(() => now, sendBacksFile(file));
+    };
+    try {
+      for (const saved of [
+        { counts: {} },
+        { counts: [null] },
+        { spentUntil: [3] },
+        { counts: 'x', spentUntil: [[JOB]] },
+        {
+          spentUntil: [
+            [JOB, '9'],
+            [7, until],
+            [OTHER_JOB, until, 1],
+          ],
+        },
+        [],
+        7,
+      ]) {
+        const sendBacks = fromFile(saved);
+        expect(sendBacks.spent(JOB)).toBe(false);
+        expect(sendBacks.spent(OTHER_JOB)).toBe(false);
+        expect(sendBacks.failed(JOB)).toBe(1);
+      }
+      const mixed = fromFile({
+        counts: [null, [OTHER_JOB, 2]],
+        spentUntil: [[JOB, until], 'x'],
+      });
+      expect(mixed.spent(JOB)).toBe(true);
+      expect(mixed.failed(OTHER_JOB)).toBe(3);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('never counts waiting: Bunny’s picture not settled yet', async () => {

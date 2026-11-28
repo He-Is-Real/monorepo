@@ -130,8 +130,8 @@ export class AccountController {
       throw invalid('/agreement', 'terms-of-use or testimony-consent');
     }
     const version = parseAgree(body);
-    return this.people.run(req, ({ session }) =>
-      agree(session, agreement, version),
+    return this.people.run(req, ({ session, user }) =>
+      agree(session, user, agreement, version),
     );
   }
 

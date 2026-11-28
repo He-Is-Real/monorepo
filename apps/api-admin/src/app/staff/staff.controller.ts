@@ -219,7 +219,9 @@ export class Staff {
     // No account had the email, so Clerk changed nothing: refuse before the list does.
     if (role !== null && accounts === 0 && !anyAccount) throw noAccount();
     try {
-      await retryOnConflict(() => this.write(email, role, addedBy));
+      await retryOnConflict(() => this.write(email, role, addedBy), {
+        record: `staffMember:${email}`,
+      });
     } catch (err) {
       // Put Clerk back as the table still says, then refuse.
       await this.toClerkAsTable(email);

@@ -94,7 +94,9 @@ export function isTransactionConflict(err: unknown): boolean {
 /**
  * What a conflict retry says about itself in the logs (the retries rule, Joel, 2026-11-27):
  * `record`, the record the saves fought over when the caller knows it (a person's `user` record,
- * whose fence both bumped), else the name of the query that conflicted. Ids only.
+ * whose fence both bumped), else the name of the query that conflicted: only where one statement
+ * picks and writes a batch of records (housekeeping's sender-address and request-key clean-ups),
+ * so no single record is known. Ids only.
  */
 export interface ConflictSubject {
   record?: string;

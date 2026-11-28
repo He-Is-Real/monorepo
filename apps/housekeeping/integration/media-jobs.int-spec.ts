@@ -12,7 +12,12 @@ import {
 import type { Surreal } from 'surrealdb';
 import { RUNS } from '../src/app/chores';
 import { housekeepingConfig, RefusedError } from '../src/app/config';
-import type { MediaJobMessage, MediaJobs } from '../src/app/media-jobs';
+import {
+  dueTimes,
+  type MediaJobMessage,
+  type MediaJobs,
+  resendEvening,
+} from '../src/app/media-jobs';
 import { runTasks, type Task, type TaskContext } from '../src/app/tasks';
 
 /** Google's media-jobs queue, in memory: what was sent, in order. */
@@ -38,6 +43,11 @@ describe('housekeeping: media jobs', () => {
   let housekeeping: Surreal;
   let pat: Surreal;
   let queue: FakeQueue;
+  /**
+   * The test's one clock: fixtures count to its evening and every sweep runs at it, so a test
+   * that starts just before 18:00 London time and sweeps just after reads the same.
+   */
+  let now: Date;
   const logs: Record<string, unknown>[] = [];
   let n = 0;
 
@@ -62,13 +72,17 @@ describe('housekeeping: media jobs', () => {
     );
     return { job: queued.job, story, video };
   };
-  /** As api-user records its send, `ago` (a SurrealQL duration) ago. */
+  /**
+   * As api-user records its send, `ago` (a SurrealQL duration) before the evening a run started
+   * now belongs to (the resend counts every time to it, not to the clock), so these tests read
+   * the same at any time of day.
+   */
   const sent = (job: string, ago: string) =>
     run(
       migrator,
       `UPDATE type::record('mediaJob', $job) SET sends += 1,
-         sentAt = time::now() - <duration> $ago`,
-      { job, ago },
+         sentAt = <datetime> $evening - <duration> $ago`,
+      { job, ago, evening: resendEvening(now).toISOString() },
     );
   /** As the result writer ends it (`ago` ago: only a system user may say when). */
   const ended = (
@@ -106,7 +120,7 @@ describe('housekeeping: media jobs', () => {
         mediaJobs: queue,
         dryRun: false,
         maxDeletions: 50,
-        now: new Date(),
+        now,
         ...over,
       },
       (entry) => logs.push(entry),
@@ -147,10 +161,69 @@ describe('housekeeping: media jobs', () => {
   });
   beforeEach(() => {
     queue = new FakeQueue();
+    now = new Date();
   });
   afterAll(() => t?.close());
 
   describe('the 18:00 resend', () => {
+    it('counts a run to its evening: 18:00 London time that day, or the day before', () => {
+      const at = (iso: string) => resendEvening(new Date(iso)).toISOString();
+      // Winter (GMT): a run 7 minutes late, and a manual run the next morning.
+      expect(at('2026-11-28T18:07:00Z')).toBe('2026-11-28T18:00:00.000Z');
+      expect(at('2026-11-29T10:00:00Z')).toBe('2026-11-28T18:00:00.000Z');
+      // Summer (BST): 18:00 in London is 17:00 UTC.
+      expect(at('2026-07-01T17:00:00Z')).toBe('2026-07-01T17:00:00.000Z');
+      expect(at('2026-07-01T16:59:59Z')).toBe('2026-06-30T17:00:00.000Z');
+      // Across the autumn clock change (25 October 2026).
+      expect(at('2026-10-25T12:00:00Z')).toBe('2026-10-24T17:00:00.000Z');
+    });
+
+    // A job's evenings are London calendar evenings: across a clock change two 18:00s are 23 or
+    // 25 hours apart, which must give no job a fourth evening and take no job's third.
+    it('gives a never-sent job three evenings and one last one across both clock changes', () => {
+      const hour = 60 * 60 * 1000;
+      const evenings = (queuedAt: number) => {
+        const out: { evening: string; final: boolean }[] = [];
+        // A run 7 minutes late each evening, for six evenings after the job was written.
+        let evening = resendEvening(new Date(queuedAt)).getTime();
+        for (let k = 0; k < 7; k++) {
+          const t = dueTimes(new Date(evening + 7 * 60 * 1000));
+          // The resend's conditions on a job never sent (DUE): written no earlier than overAt,
+          // over 12 hours before the evening; its last evening if written before finalAt.
+          if (
+            queuedAt >= Date.parse(t.overAt) &&
+            queuedAt < Date.parse(t.eveningAt) - 12 * hour
+          ) {
+            out.push({
+              evening: t.eveningAt,
+              final: queuedAt < Date.parse(t.finalAt),
+            });
+          }
+          evening = resendEvening(new Date(evening + 30 * hour)).getTime();
+        }
+        return out;
+      };
+      // Spring (29 March 2026): the review's case, then every half hour over two days.
+      expect(evenings(Date.parse('2026-03-26T05:05:00Z'))).toEqual([
+        { evening: '2026-03-26T18:00:00.000Z', final: false },
+        { evening: '2026-03-27T18:00:00.000Z', final: false },
+        { evening: '2026-03-28T18:00:00.000Z', final: true },
+      ]);
+      // Autumn (25 October 2026): its first evening still in summer time.
+      expect(evenings(Date.parse('2026-10-23T05:30:00Z'))).toEqual([
+        { evening: '2026-10-24T17:00:00.000Z', final: false },
+        { evening: '2026-10-25T18:00:00.000Z', final: false },
+        { evening: '2026-10-26T18:00:00.000Z', final: true },
+      ]);
+      for (const start of ['2026-03-26T00:00:00Z', '2026-10-22T23:00:00Z']) {
+        for (let h = 0; h < 72; h += 0.5) {
+          const got = evenings(Date.parse(start) + h * hour);
+          expect(got.length).toBe(3);
+          expect(got.map((e) => e.final)).toEqual([false, false, true]);
+        }
+      }
+    });
+
     it('sends again only open jobs last sent over 12 hours ago, as api-user sends them, and records it', async () => {
       const due = await openJob();
       await sent(due.job, '13h');
@@ -233,7 +306,13 @@ describe('housekeeping: media jobs', () => {
       // The first send (api-user's) and two evenings' resends, the last 13 hours ago.
       for (let i = 0; i < 3; i++) await sent(used.job, '13h');
 
+      // Its last send fails: no line yet, as it is tried again (here: a rerun the same evening).
+      queue.failing = true;
       let lines = await retryLimits(() => sweep(RUNS['media-resend']));
+      expect(lines).toEqual([]);
+      queue.failing = false;
+
+      lines = await retryLimits(() => sweep(RUNS['media-resend']));
       expect(queue.sent.map((s) => s.job.jobId)).toContain(used.job);
       expect(await job(used.job)).toMatchObject({ sends: 4 });
       expect(lines).toEqual([
@@ -243,8 +322,8 @@ describe('housekeeping: media jobs', () => {
       // Unanswered 13 hours on: not sent again, nothing more logged, and the moderators see it.
       await run(
         migrator,
-        `UPDATE type::record('mediaJob', $job) SET sentAt = time::now() - 13h`,
-        { job: used.job },
+        `UPDATE type::record('mediaJob', $job) SET sentAt = <datetime> $evening - 13h`,
+        { job: used.job, evening: resendEvening(now).toISOString() },
       );
       queue = new FakeQueue();
       lines = await retryLimits(() => sweep(RUNS['media-resend']));
@@ -276,11 +355,25 @@ describe('housekeeping: media jobs', () => {
       const lost = await openJob();
       queue.failing = true;
       const hour = 60 * 60 * 1000;
+      // The next London calendar evening after `evening` (itself an 18:00): 23 to 25 hours on.
+      const nextEvening = (evening: Date) =>
+        resendEvening(new Date(evening.getTime() + 30 * hour));
+      // Its first evening: the first 18:00 strictly over 12 hours after it was written (as
+      // stored), the evening after the latest one at or before that.
+      const [{ queuedAt }] = await rows<{ queuedAt: string }>(
+        migrator,
+        `SELECT <string> queuedAt AS queuedAt FROM ONLY type::record('mediaJob', $job)`,
+        { job: lost.job },
+      );
+      let evening = nextEvening(
+        resendEvening(new Date(Date.parse(queuedAt) + 12 * hour)),
+      );
+      // Each run starts 7 minutes late, which must cost no evening.
       const evenings: { tried: boolean; lines: unknown[] }[] = [];
-      for (const after of [13, 37, 61, 85]) {
+      for (let k = 0; k < 4; k++, evening = nextEvening(evening)) {
         const lines = await retryLimits(() =>
           sweep(RUNS['media-resend'], {
-            now: new Date(Date.now() + after * hour),
+            now: new Date(evening.getTime() + 7 * 60 * 1000),
           }),
         );
         evenings.push({

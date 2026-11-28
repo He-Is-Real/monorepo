@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { MAX_TRIES } from '@heisreal/logging';
 import { writeRetryLimit } from '@heisreal/logging/event';
 
@@ -8,6 +9,15 @@ import { writeRetryLimit } from '@heisreal/logging/event';
  * stored anywhere (an erased account is just `status = 'deleted'`).
  */
 export type ErasureReason = 'account_deleted' | 'clerk_user_deleted';
+
+/**
+ * The fence a Clerk id's first sign-in and its erasure both write (`fence:identity-<sha256>`,
+ * schema-01-system.surql), named in the logs when two of them conflict: the record they fought
+ * over. The same fingerprint as the database's `crypto::sha256($clerkUserId)`.
+ */
+export function identityFence(clerkUserId: string): string {
+  return `fence:identity-${createHash('sha256').update(clerkUserId).digest('hex')}`;
+}
 
 /**
  * EraseAccount, run by api-user on its own service login in one transaction

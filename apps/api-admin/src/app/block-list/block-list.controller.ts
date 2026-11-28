@@ -246,18 +246,20 @@ export class BlockListController {
     const { email: by } = await this.people.authenticate(req);
     let created = false;
     try {
-      const [added] = (await retryOnConflict(() =>
-        runQuery(
-          this.db,
-          `IF (SELECT VALUE id FROM ONLY type::record($table, $value)) = NONE {
+      const [added] = (await retryOnConflict(
+        () =>
+          runQuery(
+            this.db,
+            `IF (SELECT VALUE id FROM ONLY type::record($table, $value)) = NONE {
              CREATE type::record($table, $value)
                CONTENT { ${FIELD[kind]}: $value, addedBy: $by, note: $note } RETURN NONE;
              RETURN true;
            } ELSE {
              RETURN false;
            };`,
-          { table: TABLE[kind], value, by: by ?? undefined, note },
-        ),
+            { table: TABLE[kind], value, by: by ?? undefined, note },
+          ),
+        { record: `${TABLE[kind]}:${value}` },
       )) as [unknown];
       created = added === true;
     } catch (err) {

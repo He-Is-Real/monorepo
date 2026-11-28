@@ -110,15 +110,17 @@ export async function readAgreements(
  */
 export async function agree(
   person: SurrealQueryable,
+  user: unknown,
   name: AgreementName,
   version: number,
 ): Promise<AgreementState> {
   const { pointer, table } = AGREEMENTS[name];
   try {
-    await retryOnConflict(() =>
-      runQuery(
-        person,
-        `BEGIN TRANSACTION;
+    await retryOnConflict(
+      () =>
+        runQuery(
+          person,
+          `BEGIN TRANSACTION;
          LET $v = type::record($table, $version);
          IF $v != fn::legal::latest($table) {
            THROW 'agreement_version_changed: a newer version was saved since the page showed this one';
@@ -127,8 +129,10 @@ export async function agree(
            UPDATE $auth SET ${pointer} = $v, ${pointer}AgreedAt = time::now() RETURN NONE;
          };
          COMMIT TRANSACTION;`,
-        { table, version },
-      ),
+          { table, version },
+        ),
+      // The person's own `user` row, which two saves of theirs both write.
+      { record: String(user) },
     );
   } catch (err) {
     throw agreementRefusalOf(err) ?? err;
