@@ -189,6 +189,7 @@ Bring in the 24 existing testimonies. Before that:
 ## Media work ⚪
 
 - ⚪ Trusted uploaders become a "media" staff group, with their own upload limits
+- ⚪ Revisit: should sharing links show the story's own picture instead of the site's brand picture?
 
 ## Known issues
 
