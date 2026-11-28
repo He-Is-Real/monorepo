@@ -43,6 +43,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Media work               | ⚪     | A "media" staff group for trusted uploaders                  |
 | Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
 | Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
+| Forms                    | ⚪     | The contact form asks what kind of request it is             |
 
 ## M0 Foundations ✅
 
@@ -66,7 +67,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 
 ## M2 Accounts and sharing 🟡
 
-Almost everything is built. Three steps are left.
+Almost everything is built. Four steps are left.
 
 - ✅ Sign up and sign in with Google or email
 - ✅ Agree to the terms, consent and privacy texts, and agree again when they change
@@ -76,6 +77,7 @@ Almost everything is built. Three steps are left.
 - ✅ My submissions: see each story's status, edit or delete it
 - ✅ Delete my account, with all its stories and files
 - ✅ Download my data
+- ⚪ Download my data adds a full link to each story's own page, so nobody pieces links together
 - ✅ Favourites (a "Favourites only" switch on browse)
 - ✅ NEW badge on stories from the last 7 days
 - ✅ Admin pages for limits, themes and the legal texts
@@ -200,6 +202,11 @@ Bring in the 24 existing testimonies. Before that:
 ## Gift Aid ⚪
 
 - ⚪ Donations offer Gift Aid; the charity is now registered
+
+## Forms ⚪
+
+- ⚪ The contact form offers a choice of request type, for example "support needed" or "deletion
+  request"
 
 ## Known issues
 
