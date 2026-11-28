@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { MAX_TRIES } from '@heisreal/logging';
+import { londonEvening, MAX_TRIES } from '@heisreal/logging';
 import { writeRetryLimit } from '@heisreal/logging/event';
 import { VIDEO_ID, type CheckResult } from './bunny';
 import type { RenderPass, Renderer } from './render';
@@ -223,52 +223,18 @@ export function sendBacksFile(path: string): SendBacksStore {
   };
 }
 
-/**
- * The evening media resend's hour, London time (housekeeping.tf, `media_resend_schedule`
- * "0 18 * * *" in Europe/London). Change both together.
- */
-const RESEND_HOUR_LONDON = 18;
 /** How long before the resend's hour a spent job's memory ends, so a slightly early run is tried. */
 const RESEND_MARGIN_MS = 5 * 60 * 1000;
 
-const londonParts = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London',
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric',
-});
-
-/** London's wall-clock time at `ms`, read as if it were UTC (so the difference is the offset). */
-function londonWallClock(ms: number): number {
-  const p = Object.fromEntries(
-    londonParts.formatToParts(ms).map((x) => [x.type, Number(x.value)]),
-  );
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-}
-
 /**
  * When a job spent at `at` stops being marked taken: a few minutes before the first 18:00 London
- * time after `at`. Spent at 17:00, the 18:00 resend is tried; spent at 18:05 (during that
- * evening's resend), copies are dropped until just before the next day's. 18:00 never falls in a
- * clock change (those are at 01:00 UTC), so the offset read at that day's 18:00 is exact.
+ * time after `at` (the London evening sum is shared with the housekeeping: `londonEvening`,
+ * @heisreal/logging). Spent at 17:00, the 18:00 resend is tried; spent at 18:05 (during that
+ * evening's resend), copies are dropped until just before the next day's.
  */
 export function resendSuppressedUntil(at: number): number {
-  const wall = new Date(londonWallClock(at));
-  for (let day = 0; ; day++) {
-    const wallEvening = Date.UTC(
-      wall.getUTCFullYear(),
-      wall.getUTCMonth(),
-      wall.getUTCDate() + day,
-      RESEND_HOUR_LONDON,
-    );
-    // Shift by London's offset at (about) that evening to get the real instant.
-    const evening = wallEvening - (londonWallClock(wallEvening) - wallEvening);
-    if (evening > at) return evening - RESEND_MARGIN_MS;
-  }
+  const today = londonEvening(at);
+  return (today > at ? today : londonEvening(at, 1)) - RESEND_MARGIN_MS;
 }
 
 /**

@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin.
 Data: none.
-Next id: REQ-LOOK-047
+Next id: REQ-LOOK-048
 
 ## Every page
 
@@ -10,6 +10,7 @@ Next id: REQ-LOOK-047
 - **REQ-LOOK-037** Body text sits in a reading column of at most about 80 characters a line. [R1]
 - **REQ-LOOK-038** A page laid out in columns may be wider than the site's 1200 px content width, as long as no single column is wider than 1200 px. [J-2026-11-17-BRW]
 - **REQ-LOOK-039** In the header at 1280 px and wider with large text, the main links wrap onto more lines instead of running over the logo. [PR-257]
+- **REQ-LOOK-047** Every date and time the site shows is in UK time, whoever is looking and wherever they are. [DT-3]
 
 ## Pieces
 

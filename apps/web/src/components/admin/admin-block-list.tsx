@@ -119,6 +119,7 @@ const day = (iso: string) =>
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Europe/London',
   });
 const path = (kind: Kind, value: string) =>
   `/v1/admin/block-list/${kind}/${encodeURIComponent(value)}`;

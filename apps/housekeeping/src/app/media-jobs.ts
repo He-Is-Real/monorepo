@@ -1,5 +1,5 @@
 import { PubSub } from '@google-cloud/pubsub';
-import { MAX_TRIES } from '@heisreal/logging';
+import { londonEvening, MAX_TRIES } from '@heisreal/logging';
 import { traceAttributes, writeRetryLimit } from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 import { withTimeout } from '@heisreal/secrets';
@@ -99,75 +99,29 @@ export const MAX_SENDS = 1 + MAX_TRIES;
  * manual rerun the same evening repeats the line only for a job whose last send failed in the
  * first run (nothing stored says the line was written). If the job stays unanswered, the
  * moderators' list shows "Can't be reviewed yet: a problem on our side"
- * (fn::media::our_problem's `unanswered`, which holds the same 4 sends, and 84 hours and 12 hours
- * as plain hours: off by an hour only for a job whose evenings cross a clock change). If the
- * worker answers later (Pub/Sub keeps the message 31 days), the job ends as usual.
+ * (fn::media::our_problem's `unanswered`, which holds the same 4 sends, and 84 hours and 12 hours).
+ * That flag is an elapsed rule on purpose, not a second copy of these evenings (Joel, 2026-11-28,
+ * dates-and-times.html DT-2 A): 84 hours lands close to the third evening, and can be up to an
+ * hour off it when the evenings cross a clock change. It only changes what the moderators' list
+ * shows. If the worker answers later (Pub/Sub keeps the message 31 days), the job ends as usual.
  */
 const EVENINGS = MAX_TRIES;
 
 /**
- * The evening resend's hour, London time (housekeeping.tf, `media_resend_schedule` "0 18 * * *"
- * in Europe/London; the media worker's RESEND_HOUR_LONDON). Change all three together.
- */
-const RESEND_HOUR_LONDON = 18;
-
-const londonParts = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Europe/London',
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric',
-});
-
-/** London's wall-clock time at `ms`, read as if it were UTC (so the difference is the offset). */
-function londonWallClock(ms: number): number {
-  const p = Object.fromEntries(
-    londonParts.formatToParts(ms).map((x) => [x.type, Number(x.value)]),
-  );
-  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-}
-
-/**
- * 18:00 London time on the London calendar day `day` (a UTC date's year, month and day, which
- * may overflow: Date.UTC carries it). 18:00 never falls in a clock change (those are at 01:00
- * UTC), so the offset read at that day's 18:00 is exact.
- */
-function eveningOn(year: number, month: number, day: number): number {
-  const wallEvening = Date.UTC(year, month, day, RESEND_HOUR_LONDON);
-  return wallEvening - (londonWallClock(wallEvening) - wallEvening);
-}
-
-/**
- * The evening a run belongs to: the latest 18:00 London time at or before `now`. A run started at
- * 18:07 belongs to that 18:00; a manual run at 10:00 to the evening before (as a late rerun of
- * it).
+ * The evening a run belongs to: the latest 18:00 London time at or before `now` (the London
+ * evening sum is shared with the media worker: `londonEvening`, @heisreal/logging). A run started
+ * at 18:07 belongs to that 18:00; a manual run at 10:00 to the evening before (as a late rerun
+ * of it).
  */
 export function resendEvening(now: Date): Date {
   const at = now.getTime();
-  const wall = new Date(londonWallClock(at));
-  for (let day = 0; ; day--) {
-    const evening = eveningOn(
-      wall.getUTCFullYear(),
-      wall.getUTCMonth(),
-      wall.getUTCDate() + day,
-    );
-    if (evening <= at) return new Date(evening);
-  }
+  const today = londonEvening(at);
+  return new Date(today <= at ? today : londonEvening(at, -1));
 }
 
 /** The 18:00 London time `days` calendar days before `evening` (itself an 18:00). */
 function eveningsBefore(evening: Date, days: number): Date {
-  const wall = new Date(londonWallClock(evening.getTime()));
-  return new Date(
-    eveningOn(
-      wall.getUTCFullYear(),
-      wall.getUTCMonth(),
-      wall.getUTCDate() - days,
-    ),
-  );
+  return new Date(londonEvening(evening.getTime(), -days));
 }
 
 const HOUR_MS = 60 * 60 * 1000;

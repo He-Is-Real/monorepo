@@ -89,6 +89,7 @@ Almost everything is built. Four steps are left.
 - ✅ An audio story becomes a video of its picture
 - ✅ A video's thumbnail is cropped to the video's shape, or picked from a moment in the video
 - ✅ Pictures of any size, even tiny pixel art (enlarged with crisp edges)
+- ✅ Every date and time on the site is shown in UK time, for everyone
 - ⏸ Joel connects his PC to the video checker (it then renews its own sign-in while it runs; after
   more than a day switched off, Joel connects it again)
 - ⚪ Accounts that never agree to the terms are deleted after 30 days

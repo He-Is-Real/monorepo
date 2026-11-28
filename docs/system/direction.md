@@ -2,7 +2,7 @@
 
 Who: anyone building the site and the services behind it.
 Data: none.
-Next id: REQ-DIR-029
+Next id: REQ-DIR-031
 
 These lines say what we build with today. None is a promise to users; the behaviour files hold those. Engineering may change anything not written here, as long as every behaviour still holds. Changing a line on this page comes to the founder with the reason, the cost and the benefit.
 
@@ -25,6 +25,11 @@ These lines say what we build with today. None is a promise to users; the behavi
 
 - **REQ-DIR-010** The database is SurrealDB, hosted by us. [BE-2]
 - **REQ-DIR-011** Before production, dev's data is wiped and rebuilt rather than migrated. [BE-2]
+
+## Dates and times
+
+- **REQ-DIR-029** Times are stored and passed as exact UTC moments, and turned into UK time only when shown to a person. [DT-1]
+- **REQ-DIR-030** A rule about the London clock (a time of day, evenings) is worked out in one place; everything else reads its result. [DT-1]
 
 ## Code
 

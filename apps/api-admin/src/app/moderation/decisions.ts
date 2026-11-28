@@ -162,7 +162,11 @@ export function parseAnyway(body: unknown): boolean {
   return value;
 }
 
-/** The time in a `media_recently_uploaded` refusal ("… it can be approved after <time>"). */
+/**
+ * The time in a `media_recently_uploaded` refusal ("… it can be approved after <time>"), a UTC
+ * timestamp the database puts in the text (fn::story::approval_wait; its wording is pinned by
+ * libs/database's approval-wait.int-spec.ts). Not one: no time is given.
+ */
 function availableAtOf(message: string): string | undefined {
   const at = /can be approved after (\S+)/.exec(message)?.[1];
   return at && !Number.isNaN(Date.parse(at))

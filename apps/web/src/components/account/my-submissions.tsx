@@ -120,6 +120,7 @@ const DATE = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
   year: 'numeric',
+  timeZone: 'Europe/London',
 });
 /** The day a story goes, as the UK sees it (where the site and its nightly clean-up run). */
 const LONG_DATE = new Intl.DateTimeFormat('en-GB', {

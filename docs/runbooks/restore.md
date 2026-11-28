@@ -14,7 +14,7 @@ Run the drill every few months and after big schema changes, and update the line
 
 ## What a backup is
 
-Every night at 02:30 UTC a Kubernetes job exports the whole `heisreal/main` database (schema,
+Every night at 02:30 London time a Kubernetes job exports the whole `heisreal/main` database (schema,
 logins and rows) to one text file and uploads it to Cloud Storage:
 
 ```

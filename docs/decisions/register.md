@@ -5,6 +5,9 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| DT-3 | 2026-11-28 | Every time on the site is shown in UK time, whoever is looking | REQ-LOOK-047 | in force | dates-and-times.html |
+| DT-2 | 2026-11-28 | The moderators' "a problem on our side" flag keeps its 84-hour elapsed rule, said so in the code | libs/database/schema/schema-04-stories.surql, apps/housekeeping/src/app/media-jobs.ts | in force | dates-and-times.html |
+| DT-1 | 2026-11-28 | Times are exact UTC moments, UK time only on screen; a London-clock rule is worked out in one place | REQ-DIR-029, REQ-DIR-030 | in force | dates-and-times.html |
 | PL-Q5 | 2026-11-28 | Agents end pull requests and doc footers with tool, model and thinking mode "on behalf of" their developer | WORK-008 | in force | knowledge-system-public-lines.html |
 | PL-Q4 | 2026-11-28 | No Apple-only technology, except open standards that Apple also supports | PRIN-03 | in force | knowledge-system-public-lines.html |
 | PL-Q3 | 2026-11-28 | Before production the database moves to the latest official SurrealDB release | WORK-013 | in force | knowledge-system-public-lines.html |

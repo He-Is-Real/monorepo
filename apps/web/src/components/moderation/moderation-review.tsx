@@ -404,6 +404,7 @@ function blockNoteStart(story: ModerationStory): string {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
+        timeZone: 'Europe/London',
       })})`
     : '';
   // Capped so the start alone fits a note: a long title is shortened with "…".

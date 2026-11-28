@@ -315,7 +315,7 @@ it's redeployed:
 
 ## Backups and restore
 
-The CronJob runs at 02:30 UTC: it exports `heisreal/main` as `backup` and uploads
+The CronJob runs at 02:30 London time, an hour before the housekeeping: it exports `heisreal/main` as `backup` and uploads
 `gs://<bucket>/surrealdb/heisreal-main-<timestamp>.surql` with a create-only PUT (the job can't
 read or overwrite earlier backups). Backups are Article 9 data: UK bucket, readable only by
 developers, deleted after 30 days, part of the GDPR erasure/retention map.
