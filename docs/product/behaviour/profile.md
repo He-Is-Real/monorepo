@@ -43,8 +43,8 @@ Next id: REQ-PRO-039
 ## Download my data
 
 - **REQ-PRO-028** Download my data gives one file of everything we hold about the Signed-in person, explained in plain words: their stories in every status, what they agreed to and when, their hearts, their limits and their sign-in details from the sign-in service. [RQ-52]
-- **REQ-PRO-037** The file is structured JSON, and each video and picture in it comes with full links made when the file is built, so nobody has to piece the data together. [RQ-52]
-- **REQ-PRO-038** Each of the person's stories and each story they hearted also comes with the full link to its page on the site. (planned) [RQ-52]
+- **REQ-PRO-037** The file is structured JSON, and every link in it is a full link made when the file is built, so nobody has to piece the data together. [RQ-52]
+- **REQ-PRO-038** Each of the person's stories and each story they hearted comes with the full link to its page on the site while that story is public, and each uploaded video or audio file with a video host id comes with a link to play it at the video host. [XL-2026-11-28]
 - **REQ-PRO-029** The file holds each story's whole status history: their own sends and edits, moderators' decisions with their comments, signed as REQ-MOD-016 says, never with who made them, and the site's own hides and shows while a video can't play. [R6]
 - **REQ-PRO-030** On their own sends, the file holds the IP address they sent from while it is still kept. [BL-4]
 - **REQ-PRO-031** On their own sends, the file holds the email they sent it with. [EM-1]

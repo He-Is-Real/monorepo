@@ -80,7 +80,7 @@ Almost everything is built. Four steps are left.
 - ✅ My submissions: see each story's status, edit or delete it
 - ✅ Delete my account, with all its stories and files
 - ✅ Download my data
-- ⚪ Download my data adds a full link to each story's own page, so nobody pieces links together
+- ✅ Download my data links to each story's own page and each uploaded video
 - ✅ Favourites (a "Favourites only" switch on browse)
 - ✅ NEW badge on stories from the last 7 days
 - ✅ Admin pages for limits, themes and the legal texts
