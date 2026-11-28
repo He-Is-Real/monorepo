@@ -35,6 +35,13 @@ run "site_url_passed_to_web" {
     e.value if e.name == "SITE_URL"]) == "https://web-jbxp6odnsa-nw.a.run.app"
     error_message = "web gets SITE_URL from web_site_url."
   }
+
+  # Download my data links to story pages under the same origin (XL-5).
+  assert {
+    condition = one([for e in google_cloud_run_v2_service.signed_in_api["api-user"].template[0].containers[0].env :
+    e.value if e.name == "SITE_URL"]) == "https://web-jbxp6odnsa-nw.a.run.app"
+    error_message = "api-user gets SITE_URL from web_site_url."
+  }
 }
 
 run "site_url_refuses_a_path" {

@@ -1651,7 +1651,7 @@ function myDataOf(s, token, mine) {
   return {
     about: {
       format: 'he-is-real-my-data',
-      formatVersion: 2,
+      formatVersion: 3,
       generatedAt,
       linksExpireAt,
       summary:
@@ -1692,6 +1692,11 @@ function myDataOf(s, token, mine) {
       } = storyMine(s, id, st);
       return {
         ...rest,
+        // XL-1 A: a page link only while the story is on the site.
+        pageUrl:
+          st.status === 'approved'
+            ? `http://localhost/stories/${rest.slug}`
+            : null,
         onSiteNow: st.status === 'approved',
         media: media.map((m) => ({
           ...m,
@@ -1726,7 +1731,7 @@ function myDataOf(s, token, mine) {
     favourites: [...mine].map(([storyId]) => ({
       storyId,
       heartedAt: generatedAt,
-      publicPath: null,
+      pageUrl: null,
     })),
     limits: {
       trusted: s.trusted,

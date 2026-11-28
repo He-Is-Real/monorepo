@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| XL-2026-11-28 | 2026-11-28 | Download my data links each public story to its own page, and each uploaded video to the video host | REQ-PRO-038 | in force | export-links-and-already-blocked.html |
 | AB-2 | 2026-11-28 | Re-adding a blocked entry says "was already blocked"; a note typed then is not saved, and the page says so | REQ-ACC-067 | in force | export-links-and-already-blocked.html |
 | AB-1 | 2026-11-28 | Block list adds answer 201 when new and 200 when already listed, with the same body | libs/contracts/openapi/api-admin.yaml | in force | export-links-and-already-blocked.html |
 | RQ-134 | 2026-11-28 | A deleted account's sign-in account is deleted last, signing the person out everywhere | REQ-DAT-050 | in force | knowledge-system-rule-questions.html |

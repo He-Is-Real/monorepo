@@ -24,6 +24,30 @@ import {
 import { heldVideoIds, LINK_SECONDS, readHeld, toExport } from './my-data';
 import { currentEvent } from '@heisreal/logging/event';
 
+/** The site's public origin for story-page links (XL-5: web_site_url, as `SITE_URL`). */
+export const SITE_URL = Symbol('SITE_URL');
+
+/**
+ * `SITE_URL`, an http(s) origin with no path or trailing slash; unset or empty: `null`, and the
+ * file carries no story-page links. Anything else fails startup.
+ */
+export function siteUrlFromEnv(
+  env: Record<string, string | undefined> = process.env,
+): string | null {
+  const value = env['SITE_URL']?.trim() ?? '';
+  if (value === '') return null;
+  let origin: string | null = null;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:' || url.protocol === 'http:')
+      origin = url.origin;
+  } catch {
+    // reported below
+  }
+  if (origin !== value) throw new Error('SITE_URL is not an http(s) origin');
+  return value;
+}
+
 /**
  * "Download my data" (GDPR Art 15 and Art 20; M2 plan PR 12): `GET /v1/account/export`, the
  * profile's Your data. Everything the database holds about the person, read in their own session
@@ -42,6 +66,7 @@ export class ExportController {
     private readonly urls: MediaUrls,
     @Inject(CLERK_BACKEND) private readonly clerk: ClerkBackend,
     @Inject(BUNNY_STREAM) private readonly bunny: BunnyStream | null,
+    @Inject(SITE_URL) private readonly siteUrl: string | null,
   ) {}
 
   @Get()
@@ -66,6 +91,7 @@ export class ExportController {
       role: role as string,
       signIn,
       urls: this.urls.expiringIn(LINK_SECONDS),
+      siteUrl: this.siteUrl,
       mp4Heights,
       generatedAt,
     });
@@ -132,5 +158,8 @@ export class ExportController {
   }
 }
 
-@Module({ controllers: [ExportController] })
+@Module({
+  controllers: [ExportController],
+  providers: [{ provide: SITE_URL, useFactory: () => siteUrlFromEnv() }],
+})
 export class ExportModule {}
