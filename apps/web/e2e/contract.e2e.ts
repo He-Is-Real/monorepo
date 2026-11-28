@@ -599,6 +599,10 @@ test('the stub api-admin’s block list fits the contract', async ({
   };
   const list = '/v1/admin/block-list';
   expect((await call('GET', list)).status).toBe(200);
+  // New on the list: 201; already there: 200 (AB-1 A).
+  expect((await call('PUT', `${list}/emails/a%40example.com`)).status).toBe(
+    201,
+  );
   expect((await call('PUT', `${list}/emails/a%40example.com`)).status).toBe(
     200,
   );
@@ -609,7 +613,7 @@ test('the stub api-admin’s block list fits the contract', async ({
         note: 'Advert stories',
       })
     ).status,
-  ).toBe(200);
+  ).toBe(201);
   expect((await call('PUT', `${list}/ips/nope`)).status).toBe(400);
   expect(
     (

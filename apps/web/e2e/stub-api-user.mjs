@@ -92,7 +92,8 @@
 //   session starting `admin-clerk-down` gets 502 `clerk_unavailable`.
 // - api-admin's block list (G21 D): `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
 //   /v1/admin/block-list/{emails|ips}/{value}`, Admins only, kept per session from one blocked
-//   email; values checked and stored like the real one. An Admin's moderation view of
+//   email; values checked and stored like the real one, adding answers 201 when new and 200 when
+//   already listed (AB-1 A). An Admin's moderation view of
 //   `mod_video` carries a sender IP address and email (`senderIp`, `senderEmail`), and of
 //   `mod_written` only an email, already blocked (EM-1 B, EM-2); each says whether the session's
 //   block list holds it. Everyone else's are null. A moderator's status entries name the staff
@@ -652,13 +653,17 @@ async function changeBlocks(req, res, session, kind, raw) {
   if (req.method === 'PATCH') {
     if (i < 0) return problem(res, 404, 'Not found', 'not_found');
     list[i].note = note;
-  } else if (i < 0)
+  } else if (i < 0) {
     list.unshift({
       [key]: value,
       addedBy: 'e2e-admin@heisreal.today',
       addedAt: new Date().toISOString(),
       note,
     });
+    // AB-1 A: new on the list.
+    return send(res, 201, { id: value, version: null });
+  }
+  // Already listed (AB-2 A: it keeps its first note), or a note change.
   return send(res, 200, { id: value, version: null });
 }
 

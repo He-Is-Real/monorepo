@@ -120,14 +120,19 @@ describe('the block list (api-admin)', () => {
   beforeEach(() => migrator.query('DELETE blockedEmail; DELETE blockedIp;'));
 
   it('an Admin adds emails and IP addresses, sees who added each and when, and removes them', async () => {
+    // New on the list: 201. Already on it: 200, the same body (AB-1 A).
     expect(await blockEmail('Spammer@Example.com')).toEqual({
+      status: 201,
+      body: { id: 'spammer@example.com', version: null },
+    });
+    expect((await blockIp('203.0.113.7')).status).toBe(201);
+    expect((await blockIp('2001:DB8:0:0:0:0:0:1')).body.id).toBe('2001:db8::1');
+    // Adding again changes nothing, and says it was already there.
+    expect(await blockEmail('spammer@example.com')).toEqual({
       status: 200,
       body: { id: 'spammer@example.com', version: null },
     });
-    expect((await blockIp('203.0.113.7')).status).toBe(200);
-    expect((await blockIp('2001:DB8:0:0:0:0:0:1')).body.id).toBe('2001:db8::1');
-    // Adding again changes nothing.
-    expect((await blockEmail('spammer@example.com')).status).toBe(200);
+    expect((await blockIp('2001:db8::1')).status).toBe(200);
 
     const list = await call('GET', '');
     expect(list.status).toBe(200);
@@ -190,12 +195,14 @@ describe('the block list (api-admin)', () => {
           note: '  Advert stories, 20 Nov.  ',
         })
       ).status,
+    ).toBe(201);
+    // Blocking again keeps the first note (AB-2 A).
+    expect(
+      (await call('PUT', email, admin(), { note: 'Something else' })).status,
     ).toBe(200);
-    // Blocking again keeps the first note.
-    await call('PUT', email, admin(), { note: 'Something else' });
     expect(
       (await call('PUT', '/ips/203.0.113.7', admin(), { note: '   ' })).status,
-    ).toBe(200);
+    ).toBe(201);
     const notes = async () => {
       const { body } = await call('GET', '');
       return [
@@ -250,7 +257,7 @@ describe('the block list (api-admin)', () => {
           note: '\u0085Private reason\u0085',
         })
       ).status,
-    ).toBe(200);
+    ).toBe(201);
     expect(
       (
         await call('PATCH', '/ips/203.0.113.7', admin(), {

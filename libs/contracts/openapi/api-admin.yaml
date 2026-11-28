@@ -822,8 +822,9 @@ paths:
         Command `BlockEmail`: from now on the email can't create an account or send a story, until an
         Admin removes it. Someone who already has an account keeps it (and can still read, edit and
         delete their own things), but can't send a story. An Admin can block a story's sender from its
-        moderation view (`senderEmail`, EM-2), which calls this route. Adding an email already on the list changes
-        nothing (it keeps who added it first, and its note). The body's optional `note` says why it is
+        moderation view (`senderEmail`, EM-2), which calls this route. `201` when the email is new on
+        the list, `200` when it was already there, with the same body (AB-1 A, Joel 2026-11-28). Adding
+        an email already on the list changes nothing (it keeps who added it first, and its note; AB-2 A). The body's optional `note` says why it is
         blocked (BN-2, Joel 2026-11-22); the moderation view starts it with the story's title and date
         (BN-7). No `If-Match` (an entry has no version); `version` is `null`. `400` for something that
         isn't an email address, or a note over 500 characters.
@@ -836,8 +837,14 @@ paths:
             schema:
               $ref: './components.yaml#/components/schemas/BlockNote'
       responses:
+        '201':
+          description: The email is now on the block list (it wasn't before).
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/CommandResult'
         '200':
-          description: The email is on the block list.
+          description: The email was already on the block list; nothing changed.
           content:
             application/json:
               schema:
@@ -929,8 +936,9 @@ paths:
         Command `BlockIp`: from now on no story can be sent from this exact address, until an Admin
         removes it (reading and accounts aren't affected). An Admin finds a recent sender's address on
         the story's moderation view (`senderIp`, kept 30 days), with a Block button there that calls
-        this route (EM-2). Adding an address already on the list
-        changes nothing (it keeps its first adder and note). The body's optional `note` says why it is
+        this route (EM-2). `201` when the address is new on the list, `200` when it was already there,
+        with the same body (AB-1 A, Joel 2026-11-28). Adding an address already on the list changes
+        nothing (it keeps its first adder and note; AB-2 A). The body's optional `note` says why it is
         blocked (BN-2, Joel 2026-11-22; BN-7 from the moderation view). `version` is `null`. `400` for
         something that isn't an IP address, or a note over 500 characters. The answer's `id` is the
         address as stored.
@@ -943,8 +951,14 @@ paths:
             schema:
               $ref: './components.yaml#/components/schemas/BlockNote'
       responses:
+        '201':
+          description: The address is now on the block list (it wasn't before).
+          content:
+            application/json:
+              schema:
+                $ref: './components.yaml#/components/schemas/CommandResult'
         '200':
-          description: The address is on the block list.
+          description: The address was already on the block list; nothing changed.
           content:
             application/json:
               schema:
