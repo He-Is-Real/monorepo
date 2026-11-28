@@ -5,6 +5,8 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| AB-2 | 2026-11-28 | Re-adding a blocked entry says "was already blocked"; a note typed then is not saved, and the page says so | REQ-ACC-067 | in force | export-links-and-already-blocked.html |
+| AB-1 | 2026-11-28 | Block list adds answer 201 when new and 200 when already listed, with the same body | libs/contracts/openapi/api-admin.yaml | in force | export-links-and-already-blocked.html |
 | RT-17 | 2026-11-27 | Not measured first: build the cap of 3 now; raise a number later only where errors show a need | docs/how-the-app-works.md, libs/logging/src/retries.ts | in force | retries-cap.html |
 | RT-16 | 2026-11-27 | Retries follow four kinds: person waiting, background work, duty that must finish, finding the way back | docs/how-the-app-works.md, libs/logging/src/retries.ts | in force | retries-cap.html |
 | RT-15 | 2026-11-27 | When the nightly re-checks of a story's failed media check run out, one error line is logged for a developer | REQ-MOD-108 | in force | retries-cap.html |
