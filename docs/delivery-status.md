@@ -41,6 +41,8 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Emails                   | ⚪     | Confirmation and result emails to storytellers               |
 | Recording in the browser | ⚪     | Record a video or audio story straight in the browser        |
 | Media work               | ⚪     | A "media" staff group for trusted uploaders                  |
+| Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
+| Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
 
 ## M0 Foundations ✅
 
@@ -139,7 +141,6 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ Donate page with one-off and monthly giving (Stripe test mode)
 - ✅ My profile links monthly donors to Stripe to change or stop their gift
 - ⚪ Recording donors in our database
-- ⚪ Gift Aid, once the charity is registered
 
 ## M5 Admin dashboard ⚪
 
@@ -191,6 +192,14 @@ Bring in the 24 existing testimonies. Before that:
 
 - ⚪ Trusted uploaders become a "media" staff group, with their own upload limits
 - ⚪ Revisit: should sharing links show the story's own picture instead of the site's brand picture?
+
+## Impact numbers ⚪
+
+- ⚪ Home's impact figures, built properly with real figures
+
+## Gift Aid ⚪
+
+- ⚪ Donations offer Gift Aid; the charity is now registered
 
 ## Known issues
 
