@@ -17,7 +17,7 @@ import { COMMON, FAN_HEARTS, loadDataset, RARE } from './dataset';
 import type { ScaleState } from './global-setup';
 
 /**
- * The local scale test (database review 2, B2): LOCAL ONLY, never GCP or Bunny, and not in
+ * The local scale test (database review 2): LOCAL ONLY, never GCP or Bunny, and not in
  * CI. A SurrealDB (the cluster's version, RocksDB) holds SCALE_STORIES stories (default 50,000)
  * with a lot of history: sent back and resubmitted, hidden and shown again by a moderator,
  * approved then taken down to edit, rejected, drafts. Videos, audio and pictures are storyFile rows the

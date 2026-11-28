@@ -15,7 +15,7 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // for Bunny Stream's TUS server (stub-api-user.mjs; its answers are checked against api-user.yaml
 // in contract.e2e.ts). The real RequestUpload and its database rules are
 // apps/api-user/integration/uploads.int-spec.ts and libs/database/integration/uploads.int-spec.ts;
-// a real upload to Bunny is the dev behavioural suite's. Each test is its own person (T4).
+// a real upload to Bunny is the dev behavioural suite's. Each test is its own person.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
 /** The testimony consent's box (plan 4e), before a first story. */

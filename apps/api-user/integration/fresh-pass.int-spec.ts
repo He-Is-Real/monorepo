@@ -322,7 +322,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     ]);
   });
 
-  it('an email blocked while api-user waits on Bunny for the file can’t send the story: 403, nothing submitted (block list, G21 D)', async () => {
+  it('an email blocked while api-user waits on Bunny for the file can’t send the story: 403, nothing submitted (block list, G21)', async () => {
     const id = await readyVideo('blkd');
     const { sessionId } = pass('blkd');
     const token = clerk.token('user_blkd', {

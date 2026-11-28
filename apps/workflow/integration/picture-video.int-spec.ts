@@ -285,7 +285,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
     });
   });
 
-  describe('the pass (K1) and the new video (1B)', () => {
+  describe('the pass and the new video', () => {
     it('makes a new video titled with the story’s id, and passes an hour’s upload to that one video only', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
@@ -527,7 +527,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
     });
 
-    it('a ready video’s check never touches its picture: no call to Bunny, thumbnailOf and thumbnailPath as api-user left them (P1-13 A, RE-2 B)', async () => {
+    it('a ready video’s check never touches its picture: no call to Bunny, thumbnailOf and thumbnailPath as api-user left them (P1-13 A, RE-2)', async () => {
       const story = await newStory('video');
       const video = await upload(story, 'video');
       const path = await picture(story);

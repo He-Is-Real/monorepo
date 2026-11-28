@@ -105,7 +105,7 @@ async function HeaderAccount() {
   const publishableKey = clerkPublishableKey();
   const apiUser = apiUserUrl();
   const fixtureName = e2eSignedInName();
-  // e2e: a stand-in for Clerk's control, signed out or signed in (T4; never in deployments).
+  // e2e: a stand-in for Clerk's control, signed out or signed in (never in deployments).
   if (e2eFixtures())
     return fixtureName ? (
       <FixtureSignedInAccount name={fixtureName} apiUserUrl={apiUser} />

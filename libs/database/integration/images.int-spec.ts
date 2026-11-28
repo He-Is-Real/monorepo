@@ -209,7 +209,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     expect((await image('dan_w')).image).toBeUndefined();
   });
 
-  it('takes a picture of any size from 1 pixel up (Joel 2026-11-21, thumbnail crop TC-7 A: no smallest size)', async () => {
+  it('takes a picture of any size from 1 pixel up (Joel 2026-11-21, thumbnail crop TC-7: no smallest size)', async () => {
     const sam = await person('sam');
     await draft(sam, 'sam_w');
     expect(

@@ -5,7 +5,7 @@ name: Build images (reusable)
 # (tools/scripts/image-tag.sh), so unchanged services are skipped; the git SHA
 # goes in an OCI label instead. Decision doc:
 # project context/research/image-build-efficiency.html. One job (pipeline
-# speed review, P2): the "what changed?" check, then every changed service built
+# speed review): the "what changed?" check, then every changed service built
 # side by side (tools/scripts/image-push.sh).
 
 on:

@@ -54,7 +54,7 @@ export function siteUrlFromEnv(
  * alone, so it can't include anyone else's rows; then what Clerk holds, read with
  * Clerk's secret key and never stored. Media never pass through here: each item is its Bunny id
  * and links signed for 7 days (the media link signer, `MediaUrls`; Joel 2026-11-06, B): to watch it, and
- * to download Bunny's MP4 copy of it where Bunny made one (C1; Bunny's API says which, one call
+ * to download Bunny's MP4 copy of it where Bunny made one (Bunny's API says which, one call
  * per video, as the database doesn't know). The browser fetches nothing through us. All or
  * nothing: if Clerk or Bunny can't answer, the person gets `503` and tries again, never a file
  * that silently misses their sign-in details or a download link.

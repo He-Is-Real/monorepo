@@ -460,7 +460,7 @@ describe('browse API over the dev dataset', () => {
   });
 
   describe('themes (themes plan v3)', () => {
-    it('?theme= lists only the published stories that carry it; an unknown id lists them all (A8)', async () => {
+    it('?theme= lists only the published stories that carry it; an unknown id lists them all', async () => {
       const { ids } = await walk(`theme=${themeId('hope')}`);
       expect(ids).toEqual(
         latestFirst.filter((id) =>

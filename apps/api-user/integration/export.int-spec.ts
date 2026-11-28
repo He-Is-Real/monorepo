@@ -348,7 +348,7 @@ describe('download my data', () => {
       }),
     ).toMatchObject({ ok: true });
     await processed(await t.service('workflow'), 'ann_video');
-    // Encoded since the library makes MP4 copies (C1): one per resolution.
+    // Encoded since the library makes MP4 copies: one per resolution.
     bunnyApi.videos.set(annVideo, {
       status: 4,
       length: 30,
@@ -591,7 +591,7 @@ describe('download my data', () => {
     expect(expires).toBe(new Date(file.about.linksExpireAt).getTime());
     expect(expires - before).toBeGreaterThan(WEEK_MS - 60_000);
     expect(expires - before).toBeLessThanOrEqual(WEEK_MS + 60_000);
-    // Her video as a file (C1): the largest MP4 copy Bunny made, signed with the Stream zone's
+    // Her video as a file: the largest MP4 copy Bunny made, signed with the Stream zone's
     // key for that file alone, expiring with the rest.
     expect(clip.mp4Url).toBe(
       signCdnUrl(

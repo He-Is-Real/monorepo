@@ -25,7 +25,7 @@ export default defineConfig({
   outputDir: `${root}test-output/behavioural/results`,
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
-  // Cloud Run scales to zero: warm-up.ts wakes every service first, so no test retries (T4).
+  // Cloud Run scales to zero: warm-up.ts wakes every service first, so no test retries.
   globalSetup: './warm-up.ts',
   retries: 0,
   timeout: 60_000,

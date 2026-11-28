@@ -165,7 +165,7 @@ describe('favourites', () => {
     expect((await heart(bob, 'ann_live')).ok).toBe(true);
     await edit(ann, 'ann_live');
     expect(await heartsOf('bob')).toEqual(['ann_live']);
-    // Lists show only stories the person can read as published, so it no longer shows (C15).
+    // Lists show only stories the person can read as published, so it no longer shows.
     expect(
       await rows(
         bob,

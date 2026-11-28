@@ -58,7 +58,7 @@ resource "bunnynet_stream_library" "media" {
   # token) and every CDN file, HLS, thumbnails and MP4s included, a signed,
   # expiring URL (CDN token). The player signs its own HLS requests. Both use
   # the Stream pull zone's key (secrets.tf), which api-public-read signs with.
-  # Requests without a Referer header are allowed (B and C1, Joel 2026-11-06):
+  # Requests without a Referer header are allowed (Joel 2026-11-06):
   # "Download my data" links are opened from the file, pasted into an address
   # bar or a download tool, which send none, and Bunny refuses those with 403
   # (Bunny's docs, "MP4 downloads"). With no referrer list, the block only

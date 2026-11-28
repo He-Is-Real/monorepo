@@ -92,7 +92,7 @@ paths:
         sets it at Bunny when the story is sent (Joel, 2026-11-17).
 
         The worker's answer about the job's Bunny video, made fresh at Bunny just before the call. In one
-        database transaction, signed in as `service:workflow` (Joel, 2026-11-07: F1, the worker calling the writer directly, and the round 3
+        database transaction, signed in as `service:workflow` (Joel, 2026-11-07: an older answer never undoes a newer one, the worker calling the writer directly, and the round 3
         fix), the writer applies it to the job's storyFile row and ends the job:
         - `gone`: the file isn't one its story shows now (replaced, removed, the story deleted), or a
           `ready` answer's `title` isn't the story's id. Nothing is written to the file.

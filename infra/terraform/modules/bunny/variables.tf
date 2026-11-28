@@ -125,7 +125,7 @@ variable "readonly_key_readers" {
 }
 
 variable "result_writer_readers" {
-  description = "Audio picture videos (K1) and a video's own picture (part A): the result writer, as serviceAccount:workflow@<project>.iam.gserviceaccount.com. It may read the Stream library key (it makes picture videos and signs the worker's one-hour upload pass), the images token key (10-minute links to a story's picture) and the sound zone's token key (2-minute links to one MP4 copy of an audio file, R3), and no other bunny-* secret. Empty: no reader."
+  description = "Audio picture videos and a video's own picture: the result writer, as serviceAccount:workflow@<project>.iam.gserviceaccount.com. It may read the Stream library key (it makes picture videos and signs the worker's one-hour upload pass), the images token key (10-minute links to a story's picture) and the sound zone's token key (2-minute links to one MP4 copy of an audio file), and no other bunny-* secret. Empty: no reader."
   type        = set(string)
   default     = []
   validation {

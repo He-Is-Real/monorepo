@@ -573,7 +573,7 @@ describe('moderation, the read side (api-admin)', () => {
     );
   });
 
-  it('shows an Admin, never a Moderator, the IP address a story was sent from while it is under 30 days old (block list, G21 D)', async () => {
+  it('shows an Admin, never a Moderator, the IP address a story was sent from while it is under 30 days old (block list, G21)', async () => {
     await draft(ann, 'ann_ip');
     await run(
       ann,
@@ -601,7 +601,7 @@ describe('moderation, the read side (api-admin)', () => {
     ).toBe(null);
   });
 
-  it('shows an Admin, never a Moderator, the email a story was sent with, kept as long as the story, and whether it and the address are blocked (EM-1 B, EM-2)', async () => {
+  it('shows an Admin, never a Moderator, the email a story was sent with, kept as long as the story, and whether it and the address are blocked (EM-1, EM-2)', async () => {
     await draft(ann, 'ann_em');
     await run(
       ann,

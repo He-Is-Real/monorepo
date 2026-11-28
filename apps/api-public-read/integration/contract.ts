@@ -3,7 +3,7 @@ import { Contract } from '@heisreal/contracts/testing';
 import type { NextFunction, Request, Response } from 'express';
 
 /**
- * Every response the app sends in these tests is checked against api-public-read.yaml (T3):
+ * Every response the app sends in these tests is checked against api-public-read.yaml:
  * web's e2e stub is checked against the same contract, so neither side can drift. Problems are
  * collected here and fail the test that caused them (contract-setup.ts).
  */

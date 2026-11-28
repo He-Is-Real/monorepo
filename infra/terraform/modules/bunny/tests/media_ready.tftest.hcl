@@ -114,7 +114,7 @@ run "webhook_only_to_the_route" {
   expect_failures = [var.stream_webhook_url]
 }
 
-# Audio picture videos (Joel, 2026-11-07, K1; 2026-11-08, R3): the result writer reads exactly the
+# Audio picture videos (Joel, 2026-11-07 and 2026-11-08): the result writer reads exactly the
 # library key, the images token key and the sound zone's token key; the worker holds no key to
 # Bunny's storage. The sound zone reads the stored files with no cache, behind signed links only.
 run "picture_videos_keys" {

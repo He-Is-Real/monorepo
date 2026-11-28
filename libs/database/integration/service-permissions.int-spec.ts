@@ -25,7 +25,7 @@ import {
  * denial below asserts both the empty result and, through the migrator, that the row really
  * is unchanged or absent.
  */
-describe('service identities (D13 B)', () => {
+describe('service identities (D13)', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let svc: Record<'publicRead' | 'apiUser' | 'admin' | 'workflow', Surreal>;

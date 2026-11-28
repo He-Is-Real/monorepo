@@ -286,7 +286,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     ).toEqual([]);
   });
 
-  it('marks dev’s Clerk test accounts trusted submitters who agreed to the latest texts, signed in before or not (D112, C1)', async () => {
+  it('marks dev’s Clerk test accounts trusted submitters who agreed to the latest texts, signed in before or not (D112)', async () => {
     const migrator = await t.migrator();
     await run(
       migrator,

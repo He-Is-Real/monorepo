@@ -112,9 +112,9 @@ DEFINE EVENT OVERWRITE user_fence ON user                         -- erasure, bi
 -- count per story on their profile later, never who gave it: not built). Planned: that count is
 -- a counter in its own table, kept by favourite_rules, never on story (it would bump
 -- story.version); the owner reads only the number. One per person and story. A heart needs the person to have
--- agreed to the latest terms of use (plan 4e, Q2: their own write) and a story that is public now
+-- agreed to the latest terms of use (plan 4e: their own write) and a story that is public now
 -- (approved: its newest status entry). A story that stops being public later keeps the
--- heart, but lists show public stories only, so it no longer shows (C15). Person-linked twice: a new
+-- heart, but lists show public stories only, so it no longer shows. Person-linked twice: a new
 -- heart fences both the person and the story's owner. Erasure deletes the person's hearts
 -- (user_erasure_favourites), and deleting a story deletes the hearts on it (story_erasure_cascade). Nothing about a heart changes after it is made.
 -- Joel, 2026-11-05: the id is a ULID, which starts with the moment the heart was made, so

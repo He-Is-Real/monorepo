@@ -84,7 +84,7 @@ const APPEARANCE = {
 
 /**
  * e2e only (E2E_FIXTURES): the page without Clerk, which loads from Clerk's servers (the suite
- * runs without the network, T4; the real one is checked on dev). A box the size of Clerk's
+ * runs without the network; the real one is checked on dev). A box the size of Clerk's
  * card, saying where sign-in would return to.
  */
 export function FixtureSignInPanel({ returnTo }: { returnTo: string }) {

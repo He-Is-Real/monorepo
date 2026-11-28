@@ -38,7 +38,7 @@ describe('verifyClerkToken', () => {
     });
   });
 
-  it('counts a Moderator or Admin role only with a verified @heisreal.today email; else a User (S-5 A)', () => {
+  it('counts a Moderator or Admin role only with a verified @heisreal.today email; else a User (S-5)', () => {
     const role = (claims: Record<string, unknown>) =>
       verifyClerkToken(clerk.token('user_ann', claims), config).role;
     for (const staff of ['Moderator', 'Admin']) {

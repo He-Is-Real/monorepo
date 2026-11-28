@@ -15,7 +15,7 @@ export default defineConfig({
     globalSetup: 'integration/support/global-setup.ts',
     testTimeout: 30_000,
     hookTimeout: 30_000,
-    // The same on every machine (T4): files at once against the one SurrealDB container.
+    // The same on every machine: files at once against the one SurrealDB container.
     maxWorkers: 3,
   },
 });

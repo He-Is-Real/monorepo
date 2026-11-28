@@ -122,7 +122,7 @@ async function Home({ keep }: { keep: boolean }) {
       ? listThemes()
       : listThemes().catch(whenUnavailable('home', [] as ThemeCategory[])),
   ]);
-  // One row per category that has highlighted themes (themes plan v3, Q3 B).
+  // One row per category that has highlighted themes (themes plan v3).
   const tracks = categories
     .map((c) => ({ ...c, themes: c.themes.filter((t) => t.highlighted) }))
     .filter((c) => c.themes.length > 0);

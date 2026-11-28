@@ -75,7 +75,7 @@ describe('the public answer cache (R13)', () => {
 
   const WEBSITE_KEY_VALUE = 'test-website-key-0123456789abcdef';
 
-  it('writes one search event for every search, also one answered from memory or as a 304, none for web’s own (LG-2g A)', async () => {
+  it('writes one search event for every search, also one answered from memory or as a 304, none for web’s own (LG-2g)', async () => {
     const searches: Record<string, unknown>[] = [];
     const before = [...LOG_SINKS];
     LOG_SINKS.splice(0, LOG_SINKS.length, {

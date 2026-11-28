@@ -19,7 +19,7 @@
  * in <head> sets the class before first paint (apps/web src/lib/theme.ts), so there's no flash.
  *
  * Light, WCAG 2.1 on --background (#ffffff): foreground #1a1a1a 17.4:1, secondary text
- * #55555c 7.4:1 (the one grey for quieter text, TX-1 A), links #3d7a7e 4.9:1, primary button #2f6467 with white
+ * #55555c 7.4:1 (the one grey for quieter text, TX-1), links #3d7a7e 4.9:1, primary button #2f6467 with white
  * text 6.7:1, faint #8a8a93 3.4:1 (large text and input borders only, 3:1 for UI), danger
  * #c62828 5.6:1 (4.8:1 on the surface; white on it 5.6:1), success #1e7e45 5.1:1, warning
  * #8a5a00 5.9:1 (and white on it 5.9:1). Brand teal #4e9ba0 is 3.2:1 on white: logo and

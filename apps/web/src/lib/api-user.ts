@@ -167,7 +167,7 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   'image_not_uploaded',
   'image_changed',
   'nothing_to_resume',
-  // A moderator approving a story whose file isn't ready yet (Joel, 2026-11-10, E-9; M3 plan PR 6)
+  // A moderator approving a story whose file isn't ready yet (Joel, 2026-11-10; M3 plan PR 6)
   'media_not_ready',
   'media_recently_uploaded',
   'media_still_processing',

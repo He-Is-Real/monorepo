@@ -40,7 +40,7 @@ export default defineConfig({
   outputDir: `${root}test-output/e2e/results`,
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
-  // The same everywhere (T4): no retry to hide a flaky test, and as many workers locally as on
+  // The same everywhere: no retry to hide a flaky test, and as many workers locally as on
   // a 4-vCPU CI runner.
   retries: 0,
   workers: 4,
@@ -99,7 +99,7 @@ export default defineConfig({
       },
       reuseExistingServer: false,
     },
-    // A stand-in for Clerk's "Sign in" on every server (T4): no test waits for Clerk over the
+    // A stand-in for Clerk's "Sign in" on every server: no test waits for Clerk over the
     // network.
     web(WEB_PORT, STUB_PORT, { E2E_FIXTURES: 'true' }),
     web(WEB_LIVE_PORT, STUB_LIVE_PORT, {

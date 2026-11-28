@@ -711,7 +711,7 @@ paths:
         truth: `publicMetadata.role` on the Clerk user with that verified email. There are no invitations
         (S-7): the person creates an account with that email first, and with no such account the change
         is refused (`400`, nothing changed). Then it adds or updates the list. The role counts only while
-        their sign-in token carries that verified `@heisreal.today` email (S-5 A). Clerk holds no version, so there is no `If-Match` and `version` is
+        their sign-in token carries that verified `@heisreal.today` email (S-5). Clerk holds no version, so there is no `If-Match` and `version` is
         `null`; setting the same role again changes nothing. Takes effect when the person's session token
         is next renewed, within about a minute. `400` for an email outside `@heisreal.today`, an email
         no Clerk account has verified, or a role other than Moderator or Admin; `409 last_admin` for demoting the last Admin (the database refuses

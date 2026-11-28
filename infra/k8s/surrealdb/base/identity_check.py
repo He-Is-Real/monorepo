@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Readiness check for SurrealDB's identities (D13 B): the identity-check sidecar.
+"""Readiness check for SurrealDB's identities (D13): the identity-check sidecar.
 
 SurrealDB's startup init (init.surql.tmpl) is one transaction, but the server starts even when
 it fails, and /health is 200 during and after a failed import. This check is what makes the pod

@@ -47,7 +47,7 @@ const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
 
 /**
  * The signed-in person's role once api-user has told us, else `undefined`. It is the role as it
- * counts (S-5 A): api-user reads it with the same check as api-admin (`effectiveRole`), so a
+ * counts (S-5): api-user reads it with the same check as api-admin (`effectiveRole`), so a
  * Moderator or Admin without a verified @heisreal.today email comes back as a User and sees no
  * staff links or pages.
  */

@@ -54,7 +54,7 @@ const PREAMBLE = `
  *
  * Read from the status log's (status, publishedAt) index in that order (current approved entries
  * only), filtered by the story's format and theme, until a page is full (3.2.4 stops the index
- * scan at the LIMIT; local scale test, B2): never the whole story table. The cursor is a range
+ * scan at the LIMIT; local scale test): never the whole story table. The cursor is a range
  * on publishedAt (inclusive; the cursor's own story and those before it at the same instant are
  * left out), and the page's last instant is read whole, so ties sort by id across pages too. Then
  * the story cards for that one page. Keep it one sort field and a range on it: an ORDER BY on two

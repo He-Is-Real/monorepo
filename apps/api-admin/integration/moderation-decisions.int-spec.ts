@@ -321,7 +321,7 @@ describe('moderation, the decisions (api-admin)', () => {
     );
   });
 
-  it('decisions name what was reviewed (G14 B): a story that changed since is refused, a forged or missing tag too', async () => {
+  it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     // Background work changing the version alone changes nothing reviewed.
@@ -399,7 +399,7 @@ describe('moderation, the decisions (api-admin)', () => {
     }
   });
 
-  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11 B, G24)', async () => {
+  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
     // A picture uploaded just now: its link can be used for 10 minutes.
@@ -647,7 +647,7 @@ describe('moderation, the decisions (api-admin)', () => {
       ).status,
     ).toBe(200);
 
-  it('every taken-down story, whoever took it down, can be rejected or sent back with a note (OV-2 A)', async () => {
+  it('every taken-down story, whoever took it down, can be rejected or sent back with a note (OV-2)', async () => {
     // Taken down by a moderator, then rejected (refused before a take-down could be overturned).
     const hidByMod = await waiting();
     expect(
@@ -719,7 +719,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual(['Please leave out the surname.']);
   });
 
-  it('a rejected story can be approved again; one published before keeps its first publication date (OV-1 C, OV-5 A)', async () => {
+  it('a rejected story can be approved again; one published before keeps its first publication date (OV-1, OV-5)', async () => {
     // Rejected while waiting: never published, so it is published now.
     const fresh = await waiting();
     await rejectNow(fresh);
@@ -785,7 +785,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await statusOf(migrator, id)).toBe('rejected');
   });
 
-  it('a rejected story can be sent back with a note, or put back in the waiting list unchanged (OV-1 C, OV-3 A)', async () => {
+  it('a rejected story can be sent back with a note, or put back in the waiting list unchanged (OV-1, OV-3)', async () => {
     const id = await waiting();
     await rejectNow(id);
     const rejected = await open(id);

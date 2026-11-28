@@ -53,7 +53,7 @@ export function ShareWithClerk({
 
 /**
  * e2e only (E2E_FIXTURES): signed in with the fixture token (to the stub api-user), or signed
- * out, without Clerk (T4: no network).
+ * out, without Clerk (no network).
  */
 export function ShareWithFixture({
   signedIn,

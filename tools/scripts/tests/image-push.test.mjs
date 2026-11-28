@@ -1,5 +1,5 @@
 // tools/scripts/image-push.sh: Release Images (and Snapshot images) build the changed services
-// side by side (pipeline speed review, P2), skip a tag that already exists, keep each service's
+// side by side (pipeline speed review), skip a tag that already exists, keep each service's
 // layer cache scope, and never end green with a missing digest. Run against a stub `docker` whose
 // builds each wait until every expected build has started, so the services only finish if they
 // really run at once.

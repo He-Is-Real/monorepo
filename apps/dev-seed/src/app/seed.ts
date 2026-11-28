@@ -18,7 +18,7 @@ import type { SeedVars } from './plan';
  * shared beyond the dev site.
  *
  * dev's Clerk test accounts (the dataset's testAccounts) are marked trusted submitters
- * and, like the fixture people, agree to the latest terms of use and testimony consent (C1).
+ * and, like the fixture people, agree to the latest terms of use and testimony consent.
  * Its newcomer accounts (newcomerAccounts) go back to never having agreed to either, so their
  * next sign-in meets the terms step; a system user may clear a pointer, nobody else may.
  *

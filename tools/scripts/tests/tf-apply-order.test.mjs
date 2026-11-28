@@ -2,7 +2,7 @@
 // gcp's services access to keys they read at start-up (api-user's link-signing keys), so a gcp
 // apply that starts a revision needing a new grant must wait for it. This evaluates the real
 // `if:` of apply-gcp for each way the bunny side can end. Also: one run per merge, and no apply
-// unless the merge's CI passed on main (pipeline speed review, P1).
+// unless the merge's CI passed on main (pipeline speed review).
 //
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';

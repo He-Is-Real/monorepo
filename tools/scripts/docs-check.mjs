@@ -543,16 +543,17 @@ for (const f of agentsFiles('')) {
 }
 
 // --- Old decision ids cited without a register row --------------------------------------------
-// Ids shaped like D72, LG-9b, TX-8 or J- with a date in tracked text files. Approximate on purpose;
+// Ids shaped like D72, LG-9b, S-4, TX-8 or J- with a date in tracked text files, and dashless ones
+// like T4 or Q6c cited in brackets: first inside them, or after a comma or semicolon. Approximate on purpose;
 // the glyph table's letter-number strings and this checker's own test fixtures are skipped.
 const OLD_ID =
-  /\b(?:D\d{1,3}|[A-Z]{1,4}-\d{1,2}[a-z]?|J-\d{4}-\d{2}-\d{2}(?:-[A-Z]{2,5}[a-z]?|[a-z])?)\b/g;
+  /\b(?:D\d{1,3}|[A-Z]{1,4}-\d{1,2}[a-z]?|J-\d{4}-\d{2}-\d{2}(?:-[A-Z]{2,5}[a-z]?|[a-z])?)\b|(?<=\((?:[^()\n]{0,80}[,;] )?)[A-Z]{1,2}\d{1,2}[a-z]?(?= [A-D]\b|[),;:])/g;
 // Questions asked but not decided yet, so they have no register row; text may still name them.
 const OPEN_QUESTIONS = new Set(['LG-14d']);
 const OLD_ID_SKIP =
   /(^|\/)fixtures\/|^tools\/scripts\/tests\/|^apps\/web\/src\/lib\/card-glyphs\.ts$/;
 const NOT_IDS =
-  /^(REQ|WORK|PRIN|UTF|SHA|ISO|RFC|AES|TLS|CVE|ES|HS|RS|PS|GDPR|PR|ID|UK|EU|UTC|GMT|HTTP|IP|MPEG|E|N|A|B|C|K|M|P|S|T|X|V)-/;
+  /^(REQ|WORK|PRIN|UTF|SHA|ISO|RFC|AES|TLS|CVE|ES|HS|RS|PS|GDPR|PR|ID|UK|EU|UTC|GMT|HTTP|IP|MPEG)-|^(M\d|H[1-6]|X11|VP8|MD5|MP[34]|K8|S3|V8|V1|RE2|P\d{2})$/;
 let tracked = [];
 try {
   tracked = execFileSync('git', ['-C', root, 'ls-files'], {

@@ -560,7 +560,7 @@ describe('video and audio uploads', () => {
     expect([done.status, done.body.code]).toEqual([409, 'nothing_to_resume']);
   });
 
-  it('a new video takes the thumbnail off in the same write and detaches its row; a resume keeps it (thumbnail crop TC-9 B)', async () => {
+  it('a new video takes the thumbnail off in the same write and detaches its row; a resume keeps it (thumbnail crop TC-9)', async () => {
     await person('tia');
     const id = await draft('tia');
     const first = (await upload('tia', id, 1)).body.headers.VideoId;
@@ -1449,7 +1449,7 @@ describe('video and audio uploads', () => {
       expect(await thumbnailPath(video)).toBe(atBunny(video));
     });
 
-    it('a picture that reached Bunny late is set again at the next send with the same picture, and never recorded (RE-2 B)', async () => {
+    it('a picture that reached Bunny late is set again at the next send with the same picture, and never recorded (RE-2)', async () => {
       const { id, video, path, version } = await videoWithPicture('xia');
       expect((await submit('xia', id, version)).status).toBe(200);
       const edit = await call('POST', `/v1/stories/${id}/edit`, 'xia', {
@@ -1545,7 +1545,7 @@ describe('video and audio uploads', () => {
     const approvalPasses = async (video: string) =>
       String(await thumbnailPath(video)) === atBunny(video);
 
-    it('a set call a send gave up on before Bunny fetched it can’t change the picture after a later send: its link has expired by then (Codex, #233 reviews 3 and 4; RE-4 A)', async () => {
+    it('a set call a send gave up on before Bunny fetched it can’t change the picture after a later send: its link has expired by then (Codex, #233 reviews 3 and 4; RE-4)', async () => {
       const { id, video, shownA, version } =
         await sentWithPictureThenChanged('xiu');
       // Send 1 asks for picture B; Bunny holds the call (no fetch yet) past api-user's budget.

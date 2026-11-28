@@ -146,7 +146,7 @@ export function apiUserUrl(): string | undefined {
 /**
  * e2e only (`E2E_FIXTURES=true`; OpenTofu never sets it, so deployed sites always use Clerk):
  * the header shows a stand-in for Clerk's control, signed out ("Sign in") or signed in as
- * `E2E_SIGNED_IN_NAME`, so the device matrix never waits for Clerk over the network (T4).
+ * `E2E_SIGNED_IN_NAME`, so the device matrix never waits for Clerk over the network.
  */
 export function e2eFixtures(): boolean {
   return process.env['E2E_FIXTURES'] === 'true';

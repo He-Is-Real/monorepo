@@ -20,7 +20,7 @@ import { draft, processed, step, submit } from './support/world';
  * An Admin may approve anyway, and the approval records it. Neither rule touches the system
  * hiding or showing again an approved story when its files change.
  */
-describe('a moderator’s approval waits for the media (decision 5)', () => {
+describe('a moderator’s approval waits for the media', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let apiUser: Surreal;
@@ -316,7 +316,7 @@ describe('a moderator’s approval waits for the media (decision 5)', () => {
     });
   });
 
-  describe('an Admin may skip the processing, never the upload cooldown (G11 B)', () => {
+  describe('an Admin may skip the processing, never the upload cooldown (G11)', () => {
     it('during the cooldown approve anyway is refused too, saying when it can be approved', async () => {
       const id = await waiting({ video: '5m' });
       await openJob(`${id}-media`);

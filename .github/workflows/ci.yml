@@ -268,7 +268,7 @@ jobs:
 
   # The shards' results in one place. When a test failed, one HTML report of the whole suite with
   # each failure's trace and screenshot. Screenshots (4 sizes, JPEG) on every web-affected run as
-  # one artifact. Both kept 7 days, never committed (T8). Every step runs unless cancelled, so a
+  # one artifact. Both kept 7 days, never committed. Every step runs unless cancelled, so a
   # missing piece (say, no screenshots because the browser didn't start) doesn't skip the rest.
   e2e-report:
     needs: [e2e-build, e2e]

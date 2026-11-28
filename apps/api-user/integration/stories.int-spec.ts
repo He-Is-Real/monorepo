@@ -622,7 +622,7 @@ describe('the submit flow for written stories', () => {
     );
   });
 
-  it('a blocked email or IP address can’t send a story; the address it was sent from is kept for Admins (block list, G21 D)', async () => {
+  it('a blocked email or IP address can’t send a story; the address it was sent from is kept for Admins (block list, G21)', async () => {
     const admin = await t.service('api_admin');
     await run(
       admin,

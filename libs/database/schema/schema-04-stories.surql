@@ -454,7 +454,7 @@ DEFINE EVENT OVERWRITE story_words_changed ON story
         action: 'wordsChanged', actor: 'system' } RETURN NONE;
     };
   };
--- Plan 4e, Joel 2026-11-01 (Q2): "agree first", in the database. The person's own writes to their
+-- Plan 4e, Joel 2026-11-01: "agree first", in the database. The person's own writes to their
 -- story (create, edit, submit; plus the sharing pointer) need the terms of use and the testimony
 -- consent at the latest version (fn::legal::require_testimony). Pressing Edit (-> editing,
 -- content unchanged) and deleting need neither. Other writers (workflow's media processing,
@@ -565,14 +565,14 @@ DEFINE EVENT OVERWRITE story_text_limits ON story
     LET $len = string::len($after.body ?? '');
     LET $was_len = IF $event = 'CREATE' { 0 } ELSE { string::len($before.body ?? '') };
     IF $len > $set.storyTextMax AND $len > $was_len {
-      THROW 'story_text_too_long: the story’s body is longer than the setting allows (W3)';
+      THROW 'story_text_too_long: the story’s body is longer than the setting allows';
     };
     LET $status = fn::story::status_of($after);
     IF $status IN ['pending', 'approved']
        AND ($event = 'CREATE'
          OR fn::story::status_of($before) NOT IN ['pending', 'approved', 'hidden', 'rejected']) {
       IF $len > $set.storyTextMax {
-        THROW 'story_text_too_long: the story’s body is longer than the setting allows (W3)';
+        THROW 'story_text_too_long: the story’s body is longer than the setting allows';
       };
       -- Themes (plan v3): checked when the person submits (into pending) only, never again
       -- later (deleting a theme may leave a published story under the minimum).
@@ -933,7 +933,7 @@ DEFINE FIELD OVERWRITE action       ON storyStatusLog TYPE string READONLY
 DEFINE FIELD OVERWRITE status       ON storyStatusLog TYPE string READONLY
   VALUE fn::story::action_status($this.action, $this.story)
   ASSERT $value IN ['editing', 'pending', 'approved', 'hidden', 'rejected'];
--- Who wrote it, set by the database: what the person's page shows ("Moderator", Q6c). System
+-- Who wrote it, set by the database: what the person's page shows ("Moderator"). System
 -- users (the migrator, dev-seed) say it themselves.
 DEFINE FIELD OVERWRITE actor        ON storyStatusLog TYPE string READONLY
   VALUE IF $auth = NONE { $value }
@@ -975,7 +975,7 @@ DEFINE FIELD OVERWRITE publishedAt  ON storyStatusLog TYPE option<datetime> READ
       -- Bound first: inside the SELECT, $this is the row being read.
       LET $story = $this.story;
       -- WITH INDEX: left to itself, 3.2.4 picks (status, publishedAt) and reads every approved
-      -- entry of every story (local scale test, B2: 18 ms at 5,000 stories, growing with each).
+      -- entry of every story (local scale test: 18 ms at 5,000 stories, growing with each).
       array::min(SELECT VALUE publishedAt FROM storyStatusLog WITH INDEX storyStatusLog_story
         WHERE story = $story AND status = 'approved' AND publishedAt != NONE)
         ?? (IF $auth = NONE AND $value != NONE { $value } ELSE { $this.at })
@@ -1334,7 +1334,7 @@ DEFINE FIELD OVERWRITE processing      ON storyFile TYPE option<string>
     FOR create WHERE $auth = service:workflow,
     FOR update WHERE $auth = service:workflow
       OR ($auth = service:api_user AND format = 'image');
--- Media ready (Joel, 2026-11-07, F1 and media-worker-final section 3): the time the newest answer
+-- Media ready (Joel, 2026-11-07, and media-worker-final section 3): the time the newest answer
 -- the result writer applied reached the writer (the writer's clock, taken when the worker's call
 -- arrives). The writer applies an answer only if it arrived later, in the same transaction that
 -- writes it, so an older answer can't undo a newer one. Like processing: only workflow writes it,
@@ -1434,7 +1434,7 @@ DEFINE FUNCTION OVERWRITE fn::upload::image_limits() {
 };
 -- RequestUpload's write (api-user's login; system users load rows as given): the story must be the
 -- person's and editable at the version they saw, they must have agreed to the latest terms of use
--- and testimony consent (plan 4e, Q2: an upload is the person's write, made for them), and the file
+-- and testimony consent (plan 4e: an upload is the person's write, made for them), and the file
 -- must be within the limits; then the story points at it, and story_files detaches the
 -- file it replaces. A new video also takes the story's thumbnail off. The story's
 -- version steps once, to storyVersion + 1.
@@ -1571,7 +1571,7 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
 -- After a change to a file:
 -- - a resume (renewedAt): the link is signed again only if this commits. The story must
 --   still be the person's, editable and showing this file, and the person must have the latest
---   terms of use and testimony consent, as for a new upload (plan 4e, Q2). The fence makes it
+--   terms of use and testimony consent, as for a new upload (plan 4e). The fence makes it
 --   conflict with a draft's deletion (story_fence), so housekeeping never deletes a draft whose
 --   link was just signed, and a resume never signs a link for a draft that was just deleted;
 -- - removed (removedAt, housekeeping): only a detached file, once no upload link for it can

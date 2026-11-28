@@ -34,7 +34,7 @@ export function hasRole(role: Role, minimum: Role): boolean {
 export const STAFF_EMAIL_DOMAIN = 'heisreal.today';
 
 /**
- * The role a token's claims actually give (S-5 A, Joel 2026-11-11): a Moderator or Admin role
+ * The role a token's claims actually give (S-5, Joel 2026-11-11): a Moderator or Admin role
  * counts only with a verified `@heisreal.today` email in the same token; otherwise the person is
  * a User, so taking that email off an account ends their staff powers at the next token.
  * `verifiedEmail` is the token's email only when the token says it is verified, else undefined.

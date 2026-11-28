@@ -249,7 +249,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     expect(await job(id)).toMatchObject({ outcome: 'applied', done: true });
   });
 
-  describe('an older answer never undoes a newer one (Joel, 2026-11-07, F1)', () => {
+  describe('an older answer never undoes a newer one (Joel, 2026-11-07)', () => {
     it('ready, then gone, then an answer that arrived before the gone: the story stays hidden', async () => {
       const { story, video } = await videoStory();
       const readyAt = next();
@@ -344,7 +344,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     expect(await file(current)).not.toHaveProperty('processing');
   });
 
-  it('records still encoding, failed (RE-1 A: at once, no re-encode), and gone (deleted at Bunny)', async () => {
+  it('records still encoding, failed (RE-1: at once, no re-encode), and gone (deleted at Bunny)', async () => {
     const encoding = await videoStory();
     const unusable = await videoStory();
     const gone = await videoStory();
@@ -613,7 +613,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       ).toEqual([]);
     });
 
-    it('a published story leaves the site and goes back to its owner at once (G2, RE-1 A)', async () => {
+    it('a published story leaves the site and goes back to its owner at once (G2, RE-1)', async () => {
       const { story, video } = await videoStory();
       await answer(video, ready(story));
       await submit(pat, story);
@@ -906,7 +906,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       });
       const stamped = (await checkedAt(video)) as string;
       expect(Date.parse(stamped)).toBeGreaterThan(Date.now() - 60_000);
-      // The job event keeps the arrival time stale answers are ordered by (F1).
+      // The job event keeps the arrival time stale answers are ordered by.
       const event = await written(
         (e) => e['event'] === 'job' && jobOf(e)['id'] === id,
       );

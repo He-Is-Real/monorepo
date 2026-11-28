@@ -24,7 +24,7 @@ export interface TestClerk {
   /**
    * Signs a session token for `sub`; `claims` override or add (`undefined` removes one). Like a
    * real staff member's, a Moderator or Admin token carries a verified `<sub>@heisreal.today`
-   * email unless `claims` names `email` (S-5 A: without one the role counts as User).
+   * email unless `claims` names `email` (S-5: without one the role counts as User).
    */
   token(sub: string, claims?: Record<string, unknown>): string;
 }

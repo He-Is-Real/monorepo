@@ -130,7 +130,7 @@ export class MediaUrls {
 
   /**
    * A video's or audio file's MP4 copy at Bunny Stream (`<videoId>/play_<height>p.mp4`), signed
-   * like its other files. For the person's own copy ("Download my data", C1); the caller says
+   * like its other files. For the person's own copy ("Download my data"); the caller says
    * which height exists (Bunny's `availableResolutions`).
    */
   mp4Url(

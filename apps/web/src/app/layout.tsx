@@ -72,7 +72,7 @@ export const viewport: Viewport = {
  * deployment's publishable key (OpenTofu sets it on the Cloud Run service; images are built
  * once for every environment). So every page renders per request and nothing is rendered at
  * build time with the build's settings; a page's own saved copy (page-cache.ts) is made at
- * request time too, and holds only the page, never this layout or the header's account area. Without a key, or with the e2e fixtures (no network, T4),
+ * request time too, and holds only the page, never this layout or the header's account area. Without a key, or with the e2e fixtures (no network),
  * there's no provider and no page renders anything of Clerk's.
  */
 export default async function RootLayout({

@@ -2411,7 +2411,7 @@ components:
                       type: [string, 'null']
                       format: uri
                       description: |
-                        The item as an MP4 file to download (C1, Joel 2026-11-06): Bunny's MP4 copy at the
+                        The item as an MP4 file to download (Joel 2026-11-06): Bunny's MP4 copy at the
                         largest size it made (up to 1080p), `https://{stream pull zone}/{bunnyVideoId}/play_{height}p.mp4`,
                         signed like Bunny's other Stream files (`token=HS256-…&expires=…`), until
                         `about.linksExpireAt`. A copy Bunny re-encoded, never the upload itself (the original

@@ -1,6 +1,6 @@
 import { MAX_ENTRY_BYTES, startEvent, traceFromHeader, uuidv7 } from './index';
 
-describe('the reference and trace id (LG-1b A, LG-4 A)', () => {
+describe('the reference and trace id (LG-1b, LG-4)', () => {
   it('reads the browser’s traceparent; refuses invalid ones', () => {
     expect(
       traceFromHeader(
