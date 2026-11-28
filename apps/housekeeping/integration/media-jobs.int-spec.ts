@@ -355,14 +355,22 @@ describe('housekeeping: media jobs', () => {
       const lost = await openJob();
       queue.failing = true;
       const hour = 60 * 60 * 1000;
-      // Its first evening: the first 18:00 over 12 hours after it was written. Each run starts 7
-      // minutes late, which must cost no evening.
-      const first = resendEvening(
-        new Date(now.getTime() + 36 * hour),
-      ).getTime();
+      // The next London calendar evening after `evening` (itself an 18:00): 23 to 25 hours on.
+      const nextEvening = (evening: Date) =>
+        resendEvening(new Date(evening.getTime() + 30 * hour));
+      // Its first evening: the first 18:00 strictly over 12 hours after it was written (as
+      // stored), the evening after the latest one at or before that.
+      const [{ queuedAt }] = await rows<{ queuedAt: string }>(
+        migrator,
+        `SELECT <string> queuedAt AS queuedAt FROM ONLY type::record('mediaJob', $job)`,
+        { job: lost.job },
+      );
+      let evening = nextEvening(
+        resendEvening(new Date(Date.parse(queuedAt) + 12 * hour)),
+      );
+      // Each run starts 7 minutes late, which must cost no evening.
       const evenings: { tried: boolean; lines: unknown[] }[] = [];
-      for (let k = 0; k < 4; k++) {
-        const evening = resendEvening(new Date(first + (24 * k + 3) * hour));
+      for (let k = 0; k < 4; k++, evening = nextEvening(evening)) {
         const lines = await retryLimits(() =>
           sweep(RUNS['media-resend'], {
             now: new Date(evening.getTime() + 7 * 60 * 1000),
