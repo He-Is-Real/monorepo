@@ -29,13 +29,13 @@ export interface VerifiedClerkToken {
   clerkUserId: string;
   /**
    * The {@link ROLE_CLAIM} claim as it counts: a Moderator or Admin claim without a verified
-   * `@heisreal.today` email is a User (S-5 A, `effectiveRole`).
+   * `@heisreal.today` email is a User (S-5, `effectiveRole`).
    */
   role: Role;
   /**
    * The person's primary email, lower-case, from the `email` claim, only when the token says it is
    * verified (`email_verified`, infra/clerk/dev.json). The Staff page names who added someone with
-   * it, and a staff role counts only when it is `@heisreal.today` (S-5 A). Undefined
+   * it, and a staff role counts only when it is `@heisreal.today` (S-5). Undefined
    * otherwise.
    */
   email?: string;
@@ -81,7 +81,7 @@ const isNumber = (v: unknown): v is number =>
  *   neither), `sub` a Clerk user id, `sid` a Clerk session id, a pending session (`sts` other
  *   than `active`) is refused;
  * - the role claim must be one of {@link ROLES}; a staff role counts only with a verified
- *   `@heisreal.today` email (S-5 A), else it is returned as User.
+ *   `@heisreal.today` email (S-5), else it is returned as User.
  *
  * Throws {@link ClerkTokenError} on any failure. SurrealDB verifies the same signature and
  * `exp`/`nbf` again when the token opens a person session. Because SurrealDB checks neither `iss`

@@ -3,7 +3,7 @@ import { expectClerkTargetsFullSize, expectFitsScreen } from './clerk-card';
 
 // web on dev with the real Clerk dev instance, whose script loads from Clerk over the internet.
 // Moved from the web e2e suite (Codex review of #72, round 3): that suite runs without the
-// network (local equals CI, T4), with a stand-in for Clerk's Sign in, so the real one is checked
+// network (local equals CI), with a stand-in for Clerk's Sign in, so the real one is checked
 // here, on the deployed site, after each deploy.
 
 async function expectFullSizeTarget(page: Page, name: string) {

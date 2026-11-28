@@ -131,7 +131,7 @@ available only on `main`; tf-planner can't read the Stripe key or the Axiom toke
 `cluster-plan` gate until someone approves it (the approval only lets the planner send dry runs;
 nothing changes). Builders, and Claude for Joel, approve it as soon as the PR is open instead of
 when the review starts: it used to wait 10 minutes or more on a quarter of infra PRs (pipeline
-speed review, P3).
+speed review).
 
 **Approvals (Joel, 2026-11-27).** Plans run on their own; dev applies run on their own after merge;
 an apply to production needs one manual approval. `tofu-apply.yml` signs in only as `heisreal-dev`
@@ -459,7 +459,7 @@ Transcription, smart titles/descriptions, content tagging, early play, premium
 encoding, Optimizer, Origin Shield, Perma-Cache and WebSockets are all set off explicitly, so
 turning one on in the dashboard shows up as drift. (Automatic chapters and moments aren't in the
 provider; both are off by default and would switch transcribing on, which shows as drift.)
-MP4 fallback is on (C1, Joel 2026-11-06): Bunny stores an MP4 per encoded resolution
+MP4 fallback is on (Joel 2026-11-06): Bunny stores an MP4 per encoded resolution
 (`<video id>/play_<height>p.mp4`) for "Download my data", behind the same CDN token as every
 other Stream file. Requests without a `Referer` are allowed (`direct_url_file_access_blocked =
 false`), since links opened from the downloaded file send none; the token still guards each file.
@@ -860,7 +860,7 @@ recreating the project would put it in London.
 
 ### Organisation settings (`live/org`)
 
-Joel turned these on on 2026-11-08 (decision doc "org setup and picture/video", O1), ending their
+Joel turned these on on 2026-11-08 (decision doc "org setup and picture/video"), ending their
 postponement (2026-10-30). The `live/org` root calls `modules/org`, which sets, for every
 project in `heisreal.today` (so no other root may call it, and a prod bootstrap must not):
 
@@ -970,7 +970,7 @@ with your own credentials. Set `R=infra/terraform/live/prod` first.
 ## Lessons learned
 
 - **`apply -refresh-only` can fail where `state pull`/`state push` won't.** Encrypting the images
-  state (L3, 2026-10-22) failed with refresh-only because its data sources look up snapshot images
+  state (2026-10-22) failed with refresh-only because its data sources look up snapshot images
   for the current build hashes, which didn't exist; `state pull | state push` (same lineage, serial
   +1) rewrote it encrypted instead. Only for states without sensitive values (never bunny).
 - **Budgets need a quota project.** Only the budget resource uses the `google.billing` provider

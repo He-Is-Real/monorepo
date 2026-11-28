@@ -33,7 +33,7 @@ export async function referencedVideoIds(
        WHERE format != 'image' AND (at > time::now() - ${MIN_AGE_HOURS}h
          OR (renewedAt != NONE AND renewedAt > time::now() - ${MIN_AGE_HOURS}h));
      -- An audio story's picture video while its render job is open: made at Bunny before its
-     -- row (audio-picture-video.html, K1), and reused by the job's next try.
+     -- row (audio-picture-video.html), and reused by the job's next try.
      LET $rendering = SELECT VALUE record::id(madeFile) FROM mediaJob
        WHERE doneAt = NONE AND madeFile != NONE;
      RETURN array::distinct(array::concat(array::concat($stories, $granted), $rendering));

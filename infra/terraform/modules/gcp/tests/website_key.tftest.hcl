@@ -1,4 +1,4 @@
-# The website key (rate limits, RL-8 A, Joel 2026-11-21): web gets its value only from Secret
+# The website key (rate limits, RL-8, Joel 2026-11-21): web gets its value only from Secret
 # Manager (never as a plain value in the plan), api-public-read gets only its name, and only
 # those two service accounts may read it. Mock providers.
 

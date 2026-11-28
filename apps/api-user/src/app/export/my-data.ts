@@ -258,7 +258,7 @@ export function toExport(
   return {
     about: {
       format: 'he-is-real-my-data',
-      // 2 (B1): each story's whole status history replaced its list of moderation decisions.
+      // 2: each story's whole status history replaced its list of moderation decisions.
       // 3: hearted stories' publicPath replaced by pageUrl.
       formatVersion: 3,
       generatedAt: generatedAt.toISOString(),

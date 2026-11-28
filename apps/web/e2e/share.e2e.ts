@@ -19,7 +19,7 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // Share your story (M2 plan PR 4, written stories), on the signed-in server against the stub
 // api-user (stub-api-user.mjs, checked against api-user.yaml in contract.e2e.ts). Each test is
 // its own person: a session seeded in the stub and set in the page's localStorage, so tests
-// running at once share nothing (T4). The real api-user and database behaviour behind these
+// running at once share nothing. The real api-user and database behaviour behind these
 // answers is apps/api-user/integration/stories.int-spec.ts.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;

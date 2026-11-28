@@ -47,7 +47,7 @@ export interface FavouritesPage {
  * The person's hearts (M2): `PUT`/`DELETE /v1/account/favourites/{storyId}` and
  * `GET /v1/account/favourites`, all in the person's own database session, where the
  * `favourite` table shows them their own rows and nobody else's. Hearts are private (founder,
- * 2026-10-25): no counts anywhere here. The list shows approved stories only (C15; the
+ * 2026-10-25): no counts anywhere here. The list shows approved stories only (the
  * story's current status entry), so a story that is no longer public drops out of it on its own; with `storyId` it answers "which of these are my
  * favourites?" for a page of cards, which web's browser asks.
  */

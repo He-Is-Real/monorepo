@@ -11,7 +11,7 @@ import type {
  * each shard a contiguous block of devices instead, and the devices aren't equal work: a test
  * skipped on all but the behaviour devices (BEHAVIOUR_DEVICES, `test.skip(...)` at run time)
  * still counts towards its block, so the shards holding phone-320 and desktop-1280 got ~40% more
- * real tests and finished up to twice as late (pipeline speed review, P5). Dealt out, every
+ * real tests and finished up to twice as late (pipeline speed review). Dealt out, every
  * shard gets about the same share of every device.
  *
  * Only the split changes: each shard runs its tests exactly as a local run does, and without

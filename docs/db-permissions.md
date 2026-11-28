@@ -307,7 +307,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     compares it with Bunny's current file name (no database write).
   - **Update:** workflow the processing fields (`width`, `height`, `lengthSeconds`,
     `thumbnailPath` of audio rows only, `processing`) and `checkedAt` (when the newest answer applied reached the result
-    writer; it applies only later ones, in the same transaction, Joel 2026-11-07, F1; read like `processing`); api-user `renewedAt` (server time, through `fn::upload::renew`,
+    writer; it applies only later ones, in the same transaction, Joel 2026-11-07; read like `processing`); api-user `renewedAt` (server time, through `fn::upload::renew`,
     which refuses unless the story still exists, is the person's, is editable and shows that file:
     `nothing_to_resume:`); api-user a picture's `processing`, only as the picture check at submit
     (Joel 2026-10-30): only to `ready`, only on a picture not marked yet, and only the one a
@@ -661,7 +661,7 @@ removes `DEFINE ACCESS clerk`, so no token opens a person session.
 - The default session token carries `{ "ns": "heisreal", "db": "main", "ac": "clerk", "role": …,
 "email": …, "email_verified": … }` (`infra/clerk/dev.json`), so one token serves api-user's guard
   and SurrealDB. `email` (only when `email_verified`) names who added a staff member, and api-admin and api-user
-  count a Moderator or Admin `role` only with a verified `@heisreal.today` one (S-5 A); nothing else is
+  count a Moderator or Admin `role` only with a verified `@heisreal.today` one (S-5); nothing else is
   authorized by it. JWT templates were
   the fallback; not needed.
 - api-user and api-admin verify the token before it reaches SurrealDB (signature,

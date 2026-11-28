@@ -137,7 +137,7 @@ describe('staffMember: the Staff page list', () => {
     await other.close();
   });
 
-  it('gives a person’s own session nothing for an Admin role claim, with any email (S-5 A)', async () => {
+  it('gives a person’s own session nothing for an Admin role claim, with any email (S-5)', async () => {
     // Roles live in Clerk and only api-admin acts on them (it counts a staff role only with a
     // verified @heisreal.today email); the database never reads the claim, so a person's token
     // saying Admin opens no staff power here, whatever its email.

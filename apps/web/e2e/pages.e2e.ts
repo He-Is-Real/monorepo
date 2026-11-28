@@ -298,7 +298,7 @@ test.describe('behaviour', () => {
     await expect(themes.locator('[data-chip-tick]')).toHaveCount(0);
   });
 
-  test('a highlighted theme with no stories says so, and an unknown theme shows every story (A8, A14)', async ({
+  test('a highlighted theme with no stories says so, and an unknown theme shows every story (A14)', async ({
     page,
   }) => {
     await page.goto('/stories?theme=gratitude');

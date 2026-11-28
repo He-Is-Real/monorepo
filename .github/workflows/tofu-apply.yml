@@ -10,7 +10,7 @@ name: OpenTofu apply
 #   - One run per merge: Release Images runs on every push to main (it skips the build when no
 #     service changed), and its completion, success or failure, starts this workflow. There's no
 #     push trigger, so a merge never starts a second run that holds the queue (pipeline speed
-#     review, P1).
+#     review).
 #   - One run at a time (one concurrency group, never cancelled in progress). GitHub keeps at
 #     most one pending run and drops older pending ones; nothing is lost, because...
 #   - ...every run plans every root (gcp, cluster, bunny, stripe, axiom; images only when dispatched
@@ -904,7 +904,7 @@ jobs:
           echo "result=$result" >> "$GITHUB_OUTPUT"
           echo "images: $result" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # ---- After a deploy: the dev behavioural suite (T3) -----------------------------------------
+  # ---- After a deploy: the dev behavioural suite -----------------------------------------
   # Once per deploy, after its final run (tools/scripts/tf-behavioural.sh). This job needs every
   # stage, so it starts only after the last wave; and it dispatches only when:
   #   - the target's Release Images had succeeded before anything planned (`target` waits for

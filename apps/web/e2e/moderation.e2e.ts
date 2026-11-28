@@ -1095,7 +1095,7 @@ test.describe('moderation', () => {
     ]);
   });
 
-  test('an admin, never a moderator, sees the email and address a story was sent with, and blocks each on the page (EM-1 B, EM-2)', async ({
+  test('an admin, never a moderator, sees the email and address a story was sent with, and blocks each on the page (EM-1, EM-2)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-no-sender');

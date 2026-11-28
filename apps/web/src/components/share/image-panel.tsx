@@ -368,7 +368,7 @@ export function ImagePanel({
   const [pending, setPending] = useState<Prepared | null>(null);
   /** Whether the panel is still on the page (the step, the person and the draft it was made for). */
   const alive = useRef(true);
-  /** Stops the picture's file on its way up when the panel leaves the page (Joel's V-2 answer). */
+  /** Stops the picture's file on its way up when the panel leaves the page. */
   const sending = useRef<AbortController | null>(null);
   useEffect(() => {
     alive.current = true;

@@ -90,7 +90,7 @@ variable "secret_rotation" {
 }
 
 variable "website_key_rotation" {
-  description = "Bump to rotate the website key web's server sends to api-public-read (rate limits, RL-8 A; secrets.tf)."
+  description = "Bump to rotate the website key web's server sends to api-public-read (rate limits, RL-8; secrets.tf)."
   type        = number
   default     = 1
 }

@@ -27,7 +27,7 @@ import { Tag } from '@heisreal/web-ui';
 const UNIFORM_ASPECT = 16 / 10;
 
 // Quiet placeholders from the mockups, for a card without a signed picture: home's written stories
-// without an image, or any card while signing is off. Audio cards show their thumbnail (U2).
+// without an image, or any card while signing is off. Audio cards show their thumbnail.
 // The theme's five artworks (`--art-N-*`, libs/web-ui theme.css): from, to, and the initial's.
 const PLACEHOLDERS = [1, 2, 3, 4, 5].map(
   (n) =>

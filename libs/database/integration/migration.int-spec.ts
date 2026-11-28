@@ -1423,7 +1423,7 @@ describe('data/0009 on a database that already has a version 0', () => {
  * already waiting can be approved. Erased stubs stay without agreements; people who arrive later
  * agree themselves.
  */
-describe('data/0009 fills in the agreements of the people who exist when it runs (C1)', () => {
+describe('data/0009 fills in the agreements of the people who exist when it runs', () => {
   let t: TestDatabase;
   let admin: Surreal;
   let migrator: Surreal;

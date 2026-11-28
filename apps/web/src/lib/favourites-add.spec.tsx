@@ -3,7 +3,7 @@ import { act, render } from '@testing-library/react';
 import { addHeartsToAccount } from '@/lib/favourites';
 import { usePublishPersonalSession } from '@/lib/personal-session';
 
-// The device prompt's "Add" (Joel's F5) is A's choice for A's account: nothing of it may ever be
+// The device prompt's "Add" is A's choice for A's account: nothing of it may ever be
 // sent as someone else (security review of #117 round 3; Codex round 4). Clerk's getToken()
 // answers for whoever is signed in when it resolves, so the person can change mid-way, even
 // while a token is being fetched. This can't be staged in the e2e suite (its fixture person is

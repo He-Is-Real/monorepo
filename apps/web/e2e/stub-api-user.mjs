@@ -1,4 +1,4 @@
-// A stand-in api-user for the e2e tests (T3), as the browser calls it from web's origin, with
+// A stand-in api-user for the e2e tests, as the browser calls it from web's origin, with
 // CORS like the real service (libs/http's corsOptions: web's origins only, no credentials, the
 // preflight for Authorization). contract.e2e.ts checks every answer against
 // libs/contracts/openapi/api-user.yaml.
@@ -1320,7 +1320,7 @@ async function listFavourites(req, res, url, mine) {
   };
   for (const name of p.keys()) if (!known.has(name)) return bad(`/${name}`);
   const cards = await publicCards();
-  // Newest heart first, public stories only (C15).
+  // Newest heart first, public stories only.
   const listed = [...mine.entries()]
     .sort((a, b) => b[1] - a[1])
     .map(([id]) => cards.get(id))

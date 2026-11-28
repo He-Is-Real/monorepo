@@ -205,7 +205,7 @@ export function parseFailure(input: unknown): string {
 /**
  * The answer's whole write, as one transaction's body (no BEGIN/COMMIT, so a test can hold it
  * open): read the job and its file, decide, write the file's facts and end the job, together
- * (Joel, 2026-11-07: F1, the worker calling the writer directly, and the round 3 fix; nothing is computed from an earlier read).
+ * (Joel, 2026-11-07: an older answer never undoes a newer one, the worker calling the writer directly, and the round 3 fix; nothing is computed from an earlier read).
  * - gone: the file isn't one its story shows now (replaced, removed, the story deleted), it isn't
  *   a video or audio file, or a `ready` answer's title isn't the story's id;
  * - stale: an answer that reached the writer at or after this one's `$at` is already in
@@ -344,7 +344,7 @@ export interface AnswerResult {
  * Applies the worker's answer about `video` to the job's file (refused with
  * {@link MediaJobWrongVideo} if that isn't the job's video), signed in as service:workflow (the
  * only login that may set a file's processing), and ends the job, in one transaction.
- * `arrivedAt` is when the worker's call reached the writer (F1): an answer applies only if no
+ * `arrivedAt` is when the worker's call reached the writer: an answer applies only if no
  * answer that arrived at or after it is in. A transaction conflict (another answer, a moderator's
  * step or an erasure on the same person) re-runs it from scratch.
  */

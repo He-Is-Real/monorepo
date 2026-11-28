@@ -31,7 +31,7 @@ import {
  * session token (DEFINE ACCESS clerk, RS256, pinned PEM key), so the database itself
  * enforces ownership.
  */
-describe('person sessions via Clerk JWT (D27 B)', () => {
+describe('person sessions via Clerk JWT (D27)', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let admin: Surreal;

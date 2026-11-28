@@ -415,7 +415,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.get(info)).toBe('Admin');
   });
 
-  it('counts an Admin role only with a verified @heisreal.today email in the token (S-5 A)', async () => {
+  it('counts an Admin role only with a verified @heisreal.today email in the token (S-5)', async () => {
     for (const claims of [
       { email: 'joel@gmail.com', email_verified: true },
       { email: 'joel@heisreal.today', email_verified: false },

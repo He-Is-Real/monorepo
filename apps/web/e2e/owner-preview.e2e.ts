@@ -20,7 +20,7 @@ import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // against api-user.yaml in contract.e2e.ts). The stub signs a seeded story's own player link on
 // GetStory once its file is processed (`processing: 'ready'`), as api-user does; the real signing
 // rules (an hour, owner only, none while processing) are
-// apps/api-user/integration/owner-preview.int-spec.ts. Each test is its own person (T4).
+// apps/api-user/integration/owner-preview.int-spec.ts. Each test is its own person.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
 const TEXT =
@@ -243,7 +243,7 @@ test.describe('behaviour', () => {
     await step(page, 'Upload your video');
   });
 
-  test('while Bunny still has the video: one line says it’s uploaded and its preview comes later, and the story can be sent anyway (RP-3 A)', async ({
+  test('while Bunny still has the video: one line says it’s uploaded and its preview comes later, and the story can be sent anyway (RP-3)', async ({
     page,
     request,
   }) => {
@@ -378,7 +378,7 @@ test.describe('behaviour', () => {
     await step(page, 'Prepare your story');
   });
 
-  test('Back during an upload just goes back and stops it (V-2); forward waits for the file again', async ({
+  test('Back during an upload just goes back and stops it; forward waits for the file again', async ({
     page,
     request,
   }, info) => {

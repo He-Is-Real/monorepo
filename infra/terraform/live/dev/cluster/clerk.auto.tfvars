@@ -1,4 +1,4 @@
-# Clerk's RS256 public key for DEFINE ACCESS clerk (D27 B), pinned because GKE has no internet
+# Clerk's RS256 public key for DEFINE ACCESS clerk (D27), pinned because GKE has no internet
 # egress to fetch the JWKS. Public, so it lives here (never a private key). Empty = the
 # migration removes the clerk access, so no person sessions.
 # The dev instance ("He Is Real", ins_3JuNEu4vvFrDyToUWDi2LGgPbOZ, issuer

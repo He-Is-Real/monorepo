@@ -86,7 +86,7 @@ DEFINE FUNCTION OVERWRITE fn::legal::check_version($event: string, $after: any) 
     THROW 'legal_version_number: a new version is numbered one after the latest, from 0 (plan 4e)';
   };
   IF $after.publishedBy = NONE AND $auth != NONE {
-    THROW 'legal_published_by: a new version names the admin who published it (R3)';
+    THROW 'legal_published_by: a new version names the admin who published it';
   };
 };
 -- The latest version of one of the four tables (the highest id), or NONE while it has none.
@@ -130,7 +130,7 @@ DEFINE FUNCTION OVERWRITE fn::legal::check_pointer($table: string, $owner: any, 
     THROW 'agreement_version_changed: a newer version was saved since the page showed this one (plan 4e)';
   };
 };
--- Joel, 2026-11-01 (Q2): "agree first", enforced here on the person's own writes. A signed-in
+-- Joel, 2026-11-01: "agree first", enforced here on the person's own writes. A signed-in
 -- write needs the terms of use at the latest version; a story write (create, edit, submit) and
 -- an upload need the testimony consent at the latest version too. Messages start with a code
 -- api-user answers 403 with, so the page shows the redline and asks again.

@@ -460,7 +460,7 @@ setting in force now: over it, submit answers `400 image_not_uploaded` with "You
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
 <limit> bytes)`. The media worker accepts pictures up to the 20 MiB ceiling.
 
-**MP4 copies (C1, Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
+**MP4 copies (Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
 item per encoded resolution (`<video id>/play_<height>p.mp4`, up to 1080p; stored with the video in
 Frankfurt), so "Download my data" can give the person their video as a file: a 7-day signed link
 to the largest copy (`mp4Url`). api-user asks Bunny's API which copies each video has

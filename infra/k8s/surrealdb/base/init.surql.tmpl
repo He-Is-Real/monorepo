@@ -18,7 +18,7 @@ USE NS heisreal DB main;
 
 BEGIN TRANSACTION;
 
--- System users: only the in-cluster Jobs (D13 B).
+-- System users: only the in-cluster Jobs (D13).
 DEFINE USER OVERWRITE backup    ON DATABASE PASSWORD {{ .backup | toJson }}    ROLES VIEWER COMMENT "backup: nightly export CronJob";
 DEFINE USER OVERWRITE migrator  ON DATABASE PASSWORD {{ .migrator | toJson }}  ROLES OWNER  COMMENT "migrator: schema migrations (migrate Job) only";
 
@@ -38,7 +38,7 @@ REMOVE USER IF EXISTS api_user        ON DATABASE;
 -- Locally it stays a comment: no dev_seed user.
 -- @dev-seed-login
 
--- Service logins (D13 B, DEFINE ACCESS svc in schema.surql): the argon2 hash of each service's
+-- Service logins (D13, DEFINE ACCESS svc in schema.surql): the argon2 hash of each service's
 -- Secret Manager password, computed by the database, so only the hash is stored and the
 -- plaintext stays in the init Secret. Written here, not by the migrator, so the migrator and
 -- its Terraform-built bundle never hold a service password. The tables are created here if the

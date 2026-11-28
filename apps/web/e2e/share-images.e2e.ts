@@ -513,7 +513,7 @@ test.describe('behaviour', () => {
     await step(page, 'Add some details');
   });
 
-  test('the steps at the top keep a picture’s rules: forward waits while it uploads, back just goes and stops it (V-2)', async ({
+  test('the steps at the top keep a picture’s rules: forward waits while it uploads, back just goes and stops it', async ({
     page,
     request,
   }) => {
@@ -785,7 +785,7 @@ test.describe('behaviour', () => {
     expect(images[2].bytes).not.toBeNull();
   });
 
-  test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1 A, TC-2 A)', async ({
+  test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1, TC-2)', async ({
     page,
     request,
   }, info) => {
@@ -902,7 +902,7 @@ test.describe('behaviour', () => {
     await expectAllTargets(page);
   });
 
-  test('a thumbnail can be a moment from the video, when this browser plays it (TC-1 D)', async ({
+  test('a thumbnail can be a moment from the video, when this browser plays it (TC-1)', async ({
     page,
     request,
   }, info) => {
@@ -931,7 +931,7 @@ test.describe('behaviour', () => {
     expect([sent.width, sent.height]).toEqual([1120, 630]);
   });
 
-  test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3 B, TC-9 B)', async ({
+  test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3, TC-9)', async ({
     page,
     request,
   }, info) => {
@@ -996,7 +996,7 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Choose a thumbnail')).toHaveCount(0);
   });
 
-  test('a tiny picture is taken, enlarged with hard pixel edges (TC-7 A)', async ({
+  test('a tiny picture is taken, enlarged with hard pixel edges (TC-7)', async ({
     page,
     request,
   }) => {
@@ -1048,7 +1048,7 @@ test.describe('behaviour', () => {
     { side: 1, fixture: 'tall.mp4', shape: '1:3', aspect: 1 / 3 },
   ] as const;
   for (const { side, fixture, shape, aspect } of tiny) {
-    test(`a tiny ${side} × ${side} thumbnail is enlarged to a ${shape} video’s shape (TC-7 A, TC-2 A)`, async ({
+    test(`a tiny ${side} × ${side} thumbnail is enlarged to a ${shape} video’s shape (TC-7, TC-2)`, async ({
       page,
       request,
     }, info) => {

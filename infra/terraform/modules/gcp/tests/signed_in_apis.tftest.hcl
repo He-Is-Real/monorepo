@@ -1,5 +1,5 @@
 # api-user and api-admin (M2 prerequisite): each has its own runtime service account that may read
-# only its own database password, signs in as its own service record (D13 B), and gets the Clerk
+# only its own database password, signs in as its own service record (D13), and gets the Clerk
 # settings and web's origins (CLERK_AUTHORIZED_PARTIES, CORS) it needs to start. Mock providers.
 
 mock_provider "google" {
@@ -96,7 +96,7 @@ run "who_reads_the_clerk_secrets" {
       google_secret_manager_secret_iam_member.api_admin_clerk_key.secret_id == "clerk-secret-key" &&
       google_secret_manager_secret_iam_member.api_admin_clerk_key.member == google_service_account.signed_in_api["api-admin"].member
     )
-    error_message = "api-admin may read Clerk's secret key, and only that Clerk secret (staff roles, G8 B)."
+    error_message = "api-admin may read Clerk's secret key, and only that Clerk secret (staff roles, G8)."
   }
 
   assert {

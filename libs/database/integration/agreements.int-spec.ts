@@ -232,7 +232,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
     });
   });
 
-  describe('agree first (Q2)', () => {
+  describe('agree first', () => {
     let t3: TestDatabase;
     let pat: Surreal;
     beforeAll(async () => {

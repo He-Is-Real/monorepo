@@ -77,7 +77,7 @@ jobs:
             tools/scripts/tf.sh "$root" validate
             echo "::endgroup::"
           done
-      # validate doesn't evaluate the encryption block (S6), so at least pin the key names (only
+      # validate doesn't evaluate the encryption block, so at least pin the key names (only
       # bunny uses tofu-bunny) and that state and plans are enforced, with no plaintext method or
       # fallback. Plans against the real backend test the rest.
       - name: Check the encryption config

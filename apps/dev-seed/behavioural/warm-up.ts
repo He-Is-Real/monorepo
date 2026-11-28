@@ -7,7 +7,7 @@ import {
 
 /**
  * Global setup: wake every Cloud Run service (they scale to zero) before any test runs, so no
- * test needs a retry to survive a cold start (T4). Gives up after 3 minutes. Each API must also
+ * test needs a retry to survive a cold start. Gives up after 3 minutes. Each API must also
  * report its own database login working (`db: 'up'`), or no test runs.
  */
 export default async function warmUp(): Promise<void> {

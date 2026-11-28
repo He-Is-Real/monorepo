@@ -3,7 +3,7 @@ import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
 
 // The sign-in page (task 2.1). Clerk's own sign-in loads from Clerk's servers, so this suite
-// (no network, T4) shows the E2E_FIXTURES stand-in in its place; the real one, and signing in,
+// (no network) shows the E2E_FIXTURES stand-in in its place; the real one, and signing in,
 // are checked on dev (apps/dev-seed/behavioural). Here: the page fits every device in both
 // schemes, and the header's Sign in brings people back to the page they were on.
 // The stand-in has nothing to press, so `expectAllTargets` here can't see Clerk's buttons and

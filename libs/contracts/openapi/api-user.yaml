@@ -332,7 +332,7 @@ paths:
           three server jobs that may use Clerk's secret key); nothing from Clerk is stored.
         - **Media never passes through our servers.** Each video or audio item carries its Bunny
           Stream id, a signed player link and a signed link to download Bunny's MP4 copy of it
-          (`mp4Url`; C1, Joel 2026-11-06: the library makes MP4 copies from then on, so files finished
+          (`mp4Url`; Joel 2026-11-06: the library makes MP4 copies from then on, so files finished
           earlier have none, and api-user asks Bunny's API which copies each video has, one call per
           video). Each picture has a signed link. Every link works for 7 days (B, Joel 2026-11-06;
           `about.linksExpireAt`; `null` links while media signing is off). The MP4 copy is
@@ -442,7 +442,7 @@ paths:
       description: |
         The stories the person has hearted, as cards, newest heart first, read in the person's own
         session. Hearts are private: nobody else can read them, not even the story's owner.
-        Cards come from `publicStory` (C15), so a story that has stopped being public (taken down to edit,
+        Cards come from `publicStory`, so a story that has stopped being public (taken down to edit,
         hidden, unpublished) isn't listed; its heart stays stored until the person removes it.
 
         **Which of these are my favourites?** With `storyId` (1 to 50 of them), the answer lists only

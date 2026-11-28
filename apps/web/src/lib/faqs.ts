@@ -9,7 +9,7 @@ export interface FaqItem {
 // The FAQs (faqs.html's copy). Changed where the mockup disagrees with what we've built or
 // decided: anonymous stories show "Anonymous" (story-view), and sharing on social media is
 // its own consent (`share_socials`, gdpr-consent.md), never implied by submitting, and chosen per
-// story (O4).
+// story.
 
 export interface FaqGroup {
   id: string;

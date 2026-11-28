@@ -73,10 +73,10 @@ export class MediaJobsController {
     @Param('job') jobParam: string,
     @Body() body: unknown,
   ): Promise<{ outcome: AnswerOutcome | 'gave_up' } | FailureReply> {
-    // When the answer reached the writer (F1): taken first, before anything can wait.
+    // When the answer reached the writer: taken first, before anything can wait.
     const arrivedAt = new Date().toISOString();
     const [job, video, answer] = this.parse(jobParam, body, parseMediaAnswer);
-    // The time stale answers are ordered by (F1), so a late or out-of-order answer is explained.
+    // The time stale answers are ordered by, so a late or out-of-order answer is explained.
     jobFields({ arrived_at: arrivedAt });
     const bunny = this.bunny;
     let result: AnswerResult;

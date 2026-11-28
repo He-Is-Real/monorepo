@@ -148,7 +148,7 @@ describe('hearts: /v1/account/favourites', () => {
       (await among('user_ann', ['bob_two', 'bob_draft', 'ann_draft', 'zzz']))
         .ids,
     ).toEqual(['bob_two']);
-    // A story taken down to edit after the heart drops out of the list and the lookup (C15).
+    // A story taken down to edit after the heart drops out of the list and the lookup.
     await edit(await t.person('user_bob'), 'bob_two');
     expect((await listed('user_ann')).ids).toEqual(['bob_three', 'bob_live']);
     expect(

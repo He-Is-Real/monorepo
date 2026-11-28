@@ -620,7 +620,7 @@ function SignedInFlow({
   live.current = { step, generation: draft.generation, complete };
   /**
    * A step chosen at the top (Joel, 2026-11-10): any earlier one at once (drafts already save;
-   * an upload under way just stops, Joel's V-2 answer); a later one only past steps whose
+   * an upload under way just stops); a later one only past steps whose
    * Continue checks pass, else the first that still needs something, with its usual message.
    */
   const goTo = async (target: Step) => {

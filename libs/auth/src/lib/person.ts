@@ -41,7 +41,7 @@ export interface AuthenticatedPerson {
   readonly expiresAt?: number;
   /**
    * Their verified primary email, lower-case, from the token (`email` claim). `role` already
-   * reflects it: a staff role counts only with an `@heisreal.today` one (S-5 A).
+   * reflects it: a staff role counts only with an `@heisreal.today` one (S-5).
    */
   readonly email?: string;
 }

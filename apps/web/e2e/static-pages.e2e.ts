@@ -93,7 +93,7 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// What doesn't depend on the screen: one phone and one desktop (T6).
+// What doesn't depend on the screen: one phone and one desktop.
 test.describe('behaviour', () => {
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(({}, info) => {

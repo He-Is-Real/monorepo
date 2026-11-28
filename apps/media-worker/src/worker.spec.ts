@@ -165,7 +165,7 @@ describe('other messages', () => {
   });
 });
 
-describe('a render job (audio-picture-video 1B, K1)', () => {
+describe('a render job', () => {
   const RENDER = '6c84fb90-12c4-41f5-9e4c-1b2a3c4d5e6f';
   const render = { jobId: JOB, kind: 'render', videoId: VIDEO };
   const PASS = {
