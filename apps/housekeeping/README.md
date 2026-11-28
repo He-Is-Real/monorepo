@@ -75,8 +75,9 @@ A job sent the same evening isn't doubled; a duplicate is harmless anyway.
 
 What each chore may touch is also enforced by the database: see the table permissions in
 [libs/database/schema](../../libs/database/schema). The rules behind them are in
-[docs/how-the-app-works.md](../../docs/how-the-app-works.md) (draft retention, erasure) and
-[docs/product/behaviour/sharing.md](../../docs/product/behaviour/sharing.md) (upload limits).
+[docs/product/behaviour/data-kept.md](../../docs/product/behaviour/data-kept.md) (draft retention,
+erasure) and [docs/product/behaviour/sharing.md](../../docs/product/behaviour/sharing.md) (upload
+limits).
 
 ## Dry run and the per-run limit
 

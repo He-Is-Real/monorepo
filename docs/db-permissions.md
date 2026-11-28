@@ -681,8 +681,6 @@ removes `DEFINE ACCESS clerk`, so no token opens a person session.
   signs in again.
 - **A session opened before erasure can still read** the person's remaining rows until its token
   expires; writes are refused or conflict.
-- **Editing an approved story** needs a revision → re-approval flow (M3) before published words
-  change: the public reads the story itself.
 - **OWNER can still remove the guard events.** The migrator and the backup (VIEWER, reads
   everything) are trusted in-cluster system users.
 - **Engine upgrades:** the gotchas without a pinning test above could change silently on a
