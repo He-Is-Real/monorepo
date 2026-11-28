@@ -132,7 +132,7 @@ export function representationOf(res: Response): unknown {
  * handler. If the handler can't reach the database (it's restarting), the newest copy kept in the
  * last 30 minutes is served instead, with `Cache-Control: no-store` so no browser or CDN keeps
  * it; with no copy, the error stands (`503 service_restarting`). Only `200` answers whose handler set an `ETag` (`withETag`: every public query) are
- * kept; errors, redirects and `/health` always reach the handler. This interceptor owns
+ * kept; errors and `/health` always reach the handler. This interceptor owns
  * `If-None-Match` (`304`) and `Cache-Control` for those answers, so both are right whether the
  * answer came from memory or not: with shared caching on, browsers and CDNs may keep it only for
  * the time it has left here, never longer, and a `304` says the same.

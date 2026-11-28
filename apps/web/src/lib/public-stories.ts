@@ -96,10 +96,8 @@ function isPublicStory(value: unknown): value is PublicStory {
 }
 
 /**
- * `GET /v1/stories/{slug}`. An old slug's 301 is followed, so the story's `slug` may differ
- * from the one asked for: the page then redirects to the current one. Read once per request
- * (React's `cache`), so the page and its metadata see the same answer; never kept between
- * requests (`no-store`).
+ * `GET /v1/stories/{slug}`. Read once per request (React's `cache`), so the page and its
+ * metadata see the same answer; never kept between requests (`no-store`).
  */
 export const getPublicStory = cache(readPublicStory);
 

@@ -576,18 +576,6 @@ describe('browse API over the dev dataset', () => {
       }
     });
 
-    it('answers 301 for a previous slug', async () => {
-      await run(
-        await t.migrator(),
-        `UPDATE story:seed_v05 SET slugHistory = ['old-anonymous-slug']`,
-      );
-      const res = await get('/v1/stories/old-anonymous-slug/related');
-      expect(res.status).toBe(301);
-      expect(res.headers.get('location')).toBe(
-        '/v1/stories/test-video-square-anonymous/related',
-      );
-    });
-
     it('caches like every public query', async () => {
       const res = await get('/v1/stories/test-video-vertical-phone/related');
       const etag = res.headers.get('etag') as string;

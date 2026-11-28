@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpStatus,
-  Inject,
-  Param,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Inject, Param, Query, Res } from '@nestjs/common';
 import {
   isPublished,
   PUBLISHED_ENTRY,
@@ -23,7 +15,7 @@ import {
 import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
 import type { Response } from 'express';
 import type { Surreal } from 'surrealdb';
-import { collectionETag, publicCacheControl, withETag } from '../caching';
+import { collectionETag, withETag } from '../caching';
 import {
   type BrowseQuery,
   encodeCursor,
@@ -145,8 +137,6 @@ const RELATED = `
   LET $s = (SELECT id, themeIds FROM ONLY story
     WHERE slug = $slug AND ${isPublished()} LIMIT 1);
   RETURN $s != NONE;
-  SELECT VALUE slug FROM story
-    WHERE $s = NONE AND slugHistory CONTAINS $slug AND ${isPublished()} LIMIT 1;
   -- One index scan (story_theme_ids) for every story sharing a theme, with how many it shares.
   -- (Not one query per theme in a closure: 3.2.4 uses no index there.)
   LET $g = array::flatten([IF $s = NONE { [] } ELSE {
@@ -257,19 +247,10 @@ export class BrowseController {
     refuseQueryParameters(query);
     if (!isSlug(slug)) throw notFound();
     const results = await runQuery(this.db, RELATED, { slug });
-    // RETURN $s != NONE, the old slug's story, then (last) the related stories.
-    const [found, previous] = results.slice(1, 3) as [boolean, string[]];
+    // RETURN $s != NONE, then (last) the related stories.
+    const found = results[1] as boolean;
     const related = (results.at(-1) ?? []) as Row[];
-    if (!found) {
-      const moved = previous[0];
-      if (!moved) throw notFound();
-      // An old slug answers 301 to the current one.
-      res
-        .status(HttpStatus.MOVED_PERMANENTLY)
-        .setHeader('Location', `/v1/stories/${moved}/related`)
-        .setHeader('Cache-Control', publicCacheControl());
-      return undefined;
-    }
+    if (!found) throw notFound();
     const body = { data: related.map((row) => toSummary(row, this.urls)) };
     return withETag(res, body, collectionETag(body));
   }

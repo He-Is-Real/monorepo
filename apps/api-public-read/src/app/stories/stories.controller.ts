@@ -1,12 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpStatus,
-  Inject,
-  Module,
-  Param,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Inject, Module, Param, Res } from '@nestjs/common';
 import { isPublished, runQuery, SURREAL } from '@heisreal/database';
 import {
   clipPicture,
@@ -17,7 +9,7 @@ import {
 } from '@heisreal/story-cards';
 import type { Response } from 'express';
 import type { Surreal } from 'surrealdb';
-import { publicCacheControl, representationETag, withETag } from '../caching';
+import { representationETag, withETag } from '../caching';
 import { BrowseController } from './browse.controller';
 import { isSlug, notFound } from './slug';
 
@@ -63,9 +55,7 @@ const BY_SLUG = `
     currentStatus.publishedAt AS publishedAt, updatedAt, version,
     (SELECT record::id(id) AS id, name FROM theme
       WHERE id IN $parent.themeRefs ORDER BY name) AS themes
-  FROM story WHERE slug = $slug AND ${isPublished()} LIMIT 1;
-  SELECT VALUE slug FROM story
-    WHERE slugHistory CONTAINS $slug AND ${isPublished()} LIMIT 1;`;
+  FROM story WHERE slug = $slug AND ${isPublished()} LIMIT 1;`;
 
 type Row = Omit<StoryPublic, 'body' | 'bylineName' | 'media' | 'image'> & {
   body?: string;
@@ -130,20 +120,9 @@ export class StoriesController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<StoryPublic | undefined> {
     if (!isSlug(slug)) throw notFound();
-    const [current, previous] = (await runQuery(this.db, BY_SLUG, {
-      slug,
-    })) as [Row[], string[]];
+    const [current] = (await runQuery(this.db, BY_SLUG, { slug })) as [Row[]];
     const row = current[0];
-    if (!row) {
-      const moved = previous[0];
-      if (!moved) throw notFound();
-      // An old slug answers 301 to the current one.
-      res
-        .status(HttpStatus.MOVED_PERMANENTLY)
-        .setHeader('Location', `/v1/stories/${moved}`)
-        .setHeader('Cache-Control', publicCacheControl());
-      return undefined;
-    }
+    if (!row) throw notFound();
     const story = toPublic(row, this.urls);
     return withETag(res, story, representationETag(story));
   }

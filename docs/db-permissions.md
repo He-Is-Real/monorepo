@@ -196,7 +196,6 @@ their fence (see "Transactions").
     others' hearts (`story_erasure_cascade`) and the search row (`story_search`), and queues the
     picture folder; its `storyFile` rows stay for the upload limits. Specs: `person-session`, api-user's `my-stories`, housekeeping's suite.
   - `themeIds` (text copies of `themeRefs`, computed) exists for the element index (gotchas).
-    `slugHistory` keeps old slugs for a 301; only system users write it.
 - **`storyStatusLog`: one entry per step, append-only (Story states, Joel 2026-11-11).**
   Fields: `story`, `action` (what happened: `sent`, `editStarted`, `changesRequested`,
   `fileUnusable` (Part 1a), `approved`, `rejected`, `hiddenBySystem`, `shownBySystem`,
