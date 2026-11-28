@@ -75,7 +75,9 @@ How it works:
 - Tests give the same result locally and in CI: no dependence on timing, machine load, ports or shared
   state.
 - Remove a flaky test, or one that stubs away the behaviour it claims to check, or rebuild it at the right
-  level. Deleting low-value tests is welcome. TDD happens at the behaviour level, where that behaviour is
+  level. Deleting low-value tests is welcome. A flaky test with no clear cause or fix is rewritten one level
+  lower (an e2e test becomes a component test of the same behaviour); if still unreliable, propose deleting
+  it, and the owner approves. TDD happens at the behaviour level, where that behaviour is
   defined.
 - Performance and scale tests run only on a developer's machine against a throwaway local SurrealDB in
   Docker: never in CI, GCP or Bunny (budget). They live under `scale/*.scale-spec.ts` with their own

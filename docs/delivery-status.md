@@ -6,6 +6,9 @@ Everything here runs on the **dev** test site only, with made-up stories. Nothin
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
 then.
 
+The milestones come in the order below: the building milestones first, then "Real stories", then
+"Go live", then "Emails".
+
 **Key:** ✅ done · 🟡 being built · ⏸ waiting for a decision or a step from Joel · ⚪ not started
 
 ## How to edit this file (read before changing it)
