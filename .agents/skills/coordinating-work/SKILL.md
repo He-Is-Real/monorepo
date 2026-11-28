@@ -1,0 +1,79 @@
+---
+name: coordinating-work
+description: >
+  How a coordinator agent runs several builders and reviewers for the owner: which models do what, how many
+  run at once, briefs and fresh rounds, bundling, worktrees, when to merge without asking and when to ask,
+  the plan-only cluster check, dev applies, settling threads and handing off to a fresh coordinator. Use
+  whenever you split work across sub-agents, run review rounds, merge pull requests or hand off a long
+  session. For building one pull request use building-a-pull-request; for reviewing one,
+  reviewing-a-pull-request.
+---
+
+# Coordinating work
+
+Contents: Models · Builders and rounds · Reviews · Merging · Dev and gates · Threads and hand-off · Check.
+
+Briefs follow the `writing-for-agents` skill. The project's private notes, if you have access, are in the
+private project repo at `context/private-agent-notes.md`: read that file when you can open it.
+
+## Models
+
+- Builders run on Claude Opus 5.5, medium effort, fast mode.
+- Research and decision-doc writing without code run on Claude Fable 5.2, medium effort. Logging and
+  tracing work, research included, runs on Opus 5.5.
+- Reviews run on Codex gpt-6.1-sol, medium effort, with the reviewing-a-pull-request skill.
+- When the first reviewer cannot complete a review, Claude Opus 5.5 at high effort reviews that scope, or
+  only the part that was not reviewed.
+- An agent without the Claude plugins (for example Codex) gets the plugin content it needs from you: a link
+  or the copied text.
+
+## Builders and rounds
+
+- At most five builders run at once. Reviewers do not count.
+- One machine runs one full local end-to-end suite at a time.
+- Each build or fix round starts a fresh builder with a short handoff: the pull request, head commit,
+  findings and what is left. Never resume a long builder thread: its context is spent and costly.
+- Small related changes go to one builder and one pull request, and the brief and the pull-request body say
+  so. Unrelated changes stay separate.
+- New worktrees go under `wt/<name>` beside the repos. Create each with `git worktree add` and pass its path
+  to the builder.
+- Wait for completion notices instead of polling, and keep tool output small.
+
+## Reviews
+
+- Each review round is a new task that carries the original brief, earlier findings, the responses and any
+  unresolved objection.
+- A reviewer finding that would change the database, the API or behaviour is a question for the owner, not
+  an instruction to a builder.
+
+## Merging
+
+- Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
+  database, API or behaviour change is one the owner approved and the pull request does not go beyond.
+  Squash-merge the reviewed commit, deploy to dev, report afterwards.
+- Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
+  blocker, or touches production or real data.
+
+## Dev and gates
+
+- Approve the plan-only cluster check as soon as it appears on a pull request you are working on, then read
+  the plan result. It never applies anything.
+- An agent may approve a dev apply after reading its plan. Production always needs a person.
+- Only the coordinator applies to dev and merges. Note any local dev apply in the handoff.
+
+## Threads and hand-off
+
+- After reading a builder's or reviewer's result, settle its thread, so the owner's list shows only live
+  work.
+- Report progress to the owner at milestones, in short plain words.
+- Near 300,000 tokens of context, or after many rounds, hand off without asking: update the local handoff
+  file, start a fresh coordinator that reads it, give the owner the new link and go idle.
+- After a handoff, the old coordinator settles its own thread once it has no running work and has passed on
+  every result.
+- The handoff file, task briefs and review notes are local working files and are never committed: they
+  hold working detail that is not a rule.
+
+## Check
+
+Before going idle: no builder or reviewer of yours is still running unseen, every finished thread is
+settled, and the handoff file lists every open pull request with its head commit and state.

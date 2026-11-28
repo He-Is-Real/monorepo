@@ -15,20 +15,23 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 
 - A decision doc is one plain HTML page in the project repository's `context/research/` folder.
 - It copies the CSS of an existing page there and loads no outside assets.
-- Questions for the owner never go in a chat list and never in a hosted doc.
-- Several decisions, or answers to the owner's questions, go on a page. One quick yes/no may be asked in chat.
-- After every change to the page: commit, push, and open it in the owner's browser with `xdg-open <file>`.
+- Questions for the owner never go in a chat list and never in a hosted doc (a Claude Doc or a chat artifact).
+- Every question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
+- A secret to hand over or a job for the owner to do is not a question: it goes in a card titled "not a decision, to do".
+- After every change to the page: commit, push, and open it in the owner's browser with `xdg-open <file>`. An unpushed page can be lost with the machine.
 
 ## Each question
 
 - It has its own id with a prefix no other page uses. Its title is the question in plain words.
+- It uses plain words and short sentences. Every id it mentions (a decision, a pull request, a concern) comes with one line saying what it is.
 - It carries exactly one kind pill, saying where its rule would live (the `writing-the-reference` skill): "Behaviour" (a promise to people, in the behaviour files), "Direction" (a short high-level line on the direction page) or "Engineering" (how it is built: a code comment, not the docs).
 - It adds a level pill only for a level the answer changes: "Database" only when the answer would change what the database stores or its permissions, "API" only when it would change the API. Never a "No database change" pill, or any "no X change" pill.
 - The page's "How to read it" note says what each pill means.
 - It says in plain words what happens today, what the problem is for a person or for the data, and what is being asked.
 - It shows the current proposal only: options in a table (what it means, good, less good). No history, no struck-out or withdrawn text.
-- It ends with a recommendation that weighs cost against benefit and prefers the simpler option.
-- A question that changes what is stored has a database diagram. A question about structure has an architecture diagram.
+- Each option gives its cost (rough size, extra rules and tests) next to its benefit.
+- It ends with a recommendation that weighs cost against benefit: the cheaper option unless the benefit is concrete.
+- A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words. A question about structure has an architecture diagram.
 
 ## Order and compactness
 

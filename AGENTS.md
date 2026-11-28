@@ -104,6 +104,8 @@ Nx generators (`pnpm nx g ...`).
 | Progress                                   | `docs/delivery-status.md`                                                                                    |
 | Behaviour rules                            | `docs/product/behaviour/<area>.md`                                                                           |
 | Direction (technical choices for all code) | `docs/system/direction.md`                                                                                   |
+| Opinions; how we work                      | `docs/product/principles.md`; `docs/process/working-agreements.md`                                           |
+| Building, reviewing or coordinating PRs    | the `building-a-pull-request`, `reviewing-a-pull-request` or `coordinating-work` skill                       |
 | Behaviour decisions (every decision id)    | `docs/decisions/register.md`                                                                                 |
 | Any rule, opinion or term under `docs/`    | the `writing-the-reference` skill; then `pnpm docs:check`                                                    |
 | Any text an agent reads                    | the `writing-for-agents` skill (AGENTS.md, skills, briefs, code comments, PR bodies, reports)                |

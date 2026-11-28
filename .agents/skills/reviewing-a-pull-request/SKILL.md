@@ -1,0 +1,103 @@
+---
+name: reviewing-a-pull-request
+description: >
+  The method for an independent pre-merge review of a pull request in this repository: how to ask for it,
+  staying read-only, who can reach what, the passes in order (summary, stated rules, bugs, history,
+  comments, security and data protection), confidence scores, what is not a finding, and the report shape.
+  Use whenever you review a pull request, or brief another agent or tool (for example Codex) to review one.
+  Not for building or fixing the code (building-a-pull-request).
+---
+
+# Reviewing a pull request
+
+Contents: Asking for a review · Limits · Who can reach what · Read first · Steps · Tests · Not a finding ·
+The report · Check.
+
+A reviewer may block a merge and make suggestions. A finding that would change the database, the API or
+behaviour is labelled "Needs Joel" (root `AGENTS.md`, "The owner decides database, API and behaviour
+changes").
+
+## Asking for a review
+
+- Ask for "a pre-merge correctness, reliability and data-protection review, following the reviewing-a-pull-request skill".
+- When the first reviewer cannot complete a review, Claude Opus 5.5 at high effort reviews that scope, or
+  only the part that was not reviewed.
+
+## Limits
+
+- Stay read-only: no edits, commits, pushes, pull-request comments or cloud changes. Read-only commands
+  and the repo's local tests are fine.
+- When the review ends, remove any checkout, probe or screenshot folder you made.
+
+## Who can reach what
+
+Anonymous visitors reach the website and the public read API; signed-in people reach the user API;
+moderators and admins reach the admin API. Each service signs in to the database with its own
+least-privilege login. Nothing on the cluster is reachable from the internet. Pipelines sign in without
+stored keys.
+
+## Read first
+
+- The root `AGENTS.md`, `docs/product/principles.md`, `docs/process/working-agreements.md`, and any
+  `AGENTS.md` or README in the folders the pull request touches.
+- A reviewer without the Claude plugins reads the plugin files directly, read-only: the code-review
+  recipe, the security patterns, and the verification-before-completion and test-driven-development
+  skills.
+- A pull request that changes pages is also checked against the frontend-design skill and the design
+  mock-ups (WORK-021).
+
+## Steps
+
+Read every changed file in full, not only the changed lines, and search for callers of changed functions.
+
+1. Summarise the change.
+2. Check the stated rules, and quote each rule you cite.
+3. Scan for real bugs.
+4. Read the history of the changed code.
+5. Check comments against the code.
+6. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
+   protection on every sibling path; inputs a checker and its consumer read differently; error paths that
+   fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
+   infrastructure grants; pipeline trust; size, count and time limits; cost.
+7. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
+8. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
+   under "Lower confidence".
+
+A claim of passing tests or new behaviour without evidence is a finding.
+
+A finding about a rare edge case goes to the owner as a question, not into a fix round (PRIN-13).
+
+## Tests
+
+- Findings: a test that passes while the real behaviour is broken; a test that depends on timing, load,
+  ports or shared state; a new unit test that repeats a behaviour test.
+- Never ask for more unit tests. Ask for a test only when an important behaviour has no reliable test at
+  the right level.
+
+## Not a finding
+
+- An older fault on lines the pull request did not change, unless the change newly reaches it.
+- Anything the linter, type checker or failing tests already catch.
+- A nitpick, or general "add more tests, docs or hardening" advice with no concrete effect.
+- A behaviour change that is clearly the purpose of the pull request.
+- Missing Safari, WebKit, macOS or iOS testing (PRIN-10).
+- A person harming only their own browser tab with a file they crafted (PRIN-14).
+- Missing migration compatibility before production. A pull request that edits an applied data file
+  without raising `dev_database_reset` is a finding (WORK-010).
+- A choice the decision records make on purpose. It may be questioned under "Design concerns".
+
+## The report
+
+Most severe first:
+
+1. Summary.
+2. Findings: severity, confidence, where, what happens, evidence, smallest fix.
+3. Lower confidence.
+4. Design concerns.
+5. Checked and fine.
+
+With nothing to report, say "No findings" and still list "Checked and fine".
+
+## Check
+
+Every reported finding cites a file and line, and `git worktree list` shows no checkout you made.
