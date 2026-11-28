@@ -38,6 +38,9 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - New worktrees go under `wt/<name>` beside the repos. Create each with `git worktree add` and pass its path
   to the builder.
 - Wait for completion notices instead of polling, and keep tool output small.
+- Do not read a large file whole (a big decision page, the coordinator log, an old thread). Send a lighter
+  agent (Explore on Claude Haiku or Sonnet) to find the line ranges you need, then load only those. Read
+  threads with a small character limit per item.
 
 ## Reviews
 
@@ -68,6 +71,10 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Report progress to the owner at milestones, in short plain words.
 - Near 300,000 tokens of context, or after many rounds, hand off without asking: update the local handoff
   file, start a fresh coordinator that reads it, give the owner the new link and go idle.
+- When a coordinator thread stops and every resume fails at once with "Insufficient context allowance",
+  save its pending answers to the handoff file, switch that same thread to Claude Opus 5.5 at medium effort
+  and send the message again. Do not start a fresh coordinator for this: it re-reads its context and fails
+  the same way.
 - After a handoff, the old coordinator settles its own thread once it has no running work and has passed on
   every result.
 - The handoff file, task briefs and review notes are local working files and are never committed: they
