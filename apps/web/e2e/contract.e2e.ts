@@ -564,7 +564,7 @@ test('the stub api-admin’s staff list fits the contract', async ({
   ).toBe(403);
 });
 
-// Block list (G21 D): the stub api-admin's block list (/admin/block-list) answers as
+// Block list: the stub api-admin's block list (/admin/block-list) answers as
 // api-admin.yaml says.
 test('the stub api-admin’s block list fits the contract', async ({
   request,
@@ -599,7 +599,7 @@ test('the stub api-admin’s block list fits the contract', async ({
   };
   const list = '/v1/admin/block-list';
   expect((await call('GET', list)).status).toBe(200);
-  // New on the list: 201; already there: 200 (AB-1 A).
+  // New on the list: 201; already there: 200.
   expect((await call('PUT', `${list}/emails/a%40example.com`)).status).toBe(
     201,
   );

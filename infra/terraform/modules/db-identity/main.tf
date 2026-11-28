@@ -1,4 +1,4 @@
-# SurrealDB's identity config (D13 B) as plain values (no providers; `terraform test` offline).
+# SurrealDB's identity config as plain values (no providers; `terraform test` offline).
 #
 # The init script (base/init.surql.tmpl, rendered by External Secrets Operator into a Secret)
 # runs at SurrealDB's startup (--import-file). Everything that can change it is hashed: the
@@ -74,7 +74,7 @@ locals {
   es            = var.external_secret
   script        = var.config_map.data["init.surql"]
 
-  # D49: the dev-seed line. ESO fills in {{ .dev_seed }} from the Secret Manager password; elsewhere
+  # The dev-seed line. ESO fills in {{ .dev_seed }} from the Secret Manager password; elsewhere
   # the line removes any dev_seed user, so turning the login off takes effect at the next start.
   dev_seed_sentinel = "-- @dev-seed-login"
   dev_seed_line = (var.dev_seed_login

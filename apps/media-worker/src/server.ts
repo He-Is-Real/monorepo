@@ -4,7 +4,7 @@ import { type Delivery, handleJob, type JobDeps } from './worker';
 import { jobEvent } from './job-event';
 
 /**
- * The worker's side of Dapr's Pub/Sub building block (D129: nothing else of Dapr). Dapr's sidecar
+ * The worker's side of Dapr's Pub/Sub building block (nothing else of Dapr). Dapr's sidecar
  * pulls `media-jobs` through the media-worker subscription and posts each message here; our reply
  * tells it to ack (SUCCESS, DROP) or nack (RETRY) the message
  * (https://docs.dapr.io/reference/api/pubsub_api/). It listens on 127.0.0.1 only: nothing can

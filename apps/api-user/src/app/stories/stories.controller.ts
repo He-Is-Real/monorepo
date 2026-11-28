@@ -155,9 +155,9 @@ function reused(err: unknown): unknown {
 /**
  * The submit flow's routes (M2 plan PR 4, written stories; PR 7, video and audio; PR 10, images): the person's
  * own stories and the commands that create, edit, upload to and submit a draft. Everything runs in
- * the person's own database session (D27), but for the upload grant on api-user's own login (D80).
+ * the person's own database session, but for the upload grant on api-user's own login.
  * The database refuses the person's story writes until they have agreed to the latest terms of
- * use and testimony consent (plan 4e: 403, agreements.ts), and checks D94's limits (story_limits).
+ * use and testimony consent (plan 4e: 403, agreements.ts), and checks the weekly limit (story_limits).
  */
 @RequiresRole('User')
 @Controller()
@@ -171,11 +171,11 @@ export class StoriesController {
     @Inject(SURREAL) service: Surreal,
     @Inject(BUNNY_STREAM) bunny: BunnyStream | null,
     @Inject(BUNNY_STORAGE) images: ImageStore | null,
-    /** The draft's own image, signed for its owner (D52). */
+    /** The draft's own image, signed for its owner. */
     private readonly urls: MediaUrls,
     /** The media checks and picture videos a submit or a picture change writes down. */
     @Inject(MEDIA_JOBS) private readonly jobs: MediaJobs | null,
-    /** How long DeleteStory waits for Bunny (OD-1): all its deletions together. */
+    /** How long DeleteStory waits for Bunny: all its deletions together. */
     @Inject(STORY_MEDIA_BUDGET_MS) budgetMs: number,
   ) {
     this.service = service;
@@ -351,9 +351,9 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const idempotencyKey = parseIdempotencyKey(key);
     const { socialMediaSharingConsent: share } = parseSubmit(body);
-    // The block list (G21 D): a blocked email (the token's verified one) or IP address can't send
+    // The block list: a blocked email (the token's verified one) or IP address can't send
     // a story. Both are kept on the sent entry for Admins: the address for 30 days, the email as
-    // long as the story (EM-1 B, Joel 2026-11-17).
+    // long as the story (Joel 2026-11-17).
     const ip = senderIp(req);
     const { email } = await this.people.authenticate(req);
     // Checked in each fresh attempt, after the media checks (which may wait on Bunny), so a block
@@ -397,7 +397,7 @@ export class StoriesController {
             ip,
             email,
           ),
-        // Waits on Bunny for the file (decision T): a fresh pass, and a deadline for retries.
+        // Waits on Bunny for the file: a fresh pass, and a deadline for retries.
         'slow',
       )
       .catch((err: unknown) => {
@@ -440,7 +440,7 @@ export class StoriesController {
       new StoryStore(session).delete(sid, version),
     );
     // Only once the delete has committed: its videos and picture folder at Bunny, at once, under
-    // one time budget, never failing the Delete (D71, OD-1; docs/runbooks/media.md).
+    // one time budget, never failing the Delete (docs/runbooks/media.md).
     await discardDeletedStoryMedia(this.deletedMedia, sid, videos);
     res.status(HttpStatus.NO_CONTENT);
   }
@@ -473,7 +473,7 @@ export class StoriesController {
               input,
             ]),
           }),
-        // Creates and deletes videos at Bunny (decision T): a fresh pass, and a deadline for retries.
+        // Creates and deletes videos at Bunny: a fresh pass, and a deadline for retries.
         'slow',
       )
       .catch((err: unknown) => {
@@ -506,7 +506,7 @@ export class StoriesController {
 }
 
 /**
- * Bunny Stream for uploads (M2 plan PR 7) and erasure's video deletions (D40): null when off (no
+ * Bunny Stream for uploads (M2 plan PR 7) and erasure's video deletions: null when off (no
  * BUNNY_STREAM_API_KEY_SECRET). The images storage zone (M2 plan PR 10) for picture uploads and
  * erasure's picture deletions: null when off (no BUNNY_STORAGE_PASSWORD_SECRET).
  */
@@ -531,7 +531,7 @@ export class BunnyStreamModule {}
 
 @Module({ imports: [BunnyWebhookModule], controllers: [StoriesController] })
 export class StoriesModule implements NestModule {
-  // EditStory takes JSON Merge Patch (D28), which Nest's JSON parser leaves alone.
+  // EditStory takes JSON Merge Patch, which Nest's JSON parser leaves alone.
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(mergePatchBody)

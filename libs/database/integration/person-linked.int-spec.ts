@@ -20,43 +20,43 @@ import { approve, draft, ERASE, grantUpload, submit } from './support/world';
  *
  *   linked → a new/changed row needs an existing, non-erased person (fn::person::live) and bumps
  *            their fence: refused after erasure, and a write racing erasure loses at commit.
- *   root   → the person record itself (user): erasure turns it into a stub (D37); fenced.
+ *   root   → the person record itself (user): erasure turns it into a stub; fenced.
  *   kept   → deliberately kept after erasure, and written by erasure itself: no person link.
  *   none   → no person data.
  */
 const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   user: 'root',
   story: 'linked', // submitter
-  storyStatusLog: 'linked', // story → submitter (R6)
+  storyStatusLog: 'linked', // story → submitter
   idempotencyKey: 'linked', // id[1] = user record
   favourite: 'linked', // person (hearts, M2); deleted at erasure
-  submitterLimits: 'linked', // user (D112: limits, trusted mark)
-  submissionLog: 'linked', // person (D113: recent submissions)
-  storyFile: 'linked', // person, story (D80, R12: the files api-user made for them)
+  submitterLimits: 'linked', // user (limits, trusted mark)
+  submissionLog: 'linked', // person (recent submissions)
+  storyFile: 'linked', // person, story (the files api-user made for them)
   storySearch: 'linked', // story → submitter (search option A: a published story's words)
   mediaJob: 'linked', // file → person (media ready, J1: a job about one of their files)
-  submissionSettings: 'none', // the limits an admin sets (W3, D112)
-  // The Staff page's list (G8 B): staff work emails and roles, no link to `user`; not story
+  submissionSettings: 'none', // the limits an admin sets (W3)
+  // The Staff page's list: staff work emails and roles, no link to `user`; not story
   // data, so erasure doesn't touch it (removed on the Staff page instead).
   staffMember: 'none',
-  // The block list (G21 D, Joel 2026-11-11): emails and IP addresses an Admin types in, with no
+  // The block list (Joel 2026-11-11): emails and IP addresses an Admin types in, with no
   // link to `user`. Kept on purpose after the person deletes their account ("blacklist
   // permanently"), until an Admin removes them; the privacy notice says so. Erasure never
   // touches them.
   blockedEmail: 'none',
   blockedIp: 'none',
-  // D82: the sha256 of an erased Clerk id, so it never gets a row again; no link, no date.
+  // The sha256 of an erased Clerk id, so it never gets a row again; no link, no date.
   erasedIdentity: 'kept',
-  // D40: Bunny ids and image paths (and, until Clerk confirms, the Clerk id) erasure still has
+  // Bunny ids and image paths (and, until Clerk confirms, the Clerk id) erasure still has
   // to delete outside the database; written by erasure itself, gone once done. No person link.
   pendingDeletion: 'kept',
-  // R5: one table of counters, keyed by what they guard (a user id, a Clerk id's fingerprint, a
+  // One table of counters, keyed by what they guard (a user id, a Clerk id's fingerprint, a
   // theme id); events only.
   fence: 'none',
   themeCategory: 'none', // admin-managed theme categories: names only
   theme: 'none',
   themeCatalog: 'none', // the themes' version and who saved them last, like submissionSettings
-  // Plan 4e: the legal texts' versions: text, date and (R3) the admin who published it, like
+  // Plan 4e: the legal texts' versions: text, date and the admin who published it, like
   // themeCatalog's changedBy. The person's agreements are pointers on their user row and story
   // (POINTERS below).
   termsOfUseAgreement: 'none',
@@ -107,7 +107,7 @@ const LINKED: Record<string, LinkedCase> = {
     landed: (c) => `SELECT VALUE id FROM story:${c.p}_new`,
   },
   storyStatusLog: {
-    // A moderator hides the approved story (R6).
+    // A moderator hides the approved story.
     writer: (c) => c.admin,
     write: (c, db) =>
       run(
@@ -139,7 +139,7 @@ const LINKED: Record<string, LinkedCase> = {
     landed: (c) => `SELECT VALUE id FROM submitterLimits:${c.p}`,
   },
   storyFile: {
-    // RequestUpload's row (D80, R12), on api-user's login, for the person's video draft.
+    // RequestUpload's row, on api-user's login, for the person's video draft.
     setup: (c) =>
       draft(c.person, `${c.p}_v`, { primaryFormat: 'video', body: undefined }),
     writer: (c) => c.apiUser,

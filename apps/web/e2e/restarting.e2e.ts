@@ -118,7 +118,7 @@ test('the notice after an action goes once an answer succeeds', async ({
   await expect(notice).toContainText(
     'Our compute is currently restarting. Please try again in about',
   );
-  // Its reference is the one the call carried as its trace id (LG-1, LG-4 A): the API's log line
+  // Its reference is the one the call carried as its trace id: the API's log line
   // for that call has the same one.
   const traceId = /^00-([0-9a-f]{32})-[0-9a-f]{16}-01$/.exec(
     traceparent ?? '',

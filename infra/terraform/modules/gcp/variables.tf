@@ -502,7 +502,7 @@ variable "media_ready" {
   type = object({
     worker_impersonators = list(string)
     readonly_key_secret  = optional(string, "bunny-stream-readonly-key")
-    # R3 (Joel, 2026-11-08): the bunny root's sound zone (its sound_cdn_hostname output) and its
+    # Joel, 2026-11-08: the bunny root's sound zone (its sound_cdn_hostname output) and its
     # token key's secret, with which the result writer signs the worker's 2-minute sound links.
     sound_cdn_hostname     = optional(string)
     sound_token_key_secret = optional(string, "bunny-sound-token-key")

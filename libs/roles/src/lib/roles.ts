@@ -1,5 +1,5 @@
 /**
- * Roles (D1). Clerk `publicMetadata.role` is the source of truth, and the session token carries
+ * Roles. Clerk `publicMetadata.role` is the source of truth, and the session token carries
  * it as the claim {@link ROLE_CLAIM} (`infra/clerk/dev.json`, `session.claims`). SurrealDB keeps
  * no authoritative role. This is the one definition in code. It must equal the `Role` enum in
  * `libs/contracts/openapi/components.yaml` (`roles.spec.ts` checks this). The order runs from
@@ -30,7 +30,7 @@ export function hasRole(role: Role, minimum: Role): boolean {
   return ROLES.indexOf(role) >= ROLES.indexOf(minimum);
 }
 
-/** The only email domain staff may have (G7, Joel 2026-11-11). */
+/** The only email domain staff may have (Joel 2026-11-11). */
 export const STAFF_EMAIL_DOMAIN = 'heisreal.today';
 
 /**

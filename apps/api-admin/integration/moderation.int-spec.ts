@@ -28,7 +28,7 @@ const NOTE =
   'Thank you for sharing. Could you say a little more about the day it changed?';
 
 /**
- * M3 plan PR 1 (tasks 3.1 and 3.2), MD-3 and MD-4: the moderators' list and one story, read-only,
+ * M3 plan PR 1 (tasks 3.1 and 3.2): the moderators' list and one story, read-only,
  * through api-admin's real AppModule on its own login, with signing on. Every answer is checked
  * against api-admin.yaml. Concern C2: the database doesn't know who is a moderator, so each route
  * refuses a User here.
@@ -114,12 +114,12 @@ describe('moderation, the read side (api-admin)', () => {
     await step(admin, 'bob_pending', 'changesRequested', { comment: NOTE });
     await submit(bob, 'bob_pending');
 
-    // Sent, then taken down by its owner to edit (ED-4): no longer waiting.
+    // Sent, then taken down by its owner to edit: no longer waiting.
     await draft(ann, 'ann_editing');
     await submit(ann, 'ann_editing');
     await edit(ann, 'ann_editing');
 
-    // MD-3/MD-4: a waiting story about Doubt (the theme filter), a rejected one, and one a
+    // A waiting story about Doubt (the theme filter), a rejected one, and one a
     // moderator took down.
     await draft(ann, 'ann_doubt', {
       themeRefs: [new StringRecordId('theme:doubt')],
@@ -244,7 +244,7 @@ describe('moderation, the read side (api-admin)', () => {
     expect(await list('state=editing&theme=doubt')).toEqual([]);
   });
 
-  // MD-3: "admins can also see never sent drafts too".
+  // "admins can also see never sent drafts too".
   it('only an Admin sees drafts never sent, on the list and on their review page', async () => {
     const refused = await get('/v1/moderation/stories?state=draft');
     expect([refused.status, refused.body.code]).toEqual([403, 'role_required']);
@@ -273,8 +273,8 @@ describe('moderation, the read side (api-admin)', () => {
     ]).toEqual([200, 'editing', null]);
   });
 
-  // MQ-1 E (Joel, 2026-11-17): search, three sorts, and the counts on the tabs and formats; the
-  // revised OQ-2 (Joel, 2026-11-19): one format and themes, filtered as browse filters them.
+  // Joel, 2026-11-17: search, three sorts, and the counts on the tabs and formats; the
+  // Joel, 2026-11-19: one format and themes, filtered as browse filters them.
   describe('filters, sorts and counts (MQ-1 E)', () => {
     const ids = async (query: string, role = 'Moderator') =>
       (await get(`/v1/moderation/stories?${query}`, { role })).body.data.map(
@@ -323,14 +323,14 @@ describe('moderation, the read side (api-admin)', () => {
       ]);
       expect(await ids('format=audio')).toEqual([]);
       expect(await ids('theme=doubt')).toEqual(['ann_doubt', 'ann_both']);
-      // As browse (themes plan v3, A8): an id that isn't a theme filters nothing.
+      // As browse (themes plan v3): an id that isn't a theme filters nothing.
       expect(await ids('theme=no_such_theme')).toEqual(await ids(''));
       expect(await ids('theme=common&format=video')).toEqual(['ann_video']);
       expect(await ids('theme=doubt&q=story')).toEqual(['ann_doubt']);
       expect(await ids('theme=doubt&format=video')).toEqual([]);
     });
 
-    // BS-7 (Joel, 2026-11-21): themes stack as on browse, a story carrying every one.
+    // Joel, 2026-11-21: themes stack as on browse, a story carrying every one.
     it('stacked themes, as browse: only the stories with every chosen theme, at most 10', async () => {
       expect(await ids('theme=common')).toContain('ann_both');
       expect(await ids('theme=doubt&theme=common')).toEqual(['ann_both']);
@@ -467,7 +467,7 @@ describe('moderation, the read side (api-admin)', () => {
         `q=${'a'.repeat(101)}`,
         'q=a&q=b',
         'format=film',
-        // One format at a time, as browse (themes stack, BS-7).
+        // One format at a time, as browse (themes stack).
         'format=video&format=audio',
         'theme=no%20spaces',
         `theme=${'t'.repeat(41)}`,
@@ -659,7 +659,7 @@ describe('moderation, the read side (api-admin)', () => {
     }
   });
 
-  // Part 1a (Joel, 2026-11-10; P1-5, P1-9, 2026-11-14): a waiting story, or one the site took
+  // Part 1a (Joel, 2026-11-10, 2026-11-14): a waiting story, or one the site took
   // off itself, whose file's check gave up on our side after the nightly housekeeping's 3 new
   // checks, says so in the list; every other says nothing.
   it('the list marks a story whose media check keeps giving up on our side: "a problem on our side"', async () => {

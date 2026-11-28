@@ -169,7 +169,7 @@ describe('download my data', () => {
 
   /**
    * A moderator's decision on a story, as moderation will record it (M3): api-admin's status
-   * entries (R6), deciding straight from pending.
+   * entries, deciding straight from pending.
    */
   async function decide(
     id: string,
@@ -181,7 +181,7 @@ describe('download my data', () => {
     const by = new RecordId('user', 'modq7');
     await step(
       // `loaded`: as the migrator loads it, with no media wait (a file uploaded moments ago,
-      // which no moderator may approve yet: decision 5, G11 B).
+      // which no moderator may approve yet, not even with approve anyway).
       loaded ? migrator : admin,
       id,
       {
@@ -246,7 +246,7 @@ describe('download my data', () => {
       .useValue(clerkApi)
       .overrideProvider(SITE_URL)
       .useValue(SITE)
-      // Signing on, with test keys (D52's signer).
+      // Signing on, with test keys (the media link signer).
       .overrideProvider(MediaUrls)
       .useValue(
         new MediaUrls({
@@ -330,7 +330,7 @@ describe('download my data', () => {
     await processed(await t.service('workflow'), annLive.id);
     // Its picture was uploaded moments ago: the approval is loaded as given.
     await decide(annLive.id, 'approve', undefined, { loaded: true });
-    // Its picture stops being ready, then is again: the system hides it and shows it again (R6).
+    // Its picture stops being ready, then is again: the system hides it and shows it again.
     await run(
       await t.service('workflow'),
       `UPDATE (SELECT VALUE image.file FROM ONLY type::record('story', $id)) SET processing = 'failed'`,
@@ -473,7 +473,7 @@ describe('download my data', () => {
         .map((u: { imagePath: string }) => u.imagePath)
         .sort(),
     ).toEqual([draftPicture, livePicture].sort());
-    // XL-4: only rows with a Bunny video id carry a player link.
+    // Only rows with a Bunny video id carry a player link.
     for (const u of file.uploads.filter(
       (u: { bunnyVideoId: string | null }) => u.bunnyVideoId,
     )) {
@@ -490,7 +490,7 @@ describe('download my data', () => {
       [...held['keys']].sort(),
     );
     expect(held['keys']).toHaveLength(5);
-    // R6: every entry of her stories' status logs, never who moderated.
+    // Every entry of her stories' status logs, never who moderated.
     const history = file.stories.flatMap(
       (s: { id: string; statusHistory: Record<string, unknown>[] }) =>
         s.statusHistory.map((e) => `${s.id} ${e['status']} ${e['actor']}`),
@@ -508,7 +508,7 @@ describe('download my data', () => {
       bylineName: 'Ann',
       themes: [{ id: 'healing', name: 'Healing' }],
       onSiteNow: false,
-      // XL-1 A: no page link while the story is not on the site.
+      // No page link while the story is not on the site.
       pageUrl: null,
       image: {
         width: 800,
@@ -617,7 +617,7 @@ describe('download my data', () => {
       file.uploads.find((u: { storyId: string }) => u.storyId === 'ann_video'),
     ).toMatchObject({
       imagePath: null,
-      // XL-4: every upload with a Bunny video id links to Bunny's player, signed like the rest.
+      // Every upload with a Bunny video id links to Bunny's player, signed like the rest.
       playbackUrl: clip.playbackUrl,
       storyId: 'ann_video',
       format: 'video',
@@ -633,7 +633,7 @@ describe('download my data', () => {
         ),
       },
     ]);
-    // R14: when it was hearted is read back from the heart's ULID id.
+    // When it was hearted is read back from the heart's ULID id.
     const heartedAt = Date.parse(file.favourites[0].heartedAt);
     expect(heartedAt).toBeGreaterThan(Date.now() - 10 * 60_000);
     expect(heartedAt).toBeLessThanOrEqual(Date.now());
@@ -712,7 +712,7 @@ describe('download my data', () => {
       );
       const res = await call('POST', `/v1/stories/${id}/submit`, who, {
         headers: {
-          // The sign-in's verified email: kept with the story (EM-1 B).
+          // The sign-in's verified email: kept with the story.
           authorization: `Bearer ${clerk.token(`user_${who}`, { email: `${who}@example.com`, email_verified: true })}`,
           'if-match': `"${version}"`,
           'idempotency-key': `export-ip-${who}-${++keySeq}-${'x'.repeat(16)}`,
@@ -732,7 +732,7 @@ describe('download my data', () => {
          at: time::now() - 31d, senderIp: '203.0.113.33', senderEmail: 'ipa@example.com' }`,
     );
     // A moderator sends her recent story back: the entry names the staff member, which her file
-    // never shows (EM-1).
+    // never shows.
     await run(
       await t.service('api_admin'),
       `CREATE storyStatusLog CONTENT { story: type::record('story', $id), action: 'changesRequested',
@@ -755,7 +755,7 @@ describe('download my data', () => {
         senderEmail: null,
       }),
     ]);
-    // The address goes after 30 days; the email stays as long as the story (EM-1 B).
+    // The address goes after 30 days; the email stays as long as the story.
     expect(history('ipa_old')).toEqual([
       expect.objectContaining({
         action: 'sent',

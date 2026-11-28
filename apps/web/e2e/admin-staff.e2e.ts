@@ -9,7 +9,7 @@ import {
 } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
-// /admin/staff (S-1 to S-4, G7, G8 B, G24; Joel 2026-11-11): an Admin sees the staff list, adds an
+// /admin/staff (S-1 to S-4; Joel 2026-11-11): an Admin sees the staff list, adds an
 // @heisreal.today email as a Moderator, makes them an Admin and removes them; the last Admin can't
 // be removed. Moderators see only Moderation; every other staff page is for Admins. The page fits
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin
@@ -97,7 +97,7 @@ test.describe('/admin/staff', () => {
     await page.reload();
     await expectChosen(page.getByLabel('Role for ann@heisreal.today'), 'Admin');
 
-    // From the keyboard: Escape closes the step and focus goes back to Remove (CD-1 A).
+    // From the keyboard: Escape closes the step and focus goes back to Remove.
     const removeAnn = page.getByRole('button', {
       name: 'Remove ann@heisreal.today',
     });

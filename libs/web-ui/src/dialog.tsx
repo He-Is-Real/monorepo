@@ -30,7 +30,7 @@ export interface DialogProps extends Omit<
 }
 
 /**
- * A panel over the page (MG-3 A, Joel, 21 November 2026: the Stories Filters panel's look, for
+ * A panel over the page (Joel, 21 November 2026: the Stories Filters panel's look, for
  * every dialog). On a phone it rises from the bottom, full width, within reach of a thumb; from
  * 640 px it's a centred box (40 rem wide unless the page passes a width). A title bar with the
  * title (the sub-heading look) and a × to close; the body scrolls; an optional footer of buttons.

@@ -29,7 +29,7 @@ import {
 import { buttonVariants, Text, textLinkVariants } from '@heisreal/web-ui';
 
 /**
- * A video or audio story's file (M2 plan PR 7; D68, D80, D113): drag and drop or choose a file,
+ * A video or audio story's file (M2 plan PR 7): drag and drop or choose a file,
  * checked against the person's limits first (type, size, and length when the browser can read
  * it), then uploaded straight to Bunny Stream by TUS with the link api-user signed for the
  * draft's own video. Progress, pause and resume, cancel, and a retry that carries on from where
@@ -45,7 +45,7 @@ import { buttonVariants, Text, textLinkVariants } from '@heisreal/web-ui';
  * know it again), whether it finished, and the current link (it lasts an hour). tus-js-client
  * keeps the upload's address per video and file in localStorage, removed once it finishes.
  *
- * A new upload's request (D29; Codex #133 round 1) is kept there too until its answer settles it
+ * A new upload's request (Codex #133 round 1) is kept there too until its answer settles it
  * (upload-request.ts, shared with the picture panel), so a retry after a lost answer replays the
  * same video without counting another.
  *
@@ -82,7 +82,7 @@ const ACCEPT: Record<UploadFormat, string> = {
   audio:
     'audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/wave,.mp3,.m4a,.wav',
 };
-/** The types api-user accepts (A4), by MIME type or, when the browser gives none, extension. */
+/** The types api-user accepts, by MIME type or, when the browser gives none, extension. */
 const TYPES: Record<UploadFormat, Record<string, string>> = {
   video: {
     'video/mp4': 'video/mp4',
@@ -110,10 +110,10 @@ const KINDS: Record<UploadFormat, string> = {
 };
 /** A link with less left than this is renewed before carrying on. */
 const RENEW_MS = 5 * 60_000;
-/** The waits before a failed piece's second and third tries (the retries rule, RT-7). */
+/** The waits before a failed piece's second and third tries (the retries rule). */
 const UPLOAD_RETRY_DELAYS = [1000, 3000].slice(0, MAX_TRIES - 1);
 
-// The library's button looks (BT-1 A), on plain buttons and links; their words wrap at large
+// The library's button looks, on plain buttons and links; their words wrap at large
 // text sizes rather than widening the page.
 const primary = buttonVariants({ wrap: true });
 const secondary = buttonVariants({ variant: 'outline', wrap: true });
@@ -234,10 +234,10 @@ export function UploadPanel({
   onCounted: () => void;
   /**
    * The file this tab is uploading, with what the browser read of it (its shape, and whether it
-   * plays here), once api-user gave it a link: what the thumbnail is cut to (TC-4).
+   * plays here), once api-user gave it a link: what the thumbnail is cut to.
    */
   onVideo?: (file: File, facts: MediaFacts) => void;
-  /** A new file replaced the story's (not carrying on with the same one): TC-3 B. */
+  /** A new file replaced the story's (not carrying on with the same one), which takes the thumbnail off. */
   onReplaced?: () => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ at: 'idle' });
@@ -433,13 +433,13 @@ export function UploadPanel({
       const tus = new Upload(body, {
         endpoint: target.uploadUrl,
         headers: target.signed,
-        // Bunny's TUS metadata: the type, and a title that is the story id only (D69).
+        // Bunny's TUS metadata: the type, and a title that is the story id only.
         metadata: { filetype: contentType, title: id },
         fingerprint: async () =>
           `heisreal-${videoId}-${file.size}-${file.lastModified}`,
         storeFingerprintForResuming: true,
         removeFingerprintOnSuccess: true,
-        // The retries rule (RT-7): a piece is tried three times in all, the second after 1 s,
+        // The retries rule: a piece is tried three times in all, the second after 1 s,
         // the third after 3 s (tus counts again once some of the file gets through).
         retryDelays: UPLOAD_RETRY_DELAYS,
         onProgress: (sent, total) =>
@@ -470,7 +470,7 @@ export function UploadPanel({
 
   async function choose(file: File | undefined) {
     if (!file) return;
-    // At a limit, a new file waits (D113), however it comes (chooser or drop): only the file
+    // At a limit, a new file waits, however it comes (chooser or drop): only the file
     // this tab started, or a request whose answer was lost, carries on, as neither counts again.
     const until = uploadsState(limits).until;
     if (
@@ -555,7 +555,7 @@ export function UploadPanel({
       ? Math.floor((phase.sent / phase.total) * 100)
       : 0;
   const busy = phase.at === 'uploading' || phase.at === 'checking';
-  // At a limit, a new file waits (D113): said here instead of answered with an error. Carrying
+  // At a limit, a new file waits: said here instead of answered with an error. Carrying
   // on with a file this tab started, or sending again a request whose answer was lost, counts
   // nothing new, so it stays open.
   const carriesOn =

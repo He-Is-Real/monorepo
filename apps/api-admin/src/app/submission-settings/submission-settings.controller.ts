@@ -48,7 +48,7 @@ export const BOUNDS = {
   mediaMaxSeconds: { min: 60, max: 10_800 }, // 3 hours
   // Joel, 2026-11-20: one picture's file, 200 KiB to 20 MiB (the schema's own bounds).
   imageMaxBytes: { min: 204_800, max: 20_971_520 },
-  // G3 B (Joel, 2026-11-11): days until the nightly housekeeping deletes a rejected story, and a
+  // Joel, 2026-11-11: days until the nightly housekeeping deletes a rejected story, and a
   // story left in editing after it was sent (fn::story::deletes_at).
   rejectedRetentionDays: { min: 7, max: 3650 },
   editingRetentionDays: { min: 7, max: 3650 },
@@ -57,7 +57,7 @@ type Field = keyof typeof BOUNDS;
 const FIELDS = Object.keys(BOUNDS) as Field[];
 export type SubmissionSettings = Record<Field, number>;
 
-/** A field error, as RFC 9457 `errors[]` (D30). */
+/** A field error, as RFC 9457 `errors[]`. */
 const invalid = (pointer: string, code: string, message: string) =>
   new ProblemException(
     HttpStatus.BAD_REQUEST,
@@ -112,7 +112,7 @@ export function parseSettings(body: unknown): SubmissionSettings {
   return out;
 }
 
-/** `If-Match: "<version>"` (D29): the version, undefined when missing, or 'invalid'. */
+/** `If-Match: "<version>"`: the version, undefined when missing, or 'invalid'. */
 function parseIfMatch(
   header: string | undefined,
 ): number | undefined | 'invalid' {
@@ -121,7 +121,7 @@ function parseIfMatch(
   return m ? Number(m[1]) : 'invalid';
 }
 
-/** 412: someone saved the limits since the page read them (D29). */
+/** 412: someone saved the limits since the page read them. */
 const stale = () =>
   new ProblemException(
     HttpStatus.PRECONDITION_FAILED,
@@ -139,8 +139,8 @@ const missing = () =>
   );
 
 /**
- * api-admin.yaml, tag SubmissionSettings (W3, D94, D112, D113): the submission limits everyone
- * submits under, in the one record `submissionSettings:current`, for Admin and above (D1). An
+ * api-admin.yaml, tag SubmissionSettings (W3): the submission limits everyone
+ * submits under, in the one record `submissionSettings:current`, for Admin and above. An
  * admin reads them at /admin/limits and saves the whole set at the version they read (If-Match);
  * a new value applies to everyone's next action, with no grandfathering (Joel, 2026-10-30). The
  * row names the admin who saved last and their role (`changedBy`, `changedByRole`).
@@ -177,7 +177,7 @@ export class SubmissionSettingsController {
     return {
       version: Number(row['version']),
       updatedAt: new Date(String(row['updatedAt'])).toISOString(),
-      // Their user record's id (Clerk holds names, D16).
+      // Their user record's id (Clerk holds names).
       changedBy: changedBy ? changedBy.slice(changedBy.indexOf(':') + 1) : null,
       settings: Object.fromEntries(
         FIELDS.map((f) => [f, Number(values[f])]),
@@ -211,7 +211,7 @@ export class SubmissionSettingsController {
     if (version === 'invalid') throw stale();
     const settings = parseSettings(body);
     const { role } = await this.people.authenticate(req);
-    // Who changes them: the admin's own user record, from their own database session (D27).
+    // Who changes them: the admin's own user record, from their own database session.
     const user = await this.people.run(req, async ({ user }) => user);
     let results: unknown[];
     try {

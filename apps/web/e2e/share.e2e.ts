@@ -111,7 +111,7 @@ const step = (page: Page, name: string | RegExp) =>
       exact: typeof name === 'string',
     }),
   ).toBeFocused();
-/** Ticks a consent box: the page's own box (D114), not the words in the document. */
+/** Ticks a consent box: the page's own box, not the words in the document. */
 const tick = (page: Page, words: RegExp) =>
   page.locator('label').filter({ hasText: words }).click();
 const saved = (page: Page) =>
@@ -285,7 +285,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  // RP-1 A, RP-2 A (Joel, 2026-11-22): aligned answer rows, each link lined up with its label
+  // Joel, 2026-11-22: aligned answer rows, each link lined up with its label
   // (not floating in its 44 px tap area), and an empty optional answer said in words with "Add".
   test('Review and submit lists the answers in aligned rows; an empty description says so and offers Add', async ({
     page,
@@ -548,7 +548,7 @@ test.describe('behaviour', () => {
   // Themes plan v3 (mockup 2): each category's highlighted themes first; "More themes" unfolds
   // the rest in place, in their own category (Joel, 2026-11-01), with a search; a chosen theme
   // stays in view when folded; the count is the admin's, checked at submit; a theme deleted
-  // while someone is choosing asks them to choose again (A7).
+  // while someone is choosing asks them to choose again.
   test('choosing themes: highlighted first, More themes unfolds in place with a search, the admin’s count, and a deleted theme asks to choose again', async ({
     page,
     request,
@@ -932,7 +932,7 @@ test.describe('behaviour', () => {
   });
 
   // Codex review of the share review polish, round 1: a save still stale after its tries (three,
-  // the retries rule, RT-6) ends in the usual error and "Try saving again", not "Saving…" forever.
+  // the retries rule) ends in the usual error and "Try saving again", not "Saving…" forever.
   test('a save that stays stale ends in the error with “Try saving again”, and “Save Draft and Exit” is usable', async ({
     page,
     request,
@@ -965,7 +965,7 @@ test.describe('behaviour', () => {
 
   // Codex review of the share review polish, round 1: choosing themes again on Review clears
   // them, which autosaves; "Save Draft and Exit" shows that save. The empty Themes answer is
-  // in the warning colour (RP-2 A).
+  // in the warning colour.
   test('themes changed at submit: “Save Draft and Exit” shows the save clearing them, and Themes reads “None chosen” as a warning', async ({
     page,
     request,
@@ -1515,7 +1515,7 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await atReview(page, request, 'shared');
-    // The whole line is pressable (CB-1 A): pressing the words ticks the box.
+    // The whole line is pressable: pressing the words ticks the box.
     const box = page.locator('[data-sharing-box]').getByRole('checkbox');
     await page
       .getByText(

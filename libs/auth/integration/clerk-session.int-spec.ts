@@ -18,7 +18,7 @@ import { newTestClerk, type TestClerk } from '../src/testing';
 
 /**
  * Task 0.5 end to end on SurrealDB 3.2.4: a token verified by `libs/auth` opens the person's
- * own database session (D27). The stand-in Clerk key is the one the harness pins as the
+ * own database session. The stand-in Clerk key is the one the harness pins as the
  * database's `clerk_jwt_public_key`, exactly as OpenTofu pins the dev instance's.
  */
 describe('Clerk sign-in → person session', () => {
@@ -68,7 +68,7 @@ describe('Clerk sign-in → person session', () => {
 
       const [created] = await usersFor('user_newcomer');
       expect(seen.user).toBe(String(created['id']));
-      // The person's session sees only their own row (D27), and the row holds only the id (D16).
+      // The person's session sees only their own row, and the row holds only the id.
       expect(seen.rows).toEqual([
         { id: created['id'], clerkUserId: 'user_newcomer' },
       ]);

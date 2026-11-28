@@ -5,10 +5,10 @@ import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 
 // The heart (M2): a person's own favourite, private to them (founder, 2026-10-25): no counts,
 // nobody else sees it. It shows for everyone, in the same place and size before and after the
-// browser knows who is looking (D83), so nothing moves when it fills in. Signed out, pressing it
+// browser knows who is looking, so nothing moves when it fills in. Signed out, pressing it
 // opens sign-in and the heart is applied after (lib/favourites.ts). A toggle button: its name
 // stays the same and `aria-pressed` says whether it's on. Without JavaScript it does nothing:
-// personal parts need JavaScript (D83).
+// personal parts need JavaScript.
 
 // Not saved (on our side): the heart goes back, and only the plain message (Joel, 2026-11-09).
 const FAILED = TRY_AGAIN_LATER;

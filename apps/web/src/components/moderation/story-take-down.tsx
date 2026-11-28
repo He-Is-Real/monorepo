@@ -22,7 +22,7 @@ type State =
   | { step: 'problem'; message: ReactNode };
 
 /**
- * MD-1 (Joel, 2026-11-14): "Take down" on a published story's public page, for a signed-in
+ * Joel, 2026-11-14: "Take down" on a published story's public page, for a signed-in
  * Moderator or Admin only. Everyone gets the same server-rendered page (it stays public and
  * cacheable); this part appears in the browser once the person's role is known, and renders
  * nothing for anyone else. It opens the review page's own take-down form (a reason is required)

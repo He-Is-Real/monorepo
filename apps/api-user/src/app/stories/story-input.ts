@@ -20,7 +20,7 @@ export interface StoryFields {
   themeIds?: string[];
   /**
    * EditStory only (M2 plan PR 10): `null` removes the story's image. Only RequestUpload puts an
-   * image on a story (D80).
+   * image on a story.
    */
   image?: null;
 }
@@ -124,7 +124,7 @@ function fields(
   return out;
 }
 
-/** CreateDraftStory's body. A written story needs its text from the start (D53). */
+/** CreateDraftStory's body. A written story needs its text from the start. */
 export function parseCreate(body: unknown): CreateInput {
   const b = asObject(body);
   const errors: FieldError[] = [];
@@ -148,7 +148,7 @@ export function parseCreate(body: unknown): CreateInput {
   return { ...f, title: f.title as string, primaryFormat: format as Format };
 }
 
-/** EditStory's JSON Merge Patch (never the status or the format, D28). */
+/** EditStory's JSON Merge Patch (never the status or the format). */
 export function parsePatch(body: unknown): StoryFields {
   const b = asObject(body);
   const errors: FieldError[] = [];
@@ -237,7 +237,7 @@ export function overLimit(errors: FieldError[]): never {
 
 /**
  * A theme that doesn't exist (any more): an admin deleted it while the person was choosing
- * (themes plan v3, A7). `400` `themes_changed`; the share form reloads the themes.
+ * (themes plan v3). `400` `themes_changed`; the share form reloads the themes.
  */
 export function themesChanged(): BadRequestException {
   return new BadRequestException({
@@ -247,12 +247,12 @@ export function themesChanged(): BadRequestException {
   });
 }
 
-/** A written story's text can't be emptied (D53: it needs its text). */
+/** A written story's text can't be emptied (it needs its text). */
 export function textRequired(): never {
   fail([{ pointer: '/body', message: 'a written story needs its text' }]);
 }
 
-/** `If-Match: "<version>"` (D29): the version, or undefined when missing. */
+/** `If-Match: "<version>"`: the version, or undefined when missing. */
 export function parseIfMatch(
   header: string | undefined,
 ): number | undefined | 'invalid' {

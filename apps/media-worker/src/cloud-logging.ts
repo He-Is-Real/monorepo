@@ -2,7 +2,7 @@ import { type Severity, severityEnabled, writeLog } from '@heisreal/logging';
 import { type LogSink, TRACE_FIELD } from '@heisreal/logging/event';
 
 /**
- * The worker's lines in Cloud Logging (LG-4 A; logging build, Joel 24 Nov 2026). The worker runs
+ * The worker's lines in Cloud Logging (logging build, Joel 24 Nov 2026). The worker runs
  * off Google Cloud, so nothing collects its stdout: it sends each line itself, as the media-worker
  * account (roles/logging.logWriter, infra/terraform/modules/gcp/media.tf), to the London bucket
  * through the `_Default` sink like every other line. stdout keeps the same JSON locally.

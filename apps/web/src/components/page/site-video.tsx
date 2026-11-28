@@ -20,12 +20,12 @@ type Props = {
 
 /**
  * One of the site's own videos (the founder's on About and Next Steps): Bunny's player with a
- * signed link from api-public-read (D52, a site video in the `site-assets` collection), the same
+ * signed link from api-public-read (a site video in the `site-assets` collection), the same
  * player as a story's. The page doesn't wait for the link (up to 5 s, lib/site-videos.ts): it
  * streams with the placeholder in the video's place, and the server sends the player when the
  * link arrives. If none is set for this environment, or api-public-read fails or is too slow,
  * the placeholder stays. The page renders per request, or comes from a saved copy far younger than
- * the link (page-cache.config.ts; the link lasts hours, D52). A saved copy is never kept when the
+ * the link (page-cache.config.ts; the link lasts hours). A saved copy is never kept when the
  * lookup failed (only when none is set): the visitor gets the placeholder, and the next visit asks
  * again.
  */

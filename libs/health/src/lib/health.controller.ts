@@ -15,7 +15,7 @@ export interface HealthResponse {
   db: DatabaseStatus;
 }
 
-// api-admin requires a role decision on every route (D1), this probe included.
+// api-admin requires a role decision on every route, this probe included.
 @NoRoleRequired('health probe for Cloud Run and uptime checks')
 // It reports the database's state itself, so it answers during a restart too.
 @AvailableWithoutDatabase()

@@ -55,5 +55,5 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 
 ## Afterwards
 
-- A decided answer is what the register row and the pull request's "Approved:" line cite (register rows: the `writing-the-reference` skill).
+- A decided answer is what the Behaviour decisions row and the pull request's "Approved:" line cite (its rows: the `writing-the-reference` skill).
 - The behaviour and direction lines that follow from a decision are written as the `writing-the-reference` skill says.

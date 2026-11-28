@@ -7,7 +7,7 @@ import {
  * The images storage zone, as housekeeping sees it: delete a deleted story's folder, queued by
  * the story's delete (pendingDeletion `image`: whoever deleted it), including the final pass after
  * a PUT link signed before the delete has expired. The whole folder goes, the picture and any it
- * replaced (`deleteStoryFolder`); and one picture a story stopped showing (R12, files.ts). The zone's password (`bunny-storage-password`) goes to Bunny's storage
+ * replaced (`deleteStoryFolder`); and one picture a story stopped showing (files.ts). The zone's password (`bunny-storage-password`) goes to Bunny's storage
  * API only and is never logged.
  */
 export interface ImageZone {

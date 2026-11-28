@@ -4,8 +4,8 @@ import { GLYPH_CHARS, GLYPH_EMS, KERN_EMS } from './card-glyphs';
 import { CARD, type TextStyle } from './card-metrics';
 import { audioSize, cardAspect } from './shape';
 
-// D55: balanced masonry from predicted heights. A card's height is its fixed parts plus its
-// media (card width ÷ the clamped shape, D53) plus its text lines. Each card goes into the
+// Balanced masonry from predicted heights. A card's height is its fixed parts plus its
+// media (card width ÷ the clamped shape) plus its text lines. Each card goes into the
 // currently shortest column; the DOM stays in date order and CSS grid places the cards
 // (`grid-auto-flow: dense`, a column and a row span per card). In the browser, measured heights
 // replace the predicted spans (story-masonry.tsx); cards never change column.
@@ -53,7 +53,7 @@ export const GAP = 24;
 /**
  * The pages around the list (browse, with or without Favourites only): 40 px of padding a side from 640 px
  * (`sm:px-10`), content at most 1200 px wide (`max-w-site`). On wide screens browse's page is
- * wider (BS-8 B, browse-view.tsx), but its list is still at most the site's content. Only the band
+ * wider (browse-view.tsx), but its list is still at most the site's content. Only the band
  * ranges come from these: the bands themselves follow the list's real width.
  */
 const PAGE = { pad: 40, maxWidth: 1200, scrollbar: 20 } as const;
@@ -165,7 +165,7 @@ export interface CardShape {
   themes: string[];
   /** Its top line's label, "Written · 3 min read" or "Video · 0:12" (lib/card-label.ts). */
   label: string;
-  /** D72: the card says NEW (a badge in its top line). */
+  /** The card says NEW (a badge in its top line). */
   isNew: boolean;
 }
 
@@ -430,7 +430,7 @@ function columnRules(n: ColumnCount): string {
 }
 
 /**
- * Browse beside its filters column (BS-5 B, Joel 2026-11-21; browse-view.tsx): the column shows
+ * Browse beside its filters column (Joel 2026-11-21; browse-view.tsx): the column shows
  * from 1024 px screens (`lg`, 64rem) while the block holding the filters and stories (the `browse`
  * container) is at least `from` wide, and the stories beside it keep 2 columns until it is `threeColumns` wide
  * (about 1200 px screens): 3 columns there would be under the 260 px a card needs. In rem, as
@@ -457,7 +457,7 @@ export const BESIDE_FILTERS = { from: 50, threeColumns: 70 } as const;
  */
 export const MASONRY_CSS = [
   // A named container, so the bands only ever query the list's box: never a container around the
-  // page (browse's filters column, BS-1 C), even when the list's own is off (no JavaScript).
+  // page (browse's filters column), even when the list's own is off (no JavaScript).
   `.masonry-box{container:masonry/inline-size}`,
   `.masonry{display:grid;grid-template-columns:minmax(0,1fr);gap:${rem(GAP)};max-width:30rem;margin-inline:auto}`,
   ...COLUMN_COUNTS.map(

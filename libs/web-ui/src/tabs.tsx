@@ -18,7 +18,7 @@ export const tabId = (idBase: string, value: string) =>
   `${idBase}-tab-${value}`;
 
 /**
- * Underlined tabs (TB-1 A, Joel, 20 November 2026: as built for Consent & legal on 17
+ * Underlined tabs (Joel, 20 November 2026: as built for Consent & legal on 17
  * November). One row on a shared rule, the chosen tab bold and underlined in the primary
  * colour; under 768 px two rows of two, each cell with its own rule. The ARIA tabs pattern:
  * one tab in the Tab order, arrow keys move between tabs and choose (`onValueChange`). The page

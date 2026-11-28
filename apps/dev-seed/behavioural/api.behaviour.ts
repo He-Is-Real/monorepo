@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { DATASET } from '../src/app/dataset';
 import { API_URL } from './playwright.config';
 
-// api-public-read on dev, after a reset: it serves exactly the approved dummy stories (D26),
+// api-public-read on dev, after a reset: it serves exactly the approved dummy stories,
 // public through the fixture people's real agreements (plan 4e), and the four legal texts.
 const approved = DATASET.stories.filter((s) => s.status === 'approved');
 const unpublished = DATASET.stories.filter((s) => s.status !== 'approved');

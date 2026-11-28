@@ -1,4 +1,4 @@
-# The bunny root's "never public" guard (D57 C; no providers, `tofu test` offline). Lists every
+# The bunny root's "never public" guard (no providers, `tofu test` offline). Lists every
 # grant to allUsers or allAuthenticatedUsers in the given IAM policies: the state bucket, the
 # project, the KMS keyring and keys, and each `bunny-*` secret. Conditions don't matter: a public
 # member counts whatever its condition says. Who else holds access is bootstrap's job (state.tf,

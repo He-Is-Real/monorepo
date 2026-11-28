@@ -93,12 +93,12 @@ jobs:
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
 
       - run: pnpm nx format:check
-      # The WIF condition gating tf-cluster-planner (D42), against GitHub OIDC claim fixtures.
+      # The WIF condition gating tf-cluster-planner, against GitHub OIDC claim fixtures.
       - run: node --test infra/terraform/modules/bootstrap/tests/*.test.mjs
       # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
       # rule; workflow permissions.
       - run: node --test tools/scripts/tests/*.test.mjs
-      # For terraform:test: `tofu test` of every module with tests (D42, D48, D49, D52 and the
+      # For terraform:test: `tofu test` of every module with tests (the cluster planner, dev-only flags, the dev-seed login, signed media links and the
       # migration and identity hashes), offline with mock providers or plan-only runs, so it
       # blocks merges here rather than in tofu-plan.yml (not a required check). No sign-in.
       - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2

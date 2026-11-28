@@ -4,8 +4,8 @@ import { useClerk } from '@clerk/react';
 import { Button } from '@heisreal/web-ui';
 
 /**
- * D81: name, email, password and Google sign-in are Clerk's, changed in Clerk's own "Manage
- * account" panel. We store none of them (D16), and there's no country or display name.
+ * Name, email, password and Google sign-in are Clerk's, changed in Clerk's own "Manage
+ * account" panel. We store none of them, and there's no country or display name.
  */
 export function ClerkManageAccount() {
   const clerk = useClerk();

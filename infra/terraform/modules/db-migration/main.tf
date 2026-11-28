@@ -1,4 +1,4 @@
-# The D14 migration bundle and the Job that applies it, as plain values (no providers, so
+# The migration bundle and the Job that applies it, as plain values (no providers, so
 # `terraform test` runs offline). The cluster module applies the two manifests.
 #
 # Bundle = every *.surql in the schema directory and its data/ directory (flattened: ConfigMap

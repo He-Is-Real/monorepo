@@ -3,13 +3,13 @@ import type { SurrealQueryable } from 'surrealdb';
 import type { SeedVars } from './plan';
 
 /**
- * The reset (D49): one transaction that refuses to run anywhere but dev, wipes the content
+ * The reset: one transaction that refuses to run anywhere but dev, wipes the content
  * tables and loads the dataset. All or nothing: a failure leaves dev as it was.
  *
  * It runs as `dev_seed`, a dev-only system user (EDITOR; created by SurrealDB's startup init only
  * when OpenTofu's dev_seed_login is on). A system user skips table permissions, but every event
- * still runs: the story types and shapes (D53), the status log's steps (R6) and the approval
- * gate (A2) all hold, exactly as for the services. A system user names who added each status
+ * still runs: the story types and shapes, the status log's steps and the approval
+ * gate all hold, exactly as for the services. A system user names who added each status
  * entry (person or moderator), and when, so the log reads as if they had. Agreements are real (plan 4e): every
  * fixture person has agreed to the latest terms of use and testimony consent (their pointers on
  * the user row; a system user may set them), so the published stories pass the real rules. A
@@ -17,7 +17,7 @@ import type { SeedVars } from './plan';
  * they agreed. No fixture story has the social media sharing consent: no dummy story may be
  * shared beyond the dev site.
  *
- * dev's Clerk test accounts (the dataset's testAccounts) are marked trusted submitters (D112)
+ * dev's Clerk test accounts (the dataset's testAccounts) are marked trusted submitters
  * and, like the fixture people, agree to the latest terms of use and testimony consent (C1).
  * Its newcomer accounts (newcomerAccounts) go back to never having agreed to either, so their
  * next sign-in meets the terms step; a system user may clear a pointer, nobody else may.

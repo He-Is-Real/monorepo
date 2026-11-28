@@ -99,7 +99,7 @@ function ThemeTrack({ category }: { category: ThemeCategory }) {
 }
 
 /**
- * Home (plan 1.1), server-rendered from api-public-read (D32): the question, the newest stories,
+ * Home (plan 1.1), server-rendered from api-public-read: the question, the newest stories,
  * ways in by theme, the invitation to share, and giving (/donate, M4: Stripe's Buy Buttons; Give
  * monthly opens its Monthly option).
  */
@@ -178,7 +178,7 @@ async function Home({ keep }: { keep: boolean }) {
             honesty.
           </Text>
           <div className="mt-10 flex flex-wrap justify-center gap-4 animate-in fade-in delay-500 duration-700 fill-mode-both">
-            {/* The library's large buttons (BT-1 A), in the hero's own colours: it is dark in
+            {/* The library's large buttons, in the hero's own colours: it is dark in
                 both themes. */}
             {/* eslint-disable @heisreal/web-ui/no-text-look -- the hero's own button colours, dark in both themes (styling order, step 4) */}
             <Button

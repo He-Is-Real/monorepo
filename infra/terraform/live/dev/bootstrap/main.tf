@@ -58,7 +58,7 @@ module "bootstrap" {
   ]
 }
 
-# The organisation-wide UK settings (D102, D104) moved out of this root (D119, 2026-10-30) and now
+# The organisation-wide UK settings moved out of this root (2026-10-30) and now
 # live in live/org. If anything of module.org reached this state, OpenTofu forgets it and Google
 # keeps it; if nothing did, this block does nothing. Don't delete it before checking
 # `tf.sh bootstrap state list` shows no module.org.
@@ -87,7 +87,7 @@ import {
   id       = "heisreal-dev roles/owner ${each.value}"
 }
 
-# --- Adopt Google's _Default log sink (D101: it now writes to London) -------
+# --- Adopt Google's _Default log sink (it now writes to London) -------
 import {
   to = module.bootstrap.google_logging_project_sink.default
   id = "projects/heisreal-dev/sinks/_Default"

@@ -2,9 +2,9 @@ import { LegalHtml } from '@/components/legal/legal-html';
 import { renderLegalMarkdown } from '@/lib/markdown';
 
 /**
- * A legal text, rendered (D125): the privacy notice, the terms of use, or the admin's live
+ * A legal text, rendered: the privacy notice, the terms of use, or the admin's live
  * preview. Always the same renderer (lib/markdown.ts) and styles (LegalHtml). A document to
- * read, nothing more (D114: the consent boxes are the page's own).
+ * read, nothing more (the consent boxes are the page's own).
  */
 export function LegalMarkdown({
   text,

@@ -11,7 +11,7 @@ export const FIELD_BASE =
 export const COMPACT_FIELD = `${FIELD_BASE} h-11 min-w-0 text-sm focus-visible:border-ring focus-visible:ring-ring/30`;
 
 /**
- * Text boxes and text areas (TF-1 B, Joel, 20 November 2026): one look, the drop-down's corners,
+ * Text boxes and text areas (Joel, 20 November 2026): one look, the drop-down's corners,
  * edge and teal focus ring, in two sizes:
  * - `compact`: small text, 44 px tall, for a search box beside drop-downs (Stories, the
  *   moderators' list, the theme picker's search).

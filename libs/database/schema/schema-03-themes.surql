@@ -40,8 +40,8 @@ DEFINE FIELD OVERWRITE category    ON theme TYPE record<themeCategory>
 DEFINE FIELD OVERWRITE highlighted ON theme TYPE bool DEFAULT false;
 DEFINE INDEX OVERWRITE theme_category ON theme FIELDS category;
 -- Deleting a theme removes it from every story that carries it, whoever deletes it, in the same
--- transaction (published stories included: R11, one story table). A story left with fewer themes than the minimum isn't re-checked; only its next
--- submission is (plan v3, A9). Removing a deleted theme isn't the person changing their story, so
+-- transaction (published stories included: one story table). A story left with fewer themes than the minimum isn't re-checked; only its next
+-- submission is (plan v3). Removing a deleted theme isn't the person changing their story, so
 -- needs no agreement (story_agreements checks the owner's writes only) and passes the owner's content lock
 -- (that's the owner only).
 -- A transaction reads a snapshot, so the delete's scan can miss a story write that adds the
@@ -58,9 +58,9 @@ DEFINE EVENT OVERWRITE theme_delete ON theme
     UPDATE story SET themeRefs -= $before.id
       WHERE themeIds CONTAINS record::id($before.id) RETURN NONE;
   };
--- The themes' version (D29) for /admin/themes: api-admin's save checks it and adds 1 in the same
+-- The themes' version for /admin/themes: api-admin's save checks it and adds 1 in the same
 -- transaction, naming the admin, so of two admins saving from the same version one is refused
--- (and two overlapping saves conflict at commit). The row keeps who saved last (R3: no audit log).
+-- (and two overlapping saves conflict at commit). The row keeps who saved last (no audit log).
 DEFINE TABLE OVERWRITE themeCatalog SCHEMAFULL PERMISSIONS     -- id = themeCatalog:current
   FOR select FULL,
   FOR create, update WHERE $auth = service:api_admin,

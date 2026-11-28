@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 
-/** A weak, representation-based validator for composite views (D29). */
+/** A weak, representation-based validator for composite views. */
 export function weakETag(body: unknown): string {
   const hash = createHash('sha256').update(JSON.stringify(body)).digest('hex');
   return `W/"${hash.slice(0, 32)}"`;
@@ -19,7 +19,7 @@ export function ifNoneMatches(
     .some((t) => t.trim() === '*' || bare(t) === bare(etag));
 }
 
-/** A command's `Idempotency-Key` header (D29): 16–128 characters, else `400`. */
+/** A command's `Idempotency-Key` header: 16–128 characters, else `400`. */
 export function parseIdempotencyKey(header: string | undefined): string {
   if (!header || header.length < 16 || header.length > 128) {
     throw new BadRequestException({

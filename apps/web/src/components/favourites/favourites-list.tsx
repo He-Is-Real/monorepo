@@ -48,14 +48,14 @@ const ownerOf = (s: PersonalSession) =>
  * Browse's "Favourites only" (Joel, 2026-11-14), in place of browse's list, laid out as browse
  * lays out stories (its masonry, each card at its media's own shape).
  *
- * - **Signed in:** the person's hearted stories, from api-user in the browser (D83).
- * - **Signed out** (FV-1; Joel, 2026-11-14: "show the favourites when signed out, stored in the
+ * - **Signed in:** the person's hearted stories, from api-user in the browser.
+ * - **Signed out** (Joel, 2026-11-14: "show the favourites when signed out, stored in the
  *   browser"): the hearts kept in this browser (device-hearts.ts), as cards web's server reads
  *   from api-public-read by id (`deviceHeartCards`): anonymous, no login. A story no longer
  *   public is left out.
  *
- * The whole list is loaded, then filtered and sorted in the browser with browse's filters (FV-2 B;
- * Joel: "I dont expect people to have more than 100… we will do optimization later";
+ * The whole list is loaded, then filtered and sorted in the browser with browse's filters
+ * (Joel: "I dont expect people to have more than 100… we will do optimization later";
  * lib/favourites-filter.ts). A heart taken off here stays on screen, empty, until the next visit,
  * so a slip can be undone. Space is kept while it loads, so the footer doesn't jump.
  *
@@ -106,7 +106,7 @@ export function FavouritesList({
       }>(`/v1/account/favourites${query}`);
       if (!data) throw new Error('No answer');
       // A heart added meanwhile can repeat a card: show it once. No NEW badge on favourites:
-      // only web's server decides it, for finding stories (D72).
+      // only web's server decides it, for finding stories.
       for (const c of data.data)
         if (!cards.some((s) => s.id === c.id))
           cards.push({ ...c, isNew: false });

@@ -135,7 +135,7 @@ describe('my story: my own preview links', () => {
       .useValue({})
       .overrideProvider(SECRETS_PROJECT)
       .useValue('test-project')
-      // Signing on, with test keys (D52's signer).
+      // Signing on, with test keys (the media link signer).
       .overrideProvider(MediaUrls)
       .useValue(
         new MediaUrls(
@@ -167,7 +167,7 @@ describe('my story: my own preview links', () => {
   });
 
   // Part 1a (Joel, 2026-11-10): my story says when its file can't be used; worked out from the
-  // file, so a new upload clears it. P1-1 (2026-11-14): and that the system sent it back for that
+  // file, so a new upload clears it. Since 2026-11-14, also that the system sent it back for that
   // file, worked out from the history, until I send it again ("Ready to send again").
   it('says my sent-back story’s file can’t be used, in the list too, until I upload another and send it', async () => {
     const bob = await t.person('user_bob');

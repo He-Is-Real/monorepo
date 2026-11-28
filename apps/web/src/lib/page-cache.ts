@@ -15,7 +15,7 @@ import {
 // `'use cache'` with an inline `cacheLife` (Cache Components; no custom server or handler). Its
 // built-in in-memory store, in production, treats an entry as missing once its `revalidate` time
 // has passed: it never serves an old copy while refreshing, and never keeps one when the refresh
-// fails (D51's problem). Bounded by `cacheMaxMemorySize` (next.config.js), least recently used
+// fails (the reason for no CDN in dev). Bounded by `cacheMaxMemorySize` (next.config.js), least recently used
 // first out.
 
 /** Path prefixes that are never cached, whatever the config says: personal or staff pages. */
@@ -26,7 +26,7 @@ const NEVER_CACHED = [
   '/share',
   '/consent',
   '/sign-in',
-  // Single story pages: not asked for (decision doc); a withdrawn story must go at once (D51).
+  // Single story pages: not asked for (decision doc); a withdrawn story must go at once.
   '/stories/',
 ];
 

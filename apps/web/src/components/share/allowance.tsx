@@ -2,7 +2,7 @@ import { Text } from '@heisreal/web-ui';
 import type { SubmissionLimits } from './share-api';
 
 /**
- * What the person has left this week, from `GET /v1/account/limits` (D94, D113): stories to send
+ * What the person has left this week, from `GET /v1/account/limits`: stories to send
  * for review and video or audio uploads (pictures never count), said before they reach a limit,
  * so the share page can explain and hold back a step instead of answering it with an error.
  * "This week" is the rolling 7 days the limits count.

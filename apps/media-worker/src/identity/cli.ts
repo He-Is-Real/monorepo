@@ -4,7 +4,7 @@
  *
  *   enrol   on the worker machine: its first certificate, or a new one after it was off for
  *           longer than the lifetime. Makes a key here, has the authority's KMS key sign a
- *           certificate for it, records it as the machine's newest (W2-1 A: only that one
+ *           certificate for it, records it as the machine's newest (newest only: only that one
  *           may renew, and any older copy can't), and writes the identity directory (store.ts).
  *   ca      once (or to replace it): the authority's own certificate, self-signed with the KMS
  *           key, written to the given file (public; committed for OpenTofu).

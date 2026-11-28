@@ -16,8 +16,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   (or, if it was never sent, its writing) is over 12 hours old goes to the queue again, so a job
  *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS_OVER});
  * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended (J2). While their
- *   story waits for review or is off the site because the site took it off (fn::media::job_kept,
- *   P1-3, P1-9), the tidy-up skips them; once that ends, the next run deletes those already over
+ *   story waits for review or is off the site because the site took it off (fn::media::job_kept),
+ *   the tidy-up skips them; once that ends, the next run deletes those already over
  *   30 days. The database lets housekeeping delete only those (mediaJob's permissions,
  *   schema-04-stories.surql), so the query only picks;
  * - the nightly new check of a waiting story whose newest job gave up on our side (Part 1a).
@@ -59,7 +59,7 @@ export function pubsubMediaJobs(project: string, topic: string): MediaJobs {
           publisher.publishMessage({
             json: job,
             orderingKey,
-            // The request's trace id, so the job can be followed (LG-4 A).
+            // The request's trace id, so the job can be followed.
             attributes: traceAttributes(),
           }),
           PUBLISH_TIMEOUT_MS,
@@ -77,14 +77,14 @@ export function pubsubMediaJobs(project: string, topic: string): MediaJobs {
 /** How long after its last send a job not yet ended is sent again. */
 export const RESEND_AFTER = '12h';
 /**
- * The retries rule, kind 2 (Joel, 2026-11-27, RT-10: "cap at 3 evenings"): a job goes to the
+ * The retries rule, kind 2 (Joel, 2026-11-27, "cap at 3 evenings"): a job goes to the
  * queue at most this many times, its first send and three evenings' resends (`sends`, which
  * counts both, but only sends that reached the queue).
  */
 export const MAX_SENDS = 1 + MAX_TRIES;
 /**
  * The same three evenings by the job's age, so a failed publish, or a first send that never
- * happened, still uses up an evening (RT-10). The run is at 18:00 each day and sends a job 12 hours
+ * happened, still uses up an evening. The run is at 18:00 each day and sends a job 12 hours
  * after its last send or its writing, so a job's first evening comes 12 to 36 hours after it was
  * written, its third 60 to 84 hours after, and a fourth never under 84 hours: {@link LAST_EVENING}
  * marks the third, {@link EVENINGS_OVER} ends them. A run delayed past the hour may lose a job's
@@ -109,7 +109,7 @@ interface DueJob {
   kind: string;
   video: string;
   story: string;
-  /** This is the job's last allowed send (RT-10). */
+  /** This is the job's last allowed send. */
   last: boolean;
 }
 
@@ -178,7 +178,7 @@ export const mediaResendTask: Task = {
 
 /**
  * Part 1a (Joel, 2026-11-10): the video or audio files of stories waiting for review, or taken off
- * the site by the system (P1-5, P1-8, Joel, 2026-11-14; fn::story::keeps_media_jobs), whose
+ * the site by the system (Joel, 2026-11-14; fn::story::keeps_media_jobs), whose
  * newest job gave up for a reason of ours (never Bunny's final failure: that file is failed and
  * its story went back to its owner), with no job open, that have given up at most
  * fn::media::nightly_retries() (3) times: the database's fn::media::our_problem decides. Found
@@ -200,7 +200,7 @@ const OUR_GIVE_UPS = `LET $files = array::distinct((SELECT file, doneAt FROM med
 /**
  * Our own give-ups on a waiting story (Part 1a; Joel, 2026-11-10): "the nightly housekeeping opens
  * a new check for a waiting story whose newest check gave up, for up to 3 nights"; and the same
- * for a published story the site took off itself (P1-5, 2026-11-14), which stays off the site
+ * for a published story the site took off itself (2026-11-14), which stays off the site
  * after the third night while its owner keeps seeing "We're fixing your video". It opens a
  * check of the story's file (reason `resent`, the only job housekeeping may open) and sends
  * nothing: the 18:00 resend sends it that evening. For an audio file still without its picture
@@ -224,7 +224,7 @@ export const ourGiveUpsTask: Task = {
     };
     if (ctx.dryRun) return result;
     for (const { video, last } of picked) {
-      // RT-15: this night's check is the file's last (its third nightly retry): the shared ERROR
+      // This night's check is the file's last (its third nightly retry): the shared ERROR
       // line says so now, as it is tried. A manual rerun the same night may say it again.
       if (last) {
         writeRetryLimit({
@@ -255,8 +255,8 @@ export const ourGiveUpsTask: Task = {
 
 /**
  * The longest-ended jobs' ids, at most `limit`, skipping those fn::media::job_kept keeps (Part 1a:
- * a story's jobs while it waits for review or is off the site because the site took it off, P1-3
- * and P1-9; the table's delete permission says the same).
+ * a story's jobs while it waits for review or is off the site because the site took it off;
+ * the table's delete permission says the same).
  */
 async function endedJobs(
   ctx: Pick<TaskContext, 'db'>,

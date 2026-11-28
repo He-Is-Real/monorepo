@@ -78,7 +78,7 @@ export function useFieldControl(props: {
 }
 
 /**
- * The field's label, pointing at its control. One look everywhere (MG-5 A, Joel, 21 November
+ * The field's label, pointing at its control. One look everywhere (Joel, 21 November
  * 2026): semibold, as Share's "Title" and "Your story". Outside a `Field`, give it `htmlFor`.
  */
 export function FieldLabel({

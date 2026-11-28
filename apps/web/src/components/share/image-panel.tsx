@@ -24,21 +24,21 @@ import { clampAspect, encodeWebp, type Encoded } from './picture-encode';
 import { ThumbnailCropper, VideoMoment } from './thumbnail-crop';
 
 /**
- * A story's picture (M2 plan PR 10; D53, D65, D80): a written story's image, an audio story's
+ * A story's picture (M2 plan PR 10): a written story's image, an audio story's
  * picture, or a video's own thumbnail (Joel, 2026-10-30), shown in place of Bunny's.
  *
  * The browser re-encodes the chosen photo to WebP on a canvas (picture-encode.ts), at most 2048 px
- * on its longer side, and a small one enlarged with hard pixel edges to about 1,000 px (TC-7 A,
- * Joel 2026-11-21: no smallest size). A canvas carries no metadata, so EXIF (the camera, the time,
+ * on its longer side, and a small one enlarged with hard pixel edges to about 1,000 px
+ * (Joel 2026-11-21: no smallest size). A canvas carries no metadata, so EXIF (the camera, the time,
  * GPS) never leaves the device; the photo's own orientation is applied first. It checks the shape
- * (1:3..3:1) and the file's size (D53) and shows the result at its real shape, with the chosen
+ * (1:3..3:1) and the file's size and shows the result at its real shape, with the chosen
  * file's name. It has no description (Joel, 2026-11-14): readers show a neutral alt text.
  * Choosing a picture adds it straight away, as a video or audio file uploads once chosen (Joel,
  * 2026-11-09), except a video's thumbnail (thumbnail crop, Joel 2026-11-21): it's cut to the
- * video's shape first (TC-1 A + D, TC-2 A), and nothing is uploaded or saved until "Use this
- * thumbnail" or "Use this moment" (TC-6 A). The video's shape comes from the step (`video`); until
- * it's known the chooser waits with a plain line (TC-4). A new video takes the thumbnail off
- * (TC-3 B). Then the panel asks api-user for the upload (RequestUpload with `format: image`, the
+ * video's shape first, and nothing is uploaded or saved until "Use this
+ * thumbnail" or "Use this moment". The video's shape comes from the step (`video`); until
+ * it's known the chooser waits with a plain line. A new video takes the thumbnail off.
+ * Then the panel asks api-user for the upload (RequestUpload with `format: image`, the
  * same idempotent request as a video's: upload-request.ts), which puts the picture on the draft,
  * then PUTs the WebP straight to Bunny's storage with the presigned link. A line says whether it's
  * being prepared, uploading or added; one that failed keeps "Try again". Replacing or removing
@@ -79,7 +79,7 @@ const tooLarge = (size: number | null, maxBytes: number | null) =>
 export type PictureState =
   'none' | 'uploading' | 'unfinished' | 'cropping' | 'done';
 
-/** The video a thumbnail is cut for (thumbnail crop TC-2, TC-3, TC-4; Joel 2026-11-21). */
+/** The video a thumbnail is cut for (thumbnail crop; Joel 2026-11-21). */
 export interface ThumbnailVideo {
   /** Its shape as shown, or null until it's known (then the chooser waits). */
   shape: { width: number; height: number } | null;
@@ -87,11 +87,11 @@ export interface ThumbnailVideo {
   inTab: boolean;
   /** This tab's video when this browser can play it: "A moment from your video". */
   playable: File | null;
-  /** Steps each time a new video replaces the story's: the thumbnail comes off (TC-3 B). */
+  /** Steps each time a new video replaces the story's: the thumbnail comes off. */
   replaced: number;
 }
 
-/** A photo chosen for a video's thumbnail, the right way up, kept in this tab only (TC-6 A). */
+/** A photo chosen for a video's thumbnail, the right way up, kept in this tab only. */
 interface Photo {
   /** A blob: link to the chosen file, for the cropper. */
   url: string;
@@ -209,7 +209,7 @@ const NOUN: Record<StoryFormat, string> = {
   video: 'thumbnail',
 };
 
-// The library's button looks (BT-1 A), on plain buttons and links; their words wrap at large
+// The library's button looks, on plain buttons and links; their words wrap at large
 // text sizes rather than widening the page.
 const primary = buttonVariants({ wrap: true });
 const secondary = buttonVariants({ variant: 'outline', wrap: true });
@@ -270,7 +270,7 @@ async function prepare(
 const shapeName = (aspect: number) =>
   aspect > 1.01 ? 'landscape' : aspect < 0.99 ? 'portrait' : 'square';
 
-/** Why a thumbnail came off when the video changed (TC-3 B). */
+/** Why a thumbnail came off when the video changed. */
 const TAKEN_OFF =
   'We’ve taken your thumbnail off because you changed your video. Choose one again if you still want it.';
 
@@ -386,7 +386,7 @@ export function ImagePanel({
   /** The blob: links this panel made, freed once nothing shows them and the draft hasn't them. */
   const blobs = useRef(new Set<string>());
   const fileInput = useRef<HTMLInputElement>(null);
-  /** The photos this tab has for the thumbnail (TC-6 A: never uploaded), freed once unused. */
+  /** The photos this tab has for the thumbnail (never uploaded), freed once unused. */
   const photos = useRef(new Set<Photo>());
   /** The thumbnail on the story that was cut here, and from what: "Change how it's cropped". */
   const [cutFrom, setCutFrom] = useState<{ photo: Photo; path: string } | null>(
@@ -596,8 +596,8 @@ export function ImagePanel({
     await add(prepared, false);
   }
 
-  // A new video takes the thumbnail off, whatever its shape (TC-3 B), and says so. The database
-  // already took it off in the write that accepted the video (TC-9 B), so the panel only forgets
+  // A new video takes the thumbnail off, whatever its shape, and says so. The database
+  // already took it off in the write that accepted the video, so the panel only forgets
   // it: no request. A crop not yet used is dropped (nothing of it was sent).
   const replaced = video?.replaced ?? 0;
   const seenReplaced = useRef(replaced);
@@ -894,10 +894,10 @@ export function ImagePanel({
           }
         : null;
   const busy = phase.at === 'reading' || phase.at === 'sending';
-  /** A video's thumbnail waits until the video's shape is known (TC-4). */
+  /** A video's thumbnail waits until the video's shape is known. */
   const waiting = format === 'video' && !aspect;
   const cropping = phase.at === 'cropping' ? phase : null;
-  /** "A moment from your video" only when this browser can play this tab's video (TC-1 D). */
+  /** "A moment from your video" only when this browser can play this tab's video. */
   const moment = format === 'video' && !waiting && !cropping && video?.playable;
   const chosenTab = moment ? tab : 'picture';
   const recrop =

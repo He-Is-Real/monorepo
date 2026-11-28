@@ -10,7 +10,7 @@ import { ApiUserProblem, NotSignedIn, StaleVersion } from '@/lib/api-user';
 import type { MediaPlayback, StoryImage } from '@/lib/public-stories';
 
 /**
- * The moderators' list's states (MD-3, Joel 2026-11-14): every story that isn't public, one at a
+ * The moderators' list's states (Joel 2026-11-14): every story that isn't public, one at a
  * time; `draft` (never sent) is for Admins only. The list opens on `pending`.
  */
 export const LIST_STATES = [
@@ -25,7 +25,7 @@ export type ListState = (typeof LIST_STATES)[number]['state'];
 export const isListState = (s: string | undefined): s is ListState =>
   LIST_STATES.some((l) => l.state === s);
 
-/** api-admin's `ModerationListItem` (MD-4): one row of the list. */
+/** api-admin's `ModerationListItem`: one row of the list. */
 export interface ListItem {
   id: string;
   state: ListState;
@@ -46,7 +46,7 @@ export interface ListItem {
 }
 
 /**
- * api-admin's `ModerationListCounts` (MQ-1 E): each state's stories whatever the filters (drafts
+ * api-admin's `ModerationListCounts`: each state's stories whatever the filters (drafts
  * only for an Admin), and this state's by format with the search and theme but not the format.
  */
 export interface ListCounts {
@@ -60,7 +60,7 @@ export interface ListPage {
   counts: ListCounts;
 }
 
-/** MQ-1 E: the list's orders; `oldest` (the old queue's) is the default. */
+/** The list's orders; `oldest` (the old queue's) is the default. */
 export const SORTS = [
   { sort: 'oldest', label: 'Oldest first' },
   { sort: 'newest', label: 'Newest first' },
@@ -69,9 +69,9 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]['sort'];
 
 /**
- * What the list shows (MQ-1 E): every filter and the sort live in the address. The theme and
- * format are browse's own filter (libs/story-filters; revised OQ-2, Joel 2026-11-19): one format,
- * and themes stacked, a story carrying every one (BS-7, Joel 2026-11-21).
+ * What the list shows: every filter and the sort live in the address. The theme and
+ * format are browse's own filter (libs/story-filters, Joel 2026-11-19): one format,
+ * and themes stacked, a story carrying every one (Joel 2026-11-21).
  */
 export interface ListFilters extends StoryFilters {
   state: ListState;
@@ -98,7 +98,7 @@ export function listFilters(
   return {
     state: isListState(state) ? state : 'pending',
     q: q === '' ? null : [...q].slice(0, MAX_SEARCH).join(''),
-    // As browse reads its address: an unknown or repeated one is left out (themes stack, BS-7).
+    // As browse reads its address: an unknown or repeated one is left out (themes stack).
     ...sanitizeStoryFilters({ theme: sp['theme'], format: sp['format'] }),
     sort: SORTS.some((s) => s.sort === sort) ? (sort as Sort) : 'oldest',
   };
@@ -129,7 +129,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** OQ-2: how long a story has been in its state: "14 min", "2 h 14 min", "3 days". */
+/** How long a story has been in its state: "14 min", "2 h 14 min", "3 days". */
 export function waitingFor(since: string, now: number): string {
   const ms = Math.max(0, now - Date.parse(since));
   if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min`;
@@ -143,7 +143,7 @@ export function waitingFor(since: string, now: number): string {
 }
 
 /**
- * OQ-2 (Joel, 2026-11-17): on Waiting for review only, a story waiting over 2 days is `late`
+ * Joel, 2026-11-17: on Waiting for review only, a story waiting over 2 days is `late`
  * (orange), over 7 days `overdue` (red).
  */
 export function waitingAlert(
@@ -181,7 +181,7 @@ export function stateLabel(state: string, action: string | null): string {
   return state;
 }
 
-/** A state's badge colour, by meaning (CH-2 A, Joel, 20 November 2026), as on My submissions. */
+/** A state's badge colour, by meaning (Joel, 20 November 2026), as on My submissions. */
 export function stateTone(state: string, action: string | null): StatusTone {
   switch (state) {
     case 'pending':
@@ -207,7 +207,7 @@ export interface StatusEntry {
   status: string;
   actor: 'person' | 'moderator' | 'system';
   comment: string | null;
-  /** On a moderator's entry: the Moderator's or Admin's email (EM-1); else null. */
+  /** On a moderator's entry: the Moderator's or Admin's email; else null. */
   staffEmail: string | null;
   at: string;
 }
@@ -217,8 +217,8 @@ export interface ModerationStory {
   id: string;
   version: number;
   /**
-   * Waiting for review, published, hidden (G5) or rejected (OV-1 C): something to decide. Being
-   * edited (a draft when `submittedAt` is null, Admins only): read only (MD-4).
+   * Waiting for review, published, hidden or rejected: something to decide. Being
+   * edited (a draft when `submittedAt` is null, Admins only): read only.
    */
   status: 'editing' | 'pending' | 'approved' | 'hidden' | 'rejected';
   title: string;
@@ -236,13 +236,13 @@ export interface ModerationStory {
   submittedAt: string | null;
   /** The IP address it was last sent from: Admins only, for 30 days (block list); else null. */
   senderIp: string | null;
-  /** Whether `senderIp` is on the block list (EM-2); null when `senderIp` is. */
+  /** Whether `senderIp` is on the block list; null when `senderIp` is. */
   senderIpBlocked: boolean | null;
-  /** The email it was last sent with: Admins only, kept as long as the story (EM-1 B). */
+  /** The email it was last sent with: Admins only, kept as long as the story. */
   senderEmail: string | null;
-  /** Whether `senderEmail` is on the block list (EM-2); null when `senderEmail` is. */
+  /** Whether `senderEmail` is on the block list; null when `senderEmail` is. */
   senderEmailBlocked: boolean | null;
-  /** What a decision names in `If-Match` (G14 B). */
+  /** What a decision names in `If-Match`. */
   reviewTag: string;
   statusLog: StatusEntry[];
 }
@@ -256,7 +256,7 @@ export type DecisionRoute =
   | 'show'
   | 'return-to-queue';
 
-/** What the moderator did, as the page confirms it (and an Admin's Delete, P1-11). */
+/** What the moderator did, as the page confirms it (and an Admin's Delete). */
 export const DONE: Record<DecisionRoute | 'delete', string> = {
   approve: 'Approved. It’s on the site now.',
   'request-changes': 'Sent back. The person can read your note.',
@@ -297,8 +297,8 @@ const fileOf = (story: Pick<ModerationStory, 'primaryFormat'>) =>
 
 /**
  * Why a decision didn't go through, in plain words (Joel, 2026-11-09: never codes), and what the
- * page does next: `refresh` when the story moved on (D-1: the first decision wins), `anyway` when
- * an Admin may approve anyway (only while the media is still being processed; G11 B, G24).
+ * page does next: `refresh` when the story moved on (the first decision wins), `anyway` when
+ * an Admin may approve anyway (only while the media is still being processed).
  */
 export interface Refusal {
   message: ReactNode;
@@ -350,7 +350,7 @@ export function decisionRefusal(
           message: `The ${what} hasn’t finished processing, so you can’t ${verb} yet.`,
         };
       case 'picture_changed_at_bunny':
-        // RE-2 B (Joel, 2026-11-17): approve anyway can't fix it; sending it back can.
+        // Joel, 2026-11-17: approve anyway can't fix it; sending it back can.
         return {
           message:
             'The picture changed at Bunny. Send it back so the person sends again.',
@@ -377,7 +377,7 @@ export function decisionRefusal(
 
 /**
  * What to tell a moderator when api-admin refused or couldn't answer; "try again later" with its
- * reference line (LG-1).
+ * reference line.
  */
 export function moderationProblem(err: unknown): ReactNode {
   if (err instanceof NotSignedIn) return 'You’re signed out. Sign in again.';

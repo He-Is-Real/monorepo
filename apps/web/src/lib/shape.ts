@@ -1,5 +1,5 @@
-// D53: pictures and videos keep their real shape (width × height), but cards show them clamped
-// between 9:16 (tall) and 2:1 (wide), so extreme shapes can't break the masonry (D55). Taller or
+// Pictures and videos keep their real shape (width × height), but cards show them clamped
+// between 9:16 (tall) and 2:1 (wide), so extreme shapes can't break the masonry. Taller or
 // wider items are letterboxed (video) or cropped around the centre (images). Uploads beyond 1:3
 // or 3:1 are refused by the database, so nothing stored is more extreme than that.
 

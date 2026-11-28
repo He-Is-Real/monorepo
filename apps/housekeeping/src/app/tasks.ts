@@ -53,7 +53,7 @@ export type Log = (entry: Record<string, unknown>) => void;
 
 /**
  * A chore's failures for the night: each item is tried once a night and found again the next
- * (the retries rule, RT-15: no change in tries), so its ERROR line carries the shared retry_limit
+ * (the retries rule, no change in tries), so its ERROR line carries the shared retry_limit
  * fields, `then: nightly_cleanup`, with the failed ids beside them.
  */
 const choreFailed = (task: Task) =>

@@ -140,8 +140,8 @@ export function conflictGaveUp(
 
 /**
  * Re-runs the whole command (re-read, re-check, re-write) on a retryable transaction conflict,
- * with a small bounded backoff: {@link MAX_TRIES} tries in all (the retries rule, kind 1, RT-4 and
- * RT-5: 20 ms, then 40 ms between them). Any other error is thrown at once. The retry sees the
+ * with a small bounded backoff: {@link MAX_TRIES} tries in all (the retries rule, kind 1, and
+ * 20 ms, then 40 ms between them). Any other error is thrown at once. The retry sees the
  * committed state, so a newer legal version or an erasure now refuses it. The third try is noted
  * ({@link noteThirdTry}); a conflict on the last writes the retry_limit line, then is thrown, so a
  * person sees the usual "Something went wrong".
@@ -170,7 +170,7 @@ export async function retryOnConflict<T>(
 }
 
 /**
- * A write the permissions deny returns an empty result, not an error (D13 gotcha). Commands
+ * A write the permissions deny returns an empty result, not an error (a quirk of the service logins' permissions). Commands
  * call this on what they wrote, and fail loudly (never a 2xx) when it isn't there. It only
  * works on tables the caller can read back.
  */
@@ -196,7 +196,7 @@ export const STORY_CEILINGS = {
   themes: 20,
 } as const;
 
-/** The submission settings in force (W3, D112), with their defaults: `fn::settings::submission`. */
+/** The submission settings in force (W3), with their defaults: `fn::settings::submission`. */
 export interface SubmissionSettings {
   storyTextMin: number;
   storyTextMax: number;
@@ -206,14 +206,14 @@ export interface SubmissionSettings {
   openDraftsMax: number;
   submissionsPer7Days: number;
   uploadRequestsPerHour: number;
-  /** D113's upload limits (M2 plan PR 7). */
+  /** The upload limits (M2 plan PR 7). */
   uploadsPer7Days: number;
   videoMaxBytes: number;
   audioMaxBytes: number;
   mediaMaxSeconds: number;
   /** One picture's file, as the browser prepared it (Joel, 2026-11-20); the same for everyone. */
   imageMaxBytes: number;
-  /** G3 B: days housekeeping keeps a rejected story, and a story left in editing after it was sent. */
+  /** Days housekeeping keeps a rejected story, and a story left in editing after it was sent. */
   rejectedRetentionDays: number;
   editingRetentionDays: number;
 }
@@ -231,8 +231,8 @@ export function trimmedTextLength(text: string | null | undefined): number {
 }
 
 /**
- * The database refused to approve or publish a story whose media isn't processed yet (A2,
- * fn::story::approval_problem). api-admin answers `409` with `code: media_not_ready`.
+ * The database refused to approve or publish a story whose media isn't processed yet
+ * (fn::story::approval_problem). api-admin answers `409` with `code: media_not_ready`.
  */
 export function isMediaNotReadyError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);
@@ -263,11 +263,11 @@ export function storyLimitOf(
   return undefined;
 }
 
-/** D94's limits on what a person starts (schema-04-stories.surql, story_limits). */
+/** The limits on what a person starts (schema-04-stories.surql, story_limits). */
 export type SubmissionLimit = 'open_drafts' | 'weekly_submission';
 
 /**
- * Which D94 limit the database refused a write for, if any: a fourth open draft
+ * Which weekly or open-draft limit the database refused a write for, if any: a fourth open draft
  * (`limit_open_drafts:`) or a second submission in 7 days (`limit_weekly_submission:`).
  * api-user answers `409` `draft_limit_reached` or `weekly_submission_limit_reached`.
  */
@@ -278,7 +278,7 @@ export function submissionLimitOf(err: unknown): SubmissionLimit | undefined {
   return undefined;
 }
 
-/** The upload limits the database refused a grant for (schema-04-stories.surql, storyFile_attach; D113). */
+/** The upload limits the database refused a grant for (schema-04-stories.surql, storyFile_attach). */
 export type UploadLimit = 'size' | 'duration' | 'hourly' | 'weekly';
 
 /**

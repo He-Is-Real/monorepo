@@ -191,7 +191,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     publicRead = await t.service('api_public_read');
     await createPeople(t, { pat: 'user_pat', moderator: 'user_mod' });
     await trustSubmitters(t, 'pat');
-    // More uploads than a person may start in an hour (D113): the limit isn't what's tested here.
+    // More uploads than a person may start in an hour: the limit isn't what's tested here.
     await rows(
       migrator,
       `UPDATE submitterLimits:pat SET uploadRequestsPerHour = 100, uploadsPer7Days = 100`,
@@ -215,7 +215,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       width: 1080,
       height: 1920,
       lengthSeconds: 95,
-      // A person's video's thumbnailPath is api-user's, at send (RE-2 B): never the writer's.
+      // A person's video's thumbnailPath is api-user's, at send: never the writer's.
     });
     expect(await file(other.video)).toEqual({});
     expect(await job(id)).toEqual({
@@ -255,7 +255,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       const readyAt = next();
       await answer(video, ready(story), readyAt);
       await submit(pat, story);
-      // Uploaded moments ago, which no moderator may approve yet (decision 5, G11 B): the
+      // Uploaded moments ago, which no moderator may approve yet: the
       // approval is loaded as given.
       await loadApproval(migrator, story);
       const goneAt = next();
@@ -339,7 +339,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     );
     expect(await job(oldJob)).toMatchObject({ outcome: 'gone', done: true });
     expect((await file(old))['processing']).toBeUndefined();
-    // Titled with another story's id (D69): not this story's video.
+    // Titled with another story's id: not this story's video.
     expect(await answer(current, ready('someone_else'))).toBe('gone');
     expect(await file(current)).not.toHaveProperty('processing');
   });
@@ -368,7 +368,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     ).toBe('gave_up');
 
     expect((await file(encoding.video))['processing']).toBe('processing');
-    // Part 1a, RE-1 A: Bunny's failure makes the file failed at once, and the job says why.
+    // Part 1a: Bunny's failure makes the file failed at once, and the job says why.
     expect((await file(unusable.video))['processing']).toBe('failed');
     expect(await job(last)).toMatchObject({
       outcome: 'gave_up',
@@ -387,7 +387,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     const { story, video } = await videoStory();
     await answer(video, ready(story));
     await submit(pat, story);
-    // Uploaded moments ago, which no moderator may approve yet (decision 5, G11 B): the
+    // Uploaded moments ago, which no moderator may approve yet: the
     // approval is loaded as given.
     await loadApproval(migrator, story);
     expect(await isPublic(story)).toBe(true);
@@ -422,9 +422,9 @@ describe('result writer: the worker’s answers → the job’s file row and the
   });
 
   // Part 1a (Joel, 2026-11-10): the worker's "failed" is believed only once Bunny tells the writer
-  // the same; then the file is unusable and the story goes back at once (RE-1 A, Joel,
+  // the same; then the file is unusable and the story goes back at once (Joel,
   // 2026-11-17: no automatic re-encode). Bunny is a fake here: what matters is what's written.
-  // Codex review r6 (P1-9, Joel, 2026-11-14: "Retries must be capped"): a queue copy delivered
+  // Codex review r6 (Joel, 2026-11-14: "Retries must be capped"): a queue copy delivered
   // late, after a waiting story's check and its 3 nightly retries gave up on our side, never
   // opens a render: "a problem on our side" stays.
   describe('a late redelivery after the nightly retries are used', () => {
@@ -489,7 +489,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       expect(await ours(video)).toBe(true);
     });
 
-    // The retries rule (RT-10): a check sent on its first send and three evenings, unanswered, shows
+    // The retries rule: a check sent on its first send and three evenings, unanswered, shows
     // "a problem on our side", but never stops the render a late "ready" needs.
     it('a ready audio file whose check was sent four times: its render opens', async () => {
       const { story, video } = await videoStory('audio');

@@ -52,7 +52,7 @@ export const WEB_SIGNED_IN_PORT = base + 3;
 export const WEB_SIGNED_IN_URL = `http://localhost:${WEB_SIGNED_IN_PORT}`;
 /**
  * Rate limits on (rate-limits.e2e.ts): `K_SERVICE` set, as Cloud Run sets it, so this one
- * server counts visitors (RL-8 A); every other server leaves limits off, so the suite's many
+ * server counts visitors; every other server leaves limits off, so the suite's many
  * requests from one address never trip them. Its clock is E2E_NOW, which stands still.
  */
 export const WEB_LIMITED_PORT = base + 6;
@@ -66,7 +66,7 @@ export const WEB_NO_KEYS_PORT = base + 7;
 export const SIGNED_IN_NAME = 'Bartholomew Montgomery-Fitzwilliam Smith';
 
 /**
- * Every e2e server's clock for "new" (E2E_NOW, read only with E2E_FIXTURES; D72: a card says
+ * Every e2e server's clock for "new" (E2E_NOW, read only with E2E_FIXTURES: a card says
  * NEW for its story's first 7 days), so the badge is the same locally and in CI, whatever the
  * date. The stub's `theme=new_test` stories are dated around it.
  */

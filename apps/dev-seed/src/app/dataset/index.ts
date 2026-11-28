@@ -10,13 +10,13 @@ export * from './text';
 export * from './types';
 
 /**
- * The D47 dummy dataset: about 25 obviously fake stories over every story type (D53), moderation
+ * The dummy dataset: about 25 obviously fake stories over every story type, moderation
  * state and edge case, 8 fixture people without Clerk accounts, and the themes. It can grow
- * during development; `dataset.spec.ts` checks it still covers what D47 asks for and fits the
+ * during development; `dataset.spec.ts` checks it still covers every story type and moderation state and fits the
  * schema's limits, and the integration test loads it into a real SurrealDB.
  *
  * Written stories have at least 200 characters of text from submit on (Joel, 2026-10-23) and at
- * most 10,000 (A3).
+ * most 10,000.
  */
 
 const PEOPLE = [
@@ -43,7 +43,7 @@ const CATEGORIES: ThemeCategoryFixture[] = [
 ];
 
 // The browse list (project content/browse.md). Feelings highlights Hope, so home has more than
-// one row; Gratitude is highlighted with no story yet (A14: shown, "No stories yet"); Waiting is
+// one row; Gratitude is highlighted with no story yet (shown, "No stories yet"); Waiting is
 // in Other and on one story only (related stories when none share a theme).
 const THEMES: ThemeFixture[] = (
   [
@@ -84,7 +84,7 @@ const FEEDBACK_REJECT =
 const TITLE_140 =
   'Test story with the longest title the site allows, written to check that one hundred and forty characters wrap well, on cards and on a page.';
 
-// The description limit is 5,000 characters; this one is long on purpose (D47 edge case).
+// The description limit is 5,000 characters; this one is long on purpose (an edge case).
 const LONG_DESCRIPTION = dummyText(4800, 3);
 
 const STORIES: StoryFixture[] = [
@@ -255,7 +255,7 @@ const STORIES: StoryFixture[] = [
     reviews: [{ decision: 'request_changes', feedback: FEEDBACK_CHANGES }],
   },
   {
-    // Sent, then taken down by its author to edit (Edit, ED-4).
+    // Sent, then taken down by its author to edit (Edit).
     id: 'seed_v11',
     slug: 'test-video-being-edited',
     title: 'Test video: taken down by its author to edit',
@@ -273,7 +273,7 @@ const STORIES: StoryFixture[] = [
     status: 'editing',
   },
   {
-    // A draft saved before its upload (A1): no video yet.
+    // A draft saved before its upload: no video yet.
     id: 'seed_v12',
     slug: 'test-video-draft-no-upload',
     title: 'Test video: draft, nothing uploaded yet',
@@ -316,7 +316,7 @@ const STORIES: StoryFixture[] = [
     publishedDaysAgo: 9,
   },
   {
-    // The long one, with a long description (D47 edge case).
+    // The long one, with a long description (an edge case).
     id: 'seed_a03',
     slug: 'test-audio-long',
     title: 'Test audio: the long recording',
@@ -439,7 +439,7 @@ const STORIES: StoryFixture[] = [
     publishedDaysAgo: 0,
   },
   {
-    // At the 10,000-character maximum (A3).
+    // At the 10,000-character maximum.
     id: 'seed_w07',
     slug: 'test-written-maximum-length',
     title: 'Test written story at the maximum length',
@@ -511,7 +511,7 @@ const STORIES: StoryFixture[] = [
 ];
 
 /**
- * D112 (Joel, 2026-10-28): dev's Clerk test accounts, by Clerk user id (`user_…`, shown in the
+ * Joel, 2026-10-28: dev's Clerk test accounts, by Clerk user id (`user_…`, shown in the
  * Clerk dashboard; not secret), marked trusted submitters on every reset so the submission limits
  * don't interfere with testing.
  */

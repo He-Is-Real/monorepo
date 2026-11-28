@@ -53,13 +53,13 @@ import { ThemesController, ThemesModule } from './themes/themes.controller';
     LogKeysModule,
     DatabaseModule,
     RateLimitModule.forRoot(),
-    // Task 0.5 + D1: Clerk session tokens, and every route must declare its minimum role
+    // Task 0.5 (Clerk holds the roles): Clerk session tokens, and every route must declare its minimum role
     // (@RequiresRole, the contract's x-required-role) or @NoRoleRequired; the app won't start
-    // otherwise. Staff need an existing `user` row: api-admin's login can't create one (D13).
+    // otherwise. Staff need an existing `user` row: api-admin's login can't create one.
     ClerkAuthModule.forRoot({ authenticator: ApiAdminAuthenticator }),
     HealthModule.forService('api-admin'),
     // Moderators' one-hour player and picture links (M3 plan PR 1, concern C6), signed like
-    // api-public-read's (D52); without the BUNNY_* variables signing is off and links are null.
+    // api-public-read's; without the BUNNY_* variables signing is off and links are null.
     MediaUrlsModule,
     AllStoriesModule,
     BlockListModule,
@@ -69,7 +69,7 @@ import { ThemesController, ThemesModule } from './themes/themes.controller';
     SubmissionSettingsModule,
     ThemesModule,
   ],
-  // D30: every error as an RFC 9457 problem; unknown errors never say why.
+  // Every error as an RFC 9457 problem; unknown errors never say why.
   // The database restarting (Spot) is `503 service_restarting`, at once, not a hung request.
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
@@ -82,7 +82,7 @@ export class AppModule implements NestModule {
     private readonly people: PersonSessions,
   ) {}
 
-  // Rate limits (Joel 2026-11-21, RL-1..RL-9; groups and numbers in libs/http limits.ts). RL-2:
+  // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts):
   // signed-in staff aren't limited; only requests refused for sign-in count, per address, and an
   // address over that gets the generic error before sign-in is checked. Health has its own.
   configure(consumer: MiddlewareConsumer) {

@@ -2,7 +2,7 @@ import { retryOnConflict, runQuery } from '@heisreal/database';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * G3 B (Joel, 2026-11-11, "More M3 answers"): stories that were sent at least once but will never
+ * Joel, 2026-11-11, "More M3 answers": stories that were sent at least once but will never
  * be published are deleted once they are old enough, the way a person deletes their own story:
  *
  * - `rejected-stories`: a rejected story, the settings' `rejectedRetentionDays` (90) after its

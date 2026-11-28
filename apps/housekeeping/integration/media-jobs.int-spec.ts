@@ -136,7 +136,7 @@ describe('housekeeping: media jobs', () => {
     housekeeping = await t.service('housekeeping');
     await createPeople(t, { pat: 'user_pat', moderator: 'user_mod' });
     await trustSubmitters(t, 'pat');
-    // More drafts and uploads than a person may have at once (D94, D113): not what's tested here.
+    // More drafts and uploads than a person may have at once: not what's tested here.
     await run(
       migrator,
       `UPDATE submitterLimits:pat SET openDraftsMax = 100, uploadRequestsPerHour = 100,
@@ -227,7 +227,7 @@ describe('housekeeping: media jobs', () => {
       await ended(a.job, 'applied');
     });
 
-    // The retries rule (Joel, 2026-11-27, RT-10): the first send and three evenings, then no more.
+    // The retries rule (Joel, 2026-11-27): the first send and three evenings, then no more.
     it('the third evening is the last: one retry_limit line as it is sent, then "a problem on our side"', async () => {
       const used = await openJob();
       // The first send (api-user's) and two evenings' resends, the last 13 hours ago.
@@ -342,7 +342,7 @@ describe('housekeeping: media jobs', () => {
     ).toEqual([old.job, oldGaveUp.job].sort());
   });
 
-  // P1-3 (Joel, 2026-11-14): a story's checks stay while it waits for review, so its give-ups keep
+  // Joel, 2026-11-14: a story's checks stay while it waits for review, so its give-ups keep
   // counting towards the nightly retries; they go 30 days after they ended once it is decided.
   it('the 30-day tidy-up skips the jobs of a story still waiting for review', async () => {
     const waiting = await openJob();
@@ -371,7 +371,7 @@ describe('housekeeping: media jobs', () => {
     expect(await job(waiting.job)).toBeUndefined();
   });
 
-  // P1-9 (Joel, 2026-11-14): a story the site took off itself keeps its checks too, so its 3
+  // Joel, 2026-11-14: a story the site took off itself keeps its checks too, so its 3
   // nightly retries never start again; one a moderator took down doesn't.
   it('the 30-day tidy-up keeps the jobs of a story the site took off', async () => {
     const admin = await t.service('api_admin');
@@ -487,7 +487,7 @@ describe('housekeeping: media jobs', () => {
     expect(await openCheck(unusable.video)).toBeUndefined();
 
     // That check gives up too, and the next, and the next: three nights, then no more. The night
-    // that opens the third and last says so, once, with the shared line (RT-15).
+    // that opens the third and last says so, once, with the shared line.
     const nights: unknown[][] = [];
     for (let night = 2; night <= 3; night++) {
       await ended((await openCheck(ours.video))!.id, 'gave_up');
@@ -523,7 +523,7 @@ describe('housekeeping: media jobs', () => {
     ).toEqual([{ retry: false, ours: true, unanswered: false }]);
   });
 
-  // P1-5 (Joel, 2026-11-14): the same nightly retry for a published story the site took off itself
+  // Joel, 2026-11-14: the same nightly retry for a published story the site took off itself
   // while its file isn't ready; never for one a moderator hid. After 3 nights it stays off.
   it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid', async () => {
     const admin = await t.service('api_admin');
@@ -607,7 +607,7 @@ describe('housekeeping: media jobs', () => {
     ).toEqual([{ retry: false, ours: true, unanswered: false }]);
   });
 
-  // P1-9 (Joel, 2026-11-14: "Retries must be capped"): after the 3 nightly retries no chore opens
+  // Joel, 2026-11-14: "Retries must be capped": after the 3 nightly retries no chore opens
   // a check, and the "our side" marker stays.
   it('the whole nightly run opens no check after the 3 retries', async () => {
     const admin = await t.service('api_admin');

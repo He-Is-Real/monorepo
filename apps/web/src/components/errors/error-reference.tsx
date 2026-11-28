@@ -5,12 +5,12 @@ import { Text, TextLink } from '@heisreal/web-ui';
 import { newReference } from '@/lib/reference';
 
 /**
- * "Reference: 0193…" with a Copy button, under every error the person sees (LG-1, Joel 22 Nov
+ * "Reference: 0193…" with a Copy button, under every error the person sees (Joel 22 Nov
  * 2026: "every error must have a reference and reference be unique"). It means nothing to them;
  * we search the logs for it. `reference` is the failed call's (its `traceparent` trace id, so the
  * API's event has the same `ref`); without one (a page that couldn't be made, a crash in the
  * page) a fresh UUID v7 is made in the browser when the message appears, which still dates the
- * error to the millisecond (LG-1b, LG-1c). Plain words, no codes or status (the no-codes rule).
+ * error to the millisecond. Plain words, no codes or status (the no-codes rule).
  */
 export function ErrorReference({
   reference,

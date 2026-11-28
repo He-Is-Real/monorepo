@@ -1,5 +1,5 @@
 /**
- * A story's status in SurrealQL, defined once (R6: `story.currentStatus` points at the story's
+ * A story's status in SurrealQL, defined once (`story.currentStatus` points at the story's
  * newest storyStatusLog entry that moved it; none yet = being edited and never sent, a "Draft").
  * Five states (Joel, 2026-11-11): editing, pending, approved, hidden, rejected. Fragments for a
  * query on `story`.

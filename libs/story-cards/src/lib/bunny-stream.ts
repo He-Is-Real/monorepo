@@ -4,12 +4,12 @@ import type { SecretsService } from '@heisreal/secrets';
 import { tusSignature } from './upload-signing';
 
 /**
- * Bunny Stream (M2 plan PR 7; D68, D80, D89): api-user creates each story's video, signs the
+ * Bunny Stream (M2 plan PR 7): api-user creates each story's video, signs the
  * browser's TUS upload for it, checks it arrived and deletes replaced ones; api-user and api-admin
- * delete a deleted story's videos at once (the owner's Delete, an Admin's Delete: DEL-1, Joel
+ * delete a deleted story's videos at once (the owner's Delete, an Admin's Delete: Joel
  * 2026-11-14). The library key (`bunny-stream-api-key`, which only those two may read:
  * `upload_key_readers`, bunny root, and api-admin's own grant) comes from Secret Manager at startup
- * and is never logged. Video and audio both go to the library (in Frankfurt, D89): an audio story
+ * and is never logged. Video and audio both go to the library (in Frankfurt): an audio story
  * is an audio-only upload Bunny encodes like a video. Without `BUNNY_STREAM_API_KEY_SECRET` the
  * client is off (null): uploads answer `503`, and deleted stories' videos wait for the nightly
  * orphan sweep.
@@ -20,9 +20,9 @@ const API = 'https://video.bunnycdn.com';
 /** Where the browser sends the TUS upload (infra/terraform/README.md, "Uploads"). */
 export const TUS_ENDPOINT = `${API}/tusupload`;
 /**
- * How long an upload link lasts (D68: about an hour). A resume after that gets a new one. The
+ * How long an upload link lasts (about an hour). A resume after that gets a new one. The
  * database's fn::upload::link_lifetime('video' | 'audio') must say the same: a moderator waits
- * this long after the link before approving (decision 5).
+ * this long after the link before approving.
  */
 export const UPLOAD_LINK_SECONDS = 3600;
 const TIMEOUT_MS = 15_000;
@@ -64,7 +64,7 @@ export interface SignedUpload {
 
 /** The Bunny Stream calls uploads need; a fake stands in for it in the integration tests. */
 export interface BunnyStream {
-  /** Creates an empty video titled `title` (the story id only, D69); answers its id. */
+  /** Creates an empty video titled `title` (the story id only); answers its id. */
   createVideo(title: string): Promise<string>;
   /** The video, or null if Bunny has none with that id. Once `signal` aborts, it is cut off. */
   video(id: string, signal?: AbortSignal): Promise<StreamVideo | null>;

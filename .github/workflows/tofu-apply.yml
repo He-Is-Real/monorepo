@@ -1,7 +1,7 @@
 name: OpenTofu apply
 
 # Merge → Release Images → plan every root unattended → apply exactly the saved plan, once the
-# merge's CI passed (D54, D57). Dev only, and dev applies need no approval (BE-18, Joel
+# merge's CI passed. Dev only, and dev applies need no approval (Joel
 # 2026-11-27): this file signs in only as heisreal-dev identities, so it can't reach production.
 # An apply to production needs one manual approval: modules/bootstrap denies the deployer to this
 # workflow outside dev unless the job runs in the protected `production` GitHub environment.
@@ -34,7 +34,7 @@ name: OpenTofu apply
 #     green tick that looks like a deploy.
 #   - Failed CI, failed, stale or superseded stops every later stage
 #     (tools/scripts/tf-stage.sh); "no changes" and "not selected" stop nothing.
-#   - Every plan is checked for locations outside the UK (D119's interim guard): `tf.sh <root>
+#   - Every plan is checked for locations outside the UK: `tf.sh <root>
 #     plan` runs tools/scripts/tf-location-check.sh on the saved plan. In dev a finding is a
 #     warning in the step summary (addresses and locations only, bunny's too) and the plan goes
 #     on to apply; outside dev it fails the plan, which then never applies.
@@ -364,7 +364,7 @@ jobs:
 
   go-1:
     needs: [target, plan-gcp, plan-bunny, plan-stripe, plan-axiom]
-    # Is the target still main's newest? No approval: dev applies run on their own (BE-18).
+    # Is the target still main's newest? No approval: dev applies run on their own.
     # always(): a failed plan on one side doesn't stop the other side's applies.
     if: >-
       always() && needs.target.result == 'success' &&

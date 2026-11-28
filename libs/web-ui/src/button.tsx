@@ -4,7 +4,7 @@ import { cn } from './cn';
 import { Slot } from 'radix-ui';
 
 const variants = cva(
-  // BT-1 A (Joel, 20 November 2026): 44 px tall by default, semibold words, 8 px corners and the
+  // Joel, 20 November 2026: 44 px tall by default, semibold words, 8 px corners and the
   // site's keyboard focus (a 2 px outline with a gap, theme.css), the same on every variant.
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -13,19 +13,19 @@ const variants = cva(
         default:
           'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground',
         /**
-         * Can't be undone (delete, reject): moderation's checked red (OT-1, Joel, 20 November
+         * Can't be undone (delete, reject): moderation's checked red (Joel, 20 November
          * 2026). White on the red 5.6:1 in light; in dark the red at 80% over the card, 5.6:1.
          */
         danger:
           'bg-danger text-danger-foreground hover:bg-danger/90 hover:text-danger-foreground dark:bg-danger/80 dark:hover:bg-danger/70',
         /**
-         * Needs a second look rather than an end (moderation's Send back, OT-1): the warning
+         * Needs a second look rather than an end (moderation's Send back): the warning
          * amber, white text 5.9:1 in light, near-black 8.6:1 in dark.
          */
         caution:
           'bg-warning text-warning-foreground hover:bg-warning/90 hover:text-warning-foreground',
         outline:
-          // One outlined look for buttons and button-links (BT-1 A): the stronger edge, teal on
+          // One outlined look for buttons and button-links: the stronger edge, teal on
           // hover, as Share's and the page links' outlined buttons were.
           'border border-border-hover bg-background text-foreground hover:border-brand hover:bg-accent hover:text-foreground dark:bg-input/30',
         secondary:
@@ -89,7 +89,7 @@ function Button({
   VariantProps<typeof variants> & {
     asChild?: boolean;
     /**
-     * Why the button is greyed out (OT-2 A, Joel, 20 November 2026: "Write a reason first."):
+     * Why the button is greyed out (Joel, 20 November 2026: "Write a reason first."):
      * a short line under it while it's disabled, read with it (`aria-describedby`). Only where
      * the page has a reason.
      */

@@ -20,7 +20,7 @@ export type CheckboxProps = Omit<
 };
 
 /**
- * The site's check box (CB-1 A, Joel, 20 November 2026): a 22 px box with the field edge (3:1
+ * The site's check box (Joel, 20 November 2026): a 22 px box with the field edge (3:1
  * in light and dark), filled dark brand with a ✓ when ticked, and the whole line, box and words,
  * pressable (at least 44 px tall). A real check box underneath for keyboards and screen readers.
  * Sizes are px, not rem, so at 200% text on a 320 px phone the words keep a readable column.

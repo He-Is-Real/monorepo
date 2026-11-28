@@ -8,7 +8,7 @@ import {
   shots,
 } from './helpers';
 
-/** A reference under an error (LG-1b A): a UUID v7. */
+/** A reference under an error: a UUID v7. */
 const UUID_V7 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -128,7 +128,7 @@ for (const scheme of ['light', 'dark'] as const) {
         page.getByRole('heading', { name: 'Something went wrong' }),
       ).toBeVisible();
       await expectTarget(page, page.getByRole('link', { name: 'Try again' }));
-      // Its reference line (LG-1), Copy button included in the targets below.
+      // Its reference line, Copy button included in the targets below.
       await expect(page.locator('main [data-reference-value]')).toHaveText(
         UUID_V7,
       );

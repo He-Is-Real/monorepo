@@ -73,8 +73,8 @@ function StoryUnavailable({ slug }: { slug: string }) {
 }
 
 /**
- * A published story, server-rendered from api-public-read (D32). Unknown slugs get the 404
- * page; an old slug redirects to the current one (D30); if api-public-read can't be reached,
+ * A published story, server-rendered from api-public-read. Unknown slugs get the 404
+ * page; an old slug redirects to the current one; if api-public-read can't be reached,
  * StoryUnavailable says so. Related stories are optional: if they can't load, the story shows
  * without them.
  */
@@ -105,7 +105,7 @@ export default async function StoryPage({ params }: Props) {
       <StoryView
         story={story}
         related={await related(story.slug)}
-        // MD-1: Take down for moderators, filled in by their browser; the same page for everyone.
+        // Take down for moderators, filled in by their browser; the same page for everyone.
         staff={<StoryTakeDown storyId={story.id} apiAdminUrl={apiAdminUrl()} />}
       />
     </main>
@@ -119,7 +119,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     if (result.kind === 'story') {
       const { story } = result;
       // The site's brand card, not the story's picture: media links are signed and expire in
-      // hours (D52), while share previews are cached for much longer.
+      // hours, while share previews are cached for much longer.
       return pageMetadata({
         title: story.title,
         description: story.description,

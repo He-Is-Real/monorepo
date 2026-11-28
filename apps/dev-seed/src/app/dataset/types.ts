@@ -11,7 +11,7 @@ export type StoryStatus =
 
 export type StoryFormat = 'video' | 'audio' | 'written';
 
-/** A2: workflow's processing state. NONE (absent) = not processed yet. */
+/** Workflow's processing state. NONE (absent) = not processed yet. */
 export type Processing = 'processing' | 'ready' | 'failed';
 
 /** themeCategory:<id>, a fixed ULID so links survive resets; Other is the schema's own. */
@@ -34,7 +34,7 @@ export interface ThemeFixture {
   highlighted?: true;
 }
 
-/** A moderator's decision (a status log entry, R6) and what the submitter is told. */
+/** A moderator's decision (a status log entry) and what the submitter is told. */
 export interface ReviewFixture {
   decision: 'approve' | 'reject' | 'request_changes';
   feedback?: string;
@@ -57,7 +57,7 @@ export interface StoryFixture {
   themes: string[];
   /**
    * Video and audio: the clip. Omitted on a draft before its upload. A story points only at its
-   * own storyFile rows (R12), so a clip's upload at Bunny belongs to one story. `placeholder`: a
+   * own storyFile rows, so a clip's upload at Bunny belongs to one story. `placeholder`: a
    * story that is never public gets a row of its own under this made-up Bunny-style id
    * (`00000000-0000-0000-0000-<12 hex>`), with the clip's facts once processed and no file at
    * Bunny: nothing is uploaded or deleted there for it (a delete answers 404, which counts as done).
@@ -90,8 +90,8 @@ export interface Dataset {
   themes: ThemeFixture[];
   stories: StoryFixture[];
   /**
-   * D112: dev's Clerk test accounts (their Clerk user ids, `user_…`), marked trusted submitters
-   * on every reset so D94's limits don't get in the way of testing (dev only).
+   * Dev's Clerk test accounts (their Clerk user ids, `user_…`), marked trusted submitters
+   * on every reset so the weekly limit doesn't get in the way of testing (dev only).
    */
   testAccounts: string[];
   /**

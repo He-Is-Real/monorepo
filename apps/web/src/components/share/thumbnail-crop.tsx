@@ -6,8 +6,8 @@ import { buttonVariants, Text } from '@heisreal/web-ui';
 import { centred, clampAspect } from './picture-encode';
 
 /**
- * A video's thumbnail, cut to the video's shape in the browser (thumbnail crop, Joel 2026-11-21:
- * TC-1 A + D, TC-2 A, TC-8 A). Two ways to make one:
+ * A video's thumbnail, cut to the video's shape in the browser (thumbnail crop, Joel 2026-11-21).
+ * Two ways to make one:
  *
  * - `ThumbnailCropper`: a crop box with the video's fixed shape over the chosen photo
  *   (react-easy-crop: drag, pinch, wheel), starting centred and as large as it can be, with a
@@ -18,7 +18,7 @@ import { centred, clampAspect } from './picture-encode';
  * - `VideoMoment`: a slider through the video; the browser grabs that frame, already its shape.
  *
  * Nothing here uploads or saves: the panel does that on "Use this thumbnail" / "Use this moment"
- * (TC-6: no autosave while cropping).
+ * (no autosave while cropping).
  */
 
 const primary = buttonVariants({ wrap: true });
@@ -368,7 +368,7 @@ function settled(video: HTMLVideoElement): Promise<void> {
 }
 
 /**
- * "A moment from your video" (TC-1 D): the video in this tab, a slider through it, and "Use this
+ * "A moment from your video": the video in this tab, a slider through it, and "Use this
  * moment", which hands the panel that frame (already the video's shape; one outside 1:3..3:1 is
  * cut around its middle).
  */

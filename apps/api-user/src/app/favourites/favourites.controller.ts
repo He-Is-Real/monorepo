@@ -45,11 +45,11 @@ export interface FavouritesPage {
 
 /**
  * The person's hearts (M2): `PUT`/`DELETE /v1/account/favourites/{storyId}` and
- * `GET /v1/account/favourites`, all in the person's own database session (D27), where the
+ * `GET /v1/account/favourites`, all in the person's own database session, where the
  * `favourite` table shows them their own rows and nobody else's. Hearts are private (founder,
- * 2026-10-25): no counts anywhere here. The list shows approved stories only (C15; R11: the
+ * 2026-10-25): no counts anywhere here. The list shows approved stories only (C15; the
  * story's current status entry), so a story that is no longer public drops out of it on its own; with `storyId` it answers "which of these are my
- * favourites?" for a page of cards, which web's browser asks (D83).
+ * favourites?" for a page of cards, which web's browser asks.
  */
 @Controller('v1/account/favourites')
 export class FavouritesController {
@@ -92,7 +92,7 @@ export class FavouritesController {
       () =>
         this.people.run(req, async ({ session }) => {
           try {
-            // Idempotent: a heart already there is left as it is (D28).
+            // Idempotent: a heart already there is left as it is.
             const results = await runQuery(
               session,
               `LET $s = type::record('story', $id);
@@ -102,7 +102,7 @@ export class FavouritesController {
              SELECT VALUE id FROM favourite WHERE person = $auth.id AND story = $s;`,
               { id: storyId },
             );
-            // A create the permissions refused is an empty result, not an error (D13 gotcha).
+            // A create the permissions refused is an empty result, not an error (a quirk of the service logins' permissions).
             if ((results.at(-1) as unknown[]).length !== 1)
               throw new WriteNotAppliedError('favourite');
           } catch (err) {

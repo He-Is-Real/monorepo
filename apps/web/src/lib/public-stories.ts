@@ -2,10 +2,10 @@ import { cache } from 'react';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
 import { restartingSecondsOf } from './restarting';
 
-// D32: web reads stories from api-public-read only, server-side, with nothing from the
+// web reads stories from api-public-read only, server-side, with nothing from the
 // visitor's request (no cookies, no headers): every visitor gets the same page.
 
-/** `MediaPlayback` in libs/contracts/openapi/components.yaml: real pixel sizes (D53). */
+/** `MediaPlayback` in libs/contracts/openapi/components.yaml: real pixel sizes. */
 export interface MediaPlayback {
   format: 'video' | 'audio';
   playbackUrl: string | null;
@@ -16,7 +16,7 @@ export interface MediaPlayback {
   durationSeconds: number | null;
 }
 
-/** `StoryImage`: a written story's image (D53); readers show `IMAGE_ALT` for it. */
+/** `StoryImage`: a written story's image; readers show `IMAGE_ALT` for it. */
 export interface StoryImage {
   url: string | null;
   width: number;
@@ -99,7 +99,7 @@ function isPublicStory(value: unknown): value is PublicStory {
  * `GET /v1/stories/{slug}`. An old slug's 301 is followed, so the story's `slug` may differ
  * from the one asked for: the page then redirects to the current one. Read once per request
  * (React's `cache`), so the page and its metadata see the same answer; never kept between
- * requests (`no-store`, D51).
+ * requests (`no-store`).
  */
 export const getPublicStory = cache(readPublicStory);
 
@@ -110,7 +110,7 @@ async function readPublicStory(slug: string): Promise<StoryResult> {
     res = await fetch(`${apiPublicReadUrl()}/v1/stories/${slug}`, {
       headers: {
         accept: 'application/json',
-        // RL-8 A: web's calls share the website's allowance at api-public-read.
+        // web's calls share the website's allowance at api-public-read.
         [WEBSITE_KEY_HEADER]: websiteKey(),
       },
       cache: 'no-store',

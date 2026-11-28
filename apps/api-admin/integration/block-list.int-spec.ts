@@ -17,7 +17,7 @@ import { useBodyParser } from '../src/app/body-parser';
 import { STAFF_CLERK } from '../src/app/staff/staff-clerk';
 
 /**
- * The Block list page's routes (G21 D, G24; Joel 2026-11-11) through api-admin's real AppModule on
+ * The Block list page's routes (Joel 2026-11-11) through api-admin's real AppModule on
  * its own login and a real SurrealDB: an Admin lists, adds and removes blocked emails and IP
  * addresses, each kept in one form and naming the Admin who added it; nobody else may use them.
  * Every answer is checked against api-admin.yaml. What a block does is api-user's (its own
@@ -120,7 +120,7 @@ describe('the block list (api-admin)', () => {
   beforeEach(() => migrator.query('DELETE blockedEmail; DELETE blockedIp;'));
 
   it('an Admin adds emails and IP addresses, sees who added each and when, and removes them', async () => {
-    // New on the list: 201. Already on it: 200, the same body (AB-1 A).
+    // New on the list: 201. Already on it: 200, the same body.
     expect(await blockEmail('Spammer@Example.com')).toEqual({
       status: 201,
       body: { id: 'spammer@example.com', version: null },
@@ -196,7 +196,7 @@ describe('the block list (api-admin)', () => {
         })
       ).status,
     ).toBe(201);
-    // Blocking again keeps the first note (AB-2 A).
+    // Blocking again keeps the first note.
     expect(
       (await call('PUT', email, admin(), { note: 'Something else' })).status,
     ).toBe(200);

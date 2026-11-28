@@ -22,7 +22,7 @@ const VERSION_PATH = {
 class NotKept extends Error {}
 
 /**
- * /privacy and /terms (plan 4e): the latest version from api-public-read (D32), per request or
+ * /privacy and /terms (plan 4e): the latest version from api-public-read, per request or
  * from the page's saved copy (page-cache.config.ts), so a version an admin saves shows within
  * that time.
  */

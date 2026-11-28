@@ -1,8 +1,8 @@
 import { writeLog } from '@heisreal/logging';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
 
-// D32: a site video's player link comes from api-public-read, read on the server with nothing
-// from the visitor's request, like a story's. The link is signed and expires (D52, 6–7 hours),
+// A site video's player link comes from api-public-read, read on the server with nothing
+// from the visitor's request, like a story's. The link is signed and expires (6–7 hours),
 // so it's read per request and never cached.
 
 /** `SiteVideoKey` in libs/contracts/openapi/components.yaml. */
@@ -25,7 +25,7 @@ export async function siteVideoLink(key: SiteVideoKey): Promise<SiteVideoLink> {
     const res = await fetch(`${apiPublicReadUrl()}/v1/site-videos/${key}`, {
       headers: {
         accept: 'application/json',
-        // RL-8 A: web's calls share the website's allowance at api-public-read.
+        // web's calls share the website's allowance at api-public-read.
         [WEBSITE_KEY_HEADER]: websiteKey(),
       },
       cache: 'no-store',

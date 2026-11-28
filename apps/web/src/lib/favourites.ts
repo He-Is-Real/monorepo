@@ -17,7 +17,7 @@ import {
 } from '@/lib/device-hearts';
 
 /**
- * The person's hearts on this page (M2), in the browser only (D83): web's server renders every
+ * The person's hearts on this page (M2), in the browser only: web's server renders every
  * card the same for everyone, then each heart asks here. Hearts are private (founder,
  * 2026-10-25): the person sees their own heart, no counts.
  *

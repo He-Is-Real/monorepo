@@ -68,7 +68,7 @@ const subscribe = (listener: () => void) => {
 /**
  * The agreement prompts after sign-in (plan 4e), from what the header's account bootstrap found
  * (account-bootstrap.ts); all in the browser, since web's server never knows who is signed in
- * (D32, D83).
+ * (personal parts of pages are filled in by the browser).
  *
  * - **The terms of use:** someone who hasn't agreed to the latest version (a new account, or the
  *   terms changed since) is taken to the step (`/consent/terms`), and back to this page afterwards.

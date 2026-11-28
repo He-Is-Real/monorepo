@@ -1,7 +1,7 @@
 import type { CorsOptions } from '@nestjs/common/interfaces/external/cors-options.interface';
 
 /**
- * CORS for the browser's direct calls (D31): only the origins in `CORS_ALLOWED_ORIGINS`
+ * CORS for the browser's direct calls: only the origins in `CORS_ALLOWED_ORIGINS`
  * (comma- or space-separated; Terraform sets `web`'s URL, `.env.example` localhost). Unset or
  * empty = no browser origin at all. No cookies or other credentials: api-user and api-admin take
  * the Clerk token in `Authorization`, api-public-read takes nothing.
@@ -37,7 +37,7 @@ export function corsOptions(
       'If-Match',
       'If-None-Match',
       'Idempotency-Key',
-      // The browser's W3C trace id, which is also the request's reference (LG-4 A).
+      // The browser's W3C trace id, which is also the request's reference.
       'traceparent',
     ],
     exposedHeaders: ['ETag', 'Location'],

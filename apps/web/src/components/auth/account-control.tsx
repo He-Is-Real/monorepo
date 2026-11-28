@@ -11,8 +11,8 @@ import { signInHref } from '@/lib/return-path';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 
 /**
- * Sign in / sign out, and the signed-in person's name, all from Clerk in the browser (D32).
- * The name is shown, never stored: Clerk holds it (D16). Once signed in, the browser calls
+ * Sign in / sign out, and the signed-in person's name, all from Clerk in the browser.
+ * The name is shown, never stored: Clerk holds it. Once signed in, the browser calls
  * api-user's account bootstrap (`apiUserUrl`; account-bootstrap.ts); its failure changes
  * nothing here. It also tells the rest of the page who is signed in (personal-session.ts).
  */
@@ -20,7 +20,7 @@ export function AccountControl({ apiUserUrl }: { apiUserUrl?: string }) {
   const { isLoaded, isSignedIn, user } = useUser();
   const { userId, getToken } = useAuth();
   useAccountBootstrap(isSignedIn ? userId : null, apiUserUrl, () => getToken());
-  // The rest of the page (hearts, browse's Favourites only) learns who is signed in from here (D83).
+  // The rest of the page (hearts, browse's Favourites only) learns who is signed in from here.
   usePublishPersonalSession(
     isLoaded ? (isSignedIn ? userId : null) : undefined,
     apiUserUrl,

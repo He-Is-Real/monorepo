@@ -15,7 +15,7 @@ import { DATASET } from '../src/app/dataset';
 import { imagePath } from '../src/app/media';
 import { API_URL, WEB_URL } from './playwright.config';
 
-// D52 on dev: published stories carry signed, expiring Bunny links, and Bunny refuses the same
+// Signed media links on dev: published stories carry signed, expiring Bunny links, and Bunny refuses the same
 // links unsigned or tampered with (403), so unpublished media isn't reachable either. Needs the
 // bunny root's token auth and api-public-read's signing on (api_public_read_media in the gcp
 // root). We can't make a validly signed expired link without the key, so "expired" is checked
@@ -213,7 +213,7 @@ test('Bunny’s player stores nothing until the visitor changes a setting, then 
 });
 
 // Card playback: a browse card's play button asks web's server for the player link (a server
-// action reading the story from api-public-read, D32), signed only then, and plays it in place.
+// action reading the story from api-public-read), signed only then, and plays it in place.
 test('a video card plays in place with a freshly signed Bunny embed link', async ({
   page,
   request,
@@ -249,7 +249,7 @@ test('a video card plays in place with a freshly signed Bunny embed link', async
   await expectStatus(request, player.toString(), 200);
 });
 
-// The founder's video (RQ-131, Joel 2026-11-28): About's "The heart behind He Is Real" is set on
+// The founder's video (Joel 2026-11-28): About's "The heart behind He Is Real" is set on
 // dev (`site_videos` in the gcp root). It is there, Bunny accepts its signed link, and the video
 // itself loads: after Play, its playlist answers 200 and the media element reports its metadata.
 test('the founder’s video is on About and loads', async ({ page, request }) => {

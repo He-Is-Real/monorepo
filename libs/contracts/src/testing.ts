@@ -5,7 +5,7 @@ import formats from 'ajv-formats';
 import { parse as parseYaml } from 'yaml';
 
 /**
- * Checks HTTP responses against an OpenAPI 3.1 contract in `openapi/` (D23: the contracts are
+ * Checks HTTP responses against an OpenAPI 3.1 contract in `openapi/` (the contracts are
  * the source of truth). Used on both sides of a fake: api-public-read's integration tests check
  * what the real service answers, and web checks its e2e stub (apps/web/e2e/stub-api.mjs), so
  * the stub can't drift from the API with every test green.

@@ -11,12 +11,12 @@ import {
 import { buildWorld, draft, ERASE, step, submit } from './support/world';
 
 /**
- * The block list (G21 D, Joel 2026-11-11; m3-plan-and-m2-extras.html, "Block list"): blocked
+ * The block list (Joel 2026-11-11; m3-plan-and-m2-extras.html, "Block list"): blocked
  * emails and IP addresses, in plain text, that only Admins (api-admin's login) read and change,
  * kept until an Admin removes them; and the IP address each story is sent from
  * (`storyStatusLog.senderIp`), readable by api-admin and the person who sent it, and cleared by the nightly housekeeping
  * after 30 days. api-user may ask about one email or address at a time ($blockCheck), never
- * list them. Also the email each story is sent with (`storyStatusLog.senderEmail`, EM-1 B, Joel
+ * list them. Also the email each story is sent with (`storyStatusLog.senderEmail`, Joel
  * 2026-11-17), kept as long as the entry, and the email of the Moderator or Admin who made each of
  * their entries (`storyStatusLog.staffEmail`), which only api-admin reads.
  */
@@ -121,7 +121,7 @@ describe('block list', () => {
         { by },
       ),
     ).toMatchObject({ ok: true });
-    // Blank is allowed (BN-2: a fast ban wave, notes later).
+    // Blank is allowed (a fast ban wave, notes later).
     expect(await addIp(admin, '203.0.113.7', by)).toMatchObject({ ok: true });
     // api-admin changes the note, and only the note.
     expect(
@@ -278,7 +278,7 @@ describe('block list', () => {
           `SELECT VALUE senderIp FROM storyStatusLog WHERE story = story:ann_ip`,
         ),
       ).toEqual(['203.0.113.7']);
-      // The person who sent it, in their own session (their "Download my data" export, BL-4).
+      // The person who sent it, in their own session (their "Download my data" export).
       expect(
         await rows(
           ann,

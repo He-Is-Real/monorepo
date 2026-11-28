@@ -77,8 +77,8 @@ const json = (status: number, body: unknown) =>
 
 /**
  * An audio story's picture video through the result writer against a real SurrealDB (Joel:
- * audio-picture-video.html decisions 1B, 2 = K1 and 4, 2026-11-07), and a video's own picture
- * left alone by its checks (Joel, 2026-11-17, P1-13 A: api-user sets it when the story is sent).
+ * audio-picture-video.html, 2026-11-07), and a video's own picture
+ * left alone by its checks (Joel, 2026-11-17, api-user sets it when the story is sent).
  */
 describe('result writer: picture videos and Bunny’s picture', () => {
   let t: TestDatabase;
@@ -536,7 +536,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         thumbnailFileName: 'thumbnail_9f8e7d6c.jpg',
       });
       // api-user set the picture at Bunny when the story was sent, and recorded it with the file
-      // name Bunny's read-back named (RE-2 B).
+      // name Bunny's read-back named.
       await rows(
         migrator,
         `UPDATE type::record('storyFile', $video)

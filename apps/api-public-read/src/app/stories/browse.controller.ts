@@ -34,7 +34,7 @@ import { SearchesStories } from './search-events';
 import { isSlug, notFound } from './slug';
 
 // Published stories and themes, on the read-only login. Its rules let it read approved stories'
-// published fields only (R11); every query also asks for approved stories itself (isPublished,
+// published fields only; every query also asks for approved stories itself (isPublished,
 // PUBLISHED_ENTRY), so a rule change can't widen what it lists. The query text is fixed: one variant per sort, chosen here;
 // every value arrives as a bound parameter.
 
@@ -46,7 +46,7 @@ const PREAMBLE = `
   ${STORY_FILTERS_LET}
   LET $at = IF $after != NONE AND $sort != 'relevance' { <datetime> $after.key };
   LET $afterId = IF $after != NONE { type::record('story', $after.id) };`;
-// A theme id that isn't a theme is left out of $ths, so it filters nothing (themes plan v3, A8).
+// A theme id that isn't a theme is left out of $ths, so it filters nothing (themes plan v3).
 
 /**
  * Newest or oldest first by publish date; the story's id breaks ties, so the order is total,
@@ -263,7 +263,7 @@ export class BrowseController {
     if (!found) {
       const moved = previous[0];
       if (!moved) throw notFound();
-      // D30: an old slug answers 301 to the current one.
+      // An old slug answers 301 to the current one.
       res
         .status(HttpStatus.MOVED_PERMANENTLY)
         .setHeader('Location', `/v1/stories/${moved}/related`)

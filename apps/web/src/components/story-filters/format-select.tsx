@@ -9,7 +9,7 @@ import {
 import { Select, type SelectProps } from '@heisreal/web-ui';
 
 /**
- * The format filter every story list shares (revised OQ-2, Joel 2026-11-19): one format, or all
+ * The format filter every story list shares (Joel 2026-11-19): one format, or all
  * of them, as the public browse page offers it; the moderators' list uses the same control, with
  * how many of its stories are in each format.
  */

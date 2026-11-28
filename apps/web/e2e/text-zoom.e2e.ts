@@ -113,7 +113,7 @@ test('200% text: /admin/limits with its save bar and confirmation fits on the sm
   const bar = page.locator('[data-save-bar]');
   await expect(bar).toContainText('1 change not saved yet');
   await expectFocusedAndUncovered(longest);
-  // SL-1 C: one group at a time, from the "Group" drop-down on a phone.
+  // One group at a time, from the "Group" drop-down on a phone.
   const group = page.getByLabel('Group', { exact: true });
   await chooseOption(group, 'Video and audio');
   await page.getByLabel('Largest video file').fill('10240');

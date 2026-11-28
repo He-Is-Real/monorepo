@@ -12,7 +12,7 @@ import { collectionETag, withETag } from '../caching';
 import { refuseQueryParameters } from '../stories/browse.query';
 
 /**
- * D63: one probe per theme for whether a published story uses it, each a top-level statement
+ * One probe per theme for whether a published story uses it, each a top-level statement
  * with the id bound ($t0, $t1, ...), at most one match through `story_theme_ids`. Only top
  * level: inside a closure 3.2.4 iterates the whole table instead (Codex, #67).
  */
@@ -30,10 +30,10 @@ export function themeProbes(ids: string[]): {
 }
 
 /**
- * api-public-read.yaml, tag Themes: listThemes (themes plan v3). Reference data (D26), a few
- * dozen themes, unpaged: highlighted themes always (A14: one with no story yet still shows),
- * others only once a published story uses them (D63), grouped by category. No story counts:
- * public responses carry no totals (libs/contracts/README.md, D62).
+ * api-public-read.yaml, tag Themes: listThemes (themes plan v3). Reference data, a few
+ * dozen themes, unpaged: highlighted themes always (one with no story yet still shows),
+ * others only once a published story uses them, grouped by category. No story counts:
+ * public responses carry no totals (libs/contracts/README.md).
  */
 @Controller('v1/themes')
 export class ThemesController {

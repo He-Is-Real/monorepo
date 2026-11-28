@@ -1,4 +1,4 @@
-# Schema migrations (D14): the migrate Job from the overlay, re-applied as
+# Schema migrations: the migrate Job from the overlay, re-applied as
 # surrealdb-migrate-<hash> with its bundle in surrealdb-migration-<hash>
 # (modules/db-migration). A change to the schema, a data script, the
 # environment, the Clerk key, the runner or the Job spec gives a new hash: Terraform deletes
@@ -21,7 +21,7 @@ module "migration" {
   identity_hash        = module.identity.hash
   environment          = local.environment
   dev_database_reset   = var.dev_database_reset
-  # D49: the Job waits for exactly the system users the init creates.
+  # The Job waits for exactly the system users the init creates.
   extra_system_users = var.dev_seed_login ? ["dev_seed"] : []
   job_template       = jsondecode(data.kustomization_overlay.surrealdb.manifests[local.migrate_template_id])
 }

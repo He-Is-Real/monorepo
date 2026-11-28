@@ -8,7 +8,7 @@ import {
 // Signing in on the deployed dev site with the real Clerk dev instance (the test user lands on
 // the terms of use step, plan 4e, without ticking it), then the browser's
 // real cross-origin call to api-user: the account bootstrap (M2), with the person's session
-// token (Clerk's RS256, `azp` = web's origin), allowed by api-user's CORS (D31).
+// token (Clerk's RS256, `azp` = web's origin), allowed by api-user's CORS.
 //
 // Needs (README, "Dev behavioural tests"):
 // - api-user on Cloud Run with web's origins in CORS_ALLOWED_ORIGINS and
@@ -40,7 +40,7 @@ for (const viewport of [
     await page.getByLabel(/email address/i).fill(TEST_USER);
     const sent = codeSent(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    // Email code (D2): the code boxes take the fixed test code.
+    // Email code: the code boxes take the fixed test code.
     await expect(page.getByText(/check your email for a code/i)).toBeVisible();
     await expect(page.getByLabel(/verification code/i)).toBeVisible();
     // The code step's controls (Edit, the code, Resend, another method) are full size too, and
@@ -101,7 +101,7 @@ for (const viewport of [
       },
     });
 
-    // One Clerk session for the whole page (D115): the terms step sees the person the header
+    // One Clerk session for the whole page: the terms step sees the person the header
     // shows, so they can agree, not "You're signed out".
     await expect(
       page.getByRole('main').getByRole('button', { name: 'Continue' }),

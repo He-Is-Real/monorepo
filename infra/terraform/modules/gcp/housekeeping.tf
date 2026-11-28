@@ -1,6 +1,6 @@
 # Housekeeping (M2; Joel, 2026-10-30): one nightly Cloud Run Job (apps/housekeeping) that runs
 # a list of small chores, started by Cloud Scheduler. Both in London (var.region), like
-# everything here. Chores: D71's abandoned drafts (untouched for 6 months) and orphaned Bunny
+# everything here. Chores: abandoned drafts (untouched for 6 months) and orphaned Bunny
 # Stream videos; and after erasure (M2 plan PR 11), erasure requests api-user didn't finish and
 # the queued Bunny, picture and Clerk deletions it couldn't do (an abandoned draft's pictures are
 # queued too, M2 plan PR 10). Orphaned images join the list later. Media jobs (Joel, 2026-11-07,
@@ -12,7 +12,7 @@
 #   housekeeping            the Job's runtime identity. Reads its own database password and,
 #                           through the bunny root's stream_key_readers grant, the Stream library
 #                           key, and Clerk's secret key (secrets.tf; only to delete the Clerk
-#                           account of someone erased: D39, D81), and through the bunny root's
+#                           account of someone erased), and through the bunny root's
 #                           storage_password_readers grant the images zone's password (only to
 #                           delete a gone story's pictures: erasure, abandoned drafts). Signs in as
 #                           service:housekeeping, whose table permissions allow reading stories'
@@ -46,7 +46,7 @@ resource "google_secret_manager_secret_iam_member" "housekeeping" {
   member    = google_service_account.housekeeping[0].member
 }
 
-# Clerk's secret key, only to retry deleting an erased person's Clerk account (D39, D81: account
+# Clerk's secret key, only to retry deleting an erased person's Clerk account (account
 # deletion is one of the server jobs that may use it). No other Clerk secret.
 resource "google_secret_manager_secret_iam_member" "housekeeping_clerk" {
   count = var.housekeeping == null ? 0 : 1
@@ -111,7 +111,7 @@ resource "google_cloud_run_v2_job" "housekeeping" {
           name  = "SURREAL_DATABASE"
           value = "main"
         }
-        # Signs in as service:housekeeping through DEFINE ACCESS svc (D13 B).
+        # Signs in as service:housekeeping through DEFINE ACCESS svc.
         env {
           name  = "SURREAL_USER"
           value = "housekeeping"
@@ -156,7 +156,7 @@ resource "google_cloud_run_v2_job" "housekeeping" {
             value = google_secret_manager_secret.log_hmac[env.value].secret_id
           }
         }
-        # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+        # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
         dynamic "env" {
           for_each = local.axiom_env
           content {

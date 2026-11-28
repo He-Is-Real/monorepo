@@ -5,7 +5,7 @@ only, and Clerk runs in the browser only (direction REQ-DIR-007 in `docs/system/
 `pnpm nx dev web` (copy `.env.example` to `.env.local`); the e2e device matrix is
 `pnpm nx e2e web` (`e2e/`).
 
-## The token boundary (D32) and its one carve-out
+## The token boundary and its one carve-out
 
 web's server never reads, logs, stores or forwards the visitor's cookies or tokens. Clerk's
 session cookie reaches it incidentally (same origin) and is never touched. `eslint.config.mjs`
@@ -15,7 +15,7 @@ SDKs (imported, `import()`ed or `require`d), any `.headers` or `.cookies` access
 that aren't object literals or contain spreads. `eslint-token-boundary.test.mjs` pins each probe.
 It is a guardrail, not a security boundary: code review is the other half.
 
-**The carve-out (M2): `src/lib/api-user.ts`, web's browser-only client for api-user** (D31, D83).
+**The carve-out (M2): `src/lib/api-user.ts`, web's browser-only client for api-user**.
 The signed-in parts of pages call api-user from the browser with the person's own Clerk token,
 so this file has to build request headers (`Authorization`, `If-Match`, `Idempotency-Key`) in a
 `Headers` object and read response headers (`ETag`, `Location`). For this file only, the
@@ -32,21 +32,21 @@ Code that needs api-user goes through this client, never its own `fetch`. Wideni
 (another file, another rule) is a decision for review: record it here and in
 `eslint-token-boundary.test.mjs`.
 
-**The second carve-out (rate limiting, RL-8 A, Joel 2026-11-21; logging, LG-2 and LG-4 A, Joel
+**The second carve-out (rate limiting, Joel 2026-11-21; logging, Joel
 22–24 Nov 2026): `src/lib/visitor-address.ts`.** `proxy.ts` counts each visitor's page loads and
 server actions in memory, by their IP address, and writes each request's wide event, so this one
 file reads four request headers by name: the last `X-Forwarded-For` entry (the one Google's front
 end appended), `User-Agent`, `traceparent` (the trace Google's front end gives the request) and
 `Next-Router-Prefetch` (a prefetch isn't a search someone made). The three beyond the address
-are approved additions to D32's list (LG-13b A, Joel 25 Nov 2026). Lint allows exactly
+are approved additions to the list of headers web reads (Joel 25 Nov 2026). Lint allows exactly
 `<request>.headers.get('<one of these>')` there, and `<request>.headers.traceparent` for the
 request `onRequestError` reports, and refuses every other `.headers` or `.cookies` use; all the
 other rules stay on. They are never stored or forwarded; the address and user agent are plain on
-the request's event (LG-2), and on a search event the address is only a search-key hash (LG-2g A). A visitor over a limit gets what a crash gives: the proxy
+the request's event, and on a search event the address is only a search-key hash. A visitor over a limit gets what a crash gives: the proxy
 rewrites the request (same URL) to `src/app/something-went-wrong`, a page that fails to render, so
 Next answers as for any crash: its status and headers, and the site's error page (`app/error.tsx`). A limited server action (a POST)
 goes to a route handler there that fails instead (`action/route.ts`): route handlers never run
-server actions, so it doesn't run, and web never has to read the request's headers (D32). Next's proxy calls a 127.x `HOSTNAME` "localhost",
+server actions, so it doesn't run, and web never has to read the request's headers. Next's proxy calls a 127.x `HOSTNAME` "localhost",
 which turns that rewrite into a loop back through the proxy; the image listens on 0.0.0.0, and so
 does the e2e server with limits on.
 
@@ -92,7 +92,7 @@ sent anywhere else.
 ## Personal parts of pages (hearts)
 
 Clerk runs only in the header's account control, so that control publishes who is signed in to
-`src/lib/personal-session.ts`, and the rest of the page reads it there (D83). Hearts
+`src/lib/personal-session.ts`, and the rest of the page reads it there. Hearts
 (`src/lib/favourites.ts`, `src/components/stories/heart-button.tsx`) render the same for
 everyone on the server, in a fixed place and size, and fill in once the browser knows: one
 `GET /v1/account/favourites?storyId=…` colours every card on the page. Everything in the store
@@ -101,7 +101,7 @@ dropped. **Signed out, hearts are the device's own** (Joel, 2026-10-28;
 `src/lib/device-hearts.ts`): kept in this browser's local storage (`heisreal:device-hearts`,
 listed on /privacy) with no expiry, and nothing reaches our servers. "My favourites"
 (`/favourites`; `/account/favourites` redirects there; in the header signed out, the account menu signed in) then lists them, its cards read by web's server
-from api-public-read by id (`deviceHeartCards`, anonymous: no login, D83). Signed in, a press
+from api-public-read by id (`deviceHeartCards`, anonymous: no login). Signed in, a press
 refused because the latest terms aren't agreed keeps the heart on the device and goes to
 `/consent/terms` (only from a press, so it can't loop). Device hearts never go into an account by
 themselves: once signed in and agreed to the latest terms, `src/components/favourites/device-hearts-prompt.tsx`
@@ -142,5 +142,5 @@ kept in each server's memory for their environment's time (`SITE_ENVIRONMENT`, s
 unset means nothing is kept); `src/lib/page-cache.ts` refuses personal, staff and single-story
 pages and never serves a copy past its time. Because Next.js streams a page's shell first,
 request-time `notFound()` answers 200 with a `noindex` robots tag, and `redirect()` (an old story
-slug) moves the browser in the page rather than with a 301 (Joel, 2026-11-21, PC-1 A). Rules:
+slug) moves the browser in the page rather than with a 301 (Joel, 2026-11-21). Rules:
 `docs/product/behaviour/browse.md`, "How fresh public pages are" and REQ-BRW-041 and REQ-BRW-042.

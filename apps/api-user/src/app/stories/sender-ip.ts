@@ -2,7 +2,7 @@ import { canonicalIp } from '@heisreal/http';
 import type { Request } from 'express';
 
 /**
- * The IP address a request came from, as the block list keeps it (G21 D, Joel 2026-11-11):
+ * The IP address a request came from, as the block list keeps it (Joel 2026-11-11):
  * recorded on a story's "sent" entry (`storyStatusLog.senderIp`, 30 days) and checked against
  * `blockedIp` when a story is sent.
  *

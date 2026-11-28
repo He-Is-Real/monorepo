@@ -1,18 +1,18 @@
-// The web library's lint checks (LB-1, Joel, 20 November 2026), for any website that uses
+// The web library's lint checks (Joel, 20 November 2026), for any website that uses
 // @heisreal/web-ui. In its eslint.config.mjs:
 //
 //   import webUi from '@heisreal/web-ui/eslint';
 //   export default [...yourConfig, ...webUi.configs.pages];
 //
-// - `field-look` (WL-1, Joel, 2026-11-19): text boxes and text areas are the library's `Input`
+// - `field-look` (Joel, 2026-11-19): text boxes and text areas are the library's `Input`
 //   and `Textarea`; a class string with the field look (the input border and background and a
 //   focus ring) in a page is a hand-made copy.
-// - `no-raw-colour` (OT-1, Joel, 20 November 2026): every colour is the theme's, by meaning
+// - `no-raw-colour` (Joel, 20 November 2026): every colour is the theme's, by meaning
 //   (`danger`, `warning`, `brand`… in styles/theme.css). A hex colour, an rgb()/hsl()/oklch()
 //   colour, or a Tailwind palette class (`red-600`, `bg-white`, `text-amber-500`) in a page fails.
 //   A colour a third party sets (a brand logo) is allowed with an eslint-disable comment that
 //   says so.
-// - `no-text-look` (TX-7 A, Joel, 21 November 2026): text looks are the library's `Heading`,
+// - `no-text-look` (Joel, 21 November 2026): text looks are the library's `Heading`,
 //   `Text`, `Quote` and `TextLink`. A text colour, size, weight, line height, letter spacing,
 //   capitals or italics class in a page fails. Only strings that read as class lists count (every
 //   word class-like), so ordinary words in sentences never do. A page that truly needs its own

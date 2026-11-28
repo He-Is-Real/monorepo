@@ -12,7 +12,7 @@
 #                       only in the `production` environment)
 #   tf-bunny            tofu-apply.yml / tofu-drift.yml on     the bunny root only (tf_bunny.tf)
 #                       main (same rule outside dev)
-#   ci-dev-seeder       reset-dev-data.yml / dev-behavioural-  start the dev-seed Job (D50; the
+#   ci-dev-seeder       reset-dev-data.yml / dev-behavioural-  start the dev-seed Job (the
 #                       tests.yml dispatched on main           gcp root grants it on that Job only)
 #
 # The gates are computed from the token's claims, so a workflow on another
@@ -50,7 +50,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
       " && assertion.workflow_ref.startsWith('${var.github_repository}/.github/workflows/snapshot-images.yml@'))",
       " ? 'allowed' : 'denied'",
     ])
-    # D42: the automatic cluster plan. The boundary here is the `cluster-plan` environment (a
+    # The automatic cluster plan. The boundary here is the `cluster-plan` environment (a
     # required reviewer in GitHub: no run gets this claim without approval) and the repository.
     # The workflow file and event are checked too, but on a pull request the workflow comes from
     # the PR branch, so they are no boundary; the Kubernetes admission policy is (the identity
@@ -67,7 +67,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     # workflow_run token ever lacks it. Tests: tests/{deploy,bunny}-gate.test.mjs.
     "attribute.deploy_gate" = local.apply_gates.deploy_gate
     "attribute.bunny_gate"  = local.apply_gates.bunny_gate
-    # D50: ci-dev-seeder. Only "Reset dev data" and "Dev behavioural tests" dispatched on main,
+    # Ci-dev-seeder. Only "Reset dev data" and "Dev behavioural tests" dispatched on main,
     # so branch code never gets it; in those workflows only the reset job asks for an OIDC token
     # (the test job can't sign in at all). Not as a reusable workflow called from elsewhere.
     # Tests: tests/dev-seed-gate.test.mjs.
@@ -82,7 +82,7 @@ resource "google_iam_workload_identity_pool_provider" "github" {
 }
 
 locals {
-  # BE-18 (Joel, 2026-11-27): dev applies run on their own; an apply to production needs one
+  # Joel, 2026-11-27: dev applies run on their own; an apply to production needs one
   # manual approval. Outside dev, tofu-apply.yml gets tf-deployer and tf-bunny only in a job that
   # runs in the `production` GitHub environment, which must have a required reviewer
   # (production_approval.cel.tftpl; tests/production-approval.test.mjs). Drift still plans
@@ -123,7 +123,7 @@ resource "google_service_account_iam_member" "tf_planner_wif" {
   member             = "${local.pool}/attribute.repository/${var.github_repository}"
 }
 
-# --- cluster planner: automatic cluster plans (D42) ------------------------
+# --- cluster planner: automatic cluster plans ------------------------
 # Separate from tf-planner. In Kubernetes it has only what
 # modules/cluster/planner_dry_run_policy.yaml.tftpl gives it: get/create/patch
 # on the overlay's kinds in `database` (no Secrets), with an admission policy
@@ -185,8 +185,8 @@ resource "google_service_account_iam_member" "ci_snapshot_pusher_wif" {
   member             = "${local.pool}/attribute.snapshot_gate/allowed"
 }
 
-# --- dev seeder: "Reset dev data" (D50) -------------------------------------
-# Starts the dev-seed Cloud Run Job (D49), which resets dev to dummy data. No project role: the
+# --- dev seeder: "Reset dev data" -------------------------------------
+# Starts the dev-seed Cloud Run Job, which resets dev to dummy data. No project role: the
 # gcp root grants it jobsExecutor and viewer on that one Job only. No approval step: it only
 # touches dummy data in dev.
 resource "google_service_account" "ci_dev_seeder" {
@@ -343,7 +343,7 @@ resource "google_project_iam_member" "tf_deployer_custom" {
 # The media worker's certificate authority key (modules/gcp/worker_identity.tf): make and manage
 # the worker-identity key ring and its keys and their IAM, and nothing in any other key ring (the
 # tofu-state and tofu-bunny keys stay out of reach). The role itself can't sign, but setting the
-# key's IAM means the deployer could grant itself signing; accepted (W2-3, Joel 2026-11-09): it
+# key's IAM means the deployer could grant itself signing; accepted (Joel 2026-11-09): it
 # already deploys every service and is trusted to manage the signing setup.
 resource "google_project_iam_custom_role" "tf_worker_kms" {
   project = google_project.this.project_id
@@ -405,7 +405,7 @@ resource "google_project_iam_member" "tf_deployer_log_metrics" {
 }
 
 # Project IAM admin, limited to granting the GKE node role (modules/gcp/gke.tf) and the media
-# worker's permission to write log entries (modules/gcp/media.tf; logging build, LG-4 A), so the
+# worker's permission to write log entries (modules/gcp/media.tf; logging build), so the
 # deployer can't grant itself or anyone else more. Log Writer only adds log entries: it can't
 # read, change or delete logs or their settings.
 resource "google_project_iam_member" "tf_deployer_project_iam" {

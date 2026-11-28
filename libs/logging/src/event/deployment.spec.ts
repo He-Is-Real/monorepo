@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 /**
- * Deployment details on every entry (LG-10, Joel 24 Nov 2026): the build, revision and
+ * Deployment details on every entry (Joel 24 Nov 2026): the build, revision and
  * environment from the image and Cloud Run, the region and instance from Google's metadata
  * server, read in the background so a missing or silent one never holds anything up.
  */

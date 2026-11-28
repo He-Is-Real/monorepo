@@ -30,26 +30,26 @@ import {
  *    index or follow it (Next's own trailing-slash redirects run before the proxy; they point at
  *    pages that carry it). The layout's robots meta tag says the same for pages.
  *
- * 2. Rate limits (RL-8 A, Joel 2026-11-21): page loads and server actions (which arrive as POSTs
+ * 2. Rate limits (Joel 2026-11-21): page loads and server actions (which arrive as POSTs
  *    to a page) are counted per visitor address, in this copy's memory, in a sliding window
  *    (groups and numbers: libs/http limits.ts). Static files aren't counted. A visitor over a
  *    limit gets exactly what a crash gives: the request is rewritten to a page that fails to
  *    render, so Next answers as for any crash (its status and the site's error page, app/error.tsx), nothing
- *    that says it was a limit (RL-5). Only
+ *    that says it was a limit. Only
  *    the log says so, naming the group, never the address.
  *
- * 3. The request's wide event (writing-logs skill; LG-2 C, LG-4 A, Joel 22–24 Nov 2026), written
+ * 3. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), written
  *    here once the proxy has decided: the path (never the query), the visitor's address and
- *    browser (plain, LG-2), the page's cache policy, the rate-limit decision and the proxy's own
+ *    browser (plain), the page's cache policy, the rate-limit decision and the proxy's own
  *    time. Next runs the proxy before the page and gives it no end-of-response hook (its `after`
  *    runs when the proxy's own answer is done), so the page's status and full time are on Cloud
  *    Run's request line, which shares the `ref`'s trace; a server error is the error line
  *    `onRequestError` writes with the same `ref` (instrumentation.ts). A search (`/stories` with
  *    words or themes) also writes its own search event here, the one place that sees every
- *    search with the visitor's address (LG-2g A): who searched only as search-key hashes, and no
+ *    search with the visitor's address: who searched only as search-key hashes, and no
  *    `ref`. api-public-read writes none for web's own calls.
  *
- * The request headers read (`visitorAddress` and the rest, D32's second carve-out) are the
+ * The request headers read (`visitorAddress` and the rest, web's second header carve-out) are the
  * visitor's address, browser, trace and whether Next is prefetching. In the self-hosted Node server
  * Cloud Run runs, this file is loaded once per copy, so its counters last between requests;
  * they start again when a copy starts. Limits are on only where Cloud Run runs the site
@@ -90,7 +90,7 @@ export function proxy(request: NextRequest) {
     event.message(
       `${request.method} page ${event.outcome ?? 'ok'} in ${ms} ms (proxy)`,
     );
-    // Its span (LG-15) sits under Next's own request span, which names the route.
+    // Its span sits under Next's own request span, which names the route.
     event.spanName(`proxy ${request.method}`);
     event.write();
   }
@@ -165,7 +165,7 @@ function rateLimited(
 }
 
 /**
- * The search event (LG-2g A) for a search a visitor made: a page load of `/stories` with words or
+ * The search event for a search a visitor made: a page load of `/stories` with words or
  * themes, not Next prefetching it. The terms and filters plain; who searched only as search-key
  * hashes; no `ref`. The number of results and the page's time aren't known here
  * (`http.duration_ms` is the proxy's).
@@ -200,5 +200,5 @@ function searchOf(
   });
 }
 
-/** The page that fails like any crash (RL-5). */
+/** The page that fails like any crash. */
 const CRASH_PATH = '/something-went-wrong';

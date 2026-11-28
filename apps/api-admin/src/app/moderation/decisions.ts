@@ -17,8 +17,8 @@ import { ProblemException } from '@heisreal/http';
 import type { RecordId, Surreal } from 'surrealdb';
 
 /**
- * The moderators' decisions (M3 plan PR 6; Joel, 2026-11-11: M3 basics, G5, G11 B, G14 B, G24,
- * D-1). Each adds one entry to the story's status log (R6), whose own rules (storyStatusLog_step)
+ * The moderators' decisions (M3 plan PR 6; Joel, 2026-11-11: M3 basics; the first
+ * decision wins). Each adds one entry to the story's status log, whose own rules (storyStatusLog_step)
  * check the step against the story's state, the note, the media wait and the testimony consent,
  * and move the story. Moderators decide straight from `pending` (no pick-up).
  */
@@ -34,7 +34,7 @@ export type Decision =
 export const NOTE_MAX = 2000;
 
 /**
- * G14 B (Joel, 2026-11-11): a decision is about what the moderator looked at, so it names the
+ * Joel, 2026-11-11: a decision is about what the moderator looked at, so it names the
  * story's current status entry and the files the review page showed, never the edit number
  * (background work changes the version without changing what was reviewed, and a picture video
  * replaces the file without it). Sent back in `If-Match` as an opaque tag.
@@ -86,9 +86,9 @@ export function parseReviewTag(
 
 /**
  * One decision, in one transaction: refused unless the story still points at the status entry and
- * the files the moderator reviewed (G14 B), then the entry, which the database checks and which
+ * the files the moderator reviewed, then the entry, which the database checks and which
  * moves the story. Two moderators at once write the same fence (the story's owner's), so the second
- * conflicts at commit; its retry finds the story's entry changed: "already decided" (D-1). Answers
+ * conflicts at commit; its retry finds the story's entry changed: "already decided". Answers
  * the story's version and what the next decision names. The table's permissions let api-admin
  * create only the six moderator actions; a refused create writes nothing and answers empty (no
  * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
@@ -231,7 +231,7 @@ export function decisionProblem(err: unknown): unknown {
   return err;
 }
 
-/** Only an Admin approves anyway (G24). */
+/** Only an Admin approves anyway. */
 export function requireAdminForAnyway(anyway: boolean, role?: string): void {
   if (anyway && role !== 'Admin') {
     throw new ForbiddenException({
@@ -250,7 +250,7 @@ export async function decide(
     reviewed: Reviewed;
     action: Decision;
     by: RecordId;
-    /** The Moderator's or Admin's verified email (EM-1); the database requires it. */
+    /** The Moderator's or Admin's verified email; the database requires it. */
     staffEmail?: string;
     comment?: string;
     anyway?: boolean;
@@ -299,13 +299,13 @@ export async function decide(
 }
 
 /**
- * An Admin's Delete (P1-11, Joel 2026-11-14), in one transaction: the story goes exactly as its
- * owner's Delete takes it (ED-3), whatever changed since the Admin opened it (DEL-3: an Admin's
- * Delete names no review tag; the decisions keep G14 B): its status log and others' hearts with it
+ * An Admin's Delete (Joel 2026-11-14), in one transaction: the story goes exactly as its
+ * owner's Delete takes it, whatever changed since the Admin opened it (an Admin's
+ * Delete names no review tag; the decisions still name what was reviewed): its status log and others' hearts with it
  * (story_erasure_cascade), its search row (story_search), and its picture folder is queued
  * (story_picture_folder) for housekeeping's final pass. Its storyFile rows stay (the upload limits
- * count them for 7 days, D113). Answers the ids of its current videos at Bunny (as the owner's
- * Delete reads them), which api-admin then deletes at once (DEL-1). api-admin's login may delete
+ * count them for 7 days). Answers the ids of its current videos at Bunny (as the owner's
+ * Delete reads them), which api-admin then deletes at once. api-admin's login may delete
  * stories (erasure's permission) and read storyFile rows.
  */
 const DELETE_SQL = `BEGIN TRANSACTION;

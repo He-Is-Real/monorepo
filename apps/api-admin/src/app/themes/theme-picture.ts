@@ -3,7 +3,7 @@ import { HttpStatus } from '@nestjs/common';
 import { type FieldError, ProblemException } from '@heisreal/http';
 
 /**
- * SaveThemes' body (api-admin.yaml, themes plan v3, A1): the whole finished picture of the
+ * SaveThemes' body (api-admin.yaml, themes plan v3): the whole finished picture of the
  * categories and their themes, checked once here. New rows have temporary ids starting `new-`.
  */
 export interface PictureTheme {
@@ -53,7 +53,7 @@ const MAX_THEMES = 500;
 
 /**
  * A name as everyone sees it (themes plan v3): no spaces at the ends, single spaces inside, the
- * first character capitalised with the standard function (A4). The admin page does the same as
+ * first character capitalised with the standard function. The admin page does the same as
  * you type.
  */
 export function tidyName(name: string): string {
@@ -62,7 +62,7 @@ export function tidyName(name: string): string {
   return first.toUpperCase() + rest.join('');
 }
 
-/** Two names clash when they're the same ignoring case (lower-cased, NFC; A4). */
+/** Two names clash when they're the same ignoring case (lower-cased, NFC). */
 export const nameKey = (name: string) => name.normalize('NFC').toLowerCase();
 
 const invalid = (errors: FieldError[]) =>
@@ -187,7 +187,7 @@ export function parsePicture(body: unknown): PictureCategory[] {
     );
   }
   // No id twice, and no name twice ignoring case: categories among categories, themes among
-  // themes (A4).
+  // themes.
   const seen = new Set<string>();
   const categoryNames = new Map<string, string>();
   const themeNames = new Map<string, string>();

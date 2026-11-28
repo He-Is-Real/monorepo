@@ -17,7 +17,7 @@ import { COMMON, FAN_HEARTS, loadDataset, RARE } from './dataset';
 import type { ScaleState } from './global-setup';
 
 /**
- * The local scale test (database review 2, B2; R12): LOCAL ONLY, never GCP or Bunny, and not in
+ * The local scale test (database review 2, B2): LOCAL ONLY, never GCP or Bunny, and not in
  * CI. A SurrealDB (the cluster's version, RocksDB) holds SCALE_STORIES stories (default 50,000)
  * with a lot of history: sent back and resubmitted, hidden and shown again by a moderator,
  * approved then taken down to edit, rejected, drafts. Videos, audio and pictures are storyFile rows the
@@ -237,7 +237,7 @@ describe(`scale: ${STORIES} stories`, () => {
       admin,
       `UPDATE theme:t0_0 SET name = 'Topicaa'; UPDATE theme:t7_7 SET name = 'Topichh';`,
     );
-    // The admins' list of every story (R15; api-admin's own query and login), newest
+    // The admins' list of every story (api-admin's own query and login), newest
     // created first: page 1 and 50 pages in.
     const allStories = (after?: [string, string]) =>
       run(admin, ALL_STORIES_LIST_SQL, { after, take: 21 });

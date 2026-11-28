@@ -5,22 +5,22 @@ info:
   description: |
     **Internal async jobs (M7).** Not a public API: nothing on GKE accepts inbound connections.
 
-    The primary transport is message-based (D34): the APIs publish plain JSON messages (no
+    The primary transport is message-based: the APIs publish plain JSON messages (no
     CloudEvents envelope) to Pub/Sub with the GCP client (e.g. `story-submitted`), and the GKE **`workflow`**
     (Dapr Workflow) dispatches to **`inference-worker`s** over Dapr pub/sub (`inference-task` /
-    `inference-result`). The queue choice itself is deferred to M7 (D11). This HTTP contract describes
+    `inference-result`). The queue choice itself is deferred to M7. This HTTP contract describes
     the job set and payloads; the `/v1/tasks/{job}` endpoint is only the Cloud Tasks fallback, and the
     payloads are the same either way.
 
     - **`workflow`** (Dapr Workflow, GKE): orchestration and light I/O jobs: `thumbnail`, `captions`,
-      `email`, `translation`. Emails look up the address in Clerk at send time (D16).
+      `email`, `translation`. Emails look up the address in Clerk at send time.
     - **`inference-worker`** (Python + Dapr, on-prem and GKE, no database credentials): GPU/LLM jobs:
       `transcribe`, `correct`, `summary`, `screen`.
     - Handlers are idempotent (at-least-once delivery), keyed on `(storyId, jobType)`. A stored story is
-      processed only after a fresh consent-ledger check (D21).
-    - Paths are under `/v1` except `/health` (D30); errors are RFC 9457 `application/problem+json`.
+      processed only after a fresh consent-ledger check.
+    - Paths are under `/v1` except `/health`; errors are RFC 9457 `application/problem+json`.
 
-    **Media ready (M2 plan item 13; D78, D129; media-worker-final.html).** Built now, ahead of the M7
+    **Media ready (M2 plan item 13; media-worker-final.html).** Built now, ahead of the M7
     jobs above. Every media job is written to the `mediaJob` table first (J1), then sent as a
     `MediaJob` on Pub/Sub topic `media-jobs` (ordering key: the story's id, so a story's jobs are
     delivered in order). api-user does this for Bunny's webhook, and housekeeping sends every job
@@ -36,14 +36,14 @@ info:
     later. Messages are JSON in the message's `data` (no
     CloudEvents envelope).
 
-    **Audio picture videos (Joel, 2026-11-07: audio-picture-video.html decisions 1B, 2 = K1 and
+    **Audio picture videos (Joel, 2026-11-07: audio-picture-video.html, a one-hour upload pass and
     4).** The database writes a check job when a person submits a video or audio story, and a
     `render` job when an audio story's picture changes; api-user sends them after the person's
     write. The result writer opens a `render` job itself when a check finds an audio file ready, and
     a check of each picture video it records; it sends those on `media-jobs` too. For a `render`
     job the worker asks `upload-pass` for a one-hour pass to upload to one new Bunny video, asks
     `sound-link` for a 2-minute link to one copy of the audio's sound just before downloading it
-    (Joel, 2026-11-08, R3), makes the video with ffmpeg (the story's picture, or the site's default background, over the audio's
+    (Joel, 2026-11-08), makes the video with ffmpeg (the story's picture, or the site's default background, over the audio's
     sound) and uploads it, then calls `rendered`. The full library key never leaves Google Cloud.
   contact:
     name: He Is Real Today
@@ -89,7 +89,7 @@ paths:
         For a `ready` audio file whose story still shows it, the writer also opens a `render` job
         (its picture video) and sends it after the transaction; the file stays `processing`
         until its picture video is ready. A `ready` video's picture is never touched here: api-user
-        sets it at Bunny when the story is sent (Joel, 2026-11-17, P1-13 A).
+        sets it at Bunny when the story is sent (Joel, 2026-11-17).
 
         The worker's answer about the job's Bunny video, made fresh at Bunny just before the call. In one
         database transaction, signed in as `service:workflow` (Joel, 2026-11-07: F1, J5 and the round 3
@@ -106,7 +106,7 @@ paths:
         - Part 1a (Joel, 2026-11-10; P1a-4 A): `failed` is believed only once Bunny tells the writer
           the same (its own look, with the library key: the worker can never make a file unusable);
           otherwise nothing is written and the reply is `retry: true`. 503 with Bunny off. A
-          confirmed failure is final at once (RE-1 A, Joel, 2026-11-17: no automatic re-encode):
+          confirmed failure is final at once (Joel, 2026-11-17: no automatic re-encode):
           `processing` is set to `failed` and the job ends `gave_up` with `errorType`
           `file_unusable`, together, and the database sends a story waiting for review, published or off the site back to its
           owner. A failed call to Bunny counts as the job's failure (reply as `/failed`'s). `gone`
@@ -209,13 +209,13 @@ paths:
       operationId: mediaJobUploadPass
       summary: A render job's one-hour pass to upload its picture video
       description: |
-        Decided in one transaction (Joel, 2026-11-07, K1). A job that has ended answers its
+        Decided in one transaction (Joel, 2026-11-07). A job that has ended answers its
         outcome. Otherwise, if the job's audio file isn't the one its story shows now (a new
         recording, removed, the story deleted): `gone`, and the job ends. If its sound isn't ready
         at Bunny (no length yet: the check that finds it ready opens a render then), it failed, or
         it is already a picture video made with the story's picture now: `stale`, and the job
         ends. Otherwise `render`: the writer makes one new Bunny video titled with the story's id
-        (D69), or reuses the one an earlier try of this job made while Bunny still has it, and
+        (with the library key), or reuses the one an earlier try of this job made while Bunny still has it, and
         answers a TUS upload pass for that one video, valid one hour, the picture's path and a
         10-minute link to it (both null: the site's default background). `503` while the writer
         has no Bunny settings. Bunny refusing or unreachable counts as the job's failure: the
@@ -269,7 +269,7 @@ paths:
       operationId: mediaJobSoundLink
       summary: A render job's 2-minute link to one copy of its audio file's sound
       description: |
-        Joel, 2026-11-08 (R3): single-file links on a need-to-use basis. The worker asks for it only
+        Joel, 2026-11-08: single-file links on a need-to-use basis. The worker asks for it only
         when it holds its render slot and is about to download that copy, after the job's pass; one
         link per file and per download, never issued up front, kept or reused. The writer signs a
         link to the audio file's one MP4 copy of `height` (`/<videoId>/play_<height>p.mp4`) on the
@@ -480,7 +480,7 @@ components:
           enum: [ready, failed, encoding, gone]
         title:
           type: string
-          description: The video's title at Bunny, which is its story's id (D69).
+          description: The video's title at Bunny, which is its story's id.
         width:
           type: integer
           minimum: 1
@@ -538,7 +538,7 @@ components:
           $ref: '#/components/schemas/MediaVideoId'
         title:
           type: string
-          description: The new video's title at Bunny, its story's id (D69); the upload's metadata names it too.
+          description: The new video's title at Bunny, its story's id; the upload's metadata names it too.
         upload:
           type: object
           description: A TUS 1.0 pass for the new video only, the same as a person's upload's.

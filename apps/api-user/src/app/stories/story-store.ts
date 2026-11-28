@@ -60,7 +60,7 @@ export interface StoryMine {
    */
   mediaProblem: 'unusable' | null;
   /**
-   * Part 1a (P1-1 and P1-2, Joel, 2026-11-14): while the story is still where the system sent it
+   * Part 1a (Joel, 2026-11-14): while the story is still where the system sent it
    * back because a file couldn't be used (its current status entry is fileUnusable), which file:
    * `recording` (its video or audio) or `picture` (an audio story's picture video). Worked out from
    * the status history, never stored on the story: null once it is sent again. With
@@ -97,13 +97,13 @@ export interface StoryMine {
   } | null;
   themes: ThemeRef[];
   rejectionFeedback: string | null;
-  /** Hidden by a moderator (G5): the person sees "Taken down by our team". */
+  /** Hidden by a moderator: the person sees "Taken down by our team". */
   takenDown: boolean;
   submittedAt: string | null;
   approvedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  /** When housekeeping deletes it: a draft, a story being edited after it was sent, or a rejected story (D71, G3 B; fn::story::deletes_at). */
+  /** When housekeeping deletes it: a draft, a story being edited after it was sent, or a rejected story (fn::story::deletes_at). */
   deletesAt: string | null;
   /**
    * Plan 4e: the social media sharing consent ticked for this story at the end of its upload
@@ -112,7 +112,7 @@ export interface StoryMine {
   socialMediaSharingConsent: Agreement | null;
 }
 
-/** The contract's `SubmissionLimits`: what the submit page shows and checks (W3, D112). */
+/** The contract's `SubmissionLimits`: what the submit page shows and checks (W3). */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };
   themes: { min: number; max: number };
@@ -140,7 +140,7 @@ export interface CommandResult {
   version: number;
 }
 
-/** 412: `If-Match` isn't the story's version (D29). */
+/** 412: `If-Match` isn't the story's version. */
 export class StaleVersionException extends HttpException {
   constructor() {
     super(
@@ -167,7 +167,7 @@ export class IfMatchRequiredException extends HttpException {
   }
 }
 
-/** How many random endings CreateDraftStory tries for a new story's address (SL-1). */
+/** How many random endings CreateDraftStory tries for a new story's address. */
 const SLUG_ATTEMPTS = 3;
 /** The database refused a new story's address: another story has it (the story_slug index). */
 const isSlugClash = (err: unknown) =>
@@ -179,7 +179,7 @@ const EDITABLE = ['editing'];
 const ERR =
   /\bstory_cmd:(not_found|stale_version|locked|not_written|not_editable)\b/;
 /**
- * Edit (ED-1, ED-4): a story waiting for review, published or hidden is taken down to be edited.
+ * Edit: a story waiting for review, published or hidden is taken down to be edited.
  * A rejected story is final (it can only be deleted), and one being edited already needs nothing.
  */
 const CAN_START_EDITING = ['pending', 'approved', 'hidden'];
@@ -220,10 +220,10 @@ interface RawStory {
 }
 
 /**
- * What its owner sees of a story's status log (R6), in their own session (they read their own
- * entries, never who moderated): the real status (G2: a hidden story shows as hidden), the
+ * What its owner sees of a story's status log, in their own session (they read their own
+ * entries, never who moderated): the real status (a hidden story shows as hidden), the
  * moderator's note while the story is sent back for changes or rejected ("What our team said"),
- * whether a moderator took it down (G5: "Taken down by our team") and their reason (MD-2, Joel
+ * whether a moderator took it down ("Taken down by our team") and their reason (Joel
  * 2026-11-14: shown like a sent-back note),
  * the first time it was sent and the first publication's. A story being edited that was never sent
  * (no `submittedAt`) is a "Draft". GetStory and "download my data" (my-data.ts).
@@ -259,16 +259,16 @@ const iso = (d: string | null | undefined) =>
 
 /**
  * The person's own stories: reads and the submit-flow commands (CreateDraftStory, EditStory,
- * SubmitStory), all in the person's own database session (D27), so the database checks
+ * SubmitStory), all in the person's own database session, so the database checks
  * ownership, the person's agreements ("agree first", plan 4e), the story's shape and text limits
- * (D53, A3) and D94's limits. One method per intent (D25): each validates, lets the database
+ * and the weekly limit. One method per intent: each validates, lets the database
  * check the story's rules and writes in one transaction.
  */
 export class StoryStore {
   constructor(
     private readonly person: SurrealQueryable,
     /**
-     * Signs the draft's image for its owner (D52); its URL is null without it. GetStory's also
+     * Signs the draft's image for its owner; its URL is null without it. GetStory's also
      * signs the owner's own video or audio and its thumbnail ({@link get}).
      */
     private readonly urls?: Pick<
@@ -299,7 +299,7 @@ export class StoryStore {
 
   /**
    * The story, with how many themes it links (more than `themes` if one no longer exists). The
-   * owner's own only: everyone reads published stories (R11), so every owner read and command
+   * owner's own only: everyone reads published stories, so every owner read and command
    * lookup here asks for `submitter = $auth` itself (Codex, B1 round 1).
    */
   private async read(
@@ -355,9 +355,9 @@ export class StoryStore {
   }
 
   /**
-   * CreateDraftStory, once per Idempotency-Key (D29). Its address is the title with a random
+   * CreateDraftStory, once per Idempotency-Key. Its address is the title with a random
    * ending; if that ever clashes with another story's (the `story_slug` unique index), it tries
-   * again with a new ending (SL-1, Joel 2026-11-12) rather than failing.
+   * again with a new ending (Joel 2026-11-12) rather than failing.
    */
   async create(
     input: CreateInput,
@@ -452,7 +452,7 @@ export class StoryStore {
             );
             if (value !== null) vars[field] = value;
           }
-          // SL-1 A (Joel, 2026-11-12): the address follows the title only until the story is first
+          // Joel, 2026-11-12: the address follows the title only until the story is first
           // approved; after that it never changes, so shared links keep working.
           if (patch.title !== undefined && !current.approvedAt) {
             sets.push('slug = $slug');
@@ -465,9 +465,9 @@ export class StoryStore {
             vars['themes'] = patch.themeIds;
           }
           // The image (M2 plan PR 10): only removed here. A removed picture's row is detached, and
-          // housekeeping deletes its file later (R12). Only RequestUpload puts one on (D80).
+          // housekeeping deletes its file later. Only RequestUpload puts one on.
           if (patch.image === null) sets.push('image = NONE');
-          // An empty patch still makes a version step (nothing else to do; D29).
+          // An empty patch still makes a version step (nothing else to do).
           if (!sets.length) sets.push('title = title');
           const results = await runQuery(
             this.person,
@@ -497,7 +497,7 @@ export class StoryStore {
   }
 
   /**
-   * SubmitStory: editing → pending (R6: a `sent` status entry, which moves the
+   * SubmitStory: editing → pending (a `sent` status entry, which moves the
    * story's pointer and version), once per Idempotency-Key, at `ifMatch`.
    * `checkMedia`: a video or audio story's file checks (uploads.ts), run with the others.
    * `shareVersion` (plan 4e): the version of the social media sharing consent ticked at the end
@@ -505,8 +505,8 @@ export class StoryStore {
    * Idempotency-Key, so the two commit together or neither does, and a replay records nothing
    * again. It must still be the latest (409 `agreement_version_changed`, nothing submitted).
    * Without it the story's choice is left as it is: it can't be taken back. `senderIp`: the IP
-   * address it was sent from, kept on the sent entry (block list, G21 D); `senderEmail`: the
-   * sign-in's verified email it was sent with, kept there too (EM-1 B); neither is part of the
+   * address it was sent from, kept on the sent entry (block list); `senderEmail`: the
+   * sign-in's verified email it was sent with, kept there too; neither is part of the
    * request's hash, so a retry from another address replays. Answers the story's version after
    * both writes.
    */
@@ -542,7 +542,7 @@ export class StoryStore {
           const set = await this.settings();
           // Submitting needs every limit in force now, minimums and maximums, whatever the
           // limits were when the draft was started (Joel, 2026-10-30: no grandfathering).
-          // Its themes: all still there (an admin may have deleted one since; A7), and from
+          // Its themes: all still there (an admin may have deleted one since), and from
           // themesMin to themesMax of them (themes plan v3: checked here only).
           if (current.themes.length !== current.themeRefCount) {
             throw themesChanged();
@@ -618,9 +618,9 @@ export class StoryStore {
   }
 
   /**
-   * Edit at `ifMatch` (ED-1, ED-4; Joel, 2026-11-11): a story waiting for review, published or
-   * hidden is taken down to be edited (R6: an editStarted status entry). It leaves the site at once
-   * (D17, D51: gone from public reads on the next request); its hearts, first publication date and
+   * Edit at `ifMatch` (Joel, 2026-11-11): a story waiting for review, published or
+   * hidden is taken down to be edited (an editStarted status entry). It leaves the site at once
+   * (gone from public reads on the next request); its hearts, first publication date and
    * address are kept, and it goes back on only after a moderator approves it again. No agreement
    * needed, and nothing in it changes.
    */
@@ -658,12 +658,12 @@ export class StoryStore {
   }
 
   /**
-   * DeleteStory at `ifMatch` (ED-3, Joel 2026-11-11): the person's own story in any state, straight
+   * DeleteStory at `ifMatch` (Joel 2026-11-11): the person's own story in any state, straight
    * away, gone with its status log and others' hearts
    * (story_erasure_cascade). Answers the Bunny videos api-user made for it (its video and audio
-   * storyFile rows, D80, R12), for the caller to delete at Bunny once this has committed, with its
-   * picture folder (OD-1). The delete itself queues that folder too (story_picture_folder), for
-   * housekeeping's final pass after late uploads and as the backup. The rows themselves stay: the upload limits count them for 7 days (D113).
+   * storyFile rows), for the caller to delete at Bunny once this has committed, with its
+   * picture folder. The delete itself queues that folder too (story_picture_folder), for
+   * housekeeping's final pass after late uploads and as the backup. The rows themselves stay: the upload limits count them for 7 days.
    */
   async delete(id: string, ifMatch: number): Promise<{ videos: string[] }> {
     try {
@@ -783,7 +783,7 @@ export class StoryStore {
     return at ? new Date(at).toISOString() : undefined;
   }
 
-  /** Every theme chosen still exists, else `400` `themes_changed` (A7). */
+  /** Every theme chosen still exists, else `400` `themes_changed`. */
   private async checkThemes(ids: string[] | undefined) {
     if (!ids?.length) return;
     const [found] = (await runQuery(

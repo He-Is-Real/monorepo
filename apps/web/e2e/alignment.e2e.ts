@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
-// The reading column (Joel, R1 option A, 2026-10-24): pages narrow their whole content column,
+// The reading column (Joel, 2026-10-24): pages narrow their whole content column,
 // never the text inside it, so the heading, the divider and share row, the text and the
 // boxes in the column share its left and right edges (within 1 px). Every device, light only
 // (the colour scheme doesn't change sizes).
@@ -125,7 +125,7 @@ test('privacy: heading, policy, text and table share the column', async ({
 }, info) => {
   await page.goto('/privacy');
   const column = page.locator('main [data-reading-column]');
-  // The stub publishes a policy, so the page shows it (D121) rather than its draft notice.
+  // The stub publishes a policy, so the page shows it rather than its draft notice.
   await expectAligned(page, column, {
     policy: page.locator('[data-legal-version]'),
     heading: page.getByRole('heading', { level: 1 }),

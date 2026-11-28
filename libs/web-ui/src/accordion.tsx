@@ -14,7 +14,7 @@ export interface AccordionItem {
 }
 
 /**
- * Questions that open one at a time (MG-2 B, Joel, 21 November 2026: the FAQ page keeps its
+ * Questions that open one at a time (Joel, 21 November 2026: the FAQ page keeps its
  * look): a bordered box per question with a chevron on the right that turns when open. The
  * WAI-ARIA accordion pattern: each question is a button inside a heading (`headingLevel`, 3 by
  * default), controlling a labelled region. Answers start closed but are in the server's HTML

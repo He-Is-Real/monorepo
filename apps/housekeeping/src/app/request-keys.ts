@@ -3,7 +3,7 @@ import { retryOnConflict, runQuery } from '@heisreal/database';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * R4 (Joel, 2026-11-05): the request keys (`idempotencyKey`, D29: "this request was already
+ * Joel, 2026-11-05: the request keys (`idempotencyKey`: "this request was already
  * done, here was the reply") are useless after `expiresAt`, 24 hours after they were written:
  * nobody resends a request that late. Nothing else removes them (only erasure, a person's own),
  * so this deletes every expired key, whoever it belongs to: a person's, a Clerk or Stripe

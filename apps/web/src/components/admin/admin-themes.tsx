@@ -54,7 +54,7 @@ import {
   toSave,
 } from './themes-model';
 
-/** 412's words (A2): never merged; the admin reloads and makes their changes again. */
+/** 412's words: never merged; the admin reloads and makes their changes again. */
 const STALE = 'Someone else changed themes. Reload to see their changes';
 
 /**
@@ -67,12 +67,12 @@ const Locked = createContext(false);
 /** How far (px) the mouse moves before a press on a pill becomes a drag. */
 const DRAG_DISTANCE = 6;
 
-/** A theme's pill: the browse chip's shape (CH-1 A), its name and its × inside. */
+/** A theme's pill: the browse chip's shape, its name and its × inside. */
 const PILL = cn(
   chipVariants({ padding: 'none' }),
   textVariants({ size: 'inherit', tone: 'normal' }),
 );
-/** A category's Rename and Delete category: small links on their own (TX-6 A). */
+/** A category's Rename and Delete category: small links on their own. */
 const SMALL_BUTTON = cn(
   'justify-center rounded-md px-2',
   textLinkVariants({ kind: 'standalone' }),
@@ -195,7 +195,7 @@ function Editor({
   );
   const count = changes.length;
 
-  // A3: only the browser's own "Leave site?" (closing the tab, reloading); links inside the
+  // Only the browser's own "Leave site?" (closing the tab, reloading); links inside the
   // site just leave.
   useEffect(() => {
     if (count === 0) return;
@@ -294,7 +294,7 @@ function Editor({
   };
 
   const sensors = useSensors(
-    // A6: dragging is for a desktop mouse only; phones and keyboards use the panel.
+    // Dragging is for a desktop mouse only; phones and keyboards use the panel.
     useSensor(MouseSensor, {
       activationConstraint: { distance: DRAG_DISTANCE },
     }),
@@ -655,7 +655,7 @@ function Pill({
   return (
     <span
       ref={setNodeRef}
-      // Mouse only (A6): no keyboard drag attributes; Enter opens the panel instead.
+      // Mouse only: no keyboard drag attributes; Enter opens the panel instead.
       {...listeners}
       data-theme={theme.name}
       data-deleted={theme.deleted ? '' : undefined}
@@ -793,7 +793,7 @@ function AddName({
 }
 
 /**
- * The library's Dialog (MG-3 A: the Filters panel's look), open while it's on the page: focus
+ * The library's Dialog (the Filters panel's look), open while it's on the page: focus
  * starts on `initialFocus` and stays inside, Escape or the × close it, focus goes back after. A
  * click outside does nothing, so unsaved edits in it aren't lost.
  */
@@ -879,7 +879,7 @@ function ThemePanel({
             />
           </div>
         </Field>
-        {/* A choice kept until Done, so a check box, not a switch (SW-1 B, CB-1 A). */}
+        {/* A choice kept until Done, so a check box, not a switch. */}
         <Checkbox
           boxAfter
           checked={highlighted}
@@ -907,7 +907,7 @@ function ThemePanel({
   );
 }
 
-/** Q2: deleting a theme needs "delete <name>" typed (checked here only, A10). */
+/** Q2: deleting a theme needs "delete <name>" typed (checked here only). */
 function DeleteTheme({
   theme,
   onDelete,

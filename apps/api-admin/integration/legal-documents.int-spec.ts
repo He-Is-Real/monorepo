@@ -15,7 +15,7 @@ import { AppModule } from '../src/app/app.module';
 import { useBodyParser } from '../src/app/body-parser';
 
 /**
- * The four legal texts (plan 4e) through api-admin's real AppModule on its own login (D13) and a
+ * The four legal texts (plan 4e) through api-admin's real AppModule on its own login and a
  * real SurrealDB, as /admin/consent calls them: read the latest with every version, and save the
  * next version with its audit row. Every answer is checked against api-admin.yaml.
  */
@@ -122,7 +122,7 @@ describe('legal texts (api-admin)', () => {
     expect(after.data.map((v: { version: number }) => v.version)).toEqual([
       1, 0,
     ]);
-    // R3: the version names the admin who published it (no audit row).
+    // The version names the admin who published it (no audit row).
     const publishedBy = () =>
       rows(
         migrator,

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { API_ADMIN_URL, API_USER_URL, WEB_URL } from './playwright.config';
 
 // api-user and api-admin on dev: they start with the deployed configuration (Clerk settings,
-// their own database logins) and the browser may call them from web's origin only (D31). Their
+// their own database logins) and the browser may call them from web's origin only. Their
 // routes need a Clerk session token; those are tested once M2's pages use them.
 for (const [service, url] of [
   ['api-user', API_USER_URL],

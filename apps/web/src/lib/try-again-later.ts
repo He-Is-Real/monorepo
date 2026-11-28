@@ -5,14 +5,14 @@
 // limit reached); the database restarting, which web names with when to try again (Joel,
 // 2026-11-09: "reveal when compute is restarting with a count down but for any other error it
 // should be generic"; components/restarting/restarting-message.tsx); and a call that got no answer
-// at all, `NO_ANSWER` below (LG-13c, Joel 25 Nov 2026).
+// at all, `NO_ANSWER` below (Joel 25 Nov 2026).
 
 /** The one message for anything that went wrong on our side. */
 export const TRY_AGAIN_LATER = 'Something went wrong. Please try again later.';
 
 /**
- * A call from the browser that got no answer (offline, a timeout; LG-9a). Not sensitive, so it
- * says what happened (LG-13c, Joel 25 Nov 2026: "use conditional messages based on what the error
+ * A call from the browser that got no answer (offline, a timeout). Not sensitive, so it
+ * says what happened (Joel 25 Nov 2026: "use conditional messages based on what the error
  * is if non sensitive, if the error is sensitive then output a generic error").
  */
 export const NO_ANSWER =

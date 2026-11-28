@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { audioSize, IMAGE_ALT } from '@/lib/shape';
 import type { PublicStory } from '@/lib/public-stories';
 
-// D52: api-public-read signs every media link (Bunny token auth); web shows them as given.
+// api-public-read signs every media link (Bunny token auth); web shows them as given.
 // Pages render per request (`no-store`), so a page never holds a link older than the API's.
 // No autoplay (design principle): the player is told so, and `allow` grants no autoplay.
 

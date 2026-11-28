@@ -16,7 +16,7 @@ import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { PLAYER_ALLOW, PLAYER_MIN_HEIGHT } from './story-media';
 
 // A video or audio card's media area (story-card.tsx): pressing it plays the story in place, in
-// Bunny's player, in the same box (D55's measured spans stay right). The player link is signed
+// Bunny's player, in the same box (the masonry's measured spans stay right). The player link is signed
 // on demand by a server action (cards never carry one). Playback starts from that press, never
 // on its own. One card plays at a time, on the whole page. Without JavaScript the area is a
 // plain link to the story, like the rest of the card.

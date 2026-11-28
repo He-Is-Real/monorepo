@@ -13,11 +13,11 @@ import { reset, RESET_SQL } from '../src/app/seed';
 import { devDatabase } from '../testing';
 
 /**
- * D49: the dev-seed reset against SurrealDB 3.2.4 with the real schema, as the dev-only `dev_seed`
+ * The dev-seed reset against SurrealDB 3.2.4 with the real schema, as the dev-only `dev_seed`
  * system user (EDITOR) that SurrealDB's startup init creates when OpenTofu's dev_seed_login is
- * on. Every event runs, so this is the test that the D47 dataset fits the schema: types and
- * shapes (D53), text limits (A3, the 200-character minimum), the status log's steps (R6) and
- * the approval gate (A2). Uploads are stand-ins (fakeUploads) with the media spec's sizes.
+ * on. Every event runs, so this is the test that the dummy dataset fits the schema: types and
+ * shapes, text limits (the 200-character minimum), the status log's steps and
+ * the approval gate. Uploads are stand-ins (fakeUploads) with the media spec's sizes.
  */
 const vars = () => buildVars(DATASET, fakeUploads());
 const approved = DATASET.stories.filter((s) => s.status === 'approved');
@@ -42,7 +42,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     expect(summary).toEqual({
       byStatus: expected,
       publicStories: approved.length,
-      // R12: one row per file a story uses: each story its own.
+      // One row per file a story uses: each story its own.
       files:
         DATASET.stories.filter((s) => s.media).length +
         DATASET.stories.filter((s) => s.image).length,
@@ -139,7 +139,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
            WHERE story = type::record('story', $id) ORDER BY at`,
         { id },
       );
-    // Sent back once, then approved: create, its upload (R12: the pointer to its video) and
+    // Sent back once, then approved: create, its upload (the pointer to its video) and
     // 4 status entries, each moving the status pointer (moderators decide straight from pending).
     expect(
       await rows(migrator, 'SELECT VALUE version FROM story:seed_v03'),
@@ -164,7 +164,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       by: 'user:seed_moderator',
     });
     expect(sentBack?.comment).toContain('test feedback');
-    // Made-up block list details (EM-1 B): each "sent" entry's email and documentation address,
+    // Made-up block list details: each "sent" entry's email and documentation address,
     // and the moderator's email on each of theirs; nothing on the others.
     const who = await rows<Record<string, unknown>>(
       migrator,
@@ -182,7 +182,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       }
     }
     expect((await log('seed_v09')).map((e) => e.action)).toEqual(['sent']);
-    // Sent, then taken down by its author to edit (ED-4).
+    // Sent, then taken down by its author to edit.
     expect(
       (await log('seed_v11')).map((e) => [e.action, e.status, e.actor]),
     ).toEqual([

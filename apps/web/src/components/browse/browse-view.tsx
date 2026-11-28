@@ -15,8 +15,8 @@ import {
   favouritesOn,
 } from '@/lib/browse-query';
 
-// The filters are a column beside the stories (BS-1 C) from 1024 px screens, small laptops and
-// landscape tablets (BS-5 B, Joel 2026-11-21); phones and portrait tablets get the Filters
+// The filters are a column beside the stories from 1024 px screens, small laptops and
+// landscape tablets (Joel 2026-11-21); phones and portrait tablets get the Filters
 // button. The `lg:@min-[50rem]:` classes below: the screen at least 64rem (1024 px at the usual
 // text size, `lg`) and the block holding the filters and stories (the `browse` container) at
 // least 50rem, so larger text (a browser setting, or the page's root size at 200%) gives the
@@ -24,7 +24,7 @@ import {
 // block is 70rem wide (about 1200 px screens), then 3 as before (lib/masonry.ts,
 // BESIDE_FILTERS, which repeats both widths).
 //
-// Wide screens (BS-8 B, Joel 2026-11-21). The page (stories/page.tsx's <main>, the `browse-page`
+// Wide screens (Joel 2026-11-21). The page (stories/page.tsx's <main>, the `browse-page`
 // container) is the screen's full width; the block holding the heading, filters and stories (the
 // `browse` container) is capped and centred in it, growing past the site's width by up to two
 // filters columns (15rem + 2.5rem gap each):
@@ -50,10 +50,10 @@ type Chosen = { key: string; label: string } & (
 );
 
 /**
- * Browse's layout (BS-1 C, Joel 2026-11-20) and "Favourites only" (Joel, 2026-11-14; it replaces
+ * Browse's layout (Joel 2026-11-20) and "Favourites only" (Joel, 2026-11-14; it replaces
  * the My favourites page).
  *
- * From 1024 px screens (BS-5 B) "Favourites
+ * From 1024 px screens "Favourites
  * only", sort, format and every theme are a column on the left and only the search box sits above
  * the stories. On portrait tablets and phones a "Filters"
  * button beside the search box (with a count of what's on) opens the same filters in a modal
@@ -62,13 +62,13 @@ type Chosen = { key: string; label: string } & (
  * JavaScript there is no panel, so the column shows above the stories at every width.
  *
  * "Favourites only" shows the person's hearted stories in place of browse's list: signed in, the
- * account's; signed out, the hearts kept in this browser (FV-1, Joel 2026-11-14). The switch
- * shows from the first moment for everyone and works at once (BS-9, Joel 2026-11-21); turned on
+ * account's; signed out, the hearts kept in this browser (Joel 2026-11-14). The switch
+ * shows from the first moment for everyone and works at once (Joel 2026-11-21); turned on
  * before the browser knows who is looking, the favourites wait (FavouritesList's loading space).
  * Without JavaScript there is no switch. It is kept in the URL (`?favourites=1`), so Back from a
- * story and reloads keep it. Nothing personal is on the server (D32): its page has the switch and
+ * story and reloads keep it. Nothing personal is on the server: its page has the switch and
  * the empty loading space, never anyone's favourites. The search, sort, format and theme filters stay and filter the
- * favourites too, in the browser (FV-2 B, Joel 2026-11-14; lib/favourites-filter.ts); every
+ * favourites too, in the browser (Joel 2026-11-14; lib/favourites-filter.ts); every
  * browse address the browser builds keeps the switch (browseHref).
  */
 export function BrowseView({
@@ -134,7 +134,7 @@ export function BrowseView({
   const defaultSort = query.q ? 'relevance' : 'latest';
   const keep = { favourites: on };
   const chosen: Chosen[] = [
-    // One chip per chosen theme (BS-6 B), each taking only that theme off.
+    // One chip per chosen theme, each taking only that theme off.
     ...chosenThemes.map((t) => ({
       key: `theme-${t.id}`,
       label: t.name,
@@ -181,7 +181,7 @@ export function BrowseView({
   const filters = (
     <div className="space-y-6">
       {/* A switch with its words: the whole row is the target (44 px high). It acts at once
-          (SW-1 B). There from the first moment (BS-9), so the filters below never move; it
+          (as switches do). There from the first moment, for everyone, so the filters below never move; it
           needs JavaScript, so without it there is none. */}
       <Switch
         checked={on}

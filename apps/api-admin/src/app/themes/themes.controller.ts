@@ -52,7 +52,7 @@ const CURRENT_SQL = `
   SELECT record::id(id) AS id, name, highlighted, record::id(category) AS category FROM theme;`;
 
 /**
- * SaveThemes in one transaction (A1, A2): the version still the one the page loaded, then the
+ * SaveThemes in one transaction: the version still the one the page loaded, then the
  * difference, then the version + 1 naming the admin (themeCatalog_check refuses a save without one).
  * Deleting a theme takes it off every story (theme_delete); deleting a category moves any theme
  * still in it to Other (themeCategory_delete), both in this same transaction.
@@ -83,7 +83,7 @@ const SAVE_SQL = `BEGIN TRANSACTION;
     RETURN version;
   COMMIT TRANSACTION;`;
 
-/** `If-Match: "<version>"` (D29); the themes' version starts at 0. */
+/** `If-Match: "<version>"`; the themes' version starts at 0. */
 function parseIfMatch(
   header: string | undefined,
 ): number | undefined | 'invalid' {
@@ -92,7 +92,7 @@ function parseIfMatch(
   return m ? Number(m[1]) : 'invalid';
 }
 
-/** 412 (A2): never merged; the admin reloads and makes their changes again. */
+/** 412: never merged; the admin reloads and makes their changes again. */
 const stale = () =>
   new ProblemException(
     HttpStatus.PRECONDITION_FAILED,
@@ -106,7 +106,7 @@ const byName = (a: { name: string }, b: { name: string }) =>
 
 /**
  * api-admin.yaml, tag Themes (themes plan v3): the categories and themes for /admin/themes, for
- * Admin and above (D1). The page holds every change and saves the finished picture at the
+ * Admin and above. The page holds every change and saves the finished picture at the
  * version it loaded; anything missing from the picture is deleted.
  */
 @Controller('v1/admin/themes')
@@ -190,7 +190,7 @@ export class ThemesController {
     if (current.version !== version) throw stale();
     const changes = changesFor(picture, current);
     const { role } = await this.people.authenticate(req);
-    // Who saves: the admin's own user record, from their own database session (D27).
+    // Who saves: the admin's own user record, from their own database session.
     const user = await this.people.run(req, async ({ user }) => user);
     let results: unknown[];
     try {

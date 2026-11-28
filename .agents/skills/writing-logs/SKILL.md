@@ -14,7 +14,7 @@ description: >
 # Writing logs
 
 Based on [loggingsucks.com](https://loggingsucks.com/) (Boris Tane) and Joel's logging decisions
-in `../project/context/research/logging.html` (LG-1 to LG-10, LG-12). Every point is decided; if something new comes up that the rules below don't
+in `../project/context/research/logging.html`. Every point is decided; if something new comes up that the rules below don't
 cover, don't invent an answer: ask Joel.
 
 ## The idea in one line
@@ -28,8 +28,8 @@ success or failure. Stripe calls it a canonical log line; the blog calls it a wi
 1. **One wide event per unit of work.** A request to a service, a Pub/Sub job, a worker job, a
    scheduled run. Start it at the edge (NestJS middleware, Next.js `proxy.ts`, the job handler),
    pass it down, add fields as you learn things, emit it once when the work ends (response closed,
-   job `finally`). Lines inside a request or job are folded into its event (LG-2 C, Joel 22 Nov). A search also writes its own small `event: "search"`
-   beside the request's wide event (LG-2g A, below). Otherwise only three kinds of line stay on their own:
+   job `finally`). Lines inside a request or job are folded into its event (Joel 22 Nov). A search also writes its own small `event: "search"`
+   beside the request's wide event (below). Otherwise only three kinds of line stay on their own:
    start-up/settings, background work outside any request (health checks, queue state), the
    **immediate** unexpected-error line with `stack_trace` (Error Reporting groups errors from it),
    and the **retry_limit** line: whenever something's tries run out (the retries rule, Joel
@@ -42,20 +42,20 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
    story. Never put them in a metric label (metrics stay low-variety: route, outcome).
 4. **Business context, not just HTTP.** Say what the person was doing: `action: "story.submit"`,
    the story's id and type, the consent versions the request carried, the moderation decision,
-   the upload's size. That is what turns logs into answers and stats (LG-8).
+   the upload's size. That is what turns logs into answers and stats.
 5. **Time every outside call.** Each SurrealDB query/function and each Clerk, Bunny, Stripe or
    Resend call adds to `db` / `external.<name>`: call count, total ms, slowest, status.
 6. **Errors are fields.** `outcome: "error"` and `error: { type, code, retriable }` on the event.
    Messages never quote what someone sent; database errors are reduced to their kind.
-7. **One id end to end (LG-4 A, Joel 24 Nov).** Every event carries `ref` (except search events,
-   below): the request's UUID v7 (LG-1b A), made by the browser before it sends (or by the first
+7. **One id end to end (Joel 24 Nov).** Every event carries `ref` (except search events,
+   below): the request's UUID v7, made by the browser before it sends (or by the first
    service if no browser sent one), travelling as the W3C `traceparent` trace id (the same 128 bits
    without dashes), shown to people as their error "Reference". One trace id goes browser → website
    and APIs → Pub/Sub job (as a message attribute) → the worker's `event: "job"`, which the worker
    writes to Cloud Logging. Each service also writes it as `logging.googleapis.com/trace` so Google
    groups our line with Cloud Run's own request line. Timings go in the wide event (`db`,
    `external`).
-   7b. **Spans: OpenTelemetry core, no automatic tracing (LG-15 D, Joel 25 Nov).** Spans go to Axiom's
+   7b. **Spans: OpenTelemetry core, no automatic tracing (Joel 25 Nov).** Spans go to Axiom's
    `heisreal-traces` dataset; the trace id is still `ref`. The wide event is the span: one server
    span per request (`wideEvents`, named by the route pattern, never the address), one per job,
    and `timeDb` / `timeExternal` / `timedFetch` open child spans. Don't add spans by hand or
@@ -66,19 +66,19 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
    the id of a person or story; a new attribute needs Joel's decision. The website's Next.js spans
    pass through the same allowlist. The request span is hand-made only until
    `@opentelemetry/instrumentation-nestjs-core` supports NestJS 12 (libs/logging README, "Tracing").
-8. **No sampling (LG-6 A, Joel 24 Nov).** Every event is kept, for 30 days. Don't add sampling
+8. **No sampling (Joel 24 Nov).** Every event is kept, for 30 days. Don't add sampling
    ("for now, but we may revisit sampling at larger scale").
 9. **A failed log send must never fail, slow or change the request.** Write to stdout first; the
    library queues the same entry for Axiom and sends it in the background, never awaited on the
    request path; send errors are swallowed and counted. Logging code never throws into business
    code.
-10. **Server errors are logged by servers only (LG-1c, Joel 22 Nov).** The browser never sends
+10. **Server errors are logged by servers only (Joel 22 Nov).** The browser never sends
     details of a server-side error: anyone can read their own network traffic. Only failures the
     servers can't see send a small `error_report` (reference, route, kind) to api-user: a crash in
     our JavaScript (`kind: "browser_crash"`), and a request that got no answer (offline, timeout;
-    `kind: "no_answer"`, Joel 24 Nov, LG-9a A), sent once the page can reach us again. Held in
+    `kind: "no_answer"`, Joel 24 Nov), sent once the page can reach us again. Held in
     memory only, never the browser's storage; if the page closes first, nothing is sent.
-11. **Deployment details on every entry (LG-10, Joel 24 Nov).** Every line carries the `service`
+11. **Deployment details on every entry (Joel 24 Nov).** Every line carries the `service`
     group: `name`, `version` (the git commit the image was built from), `revision`, `env`, and on
     Cloud Run `region` and `instance`. `libs/logging` adds it; never write these by hand, and never
     let reading them delay start-up or a request.
@@ -94,7 +94,7 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
 - Group by area as nested objects: `service` (on every entry, rule 11), `process`, `http`, `user`,
   `client`, `story`, `upload`, `consent`, `moderation`, `db`, `external`, `rate_limit`, `cache`,
   `error`, `job`.
-- Cold starts and memory-cache reads (LG-12, Joel 24 Nov: "add both"; plain, nothing about a person):
+- Cold starts and memory-cache reads (Joel 24 Nov: "add both"; plain, nothing about a person):
 
   | Field                | Example | What                                                                                |
   | -------------------- | ------- | ----------------------------------------------------------------------------------- |
@@ -108,11 +108,11 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
   `libs/logging` writes `process.*` on every request and job event (never on search events);
   `PublicCacheInterceptor` writes `cache.*`. Never write them by hand.
 
-- Job time (LG-14b A, Joel 25 Nov: plain): every `event: "job"` carries `job.duration_ms`, the job's
+- Job time (Joel 25 Nov: plain): every `event: "job"` carries `job.duration_ms`, the job's
   whole time from start to written (`2140`). `libs/logging` writes it on every job event (the media
   worker's, the result writer's); never write it by hand.
 
-- Deployment details (`service`, LG-10; plain; `libs/logging` writes them):
+- Deployment details (`service`; plain; `libs/logging` writes them):
 
   | Field              | Example              | What                                                                      |
   | ------------------ | -------------------- | ------------------------------------------------------------------------- |
@@ -128,7 +128,7 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
 - A keyed hash goes in a field ending `_hash`, never under the plain name (`story.body_hash`, not
   `story.body`), so a reader always knows which they are looking at.
 - Don't rename a field once it ships: queries, saved views and agents depend on it. Add a new one.
-- The full field list with examples is in LG-2 of the logging decision doc; keep code and that list
+- The full field list with examples is in the logging decision doc, under the log event shape; keep code and that list
   in step.
 
 ## What may go in a field (data classes)
@@ -137,12 +137,12 @@ Joel decided (22–23 Nov 2026) which personal data we log and how. Until the lo
 (wide-event helper, hashing keys), the `libs/logging` README rule still holds for
 today's lines: no personal data, tokens, keys or story content.
 
-| Class                             | How it is written                                                                                                                                                              | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Plain**                         | as is, in Axiom and Google alike                                                                                                                                               | routes, status, timings, counts, outcomes, ids (`user.id`, `story.id`, job ids), roles, consent version numbers, search queries, tags and filters, and personal fields: `user.email`, `client.ip`, `story.title` (Joel, 23 Nov: plain for simplicity; the privacy wording is expanded to say so, LG-2f). No hashing or encryption for these, **except on search events**, where `user.email`, `client.ip` and `user.id` are keyed hashes (see "Search events"). The browser's user agent `client.user_agent` is plain everywhere, search events included: we need it to tell whether anyone is running bots on the site (Joel, 23 Nov), and the privacy notice says so. |
-| **Keyed hash**                    | HMAC-SHA-256 with a key from Secret Manager (`libs/secrets`), never plain SHA, `hk1:` prefix (search events: their own key, `hs1:`). **Always**: on success and on error alike | sensitive fields that must be matchable (Joel, 23 Nov, LG-2d C): `user.session_hash` = HMAC of Clerk's stable session id (`sid`, the same for the whole visit), to follow journeys; `user.token_hash` = HMAC of the whole Clerk token, to answer "was this exact token used?" (it changes about every minute, so it can't follow journeys). Never the raw token or `sid`. On search events, who searched (see "Search events").                                                                                                                                                                                                                                         |
-| **Long text (hash unless error)** | keyed hash plus length by default; **in full whenever the request or job ends in an error, an input refusal or a rate limit**                                                  | long, many-paragraph, non-sensitive fields: story text, descriptions, captions, transcripts, request bodies (with any secret inside a body removed first). There is no debug window or switch (Joel, 23 Nov, LG-2e): if we ever really need the plain words of a field, we change the code to stop hashing it, in a normal PR.                                                                                                                                                                                                                                                                                                                                          |
-| **Never**                         | not at all, not on error                                                                                                                                                       | session tokens, cookies, API keys, passwords, secrets, signed URLs, auth headers, card data, whole header sets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Class                             | How it is written                                                                                                                                                              | Fields                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Plain**                         | as is, in Axiom and Google alike                                                                                                                                               | routes, status, timings, counts, outcomes, ids (`user.id`, `story.id`, job ids), roles, consent version numbers, search queries, tags and filters, and personal fields: `user.email`, `client.ip`, `story.title` (Joel, 23 Nov: plain for simplicity; the privacy wording is expanded to say so). No hashing or encryption for these, **except on search events**, where `user.email`, `client.ip` and `user.id` are keyed hashes (see "Search events"). The browser's user agent `client.user_agent` is plain everywhere, search events included: we need it to tell whether anyone is running bots on the site (Joel, 23 Nov), and the privacy notice says so. |
+| **Keyed hash**                    | HMAC-SHA-256 with a key from Secret Manager (`libs/secrets`), never plain SHA, `hk1:` prefix (search events: their own key, `hs1:`). **Always**: on success and on error alike | sensitive fields that must be matchable (Joel, 23 Nov): `user.session_hash` = HMAC of Clerk's stable session id (`sid`, the same for the whole visit), to follow journeys; `user.token_hash` = HMAC of the whole Clerk token, to answer "was this exact token used?" (it changes about every minute, so it can't follow journeys). Never the raw token or `sid`. On search events, who searched (see "Search events").                                                                                                                                                                                                                                           |
+| **Long text (hash unless error)** | keyed hash plus length by default; **in full whenever the request or job ends in an error, an input refusal or a rate limit**                                                  | long, many-paragraph, non-sensitive fields: story text, descriptions, captions, transcripts, request bodies (with any secret inside a body removed first). There is no debug window or switch (Joel, 23 Nov): if we ever really need the plain words of a field, we change the code to stop hashing it, in a normal PR.                                                                                                                                                                                                                                                                                                                                          |
+| **Never**                         | not at all, not on error                                                                                                                                                       | session tokens, cookies, API keys, passwords, secrets, signed URLs, auth headers, card data, whole header sets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Sensitive fields are never plain (Joel, 23 Nov).** Only the session id and the token are logged,
 as keyed hashes (`user.session_hash`, `user.token_hash`). Cookies, API keys, passwords and auth
@@ -150,7 +150,7 @@ headers are not logged at all, hashed or not: the session hash is enough to foll
 every event except search events. Never plain, **not even when the request fails**: the
 long text rule below is not an option for them. Strip them out of a request body before it is logged.
 
-**The long text rule (Joel, 23 Nov; widened 24 Nov, LG-9b B).** Write long text fields through one helper,
+**The long text rule (Joel, 23 Nov; widened 24 Nov).** Write long text fields through one helper,
 never by hand: hashed by default, and **the full value whenever the work ends in an error, an input
 refusal or a rate limit** (`outcome: "error"`, `"input_refused"` or `"rate_limited"`), so a failure
 can be reproduced and we see what the person was trying to do (Joel: "I want to see what users
@@ -166,7 +166,7 @@ error, an input refusal or a rate limit). Sensitive fields and who searched stay
 in every case.
 **One exception: anonymous report routes** (api-user's `POST /v1/error-reports`; coordinator decision, 24 Nov 2026): anyone may call them, so their request body is never logged, not hashed and not in full, even on a refusal or a rate limit (`wideEvents(…, { bodyNeverLogged })`); a refusal logs only the failed field names and checks, never a name the sender made up.
 
-**Search events (Joel, 23 Nov; LG-2g A, 24 Nov):** "for privacy, only for search terms and filters always hash the
+**Search events (Joel, 23 Nov, 24 Nov):** "for privacy, only for search terms and filters always hash the
 ip, email, user id anything that links search terms to a specific user. The terms themselves in
 plain text are essential for us to build the site but we dont need to know who is searching for
 them."
@@ -267,7 +267,7 @@ use(req: Request, res: Response, next: NextFunction) {
 
 ## Reading logs
 
-- **Read in Axiom by default (LG-5, Joel 24 Nov).** Axiom (LG-3: free plan, Joel's account, edge
+- **Read in Axiom by default (Joel 24 Nov).** Axiom (free plan, Joel's account, edge
   deployment EU Central 1, one dataset per environment, `heisreal-dev`) gets every entry stdout
   gets (`libs/logging/src/axiom.ts`); Joel and agents read there first (`docs/runbooks/logs.md`).
   Search by `ref`, `user.id`, `story.id`, `action`, `outcome`.
@@ -281,16 +281,16 @@ use(req: Request, res: Response, next: NextFunction) {
 - **Field budget:** Axiom's free plan keeps at most 256 fields per dataset and drops new ones
   beyond that. Every flattened field name we write is listed in `libs/logging/src/fields.ts`; a new
   field goes there too, and its test fails past 200. Prefer an existing field to a new one.
-- **Stats are in Axiom only (LG-8, Joel 24 Nov):** Axiom queries and dashboards over the last 30
+- **Stats are in Axiom only (Joel 24 Nov):** Axiom queries and dashboards over the last 30
   days. Nothing in Google for stats (no Log Analytics, BigQuery, log-based metrics or dashboards).
   Stats group by route, service, outcome, action and day, **never by person, story or address**.
-- **`gcloud` stays (LG-5)** for Google Cloud Logging, London, 30 days: the same lines plus Cloud
+- **`gcloud` stays** for Google Cloud Logging, London, 30 days: the same lines plus Cloud
   Run's own request line (status, latency, IP, browser): `gcloud logging read 'jsonPayload.ref="<ref>"' --project
 heisreal-dev --freshness=1d --format=json`, then `trace="projects/heisreal-dev/traces/<ref
-without dashes>"` for Cloud Run's line (the LG-4 trace field).
+without dashes>"` for Cloud Run's line (the trace field that follows a request end to end).
 - A reference with no lines means the request never reached us; its UUID v7 still tells you the
   millisecond it was made. Browser crashes and requests that got no answer send an
-  `error_report` event with the reference (LG-1c, LG-9a; a no-answer report only arrives if the
+  `error_report` event with the reference (a no-answer report only arrives if the
   page reached us again before it closed). A server-page crash is found by its time and route.
 
 ## Before you finish

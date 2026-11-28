@@ -3,17 +3,17 @@
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
--- ---------------------------------------------------------------- idempotencyKey (D29)
+-- ---------------------------------------------------------------- idempotencyKey
 -- id = idempotencyKey:['api-user' | 'api-admin', <user record | 'svix' | 'stripe'>, <key>]
 -- Scoped by the internal user record, not the Clerk id (review round 3): erasure clears the Clerk
 -- id, so a key must not carry it. A person-scoped key needs a live user and bumps their fence;
 -- erasure deletes their keys. Moderators and admins act through their own user record too (they
 -- already need one for moderationReview.moderator).
--- A person's own commands run in their session (D27), so they commit their key in the SAME
+-- A person's own commands run in their session, so they commit their key in the SAME
 -- transaction as the command (PR #41 review round 1: a key saved separately could be lost after
 -- the command committed, and a retry then re-applied it). A person may create and read only
 -- their own api-user keys; never update or delete them (erasure and pruning run as services).
--- R4 (Joel, 2026-11-05): a key is useless after expiresAt (nobody resends that late); the nightly
+-- Joel, 2026-11-05: a key is useless after expiresAt (nobody resends that late); the nightly
 -- housekeeping Job deletes those, and may read and delete nothing else here.
 DEFINE TABLE OVERWRITE idempotencyKey SCHEMAFULL PERMISSIONS
   FOR select WHERE $auth IN [service:api_user, service:api_admin]
@@ -45,18 +45,18 @@ DEFINE EVENT OVERWRITE idempotencyKey_owner ON idempotencyKey
   };
 DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- housekeeping's expired-request-keys
 
--- ---------------------------------------------------------------- submissionSettings (W3, D112)
+-- ---------------------------------------------------------------- submissionSettings (W3)
 -- The limits an admin adjusts (Joel, 2026-10-28: "adjustable from the admin account view"), one
 -- record, submissionSettings:current, created by data/0006 with today's values (the defaults
 -- here, so a missing field reads as them too):
---   storyTextMin / storyTextMax: a written story's text, trimmed, to submit / at most (A3);
+--   storyTextMin / storyTextMax: a written story's text, trimmed, to submit / at most;
 --   themesMin / themesMax: how many themes a story needs when it is submitted (only then);
---   openDraftsMax, submissionsPer7Days: D94's limits per person (overridable per person);
+--   openDraftsMax, submissionsPer7Days: the weekly and open-draft limits per person (overridable per person);
 --   uploadRequestsPerHour: new uploads (pictures too) per person in any rolling hour
 --     (overridable; trusted too);
 --   uploadsPer7Days: new video and audio files per person in any rolling 7 days, never pictures
 --     (overridable; none if trusted; Joel, 2026-10-30);
---   videoMaxBytes / audioMaxBytes / mediaMaxSeconds: one file's size and length (A4: 4 GB and
+--   videoMaxBytes / audioMaxBytes / mediaMaxSeconds: one file's size and length (4 GB and
 --     500 MB, 15 minutes; trusted submitters get the hard ceilings, fn::settings::upload_ceilings).
 --   imageMaxBytes: one picture's file, as the browser prepared it (Joel, 2026-11-20: "admin
 --     modifiable limitations for image object size when uploading to bunny.net storage"): 3 MiB
@@ -66,9 +66,9 @@ DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- ho
 --     and again by api-user when the story is sent.
 --   rejectedRetentionDays / editingRetentionDays: how long the nightly housekeeping keeps a
 --     rejected story (from its rejection) and a story left in editing after it was sent at least
---     once (from when it was last touched, the drafts' clock): 90 and 186 days (G3 B, Joel
+--     once (from when it was last touched, the drafts' clock): 90 and 186 days (Joel
 --     2026-11-11: "allow admins to edit this value"; fn::story::deletes_at).
---   The upload limits (D113, Joel 2026-10-28/30: stop people filling our video storage) are
+--   The upload limits (Joel 2026-10-28/30: stop people filling our video storage) are
 --   checked when an upload is recorded (storyFile_attach) and again at submit by api-user, with
 --   the values in force then ("new rules apply to everyone", Joel 2026-10-30).
 -- Everyone reads it (the submit page shows the numbers); only api-admin's login, naming the admin
@@ -106,18 +106,18 @@ DEFINE FIELD OVERWRITE mediaMaxSeconds ON submissionSettings TYPE int DEFAULT 90
   ASSERT $value >= 1 AND $value <= fn::settings::upload_ceilings().mediaMaxSeconds;
 DEFINE FIELD OVERWRITE imageMaxBytes ON submissionSettings TYPE int DEFAULT 3145728      -- 3 MiB
   ASSERT $value >= 204800 AND $value <= 20971520;                    -- 200 KiB to 20 MiB
--- G3 B (Joel, 2026-11-11): days, 7 to 3650 (ten years) each, so a typo can neither delete a
+-- Joel, 2026-11-11: days, 7 to 3650 (ten years) each, so a typo can neither delete a
 -- story days after its feedback nor keep it for ever.
 DEFINE FIELD OVERWRITE rejectedRetentionDays ON submissionSettings TYPE int DEFAULT 90
   ASSERT $value >= 7 AND $value <= 3650;
 DEFINE FIELD OVERWRITE editingRetentionDays ON submissionSettings TYPE int DEFAULT 186
   ASSERT $value >= 7 AND $value <= 3650;
 DEFINE FIELD OVERWRITE changedBy     ON submissionSettings TYPE option<record<user>>;
--- The admin's role when they made the change (a snapshot of the Clerk claim, D1); api-admin sets
+-- The admin's role when they made the change (a snapshot of the Clerk claim); api-admin sets
 -- it with changedBy.
 DEFINE FIELD OVERWRITE changedByRole ON submissionSettings TYPE option<string>
   ASSERT $value = NONE OR $value = 'Admin';
-DEFINE FIELD OVERWRITE version       ON submissionSettings TYPE int VALUE IF $before = NONE { 1 } ELSE { $before + 1 };   -- D29
+DEFINE FIELD OVERWRITE version       ON submissionSettings TYPE int VALUE IF $before = NONE { 1 } ELSE { $before + 1 };   -- the version for If-Match
 DEFINE FIELD OVERWRITE updatedAt     ON submissionSettings TYPE datetime VALUE time::now();
 DEFINE EVENT OVERWRITE submissionSettings_check ON submissionSettings
   WHEN $event IN ['CREATE', 'UPDATE']
@@ -149,7 +149,7 @@ DEFINE FUNCTION OVERWRITE fn::settings::upload_ceilings() {
   RETURN { videoMaxBytes: 10737418240, audioMaxBytes: 2147483648, mediaMaxSeconds: 10800 };
 };
 
--- ---------------------------------------------------------------- submitterLimits (D94, D112)
+-- ---------------------------------------------------------------- submitterLimits
 -- One person's limits, set by an admin (Joel, 2026-10-28: test accounts get values that don't
 -- interfere with testing). id = submitterLimits:<user id>. `trusted` (the whitelist: e.g. the
 -- church media team, pastors) lifts the open-drafts, weekly and upload limits but the hourly one
@@ -193,7 +193,7 @@ DEFINE EVENT OVERWRITE submitterLimits_fence ON submitterLimits
     };
   };
 
--- ---------------------------------------------------------------- submissionLog (D113)
+-- ---------------------------------------------------------------- submissionLog
 -- Each person's submissions for review in the last 7 days (Joel, 2026-10-28: the weekly limit
 -- must hold when stories are deleted; his worry is people filling our video storage). One row per
 -- first submission, written by story_limits (events run elevated) and pruned there; no story

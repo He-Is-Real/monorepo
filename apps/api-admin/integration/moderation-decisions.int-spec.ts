@@ -35,7 +35,7 @@ import {
 import { STORY_MEDIA_BUDGET_MS } from '@heisreal/story-cards/story-media';
 
 /**
- * Bunny, in memory (DEL-1): records what an Admin's Delete removes at Bunny Stream and in the
+ * Bunny, in memory: records what an Admin's Delete removes at Bunny Stream and in the
  * images zone, fails every call while `down`, as Bunny would in an outage, or never answers
  * while `stalled`.
  */
@@ -45,7 +45,7 @@ class FakeBunny implements BunnyStream {
   stalled = false;
   readonly videos: string[] = [];
   readonly folders: string[] = [];
-  /** The thumbnail file Bunny names for each video it has (RE-2 B's approval check). */
+  /** The thumbnail file Bunny names for each video it has (the approval's check of the picture recorded at send). */
   readonly pictures = new Map<string, string>();
   readonly looked: string[] = [];
   async createVideo(): Promise<string> {
@@ -86,8 +86,8 @@ const NOTE =
 /**
  * M3 plan PR 6: the moderators' decisions through api-admin's real AppModule on its own login,
  * against the real database rules: approve, send back and reject from pending, hide and show
- * again (G5), overturning a rejection or a take-down (OV-1 C, OV-2 A), the first decision wins (D-1), decisions name what was reviewed (G14 B), and only an
- * Admin approves anyway, never during the upload-link hour (G11 B, G24), or deletes (P1-11). Every answer is checked
+ * again, overturning a rejection or a take-down, the first decision wins, decisions name what was reviewed, and only an
+ * Admin approves anyway, never during the upload-link hour, or deletes. Every answer is checked
  * against api-admin.yaml.
  */
 describe('moderation, the decisions (api-admin)', () => {
@@ -236,7 +236,7 @@ describe('moderation, the decisions (api-admin)', () => {
         { id },
       ),
     ).toEqual([['moderator', 'moderator']]); // user_mod's own user record
-    // Published stories open too (G5), with the approval in their history.
+    // Published stories open too, with the approval in their history.
     const after = await open(id);
     expect(after.story.status).toBe('approved');
     expect(
@@ -271,7 +271,7 @@ describe('moderation, the decisions (api-admin)', () => {
       ).status,
     ).toBe(200);
     expect(await statusOf(migrator, back)).toBe('editing');
-    // The person reads the note, trimmed; moderators still open it (MD-4), with nothing to decide.
+    // The person reads the note, trimmed; moderators still open it, with nothing to decide.
     expect(
       await rows(
         ann,
@@ -380,7 +380,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(hidden.story.status).toBe('hidden');
     expect((await decide(id, 'show', hidden.tag, {}, ADMIN)).status).toBe(200);
     expect(await statusOf(migrator, id)).toBe('approved');
-    // EM-1 (Joel 2026-11-17): the history names the staff member who took each action, by
+    // Joel 2026-11-17: the history names the staff member who took each action, by
     // email, to Moderators and Admins alike; the person's own entries name nobody.
     for (const who of [MOD, ADMIN]) {
       expect(
@@ -442,7 +442,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   /**
    * Ann's video story, sent, its file uploaded a day ago, with the thumbnail file api-user
-   * recorded at send (RE-2 B) and Bunny showing that file. Answers the story and video ids.
+   * recorded at send and Bunny showing that file. Answers the story and video ids.
    */
   const sentVideo = async (
     recorded: string | null = 'thumbnail_1a2b3c4d.jpg',
@@ -467,7 +467,7 @@ describe('moderation, the decisions (api-admin)', () => {
   it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
-    // A check of the video still open (J6), as api-user opens one.
+    // A check of the video still open, as api-user opens one.
     await run(
       await t.service('api_user'),
       `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'submitted')`,
@@ -492,7 +492,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual([true]);
   });
 
-  // RE-2 B (Joel, 2026-11-17): a picture can reach Bunny late (a send that timed out, another
+  // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
   // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
   it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too', async () => {
     const PICTURE_CHANGED = {
@@ -571,7 +571,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(bunny.looked).toContain(ok.video);
   });
 
-  // RE-3 A (Joel, 2026-11-17): Show again puts a story back on the site, so it gets approval's
+  // Joel, 2026-11-17: Show again puts a story back on the site, so it gets approval's
   // picture check at Bunny too.
   it('Show again shows a hidden video story only while Bunny shows the picture recorded at send', async () => {
     const { id, video } = await sentVideo();
@@ -621,7 +621,7 @@ describe('moderation, the decisions (api-admin)', () => {
   /** The story's status log, as api-admin's review page lists it. */
   const actions = async (id: string) =>
     (await open(id)).story.statusLog.map((e: { action: string }) => e.action);
-  /** When the nightly housekeeping would delete it (G3 B), or null: the database's one rule. */
+  /** When the nightly housekeeping would delete it, or null: the database's one rule. */
   const deletesAt = async (id: string) =>
     (
       await rows<string | null>(
@@ -648,7 +648,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toBe(200);
 
   it('every taken-down story, whoever took it down, can be rejected or sent back with a note (OV-2 A)', async () => {
-    // Taken down by a moderator, then rejected (refused before OV-2 A).
+    // Taken down by a moderator, then rejected (refused before a take-down could be overturned).
     const hidByMod = await waiting();
     expect(
       (await decide(hidByMod, 'approve', (await open(hidByMod)).tag)).status,
@@ -663,7 +663,7 @@ describe('moderation, the decisions (api-admin)', () => {
     await rejectNow(hidByMod);
     expect(await statusOf(migrator, hidByMod)).toBe('rejected');
 
-    // Taken down by the site, then rejected (P1-9, P1-11) or sent back.
+    // Taken down by the site, then rejected or sent back.
     for (const what of ['reject', 'request-changes'] as const) {
       const hidBySite = await waiting();
       expect(
@@ -915,7 +915,7 @@ describe('moderation, the decisions (api-admin)', () => {
       { id },
     );
 
-    // A Moderator has no Delete (DEL-2 A).
+    // A Moderator has no Delete.
     expect(await remove(id, MOD)).toMatchObject({
       status: 403,
       body: { code: 'role_required' },
@@ -935,7 +935,7 @@ describe('moderation, the decisions (api-admin)', () => {
         { id },
       ),
     ).toEqual([[], [], [], []]);
-    // Its picture folder goes at Bunny at once (DEL-1) and stays queued for housekeeping's final
+    // Its picture folder goes at Bunny at once and stays queued for housekeeping's final
     // pass, as for the owner's Delete (a PUT link may still be used).
     expect(bunny.folders).toContain(`stories/${id}/`);
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
@@ -996,7 +996,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(bunny.videos).not.toContain(video);
     expect(bunny.folders).not.toContain(`stories/${id}/`);
     // Housekeeping deletes the folder from the queue; the video, no story's now, goes in the
-    // nightly orphan sweep (its file row stays for the upload limits, D113).
+    // nightly orphan sweep (its file row stays for the upload limits).
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
     expect(
       await rows(

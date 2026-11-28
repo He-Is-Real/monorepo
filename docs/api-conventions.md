@@ -1,40 +1,40 @@
 # API conventions
 
 How the APIs are shaped and built. The contracts in [`libs/contracts/openapi`](../libs/contracts)
-are the source of truth (D23): change the spec in the same PR as the code. The reasoning behind
+are the source of truth: change the spec in the same PR as the code. The reasoning behind
 each rule is in `project/context/research/m0-schema-consent-decisions.html` (decision numbers in
 brackets).
 
-## Services and who calls them (D31–D33, D35)
+## Services and who calls them
 
-| Service           | Serves                                                                                                                                                         | Auth                                | In the database                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------ |
-| `api-public-read` | Anonymous public queries: published stories, themes and the four legal texts (terms of use, testimony consent, sharing consent, privacy notice), every version | None                                | Its own login; sees only public tables           |
-| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks        | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token (D27) |
-| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e)                                                            | Clerk JWT, role Moderator or higher | Its own login                                    |
+| Service           | Serves                                                                                                                                                         | Auth                                | In the database                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `api-public-read` | Anonymous public queries: published stories, themes and the four legal texts (terms of use, testimony consent, sharing consent, privacy notice), every version | None                                | Its own login; sees only public tables     |
+| `api-user`        | **Everything that needs to know who you are**: own stories, account, agreements, favourites, feed, and the person's commands; Clerk and Stripe webhooks        | Clerk JWT (webhooks: signature)     | Runs as the person, with their Clerk token |
+| `api-admin`       | Moderation, the staff list and roles, themes, saving new versions of the four legal texts (plan 4e)                                                            | Clerk JWT, role Moderator or higher | Its own login                              |
 
 - **Anything personal goes to `api-user`; anything public goes to `api-public-read`.**
   `api-public-read` has no auth code at all.
 - **`web` calls only `api-public-read`, and only on the server, to prerender** pages for crawlers,
-  share cards and a fast first load (D32). It never calls `api-user` or `api-admin`, and holds no
+  share cards and a fast first load. It never calls `api-user` or `api-admin`, and holds no
   database access or user tokens. Its one secret is the website key (rate limits, below).
-- **The browser calls `api-user` and `api-admin` directly** with the Clerk token (D31). Signed-in
+- **The browser calls `api-user` and `api-admin` directly** with the Clerk token. Signed-in
   pages are browser-side components. Each API allows CORS from the `web` origin only.
-- **web's one client for api-user is `apps/web/src/lib/api-user.ts`, browser only** (D83). It asks
+- **web's one client for api-user is `apps/web/src/lib/api-user.ts`, browser only**. It asks
   Clerk's `getToken()` on every call and sends the token in `Authorization` (no cookies), builds
   `If-Match` from a resource's `version` and takes the caller's `Idempotency-Key` (keep the key
   and reuse it when retrying the same command), and turns every non-2xx answer into an
   `ApiUserProblem` carrying the RFC 9457 problem (`status`, `code`, `detail`, `errors`). A network
   failure or timeout is `ApiUserUnavailable`; no session means no request (`NotSignedIn`). It is
-  the only file D32's lint guardrail lets build request headers and read response headers
+  the only file web's header lint guardrail lets build request headers and read response headers
   (`apps/web/README.md`). web's server only hands it api-user's address (`API_USER_URL`).
 - **How `412` and `428` surface:** `412` is a `StaleVersion`: the resource changed since the page
   read it. Re-read it, re-apply the change if nothing it touched has changed, and ask the person
-  only on a real clash (D70). `428` means our code forgot `If-Match`: a bug, logged in the
+  only on a real clash. `428` means our code forgot `If-Match`: a bug, logged in the
   browser console, never shown to the person as their mistake.
 - **Hearts (M2):** web's browser asks `GET /v1/account/favourites?storyId=…` once for a page of
   cards ("which of these are mine?", up to 50 ids), so web's server never needs to know who is
-  looking (D83). Hearts are private: no route answers anyone's hearts but the caller's, and no
+  looking. Hearts are private: no route answers anyone's hearts but the caller's, and no
   route gives counts. Signed out, hearts stay in the browser (Joel, 2026-10-28); their cards
   come from api-public-read's anonymous `GET /v1/stories?id=…` (up to 50 ids), through web's
   server like every other card.
@@ -44,10 +44,10 @@ brackets).
   player and picture for one hour from that answer (M3 plan concern C6), so it carries a weak
   `ETag` of the answer itself, not the story's version. Its decisions (POST
   `/v1/moderation/stories/{id}/approve`, `request-changes`, `reject`, `hide`, `show`) take the
-  answer's `reviewTag` in `If-Match` instead of a version (G14 B): it stands for the story's
+  answer's `reviewTag` in `If-Match` instead of a version: it stands for the story's
   newest status entry and the files the page showed, so background work that only bumps the
   version doesn't refuse a decision. An Admin's Delete (`DELETE /v1/moderation/stories/{id}`)
-  takes no `If-Match` (DEL-3, Joel 2026-11-14): it deletes the story as it is now. It names nobody: no account id, and no user id on its status
+  takes no `If-Match` (Joel 2026-11-14): it deletes the story as it is now. It names nobody: no account id, and no user id on its status
   log.
 - **The account bootstrap:** web's header calls `GET /v1/account` once each time a page loads
   signed in. The first call creates the person's `user` row (so staff can use `api-admin`), and
@@ -55,15 +55,15 @@ brackets).
   latest (plan 4e): not on the latest terms, the header takes them to the terms step. Its failure
   blocks nothing.
 - Services never call each other. Async work goes out as CloudEvents on Pub/Sub to the worker
-  tier (D34); the job payloads are in `worker.yaml`.
+  tier; the job payloads are in `worker.yaml`.
 - This phase every service is reached at its generated `*.run.app` URL; no subdomains.
 
-## CQRS-lite (D25)
+## CQRS-lite
 
 - **Commands** (`api-user`, `api-admin`): one handler per intent (`SubmitStory`, `ApproveStory`,
   …). It validates, enforces the aggregate's rules, and writes in **one transaction**. A story's
   status changes by adding an entry to its status log, which moves the story's pointer in the
-  same write (R6). There is no audit log (Joel, 2026-11-05): a
+  same write. There is no audit log (Joel, 2026-11-05): a
   changeable setting names who changed it last (`changedBy`), and a legal text version who
   published it (`publishedBy`).
 - **Queries**: query handlers with no side effects.
@@ -72,9 +72,9 @@ brackets).
 - No event store or event sourcing.
 - Test every command against what it changes, on a real database.
 
-## Public reads: one story table (R11)
+## Public reads: one story table
 
-- **There is one `story` table** (database review 2, R11, Joel 2026-11-04/05). The public reads
+- **There is one `story` table** (database review 2, Joel 2026-11-04/05). The public reads
   the same table as everyone else, and the database's rules decide what it sees: an approved
   story (its current status entry says `approved`), and only its published fields (slug,
   `slugHistory`, title, description and text, byline, themes, playback fields, the publish date on
@@ -83,15 +83,15 @@ brackets).
   them can read ([db-permissions.md](db-permissions.md)).
 - Approving publishes it, Edit or a hide takes it off at once, and erasure (which is how a
   person withdraws their consent) deletes it with its status log: one write each, nothing to
-  copy. Theme renames need nothing (themes are fetched by reference, D15); deleting a theme
+  copy. Theme renames need nothing (themes are fetched by reference); deleting a theme
   removes it from every story in the same transaction (`theme_delete` event).
 - **Anonymous queries read only published stories** (and reference data: `theme`,
   `themeCategory` and the four legal texts' versions), and ask for approved stories themselves
   too. Personal queries read the person's own rows, as the person. Moderation and the super
-  admins' story view (R15) read `story` on `api-admin`.
+  admins' story view read `story` on `api-admin`.
 - `story` and `storyStatusLog` hold Art 9 data: they are on the erasure checklist.
 
-## Commands and CRUD (D28)
+## Commands and CRUD
 
 | Kind                                                | Style                                                                                                                                                                       |
 | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -115,7 +115,7 @@ short-lived upload credentials.
 - kebab-case path segments, camelCase JSON, opaque IDs. Keep `/{id}/verb` (Google's `/{id}:verb`
   clashes with Express route parameters).
 
-## Concurrency and idempotency (D29)
+## Concurrency and idempotency
 
 - **Versions:** every aggregate (story) has a `version`
   integer, +1 on every command. Themes have one version for the whole set
@@ -135,11 +135,11 @@ short-lived upload credentials.
   moderator approves.
 - **Exceptions to `If-Match`**, each because there is no version to match, or nothing a stale
   client could overwrite:
-  - `PATCH /v1/account` (not built in M2: no notification settings until emails, D79, D81):
-    account settings (`notificationPrefs`) would live in Clerk `privateMetadata` (D16), written by
+  - `PATCH /v1/account` (not built in M2: no notification settings until emails):
+    account settings (`notificationPrefs`) would live in Clerk `privateMetadata`, written by
     `api-user` through Clerk's Backend API, and nothing is stored in SurrealDB. They are
     single-owner settings, so the last write wins. `version` is `null`.
-  - `PUT`/`DELETE /v1/admin/staff/{email}` (the Staff page): the role lives in Clerk (D1, G8 B).
+  - `PUT`/`DELETE /v1/admin/staff/{email}` (the Staff page): the role lives in Clerk.
   - `POST /v1/account/agreements/{agreement}`: the body names the version agreed to, and the
     database refuses one that is no longer the latest (`409 agreement_version_changed`); agreeing
     again to the same version changes nothing. No `Idempotency-Key` either.
@@ -150,7 +150,7 @@ short-lived upload credentials.
   - `PUT`/`DELETE /v1/account/favourites/{storyId}` and `/v1/account/helped/{storyId}`: unversioned
     relationships that either exist or don't. The methods are idempotent, and repeating one gives the
     same result, so there is no lost update to prevent.
-  - `PATCH /v1/admin/block-list/emails/{email}` and `/ips/{ip}` (a block-list entry's note; BN-4 A,
+  - `PATCH /v1/admin/block-list/emails/{email}` and `/ips/{ip}` (a block-list entry's note;
     Joel 2026-11-22): an entry has no version, so the later save wins, and nothing records who
     changed it. `version` is `null`.
 - **`Idempotency-Key` is required on non-idempotent `POST`s:** create draft, submit, request an
@@ -162,7 +162,7 @@ short-lived upload credentials.
 - **Webhooks** deduplicate on the provider's event ID (`svix-id`, Stripe `event.id`) in the same
   table, and acknowledge duplicates without applying them again.
 
-## HTTP conventions (D30)
+## HTTP conventions
 
 - **Versioning:** every path starts with `/v1`, except `/health`. It matters from M8, when embedded
   widgets on church websites can't be updated in lockstep.
@@ -186,17 +186,17 @@ short-lived upload credentials.
   Contracts list every status an operation can answer, `5XX` included: api-public-read's
   integration tests and web's e2e stub are checked against the contract (`@heisreal/contracts/testing`).
 
-- **Rate limits (Joel 2026-11-21, RL-1..RL-10; rules in
+- **Rate limits (Joel 2026-11-21; rules in
   `docs/product/behaviour/rate-limits.md`):** express-rate-limit, set up once in `libs/http` (`RateLimitModule`, the groups and
   numbers in `limits.ts`) and attached to each API's controllers in its app module. **A limited
   caller gets exactly the generic `5XX` (`ServerError`): `500`, the same body
   (`{"type":"about:blank","title":"Internal server error","status":500}`), the same headers
-  (`no-store`), deliberately indistinguishable from any unexpected failure** (RL-5): no `429`, no
+  (`no-store`), deliberately indistinguishable from any unexpected failure**: no `429`, no
   `RateLimit-*`, `X-RateLimit-*` or `Retry-After` header, no code or wording of its own. The
   caller is its address (Express trusts exactly one proxy hop, Google's front end; IPv6 by /56).
   web's server sends api-public-read the website key in `X-Website-Key` (a private header, not
   for other callers); with the right key, its calls share the `website` allowance; a missing or
-  wrong key is an ordinary caller. api-admin limits only requests it refuses for sign-in (RL-2):
+  wrong key is an ordinary caller. api-admin limits only requests it refuses for sign-in:
   `RateLimits.refusals` counts a request with no sign-in as it arrives, and any other once it
   ends, if it was answered `401`, or `403` to a caller who isn't staff (or the caller hung up and
   isn't staff); an address over the limit is refused before anything else runs. Signed-in staff
@@ -209,9 +209,9 @@ short-lived upload credentials.
 - **Fields:** camelCase, RFC 3339 UTC timestamps, opaque IDs (record IDs without the table prefix;
   clients never parse them).
 - **Caching:** api-public-read answers a repeated public query from its own memory for up to 30
-  seconds (R13; per running copy, at most 500 answers, no timers: `public-cache.ts`). Public
+  seconds (per running copy, at most 500 answers, no timers: `public-cache.ts`). Public
   queries send `Cache-Control: no-store` until shared caching is turned on
-  (`PUBLIC_RESPONSE_CACHING=on` on api-public-read; D51: never in dev; decided at Go live), then
+  (`PUBLIC_RESPONSE_CACHING=on` on api-public-read; never in dev; decided at Go live), then
   `public, max-age=N`, N being the seconds the answer has left of its 30 (counted from when the
   database was asked; `no-store` when none is left), with no
   `stale-while-revalidate`: a public answer is never more than 30 seconds old in total (a `304`
@@ -252,14 +252,14 @@ consent decorators or guard.
 - The other codes (`agreement_not_own`, `agreement_time`, `agreement_kept`, `legal_version_kept`)
   mean a programming error: `500`.
 
-## Writing to the database (D13, D27)
+## Writing to the database
 
 - A person's own commands run in a database session **as that person**, opened with their Clerk
   token, so the database enforces ownership. Admin commands run as `api-admin`'s login. In code:
   `PersonSessions.run(request, ({ session, user }) => …)` (`libs/auth`), built on
   `withPersonSession` (`libs/database`). Work that waits on Bunny, or reads everything a person
   has, passes `'slow'` as the third argument (`PERSON_WORK`): the session then always opens on a
-  fresh pass from Clerk (decision T), and its retries pass `PersonContext.deadline` to
+  fresh pass from Clerk, and its retries pass `PersonContext.deadline` to
   `runIdempotent` so they stop well inside that session, since surrealdb.js ends a session when
   its token expires (#164). Who the caller is comes from a `PersonAuthenticator`
   (`ClerkAuthenticator` in `libs/auth`).
@@ -278,7 +278,7 @@ consent decorators or guard.
 
 | Extension         | Meaning                                                                     |
 | ----------------- | --------------------------------------------------------------------------- |
-| `x-required-role` | Minimum Clerk role (`User`, `Moderator`, `Admin`); D1                       |
+| `x-required-role` | Minimum Clerk role (`User`, `Moderator`, `Admin`)                           |
 | `x-milestone`     | The delivery milestone that builds the operation (`M0`–`M8`); lint-enforced |
 
 `pnpm nx run contracts:lint-openapi` lints the specs (Redocly, recommended-strict); it also runs as

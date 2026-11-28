@@ -1,4 +1,4 @@
-# State and saved plans encrypted with Cloud KMS (D54). Losing tofu-state loses these states.
+# State and saved plans encrypted with Cloud KMS. Losing tofu-state loses these states.
 terraform {
   encryption {
     key_provider "gcp_kms" "state" {

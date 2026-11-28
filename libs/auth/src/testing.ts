@@ -115,7 +115,7 @@ export function useTestClerkEnv(clerk: TestClerk = newTestClerk()): TestClerk {
 }
 
 /**
- * The role-listing check (D1): compiles a service's
+ * The role-listing check: compiles a service's
  * real AppModule (SurrealDB and Secret Manager stubbed out, a stand-in Clerk instance) and
  * lists every route with its role policy. `minimums` maps each route (`GET /v1/x/{id}`, in the
  * contract's path style) to its declared minimum role, or null for `@NoRoleRequired`.
@@ -160,7 +160,7 @@ const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
 /**
  * Every operation in an OpenAPI spec (`libs/contracts/openapi/<file>`) with its
  * `x-required-role`, or null when it has none (e.g. `/health`), keyed like
- * `listAppRolePolicies`'s `minimums`. The contract is the source of truth (D23), so the apps'
+ * `listAppRolePolicies`'s `minimums`. The contract is the source of truth, so the apps'
  * routes specs compare against this rather than a hand-written copy.
  */
 export function contractRequiredRoles(

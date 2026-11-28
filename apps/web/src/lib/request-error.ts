@@ -5,7 +5,7 @@ import { erroredRequestTraceparent } from './visitor-address';
 
 type Args = Parameters<Instrumentation.onRequestError>;
 
-/** The page a rate-limited request is rewritten to, which fails on purpose (RL-5, proxy.ts). */
+/** The page a rate-limited request is rewritten to, which fails on purpose (proxy.ts). */
 const CRASH_ROUTE = /^\/something-went-wrong(\/|$)/;
 
 /**

@@ -16,8 +16,8 @@ import { playerSrc } from '@/components/stories/story-media';
 const CURSOR_MAX_CHARS = 300;
 
 /**
- * The browse page's next page (D55), fetched by web's server from api-public-read like every
- * other page (D32): the browser never calls the API for stories. Anyone can call a server
+ * The browse page's next page, fetched by web's server from api-public-read like every
+ * other page: the browser never calls the API for stories. Anyone can call a server
  * action, so its input is checked again here. Failures answer `{ ok: false }` (the page offers
  * "Try again"); a cursor from other filters is one (the API answers 400).
  */
@@ -48,7 +48,7 @@ export type CardPlayerResult =
 /**
  * A card's player link, signed on demand (card playback, REQ-BRW-030 in docs/product/behaviour/browse.md): browse and home
  * cards never carry one, so links are signed only for stories someone chose to play. web's
- * server reads the story from api-public-read like the story page does (D32), and the link is
+ * server reads the story from api-public-read like the story page does, and the link is
  * the one that page would show, with autoplay on: this runs only when someone presses play.
  * A story that has gone (hidden, taken down to edit, deleted) answers `gone`; anything else that fails,
  * `unavailable`.
@@ -70,8 +70,8 @@ export async function cardPlayer(slug: unknown): Promise<CardPlayerResult> {
 
 /**
  * The cards for hearts kept on a device (M2, signed out): the public stories among `ids`, from
- * api-public-read like every other card (D32). web's server sees a list of story ids and nothing
- * else: no login, no person (D83). Anyone can call a server action, so the input is checked
+ * api-public-read like every other card. web's server sees a list of story ids and nothing
+ * else: no login, no person. Anyone can call a server action, so the input is checked
  * again here: at most 50 story ids.
  */
 export async function deviceHeartCards(

@@ -26,7 +26,7 @@ import {
   favouritesOn,
 } from '@/lib/browse-query';
 
-/** A filter's name over its control in the filters column and panel (BS-1 C), as RadioGroup's. */
+/** A filter's name over its control in the filters column and panel, as RadioGroup's. */
 export const FILTER_HEADING = cn(
   'mb-2 block',
   headingVariants({ size: 'small' }),
@@ -42,7 +42,7 @@ export const FILTER_HEADING = cn(
 export const BROWSE_FORM = 'browse-form';
 
 /**
- * The search box above the stories (BS-1 C; BS-2 A: a magnifier inside it, Enter searches too).
+ * The search box above the stories (a magnifier inside it, Enter searches too).
  * A plain GET form to /stories, so it works without JavaScript; with it, sending it is one of
  * BrowseChoices' navigations (the typed search with the filters as chosen). The themes and
  * "Favourites only" ride along as hidden fields for the form without JavaScript. Changing a

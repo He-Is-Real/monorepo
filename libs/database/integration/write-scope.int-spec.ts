@@ -3,9 +3,9 @@ import { rows, run, TestDatabase } from './support/harness';
 import { answered, approve, buildWorld, statusOf, step } from './support/world';
 
 /**
- * D41 (review round 1, finding 3): field-level write scope on `story`.
- *   workflow  → nothing on the story itself: processing writes its files' rows (R12);
- *   api-admin → nothing on the story itself: moderation is its status log (R6), never what the
+ * Write scope (review round 1, finding 3): field-level write scope on `story`.
+ *   workflow  → nothing on the story itself: processing writes its files' rows;
+ *   api-admin → nothing on the story itself: moderation is its status log, never what the
  *     person wrote (moderators request changes), nor its files.
  * A field write outside the scope is silently dropped, so every test asserts the STORED state.
  */
@@ -49,8 +49,8 @@ describe('write scope on story fields (D41)', () => {
     migrator = await t.migrator();
     admin = await t.service('api_admin');
     workflow = await t.service('workflow');
-    // A video story with its file as the person's upload would leave it (D53: only video and
-    // audio stories have one; R12: a storyFile row the story points at).
+    // A video story with its file as the person's upload would leave it (only video and
+    // audio stories have one; a storyFile row the story points at).
     await run(
       migrator,
       `CREATE storyFile:vidorig CONTENT { story: story:bob_pending, person: user:bob,
@@ -109,7 +109,7 @@ describe('write scope on story fields (D41)', () => {
         height: 1920,
         processing: 'ready',
       });
-      // A person's video's thumbnailPath is api-user's, at send (Joel, 2026-11-17, RE-2 B): the
+      // A person's video's thumbnailPath is api-user's, at send (Joel, 2026-11-17): the
       // writer's is dropped. Recorded here as api-user would have, for the tests below.
       expect(await file()).not.toHaveProperty('thumbnailPath');
       await run(
@@ -194,7 +194,7 @@ describe('write scope on story fields (D41)', () => {
         },
       ];
     }
-    /** What the public login reads of the story (R11, R12): never `processing`. */
+    /** What the public login reads of the story: never `processing`. */
     async function published() {
       return rows(
         await t.service('api_public_read'),

@@ -115,7 +115,7 @@ describe('MediaUrls', () => {
     expect(urls.thumbnailUrl(VIDEO, `${other}/thumbnail.jpg`)).toBeNull();
     expect(urls.thumbnailUrl(VIDEO, `${VIDEO}x/thumbnail.jpg`)).toBeNull();
     expect(urls.thumbnailUrl(VIDEO, `${VIDEO}/a/b.jpg`)).toBeNull();
-    // Never out of the folder (D60 trusts only frames inside it).
+    // Never out of the folder (the thumbnail check trusts only frames inside it).
     for (const escape of [
       `${VIDEO}/..`,
       `${VIDEO}/.`,

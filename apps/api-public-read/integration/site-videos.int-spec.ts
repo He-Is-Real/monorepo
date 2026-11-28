@@ -70,7 +70,7 @@ describe('GET /v1/site-videos/{key}', () => {
     );
     expect(player.searchParams.get('token')).toMatch(/^[0-9a-f]{64}$/);
     const expires = Number(player.searchParams.get('expires'));
-    // 6–7 hours from now, as the stories' links (D52), and said in the body.
+    // 6–7 hours from now, as the stories' links, and said in the body.
     expect(expires * 1000 - NOW).toBeGreaterThanOrEqual(6 * 3600_000);
     expect(expires * 1000 - NOW).toBeLessThanOrEqual(7 * 3600_000);
     expect(body).toEqual({

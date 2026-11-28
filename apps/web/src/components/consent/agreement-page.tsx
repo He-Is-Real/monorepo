@@ -28,7 +28,7 @@ const KEY = {
 /**
  * /consent/terms and /consent/testimony (plan 4e): the signed-in person's agreement step on its
  * own page, then back to `returnTo`. Who is signed in and where they stand come from the header's
- * account bootstrap, in the browser (D32, D83); someone already on the latest version goes
+ * account bootstrap, in the browser; someone already on the latest version goes
  * straight on.
  */
 export function AgreementPage({

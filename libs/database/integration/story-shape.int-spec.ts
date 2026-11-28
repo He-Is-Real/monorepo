@@ -11,19 +11,19 @@ import {
 import { approve, processed, submit } from './support/world';
 
 /**
- * D53: a story is exactly one of three types, each with one main part and one optional part,
+ * A story is exactly one of three types, each with one main part and one optional part,
  * enforced by the database (event `story_shape`, one definition in `fn::story::shape_problem`):
  *   written → text (body, not blank), no video or audio; optional picture
  *   video   → one video file, optional text; an optional picture (its own thumbnail)
  *   audio   → one audio file, optional text; an optional picture (M2 plan PR 10)
- * R12: the files are storyFile rows the story points at (mediaFile, image.file). A draft is
+ * The files are storyFile rows the story points at (mediaFile, image.file). A draft is
  * created before its upload (CreateDraftStory), so a video or audio story may have no file while
  * it's being edited; once sent (pending, approved, hidden) it needs
  * it. A file's shape is its real pixel size (positive ints, both or neither), refused beyond 1:3
  * or 3:1, on its row (storyFile_shape); the rows accept only the defined fields, so the removed
- * `aspectRatio` (or any free text) can't be stored. The picture is the person's content (D41):
- * api-admin and workflow writes to it are dropped; its file comes only through an upload (D80,
- * images.int-spec.ts), and the person may change its description or remove it.
+ * `aspectRatio` (or any free text) can't be stored. The picture is the person's content:
+ * api-admin and workflow writes to it are dropped; its file comes only through an upload
+ * (images.int-spec.ts), and the person may change its description or remove it.
  */
 describe('story types and shapes (D53)', () => {
   let t: TestDatabase;
@@ -49,7 +49,7 @@ describe('story types and shapes (D53)', () => {
   /**
    * Pat creates a story with these extra fields (SurrealQL object entries); returns its id. With
    * files, a system user writes their rows and creates the story for Pat: a person's session
-   * never writes the file pointers (D80), and the shape rules are the same for every writer.
+   * never writes the file pointers, and the shape rules are the same for every writer.
    */
   const create = async (
     fields: string,
@@ -118,7 +118,7 @@ describe('story types and shapes (D53)', () => {
       await truth(`SELECT * FROM type::record('story', $id)`, { id }),
     ).toEqual([]);
   };
-  /** Pat adds a status entry (R6), e.g. sending it (`sent`). */
+  /** Pat adds a status entry, e.g. sending it (`sent`). */
   const toStatus = (id: string, action: string, db: SurrealQueryable = pat) =>
     outcome(
       db,
@@ -220,7 +220,7 @@ describe('story types and shapes (D53)', () => {
       [
         'a video file as its picture',
         `primaryFormat: 'written', body: 'x', image: { file: storyFile:⟨vid-as-picture⟩ }`,
-        // The pointer check refuses it first, for every login (R12): not a picture of its own.
+        // The pointer check refuses it first, for every login: not a picture of its own.
         'media_not_granted: a story’s picture must be one uploaded for it',
         {},
       ],
@@ -371,7 +371,7 @@ describe('story types and shapes (D53)', () => {
         ok: false,
         error: expect.stringContaining(`a ${format} story needs its ${format}`),
       });
-      // The upload (D80: never the person's own write).
+      // The upload (never the person's own write).
       expect(
         await outcome(
           migrator,

@@ -1,5 +1,5 @@
 /**
- * Uploads the dummy media (D47) to the DEV Bunny library and storage zone, once: each clip is
+ * Uploads the dummy media to the DEV Bunny library and storage zone, once: each clip is
  * found again by its title (`dev-seed/<id>`) and each image by its path (`dev-seed/<id>.webp`),
  * and only what's missing is uploaded, so running it again uploads nothing. It records Bunny's
  * video ids and encode results (size, duration) in src/app/bunny-media.json, which you commit;
@@ -16,7 +16,7 @@
  *
  * Audio clips get the site's default thumbnail (media/default-audio-thumbnail.jpg) in place of
  * Bunny's speaker poster, once. Changing a clip's thumbnail counts as changed media for a story
- * that is already approved (D59/D60: only Bunny's generated frames don't), so after a run that
+ * that is already approved (only Bunny's generated frames don't), so after a run that
  * sets one, "Reset dev data" re-seeds the stories with the new `thumbnailPath`. In production
  * the processing workflow sets it before approval (docs/product/behaviour/sharing.md, REQ-SHR-105).
  */

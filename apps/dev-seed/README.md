@@ -1,7 +1,7 @@
 # dev-seed
 
-Resets the **dev** database to the D47 dummy dataset (D49). A Cloud Run Job, dev only, defined in
-`infra/terraform/modules/gcp/dev_seed.tf`. Started by the "Reset dev data" Action (D50) or by a
+Resets the **dev** database to the dummy dataset. A Cloud Run Job, dev only, defined in
+`infra/terraform/modules/gcp/dev_seed.tf`. Started by the "Reset dev data" Action or by a
 developer. It never runs anywhere else: OpenTofu refuses it outside `heisreal-dev`, the program
 refuses unless its settings say dev, and the reset itself refuses unless the database says dev.
 
@@ -28,17 +28,17 @@ settings and the migration ledger.
 
 It signs in as `dev_seed`, a dev-only system user (EDITOR) that SurrealDB's startup init creates
 when the cluster root's `dev_seed_login` is on. Table permissions don't apply to it, but every
-event does: story types and shapes (D53), text limits, the approval gate (A2) and the read
+event does: story types and shapes, text limits, the approval gate and the read
 model's mirror check. `integration/seed.int-spec.ts` loads the dataset into a real SurrealDB with
 the real schema on every PR.
 
-## The dataset (D47)
+## The dataset
 
 `src/app/dataset/index.ts`. 12 video, 3 audio and 11 written stories; 16 approved, 4 waiting for
 review, 2 sent back with feedback, 1 rejected, 1 taken down by its author to edit, 2 drafts. Edge cases: anonymous
 byline, a 140-character title, 1 and 5 themes, a theme only one story has, a highlighted theme
 with no story, non-Latin text, a long description, written text at
-exactly 200 and 10,000 characters, and a short draft. `dataset.spec.ts` keeps it covering D47 as it
+exactly 200 and 10,000 characters, and a short draft. `dataset.spec.ts` keeps it covering every story type and moderation state as it
 grows. The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
 
 ## Media (uploaded once)
@@ -78,7 +78,7 @@ poster: `upload-media` sets `media/default-audio-thumbnail.jpg` on each audio cl
 Bunny's `thumbnail.jpg` (Stream API "Set Thumbnail"; Bunny stores it as `thumbnail_<hash>.jpg`)
 and records that `thumbnailPath` with the picture's size (1280x720, `DEFAULT_AUDIO_THUMBNAIL`):
 an audio story's width and height are its thumbnail's (Joel, 2026-10-24). A new thumbnail is changed media for a story already approved
-(D59/D60), so run "Reset dev data" after committing the new `bunny-media.json`: the stories are
+(it needs approving again), so run "Reset dev data" after committing the new `bunny-media.json`: the stories are
 seeded again with it. The image's source is `media/default-audio-thumbnail.svg`; render it with
 `magick -density 96 default-audio-thumbnail.svg -quality 82 -sampling-factor 4:2:0 -strip
 default-audio-thumbnail.jpg` (1280x720, about 26 KB). The waveform stays inside rows 260-460, so
@@ -104,7 +104,7 @@ for Bunny's encode and refuses a size or length that doesn't match the spec. Unt
 Exit status: 0 done, 1 failed (nothing changed), 2 refused.
 
 The behavioural tests (`behavioural/`) check the API (`api.behaviour.ts`), the pages
-(`web.behaviour.ts`) and media token auth (`media.behaviour.ts`, D52): a published video's player,
+(`web.behaviour.ts`) and media token auth (`media.behaviour.ts`): a published video's player,
 thumbnail and HLS, an audio player and a written story's image are signed and load; the same links
 unsigned or with a moved expiry get 403 from Bunny, and so do the images of unpublished stories
 (`image-02`, `image-05`); the story page's player plays (it fetches the HLS playlist); and on a

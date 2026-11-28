@@ -1,6 +1,6 @@
 # OpenTofu
 
-**Every cloud change goes through OpenTofu, including proofs of concept** (D54: OpenTofu 1.13.2,
+**Every cloud change goes through OpenTofu, including proofs of concept** (OpenTofu 1.13.2,
 never Terraform; the directory keeps its name). No console clicks or ad-hoc `gcloud … create`.
 Anything created by hand gets adopted with an `import` block. Read-only `gcloud`/`kubectl`
 commands are fine. Exceptions: the Clerk instance's settings (`infra/clerk`) and
@@ -8,7 +8,7 @@ commands are fine. Exceptions: the Clerk instance's settings (`infra/clerk`) and
 
 Background and decisions (project docs, `context/research/`): `terraform-state-options.html`,
 `gke-pods-and-costs.html` (Autopilot + Spot, no load balancer), `db-scaling-and-safe-stops.html`,
-`m1-dev-data-decisions.html` (D54) and `opentofu-access-model-decision.html` (D57: C).
+`m1-dev-data-decisions.html` and `opentofu-access-model-decision.html` (C).
 
 ## Layout
 
@@ -18,7 +18,7 @@ modules/
   org/         organisation-wide UK settings and the roles to set them (live/org only; its README)
   gcp/         network, Artifact Registry, GKE Autopilot, secrets, backups, Cloud Run, dev-seed Job (dev), media ready's Pub/Sub
   cluster/     inside GKE: External Secrets Operator, SurrealDB (Kustomize overlay), migrations
-  db-migration/ the D14 migration bundle and Job name (no providers; `tofu test` offline)
+  db-migration/ the migration bundle and Job name (no providers; `tofu test` offline)
   db-identity/ SurrealDB's identity config: init Secret names, restart hash, marker (same)
   bunny/       Bunny.net: Stream library, storage zone + pull zone, app keys in Secret Manager
   bunny-state-guard/ the bunny root's "never public" check (no providers; tested)
@@ -110,8 +110,8 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 | `tofu-drift.yml`            | weekly (Monday 06:17 UTC) and dispatch                     | `tf-deployer` (gcp, cluster, stripe, axiom), `tf-planner` (bootstrap), `tf-bunny` (bunny)                        | No                                             |
 | `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                            | Pushes to `apps`                               |
 | `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                         | Pushes to `apps-scratch`                       |
-| `reset-dev-data.yml`        | **manual** Run workflow, `main` (D50)                      | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                 | Starts the dev-seed Job (dummy data, no apply) |
-| `dev-behavioural-tests.yml` | **manual** Run workflow, `main` (D50)                      | `ci-dev-seeder` for the reset job; the test job has no identity                                                  | Resets dev data, then tests the dev URLs       |
+| `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                 | Starts the dev-seed Job (dummy data, no apply) |
+| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; the test job has no identity                                                  | Resets dev data, then tests the dev URLs       |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -185,7 +185,7 @@ summary lists the addresses. bootstrap is included read-only (as `tf-planner`); 
 plan compares local build output). A Cloud Run image diff on gcp usually means a newer image is in
 `apps` than the one deployed: the next `tofu-apply.yml` run plans it.
 
-**The automatic `cluster` plan (D42, the `plan-cluster` job in `tofu-plan.yml`), and why it's safe.** The kustomization provider diffs with
+**The automatic `cluster` plan (the `plan-cluster` job in `tofu-plan.yml`), and why it's safe.** The kustomization provider diffs with
 server-side dry runs, and Kubernetes authorises a dry run exactly like the real request, so the
 identity that plans the cluster root, `tf-cluster-planner`, needs create/patch RBAC. Three layers
 keep that from becoming write access:
@@ -229,12 +229,12 @@ kubectl -n database get secrets --as "$P"                                       
 | ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | developers (`var.developers`) | people                                                                   | everything: project owners, `storage.admin` on the buckets, Token Creator on the CI identities, both KMS keys; organisation policies and log settings (granted by hand)                                                                                   |
 | `tf-planner`                  | any workflow in this repository (`tofu-plan.yml`, drift)                 | `roles/viewer`, `iam.securityReviewer`, read state (not `dev/bunny/` or `org/`), `tofu-state`, bucket metadata; reads the organisation's policies and log settings. No secret values or backups                                                           |
-| `tf-cluster-planner` (D42)    | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/` or `org/`), `tofu-state`                                                                                                                                  |
+| `tf-cluster-planner`          | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/` or `org/`), `tofu-state`                                                                                                                                  |
 | `tf-deployer`                 | `tofu-apply.yml` and `tofu-drift.yml` on `main`                          | what the gcp, cluster, images, stripe and axiom roots manage; state (not `dev/bunny/` or `org/`), `tofu-state`, saved plans in `plans/`; reads `stripe-api-key` and `axiom-terraform-token`. No `bunny-*` secrets, no `tofu-bunny`, no bucket IAM changes |
-| `tf-bunny` (D57)              | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                            |
+| `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                            |
 | `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                            |
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                    |
-| `ci-dev-seeder` (D50)         | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                  |
+| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                  |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -247,16 +247,16 @@ the `production` environment (its manual approval).
   state-bucket binding excludes `dev/bunny/` (`modules/bootstrap/ci_identity.tf`, `state.tf`). GKE
   admin also lets it read in-cluster Kubernetes Secrets, which ESO copies from Secret Manager.
   **tf-deployer could grant itself access to Bunny through its service-account roles. That's
-  accepted (D57).** It would take a change to code on `main`, merged after review.
+  accepted.** It would take a change to code on `main`, merged after review.
 - **Backups bucket:** only the backup job (create-only) and developers (restores).
 - **`dev/bunny/`:** readable by developers and `tf-bunny`, and by Google-managed service agents
   acting for their own services; its state is encrypted with `tofu-bunny`, which only developers
   and `tf-bunny` can use. Object names stay listable for the other CI identities, contents don't.
 
-## Dev data (D49, D50)
+## Dev data
 
 The `dev-seed` Cloud Run Job (`modules/gcp/dev_seed.tf`, app `apps/dev-seed`) resets the dev
-database to the D47 dummy dataset in one transaction. Dev only: `dev_seed` in the gcp module and
+database to the dummy dataset in one transaction. Dev only: `dev_seed` in the gcp module and
 `dev_seed_login` in the cluster module refuse any project but `heisreal-dev` (tested in
 `modules/cluster/tests/dev_seed.tftest.hcl` and `modules/db-identity/tests`). The Job signs in as `dev_seed`, a system user (EDITOR) that SurrealDB's
 startup init creates only with `dev_seed_login`; its password is `surreal-dev-seed-password`.
@@ -278,7 +278,7 @@ SurrealDB and External Secrets go on Spot like dev's (no prod resources exist ye
 
 The `housekeeping` Cloud Run Job (`modules/gcp/housekeeping.tf`, app `apps/housekeeping`) runs
 the nightly chores: queued deletions (videos, pictures, Clerk accounts),
-abandoned drafts (D71) and orphaned story videos at Bunny
+abandoned drafts and orphaned story videos at Bunny
 ([docs/runbooks/media.md](../../docs/runbooks/media.md), "Replaced and orphaned videos"). Cloud
 Scheduler starts it at 03:30 London time; both are in `europe-west2`, written out in OpenTofu.
 
@@ -311,7 +311,7 @@ Scheduler starts it at 03:30 London time; both are in `europe-west2`, written ou
 `project/context/research/m2-media-ready-plan.html` and `media-worker-final.html`; how to run it:
 [docs/runbooks/media.md](../../docs/runbooks/media.md), "Media ready"). Bunny posts video events to
 api-user, which writes a job to the `mediaJob` table and queues it; the media worker on Joel's
-machine (D78, D126) pulls it and calls the result writer on Cloud Run directly (J5), which writes
+machine pulls it and calls the result writer on Cloud Run directly (J5), which writes
 the answer. No answers queue and no dead letters (Joel, 2026-11-07, J4): the job table records
 failures, and a job gives up after 3 (the retries rule).
 
@@ -324,7 +324,7 @@ failures, and a job gives up after 3 (the retries rule).
 - **Identities:** `media-worker` pulls its subscription and may call the result writer
   (`run.invoker` on it), and nothing else (the bunny root's `readonly_key_readers` adds Bunny's
   read-only key); `media_ready.worker_impersonators` (organisation people
-  only, D126) may act as it with their own gcloud login, so no key file exists; the worker itself
+  only) may act as it with their own gcloud login, so no key file exists; the worker itself
   now signs in with its own certificate ("Worker identity" below). `workflow` runs the
   result writer and reads only its database password. The result writer takes traffic from the
   internet (the worker is off Google Cloud), and Cloud Run refuses anyone without a Google ID token
@@ -339,7 +339,7 @@ failures, and a job gives up after 3 (the retries rule).
 
 ## Worker identity
 
-`modules/gcp/worker_identity.tf` (`worker_identity` in the gcp root; W1-A, Joel 2026-11-08,
+`modules/gcp/worker_identity.tf` (`worker_identity` in the gcp root; Joel 2026-11-08,
 `project/context/research/worker-and-gcloud-sign-in.html`; how to run it:
 [docs/runbooks/media.md](../../docs/runbooks/media.md), "Worker identity"). The media worker signs in
 with its own certificate, not a person's login and not a Google key file.
@@ -357,10 +357,10 @@ with its own certificate, not a person's login and not a Google key file.
   access. Its settings are the KMS key version, the authority's certificate, the same machine
   list, `certificate_lifetime_hours` (default 24) and its records bucket.
 - **Records bucket** `<project>-worker-certificates` (London, uniform access, public access
-  prevented, no versioning; W2-1 A "newest only", Joel 2026-11-09): one small JSON object per
+  prevented, no versioning; "newest only", Joel 2026-11-09): one small JSON object per
   machine holding the newest certificate issued for it (public), its serial and expiry, the
   SHA-256 of its key and the serial of the certificate it replaced (no personal data; the last
-  two let a retry after a lost reply get the same certificate back, W3-1 A, Joel 2026-11-09). `cert-signer` renews only that certificate and updates the object only if nobody changed
+  two let a retry after a lost reply get the same certificate back, Joel 2026-11-09). `cert-signer` renews only that certificate and updates the object only if nobody changed
   it since it read it (a generation precondition). Only `cert-signer` is granted on it
   (authoritative bucket policy, `roles/storage.objectUser`); developers reach it through their
   project-level `storage.admin` when `worker-identity.sh enrol` overwrites a machine's record.
@@ -370,7 +370,7 @@ with its own certificate, not a person's login and not a Google key file.
   Google can't limit it to one pool), a custom role on the `worker-identity` key ring only (IAM
   condition; the `tofu-state` and `tofu-bunny` keys stay out of reach), and a custom role for
   log-based metrics only. That role doesn't sign, but it sets the signing key's IAM, so
-  tf-deployer could grant itself signing. Accepted (W2-3, Joel 2026-11-09): it already deploys
+  tf-deployer could grant itself signing. Accepted (Joel 2026-11-09): it already deploys
   every service and is trusted to manage the signing setup.
 - **Turning it on, in order:** (1) bootstrap, locally (tf-deployer's rights). (2) Apply gcp: the
   key ring, key, records bucket and cert-signer's account. (3) `tools/scripts/worker-identity.sh ca`, commit
@@ -454,7 +454,7 @@ its videos live (`vz-…`, made by Bunny with the library), is declared too and 
 `import` block in `live/dev/bunny`: Bunny puts Stream storage in Frankfurt (`DE`, EU) and neither
 its API nor the provider lets us choose, so it's written down to make where the videos live
 visible and any change drift. No replication regions (they can't be removed again and cost extra),
-and `prevent_destroy`, since destroying it deletes every video. No custom hostnames (D7).
+and `prevent_destroy`, since destroying it deletes every video. No custom hostnames.
 Transcription, smart titles/descriptions, content tagging, early play, premium
 encoding, Optimizer, Origin Shield, Perma-Cache and WebSockets are all set off explicitly, so
 turning one on in the dashboard shows up as drift. (Automatic chapters and moments aren't in the
@@ -463,11 +463,11 @@ MP4 fallback is on (C1, Joel 2026-11-06): Bunny stores an MP4 per encoded resolu
 (`<video id>/play_<height>p.mp4`) for "Download my data", behind the same CDN token as every
 other Stream file. Requests without a `Referer` are allowed (`direct_url_file_access_blocked =
 false`), since links opened from the downloaded file send none; the token still guards each file.
-Kept originals are on (`original_files_keep = true`; RE-1 A, Joel 2026-11-17): Bunny keeps each
+Kept originals are on (`original_files_keep = true`, Joel 2026-11-17): Bunny keeps each
 video's original upload for later social media processing; deleting the video deletes it too.
 
 **Keys and state.** The provider stores the library keys, the zone passwords and the pull zone's
-token key in state, with no write-only alternative: the approved exception in `infra/terraform/AGENTS.md` (D57 C).
+token key in state, with no write-only alternative: the approved exception in `infra/terraform/AGENTS.md`.
 Mitigation: only developers and `tf-bunny` can read `dev/bunny/` or use `tofu-bunny`, which
 encrypts its state and saved plans; CI gets `tf-bunny` only on `main`, in `tofu-apply.yml` and
 `tofu-drift.yml`, never on a PR; and debug logs are refused. The account API key lives in Secret
@@ -479,8 +479,8 @@ copied into Secret Manager with write-only versions; apps read them through `lib
 each on its own grant, by the housekeeping Job and api-admin (`stream_key_readers`,
 `storage_password_readers`: only this project's housekeeping and api-admin accounts). api-admin
 reads them for an Admin's Delete, which removes the story's videos and picture folder at once
-(DEL-1, Joel 2026-11-14; the gcp root's `api_admin_story_deletes` names them to it).
-`bunny-stream-token-key` and `bunny-images-token-key` (D52) are read by api-public-read,
+(Joel 2026-11-14; the gcp root's `api_admin_story_deletes` names them to it).
+`bunny-stream-token-key` and `bunny-images-token-key` are read by api-public-read,
 api-user and api-admin (moderators' one-hour links, M3) (`signing_key_readers`). Each is a grant on one secret, made by this root.
 
 **The never-public guard.** Before every plan the root reads the IAM policies of the state bucket,
@@ -536,13 +536,13 @@ keys, so a developer runs it, not CI). It leaves nothing behind.
 
 - **Video and audio (Stream TUS).** api-user creates the video (`POST
 video.bunnycdn.com/library/{libraryId}/videos` with the library key; the title is the story id
-  only, D69) and returns `libraryId`, `videoId`, `expirationTime` and
+  only) and returns `libraryId`, `videoId`, `expirationTime` and
   `signature = sha256(libraryId + libraryKey + expirationTime + videoId)` (hex). The browser
   POSTs to `https://video.bunnycdn.com/tusupload` with those as the `LibraryId`, `VideoId`,
   `AuthorizationExpire` and `AuthorizationSignature` headers, reads `Location` and PATCHes the
   bytes there. A wrong signature or a moved expiry answers 401, a past expiry 400. Bunny's CORS
   lets web's origin send these headers and read `Location`. **Lands in Frankfurt** (the library's
-  storage zone, D89), encoded by Bunny.
+  storage zone, as London isn't possible), encoded by Bunny.
 - **Images (S3 presigned PUT).** api-user signs a SigV4 query-string URL for
   `https://uk-s3.storage.bunnycdn.com/heisreal-dev-image-store/<key>`: access key = zone name,
   secret = `bunny-storage-password`, SigV4 region `uk`, `UNSIGNED-PAYLOAD`, and the signed
@@ -550,26 +550,26 @@ video.bunnycdn.com/library/{libraryId}/videos` with the library key; the title i
   `Content-Type` and `If-None-Match: *` (it sets `Content-Length` itself). **Lands in London**
   (the zone's only region, no replication).
 
-What each presigned link enforces itself, and what api-user must check before it signs (D113,
-Joel 2026-10-28: "the main concern here is people spamming our video storage with tons of videos
+What each presigned link enforces itself, and what api-user must check before it signs
+(Joel 2026-10-28: "the main concern here is people spamming our video storage with tons of videos
 and spiking cloud costs"):
 
-| Bound         | Image (S3 PUT)                                                                                                                                                                                                                         | Video/audio (TUS)                                                                                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Where it goes | the key api-user picked (another key: 403)                                                                                                                                                                                             | the video api-user created (another: 401)                                                                                                                                             |
-| Size          | exact `Content-Length` (anything else: 403)                                                                                                                                                                                            | **not bound**: known only after upload, from Bunny's encoding result (D68)                                                                                                            |
-| Type          | exact `Content-Type` as declared (403 otherwise); the bytes aren't checked, so processing checks the real content                                                                                                                      | **not bound**: junk ends as an encoding failure, refused at submit (D68)                                                                                                              |
-| Expiry        | `X-Amz-Expires`, a few minutes (expired: 403; Bunny refuses over 7 days, 400)                                                                                                                                                          | `AuthorizationExpire` (past: 400, moved: 401); about an hour (D68)                                                                                                                    |
-| One use       | yes: a second PUT with the same link answers 412 (`If-None-Match: *` is signed; without it, a PUT is refused 403)                                                                                                                      | **no**: an unexpired signature can upload again to the same video (D68)                                                                                                               |
-| Per account   | **api-user, before signing**: the draft is the person's and still a draft (D80), and #118's limits model (admin-adjustable `submissionSettings`: 3 open drafts, 10 upload requests an hour, 1 submission a week; per-person overrides) | the same; and the video PR should keep **one video per draft item** (api-user reuses or deletes the draft's video before creating another), so repeated requests can't pile up videos |
+| Bound         | Image (S3 PUT)                                                                                                                                                                                                                   | Video/audio (TUS)                                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where it goes | the key api-user picked (another key: 403)                                                                                                                                                                                       | the video api-user created (another: 401)                                                                                                                                             |
+| Size          | exact `Content-Length` (anything else: 403)                                                                                                                                                                                      | **not bound**: known only after upload, from Bunny's encoding result                                                                                                                  |
+| Type          | exact `Content-Type` as declared (403 otherwise); the bytes aren't checked, so processing checks the real content                                                                                                                | **not bound**: junk ends as an encoding failure, refused at submit                                                                                                                    |
+| Expiry        | `X-Amz-Expires`, a few minutes (expired: 403; Bunny refuses over 7 days, 400)                                                                                                                                                    | `AuthorizationExpire` (past: 400, moved: 401); about an hour                                                                                                                          |
+| One use       | yes: a second PUT with the same link answers 412 (`If-None-Match: *` is signed; without it, a PUT is refused 403)                                                                                                                | **no**: an unexpired signature can upload again to the same video                                                                                                                     |
+| Per account   | **api-user, before signing**: the draft is the person's and still a draft, and #118's limits model (admin-adjustable `submissionSettings`: 3 open drafts, 10 upload requests an hour, 1 submission a week; per-person overrides) | the same; and the video PR should keep **one video per draft item** (api-user reuses or deletes the draft's video before creating another), so repeated requests can't pile up videos |
 
 Two things the spike found for later PRs: deleting a folder's last object by S3 leaves the empty
-folder behind (Bunny's storage keeps it), so deletions (erasure, D82) also delete the story's
+folder behind (Bunny's storage keeps it), so deletions (erasure) also delete the story's
 folder through the Edge Storage API (`DELETE https://uk.storage.bunnycdn.com/<zone>/<folder>/`);
 and Playwright can't load `libs/secrets` (a Nest provider), so the spike reads the two keys with
 the Secret Manager client directly.
 
-**Media token auth (D52, M1 step 5).** Bunny refuses every media link without a valid `token`
+**Media token auth (M1 step 5).** Bunny refuses every media link without a valid `token`
 and `expires` (403): the Stream player (`view_token_authentication_required`), Stream's CDN files,
 HLS and thumbnails included (`cdn_token_authentication_required`; the player signs its own HLS
 requests), and the images pull zone (`token_auth_enabled`, no IP binding). Unpublished media is
@@ -750,7 +750,7 @@ exported payments), or a service such as Swiftaid that collects and claims it. N
 
 ## Axiom (logs)
 
-Every log entry also goes to Axiom (LG-3, LG-5, LG-8; `libs/logging/src/axiom.ts`): Joel's free
+Every log entry also goes to Axiom (`libs/logging/src/axiom.ts`): Joel's free
 (Personal) account, organisation "He Is Real", edge deployment **EU Central 1 (AWS)**
 (`eu-central-1.aws.edge.axiom.co`; the free plan offers no UK region), 30 days, one dataset per
 environment: `heisreal-dev` (`live/dev/axiom`, below), later `heisreal-prod`. Google
@@ -793,13 +793,13 @@ state, so every token is made by hand (the three tokens: `docs/tooling-and-accou
 | First setup: adopt the dataset  | let `tofu-apply.yml` plan and apply `axiom` (or `tf.sh axiom apply`): the plan imports `heisreal-dev` and changes nothing else                                                                                                                                                                                             |
 | Rotate the OpenTofu token       | make a new advanced token as above, add it as a new version (same command), then delete the old token in Axiom                                                                                                                                                                                                             |
 
-## Where data lives (D101–D104, D119)
+## Where data lives
 
 Joel's rule: data stays in the UK wherever possible, written explicitly in OpenTofu, never left to
 a provider's default. Every Google Cloud resource we create names `europe-west2` (London).
 Google enforces it for the whole organisation ([below](#organisation-settings-liveorg)); two
 cheap checks in this repository catch a mistake earlier, at plan time, and also see Bunny (they
-were D119's interim guard while the organisation settings were postponed, and stay).
+were the interim UK guard while the organisation settings were postponed, and stay).
 **In dev they warn and never block; in any other environment (`org` included) they block.**
 
 1. **Variables accept only the UK.** Every module variable that sets a place refuses anything
@@ -828,12 +828,12 @@ were D119's interim guard while the organisation settings were postponed, and st
    `source_location`) are listed in the script. Exceptions are listed in the script, each with its
    reason: genuinely global types (IAM, service accounts, project services, the VPC network and
    firewall, the budget, Workload Identity, the log sink, quota settings), never checked; and
-   Bunny's own region names (`UK` for images; `DE` only for Stream's storage zone, D89; no
+   Bunny's own region names (`UK` for images; `DE` only for Stream's storage zone, as London isn't possible; no
    replication). It prints only resource addresses, attribute paths and the offending locations,
    so it also runs on bunny's plans. **In dev** a finding is a `location-check: WARNING` line in
    the log and the job's step summary, and the plan or deploy goes on with tofu's own exit code.
    **Anywhere else** (prod at launch) it fails the plan (exit 1), so it never reaches an
-   apply. Clerk (US, D6) isn't in OpenTofu, so neither check sees it.
+   apply. Clerk (US) isn't in OpenTofu, so neither check sees it.
 
 Tip: applying a saved plan (`tf.sh <root> plan -out=f`, then `tf.sh <root> apply f`) applies
 exactly what was checked.
@@ -843,32 +843,32 @@ exactly what was checked.
 | SurrealDB (GKE disk), backups, OpenTofu state, KMS keys | London                                    | `gcp`, `bootstrap`                       |
 | Cloud Run services and jobs, Artifact Registry images   | London                                    | `gcp`                                    |
 | Secrets (Secret Manager)                                | London only (user-managed replication)    | `gcp`, `bootstrap`, `bunny`              |
-| Our services' logs (`_Default` sink, 30 days, D101)     | London (`default-europe-west2`)           | `modules/bootstrap/logging.tf`           |
-| Google's audit logs (`_Required`, 400 days, D104)       | `global` in dev (can't move); new: London | `modules/org` (`live/org`)               |
+| Our services' logs (`_Default` sink, 30 days)           | London (`default-europe-west2`)           | `modules/bootstrap/logging.tf`           |
+| Google's audit logs (`_Required`, 400 days)             | `global` in dev (can't move); new: London | `modules/org` (`live/org`)               |
 | Images (Bunny storage)                                  | London                                    | `bunny`                                  |
-| Story videos and audio (Bunny Stream, D89)              | Frankfurt (Bunny's only choice)           | `bunny`                                  |
-| Bunny's CDN caches (D103)                               | EU + US edges (images), worldwide (video) | Bunny's defaults; revisit for production |
-| The worker's sign-in (workload identity pool, W1-A)     | `global` (IAM config only, no data)       | `gcp` (`worker_identity.tf`)             |
-| Our services' logs, second copy (Axiom, LG-3)           | Frankfurt (EU Central 1, free plan)       | Axiom's dataset; `gcp` (`axiom_dataset`) |
+| Story videos and audio (Bunny Stream)                   | Frankfurt (Bunny's only choice)           | `bunny`                                  |
+| Bunny's CDN caches                                      | EU + US edges (images), worldwide (video) | Bunny's defaults; revisit for production |
+| The worker's sign-in (workload identity pool)           | `global` (IAM config only, no data)       | `gcp` (`worker_identity.tf`)             |
+| Our services' logs, second copy (Axiom)                 | Frankfurt (EU Central 1, free plan)       | Axiom's dataset; `gcp` (`axiom_dataset`) |
 
-**Logs (D101).** Google creates each project's `_Default` and `_Required` log buckets in `global`,
+**Logs.** Google creates each project's `_Default` and `_Required` log buckets in `global`,
 and a bucket's location is fixed when it's created. So `bootstrap` adds a London bucket and points
 the existing `_Default` sink at it (imported, filter unchanged, deletion refused). The old global
 `_Default` bucket stays, empty after 30 days; Logs Explorer's project scope reads both.
 **Dev's `_Required` bucket stays `global`**: Google can't move, delete or redirect it, so only
-recreating the project would put it in London (D104).
+recreating the project would put it in London.
 
 ### Organisation settings (`live/org`)
 
 Joel turned these on on 2026-11-08 (decision doc "org setup and picture/video", O1), ending their
-postponement (D119, 2026-10-30). The `live/org` root calls `modules/org`, which sets, for every
+postponement (2026-10-30). The `live/org` root calls `modules/org`, which sets, for every
 project in `heisreal.today` (so no other root may call it, and a prod bootstrap must not):
 
-- **Default log location `europe-west2` (D104)**: new projects get their `_Default` and
+- **Default log location `europe-west2`**: new projects get their `_Default` and
   `_Required` buckets in London. Existing buckets keep theirs (dev's `_Required` stays `global`).
   The settings are imported, with the other two fields declared as they are (`_Default` sink on,
   no CMEK), because the provider rewrites all three.
-- **`constraints/gcp.resourceLocations` = `in:gb-locations` (D102)** (Google's UK group: today
+- **`constraints/gcp.resourceLocations` = `in:gb-locations`** (Google's UK group: today
   `europe-west2` and its zones; Google adds new UK locations to it): creating a location-bound
   resource elsewhere fails. It checks new resources, including the VMs GKE creates when it scales,
   and some services check updates too. Existing resources keep running.
@@ -884,7 +884,7 @@ routes and firewall, Pub/Sub topics themselves, the monitoring dashboard, log-ba
 budget and quota preferences. Dev's existing `global` log buckets aren't touched. CI creates
 nothing location-bound outside OpenTofu (it pushes images to `apps` and runs Cloud Run jobs).
 Cloud Build, Cloud Functions and Cloud SQL aren't enabled. Bunny and Clerk are outside Google
-Cloud, so the policy doesn't see them (Bunny Stream stays in Frankfurt, D89; Axiom's logs in Frankfurt, LG-3; Clerk in the US, D6).
+Cloud, so the policy doesn't see them (Bunny Stream stays in Frankfurt; Axiom's logs in Frankfurt; Clerk in the US).
 Any new Google resource must name `europe-west2`: a resource that defaults to a multi-region
 (`EU`, `US`, `global`) will now fail at apply instead of being created.
 

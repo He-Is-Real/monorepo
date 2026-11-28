@@ -4,7 +4,7 @@ import { indexingAllowed, siteUrl } from '@/lib/config';
 
 /**
  * robots.txt. Unless indexing is allowed (INDEXING=allow; never in dev) crawlers are turned away and offered no sitemap; the
- * X-Robots-Tag header and robots meta tag (decision 21) still say noindex for anything
+ * X-Robots-Tag header and robots meta tag still say noindex for anything
  * reached another way. At Go live it allows everything but /health and lists the sitemap.
  */
 export default async function robots(): Promise<MetadataRoute.Robots> {

@@ -75,7 +75,7 @@ export function SiteHeader() {
           </div>
         </div>
       </header>
-      {/* After sign-in, in the browser: the sign-up step (D73) and the testimony banner (D85). */}
+      {/* After sign-in, in the browser: the sign-up step and the testimony banner. */}
       <Suspense fallback={null}>
         <ConsentPrompts />
       </Suspense>
@@ -98,7 +98,7 @@ const ACCOUNT_PLACEHOLDER = <div className="h-11 w-20" aria-hidden="true" />;
 
 /**
  * The account area: per request, so it reads the deployment's Clerk key and api-user's address
- * (and e2e fixtures). api-user's address is only handed to the browser (D32).
+ * (and e2e fixtures). api-user's address is only handed to the browser.
  */
 async function HeaderAccount() {
   await connection();

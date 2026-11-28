@@ -24,7 +24,7 @@ import {
 import { heldVideoIds, LINK_SECONDS, readHeld, toExport } from './my-data';
 import { currentEvent } from '@heisreal/logging/event';
 
-/** The site's public origin for story-page links (XL-5: web_site_url, as `SITE_URL`). */
+/** The site's public origin for story-page links (web_site_url, as `SITE_URL`). */
 export const SITE_URL = Symbol('SITE_URL');
 
 /**
@@ -51,9 +51,9 @@ export function siteUrlFromEnv(
 /**
  * "Download my data" (GDPR Art 15 and Art 20; M2 plan PR 12): `GET /v1/account/export`, the
  * profile's Your data. Everything the database holds about the person, read in their own session
- * (D27), so it can't include anyone else's rows; then what Clerk holds (D16, D81), read with
+ * alone, so it can't include anyone else's rows; then what Clerk holds, read with
  * Clerk's secret key and never stored. Media never pass through here: each item is its Bunny id
- * and links signed for 7 days (D52's signer, `MediaUrls`; Joel 2026-11-06, B): to watch it, and
+ * and links signed for 7 days (the media link signer, `MediaUrls`; Joel 2026-11-06, B): to watch it, and
  * to download Bunny's MP4 copy of it where Bunny made one (C1; Bunny's API says which, one call
  * per video, as the database doesn't know). The browser fetches nothing through us. All or
  * nothing: if Clerk or Bunny can't answer, the person gets `503` and tries again, never a file
@@ -79,7 +79,7 @@ export class ExportController {
     const generatedAt = new Date();
     // The database first: only a live person's session opens (401 otherwise), so Clerk is
     // never asked about an account that's gone.
-    // Everything the person has, in one session (decision T): a fresh pass.
+    // Everything the person has, in one session: a fresh pass.
     const held = await this.people.run(
       req,
       ({ session }) => readHeld(session),

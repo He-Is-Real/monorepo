@@ -63,17 +63,17 @@ type Loaded =
       status: 'ready';
       items: ListItem[];
       next: string | null;
-      /** When the page was read: the Waiting column counts from here (no live updates, OQ-2). */
+      /** When the page was read: the Waiting column counts from here (no live updates). */
       now: number;
       more?: ReactNode;
     };
 
 /**
- * /moderation (MD-3, MD-4: Joel 2026-11-14; MQ-1 E, OQ-2, OQ-3 A: Joel 2026-11-17): the
+ * /moderation (Joel 2026-11-14, Joel 2026-11-17): the
  * moderators' list of every story that isn't public, the same page for Moderators and Admins
  * (Admins also get drafts never sent). The states are tabs across the top, each with its count;
  * the search, sort, format (with counts) and theme sit in a side panel, the format and theme
- * filtering as browse does with browse's own controls (revised OQ-2, Joel 2026-11-19); the list
+ * filtering as browse does with browse's own controls (Joel 2026-11-19); the list
  * is one line per story (from 1280 px; below that, one small card each, with the panel folded
  * into "Filters and sort"). Everything the list shows is in the address. "Show more" reads the
  * next page. api-admin checks the role on every call.
@@ -137,7 +137,7 @@ function Filtered({
     go(f);
   };
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
-  // The counts stay as last read until the next answer (OQ-2: they change when the list reloads).
+  // The counts stay as last read until the next answer (they change when the list reloads).
   const [counts, setCounts] = useState<ListCounts | null>(null);
   const load = useRef(0);
 
@@ -199,7 +199,7 @@ function Filtered({
   };
 
   // The list column is never wider than 1200 px (Joel, 2026-11-17): on the widest screens the
-  // panel and list together stop at 15 rem + 2.5 rem + 1200 px, centred (OQ-4 D).
+  // panel and list together stop at 15 rem + 2.5 rem + 1200 px, centred.
   return (
     <div className="mx-auto 2xl:max-w-[calc(17.5rem+1200px)]" data-list-page="">
       <StateTabs
@@ -292,8 +292,8 @@ function StateTabs({
 const SECTION_HEADING = cn('mb-2 block', headingVariants({ size: 'small' }));
 
 /**
- * The search, sort, format and theme (MQ-1 E; the format and theme are browse's own controls and
- * filter, revised OQ-2, Joel 2026-11-19): beside the list from 1280 px; below that, folded into a
+ * The search, sort, format and theme (the format and theme are browse's own controls and
+ * filter, Joel 2026-11-19): beside the list from 1280 px; below that, folded into a
  * "Filters and sort" button. Each change goes to the address.
  */
 function SidePanel({
@@ -425,7 +425,7 @@ function Search({
       <label htmlFor={id} className="sr-only">
         Search titles
       </label>
-      {/* The site's search box (BS-4 B: the list keeps its layout, sharing the box). */}
+      {/* The site's search box (the list keeps its layout, sharing the box). */}
       <SearchBox
         id={id}
         value={text}
@@ -470,7 +470,7 @@ function FormatIcon({ format }: { format: Format }) {
   );
 }
 
-/** OQ-2: orange after 2 days and red after 7, on Waiting for review only (AA as text, both themes). */
+/** Orange after 2 days and red after 7, on Waiting for review only (AA as text, both themes). */
 const ALERT = {
   late: textVariants({ size: 'inherit', tone: 'warning', weight: 'bold' }),
   // Danger words: in dark, the red lightened 25% (4.8:1 or more on every surface a row sits on).
@@ -598,7 +598,7 @@ function List({
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>
                   {s.mediaProblem === 'ours' && (
-                    // Part 1a (P1-5, P1-9): our own give-ups, never the person's file.
+                    // Part 1a: our own give-ups, never the person's file.
                     <Text
                       as="span"
                       size="small"

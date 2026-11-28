@@ -11,10 +11,10 @@ import { AppModule } from '../src/app/app.module';
 import { apiUserWideEvents } from '../src/app/wide-events';
 
 /**
- * The browser's error reports (LG-1c, LG-9a; `POST /v1/error-reports`) through api-user's real
+ * The browser's error reports (`POST /v1/error-reports`) through api-user's real
  * AppModule: no sign-in, one `event: "error_report"` log line with the person's reference, and
  * anything but `{ reference, route, kind }` refused without a line. Anyone may call it, so its
- * body is never logged, not even on a refusal (an exception to LG-9b, Codex review of #286): the
+ * body is never logged, not even on a refusal (an exception to "refusals log long text in full", Codex review of #286): the
  * request's wide event keeps only the failed field names and checks.
  */
 describe('api-user error reports', () => {

@@ -8,7 +8,7 @@ import { useFieldControl } from './field';
 export type TextareaProps = React.ComponentProps<'textarea'>;
 
 /**
- * The site's text area: the standard text box (TF-1 B), taller (set its height with a `min-h-*` class).
+ * The site's text area: the standard text box, taller (set its height with a `min-h-*` class).
  * Inside a `Field` it takes the field's id, hint and error wiring.
  */
 export function Textarea({ className, ...props }: TextareaProps) {

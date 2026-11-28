@@ -375,7 +375,7 @@ describe('themes and their categories', () => {
         await rows(migrator, 'SELECT VALUE version FROM themeCatalog:current'),
       ).toEqual([version]);
     }
-    // R3: no audit log; the row keeps who saved last.
+    // No audit log; the row keeps who saved last.
     expect(
       await rows(
         migrator,

@@ -6,7 +6,7 @@ import {
   shots,
 } from './helpers';
 
-// D72: a story card says NEW while its story was published less than 7 days ago, decided by
+// A story card says NEW while its story was published less than 7 days ago, decided by
 // web's server (nothing per person, nothing computed in the browser). The e2e servers' clock is
 // pinned (E2E_NOW in servers.ts, 2026-10-25T12:00:00Z) and the stub's `theme=new_test` stories
 // are dated around it, so the 7-day boundary is exact, locally and in CI. Every device, both

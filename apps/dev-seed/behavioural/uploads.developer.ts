@@ -13,9 +13,9 @@ import {
 // M2's upload spike (the "proven presigned PUT" prerequisite): a real browser at web's dev
 // origin uploads straight to dev Bunny with links signed the way api-user will sign them
 // (upload-signing.ts). A developer runs it, not CI: signing needs the dev upload keys, which
-// only developers, tf-bunny and api-user can read (D57). Run: `pnpm nx run dev-seed:upload-spike`
+// only developers, tf-bunny and api-user can read. Run: `pnpm nx run dev-seed:upload-spike`
 // (needs your gcloud ADC and ffmpeg with libx264 and libwebp). It creates one ~20 KB WebP,
-// labelled `upload-spike` (test data, D50), and deletes it, pass or fail. The video upload
+// labelled `upload-spike` (test data), and deletes it, pass or fail. The video upload
 // (presigned TUS to Bunny Stream) is story-upload.developer.ts, through the real share flow.
 
 // The images zone's S3 endpoint in London (modules/bunny: region UK, type S3).
@@ -85,7 +85,7 @@ function ffmpeg(args: string[], out: string): Buffer {
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 
 /**
- * D50: delete what a test uploaded. Every step is tried, even if an earlier one throws or answers
+ * Delete what a test uploaded. Every step is tried, even if an earlier one throws or answers
  * an unexpected status, and only then are the results checked. The checks are soft, so a cleanup
  * failure is reported alongside, never instead of, a failure in the test itself.
  */
@@ -135,7 +135,7 @@ test('a WebP uploads from web’s origin by presigned PUT, once, and only as sig
   expect(webp.length).toBeGreaterThan(15_000);
   expect(webp.length).toBeLessThan(25_000);
   const body = [...webp];
-  // A folder per run, as api-user will use a folder per story (D80).
+  // A folder per run, as api-user will use a folder per story.
   const folder = `${TEST_PREFIX}-${randomUUID()}`;
   const key = `${folder}/image.webp`;
   // What api-user will pin: the key it picked, type, exact size, one-shot, a few minutes.

@@ -44,7 +44,7 @@ provider "bunnynet" {
   api_key = ephemeral.google_secret_manager_secret_version.bunny_account_api_key.secret_data
 }
 
-# Never public (D57 C): refuse to plan if allUsers or allAuthenticatedUsers holds
+# Never public: refuse to plan if allUsers or allAuthenticatedUsers holds
 # any role on the state bucket, the project, the KMS keyring, either key or a
 # `bunny-*` secret (modules/bunny-state-guard, tested offline). Who else has
 # access is bootstrap's job; org-level grants: tools/scripts/check-bunny-fences.sh.
@@ -124,7 +124,7 @@ module "bunny" {
   environment = "dev"
   region      = "europe-west2"
 
-  # D52: signed, expiring links everywhere; api-public-read signs them for
+  # Signed, expiring links everywhere; api-public-read signs them for
   # published stories, api-user for the cards of a person's favourites
   # (hearts, M2), and api-admin one-hour links for moderators (M3 plan PR 1).
   # Their service accounts are made by the gcp root.
@@ -138,12 +138,12 @@ module "bunny" {
     "serviceAccount:api-user@heisreal-dev.iam.gserviceaccount.com",
     "serviceAccount:api-admin@heisreal-dev.iam.gserviceaccount.com",
   ]
-  # M2's uploads (D80): api-user creates and signs them with the library key and
+  # M2's uploads: api-user creates and signs them with the library key and
   # the images zone password (infra/terraform/README.md, "Uploads").
   upload_key_readers = ["serviceAccount:api-user@heisreal-dev.iam.gserviceaccount.com"]
   # The nightly housekeeping Job lists and deletes orphaned story videos with the library's
   # API key (modules/gcp/housekeeping.tf; the gcp root makes its service account).
-  # An Admin's Delete (DEL-1, Joel 2026-11-14): api-admin deletes the story's videos with it
+  # An Admin's Delete (Joel 2026-11-14): api-admin deletes the story's videos with it
   # at once, and its picture folder with the zone's password (below).
   stream_key_readers = [
     "serviceAccount:housekeeping@heisreal-dev.iam.gserviceaccount.com",
@@ -165,7 +165,7 @@ module "bunny" {
     "serviceAccount:media-worker@heisreal-dev.iam.gserviceaccount.com",
   ]
   stream_webhook_url = "https://api-user-jbxp6odnsa-nw.a.run.app/v1/webhooks/bunny"
-  # Audio picture videos (Joel, 2026-11-07, K1; 2026-11-08, R3): the result writer makes them and
+  # Audio picture videos (Joel, 2026-11-07; 2026-11-08): the result writer makes them and
   # signs the worker's one-hour pass with the library key, picture links with the images token
   # key, and 2-minute links to one copy of an audio file's sound with the sound zone's token key.
   # The worker holds no key to Bunny's storage. The account is made by the gcp root (applied).

@@ -3,10 +3,10 @@ import { BEHAVIOUR_DEVICES } from './devices';
 import { expectNoHorizontalOverflow, expectTarget } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
-// Every error people see has a reference under it (LG-1, LG-1b A; Joel 22 Nov 2026: "every error
+// Every error people see has a reference under it (Joel 22 Nov 2026: "every error
 // must have a reference and reference be unique"): "Reference: <a UUID v7>" with a Copy button,
-// no codes. A page crash in the browser also sends api-user a small report with that reference
-// (LG-1c). The error page's line is checked on every device; the rest runs on one phone and one
+// no codes. A page crash in the browser also sends api-user a small report with that reference.
+// The error page's line is checked on every device; the rest runs on one phone and one
 // desktop.
 
 const UUID_V7 =
@@ -67,7 +67,7 @@ test('the site’s error page shows its reference on every device', async ({
   await expectNoHorizontalOverflow(page);
 });
 
-// LG-13c (Joel, 25 Nov 2026): a message fitting the error where it isn't sensitive.
+// Joel, 25 Nov 2026: a message fitting the error where it isn't sensitive.
 test('a crash in the page fits the screen on every device', async ({
   page,
 }) => {
@@ -167,7 +167,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(message).toHaveCount(0);
     await expect(page.locator('main [data-reference]')).toHaveCount(0);
-    // The call that got through sends the waiting report (LG-9a).
+    // The call that got through sends the waiting report.
     await expect
       .poll(async () => {
         const res = await page.request.get(

@@ -1,4 +1,4 @@
-# Media ready (M2 plan item 13; D78, D126, D129; media-worker-final.html): how an uploaded video or
+# Media ready (M2 plan item 13; media-worker-final.html): how an uploaded video or
 # audio file becomes "ready". Plan: project/context/research/m2-media-ready-plan.html.
 #
 #   Bunny ──"finished"/"failed"/"deleted"──▶ api-user POST /v1/webhooks/bunny
@@ -7,7 +7,7 @@
 #   media worker ──direct call, as media-worker──▶ result writer (Cloud Run, apps/workflow)
 #   result writer ──workflow login──▶ SurrealDB: the storyFile row and the job's end, one transaction
 #   result writer ──▶ media-jobs: the render and check jobs it opens itself (J1 check e)
-#   result writer ──library key──▶ Bunny: an audio story's picture video, a video's picture (K1, A)
+#   result writer ──library key──▶ Bunny: an audio story's picture video, a video's picture (A)
 # The subscription delivers in order per ordering key, which is the story's id (Joel, 2026-11-06,
 # video-bundle-rethink part A). No answers queue and no dead letters (Joel, 2026-11-07, J4/J5): the
 # job table records failures, and a job that fails 5 times gives up there.
@@ -22,14 +22,14 @@
 #                  Pulls media-jobs through its subscription, calls the result writer (run.invoker
 #                  on it only) and (the bunny root) reads Bunny's read-only library key. It reads
 #                  a picture video's sound through 2-minute links to one file the result writer
-#                  signs (R3). No database password, no key that can change anything at Bunny
-#                  (K1), no key to Bunny's storage, nothing else.
+#                  signs. No database password, no key that can change anything at Bunny
+#                  (it gets a one-hour upload pass instead), no key to Bunny's storage, nothing else.
 #   workflow       the result writer's runtime identity: reads its own database password and signs
 #                  in as service:workflow (libs/database/schema); publishes to media-jobs (the
 #                  jobs it opens); and (the bunny root's result_writer_readers) reads Bunny's
 #                  library key, the images token key and the sound zone's token key: it makes
 #                  picture videos, signs the worker's one-hour pass and its sound links, and sets
-#                  a video's picture (Joel, 2026-11-07, K1; 2026-11-08, R3).
+#                  a video's picture (Joel, 2026-11-07; 2026-11-08).
 #   api-user       may publish to media-jobs (and to no other topic).
 #   housekeeping   may publish to media-jobs too: the 18:00 resend (housekeeping.tf).
 # The result writer takes traffic from the internet (the worker is off Google Cloud), but Cloud Run
@@ -90,7 +90,7 @@ resource "google_pubsub_subscription" "media_worker" {
   }
 }
 
-# --- The worker's identity (D126) -----------------------------------------------------------------
+# --- The worker's identity -----------------------------------------------------------------
 resource "google_service_account" "media_worker" {
   count = local.media_ready ? 1 : 0
 
@@ -109,7 +109,7 @@ resource "google_pubsub_subscription_iam_member" "media_worker" {
 }
 
 # The worker runs off Google Cloud, so nothing collects its stdout: it writes its `event: "job"`
-# lines to Cloud Logging itself (logging build, LG-4 A). Log Writer only adds entries; they land
+# lines to Cloud Logging itself (logging build). Log Writer only adds entries; they land
 # in the London bucket through the `_Default` sink like every other line (modules/bootstrap).
 resource "google_project_iam_member" "media_worker_log_writer" {
   count = local.media_ready ? 1 : 0
@@ -119,7 +119,7 @@ resource "google_project_iam_member" "media_worker_log_writer" {
   member  = google_service_account.media_worker[0].member
 }
 
-# D126: the named people (Joel) may act as the worker with their own gcloud login, so no key file
+# The named people (Joel) may act as the worker with their own gcloud login, so no key file
 # exists. On church hardware this becomes Workload Identity Federation (a decision for then).
 resource "google_service_account_iam_member" "media_worker_impersonators" {
   for_each = local.media_ready ? toset(var.media_ready.worker_impersonators) : toset([])
@@ -226,7 +226,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
         name  = "SURREAL_DATABASE"
         value = "main"
       }
-      # Signs in as service:workflow, the only login that may set a file's processing (A2).
+      # Signs in as service:workflow, the only login that may set a file's processing.
       env {
         name  = "SURREAL_USER"
         value = "workflow"
@@ -240,7 +240,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
         name  = "MEDIA_JOBS_TOPIC"
         value = google_pubsub_topic.media["media-jobs"].name
       }
-      # Bunny (K1, part A): the Stream library, the images CDN, and the secrets of the library key
+      # Bunny (part A): the Stream library, the images CDN, and the secrets of the library key
       # and the images token key (names, never values; the bunny root's result_writer_readers
       # grant lets it read them, when it first needs them).
       env {
@@ -259,7 +259,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
         name  = "BUNNY_IMAGES_TOKEN_KEY_SECRET"
         value = var.api_public_read_media.images_token_key_secret
       }
-      # R3 (Joel, 2026-11-08): the sound zone and its token key's secret (the bunny root's
+      # Joel, 2026-11-08: the sound zone and its token key's secret (the bunny root's
       # result_writer_readers grant), for the worker's 2-minute link to one copy of a sound.
       env {
         name  = "BUNNY_SOUND_CDN_HOST"
@@ -277,7 +277,7 @@ resource "google_cloud_run_v2_service" "result_writer" {
           value = google_secret_manager_secret.log_hmac[env.value].secret_id
         }
       }
-      # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+      # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
       dynamic "env" {
         for_each = local.axiom_env
         content {

@@ -10,7 +10,7 @@ export const JSON_BODY_LIMIT = MAX_CONTENT * 6 + 1024;
 
 /**
  * Nest's own JSON body parser, with api-admin's bounded limit. It also reads JSON Merge Patch
- * (D28: a `PATCH` body is `application/merge-patch+json`), e.g. a block-list entry's note.
+ * (a `PATCH` body is `application/merge-patch+json`), e.g. a block-list entry's note.
  */
 export function useBodyParser(app: NestExpressApplication): void {
   app.useBodyParser('json', {

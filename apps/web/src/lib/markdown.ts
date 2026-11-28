@@ -2,7 +2,7 @@ import MarkdownIt from 'markdown-it';
 import type Token from 'markdown-it/lib/token.mjs';
 import { proseClasses } from '@heisreal/web-ui';
 
-// D125 (Joel, 2026-10-30; plan 4e): the one Markdown renderer for the legal texts: the privacy
+// Joel, 2026-10-30; plan 4e: the one Markdown renderer for the legal texts: the privacy
 // notice and terms of use on /privacy and /terms (and their earlier versions), the testimony and
 // social media sharing consents where people agree to them, and the admin's live preview at
 // /admin/consent, so what an admin previews is exactly what everyone reads. markdown-it with raw HTML off: headings, paragraphs, **bold**,
@@ -13,7 +13,7 @@ import { proseClasses } from '@heisreal/web-ui';
 /** https:, mailto:, a path on this site, or a #fragment: nothing else becomes a link. */
 const SAFE_LINK = /^(https:\/\/|mailto:|\/(?!\/)|#)/i;
 
-// The site's looks for each element: the library's prose (TX-7 A keeps them out of page code).
+// The site's looks for each element: the library's prose (lint keeps text styling out of page code).
 const CLASS = proseClasses;
 
 /** The words of an inline token, without marks. */

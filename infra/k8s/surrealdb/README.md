@@ -15,8 +15,8 @@ base/                     shared by every environment
                           heisreal.today/db-client=true (the migrate and backup Jobs)
   init.surql.tmpl         startup init: namespace/database, system users, service logins;
                           passwords filled in from Secret Manager; one transaction
-  identity_check.py       readiness: the intended credentials work (D13 B)
-  migrate-job.yaml        schema migrations (D14); a template, see "Schema migrations"
+  identity_check.py       readiness: the intended credentials work
+  migrate-job.yaml        schema migrations; a template, see "Schema migrations"
   backup-cronjob.yaml     nightly `surreal export` → Cloud Storage
 overlays/local/           kind/k3d/minikube: 1 GiB disk, no backups
 overlays/gke/             External Secrets Operator, Workload Identity, SSD disk
@@ -28,7 +28,7 @@ scripts/local-migration.mjs creates a local cluster's migration bundle (ConfigMa
 
 ## Database users
 
-Since D13 B, services sign in as `service` records through `DEFINE ACCESS svc`, and the schema's
+Since the move to one login per service, services sign in as `service` records through `DEFINE ACCESS svc`, and the schema's
 table and field permissions limit each one ([libs/database/schema](../../../libs/database/schema)).
 Only the in-cluster Jobs are system users. Each identity has its own Secret Manager secret:
 
@@ -41,7 +41,7 @@ Only the in-cluster Jobs are system users. Each identity has its own Secret Mana
 | `service:housekeeping`    | service login      | `surreal-housekeeping-password`    | housekeeping Cloud Run Job (nightly)  |
 | `backup`                  | system user VIEWER | `surreal-backup-password`          | backup CronJob                        |
 | `migrator`                | system user OWNER  | `surreal-migrator-password`        | migrate Job only                      |
-| `dev_seed` (dev only)     | system user EDITOR | `surreal-dev-seed-password`        | dev-seed Cloud Run Job (D49)          |
+| `dev_seed` (dev only)     | system user EDITOR | `surreal-dev-seed-password`        | dev-seed Cloud Run Job                |
 | `root`                    | root OWNER         | `surreal-root-password`            | people only (restore drill, rotation) |
 
 **The init runs inside SurrealDB, at every start** (`surreal start --import-file`, from the
@@ -51,7 +51,7 @@ per-service system users (`api_read`, `api_write`, `api_admin`, `workflow`: an E
 the hash is stored. The plaintext stays in that Secret (rendered in-cluster by ESO): never in
 OpenTofu state, the repo, the migration bundle or logs.
 
-**`dev_seed` (D49), dev only.** With `dev_seed_login` (OpenTofu, `live/dev/cluster`; refused by
+**`dev_seed`, dev only.** With `dev_seed_login` (OpenTofu, `live/dev/cluster`; refused by
 `modules/cluster` and `modules/db-identity` outside dev) the init's `-- @dev-seed-login` line
 becomes `DEFINE USER OVERWRITE dev_seed … ROLES EDITOR`, its password goes into the init Secret,
 and the identity check and the migrate Job expect it (`system-users.json`,
@@ -66,7 +66,7 @@ OpenTofu names the ExternalSecret, its Secret and the template ConfigMap after a
 template, the ExternalSecret definitions and the gcp root's `secret_rotation`, and stamps the hash
 on the pod (`heisreal.today/identity-config`). A change therefore restarts SurrealDB once, and the
 new pod can only start when ESO has rendered the new Secret: never with a stale script. Dev cost:
-a pod restart (seconds of downtime) whenever the identity config changes (D43).
+a pod restart (seconds of downtime) whenever the identity config changes.
 
 **Fail closed.** Everything after `USE` in the init is one transaction with the identity marker
 (`_identity:current`) written last, so a runtime or syntax error keeps every previous user, hash
@@ -123,7 +123,7 @@ subnet) so the overlay renders on its own; the `cluster` root refuses to plan if
 Set `storageClassName` and the disk size **before the first deploy**: a StatefulSet can't change
 them afterwards (disks can be grown by editing the PVC).
 
-## Schema migrations (D14)
+## Schema migrations
 
 `libs/database/schema` is the bundle: the `schema-NN-area.surql` files (declarative, one per
 area, applied in full every time, in name order, as one step),
@@ -294,8 +294,8 @@ gcp and migrate.
 consent, the social media sharing consent and the privacy notice live only in the database, one
 table each, numbered versions from 0. Data script 0009 seeds version 0 of each (placeholders) in
 every environment; Admins save the next version at `/admin/consent` (api-admin). Nothing is
-synced from files any more, and 0003's walking-skeleton story is gone: the dev-seed Job (D49,
-`apps/dev-seed`) loads dev's dummy data, with its people agreed to the latest versions.
+synced from files any more, and 0003's walking-skeleton story is gone: the dev-seed Job
+(`apps/dev-seed`) loads dev's dummy data, with its people agreed to the latest versions.
 
 **First apply of this (one-time switch to service logins).** The services' new secrets must
 exist before SurrealDB's new init Secret can be rendered (until then the restarted pod waits, so
@@ -476,4 +476,4 @@ so it doesn't need this. The pipeline's order is unchanged.
 ## Not done yet
 
 - PVC snapshots (a GKE VolumeSnapshot schedule) as a second backup layer.
-- The nightly clean-up job (D38 retention, idempotency-key expiry), running as the migrator.
+- The nightly clean-up job (audit retention, idempotency-key expiry), running as the migrator.

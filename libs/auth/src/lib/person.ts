@@ -28,10 +28,10 @@ import type { RecordId, Surreal, SurrealSession } from 'surrealdb';
 export interface AuthenticatedPerson {
   /** The verified Clerk user id (`sub`). */
   readonly clerkUserId: string;
-  /** The verified Clerk session token; opens the person's SurrealDB session (D27). */
+  /** The verified Clerk session token; opens the person's SurrealDB session. */
   readonly token: string;
   /**
-   * The verified role claim (D1), one of `@heisreal/roles`' `ROLES`. Absent means no role:
+   * The verified role claim, one of `@heisreal/roles`' `ROLES`. Absent means no role:
    * every role check refuses.
    */
   readonly role?: string;
@@ -64,7 +64,7 @@ export class SignInUnavailable implements PersonAuthenticator {
 }
 
 /**
- * The two kinds of a person's work (one `PersonSessions.run`; decision T, option B).
+ * The two kinds of a person's work (one `PersonSessions.run`, option B).
  * surrealdb.js 2.0.8 ends a session it can't renew when its token expires, even mid-query (#164),
  * and a browser's Clerk token arrives with 10 to 60 s left, so each kind says how long its
  * session must still last when it opens (`sessionSeconds`), and for how long the work may start
@@ -106,8 +106,8 @@ export function sessionSecondsLeft(remaining: number): number {
 
 /**
  * Issues a fresh session token for a person's own, still-live Clerk session (api-user, with
- * Clerk's Backend API; decision T, option B). The token never leaves the server: it only opens
- * the person's database session, so the database still does the work as them (D27).
+ * Clerk's Backend API, so requests aren't cut off midway). The token never leaves the server: it only opens
+ * the person's database session, so the database still does the work as them.
  */
 export interface PersonPassIssuer {
   /**
@@ -150,7 +150,7 @@ export interface PersonContext {
 }
 
 /**
- * Runs work as the signed-in person (D27): authenticates the request once (cached per request,
+ * Runs work as the signed-in person: authenticates the request once (cached per request,
  * so the role guard and the handler don't verify twice), then opens a fresh session on the
  * service's connection for each unit of work.
  */
@@ -218,7 +218,7 @@ export class PersonSessions {
 
   /**
    * The token to open the person's session with: for quick work theirs while it lasts long
-   * enough, else (and always for slow work) a fresh pass for the same Clerk session (decision T,
+   * enough, else (and always for slow work) a fresh pass for the same Clerk session (so requests aren't cut off midway,
    * option B), one per request while it lasts long enough. The caller's token was
    * verified first (signature, `exp`, `iss`, `azp`), which is what proves the session is theirs.
    * Clerk refusing means signed out (401); Clerk not answering fails the request (503, try
@@ -240,7 +240,7 @@ export class PersonSessions {
     }
     const issuer = this.issuer;
     if (!issuer) {
-      // api-admin (no Clerk key, D81), or api-user before its key is set.
+      // api-admin (no Clerk key), or api-user before its key is set.
       if (!this.warnedNoIssuer) {
         this.warnedNoIssuer = true;
         this.logger.warn(

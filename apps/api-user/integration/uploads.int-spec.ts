@@ -36,8 +36,8 @@ import {
 
 /**
  * Video and audio uploads (M2 plan PR 7) through api-user's real AppModule, as /share calls it:
- * RequestUpload creates the video, puts it on the draft (D80) and signs a link for it; a new file
- * replaces it and deletes the old one; a resume signs the same video; the limits (D113) are
+ * RequestUpload creates the video, puts it on the draft and signs a link for it; a new file
+ * replaces it and deletes the old one; a resume signs the same video; the limits are
  * checked before anything is created; submit checks the file arrived and is within today's
  * limits. Bunny Stream is an in-memory stand-in (the dev behavioural suite uploads to the real
  * one); the database is real. Every answer is checked against api-user.yaml.
@@ -127,7 +127,7 @@ class FakeStream implements BunnyStream {
     this.readFails = this.thumbnailMode === 'lose';
   }
   /**
-   * Bunny fetches the call's picture now, by its clock: as on dev Bunny (2026-11-17, RE-4 A), a
+   * Bunny fetches the call's picture now, by its clock: as on dev Bunny (2026-11-17), a
    * picture link that has expired is refused ("Origin returned HTTP 403") and the thumbnail stays
    * as it is. One of Bunny's own frames needs no fetch. `at` is Bunny's clock (ms) at the fetch;
    * tests pass a time relative to `call.calledAt` so the result doesn't depend on how long the test
@@ -408,7 +408,7 @@ describe('video and audio uploads', () => {
   const media = async (id: string) =>
     rows(
       migrator,
-      // R12: the story's video, through its pointer.
+      // The story's video, through its pointer.
       `SELECT VALUE IF mediaFile != NONE {
          [{ format: mediaFile.format, bunnyVideoId: record::id(mediaFile) }] } ELSE { [] }
        FROM type::record('story', $id)`,
@@ -486,7 +486,7 @@ describe('video and audio uploads', () => {
       },
       expiresAt: expect.any(String),
     });
-    // Titled with the story id only (D69), and on the draft (D80).
+    // Titled with the story id only, and on the draft.
     expect(bunny.videos.get(videoId)?.title).toBe(id);
     expect(await media(id)).toEqual([
       [{ format: 'video', bunnyVideoId: videoId }],
@@ -624,7 +624,7 @@ describe('video and audio uploads', () => {
       });
     expect((await read('"2"')).status).toBe(304);
 
-    // Workflow's processing result (A2, R12) writes only the file's row; the story the owner
+    // Workflow's processing result writes only the file's row; the story the owner
     // reads (its media state) has changed, so its version steps in the same write.
     await processed(await t.service('workflow'), id, { durationSeconds: 42 });
     const after = await read('"2"');
@@ -1312,7 +1312,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  // Joel, 2026-11-17, P1-13 A: a video's picture is set at Bunny in the submit itself, never by a
+  // Joel, 2026-11-17: a video's picture is set at Bunny in the submit itself, never by a
   // job; if Bunny doesn't take it, nothing is sent and the person adds it again.
   describe('a video’s picture at submit', () => {
     const PICTURE = {
@@ -1383,7 +1383,7 @@ describe('video and audio uploads', () => {
         `images-test.b-cdn.net/${path}`,
       );
       expect(link.searchParams.get('token')).toMatch(/^HS256-/);
-      // RE-4 A: signed for this call only, it expires 15 s after it's made (the signer rounds up
+      // Signed for this call only, it expires 15 s after it's made (the signer rounds up
       // to the second), well before api-user's 20 s budget for the call runs out.
       const [[, , calledAt]] = bunny.thumbnails.filter(([v]) => v === video);
       const expires = Number(link.searchParams.get('expires')) * 1000;
@@ -1394,7 +1394,7 @@ describe('video and audio uploads', () => {
         PICTURE_BUDGET_MS,
       );
       expect(await thumbnailOf(video)).toBe(path);
-      // RE-2 B: and the file name Bunny's read-back named, for the approval check.
+      // And the file name Bunny's read-back named, for the approval check.
       expect(await thumbnailPath(video)).toBe(atBunny(video));
       expect(atBunny(video)).toMatch(/\/thumbnail_[0-9a-f]{8}\.jpg$/);
       expect(await statusOf('vic', id)).toBe('pending');
@@ -1617,7 +1617,7 @@ describe('video and audio uploads', () => {
       bunny.arrived(video);
       expect((await submit('yul', id, granted.body.version)).status).toBe(200);
       expect(calls(video)).toEqual([]);
-      // Its path is Bunny's untouched thumbnail, as the read before submit showed (RE-2 B).
+      // Its path is Bunny's untouched thumbnail, as the read before submit showed.
       expect(await thumbnailPath(video)).toBe(`${video}/thumbnail.jpg`);
     });
 
@@ -1710,7 +1710,7 @@ describe('video and audio uploads', () => {
     expect(await again()).toEqual(
       Array(3).fill([403, 'testimony_consent_required']),
     );
-    // Refused before anything was renewed: the draft wasn't touched (D71).
+    // Refused before anything was renewed: the draft wasn't touched.
     expect(await renewed()).toEqual([]);
 
     await agree(p, 'testimonyConsent');

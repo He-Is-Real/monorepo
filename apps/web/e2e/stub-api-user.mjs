@@ -13,7 +13,7 @@
 //   submission's sharing box) answers that 409 once, as if a newer version had just been saved.
 //   `POST /__e2e/sessions/<id>/agreements` moves a session's versions after its page loaded, and
 //   `GET /__e2e/sessions/<id>/agreed` reads back what the page sent.
-// - `POST /v1/error-reports` (LG-1c, LG-9a): the browser's crash and no-answer reports, no sign-in;
+// - `POST /v1/error-reports`: the browser's crash and no-answer reports, no sign-in;
 //   `GET /__e2e/error-reports` reads back every one received.
 // - The submit flow (M2 plan PR 4): the account, limits, themes, the person's stories, and
 //   create, edit and submit, per test session (see the section below).
@@ -56,17 +56,17 @@
 //   Admins; everyone else 403). Each text starts with legal-fixtures.mjs's versions; a save is
 //   checked like the real one (409 `document_changed` unless `version` is the next number) and
 //   kept per session.
-// - api-admin's submission limits (W3, D112): `GET`/`PUT /v1/admin/submission-settings`, Admins
+// - api-admin's submission limits (W3): `GET`/`PUT /v1/admin/submission-settings`, Admins
 //   only, kept per session from data 0006's values; a save is checked like the real one (bounds,
 //   minimum ≤ maximum, 428 without If-Match, 412 unless it's the version read).
 // - api-admin's themes (themes plan v3): `GET`/`PUT /v1/admin/themes`, Admins only, kept per
 //   session from a small catalogue (Topics, Feelings, Journeys and Other, with story counts); a
 //   save of the whole picture is checked like the real one (Other kept, names tidied, no
 //   duplicates ignoring case, 428 without If-Match, 412 unless it's the version read).
-// - api-admin's moderation read side (MD-3, MD-4): `GET /v1/moderation/stories` (the moderators'
+// - api-admin's moderation read side: `GET /v1/moderation/stories` (the moderators'
 //   list: `state`, default pending; a title search `q`, `format`s (any) and `theme`s (all);
 //   `sort` oldest, newest or changed; pages of 20, or `limit`; a cursor it gave out for that
-//   sort; the counts per state and format, MQ-1 E; drafts Admins only) and `GET /v1/moderation/stories/{id}` (any state; a draft
+//   sort; the counts per state and format; drafts Admins only) and `GET /v1/moderation/stories/{id}` (any state; a draft
 //   Admins only), the same fixed stories for every session as its decisions left them,
 //   Moderators and up only (sessions starting `moderator` are Moderators, `admin` Admins;
 //   everyone else 403 `role_required`). Its player and picture
@@ -74,9 +74,9 @@
 // - api-admin's decisions (M3 plan PR 6): `POST /v1/moderation/stories/{id}/{approve,
 //   request-changes,reject,hide,show,return-to-queue}`, per session, with the real one's checks:
 //   `If-Match` the story's `reviewTag` (428 / 412), a note of 1–2000 characters, the step allowed
-//   from the story's state (409 `wrong_status`; OV-1 C, OV-2 A), `approveAnyway`
-//   Admins only. An Admin's `DELETE /v1/moderation/stories/{id}` (P1-11; Moderators 403) takes the
-//   story out of that session (no `If-Match`, DEL-3). A story sent back or
+//   from the story's state (409 `wrong_status`), `approveAnyway`
+//   Admins only. An Admin's `DELETE /v1/moderation/stories/{id}` (Moderators 403) takes the
+//   story out of that session (no `If-Match`). A story sent back or
 //   rejected is no longer found. Fixed refusals: `mod_raced` was just decided by another
 //   moderator (409 `already_decided`), `mod_cooldown`'s video was uploaded recently (409
 //   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
@@ -90,12 +90,12 @@
 //   Moderator; checked like the real one (@heisreal.today only, the two roles, never the last
 //   Admin: 409 `last_admin`; an email starting `nobody` has no account, so adding it is 400). A
 //   session starting `admin-clerk-down` gets 502 `clerk_unavailable`.
-// - api-admin's block list (G21 D): `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
+// - api-admin's block list: `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
 //   /v1/admin/block-list/{emails|ips}/{value}`, Admins only, kept per session from one blocked
 //   email; values checked and stored like the real one, adding answers 201 when new and 200 when
-//   already listed (AB-1 A). An Admin's moderation view of
+//   already listed. An Admin's moderation view of
 //   `mod_video` carries a sender IP address and email (`senderIp`, `senderEmail`), and of
-//   `mod_written` only an email, already blocked (EM-1 B, EM-2); each says whether the session's
+//   `mod_written` only an email, already blocked; each says whether the session's
 //   block list holds it. Everyone else's are null. A moderator's status entries name the staff
 //   member (`staffEmail`): the session's own on its decisions.
 //
@@ -231,7 +231,7 @@ async function publishDocument(req, res, session, document) {
   return send(res, 201, { version: body.version, releaseDate });
 }
 
-// --- api-admin: the submission limits (W3, D112, D113) ---------------------------------------
+// --- api-admin: the submission limits (W3) ---------------------------------------
 const MIB = 1_048_576;
 /** As api-admin's BOUNDS. */
 const SETTING_BOUNDS = {
@@ -480,7 +480,7 @@ async function saveAdminThemes(req, res, session) {
       'other_fixed',
       'The Other category can’t be renamed.',
     );
-  // Another admin saved meanwhile (A2): refused, never merged.
+  // Another admin saved meanwhile: refused, never merged.
   if (ifMatch !== `"${state.version}"`)
     return problem(res, 412, 'Precondition failed', 'stale_version');
   state.version += 1;
@@ -587,7 +587,7 @@ async function changeStaff(req, res, session, raw) {
   return send(res, 200, { id: email, version: null });
 }
 
-// --- api-admin: the block list (G21 D) ---------------------------------------------------------
+// --- api-admin: the block list ---------------------------------------------------------
 const blockState = new Map();
 const blocksFor = (session) => {
   if (!blockState.has(session))
@@ -639,7 +639,7 @@ async function changeBlocks(req, res, session, kind, raw) {
     res.writeHead(204);
     return res.end();
   }
-  // The optional note (BN-2): trimmed, blank is none, at most 500 characters.
+  // The optional note: trimmed, blank is none, at most 500 characters.
   const sent = await readBody(req);
   const given = sent ? JSON.parse(sent)?.note : undefined;
   const note = typeof given === 'string' && given.trim() ? given.trim() : null;
@@ -660,21 +660,21 @@ async function changeBlocks(req, res, session, kind, raw) {
       addedAt: new Date().toISOString(),
       note,
     });
-    // AB-1 A: new on the list.
+    // New on the list.
     return send(res, 201, { id: value, version: null });
   }
-  // Already listed (AB-2 A: it keeps its first note), or a note change.
+  // Already listed (it keeps its first note), or a note change.
   return send(res, 200, { id: value, version: null });
 }
 
 // --- api-admin: moderation, the read side (M3 plan PR 1) ---------------------------------------
-/** What an Admin sees each story was sent with (EM-1 B): `mod_written`'s address is past 30 days. */
+/** What an Admin sees each story was sent with: `mod_written`'s address is past 30 days. */
 const SENDER_IP = { mod_video: '203.0.113.7' };
 const SENDER_EMAIL = {
   mod_video: 'robin.test@example.com',
   mod_written: 'spammer@example.com',
 };
-/** The staff member a session's decision names (EM-1). */
+/** The staff member a session's decision names. */
 const staffEmailOf = (token) =>
   roleOf(token) === 'Admin'
     ? 'e2e-admin@heisreal.today'
@@ -858,8 +858,8 @@ const MODERATION = [
 
 /**
  * More stories moderators open: published (one of them the stub api-public-read's walking
- * skeleton, for MD-1's Take down on its public page), taken down (G5) and the other states the
- * list shows (MD-3), and two waiting ones the decisions' tests use, sent after the rest.
+ * skeleton, for the moderators' Take down on its public page), taken down and the other states the
+ * list shows, and two waiting ones the decisions' tests use, sent after the rest.
  */
 const MOD_EXTRA = [
   {
@@ -977,7 +977,7 @@ const MOD_EXTRA = [
   })),
 }));
 
-/** The tag a decision names (G14 B): the stub's stands for the story's newest entry. */
+/** The tag a decision names: the stub's stands for the story's newest entry. */
 const tagOf = (story) => `${story.id}-${story.statusLog.length}`;
 
 /** Each session's stories under moderation, as its decisions left them. */
@@ -1001,7 +1001,7 @@ function moderated(token, id) {
   return { ...story, reviewTag: tagOf(story) };
 }
 
-// OV-1 C, OV-2 A (Joel, 2026-11-20): a rejected story can be approved, sent back or put back in
+// Joel, 2026-11-20: a rejected story can be approved, sent back or put back in
 // the waiting list; any taken-down story shown again, sent back or rejected.
 const DECISIONS = {
   approve: {
@@ -1073,7 +1073,7 @@ async function decideStory(req, res, token, id, route) {
   if (anyway && roleOf(token) !== 'Admin')
     return problem(res, 403, 'Forbidden', 'role_required');
   if (id === 'mod_raced' && story.status === 'pending') {
-    // Another moderator decided it a moment ago (D-1).
+    // Another moderator decided it a moment ago.
     story.status = 'rejected';
     story.statusLog.push({
       action: 'rejected',
@@ -1124,13 +1124,13 @@ async function decideStory(req, res, token, id, route) {
   );
 }
 
-/** `DELETE /v1/moderation/stories/{id}`: an Admin's Delete (P1-11), as api-admin's. */
+/** `DELETE /v1/moderation/stories/{id}`: an Admin's Delete, as api-admin's. */
 function deleteModerated(res, token, id) {
   if (roleOf(token) !== 'Admin')
     return problem(res, 403, 'Forbidden', 'role_required');
   const story = moderationFor(token).get(id);
   if (!story) return problem(res, 404, 'Not found', 'not_found');
-  // No If-Match (DEL-3): the story goes whatever changed since the page was opened.
+  // No If-Match: the story goes whatever changed since the page was opened.
   moderationFor(token).delete(id);
   res.writeHead(204, { 'cache-control': 'no-store' });
   return res.end();
@@ -1140,8 +1140,7 @@ const LIST_STATES = ['pending', 'editing', 'hidden', 'rejected', 'draft'];
 const DRAFT_STARTED = modHour(-60);
 
 /**
- * When a waiting story last changed, where it isn't when it was sent: the "Recently changed" sort
- * (MQ-1 E).
+ * When a waiting story last changed, where it isn't when it was sent: the "Recently changed" sort.
  */
 const CHANGED = { mod_long_title: modHour(60), mod_written: modHour(59) };
 const FORMATS = ['video', 'audio', 'written'];
@@ -1149,7 +1148,7 @@ const SORTS = ['oldest', 'newest', 'changed'];
 
 /**
  * `GET /v1/moderation/stories` (listModerationStories): one state, narrowed by a title search,
- * one format and stacked themes (as browse; revised OQ-2, BS-7), sorted, in pages, with the counts (MQ-1 E).
+ * one format and stacked themes (as browse), sorted, in pages, with the counts.
  */
 function sendList(req, res, url, token) {
   const sp = url.searchParams;
@@ -1157,7 +1156,7 @@ function sendList(req, res, url, token) {
   const state = states[0] ?? 'pending';
   if (states.length > 1 || !LIST_STATES.includes(state))
     return invalid(res, '/state', 'validation_failed');
-  // Themes stack (BS-7): every one must be on the story; at most 10 different ones.
+  // Themes stack: every one must be on the story; at most 10 different ones.
   const themes = [...new Set(sp.getAll('theme'))];
   if (
     themes.length > 10 ||
@@ -1352,16 +1351,16 @@ async function listFavourites(req, res, url, mine) {
 // Per test session (the fixture token’s `session`): the person’s agreements, the limits (seedable
 // settings, W3), their stories, and CreateDraftStory / EditStory / SubmitStory, with the rules
 // the real service and database apply (agreements, If-Match, Idempotency-Key, the text and theme
-// limits, the content lock and D94's limits). A test seeds its session with
+// limits, the content lock and the weekly limit). A test seeds its session with
 // `POST /__e2e/sessions/<session>` (not part of api-user).
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 /** An untouched draft is kept 186 days (fn::story::draft_retention, plan 4e). */
 const DRAFT_RETENTION_MS = 186 * 24 * 3600 * 1000;
-/** G3 B's defaults: a rejected story 90 days, a story being edited after it was sent 186. */
+/** The clean-up's default times: a rejected story 90 days, a story being edited after it was sent 186. */
 const DAY_MS = 24 * 3600 * 1000;
 const REJECTED_RETENTION_MS = 90 * DAY_MS;
 const EDITING_RETENTION_MS = 186 * DAY_MS;
-/** The settings' defaults (W3, D112: submissionSettings); a test may seed others. */
+/** The settings' defaults (W3, submissionSettings); a test may seed others. */
 const SETTINGS = {
   storyTextMin: 200,
   storyTextMax: 10000,
@@ -1574,7 +1573,7 @@ const trimmed = (t) => [...(t ?? '').trim()].length;
  */
 /** A draft: being edited and never sent (only these count as open drafts and expire). */
 const isDraft = (st) => st.status === 'editing' && !st.submittedAt;
-/** fn::story::deletes_at (G3 B), with the default times. */
+/** fn::story::deletes_at, with the default times. */
 function deletesAt(st) {
   const after = (at, ms) => new Date(Date.parse(at) + ms).toISOString();
   if (isDraft(st)) return after(st.updatedAt, DRAFT_RETENTION_MS);
@@ -1593,7 +1592,7 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     status: st.status,
     // Part 1a: a seeded story's `mediaProblem: 'unusable'` (its file failed for good).
     mediaProblem: st.mediaProblem ?? null,
-    // P1-1, P1-2: a seeded story's `unusableFile` (the system sent it back for that file); null
+    // A seeded story's `unusableFile` (the system sent it back for that file); null
     // once it is sent again.
     unusableFile: st.unusableFile ?? null,
     title: st.title,
@@ -1692,7 +1691,7 @@ function myDataOf(s, token, mine) {
       } = storyMine(s, id, st);
       return {
         ...rest,
-        // XL-1 A: a page link only while the story is on the site.
+        // A page link only while the story is on the site.
         pageUrl:
           st.status === 'approved'
             ? `http://localhost/stories/${rest.slug}`
@@ -1704,7 +1703,7 @@ function myDataOf(s, token, mine) {
           playbackUrl: `https://player.mediadelivery.net/embed/1/${st.videoId}?token=stub&expires=1`,
           mp4Url: `https://vz-stub.b-cdn.net/${st.videoId}/play_720p.mp4?token=HS256-stub&expires=1`,
         })),
-        // R6: the story's status history; a story sent back has its moderator's entry.
+        // The story's status history; a story sent back has its moderator's entry.
         statusHistory: st.rejectionFeedback
           ? [
               {
@@ -1778,7 +1777,7 @@ function limitsOf(s) {
 }
 
 /**
- * The upload half of the limits (D113): trusted has no weekly limit and the ceilings. Every grant
+ * The upload half of the limits: trusted has no weekly limit and the ceilings. Every grant
  * counts per hour; only video and audio files per 7 days, so a picture checks the hour only.
  */
 function uploadLimitsOf(s, format = 'video') {
@@ -1810,7 +1809,7 @@ function uploadLimitsOf(s, format = 'video') {
   };
 }
 
-/** A4: the types api-user accepts. */
+/** The types api-user accepts. */
 const UPLOAD_TYPES = {
   video: ['video/mp4', 'video/quicktime', 'video/webm'],
   audio: [
@@ -1889,7 +1888,7 @@ function fieldErrors(b, allowed, s, current) {
   return errors;
 }
 
-/** A theme chosen that doesn't exist (any more): an admin deleted it meanwhile (A7). */
+/** A theme chosen that doesn't exist (any more): an admin deleted it meanwhile. */
 const gone = (s, b) =>
   Array.isArray(b?.themeIds) && b.themeIds.some((id) => !themeRef(s, id));
 const themesGone = (res) =>
@@ -1898,7 +1897,7 @@ const themesGone = (res) =>
     errors: [{ pointer: '/themeIds', message: 'a theme that doesn’t exist' }],
   });
 
-/** Idempotency-Key (D29): replay the stored answer; 422 for the same key with another body. */
+/** Idempotency-Key: replay the stored answer; 422 for the same key with another body. */
 function idempotent(s, req, res, body, run) {
   const key = req.headers['idempotency-key'];
   if (!key || key.length < 16 || key.length > 128)
@@ -2032,7 +2031,7 @@ async function handleShare(req, res, path, url, s) {
   }
   const edit = /^\/v1\/stories\/([^/]+)$/.exec(path);
   const startEditing = /^\/v1\/stories\/([^/]+)\/edit$/.exec(path);
-  // DeleteStory (any state, ED-3) and StartEditingStory (ED-1, ED-4): the same rules as api-user.
+  // DeleteStory (any state) and StartEditingStory: the same rules as api-user.
   if (
     (edit && req.method === 'DELETE') ||
     (startEditing && req.method === 'POST')
@@ -2168,7 +2167,7 @@ async function handleShare(req, res, path, url, s) {
         return p(409, 'Conflict', 'agreement_version_changed');
       if (st.status !== 'editing')
         return p(409, 'Conflict', 'story_not_submittable');
-      // The themes, at submit only (themes plan v3): every one still there (A7), then
+      // The themes, at submit only (themes plan v3): every one still there, then
       // themesMin–themesMax.
       const { storyTextMin, themesMin: min, themesMax: max } = s.settings;
       if (st.themeIds.some((id) => !themeRef(s, id)))
@@ -2241,7 +2240,7 @@ async function handleShare(req, res, path, url, s) {
         });
       st.status = 'pending';
       st.rejectionFeedback = null; // the note shows only while it's sent back
-      st.unusableFile = null; // P1-1: worked out from the newest status entry
+      st.unusableFile = null; // Worked out from the newest status entry
       st.submittedAt ??= new Date().toISOString();
       st.version += 1;
       if (share)
@@ -2272,7 +2271,7 @@ async function handleShare(req, res, path, url, s) {
       );
     const b = (await readJson(req)) ?? {};
     // As api-user: the key is looked up first, so a retry after a lost answer replays the same
-    // video and version even once the story has moved on (D29; Codex #133 round 1).
+    // video and version even once the story has moved on (Codex #133 round 1).
     return idempotent(s, req, res, b, () => {
       const p = (status, title, code, extra = {}) => ({
         status,
@@ -2286,7 +2285,7 @@ async function handleShare(req, res, path, url, s) {
       const errors = [];
       if (b.format === 'image') {
         // As api-user (uploads.ts, checkImage): WebP, the setting's imageMaxBytes, 1–4096 px
-        // (no smallest size: thumbnail crop TC-7 A), 1:3..3:1.
+        // (no smallest size), 1:3..3:1.
         const { width: w, height: h } = b;
         if (b.contentType !== 'image/webp')
           errors.push({ pointer: '/contentType', message: 'a WebP image' });
@@ -2426,7 +2425,7 @@ async function handleShare(req, res, path, url, s) {
       });
       s.uploadTimes.push({ at: Date.now(), image: false });
       st.videoId = videoId;
-      // As api-user's database write (thumbnail crop TC-9 B): a new video takes the thumbnail off.
+      // As api-user's database write (thumbnail crop): a new video takes the thumbnail off.
       if (b.format === 'video') st.image = null;
       // Part 1a: worked out from the file, so a new one clears it.
       st.mediaProblem = null;
@@ -2603,7 +2602,7 @@ async function handle(req, res) {
       JSON.stringify({ status: 'ok', service: 'api-user', db: 'up' }),
     );
   }
-  // The browser's error reports (LG-1c, LG-9a): no sign-in. Kept in memory for the tests to read
+  // The browser's error reports: no sign-in. Kept in memory for the tests to read
   // back (`GET /__e2e/error-reports`, not part of api-user).
   if (path === '/v1/error-reports' && req.method === 'POST') {
     const report = await readJson(req);
@@ -2654,7 +2653,7 @@ async function handle(req, res) {
     res.writeHead(204);
     return res.end();
   }
-  // Test set-up only: an admin deletes a theme while the person is choosing (A7). As the
+  // Test set-up only: an admin deletes a theme while the person is choosing. As the
   // database's theme_delete does, it comes off every story carrying it, which moves each one's
   // version on.
   const themeGone = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/delete-theme$/.exec(
@@ -2855,7 +2854,7 @@ async function handle(req, res) {
       return problem(res, 403, 'Forbidden', 'role_required');
     const story = moderated(token, decodeURIComponent(reviewed[1]));
     if (!story) return problem(res, 404, 'Not found', 'not_found');
-    // Block list (G21 D; EM-1 B, EM-2): an Admin sees what the story was sent with, and whether
+    // Block list: an Admin sees what the story was sent with, and whether
     // the session's block list has it.
     const admin = roleOf(token) === 'Admin';
     const senderIp = admin ? (SENDER_IP[story.id] ?? null) : null;

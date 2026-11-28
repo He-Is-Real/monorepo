@@ -48,7 +48,7 @@ for (const viewport of [
         await expect(page.getByRole('heading', { level: 1 })).toHaveText([
           'Welcome',
         ]);
-        // Google and email, never Apple (D2; Project Opinion).
+        // Google and email, never Apple (Project Opinion).
         await expect(
           form.getByRole('button', { name: /google/i }),
         ).toBeVisible();

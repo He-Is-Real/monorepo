@@ -37,7 +37,7 @@ export const RATE_LIMIT_CLOCK = Symbol('RATE_LIMIT_CLOCK');
 export const RATE_LIMITS_ACTIVE = Symbol('RATE_LIMITS_ACTIVE');
 
 /**
- * The website key (RL-8 A): a function giving the key web's server sends to api-public-read, or
+ * The website key: a function giving the key web's server sends to api-public-read, or
  * undefined when there is none (then every caller is counted per address). Only api-public-read
  * provides it (`websiteKeyFromSecret`).
  */
@@ -97,13 +97,13 @@ export interface MethodGroups {
 }
 
 /**
- * The rate limiters (RL-7 B, RL-9 A; Joel 2026-11-21): express-rate-limit, set up once here for
+ * The rate limiters (Joel 2026-11-21): express-rate-limit, set up once here for
  * the three APIs. Each API's module attaches groups to its controllers with Nest's own
  * middleware wiring (`consumer.apply(rateLimits.byMethod({ … })).forRoutes(SomeController)`).
  *
  * A limited caller gets exactly our generic server error (`sendServerError`: the same status,
  * headers and body as any unexpected failure), with no 429, no rate-limit or Retry-After
- * header and no wording of its own (RL-5, Joel 2026-11-21: "we dont want people experimenting
+ * header and no wording of its own (Joel 2026-11-21: "we dont want people experimenting
  * with breaking or bypassing the rate limiter and being shown their progress"). Only our logs
  * say it was a limit: the request's wide event gets `rate_limit.group` and `decision`
  * (`allowed` or `refused`) and, when refused, `outcome: "rate_limited"` with its reference.
@@ -166,7 +166,7 @@ export class RateLimits implements OnModuleInit {
   }
 
   /**
-   * api-public-read's reads (RL-8 A): web's own server, carrying the website key, shares the
+   * api-public-read's reads: web's own server, carrying the website key, shares the
    * `website` allowance; everyone else is counted per address in `publicReads`. A missing or
    * wrong key is simply an ordinary caller.
    */
@@ -184,7 +184,7 @@ export class RateLimits implements OnModuleInit {
   }
 
   /**
-   * A limit that counts only refused requests (api-admin's sign-in refusals, RL-2), and refuses
+   * A limit that counts only refused requests (api-admin's sign-in refusals), and refuses
    * an address over it before anything else runs. Other requests pass and aren't counted, so a
    * busy signed-in moderator's requests can't add up, however many run at once.
    *
@@ -252,7 +252,7 @@ export class RateLimits implements OnModuleInit {
       windowMs,
       limit,
       store: new SlidingWindowStore(windowMs, this.now),
-      // Nothing that reveals the limit (RL-5).
+      // Nothing that reveals the limit.
       standardHeaders: false,
       legacyHeaders: false,
       keyGenerator: (req) =>
@@ -274,8 +274,8 @@ const FROM_WEBSITE = new WeakSet<Request>();
 
 /**
  * Whether api-public-read's `publicReads()` found the request carrying the right website key:
- * a call from web's own server, never a visitor's browser (RL-8 A). Web writes the search event
- * for searches its visitors make (LG-2g A, with the visitor's address), so api-public-read doesn't
+ * a call from web's own server, never a visitor's browser. Web writes the search event
+ * for searches its visitors make (with the visitor's address), so api-public-read doesn't
  * write a second one for these calls.
  */
 export const fromWebsite = (req: Request): boolean => FROM_WEBSITE.has(req);
@@ -285,7 +285,7 @@ function allowed(group: RateLimitGroup): void {
   currentEvent()?.set({ rate_limit: { group, decision: 'allowed' } });
 }
 
-/** On the request's event: refused by this group's limit (RL-5: the caller sees a plain 500). */
+/** On the request's event: refused by this group's limit (the caller sees a plain 500). */
 function refused(group: RateLimitGroup): void {
   currentEvent()
     ?.set({ rate_limit: { group, decision: 'refused' } })
@@ -301,7 +301,7 @@ function sameKey(a: string, b: string): boolean {
 /**
  * Rate limiting for an API: import `RateLimitModule.forRoot()` once in the app module; then
  * attach groups in the app module's `configure` (see {@link RateLimits}). api-public-read gives
- * `websiteKey`, how to read the website key (RL-8 A).
+ * `websiteKey`, how to read the website key.
  */
 @Global()
 @Module({})

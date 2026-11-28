@@ -1,4 +1,4 @@
-# The media worker's own identity (W1-A; Joel, 2026-11-08,
+# The media worker's own identity (self-renewing certificates; Joel, 2026-11-08,
 # project/context/research/worker-and-gcloud-sign-in.html): the worker signs in to Google with a
 # certificate from our own authority, never with a person's gcloud login and never with a Google
 # key file. Google's workload identity federation trusts only that authority.
@@ -11,7 +11,7 @@
 # The authority's key is a Cloud KMS key in London: it signs but can never be copied out, and only
 # cert-signer's account is granted signing (developers reach it through roles/owner, for
 # `worker-identity.sh enrol` and `ca`; tf-deployer manages the key's IAM, so it could grant itself
-# signing: accepted, W2-3, Joel 2026-11-09). Google has no revocation list for these certificates, so
+# signing: accepted, Joel 2026-11-09). Google has no revocation list for these certificates, so
 # short lifetimes are the safety net: a copied certificate stops working when it expires, and
 # taking a name out of `machines` refuses it at once for new Google tokens and renewals.
 #
@@ -83,7 +83,7 @@ data "google_iam_policy" "worker_ca" {
   }
 }
 
-# --- Each machine's newest certificate (W2-1 A; Joel, 2026-11-09) ------------------------------------
+# --- Each machine's newest certificate (Joel, 2026-11-09) ------------------------------------
 # One small JSON object per machine (serial and expiry of the newest certificate issued for it):
 # cert-signer renews only that certificate, so a copied certificate and key can't keep renewing.
 # Not a database and no personal data. Overwritten in place, so no versions are kept.
@@ -201,7 +201,7 @@ resource "google_cloud_run_v2_service" "cert_signer" {
           value = google_secret_manager_secret.log_hmac[env.value].secret_id
         }
       }
-      # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+      # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
       dynamic "env" {
         for_each = local.axiom_env
         content {

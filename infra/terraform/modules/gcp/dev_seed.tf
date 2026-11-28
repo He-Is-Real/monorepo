@@ -1,10 +1,10 @@
-# D49: dev-seed, a Cloud Run Job that resets the dev database to the D47 dummy dataset
+# Dev-seed, a Cloud Run Job that resets the dev database to the dummy dataset
 # (apps/dev-seed). Dev only (var.dev_seed refuses any other project). It reaches SurrealDB like
 # the APIs (Direct VPC egress, the cluster's VPC-scope DNS name) and signs in as `dev_seed`, a
 # dev-only system user the cluster root's dev_seed_login creates with this password. It never
 # talks to Bunny: the media it points at were uploaded once (apps/dev-seed, upload-media).
 #
-# D50: ci-dev-seeder ("Reset dev data", "Dev behavioural tests") may start this one Job and
+# Ci-dev-seeder ("Reset dev data", "Dev behavioural tests") may start this one Job and
 # watch its executions, nothing else: no overrides (jobsExecutor, not jobsExecutorWithOverrides),
 # no other Job or service, no secrets, no logs. Starting a Job isn't a change to the
 # infrastructure, so it needs no OpenTofu apply.

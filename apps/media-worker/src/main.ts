@@ -1,17 +1,17 @@
 /**
- * The media worker (M2 plan item 13; D78, D126, D129; media-worker-final.html): runs on Joel's
+ * The media worker (M2 plan item 13; media-worker-final.html): runs on Joel's
  * machine beside Dapr's sidecar, which pulls `media-jobs` for it. For each check job it asks
  * Bunny (read-only key) about the video and calls the result writer on Cloud Run with what it
  * found. For each render job it makes an audio story's picture video (render.ts) with a one-hour
- * upload pass from the writer (audio-picture-video.html, K1) and, asked for just before each
- * download, a 2-minute link to one copy of the story's sound (R3). It holds no Bunny key but the
+ * upload pass from the writer (audio-picture-video.html) and, asked for just before each
+ * download, a 2-minute link to one copy of the story's sound. It holds no Bunny key but the
  * library's read-only one. It never touches the database,
  * keeps a job's files only in memory ($XDG_RUNTIME_DIR) while the job runs and listens on
  * 127.0.0.1 only.
  *
  * Start it with tools/scripts/media-worker.sh (docs/runbooks/media.md, "Media ready"), which starts
  * Dapr beside it. It signs in as the media-worker Google account with this machine's own
- * certificate (W1-A, identity/): nobody's gcloud login, no Google key file. The certificate is
+ * certificate (identity/): nobody's gcloud login, no Google key file. The certificate is
  * renewed here every few hours.
  */
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
@@ -55,7 +55,7 @@ function tokenEmail(token: string): unknown {
   ).email;
 }
 
-// Off Cloud Run there is no K_SERVICE: name this process before anything logs (LG-10).
+// Off Cloud Run there is no K_SERVICE: name this process before anything logs.
 serviceFields('media-worker');
 
 // libs/secrets' own Nest `Logger` lines in the same format.
@@ -112,7 +112,7 @@ async function main() {
   // Dapr's sidecar sends it with every call; the server refuses anything without it.
   const appApiToken = env('APP_API_TOKEN', /^[A-Za-z0-9_-]{32,}$/);
 
-  // The machine's certificate (W1-A): the script points Application Default Credentials at
+  // The machine's certificate: the script points Application Default Credentials at
   // it, so every Google call below is made as media-worker; ID tokens come from identity/.
   const identity = await workerIdentity(log);
   const idToken = () => identity.idToken(audience);
@@ -128,10 +128,10 @@ async function main() {
   }
 
   const secrets = new SecretsService(new SecretManagerServiceClient(), project);
-  // Every line also goes to Axiom (LG-3) when media-worker.sh names the dataset and the token's
+  // Every line also goes to Axiom when media-worker.sh names the dataset and the token's
   // secret (`axiom-ingest-token`, read as media-worker); without them, one warning.
   await startAxiomLogs({ read: (name) => secrets.get(name) });
-  // Each job's span goes to the traces dataset too (LG-15), with the same token.
+  // Each job's span goes to the traces dataset too, with the same token.
   startTracing({ service: 'media-worker', read: (name) => secrets.get(name) });
   const bunny = new BunnyStreamReader(library, () =>
     secrets.get(keySecret, 'latest', { maxAgeMs: KEY_MAX_AGE_MS }),

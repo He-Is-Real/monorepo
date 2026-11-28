@@ -1,5 +1,5 @@
 /**
- * `client.browser / os / device` (LG-2, plain): the browser's user agent read roughly, so stats
+ * `client.browser / os / device` (plain): the browser's user agent read roughly, so stats
  * can group without parsing it each time. Rough on purpose: the plain `client.user_agent` beside
  * it is the record; these only need to be right for common browsers.
  */

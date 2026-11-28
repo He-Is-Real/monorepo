@@ -60,7 +60,7 @@ const KB = 1024;
 /** Each limit in plain words, with the unit shown and how many stored units make one. */
 const GROUPS: {
   title: string;
-  /** A short note about this group's limits (SL-1 C: next to the limits they're about). */
+  /** A short note about this group's limits (next to the limits they're about). */
   note?: string;
   fields: { field: Field; label: string; unit: string; per?: number }[];
 }[] = [
@@ -150,7 +150,7 @@ const GROUPS: {
     ],
   },
   {
-    // G3 B (Joel, 2026-11-11): the nightly clean-up's deletion times.
+    // Joel, 2026-11-11: the nightly clean-up's deletion times.
     title: 'Deleting old stories',
     note: 'How long we keep a story that was sent but won’t be published: the nightly clean-up then deletes it, files included.',
     fields: [
@@ -194,7 +194,7 @@ type Loaded =
   | { status: 'ready'; settings: Settings };
 
 /**
- * The submission limits for staff (W3, D94, D112, D113), Admin and above (api-admin checks it
+ * The submission limits for staff (W3), Admin and above (api-admin checks it
  * too). Every limit is a plain question with its unit, pre-filled with the value in force;
  * Save lists what changes and asks to confirm, then saves the whole set at the version read. If
  * another admin saved meanwhile, api-admin refuses (412) and the page asks to reload.
@@ -277,7 +277,7 @@ type Status =
   | { kind: 'stale' };
 
 /**
- * SL-1 C (Joel, 2026-11-17): one group at a time, picked from a side list (768 px and up) or a
+ * Joel, 2026-11-17: one group at a time, picked from a side list (768 px and up) or a
  * "Group" drop-down (phones). Every limit stays in the one form, so values typed in a group
  * survive switching. A changed box is outlined in teal, and a save bar says what changed (in
  * every group) with Undo and Save as soon as anything differs from the saved values.
@@ -303,7 +303,7 @@ function LimitsForm({
   const [group, setGroup] = useState(0);
   const alert = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
-  /** The save bar's Save button: focus goes back to it after "Cancel" (CD-1 A). */
+  /** The save bar's Save button: focus goes back to it after "Cancel". */
   const saveButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -618,7 +618,7 @@ function LimitsForm({
 const BAR_SHARE = 0.38;
 
 /**
- * The sticky save bar (SL-1 C): what changed, with Undo and Save. When the list of changes
+ * The sticky save bar: what changed, with Undo and Save. When the list of changes
  * wouldn't fit comfortably (small or short screens, large text) it folds behind a "Show
  * changes" button; shown, it scrolls within what's left of the bar's share of the screen,
  * and it folds again when focus goes back to the page. The page keeps the focused box above

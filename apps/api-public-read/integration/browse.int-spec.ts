@@ -15,9 +15,9 @@ import { MediaUrls, mediaConfigFromEnv } from '@heisreal/story-cards';
 import { startPublicRead } from './app';
 
 /**
- * M1 step 6a: browse, search and related over the whole D47 dummy dataset, loaded by the
+ * M1 step 6a: browse, search and related over the whole dummy dataset, loaded by the
  * real dev-seed reset into SurrealDB 3.2.4, read by api-public-read's controllers on its own
- * read-only login (D13).
+ * read-only login.
  */
 interface Card {
   id: string;
@@ -44,7 +44,7 @@ interface Page {
   nextCursor: string | null;
 }
 
-/** D52 signing with test keys, on the given clock. */
+/** Media link signing with test keys, on the given clock. */
 const signing = (now: () => number) =>
   new MediaUrls(
     {
@@ -473,7 +473,7 @@ describe('browse API over the dev dataset', () => {
       );
     });
 
-    // BS-6 B (Joel, 2026-11-21): themes stack, and a story must carry every chosen one.
+    // Joel, 2026-11-21: themes stack, and a story must carry every chosen one.
     it('?theme= repeated lists only the stories with every theme, in any order; a repeat or an unknown id changes nothing', async () => {
       const both = latestFirst.filter((id) => {
         const themes = approved.find((s) => s.id === id)?.themes ?? [];
@@ -534,7 +534,7 @@ describe('browse API over the dev dataset', () => {
         ['Topics', expected('topics')],
         ['Other', expected('other')],
       ]);
-      // Gratitude is highlighted with no story yet: still listed (A14).
+      // Gratitude is highlighted with no story yet: still listed.
       expect(expected('feelings')).toContain('Gratitude');
       expect(used.has('gratitude')).toBe(false);
     });
@@ -681,7 +681,7 @@ describe('browse API over the dev dataset', () => {
            story: story:seed_v03, action: 'shownByModerator', by: user:seed_moderator, staffEmail: 'moderator.test@example.com'
          }`,
       );
-      // One clock for the links and the answer cache (R13), as in production.
+      // One clock for the links and the answer cache, as in production.
       signed = await startPublicRead(
         t,
         signing(() => now),
@@ -744,7 +744,7 @@ describe('browse API over the dev dataset', () => {
 
   describe('caching (D51, R13)', () => {
     it('drops a hidden story from every read once the answers in memory are 30 seconds old', async () => {
-      // The newest story, on every first page; hidden as a moderator hides it (R6: a hidden
+      // The newest story, on every first page; hidden as a moderator hides it (a hidden
       // status entry).
       const slug = 'test-story-walking-skeleton';
       const id = 'seed_w06';
@@ -763,7 +763,7 @@ describe('browse API over the dev dataset', () => {
          }`,
         { id },
       );
-      // R13's one trade-off: the answers read a moment ago still show it, for up to 30 seconds.
+      // The answer cache's one trade-off: the answers read a moment ago still show it, for up to 30 seconds.
       expect(
         (await page('/v1/stories?limit=5')).data.map((c) => c.id),
       ).toContain(id);

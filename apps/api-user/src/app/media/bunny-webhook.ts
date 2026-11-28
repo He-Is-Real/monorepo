@@ -21,7 +21,7 @@ import { VIDEO_ID } from '@heisreal/story-cards/bunny-stream';
 import { currentEvent, note, traceAttributes } from '@heisreal/logging/event';
 
 /**
- * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13, D78; media-worker-final.html):
+ * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13; media-worker-final.html):
  * Bunny tells us a video finished encoding, failed or was deleted; we check the message really is
  * Bunny's, for our library, write a check job for its file to the mediaJob table first (a new
  * reason for an open job is added to it, J1), then send the job on `media-jobs` for the media
@@ -249,7 +249,7 @@ export class BunnyWebhookController {
     const eventId = event['EventId'];
     try {
       // Written down first (J1), on api-user's own login: the check job for the file this video
-      // is (R12: storyFile:<video id>), or the reason added to its open one.
+      // is (storyFile:<video id>), or the reason added to its open one.
       const queued = await retryOnConflict(
         async () =>
           (
@@ -263,7 +263,7 @@ export class BunnyWebhookController {
       );
       if (!queued) {
         // No file row names this video (another upload, or one long gone), or its waiting story's
-        // file has used its nightly retries (Part 1a, P1-9: the database opens no new job, so
+        // file has used its nightly retries (Part 1a: the database opens no new job, so
         // "a problem on our side" stays): nothing to check.
         currentEvent()?.set({
           upload: { video_id: videoId },
@@ -345,7 +345,7 @@ export function mediaJobsFromEnv(env: Env = process.env): MediaJobs | null {
           publisher.publishMessage({
             json: job,
             orderingKey,
-            // The request's trace id, so the job can be followed (LG-4 A).
+            // The request's trace id, so the job can be followed.
             attributes: traceAttributes(),
           }),
           PUBLISH_TIMEOUT_MS,

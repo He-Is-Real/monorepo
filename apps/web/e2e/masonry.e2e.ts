@@ -7,7 +7,7 @@ import {
   textSetting,
 } from './helpers';
 
-// Browse's masonry (D55, lib/masonry.ts): the first paint is the server's prediction, each card
+// Browse's masonry (lib/masonry.ts): the first paint is the server's prediction, each card
 // clipped to its predicted rows, and once the page's JavaScript runs, measured heights replace
 // it (story-masonry.tsx). The stub API
 // serves 54 published stories (e2e/stub-api.mjs).
@@ -265,7 +265,7 @@ test.describe('first paint, before any script runs', () => {
 
 // Joel, 2026-11-07/08: story grids show 3 columns from 1024 px wide, 2 from 640 px, 1 below,
 // whatever the text size; beside the Stories page's filters column, 2 until about 1200 px
-// (BS-5 B, Joel 2026-11-21). #163's breakpoints in em and bands at the default text size had dropped
+// (Joel 2026-11-21). #163's breakpoints in em and bands at the default text size had dropped
 // desktops to 2 columns with a reader's text set to 20 px (Chrome's "Large"). Every device, at
 // the default text, at 20 px and at 200% (WCAG 1.4.4), with no sideways scroll.
 for (const text of [16, 20, 32])
@@ -282,7 +282,7 @@ for (const text of [16, 20, 32])
       ),
     ).toBe(text);
     const width = info.project.use.viewport?.width ?? 0;
-    // Beside the filters column (BS-5 B), 2 until about 1200 px screens.
+    // Beside the filters column, 2 until about 1200 px screens.
     expect(await columnCount(page)).toBe(storiesColumns(width, text));
     await expectNoHorizontalOverflow(page);
   });
@@ -392,7 +392,7 @@ const SHIFT_DEVICES = [
   'phone-320',
   'ipad-mini-portrait',
   'galaxy-z-fold5-unfolded',
-  // Two columns beside the filters column (BS-5 B).
+  // Two columns beside the filters column.
   'ipad-pro-12.9-portrait',
   'desktop-1280',
 ];

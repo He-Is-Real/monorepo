@@ -36,7 +36,7 @@ interface StaffMember {
   baseline: boolean;
 }
 
-/** G7: only these can be staff (api-admin and the database check it too). */
+/** Only these can be staff (api-admin and the database check it too). */
 const STAFF_EMAIL = /^[a-z0-9._%+-]+@heisreal\.today$/;
 const ROLES: StaffRole[] = ['Moderator', 'Admin'];
 const ROLE_OPTIONS = ROLES.map((r) => ({ value: r, label: r }));
@@ -57,7 +57,7 @@ type Loaded =
 type Note = { kind: 'done' | 'error'; text: ReactNode } | null;
 
 /**
- * The Staff page (S-1 to S-4, G7, G8 B, G24; Joel 2026-11-11), Admins only (api-admin checks it
+ * The Staff page (S-1 to S-4; Joel 2026-11-11), Admins only (api-admin checks it
  * too): the staff list, adding an @heisreal.today email as a Moderator or an Admin, changing a
  * role and removing someone. api-admin writes each change to Clerk, where roles live, then to the
  * list.
@@ -81,7 +81,7 @@ function Staff({ client }: { client: ApiUser }) {
   const [emailError, setEmailError] = useState<string | null>(null);
   const load = useRef(0);
   const noteRef = useRef<HTMLDivElement>(null);
-  /** The Remove button that opened the step: focus goes back to it after "Cancel" (CD-1 A). */
+  /** The Remove button that opened the step: focus goes back to it after "Cancel". */
   const removeButton = useRef<HTMLButtonElement | null>(null);
 
   const refresh = useCallback(() => {

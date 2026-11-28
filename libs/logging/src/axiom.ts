@@ -1,7 +1,7 @@
 /**
- * The Axiom sink (LG-3, Joel 24–25 Nov 2026): every entry written to stdout also goes to Axiom,
+ * The Axiom sink (Joel 24–25 Nov 2026): every entry written to stdout also goes to Axiom,
  * the same fields after the same `LOG_LEVEL` filter, so Joel and agents read logs there first
- * (LG-5) and count them there (LG-8). Google keeps its own copy from stdout.
+ * and count them there. Google keeps its own copy from stdout.
  *
  * - **Where:** Axiom's edge ingest API, `POST https://<AXIOM_DOMAIN>/v1/ingest/<AXIOM_DATASET>`
  *   (EU Central 1, `eu-central-1.aws.edge.axiom.co`; one dataset per environment, `heisreal-dev`,

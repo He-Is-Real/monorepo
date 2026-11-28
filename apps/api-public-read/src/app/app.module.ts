@@ -35,7 +35,7 @@ import { websiteKeyFromSecret } from './website-key';
     // The log keys (log-hmac, log-search-hmac) for the request's wide event (libs/http).
     LogKeysModule,
     DatabaseModule,
-    // RL-8 A: web's own server carries the website key and shares one large allowance.
+    // web's own server carries the website key and shares one large allowance.
     RateLimitModule.forRoot({
       websiteKey: {
         inject: [SecretsService],
@@ -49,8 +49,8 @@ import { websiteKeyFromSecret } from './website-key';
     LegalModule,
     SiteVideosModule,
   ],
-  // RFC 9457 errors (D30). api-user and api-admin adopt it with their first M1/M2 commands.
-  // R13: recent public answers from memory, for 30 seconds at most (public-cache.ts).
+  // RFC 9457 errors. api-user and api-admin adopt it with their first M1/M2 commands.
+  // Recent public answers from memory, for 30 seconds at most (public-cache.ts).
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
     { provide: PublicAnswerCache, useFactory: () => new PublicAnswerCache() },
@@ -65,7 +65,7 @@ import { websiteKeyFromSecret } from './website-key';
 export class AppModule implements NestModule {
   constructor(private readonly rateLimits: RateLimits) {}
 
-  // Rate limits (Joel 2026-11-21, RL-1..RL-9; groups and numbers in libs/http limits.ts).
+  // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts).
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(this.rateLimits.publicReads())

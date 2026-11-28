@@ -17,7 +17,7 @@ import { AppModule } from '../src/app/app.module';
 /**
  * The account bootstrap (M2, `GET /v1/account`) and agreeing (plan 4e,
  * `POST /v1/account/agreements/{agreement}`) on SurrealDB 3.2.4, through api-user's real
- * AppModule on its own login (D13), as web's header calls it after each sign-in. Every answer
+ * AppModule on its own login, as web's header calls it after each sign-in. Every answer
  * is checked against api-user.yaml, like web's e2e stub of it.
  */
 /** api-user's real AppModule on a database of its own, with the calls the tests make. */
@@ -254,7 +254,7 @@ describe('GET /v1/account, the account bootstrap', () => {
     );
     expect(res.status).toBe(200);
     expect((await res.json()).role).toBe('Moderator');
-    // api-admin can now find them (it can't create rows, D13).
+    // api-admin can now find them (it can't create rows).
     expect(await api.usersFor('user_newmoderator')).toHaveLength(1);
   });
 

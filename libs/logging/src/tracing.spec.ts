@@ -21,7 +21,7 @@ import {
 
 type Entry = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-/** Tracing off or failing never changes the work (LG-15: "never in the way"). */
+/** Tracing off or failing never changes the work ("never in the way"). */
 describe('tracing set-up (LG-15)', () => {
   const entries: Entry[] = [];
   const sink: LogSink = { write: (_s, entry) => entries.push(entry) };

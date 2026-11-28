@@ -1,8 +1,8 @@
 # Dashboard "Service health": how much each service is asked, how it answers and how fast, cold
 # starts, rate limits and which versions are running. Request events only (one per API request).
-# Grouped by service, route, outcome or rate-limit group (LG-8). One table reads the traces
+# Grouped by service, route, outcome or rate-limit group. One table reads the traces
 # dataset instead: each route's slowest request with its trace id, to open in Axiom's trace view
-# (`ref` is a random id, not a person, so LG-8 allows it).
+# (`ref` is a random id, not a person, so the stats rule allows it).
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.

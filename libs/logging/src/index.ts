@@ -1,6 +1,6 @@
 /**
- * The one log format every service, job and worker writes (Joel, 2026-11-14, ops questions
- * OPS-2): one JSON object per line, which Cloud Logging reads as a structured entry.
+ * The one log format every service, job and worker writes (Joel, 2026-11-14, ops questions):
+ * one JSON object per line, which Cloud Logging reads as a structured entry.
  *
  *   {"severity":"INFO","message":"…","timestamp":"2026-11-14T12:00:00.000Z", …context fields}
  *
@@ -48,7 +48,7 @@ export function severityEnabled(
 }
 
 /**
- * The `service` group on every entry (LG-10, Joel 24 Nov 2026: "Let's add deployment details
+ * The `service` group on every entry (Joel 24 Nov 2026: "Let's add deployment details
  * too"): which code wrote it, and where. All plain; nothing about a person.
  *
  * - `name`: the service or job (`api-user`, `housekeeping`); the first name given to
@@ -171,7 +171,7 @@ export interface LogSink {
 }
 
 /**
- * The sinks every entry written to stdout also goes to (LG-3: Axiom), whichever writer wrote it:
+ * The sinks every entry written to stdout also goes to (Axiom), whichever writer wrote it:
  * {@link writeLog}, `JsonLogger`, and the wide, job and search events, `note` and error lines.
  * Kept on `globalThis`, not in this module: the website's server bundles this library more than
  * once, and every copy must reach the same sinks.

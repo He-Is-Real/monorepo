@@ -14,7 +14,7 @@ import {
 } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
-// What people have left this week on /share (D94, D113), read from GET /v1/account/limits on the
+// What people have left this week on /share, read from GET /v1/account/limits on the
 // stub api-user (stub-api-user.mjs; the real counts are apps/api-user/integration). The page says
 // it before they start, and at a limit it explains and holds the step back instead of letting
 // them meet an error. Each test is its own person (T4).

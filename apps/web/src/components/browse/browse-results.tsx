@@ -28,14 +28,14 @@ interface Loaded {
 }
 
 /**
- * Browse's cards in a balanced masonry, and loading more (D55). The cards the server rendered
+ * Browse's cards in a balanced masonry, and loading more. The cards the server rendered
  * come with the layout for every column count; this island then measures the real cards and
- * loads further pages through a server action (web's server calls the API, D32). The next page
+ * loads further pages through a server action (web's server calls the API). The next page
  * loads on its own whenever the reader nears the end, to the end of the list (Joel, 2026-10-31:
  * no page cap; `useNearEnd`). The number of pages is kept in the URL, so Back and reloads show
  * the same list.
  *
- * Every server render is the truth (D51: stories are read fresh): `snapshot` is new each time
+ * Every server render is the truth (stories are read fresh): `snapshot` is new each time
  * the server renders the page, and the list starts again from that render's cards, so a story
  * hidden, taken down to edit or deleted since the last render never stays on screen. It then reloads up to the
  * URL's page count, from the API.
@@ -120,7 +120,7 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       };
       setLoaded(current.current);
       setStatus('idle');
-      // That more loaded, never how many (D62: no story counts anywhere).
+      // That more loaded, never how many (no story counts anywhere).
       setAnnouncement('More stories loaded.');
       // Keeps "Favourites only" if it was turned on meanwhile, or the address had it before the
       // browser knew who is signed in (Codex, #223).

@@ -4,7 +4,7 @@ import { Slot } from 'radix-ui';
 import { cn } from './cn';
 
 /**
- * The chip look (CH-1 A, Joel, 20 November 2026): the browse chip, 44 px tall and round-ended.
+ * The chip look (Joel, 20 November 2026): the browse chip, 44 px tall and round-ended.
  * Chosen: the brand outline, the pale brand fill, bold words and a ✓ (`Chip` draws the ✓).
  * `add` is the dashed "+ Add" chip. For a chip made of more than one control (an Admin theme's
  * name and its ×), put the look on a wrapper and the controls inside it.

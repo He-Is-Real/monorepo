@@ -30,7 +30,7 @@ import {
 
 /**
  * The profile's commands on the person's own stories (M2 plan PR 8), through api-user's real
- * AppModule as /account calls them: Edit (ED-1, ED-4) and DeleteStory (ED-3, every state). The
+ * AppModule as /account calls them: Edit and DeleteStory (every state). The
  * database is the behaviour: which steps a story may take is its status log's rule, and a delete
  * reaches every copy
  * (story_erasure_cascade). Bunny (Stream and the images zone) is an in-memory stand-in that
@@ -63,7 +63,7 @@ class FakeStream implements BunnyStream {
   async setThumbnail(): Promise<void> {
     throw new Error('No video’s picture is set in these tests');
   }
-  /** The images zone: only the owner's Delete (OD-1) reaches it in these tests. */
+  /** The images zone: only the owner's Delete reaches it in these tests. */
   readonly zone = {
     deleteFolder: async (folder: string) => {
       if (this.stalled) return NEVER;
@@ -160,7 +160,7 @@ describe('my stories: edit and delete', () => {
     )[0];
   /**
    * The person sends their story, then a moderator decides it (`action`: e.g. changesRequested,
-   * rejected), as the status log (R6) records it. Added as a system user, which names who did each
+   * rejected), as the status log records it. Added as a system user, which names who did each
    * step.
    */
   const moderate = (id: string, action: string) =>
@@ -233,7 +233,7 @@ describe('my stories: edit and delete', () => {
       admin,
       `CREATE theme:healing SET name = 'Healing', category = themeCategory:other`,
     );
-    // More stories each than D94's limits let a person start: trusted.
+    // More stories each than the weekly limit lets a person start: trusted.
     for (const who of ['ann', 'bob']) {
       await person(who);
       await run(
@@ -252,7 +252,7 @@ describe('my stories: edit and delete', () => {
     const id = await create('ann');
     const before = await mine('ann', id);
     expect(before).toMatchObject({ status: 'editing', submittedAt: null });
-    // Before its first approval, the address follows the title (SL-1 A).
+    // Before its first approval, the address follows the title.
     const retitled = await call('PATCH', `/v1/stories/${id}`, 'ann', {
       body: { title: 'Hope found me' },
       headers: {
@@ -292,7 +292,7 @@ describe('my stories: edit and delete', () => {
     expect((await startEditing('ann', id, live + 1)).body.code).toBe(
       'story_not_editable',
     );
-    // After its first approval the address never changes, even with a new title (SL-1 A).
+    // After its first approval the address never changes, even with a new title.
     const edited = await call('PATCH', `/v1/stories/${id}`, 'ann', {
       body: { title: 'A new title' },
       headers: {
@@ -323,7 +323,7 @@ describe('my stories: edit and delete', () => {
       ),
     ).toHaveLength(1);
 
-    // Delete, straight from published (ED-3).
+    // Delete, straight from published.
     expect((await remove('ann', id, await versionOf(id))).status).toBe(204);
     expect(
       await rows(
@@ -387,11 +387,11 @@ describe('my stories: edit and delete', () => {
     expect((await remove('ann', id, 2)).status).toBe(204);
     expect(await statusOf(id)).toBeUndefined();
     expect(bunny.deleted).toContain(videoId);
-    // OD-1: the picture folder goes at once too, and stays queued for housekeeping's final pass
+    // The picture folder goes at once too, and stays queued for housekeeping's final pass
     // (a late upload) and as the backup.
     expect(bunny.folders).toContain(`stories/${id}/`);
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
-    // D113: the grant stays, so deleting a story frees no upload.
+    // The grant stays, so deleting a story frees no upload.
     expect(
       await rows(
         migrator,
@@ -413,7 +413,7 @@ describe('my stories: edit and delete', () => {
     expect(bunny.deleted).not.toContain(videoId);
     expect(bunny.folders).not.toContain(`stories/${id}/`);
     // Housekeeping deletes the folder from the queue; the video, no story's now, goes in the
-    // nightly orphan sweep (its file row stays for the upload limits, D113).
+    // nightly orphan sweep (its file row stays for the upload limits).
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
     expect(
       await rows(
@@ -475,7 +475,7 @@ describe('my stories: edit and delete', () => {
     expect(upload.status).toBe(200);
     const submitted = await create('ann');
     expect((await submit('ann', submitted, 1)).status).toBe(200);
-    // G3 B: sent back for changes, the Limits page's 186 days after it was last touched (the
+    // Sent back for changes, the Limits page's 186 days after it was last touched (the
     // drafts' clock); rejected, its 90 days after the rejection.
     const sentBack = await create('ann');
     await moderate(sentBack, 'changesRequested');
@@ -549,7 +549,7 @@ describe('my stories: edit and delete', () => {
     expect(await statusOf(bobs)).toBe('editing');
   });
 
-  // Everyone reads a published story (R11), so the owner's routes ask for their own themselves
+  // Everyone reads a published story, so the owner's routes ask for their own themselves
   // (Codex, B1 round 1: Ann read Bob's as hers).
   it('someone else’s published story is not found on any of the owner’s routes', async () => {
     const bobs = await create('bob');

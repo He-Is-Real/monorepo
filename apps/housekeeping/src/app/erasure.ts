@@ -9,7 +9,7 @@ import {
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * The erasures' leftovers (D39, D40), retried every night, at most maxDeletions each, the
+ * The erasures' leftovers, retried every night, at most maxDeletions each, the
  * longest-waiting first. A try that fails counts and waits (1 h, doubling, at most a week:
  * fn::erasure::retry_after), so rows that keep failing go to the back and never hold up the
  * others. It never stops (the retries rule, kind 3): from a row's third failure on, each failure

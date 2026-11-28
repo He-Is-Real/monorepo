@@ -66,8 +66,8 @@ function parseAgree(body: unknown): number {
  * The account bootstrap (M2, `GET /v1/account`): web's header calls it once each time a page
  * loads signed in. Built from the verified Clerk token and the database only, never Clerk's
  * Backend API (no secret key, no network). The authenticator has already created the person's
- * `user` row on api-user's login if this is their first call (D13), which is also what lets
- * staff use api-admin; the row is then read in the person's own session (D27).
+ * `user` row on api-user's login if this is their first call, which is also what lets
+ * staff use api-admin; the row is then read in the person's own session.
  */
 @Controller('v1/account')
 export class AccountController {
@@ -94,7 +94,7 @@ export class AccountController {
       return {
         id: user.id,
         version: null,
-        // The RoleGuard has checked it is a role, at least User (D1).
+        // The RoleGuard has checked it is a role, at least User.
         role: role as string,
         createdAt: new Date(user.createdAt).toISOString(),
         // Plan 4e: whether the person must agree to the terms of use before using the account,
@@ -114,9 +114,9 @@ export class AccountController {
 
   /**
    * Command `Agree` (plan 4e): the person agrees to the latest version of the terms of use or
-   * the testimony consent, the version the page showed, in their own session (D27). Idempotent;
+   * the testimony consent, the version the page showed, in their own session. Idempotent;
    * an older version is `409 agreement_version_changed`. No `If-Match` or `Idempotency-Key` (a
-   * listed exception to D29).
+   * listed exception to the If-Match and Idempotency-Key rule).
    */
   @Post('agreements/:agreement')
   @HttpCode(HttpStatus.OK)
@@ -136,10 +136,10 @@ export class AccountController {
   }
 
   /**
-   * "Delete my account" (D39, D82; the profile's Your data): erases the person on api-user's own
+   * "Delete my account" (the profile's Your data): erases the person on api-user's own
    * login (their session can't delete stories), then deletes their media at Bunny and their Clerk
    * account. Answers 202 once the database half has committed; a Bunny or Clerk deletion that
-   * fails is retried later (D40). No `If-Match` or `Idempotency-Key` (a listed exception, D29):
+   * fails is retried later. No `If-Match` or `Idempotency-Key` (a listed exception):
    * it can only happen once, and a repeat finds nothing to erase. It is also how a person
    * withdraws all consent (plan 4e): their agreements go with the account.
    */

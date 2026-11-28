@@ -1,5 +1,5 @@
 /**
- * "Newest only" (W2-1 A; Joel, 2026-11-09, worker-and-gcloud-sign-in.html): the signing service
+ * "Newest only" (Joel, 2026-11-09, worker-and-gcloud-sign-in.html): the signing service
  * renews a machine's certificate only if it is the newest one issued for that machine. The newest
  * one's serial and expiry (and, below, the certificate itself) are one small JSON object per machine in a private London Cloud Storage
  * bucket (infra/terraform/modules/gcp/worker_identity.tf); not a database. A copied certificate
@@ -11,7 +11,7 @@
  * Writes carry the generation that was read (ifGenerationMatch), so two renewals of the same
  * certificate can't both win.
  *
- * A lost reply (W3-1 A; Joel, 2026-11-09): the record also holds the newest certificate itself
+ * A lost reply (Joel, 2026-11-09): the record also holds the newest certificate itself
  * (public), the SHA-256 of the key it was issued for, and the serial of the certificate it
  * replaced. A worker whose reply was lost still holds that previous certificate and asks again
  * with the same new key (it saved the key first); it gets the recorded certificate back,
@@ -30,7 +30,7 @@ export interface NewestCertificate {
   notAfter: string;
   /**
    * SHA-256 (lower-case hex) of the public key (SPKI DER) the certificate was issued for, and the
-   * certificate itself (PEM). Absent in a record written before W3-1: no replay then.
+   * certificate itself (PEM). Absent in a record written before replays were kept: no replay then.
    */
   keySha256?: string;
   certificate?: string;
@@ -44,7 +44,7 @@ export interface NewestRecord extends NewestCertificate {
 }
 
 export interface NewestRecords {
-  /** The machine's record, or null if it has none (never enrolled, or enrolled before W2-1). */
+  /** The machine's record, or null if it has none (never enrolled, or enrolled before the newest-only rule). */
   read(machine: string): Promise<NewestRecord | null>;
   /**
    * Writes the machine's record. With `ifGeneration`, only if the record is still that
@@ -98,7 +98,7 @@ export function isNewest(
 /**
  * The recorded newest certificate, if this request is a retry of the renewal that made it: the
  * caller proved `current`, the certificate that renewal replaced, and asks for the same key the
- * newest one was issued for (W3-1 A). Otherwise null (refuse as "not the newest").
+ * newest one was issued for. Otherwise null (refuse as "not the newest").
  */
 export function replayFor(
   record: NewestCertificate | null,

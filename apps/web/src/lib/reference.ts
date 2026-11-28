@@ -1,5 +1,5 @@
 /**
- * The reference people see under an error (LG-1, LG-1b A, LG-4 A; Joel 22–24 Nov 2026): a UUID
+ * The reference people see under an error (Joel 22–24 Nov 2026): a UUID
  * v7, unique for every error. The browser makes one before each call to our APIs and sends it as
  * the W3C `traceparent` trace id (the same 128 bits without dashes), so the API's wide event
  * carries it as `ref`; when there is nothing to link (a crash in the page, a page that couldn't

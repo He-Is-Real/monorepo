@@ -9,7 +9,7 @@ import type { Theme, ThemeCategory } from '@/lib/browse';
  * Each category's name shows once, over one row of its themes. Folded, a row holds only the
  * category's highlighted themes and any chosen one; a category with neither isn't shown.
  * "More themes" unfolds every row in place (and shows the hidden categories in their usual
- * order), with a search beside it (plain "contains", ignoring capitals; A12) that narrows the
+ * order), with a search beside it (plain "contains", ignoring capitals) that narrows the
  * same rows. Chosen themes always stay in view, whatever the search says.
  *
  * What a theme looks like (a checkbox when sharing, a link when browsing) is the caller's: the

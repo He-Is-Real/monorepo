@@ -181,7 +181,7 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
         /^POST \/v1\/stories\/:id\/submit 201 in \d+ ms$/,
       ),
       'logging.googleapis.com/trace': `projects/heisreal-test/traces/${traceId(1)}`,
-      // Deployment details (LG-10): which build, revision and environment answered.
+      // Deployment details: which build, revision and environment answered.
       service: {
         name: 'api-user',
         version: '1fb357f4c0de',

@@ -19,7 +19,7 @@ export interface DeletedStoryMedia {
 }
 
 /**
- * A deleted story's files at Bunny, at once (D71; DEL-1 for an Admin's Delete and OD-1 for the
+ * A deleted story's files at Bunny, at once (an Admin's Delete and the
  * owner's, Joel 2026-11-14): its videos at Bunny Stream and its picture folder in the images zone.
  * Only after the delete has committed, and it never fails the Delete: the deletions run side by
  * side under one time budget, and a video or folder that couldn't go, or hadn't gone when the

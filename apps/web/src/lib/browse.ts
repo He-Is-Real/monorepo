@@ -11,13 +11,13 @@ import {
   unavailableFrom,
 } from './public-stories';
 
-// D32: web reads from api-public-read only, server-side, with nothing from the visitor's request
-// (no cookies, no headers). Anything that holds stories is fetched fresh (D51: `no-store`): Next's
+// web reads from api-public-read only, server-side, with nothing from the visitor's request
+// (no cookies, no headers). Anything that holds stories is fetched fresh (`no-store`): Next's
 // `revalidate` keeps serving its last copy while a refresh fails, and a `404` never replaces it,
 // so a hidden, edited or erased story could stay on the site. Only themes are kept for a
 // minute: they hold no story data.
 
-// The theme and format filter every story list shares (libs/story-filters, revised OQ-2).
+// The theme and format filter every story list shares (libs/story-filters).
 export { type StoryFormat, THEME_ID };
 export type BrowseSort = 'latest' | 'oldest' | 'relevance';
 
@@ -41,7 +41,7 @@ export interface ThemeCategory {
 
 /**
  * `StorySummary`: a card. The picture's size (`thumbnailWidth`/`thumbnailHeight` or `image`) and
- * the `excerpt` are what the masonry predicts its height from (D55).
+ * the `excerpt` are what the masonry predicts its height from.
  */
 export interface StorySummary {
   id: string;
@@ -65,11 +65,11 @@ export interface StorySummary {
   isNew: boolean;
 }
 
-/** D72: a story is new for 7 days after it's published. */
+/** A story is new for 7 days after it's published. */
 export const NEW_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * D72: "NEW" on a card while its story was published less than 7 days ago. Nothing is stored
+ * "NEW" on a card while its story was published less than 7 days ago. Nothing is stored
  * per person. Only web's server decides, against its own clock, when it fetches the cards (the
  * browser never re-computes it, so hydration can't disagree and a visitor's wrong clock changes
  * nothing). A page served from a cache shows the badge as it was when it was rendered.
@@ -96,7 +96,7 @@ export interface StoryPage {
 export interface BrowseParams {
   /** A visitor's search; trimmed, and cut to the API's 200 characters. */
   q?: string;
-  /** Theme ids: only stories with every one (BS-6 B). */
+  /** Theme ids: only stories with every one. */
   themes?: string[];
   format?: StoryFormat;
   sort?: BrowseSort;
@@ -151,7 +151,7 @@ export const MAX_IDS = 50;
  * `GET /v1/stories?id=…`: the cards of the stories among `ids` that are public now, newest
  * first (hearts kept on a device, M2). Anonymous: api-public-read learns which stories, never
  * who asks. At most {@link MAX_IDS} valid ids. Never NEW: these are the person's favourites,
- * shown like the signed-in list, whose cards come from api-user in the browser (D72).
+ * shown like the signed-in list, whose cards come from api-user in the browser.
  */
 export async function storyCardsByIds(
   ids: readonly string[],
@@ -183,7 +183,7 @@ export async function getRelatedStories(slug: string): Promise<RelatedResult> {
 
 /**
  * `GET /v1/themes`: the themes to browse by, by category (themes plan v3). Highlighted themes
- * always; the others once a published story uses them. No counts (D62).
+ * always; the others once a published story uses them. No counts.
  */
 export async function listThemes(): Promise<ThemeCategory[]> {
   const body = (await json(await get('/v1/themes', { cached: true }))) as
@@ -208,7 +208,7 @@ async function get(
       ? await fetch(url, {
           headers: {
             accept: 'application/json',
-            // RL-8 A: web's calls share the website's allowance at api-public-read.
+            // web's calls share the website's allowance at api-public-read.
             [WEBSITE_KEY_HEADER]: websiteKey(),
           },
           next: { revalidate: REVALIDATE_SECONDS },
@@ -217,7 +217,7 @@ async function get(
       : await fetch(url, {
           headers: {
             accept: 'application/json',
-            // RL-8 A: web's calls share the website's allowance at api-public-read.
+            // web's calls share the website's allowance at api-public-read.
             [WEBSITE_KEY_HEADER]: websiteKey(),
           },
           cache: 'no-store',

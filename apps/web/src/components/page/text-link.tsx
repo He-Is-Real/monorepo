@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { TextLink as LibraryTextLink } from '@heisreal/web-ui';
 
 /**
- * A link that looks like a link: the library's `TextLink` (TX-6 A, Joel, 21 November 2026):
+ * A link that looks like a link: the library's `TextLink` (Joel, 21 November 2026):
  * `inline` in a sentence (underlined), `standalone` on its own (semibold, underlined on hover,
  * 44 px; `touch` gives an underlined one 44 px too). Internal paths use Next's Link; external and mailto links are plain anchors that send
  * no referrer.

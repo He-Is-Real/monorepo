@@ -6,7 +6,7 @@ export function isSlug(slug: string): boolean {
   return slug.length <= 200 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug);
 }
 
-/** Unknown, malformed or unpublished: the same `404` (D30). */
+/** Unknown, malformed or unpublished: the same `404`. */
 export const notFound = () =>
   new ProblemException(
     HttpStatus.NOT_FOUND,

@@ -39,7 +39,7 @@ import { MAX_TRIES } from '@heisreal/logging';
 import { note, writeRetryLimit } from '@heisreal/logging/event';
 
 const STAFF_ROLES: readonly StaffRole[] = ['Moderator', 'Admin'];
-/** G7 (Joel, 2026-11-11): "just enforce @heisreal.today domain emails only". */
+/** Joel, 2026-11-11: "just enforce @heisreal.today domain emails only". */
 const STAFF_EMAIL = /^[a-z0-9._%+-]+@heisreal\.today$/;
 
 /** The baseline admins (S-4), from `baseline-admins.json`, lower-case. */
@@ -108,7 +108,7 @@ const clerkUnavailable = () =>
     'Bad gateway',
   );
 
-/** The path's email, lower-case, if it is a staff email (G7). */
+/** The path's email, lower-case, if it is a staff email. */
 function staffEmail(raw: string): string {
   const email = String(raw ?? '')
     .trim()
@@ -146,7 +146,7 @@ const isLastAdmin = (err: unknown) =>
   err instanceof DatabaseQueryError && err.message.includes('staff:last_admin');
 
 /**
- * The staff list and its changes, in the order G8 B sets: Clerk first (the source of truth), then
+ * The staff list and its changes, in this order: Clerk first (the source of truth), then
  * the `staffMember` row. Afterwards (and if the database refuses: the last Admin, a change that
  * overlapped another) Clerk is set again to exactly what the row says, so the two agree.
  */
@@ -293,8 +293,8 @@ export class Staff {
 }
 
 /**
- * api-admin.yaml, tag Staff (S-1 to S-4, G7, G8 B, G24; Joel 2026-11-11): the Staff page's list
- * and its changes, for Admins only (D1). A change takes effect when the person's session token
+ * api-admin.yaml, tag Staff (S-1 to S-4; Joel 2026-11-11): the Staff page's list
+ * and its changes, for Admins only. A change takes effect when the person's session token
  * is next renewed, within about a minute.
  */
 @Controller('v1/admin/staff')
@@ -349,7 +349,7 @@ export class StaffController {
 
 /**
  * How often, and how long, the baseline step tries before giving up until the next start: three
- * tries 30 s apart, about a minute (the retries rule, kind 2, RT-12: it was 20 over ten minutes).
+ * tries 30 s apart, about a minute (the retries rule, kind 2, it was 20 over ten minutes).
  * A database restart outlasts that: the step is then skipped, and the next start of api-admin
  * (every deploy) does it.
  */
@@ -359,7 +359,7 @@ const BASELINE_RETRY_MS = 30_000;
 const BASELINE_STARTUP_WAIT_MS = 15_000;
 
 /**
- * S-4 (Joel, 2026-11-11): "hardcode in the config file a baseline set of admin emails
+ * Joel, 2026-11-11: "hardcode in the config file a baseline set of admin emails
  * info@heisreal.today and joel@heisreal.today incase we need to reset in the future via pipeline
  * or accidentally lock ourselves out". Each time api-admin starts (so on every deploy), every
  * baseline admin is made Admin on the list, added back if missing, and in Clerk where an account

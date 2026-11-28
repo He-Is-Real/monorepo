@@ -3,7 +3,7 @@
 # organisation admin listed in `admins` (README.md here; infra/terraform/README.md, "Where data
 # lives"). access.tf grants them what the two settings below need.
 
-# D104: new projects' log buckets, Google's 400-day audit logs (`_Required`) included, are
+# New projects' log buckets, Google's 400-day audit logs (`_Required`) included, are
 # created in London. Existing buckets keep their location: Google fixes it at creation.
 # Adopted with an import block in the live root. The provider sends every field on update, so
 # the other two are declared as they are (no CMEK, _Default sink on) rather than left to reset.
@@ -17,7 +17,7 @@ resource "google_logging_organization_settings" "this" {
   depends_on = [google_organization_iam_member.log_settings_admin]
 }
 
-# D102: Google Cloud refuses to create a location-bound resource outside these locations, so a
+# Google Cloud refuses to create a location-bound resource outside these locations, so a
 # mistake fails at apply time instead of quietly creating something abroad. It checks new
 # resources (including new VMs when GKE scales) and, for some services, updates.
 resource "google_org_policy_policy" "resource_locations" {

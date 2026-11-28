@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes apps/web/src/lib/card-glyphs.ts: how wide each character is in DM Sans as the site
-// serves it, so lib/masonry.ts can wrap the story card's text as a browser does (D55), and the
+// serves it, so lib/masonry.ts can wrap the story card's text as a browser does, and the
 // pairs of characters the font kerns closer or apart (`Te` closer; DM Sans spaces `/` from a
 // capital after it): a text's widths plus its pairs' add up to at least what a browser draws. The card draws its text without hinting (`text-rendering: geometricPrecision`, which
 // Chromium on Linux would otherwise use to round each letter to whole pixels: `t` at 15 px is 7

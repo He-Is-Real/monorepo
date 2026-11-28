@@ -6,19 +6,18 @@ import { TextLink } from '@/components/page/text-link';
 import { reportBrowserCrash } from '@/lib/error-reports';
 
 /**
- * Anything a page couldn't render. Search engines are told not to index it (PC-3 A, Joel,
+ * Anything a page couldn't render. Search engines are told not to index it (Joel,
  * 2026-11-22), like the "not found" page: with page caching the answer is 200, so the tag is what
- * keeps a crash out of search results. Both cases end with a reference made here, in the browser
- * (LG-1, LG-1c).
+ * keeps a crash out of search results. Both cases end with a reference made here, in the browser.
  *
  * - **On the server** (the error comes with Next's `digest`; most likely api-public-read being
- *   unreachable, or a rate limit, which looks exactly like this, RL-5): only "Something went
+ *   unreachable, or a rate limit, which looks exactly like this): only "Something went
  *   wrong. Please try again later." (Joel, 2026-11-09). No error details or backend state reach
  *   the visitor; the server logged it (onRequestError), so nothing is sent from here.
  * - **In the browser** (no digest): "This page stopped working. Reloading it usually fixes this."
- *   with *Reload page* (LG-13c, Joel 25 Nov 2026: a message fitting the error where it isn't
+ *   with *Reload page* (Joel 25 Nov 2026: a message fitting the error where it isn't
  *   sensitive; a crash in this browser's own copy of the page tells nobody anything about our
- *   side). It is reported with the reference (`browser_crash`, LG-1c), from this page's memory
+ *   side). It is reported with the reference (`browser_crash`), from this page's memory
  *   only.
  */
 export default function ErrorPage({

@@ -1,6 +1,6 @@
 /**
- * The picture check at submit (Joel, 2026-10-30: m2-remaining-decisions R3 = A, with its extra
- * suggestion; m2-media-ready-plan D128 B). api-user reads only the first bytes of the story's
+ * The picture check at submit (Joel, 2026-10-30: m2-remaining-decisions, the first-bytes picture check, with its extra
+ * suggestion; m2-media-ready-plan: story pictures are checked too). api-user reads only the first bytes of the story's
  * picture from the images zone. They say whether it is the clean WebP the person's page made:
  * all of it there (the RIFF header's size and the zone's agree with the size recorded at upload),
  * really a WebP (`RIFF` … `WEBP` of an even size, then a `VP8 `, `VP8L` or `VP8X` first chunk long

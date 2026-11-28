@@ -11,7 +11,7 @@ import type { Delivery, JobDeps, LogEntry } from './worker';
 import type { WriterReply } from './writer';
 
 /**
- * The worker's one wide event per job (`event: "job"`; the writing-logs skill, LG-2 C and LG-4 A):
+ * The worker's one wide event per job (`event: "job"`; the writing-logs skill):
  * started when Dapr hands a delivery over, written once when the worker has answered Dapr. It
  * holds the job's ids, each step with its time and how it went (`job.steps`: Bunny's check, each
  * call to the result writer, the render), the picture video's size, where the message went

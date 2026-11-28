@@ -14,7 +14,7 @@ const keep = (f: DetachedFile) =>
   f.format === 'image' && !STORY_IMAGE_PATH.test(f.key);
 
 /**
- * Replaced and removed files (R12; db review 2, section 6 item 7): a video, audio file or picture
+ * Replaced and removed files (db review 2, section 6 item 7): a video, audio file or picture
  * its story stopped pointing at (storyFile.detachedAt), once no upload link for it can still be
  * used. The file goes at Bunny Stream or in the images zone (already gone is fine: a 404 counts
  * as done, so a dev-seed placeholder's made-up id costs one 404), then its row records
@@ -58,8 +58,8 @@ export const detachedFilesTask: Task = {
 };
 
 /**
- * storyFile rows that no longer count towards the upload limits (7 days, D113) and whose file is
- * removed or whose story is gone (R12). Only rows: no file is deleted here.
+ * storyFile rows that no longer count towards the upload limits (7 days) and whose file is
+ * removed or whose story is gone. Only rows: no file is deleted here.
  */
 export const oldFileRowsTask: Task = {
   name: 'old-file-rows',

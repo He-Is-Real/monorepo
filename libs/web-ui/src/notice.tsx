@@ -11,7 +11,7 @@ const KIND: Record<NoticeKind, { box: string; ink: string }> = {
   info: { box: 'border-info bg-info/10', ink: 'stroke-info' },
 };
 
-/** A1's plain icons, drawn in the kind's colour. */
+/** The chosen notice design's plain icons, drawn in the kind's colour. */
 function Icon({ kind }: { kind: NoticeKind }) {
   return (
     <svg
@@ -45,18 +45,18 @@ function Icon({ kind }: { kind: NoticeKind }) {
 }
 
 /**
- * The site's notice (NT-1 A1, Joel, 21 November 2026: option A exactly as drawn in round 1):
+ * The site's notice (Joel, 21 November 2026: option A exactly as drawn in round 1):
  * something that just happened or needs attention, in one of four kinds by meaning: `danger`
  * (it went wrong), `warning` (needs a second look), `success` (done), `info` (worth knowing).
  * A tinted box, the whole box rounded, a 4 px bar on the left in the kind's colour, the kind's
  * plain icon, and an optional bold `title` on its own line. Words stay the page's text colour.
- * Its padding and gap are A1's pixels, so large text grows the words (and the icon with them),
+ * Its padding and gap are the chosen notice design's pixels, so large text grows the words (and the icon with them),
  * not the space round them: a button inside keeps room for whole words on a 320 px phone.
  *
  * It adds no live-region role: the page passes `role="alert"` or `role="status"` where it
  * announces today, and for a region that must be in the page before its words arrive, keeps
  * the role on its own wrapper with the Notice inside. Quiet context (the weekly limit, empty
- * lists) is `Quiet`, not a notice (NT-2 B).
+ * lists) is `Quiet`, not a notice.
  */
 function Notice({
   kind,

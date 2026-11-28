@@ -15,18 +15,18 @@ import {
 import type { QueuedJob } from './media-queue';
 
 /**
- * An audio story's picture video (Joel, 2026-11-07: audio-picture-video.html decisions 1B and
- * 2 = K1, 4 = own shape). A render job names the audio file whose sound the worker takes (the
+ * An audio story's picture video (Joel, 2026-11-07: audio-picture-video.html: a new
+ * picture video, a one-hour upload pass, the picture's own shape). A render job names the audio file whose sound the worker takes (the
  * story's file when the job was written). The worker asks the writer for a pass, makes the video
  * and uploads it to a NEW Bunny video, then tells the writer it's done:
  *
  * 1. `upload-pass`: the writer decides whether a picture video is still needed (below). If so, it
- *    makes the new Bunny video (titled with the story's id, D69), or reuses the one an earlier try
+ *    makes the new Bunny video (titled with the story's id), or reuses the one an earlier try
  *    made (mediaJob.madeFile), and answers a one-hour TUS pass for that one video only, the
  *    picture's path and a 10-minute link to it (none: the site's default background). The full
  *    library key never leaves Google Cloud.
  * 1a. `sound-link`: holding its render slot and about to download, the worker asks for a 2-minute
- *    link to one MP4 copy of the audio file's sound (Joel, 2026-11-08, R3: single-file links on
+ *    link to one MP4 copy of the audio file's sound (Joel, 2026-11-08: single-file links on
  *    a need-to-use basis), read straight from the library's storage, never a cached copy. One
  *    link per file and per download, never issued up front, cached or reused.
  * 2. `rendered`: in one transaction, the writer adds the new video's storyFile row (renderOf: the
@@ -57,7 +57,7 @@ export type PassReply =
   | {
       outcome: 'render';
       renderVideoId: string;
-      /** The new video's title at Bunny, its story's id (D69): the upload's metadata says it too. */
+      /** The new video's title at Bunny, its story's id: the upload's metadata says it too. */
       title: string;
       upload: UploadPass;
       /** The picture's path in the images zone, or null: the site's default background. */

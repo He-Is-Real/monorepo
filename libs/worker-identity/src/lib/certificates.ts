@@ -1,5 +1,5 @@
 /**
- * The worker's own identity (W1-A; Joel, 2026-11-08, worker-and-gcloud-sign-in.html): X.509
+ * The worker's own identity (Joel, 2026-11-08, worker-and-gcloud-sign-in.html): X.509
  * certificates our own authority signs, which Google's workload identity federation trusts
  * (infra/terraform/modules/gcp/worker_identity.tf). The authority's key is a Cloud KMS key that
  * never leaves Google; whoever signs passes a `Signer` that calls it.

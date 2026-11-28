@@ -28,7 +28,7 @@ import {
 import { forgetShareStorageOf } from '@/lib/share-storage';
 import { signedInAs, useOwnNotice } from './use-own-data';
 
-/** What the person types to delete their account (D88: a typed confirmation). */
+/** What the person types to delete their account (a typed confirmation). */
 const CONFIRM_WORD = 'delete';
 
 /**
@@ -75,12 +75,12 @@ const outcomeUnknown = (err: unknown) =>
   (err instanceof ApiUserProblem && err.status >= 500);
 
 /**
- * Your data (R6, Joel 2026-10-30): the profile's serious choices about the person's data, in one
+ * Your data (Joel 2026-10-30): the profile's serious choices about the person's data, in one
  * place. "Download my data" saves everything we hold about them as one JSON file (M2 plan PR 12;
  * Art 15, Art 20); "Delete my account" is how they withdraw their consent and erase everything
- * (D39, D82, D88; plan 4e, 8b P4: deleting the account is the withdrawal) after a typed
+ * (plan 4e, 8b P4: deleting the account is the withdrawal) after a typed
  * confirmation, and signs them out. Each story is edited or deleted on its own in My
- * submissions. Filled in by the browser (D83).
+ * submissions. Filled in by the browser.
  */
 export function YourData({ afterDeletion }: { afterDeletion: AfterDeletion }) {
   const session = usePersonalSession();
@@ -268,7 +268,7 @@ function DeleteAccount({ afterDeletion }: { afterDeletion: AfterDeletion }) {
             Your account is deleted. Signing you out…
           </Notice>
         ) : (
-          // DL-2 A: the Danger zone look of every delete that can't be undone. Its step asks for
+          // The Danger zone look of every delete that can't be undone. Its step asks for
           // the word typed first, so it brings its own form instead of the plain question.
           <DangerZone
             open={open}

@@ -27,7 +27,7 @@ import {
 } from './support/world';
 
 /**
- * D27 B: a person's reads and commands run in a SurrealDB session opened with their Clerk
+ * A person's reads and commands run in a SurrealDB session opened with their Clerk
  * session token (DEFINE ACCESS clerk, RS256, pinned PEM key), so the database itself
  * enforces ownership.
  */
@@ -419,7 +419,7 @@ describe('person sessions via Clerk JWT (D27 B)', () => {
         'editing',
         'rejected',
       ];
-      // The steps to each state, each by whoever may take it (R6).
+      // The steps to each state, each by whoever may take it.
       const path: Record<string, [Surreal | 'ann', string][]> = {
         draft: [],
         pending: [['ann', 'sent']],
@@ -530,7 +530,7 @@ describe('person sessions via Clerk JWT (D27 B)', () => {
         ok: false,
         error: expect.stringContaining('status_step'),
       });
-      // Everything may change while editing (M3-6 A), and it goes back for review.
+      // Everything may change while editing, and it goes back for review.
       await run(
         ann,
         `UPDATE story:ann_live SET title = 'Edited live', themeRefs = [theme:doubt]`,
@@ -740,7 +740,7 @@ describe('person sessions via Clerk JWT (D27 B)', () => {
       expect(await statusOf(migrator, 'ann_rejected')).toBe('rejected');
     });
 
-    // OV-1 C, OV-2 A (Joel, 2026-11-20): only a moderator overturns a rejection or a take-down,
+    // Joel, 2026-11-20: only a moderator overturns a rejection or a take-down,
     // and only by the moves decided; nobody else, and nothing more.
     it('only a moderator overturns: the person can’t, and no one makes a move outside the rules', async () => {
       const entries = (id: string) =>

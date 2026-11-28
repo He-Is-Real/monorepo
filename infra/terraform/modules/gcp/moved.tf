@@ -1,4 +1,4 @@
-# D33/D36 rename: api-read -> api-public-read. These keep the state history,
+# The service rename: api-read -> api-public-read. These keep the state history,
 # but the Cloud Run service name and the service account ID can't change in
 # GCP, so the plan still replaces the service, its service account and their
 # IAM bindings. Remove once every environment has applied them.

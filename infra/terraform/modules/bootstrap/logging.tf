@@ -1,4 +1,4 @@
-# D101: the project's own logs (Cloud Run, GKE and SurrealDB output, request logs with visitors'
+# The project's own logs (Cloud Run, GKE and SurrealDB output, request logs with visitors'
 # IP addresses) are stored in London. Google creates every project's `_Default` log bucket in
 # `global` and a bucket's location is fixed at creation, so we add a London bucket and point the
 # existing `_Default` sink at it, in place. Old entries in the global `_Default` bucket expire on
@@ -6,7 +6,7 @@
 #
 # Google's audit logs (`_Required` sink and bucket, 400 days) are untouched: neither can be
 # changed. Only a project created after the organisation's default log location is London
-# (modules/org, D104, applied from live/org) gets a London `_Required` bucket.
+# (modules/org, applied from live/org) gets a London `_Required` bucket.
 
 locals {
   # Everything except Google's audit logs, which the `_Required` sink takes. The same filter
@@ -55,7 +55,7 @@ resource "google_logging_project_sink" "default" {
   ])
   filter = local.default_sink_filter
 
-  # Search words stay off Cloud Run's own request lines (LG-2g A, Joel 2026-11-24): Cloud Run logs
+  # Search words stay off Cloud Run's own request lines (Joel 2026-11-24): Cloud Run logs
   # every request's full address next to the visitor's IP, and a search address carries the words
   # (`/stories?q=…`, `/v1/stories?q=…`) or the chosen themes, our tags (`?theme=…`). Our own
   # `event: "search"` keeps the words without who searched (libs/logging). Narrow on purpose: only

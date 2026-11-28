@@ -25,11 +25,11 @@ const PLACEHOLDER = /^00000000-0000-0000-0000-[0-9a-f]{12}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
- * One entry of a story's status log on the way to its final status (R6), as the person or a
+ * One entry of a story's status log on the way to its final status, as the person or a
  * moderator would add it: who (`actor`), when (`at`) and the moderator's note to the person.
  */
 export interface Step {
-  /** The status log action (R6; Story states, Joel 2026-11-11). */
+  /** The status log action (Story states, Joel 2026-11-11). */
   action: 'sent' | 'editStarted' | 'approved' | 'rejected' | 'changesRequested';
   actor: 'person' | 'moderator';
   /** The moderator's feedback to the author (a changes request's or rejection's comment). */
@@ -40,12 +40,12 @@ export interface Step {
 /** The variables the seed script binds (seed.ts). No secrets, no SurrealQL text. */
 export interface SeedVars {
   people: string[];
-  /** D112: Clerk user ids of dev's test accounts, marked trusted submitters. */
+  /** Clerk user ids of dev's test accounts, marked trusted submitters. */
   testAccounts: string[];
   /** Plan 4e: Clerk user ids of dev's test accounts put back to never having agreed. */
   newcomerAccounts: string[];
   moderator: string;
-  /** EM-1: the made-up email on the moderator's entries (example.com: test data only). */
+  /** The made-up email on the moderator's entries (example.com: test data only). */
   staffEmail: string;
   categories: { id: string; name: string }[];
   themes: {
@@ -61,7 +61,7 @@ export interface SeedVars {
     /** The draft as its author creates it: its content. */
     draft: Record<string, unknown>;
     /**
-     * Its uploads (R12): each a storyFile row of its own (a story points only at its own rows):
+     * Its uploads: each a storyFile row of its own (a story points only at its own rows):
      * its key (the Bunny video id, a placeholder's made-up id, or the picture's path) and fields.
      */
     media?: { key: string; row: Record<string, unknown> };
@@ -70,7 +70,7 @@ export interface SeedVars {
     /** Approved stories: their approved entry's publishedAt (browse order). */
     publishedAt?: Date;
     /**
-     * Block list (G21 D; EM-1 B): what its "sent" entries were sent with, made up so Admins see
+     * Block list: what its "sent" entries were sent with, made up so Admins see
      * both on dev: an example.com email for its submitter and a documentation address
      * (192.0.2.0/24, RFC 5737).
      */
@@ -110,7 +110,7 @@ export function stepsFor(story: StoryFixture, end: Date): Step[] {
       steps.push({ action: 'sent', actor: 'person' });
     }
   }
-  // Edit (ED-1, ED-4): taken down by its owner, from pending or published.
+  // Edit: taken down by its owner, from pending or published.
   if (story.status === 'editing')
     steps.push({ action: 'editStarted', actor: 'person' });
   return steps.map((step, i) => ({
@@ -188,7 +188,7 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
         p(`${s.media.clip} isn't ${s.format}`);
     }
 
-    // A2: approval needs every upload processed.
+    // Approval needs every upload processed.
     if (s.status === 'approved') {
       if (s.media && s.media.processing !== 'ready')
         p("approved, but its media isn't ready");
@@ -213,7 +213,7 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
     if (['draft', 'pending'].includes(s.status) && reviews.length > 0) {
       p(`a ${s.status} story has no reviews here`);
     }
-    // Edit is pressed on a story waiting for review or published (ED-1, ED-4).
+    // Edit is pressed on a story waiting for review or published.
     if (s.status === 'editing' && last !== undefined && last !== 'approve') {
       p('an editing story was taken down while pending or published');
     }
@@ -235,7 +235,7 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
     if (s.image && !media.images[s.image.file])
       p(`${s.image.file} hasn't been uploaded (bunny-media.json)`);
 
-    // R12: a story points only at its own storyFile rows, so each upload belongs to one story;
+    // A story points only at its own storyFile rows, so each upload belongs to one story;
     // another story with the same clip uses a placeholder of its own, and is never public.
     const placeholder = s.media?.placeholder;
     if (placeholder !== undefined) {
@@ -321,7 +321,7 @@ export function buildVars(
 }
 
 /**
- * A clip's storyFile row: what processing would have recorded for it (R12). With a placeholder
+ * A clip's storyFile row: what processing would have recorded for it. With a placeholder
  * (a story never public): a row of its own under that made-up id, with the clip's facts only once
  * processed, and its thumbnail's path under that id (nothing is there at Bunny).
  */
@@ -361,7 +361,7 @@ function mediaFile(
   };
 }
 
-/** A picture's storyFile row (R12): its path is the key. */
+/** A picture's storyFile row: its path is the key. */
 function imageFile(file: ImageId, media: BunnyMedia, processing?: string) {
   const uploaded = media.images[file];
   if (!uploaded) throw new Error(`${file} hasn't been uploaded`);

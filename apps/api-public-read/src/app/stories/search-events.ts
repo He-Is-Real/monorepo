@@ -15,11 +15,11 @@ import { type BrowseQuery, parseBrowseQuery } from './browse.query';
 
 const SEARCHES = Symbol('searches stories');
 
-/** Marks the browse route: a request with words or themes is a search (LG-2g A). */
+/** Marks the browse route: a request with words or themes is a search. */
 export const SearchesStories = () => SetMetadata(SEARCHES, true);
 
 /**
- * The separate search event (LG-2g A) for every search, however it was answered. Registered
+ * The separate search event for every search, however it was answered. Registered
  * before PublicCacheInterceptor, so it wraps it: a search answered from memory (or as the
  * restart fallback) is still a search someone made, and gets its own event from the final
  * answer. The terms go there only, never on the request's event; whoever searched only as

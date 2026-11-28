@@ -1,4 +1,4 @@
--- access-clerk.surql: person sessions (D27 B). Applied with the schema-NN-*.surql files, in the same
+-- access-clerk.surql: person sessions. Applied with the schema-NN-*.surql files, in the same
 -- transaction, only when Terraform has Clerk's key (var.clerk_jwt_public_key, M0 task 0.5).
 -- Without it the runner removes this access instead (REMOVE ACCESS IF EXISTS clerk), so no
 -- token can open a person session: there is never a stand-in key whose private half exists.

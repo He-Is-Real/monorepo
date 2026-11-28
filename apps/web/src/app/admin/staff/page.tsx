@@ -18,10 +18,10 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * /admin/staff (S-1 to S-4, G7, G8 B, G24; Joel 2026-11-11): the staff list, and adding,
- * changing and removing Moderators and Admins. For Admins only (D1): the page asks api-admin from
- * the browser with the person's own token (D31), and api-admin refuses anyone else; web's server
- * renders the same shell for everyone (D32) and only hands over api-admin's address.
+ * /admin/staff (S-1 to S-4; Joel 2026-11-11): the staff list, and adding,
+ * changing and removing Moderators and Admins. For Admins only: the page asks api-admin from
+ * the browser with the person's own token, and api-admin refuses anyone else; web's server
+ * renders the same shell for everyone and only hands over api-admin's address.
  */
 export default async function AdminStaffPage() {
   await connection();

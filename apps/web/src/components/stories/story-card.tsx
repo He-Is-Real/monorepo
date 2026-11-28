@@ -1,6 +1,6 @@
 /* eslint-disable @heisreal/web-ui/no-text-look -- a card's text is sized from the masonry's
    measured metrics (lib/card-metrics.ts, the --card-* variables), so the story grid's predicted
-   heights stay right; its NEW pill is unchanged (web library round 3). The quiet grey is TX-1 A's. */
+   heights stay right; its NEW pill is unchanged (web library round 3). The quiet grey is the one quieter grey. */
 import Image from 'next/image';
 import Link from 'next/link';
 import type { StorySummary } from '@/lib/browse';
@@ -13,7 +13,7 @@ import { CardHeart } from './heart-button';
 import { Tag } from '@heisreal/web-ui';
 
 // A story's card (browse, home, related). Its sizes come from lib/card-metrics.ts (custom
-// properties, `--card-…`), which lib/masonry.ts predicts its height from (D55); its parts mirror
+// properties, `--card-…`), which lib/masonry.ts predicts its height from; its parts mirror
 // that prediction, so change them together. Its text is drawn without hinting
 // (`geometricPrecision`): Chromium on Linux would otherwise round each letter to whole pixels,
 // wider than the font's own widths the masonry wraps text with (lib/card-glyphs.ts). The card's
@@ -21,7 +21,7 @@ import { Tag } from '@heisreal/web-ui';
 // and themes stay plain text. On video and audio cards the media area plays the story instead
 // (card-player.tsx), so the link covers only the text below it. No counts or metrics of any kind (design principles).
 // The person's heart sits in the top-right corner, over the picture when there is one, so it
-// never changes the card's height; it fills in from the browser (heart-button.tsx, D83).
+// never changes the card's height; it fills in from the browser (heart-button.tsx).
 
 /** Home's uniform media box (the mockup's 16:10). */
 const UNIFORM_ASPECT = 16 / 10;
@@ -45,7 +45,7 @@ function placeholderFor(id: string) {
 }
 
 /**
- * D72: "NEW" while the story is less than 7 days old (`story.isNew`, decided on web's server).
+ * "NEW" while the story is less than 7 days old (`story.isNew`, decided on web's server).
  * The mockup's teal pill on the site's tokens: the link-hover teal on a teal tint (about 6:1 in
  * both themes). It sits in the card's top line, at its 20 px height, so it never covers the
  * picture, the play button or the player, and the masonry's predicted heights stay right. Words,
@@ -72,7 +72,7 @@ const CardMetrics = () => (
 );
 
 /**
- * A card's picture and its clamped shape (D53), as browse shows it; null for a written story
+ * A card's picture and its clamped shape, as browse shows it; null for a written story
  * without an image (home's `uniform` gives it a 16:10 placeholder instead).
  */
 export function cardMedia(story: StorySummary, uniform = false) {
@@ -231,7 +231,7 @@ export function StoryCard({
         <Heading className="mb-(--card-title-after) line-clamp-(--card-title-lines) text-(length:--card-title-font) leading-(--card-title-line) font-semibold">
           <Link
             href={`/stories/${story.slug}`}
-            // No prefetch: a story's page reads the story, which signs its player link (D52);
+            // No prefetch: a story's page reads the story, which signs its player link;
             // links are signed only for stories someone opens or plays.
             prefetch={false}
             className="text-foreground outline-none after:absolute after:inset-0 after:content-[''] hover:text-foreground"

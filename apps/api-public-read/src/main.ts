@@ -1,5 +1,5 @@
 /**
- * api-public-read: anonymous public queries only (D33, D35); no auth. Connects to SurrealDB as a read-only (VIEWER) user.
+ * api-public-read: anonymous public queries only; no auth. Connects to SurrealDB as a read-only (VIEWER) user.
  * See project docs: context/future/architecture/service-topology.md
  */
 import { Logger } from '@nestjs/common';
@@ -10,11 +10,11 @@ import { AppModule } from './app/app.module';
 import { startTracing } from '@heisreal/logging/tracing';
 import { readSecret } from '@heisreal/secrets/read';
 
-// First: OpenTelemetry spans to Axiom where OpenTofu configured them (LG-15; off locally).
+// First: OpenTelemetry spans to Axiom where OpenTofu configured them (off locally).
 startTracing({ service: 'api-public-read', read: (name) => readSecret(name) });
 
 async function bootstrap() {
-  // D31: the browser calls this service directly, from web's origin only (CORS_ALLOWED_ORIGINS).
+  // The browser calls this service directly, from web's origin only (CORS_ALLOWED_ORIGINS).
   const app = await NestFactory.create(AppModule, {
     cors: corsOptions(),
     // A start-up failure exits with code 1 (failedToStart; a refused database sign-in logs one

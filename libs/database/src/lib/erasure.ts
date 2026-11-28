@@ -2,15 +2,15 @@ import { MAX_TRIES } from '@heisreal/logging';
 import { writeRetryLimit } from '@heisreal/logging/event';
 
 /**
- * Why an account is erased (D39), one per caller. `account_deleted` is "Delete my account" (also
+ * Why an account is erased, one per caller. `account_deleted` is "Delete my account" (also
  * how a person withdraws all consent, plan 4e): the Clerk account is queued for deletion too;
  * `clerk_user_deleted` is Clerk's `user.deleted` webhook: Clerk has already deleted it. Not
- * stored anywhere (R3: an erased account is just `status = 'deleted'`).
+ * stored anywhere (an erased account is just `status = 'deleted'`).
  */
 export type ErasureReason = 'account_deleted' | 'clerk_user_deleted';
 
 /**
- * EraseAccount (D39, D82, D40), run by api-user on its own service login in one transaction
+ * EraseAccount, run by api-user on its own service login in one transaction
  * (the steps are in schema-02-people.surql, above `fn::account::erase`). Bind `$clerkUserId` and `$reason`. The work is the
  * schema's `fn::account::erase` (the tombstone, the queued deletions outside the database, the
  * stories and everything else of the person's, and the stub user row, `status = 'deleted'`,
@@ -28,7 +28,7 @@ export const ERASE_ACCOUNT = `
   $erased;
   COMMIT TRANSACTION;`;
 
-/** A deletion outside the database that was queued (D40): `pendingDeletion`. */
+/** A deletion outside the database that was queued: `pendingDeletion`. */
 export interface PendingDeletion {
   key: string;
   kind: 'bunny_video' | 'image' | 'clerk_user';
@@ -63,7 +63,7 @@ export const PENDING_DELETION_FAILED = `
     RETURN NONE`;
 
 /**
- * A queued deletion failed again (the retries rule, kind 3, RT-11: a duty that must finish). It
+ * A queued deletion failed again (the retries rule, kind 3, a duty that must finish). It
  * keeps being tried, nightly and slowly, for ever; from its third failure on, every failure also
  * writes the shared ERROR line, `then: keeps_trying`, so a developer can see what is stuck.
  * `row.attempts`: the failures before this one.

@@ -6,12 +6,12 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  * Orphaned story videos (docs/runbooks/media.md, "Replaced and orphaned videos"): a video in the
  * stories' Stream library that no story shows. A video is deleted only if all of these hold:
  *
- * - it's a story video: titled with a story id (a ULID, D69), in no collection. So site videos
+ * - it's a story video: titled with a story id (a ULID), in no collection. So site videos
  *   (the `site-assets` collection) and dev-seed's clips (`dev-seed/clip-NN`) are never touched;
  * - Bunny made it more than 48 hours ago, so an upload in progress, a draft that's just been
  *   given it, and an upload whose outcome api-user couldn't tell (settled by the person's retry
  *   within the idempotency key's 24 hours) are left alone;
- * - no story points at it (story.mediaFile, R12), no file row made or renewed (a resume
+ * - no story points at it (story.mediaFile), no file row made or renewed (a resume
  *   signed its link again) in the last 48 hours names it, and no open render job made it (an
  *   audio story's picture video, made before its row).
  *

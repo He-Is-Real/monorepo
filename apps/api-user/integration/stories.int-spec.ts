@@ -23,9 +23,9 @@ import { AppModule } from '../src/app/app.module';
 
 /**
  * The submit flow for written stories (M2 plan PR 4) through api-user's real AppModule on its
- * own login (D13), as web's /share page calls it: create, autosave, resume, submit.
+ * own login, as web's /share page calls it: create, autosave, resume, submit.
  * The database is the behaviour here: "agree first" (plan 4e), the content lock, the text
- * minimum and D94's limits. Every answer is checked against api-user.yaml, like web's e2e stub of it.
+ * minimum and the weekly limit. Every answer is checked against api-user.yaml, like web's e2e stub of it.
  */
 describe('the submit flow for written stories', () => {
   const contract = new Contract('api-user.yaml');
@@ -496,7 +496,7 @@ describe('the submit flow for written stories', () => {
         format: 'audio',
       }),
     ).toMatchObject({ ok: true });
-    // The result writer's picture video of it (audio-picture-video.html decision 1B).
+    // The result writer's picture video of it (audio-picture-video.html).
     await run(
       await t.service('workflow'),
       `CREATE type::record('storyFile', $render) CONTENT {
@@ -667,7 +667,7 @@ describe('the submit flow for written stories', () => {
     expect(fine.res.status).toBe(200);
     expect(await storiesOf('blkok')).toEqual(['pending']);
     expect(await sentIp(fine.id)).toEqual(['203.0.113.2']);
-    // And the email it was sent with: the sign-in's verified one (EM-1 B).
+    // And the email it was sent with: the sign-in's verified one.
     expect(
       await rows(
         admin,

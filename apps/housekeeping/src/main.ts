@@ -51,9 +51,9 @@ async function main(): Promise<number> {
     new SecretManagerServiceClient(),
     config.project,
   );
-  // Every line also goes to Axiom where OpenTofu set it up (LG-3); never stops the job.
+  // Every line also goes to Axiom where OpenTofu set it up; never stops the job.
   await startAxiomLogs({ read: (name) => secrets.get(name) });
-  // Spans to the traces dataset (LG-15), with the same token; off where it isn't configured.
+  // Spans to the traces dataset, with the same token; off where it isn't configured.
   startTracing({ service: 'housekeeping', read: (name) => secrets.get(name) });
   return startHousekeeping({ config, secrets, log });
 }

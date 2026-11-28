@@ -40,7 +40,7 @@ export async function loadWebLogKeys(): Promise<void> {
 }
 
 /**
- * Starts the Axiom sink (LG-3) after the log keys, as the APIs' `LogKeysModule` does: on where
+ * Starts the Axiom sink after the log keys, as the APIs' `LogKeysModule` does: on where
  * OpenTofu set `AXIOM_DATASET`, `AXIOM_DOMAIN` and `AXIOM_TOKEN_SECRET` (the token read from
  * Secret Manager in `GCP_PROJECT`); otherwise nothing, or one warning. Never stops the server.
  */

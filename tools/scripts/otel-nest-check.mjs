@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The reminder Joel asked for with LG-15 (25 Nov 2026: "make a note to revert workarounds when a
+// The reminder Joel asked for with the OpenTelemetry timeline (25 Nov 2026: "make a note to revert workarounds when a
 // version is released that is compatible with NestJS 12"). Our request spans are made by hand
 // (libs/http wide-events.ts, libs/logging tracing.ts) only because
 // @opentelemetry/instrumentation-nestjs-core supports @nestjs/core < 12. This looks at the latest

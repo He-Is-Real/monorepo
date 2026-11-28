@@ -5,7 +5,7 @@ import { ClerkTokenError, verifyClerkToken } from './clerk-token';
 
 /**
  * The pieces that must agree with each other, checked together: the sign-in methods Joel chose
- * (D2) in the Clerk instance config (infra/clerk/dev.json), and a real token from the dev
+ * in the Clerk instance config (infra/clerk/dev.json), and a real token from the dev
  * instance against the pinned key.
  */
 const root = join(__dirname, '../../../..');

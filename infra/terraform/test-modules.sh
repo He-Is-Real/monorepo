@@ -3,11 +3,11 @@
 # required job). Offline apart from downloading the locked providers: the tests use mock
 # providers or plan-only runs, with no cloud credentials.
 #   db-migration, db-identity: the migrate Job's and the identity config's names change iff
-#     their content does (D14, D13 B).
+#     their content does.
 #   bunny-state-guard: nothing Bunny is public (the bunny root's pre-plan check).
-#   cluster: D49's dev-seed login is refused outside dev.
-#   bunny: D52's token auth is on and only the named service accounts may read the two token
-#     auth keys; only api-user may read the two upload keys (M2, D80), and only housekeeping
+#   cluster: the dev-seed login is refused outside dev.
+#   bunny: Bunny token auth is on and only the named service accounts may read the two token
+#     auth keys; only api-user may read the two upload keys (M2), and only housekeeping
 #     the Stream library key alone; only api-user and media-worker the read-only key (media ready).
 #   gcp: api-public-read gets the BUNNY_* settings only when api_public_read_media is set,
 #     web_site_url is an https origin, and api-user/api-admin get their own identity, database
@@ -15,13 +15,13 @@
 #     in London, each with its own identity, the trigger allowed to start that Job only; media
 #     ready's job topic keeps messages in London and has no dead letters, the worker's subscription
 #     never expires, only the worker may call the result writer and it reads no database password.
-#     The worker's own identity (W1-A): only allowed machine names get a Google token, each may act
+#     The worker's own identity: only allowed machine names get a Google token, each may act
 #     as media-worker only, only cert-signer may sign with the authority's KMS key, and only the
 #     worker may call cert-signer; only cert-signer may use its private London records bucket.
-#   bootstrap: the _Default sink writes to the London log bucket with Google's filter (D101).
-#   org: only London locations are allowed, new projects' logs start in London (D102, D104),
+#   bootstrap: the _Default sink writes to the London log bucket with Google's filter.
+#   org: only London locations are allowed, new projects' logs start in London,
 #     and its admins get only the log settings permissions they need.
-#   stripe: what donors can give (D116) and that dev refuses a live key; then, with the real
+#   stripe: what donors can give and that dev refuses a live key; then, with the real
 #     provider planning offline against a written state (stripe/tests/link-lifecycle.sh), that
 #     a new price replaces its Payment Link, that anything deactivated in the Dashboard is drift,
 #     and that the donor portal converges while the provider can't read its products.

@@ -1,7 +1,7 @@
-# Applies the schema bundle (libs/database/schema) to heisreal/main as the migrator (D14), with
+# Applies the schema bundle (libs/database/schema) to heisreal/main as the migrator, with
 # the bundle's own runner, migrate.py (see its header). It waits for the namespace, database and
 # migrator user from SurrealDB's startup init and, on GKE, for the restart with the current
-# identity config (the D13 B cutover) before it changes anything.
+# identity config (the cutover to one login per service) before it changes anything.
 #
 # This is a template. On GKE, Terraform (infra/terraform/modules/cluster/migration.tf) applies a
 # copy named after the bundle's content hash, surrealdb-migrate-<hash>, with its own immutable
@@ -45,7 +45,7 @@ spec:
             - name: MIGRATE_WAIT_SECONDS
               value: '900'
             # Wait until the startup init has left exactly these system users and every
-            # service can sign in (D13 B); fail if that doesn't happen.
+            # service can sign in; fail if that doesn't happen.
             - name: MIGRATE_EXPECT_USERS
               value: backup,migrator
             - name: MIGRATE_EXPECT_SERVICES

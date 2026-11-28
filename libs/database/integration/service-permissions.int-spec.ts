@@ -18,7 +18,7 @@ import {
 } from './support/world';
 
 /**
- * D13 B: each service signs in as its own `service` record through DEFINE ACCESS svc, and
+ * Each service signs in as its own `service` record through DEFINE ACCESS svc, and
  * table/row/field PERMISSIONS give it only what the matrix allows.
  *
  * SurrealDB returns an EMPTY RESULT, not an error, for a write the permissions deny. So every
@@ -131,7 +131,7 @@ describe('service identities (D13 B)', () => {
           { version },
         ),
       ).toEqual([undefined]);
-      // R3: api-admin (and the migrator) see who published it.
+      // api-admin (and the migrator) see who published it.
       for (const db of [svc.admin, migrator]) {
         expect(
           await rows(
@@ -220,7 +220,7 @@ describe('service identities (D13 B)', () => {
         'user:bob',
         'user:moderator',
       ]);
-      // Rebinding is refused by the user_clerk_binding event (D37: api_user may only clear it,
+      // Rebinding is refused by the user_clerk_binding event (api_user may only clear it,
       // once, at erasure, in the same update that sets the status to deleted).
       expect(
         await outcome(db, `UPDATE user:ann SET clerkUserId = 'user_attacker'`),
@@ -286,7 +286,7 @@ describe('service identities (D13 B)', () => {
       expect(await rows(db, 'SELECT * FROM storyStatusLog')).toHaveLength(4);
     });
 
-    // R7 (Joel, 2026-11-04): erasure runs on api-user's login, so api-admin deletes none of these.
+    // Joel, 2026-11-04: erasure runs on api-user's login, so api-admin deletes none of these.
     it('cannot delete upload grants, submission log rows or status entries', async () => {
       const [version] = await truth<number>(
         'SELECT VALUE version FROM ONLY story:ann_draft',
@@ -355,7 +355,7 @@ describe('service identities (D13 B)', () => {
         comment: 'Please add more detail',
       });
       expect(await statusOf(migrator, 'ann_mod')).toBe('editing');
-      // D-1: the first decision wins; a second finds the story no longer waiting.
+      // The first decision wins; a second finds the story no longer waiting.
       expect(
         await outcome(
           svc.admin,
@@ -400,7 +400,7 @@ describe('service identities (D13 B)', () => {
       expect(
         (await ids(db, 'SELECT id FROM story')).length,
       ).toBeGreaterThanOrEqual(5);
-      // A video story (D53: only video and audio stories have a file), as its upload left it.
+      // A video story (only video and audio stories have a file), as its upload left it.
       await run(
         migrator,
         `CREATE storyFile:vid0 CONTENT { story: story:bob_pending, person: user:bob,

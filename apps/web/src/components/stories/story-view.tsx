@@ -8,7 +8,7 @@ import { StoryMedia } from './story-media';
 import { StoryText } from './story-text';
 import { Button, Card, Chip, Heading, Quote, Text } from '@heisreal/web-ui';
 
-/** The reading column (Joel's R1): at most 80 characters a line, centred. */
+/** The reading column (Joel 2026-10-24): at most 80 characters a line, centred. */
 const COLUMN = 'mx-auto w-full max-w-measure min-w-0';
 
 export const published = (iso: string) =>
@@ -117,7 +117,7 @@ export function StoryArticle({
   const media = <StoryMedia story={story} speedMenu={speedMenu} />;
 
   return (
-    // One centred column at every width. The reading column (max-w-measure, Joel's R1) holds
+    // One centred column at every width. The reading column (max-w-measure, Joel 2026-10-24) holds
     // the title block, the share row and the text, so their edges line up. From 1024 px the
     // media breaks out of it, centred, to the design's narrow container (50rem): wide enough
     // that a video or picture keeps about the size it had beside the sidebar, never so wide
@@ -192,13 +192,13 @@ export function StoryArticle({
 }
 
 /**
- * A published story, server-rendered (D32): the story's article with share, themes that lead
+ * A published story, server-rendered: the story's article with share, themes that lead
  * to browse, and, after the story ends, related stories and "Does this resonate?" (below it at
  * every width, never beside it: Joel, 2026-10-25, a sidebar felt like an ad and took space from
  * the story).
  * No breadcrumb (Joel, 2026-10-24; design principles): it could show only one of a story's
  * themes; the header's Stories link and the theme chips are the ways back.
- * The person's own heart sits beside Share (M2; filled in by the browser, D83). "This helped
+ * The person's own heart sits beside Share (M2; filled in by the browser). "This helped
  * me" and "Concern" from the mockups come later (M6).
  */
 export function StoryView({
@@ -208,7 +208,7 @@ export function StoryView({
 }: {
   story: PublicStory;
   related: StorySummary[];
-  /** Staff-only controls the browser fills in (MD-1: Take down), after the story's text. */
+  /** Staff-only controls the browser fills in (Take down), after the story's text. */
   staff?: React.ReactNode;
 }) {
   const written = story.primaryFormat === 'written';

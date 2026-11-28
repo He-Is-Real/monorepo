@@ -9,12 +9,12 @@ import {
 } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
-// /admin/limits (W3, D94, D112, D113): an admin sees the limits in force in plain words with
+// /admin/limits (W3): an admin sees the limits in force in plain words with
 // their units, changes one, confirms the change and it's saved; a save on limits another admin
 // changed meanwhile asks to reload; anyone else is refused. The page and its confirmation fit
 // every device; the behaviour runs on one phone and one desktop. The stub api-admin
 // (stub-api-user.mjs) keeps each test's limits apart by its session.
-// SL-1 C (Joel, 2026-11-17): one group at a time, from a side list (768 px and up) or a "Group"
+// Joel, 2026-11-17: one group at a time, from a side list (768 px and up) or a "Group"
 // drop-down (phones), with a save bar that lists every unsaved change.
 
 async function useSession(page: Page, session: string) {
@@ -208,7 +208,7 @@ test.describe('/admin/limits', () => {
     const weekly = page.getByLabel('Stories one person can send for review');
     await expect(weekly).toHaveValue('1');
     await weekly.fill('2');
-    // G3 B: how long the nightly clean-up keeps stories that won't be published.
+    // How long the nightly clean-up keeps stories that won't be published.
     await showGroup(page, 'Deleting old stories');
     const rejected = page.getByLabel('Keep a story we didn’t accept for');
     await expect(rejected).toHaveValue('90');
@@ -221,7 +221,7 @@ test.describe('/admin/limits', () => {
     await expect(saveBar(page)).toContainText('3 changes not saved yet');
 
     await saveButton(page).click();
-    // The "Are you sure?" step (CD-1 A): focus on its question, not on Yes, save; Escape is
+    // The "Are you sure?" step: focus on its question, not on Yes, save; Escape is
     // "no" and keeps the changes waiting.
     const confirm = page.getByRole('alertdialog', {
       name: 'Save these changes?',

@@ -16,7 +16,7 @@ export function generateMetadata(): Metadata {
 
 /**
  * The terms of use on the person's account (plan 4e; 8b P3): at sign-up, the terms and one box,
- * "I am 18 or over and agree to the terms of use" (18+ only, no parental route, D77); after the
+ * "I am 18 or over and agree to the terms of use" (18+ only, no parental route); after the
  * terms change, what changed and "I agree". The header sends anyone not on the latest version here
  * (consent-prompts.tsx), and back afterwards: the account can't be used until then.
  */

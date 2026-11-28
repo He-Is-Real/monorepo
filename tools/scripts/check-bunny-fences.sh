@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the live Bunny access model (D57 C), read-only. Run after applying bootstrap, and after
+# Checks the live Bunny access model, read-only. Run after applying bootstrap, and after
 # the bunny root once its state exists. No stage flag: it always checks the final model.
 #
 #   tools/scripts/check-bunny-fences.sh

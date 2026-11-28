@@ -305,9 +305,9 @@ export async function optionLabels(control: Locator) {
 }
 
 /**
- * The Stories page's filters (BS-1 C, Joel 2026-11-20): on a computer, the column beside the
+ * The Stories page's filters (Joel 2026-11-20): on a computer, the column beside the
  * stories; on tablets and phones, the Filters panel, opened here. The controls are in the
- * server's page (the "Favourites only" switch too, BS-9), but a press before the page's
+ * server's page (the "Favourites only" switch too), but a press before the page's
  * JavaScript has taken them over does nothing, so this waits for something that shows it has:
  * - the panel: the Filters button opens it (pressed again, if the first press came too early);
  * - the column, on a mouse or trackpad: Format's library Select has turned into its themed list
@@ -338,9 +338,9 @@ export async function browseFilters(page: Page): Promise<Locator> {
 /**
  * How many story columns the Stories page (and Favourites only) shows on this screen: 3 from
  * 1024 px, 2 from 640 px, 1 below, whatever the text size (Joel, 2026-11-07/08); but beside the
- * filters column, 2 until the block holding the filters and stories is 70rem wide (BS-5 B, Joel
+ * filters column, 2 until the block holding the filters and stories is 70rem wide (Joel
  * 2026-11-21). The column shows while the screen is at least 64rem and that block at least 50rem.
- * The block (browse-view.tsx, BS-8 B): the site's content (1200 px less the page's padding)
+ * The block (browse-view.tsx): the site's content (1200 px less the page's padding)
  * until the page's content is 87.5rem; then 1200 px + 12.5rem (the filters beside a list as wide as
  * the site's content); from 105rem, 1200 px + 30rem (a matching empty column on the right). The
  * page's content is the screen less 2.5rem of padding a side. `text` is the reader's text setting in px.
@@ -385,7 +385,7 @@ export async function textSetting(page: Page, px: number) {
 
 /**
  * The "not found" page, told to search engines as not to be indexed. With saved pages on
- * (Joel, 2026-11-21, PC-1 A) Next.js sends a page's shell before the page decides it doesn't
+ * (Joel, 2026-11-21) Next.js sends a page's shell before the page decides it doesn't
  * exist, so the status stays 200: the robots meta tag is what keeps it out of search results.
  */
 export async function expectNotFoundPage(page: Page) {
@@ -399,7 +399,7 @@ export async function expectNotFoundPage(page: Page) {
 
 /**
  * A message about our side, as an element's whole text: `message`, then its reference line
- * (LG-1): "Reference: <a UUID v7> Copy". Nothing else (no codes or status).
+ * (every error has one): "Reference: <a UUID v7> Copy". Nothing else (no codes or status).
  */
 export function withReference(message: string): RegExp {
   const escaped = message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

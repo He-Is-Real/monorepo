@@ -5,7 +5,7 @@ export const REQUIRES_ROLE = 'heisreal:requires-role';
 export const NO_ROLE_REQUIRED = 'heisreal:no-role-required';
 
 /**
- * The route needs the caller to hold `minimum` or a more privileged role (D1), read from the
+ * The route needs the caller to hold `minimum` or a more privileged role, read from the
  * verified session token's role claim. Must equal the operation's `x-required-role` in the
  * contract (each app's routes spec checks this against the OpenAPI).
  */

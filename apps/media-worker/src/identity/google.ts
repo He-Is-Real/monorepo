@@ -1,5 +1,5 @@
 /**
- * Google sign-in with the worker's certificate (W1-A): workload identity federation with X.509
+ * Google sign-in with the worker's certificate: workload identity federation with X.509
  * certificates. Google's libraries do the exchange themselves from a standard external_account
  * credential configuration (the same one `gcloud iam workload-identity-pools create-cred-config`
  * writes for a certificate): mTLS to Google's token service with the current certificate, then a

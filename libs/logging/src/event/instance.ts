@@ -2,7 +2,7 @@ import { request } from 'node:http';
 import { setInstanceLookup } from '../index';
 
 /**
- * `service.region` and `service.instance` (LG-10): read once from Google's metadata server, in the
+ * `service.region` and `service.instance`: read once from Google's metadata server, in the
  * background, the first time a line is written on Cloud Run (`K_SERVICE` or `CLOUD_RUN_JOB` set).
  * Nothing waits for it: start-up and requests go on, and lines simply lack the two fields until
  * each answers (or for good, if it never does). Each field lands as soon as its own answer does.

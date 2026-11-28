@@ -38,7 +38,7 @@ import {
 } from '@heisreal/story-cards/bunny-stream';
 
 /**
- * Erasure (M2 plan PR 11; D39, D40, D82) through api-user's real AppModule, for its two callers:
+ * Erasure (M2 plan PR 11) through api-user's real AppModule, for its two callers:
  * "Delete my account" (`DELETE /v1/account`, also how a person withdraws all consent, plan 4e)
  * and Clerk's signed `user.deleted` webhook. The database is the behaviour: what goes, what stays, and that a
  * still-valid token can't bring the person back (#44). Bunny Stream and Clerk's Backend API are

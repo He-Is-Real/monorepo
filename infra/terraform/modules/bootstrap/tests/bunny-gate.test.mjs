@@ -1,4 +1,4 @@
-// The WIF attribute mapping that gates tf-bunny (bunny_gate.cel.tftpl, D57 C), evaluated with a
+// The WIF attribute mapping that gates tf-bunny (bunny_gate.cel.tftpl), evaluated with a
 // CEL engine against GitHub OIDC claim fixtures: only tofu-apply.yml and tofu-drift.yml on main
 // get the Bunny keys. PRs never do.
 //

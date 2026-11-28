@@ -4,7 +4,7 @@ import { firstValueFrom, Subject } from 'rxjs';
 import { PublicAnswerCache, PublicCacheInterceptor } from './public-cache';
 
 /**
- * R13's 30 seconds count from when the database was asked, not from when it answered: a slow
+ * The cache's 30 seconds count from when the database was asked, not from when it answered: a slow
  * read or a late answer from an overlapping request must never stretch them. The clock and the
  * handlers are the test's, so the reads finish exactly when the test says.
  */

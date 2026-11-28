@@ -88,7 +88,7 @@ async function loadPages(filters: Filters, pages: number, keep: boolean) {
 
 /**
  * Browse (plan 1.2): every published story, newest first, with search, sort, format and themes,
- * in a balanced masonry (D55). Server-rendered from api-public-read (D32) for the URL's filters
+ * in a balanced masonry. Server-rendered from api-public-read for the URL's filters
  * and page count; BrowseResults loads more. BrowseView adds "Favourites only".
  */
 export default async function BrowsePage({ searchParams }: Props) {
@@ -122,7 +122,7 @@ async function Browse({
     loadPages(filters, pages, keep),
   ]);
   const categories = themes ?? [];
-  // A theme that's gone (or never was) filters nothing (A8), so it isn't named either.
+  // A theme that's gone (or never was) filters nothing, so it isn't named either.
   // In the address's order.
   const listed = categories.flatMap((c) => c.themes);
   const chosenThemes = filters.themes.flatMap((id) =>
@@ -137,7 +137,7 @@ async function Browse({
   return (
     <main
       id="main"
-      // The screen's full width (BS-8 B, Joel 2026-11-21): BrowseView caps and centres the
+      // The screen's full width (Joel 2026-11-21): BrowseView caps and centres the
       // heading, filters and stories in it (browse-view.tsx). Uncapped here so its rem thresholds
       // are reached at any text size (at the browser's Large text, 20 px, a cap of the site's
       // width plus rem never reached them).
@@ -204,7 +204,7 @@ async function Browse({
             ) : result.cards.length === 0 ? (
               <div className="mx-auto max-w-measure rounded-xl bg-raised px-4 py-10 text-center">
                 <Text size="intro">
-                  {/* A highlighted theme no story uses yet says so plainly (A14); stacked
+                  {/* A highlighted theme no story uses yet says so plainly; stacked
                       themes that no story carries together are filters that match nothing. */}
                   {filters.q || filters.format || chosenThemes.length > 1
                     ? 'No stories match these filters yet.'

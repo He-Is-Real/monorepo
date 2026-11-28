@@ -1,8 +1,8 @@
 /**
- * The looks of text written in Markdown (apps/web's one renderer, D125: the legal texts, the
- * consents and the admin's live preview), one class string per element. A library piece (round 3,
- * TX-7 A) so the renderer, in page code, holds no text looks. Headings follow `Heading`'s
- * section and sub looks; links are in-sentence links (TX-6 A).
+ * The looks of text written in Markdown (apps/web's one renderer: the legal texts, the
+ * consents and the admin's live preview), one class string per element. A library piece (round 3),
+ * so the renderer, in page code, holds no text looks. Headings follow `Heading`'s
+ * section and sub looks; links are in-sentence links.
  */
 export const proseClasses = {
   h2: 'mt-10 mb-4 text-2xl font-normal text-balance text-foreground first:mt-0 sm:text-[1.75rem]',
@@ -14,7 +14,7 @@ export const proseClasses = {
   li: 'pl-1',
   blockquote:
     'space-y-2 rounded-lg border-l-4 border-primary bg-muted/50 px-4 py-3 text-base',
-  // Links in a sentence are underlined (TX-6 A) and keep a 44 px touch target.
+  // Links in a sentence are underlined and keep a 44 px touch target.
   a: 'inline-flex min-h-11 items-center underline decoration-1 underline-offset-4',
   // Inline code: a real <code>, monospace on a subtle background in both themes, wrapping
   // anywhere so a long name never pushes a phone's page sideways.

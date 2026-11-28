@@ -11,7 +11,7 @@ import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
-// Pictures on /share (M2 plan PR 10; D53, D65, D80): a written story's image and a video's own
+// Pictures on /share (M2 plan PR 10): a written story's image and a video's own
 // thumbnail (Joel, 2026-10-30), re-encoded to WebP in the browser and sent with a presigned PUT
 // to the stub api-user's stand-in for Bunny's storage, which keeps the bytes it received. The
 // database's rules are libs/database/integration/images.int-spec.ts. Each test is its own person.
@@ -96,7 +96,7 @@ async function person(
 /**
  * Real videos (made with ffmpeg, a few KB): a portrait MP4 stored sideways with a phone's "turn
  * this" note (160 × 90 turned to 90 × 160, its header after the media as phones write it) in a
- * format no browser plays (MPEG-4 Part 2), so its shape is read from its header (TC-4); and a
+ * format no browser plays (MPEG-4 Part 2), so its shape is read from its header; and a
  * 2-second landscape WebM (160 × 90) every browser here plays.
  */
 const FIXTURES = join(__dirname, 'fixtures');
@@ -804,10 +804,10 @@ test.describe('behaviour', () => {
       mimeType: 'image/png',
       buffer: await drawn(page, 1200, 1200, 'image/png'),
     });
-    // The crop box opens at the video's shape; nothing is sent until it's used (TC-6 A).
+    // The crop box opens at the video's shape; nothing is sent until it's used.
     await expect(page.locator('[data-cropper]')).toBeVisible();
     await expect(page.getByText('Your video is portrait')).toBeVisible();
-    // This browser can't play the video, so only "A picture" is offered (TC-1 D).
+    // This browser can't play the video, so only "A picture" is offered.
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.locator('[data-attached-name]')).toHaveText(
       'Chosen: thumb.png',
@@ -856,7 +856,7 @@ test.describe('behaviour', () => {
       .poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBe(sent.width);
     // What was attached, confirmed with its name in this tab, before it's sent (Joel, 2026-11-14).
-    // The video, still with Bunny, is one status line (RP-3 A, Joel 2026-11-22).
+    // The video, still with Bunny, is one status line (Joel 2026-11-22).
     await expect(page.locator('[data-media-status="video"]')).toHaveText(
       'clip.mp4Uploaded. Its preview will be ready later.',
     );
@@ -926,7 +926,7 @@ test.describe('behaviour', () => {
     );
     const { images } = await me.uploads();
     expect(images).toHaveLength(1);
-    // The video's own 16:9 frame (160 × 90), enlarged 7 times with hard edges (TC-7 A).
+    // The video's own 16:9 frame (160 × 90), enlarged 7 times with hard edges.
     const sent = await decoded(page, images[0].bytes ?? '');
     expect([sent.width, sent.height]).toEqual([1120, 630]);
   });

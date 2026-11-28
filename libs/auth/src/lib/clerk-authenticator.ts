@@ -25,7 +25,7 @@ import type { AuthenticatedPerson, PersonAuthenticator } from './person';
 
 /**
  * The request's Clerk session token, from `Authorization: Bearer …` only. The browser calls
- * the APIs cross-origin with `getToken()` (D31), so there's no cookie to read.
+ * the APIs cross-origin with `getToken()`, so there's no cookie to read.
  */
 export function bearerToken(request: Request): string {
   const header = request.headers?.authorization;
@@ -64,7 +64,7 @@ class KnownPeople {
 /**
  * The real `PersonAuthenticator` (task 0.5): verifies the Clerk session token (no network,
  * `verifyClerkToken`), then makes sure the database knows the person, then returns the token
- * so personal queries run in the person's own SurrealDB session (D27). Every failure is a
+ * so personal queries run in the person's own SurrealDB session. Every failure is a
  * refusal: 401 for anything wrong with the token, and the database error (500) if the row
  * check fails.
  */
@@ -80,7 +80,7 @@ abstract class ClerkAuthenticator implements PersonAuthenticator {
   async authenticate(request: Request): Promise<AuthenticatedPerson> {
     const token = bearerToken(request);
     const event = currentEvent();
-    // LG-2d C: the whole token only as a keyed hash ("was this exact token used?").
+    // The whole token only as a keyed hash ("was this exact token used?").
     event?.sensitive('user.token_hash', token);
     let verified: VerifiedClerkToken;
     try {
@@ -90,7 +90,7 @@ abstract class ClerkAuthenticator implements PersonAuthenticator {
       event?.set({ error: { type: 'SessionTokenRefused', code: reason } });
       throw new UnauthorizedException('The session token was refused');
     }
-    // Plain: id, role and email (LG-2c); the session id (`sid`) only as a keyed hash.
+    // Plain: id, role and email; the session id (`sid`) only as a keyed hash.
     event
       ?.set({
         user: {
@@ -131,8 +131,8 @@ abstract class ClerkAuthenticator implements PersonAuthenticator {
 
 /**
  * api-user: creates the person's `user` row on first use, on api-user's own login (the only
- * identity the schema lets create users; D13). The row holds only `clerkUserId` (D16). A blocked
- * email (block list, G21 D) gets no row: `403 blocked`, which the site shows only as its generic
+ * identity the schema lets create users). The row holds only `clerkUserId`. A blocked
+ * email (block list) gets no row: `403 blocked`, which the site shows only as its generic
  * "Something went wrong" (Joel, 2026-11-09).
  */
 @Injectable()
@@ -153,7 +153,7 @@ export class ApiUserAuthenticator extends ClerkAuthenticator {
           message: 'This account can’t be used',
         });
       }
-      // D82: the account was deleted; its leftover token (or Clerk account) is refused.
+      // The account was deleted; its leftover token (or Clerk account) is refused.
       if (err instanceof ErasedIdentityError) {
         currentEvent()?.set({
           error: { type: 'SessionTokenRefused', code: 'account_erased' },
@@ -166,8 +166,8 @@ export class ApiUserAuthenticator extends ClerkAuthenticator {
 }
 
 /**
- * api-admin: its login can read users but not create them (D13), so a staff member must
- * already have a row, made by their first api-user request (or a D22 legacy link). Unknown
+ * api-admin: its login can read users but not create them, so a staff member must
+ * already have a row, made by their first api-user request (or a legacy consent link). Unknown
  * people get 403 `unknown_person`. Staff need the row anyway: it's the `by` of a moderator's status
  * entry, the `changedBy` of a setting and the `publishedBy` of a legal text (db-permissions.md).
  */
