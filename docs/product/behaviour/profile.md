@@ -36,7 +36,6 @@ Next id: REQ-PRO-039
 - **REQ-PRO-022** Deleting a story deletes its videos and pictures and everyone's hearts on it, and takes it off the site at once. [ED-3]
 - **REQ-PRO-023** When a story is deleted, its videos and pictures are deleted at the outside services at once, waiting at most 8 seconds; if one fails or is still busy then, the delete still succeeds and the nightly clean-up removes them. [OD-1]
 - **REQ-PRO-024** Delete my account is the one account-wide withdrawal: the page says what goes and what stays and asks the person to type "delete". [D82]
-- **REQ-PRO-025** Deleting an account also deletes the person's sign-in account, which signs them out everywhere. [D82]
 - **REQ-PRO-026** What is left of a deleted account is marked deleted, with no date and no reason. [DB2-R3]
 - **REQ-PRO-027** Deleting the person in the sign-in service's own dashboard does the same as Delete my account. [D82]
 

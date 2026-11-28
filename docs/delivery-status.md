@@ -23,7 +23,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 - **A part not finished says in one sentence what is left**, and who it waits for if that's Joel.
 - **Plain words only.** No code names, file paths, database terms or decision numbers.
 - Update it in the same pull request that finishes or starts a part. Change the date at the top.
-- How the site behaves (the rules) lives in [how-the-app-works.md](how-the-app-works.md); the
+- How the site behaves (the rules) lives in [product/behaviour/](product/behaviour), one file per area; the
   technical detail lives in the pull requests and git history, not here.
 
 ## Milestones at a glance

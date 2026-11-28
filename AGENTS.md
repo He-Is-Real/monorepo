@@ -102,8 +102,8 @@ Nx generators (`pnpm nx g ...`).
 | Working on                                 | Read                                                                                                         |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | Progress                                   | `docs/delivery-status.md`                                                                                    |
-| Behaviour rules                            | `docs/product/behaviour/<area>.md`; areas not moved there yet are in `docs/how-the-app-works.md`             |
-| Direction (technical choices for all code) | `docs/system/direction.md`; until it exists, "Technical decisions" in `docs/how-the-app-works.md`            |
+| Behaviour rules                            | `docs/product/behaviour/<area>.md`                                                                           |
+| Direction (technical choices for all code) | `docs/system/direction.md`                                                                                   |
 | Behaviour decisions (every decision id)    | `docs/decisions/register.md`                                                                                 |
 | Any rule, opinion or term under `docs/`    | the `writing-the-reference` skill; then `pnpm docs:check`                                                    |
 | Any text an agent reads                    | the `writing-for-agents` skill (AGENTS.md, skills, briefs, code comments, PR bodies, reports)                |

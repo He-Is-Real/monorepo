@@ -195,7 +195,6 @@ Next id: REQ-SHR-142
 
 - **REQ-SHR-117** Before upload, the browser blanks an MP4, MOV or M4A file's location and device metadata in place, without re-encoding, so the file is the same size and plays the same; other files (MP3, WAV, WebM) and files it cannot read upload as they are. [J-2026-11-06-SHRb]
   Why: the video host's MP4 copies, used for "Download my data", would otherwise keep the location.
-- **REQ-SHR-118** The video host stores uploaded videos and audio in Frankfurt, Germany, because it does not offer London; pictures are stored in London. [D89]
 - **REQ-SHR-119** Nothing personal is stored at the video host: a video's title there is the story's id. [D69]
 - **REQ-SHR-120** The video host keeps each video's original upload, as the browser sent it, beside the encoded copies in Frankfurt, for later social media processing; nothing uses it yet. [RE-1]
 - **REQ-SHR-121** Every deletion of a video (erasure, a replaced or removed upload, a deleted story, the nightly clean-up of leftover videos) removes the whole video at the video host, original included. [RE-1]
