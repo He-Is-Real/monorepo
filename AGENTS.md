@@ -56,7 +56,7 @@ How it works:
   `infra/terraform/AGENTS.md` before any cloud or OpenTofu work.
 - CI logs are public (public repo): never print secrets. Workflows start from `permissions: {}`; never
   use `pull_request_target`. Install the secret-scanning hook once per clone:
-  `mise install && tools/scripts/install-hooks.sh`.
+  `mise trust && mise install && tools/scripts/install-hooks.sh`.
 - Read the `writing-logs` skill before adding or changing logging, error handling, request handlers,
   jobs or workers. Its rules are must-follow; ask the owner about anything it does not cover.
 - The cloud budget is £15/month with alert emails at £3, £7.50 and £15 (no automatic stop). Never
@@ -118,5 +118,7 @@ Nx generators (`pnpm nx g ...`).
 | Reading logs, dashboards                   | `docs/runbooks/logs.md`                                                                                      |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
+
+In a new clone run `mise trust` once; if `pnpm docs:check` cannot run, `node tools/scripts/docs-check.mjs` gives the same check.
 
 Skills live in `.agents/skills/<name>/SKILL.md`.
