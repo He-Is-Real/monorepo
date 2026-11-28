@@ -249,6 +249,53 @@ test('a video card plays in place with a freshly signed Bunny embed link', async
   await expectStatus(request, player.toString(), 200);
 });
 
+// The founder's video (RQ-131, Joel 2026-11-28): About's "The heart behind He Is Real" is set on
+// dev (`site_videos` in the gcp root). It is there, Bunny accepts its signed link, and the video
+// itself loads: after Play, its playlist answers 200 and the media element reports its metadata.
+test('the founder’s video is on About and loads', async ({ page, request }) => {
+  await page.goto('/about');
+  const frame = page
+    .getByRole('main')
+    .locator('iframe[title^="Video: The heart behind He Is Real"]');
+  await expect(frame).toBeVisible();
+  await expect(
+    page.getByRole('main').getByText('Video coming soon'),
+  ).toHaveCount(0);
+
+  const player = new URL((await frame.getAttribute('src')) ?? '');
+  expect(player.origin).toBe('https://player.mediadelivery.net');
+  expect(player.searchParams.get('token')).toMatch(/^[0-9a-f]{64}$/);
+  await expectStatus(request, player.toString(), 200);
+
+  const bunny = await playerFrame(page);
+  // Waiter made just before Play (About doesn't preload), so setup time doesn't eat its timeout.
+  const playlist = page.waitForResponse(
+    (r) => /\.b-cdn\.net\/.*\.m3u8/.test(r.url()),
+    { timeout: 30_000 },
+  );
+  await page
+    .frameLocator('iframe[title^="Video: The heart behind He Is Real"]')
+    .getByRole('button', { name: /play/i })
+    .first()
+    .click();
+  expect((await playlist).status()).toBe(200);
+  // The media element's own loadedmetadata event (or already past it): a real, non-empty video.
+  const duration = await bunny.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const host = document.querySelector('bunny-stream-video');
+        const v = (host?.shadowRoot?.querySelector('video') ??
+          document.querySelector('video')) as HTMLVideoElement;
+        if (v.readyState >= 1) resolve(v.duration);
+        else
+          v.addEventListener('loadedmetadata', () => resolve(v.duration), {
+            once: true,
+          });
+      }),
+  );
+  expect(duration).toBeGreaterThan(0);
+});
+
 /** The player's media element (inside Bunny's <bunny-stream-video>): loaded, playing, time. */
 function mediaState(frame: Frame) {
   return frame.evaluate(() => {
