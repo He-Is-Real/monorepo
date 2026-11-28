@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| XL-2026-11-28 | 2026-11-28 | Download my data links each public story to its own page, and each uploaded video to the video host | REQ-PRO-038 | in force | export-links-and-already-blocked.html |
 | AB-2 | 2026-11-28 | Re-adding a blocked entry says "was already blocked"; a note typed then is not saved, and the page says so | REQ-ACC-067 | in force | export-links-and-already-blocked.html |
 | AB-1 | 2026-11-28 | Block list adds answer 201 when new and 200 when already listed, with the same body | libs/contracts/openapi/api-admin.yaml | in force | export-links-and-already-blocked.html |
 | RQ-134 | 2026-11-28 | A deleted account's sign-in account is deleted last, signing the person out everywhere | REQ-DAT-050 | in force | knowledge-system-rule-questions.html |
@@ -20,9 +21,6 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | J-2026-10-30-DAT | 2026-10-30 | The nightly clean-up deletes unused videos over 2 days old; a warning email before a draft's deletion waits for emails | REQ-DAT-003, REQ-DAT-011 | in force | m2-remaining-decisions.html |
 | RT-17 | 2026-11-27 | Not measured first: build the cap of 3 now; raise a number later only where errors show a need | REQ-ERR-041, libs/logging/src/retries.ts | in force | retries-cap.html |
 | RT-16 | 2026-11-27 | Retries follow four kinds: person waiting, background work, duty that must finish, finding the way back | REQ-ERR-034, REQ-ERR-035, REQ-ERR-042, REQ-ERR-036, REQ-ERR-038, REQ-ERR-039, libs/logging/src/retries.ts | in force | retries-cap.html |
-| XL-2026-11-28 | 2026-11-28 | Download my data links each public story to its own page, and each uploaded video to the video host | REQ-PRO-038 | in force | export-links-and-already-blocked.html |
-| RT-17 | 2026-11-27 | Not measured first: build the cap of 3 now; raise a number later only where errors show a need | docs/how-the-app-works.md, libs/logging/src/retries.ts | in force | retries-cap.html |
-| RT-16 | 2026-11-27 | Retries follow four kinds: person waiting, background work, duty that must finish, finding the way back | docs/how-the-app-works.md, libs/logging/src/retries.ts | in force | retries-cap.html |
 | RT-15 | 2026-11-27 | When the nightly re-checks of a story's failed media check run out, one error line is logged for a developer | REQ-MOD-108 | in force | retries-cap.html |
 | RT-3 | 2026-11-27 | For now a developer is told by one clearly named error line in the logs; alerts come later | REQ-ERR-040, libs/logging/src/event/wide-event.ts | in force | retries-cap.html |
 | RT-2 | 2026-11-27 | Reconnecting (database, worker certificate, secrets, log token) is exempt from the cap of 3 | REQ-ERR-037, libs/logging/src/retries.ts | in force | retries-cap.html |
