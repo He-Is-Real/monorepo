@@ -6,7 +6,7 @@ import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/block-list (G21 D, G24; Joel 2026-11-11): an Admin sees the blocked emails and IP
 // addresses, blocks an email and an address (with or without a note, BN-1 to BN-4, Joel
-// 2026-11-22), changes a note and unblocks them; Moderators are refused. The page
+// 2026-11-22), is told when one was already blocked (AB-1 A, AB-2 A), changes a note and unblocks them; Moderators are refused. The page
 // fits every device; the behaviour runs on one phone and one desktop. The stub api-admin
 // (stub-api-user.mjs) keeps each test's list apart by its session.
 
@@ -81,6 +81,19 @@ test.describe('/admin/block-list', () => {
     ).toHaveText('Threats in two stories, 18 Nov.');
     await expect(emails.getByLabel('Email', { exact: true })).toHaveValue('');
     await expect(emails.getByLabel('Why is it blocked?')).toHaveValue('');
+
+    // Already on the list (AB-1 A, AB-2 A): the page says so, and the entry keeps its first note.
+    await emails
+      .getByLabel('Email', { exact: true })
+      .fill('spammer@example.com');
+    await emails.getByLabel('Why is it blocked?').fill('Something else.');
+    await emails.getByRole('button', { name: 'Block', exact: true }).click();
+    await expect(status(page, 'done')).toHaveText(
+      'spammer@example.com was already blocked. Its note was not changed.',
+    );
+    await expect(
+      entry(page, 'spammer@example.com').locator('[data-block-note]'),
+    ).toHaveText('Advert stories, 11 Nov.');
 
     // Not an address: refused, nothing added.
     const ips = page.getByRole('region', { name: 'IP addresses' });

@@ -149,7 +149,9 @@ function listValue(kind: Kind, raw: string): string {
  * account or send a story; a blocked IP address can't send a story (api-user checks both); reading
  * is never blocked. Entries are permanent until an Admin removes them, and hold who added them,
  * when, and an optional note on why (BN-1 to BN-7, Joel 2026-11-22), which any Admin may change
- * later. Adding something already listed changes nothing (it keeps its first adder and note).
+ * later. Adding answers 201 when the entry is new and 200 when it was already listed (AB-1 A, Joel
+ * 2026-11-28); adding something already listed changes nothing (it keeps its first adder and note,
+ * AB-2 A).
  */
 @Controller('v1/admin/block-list')
 export class BlockListController {
@@ -183,10 +185,11 @@ export class BlockListController {
   @RequiresRole('Admin')
   blockEmail(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Param('email') raw: string,
     @Body() body: unknown,
   ) {
-    return this.add(req, 'emails', raw, body);
+    return this.add(req, res, 'emails', raw, body);
   }
 
   /** ChangeEmailNote (BN-4 A): sets or clears its note. */
@@ -209,10 +212,11 @@ export class BlockListController {
   @RequiresRole('Admin')
   blockIp(
     @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
     @Param('ip') raw: string,
     @Body() body: unknown,
   ) {
-    return this.add(req, 'ips', raw, body);
+    return this.add(req, res, 'ips', raw, body);
   }
 
   /** ChangeIpNote (BN-4 A): sets or clears its note. */
@@ -230,21 +234,33 @@ export class BlockListController {
     await this.remove('ips', raw);
   }
 
-  private async add(req: Request, kind: Kind, raw: string, body: unknown) {
+  /** 201 when this call put it on the list, 200 when it was already there (AB-1 A). */
+  private async add(
+    req: Request,
+    res: Response,
+    kind: Kind,
+    raw: string,
+    body: unknown,
+  ) {
     const value = listValue(kind, raw);
     const note = parseBlockNote(body);
     const { email: by } = await this.people.authenticate(req);
+    let created = false;
     try {
-      await retryOnConflict(() =>
+      const [added] = (await retryOnConflict(() =>
         runQuery(
           this.db,
           `IF (SELECT VALUE id FROM ONLY type::record($table, $value)) = NONE {
              CREATE type::record($table, $value)
                CONTENT { ${FIELD[kind]}: $value, addedBy: $by, note: $note } RETURN NONE;
+             RETURN true;
+           } ELSE {
+             RETURN false;
            };`,
           { table: TABLE[kind], value, by: by ?? undefined, note },
         ),
-      );
+      )) as [unknown];
+      created = added === true;
     } catch (err) {
       if (isNoteRefusal(err)) throw tooLong();
       // The database's own check of the value (`string::is_email`) is the last word.
@@ -258,6 +274,7 @@ export class BlockListController {
         throw err;
       }
     }
+    res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     return { id: value, version: null };
   }
 

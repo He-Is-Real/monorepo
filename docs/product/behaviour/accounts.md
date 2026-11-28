@@ -74,7 +74,7 @@ Next id: REQ-ACC-068
 - **REQ-ACC-038** Any Admin can change a note later (Edit note, then Save or Cancel); a blank note clears it, the later save wins, and who edited it isn't recorded. [BN-4]
 - **REQ-ACC-061** Once a block list entry is added, its blocked email or address, who added it and when never change; only its note can be edited. [BN-4]
 - **REQ-ACC-039** When an Admin blocks something already on the list, the entry keeps its first note. [RQ-48]
-- **REQ-ACC-067** When an Admin adds something already on the list, the Block list page says it was already blocked. (planned) [RQ-48]
+- **REQ-ACC-067** When an Admin adds something already on the list, the Block list page says it was already blocked and, if a note was typed, that its note was not changed. [AB-2]
 
 ## Blocking at sign-up and at send
 

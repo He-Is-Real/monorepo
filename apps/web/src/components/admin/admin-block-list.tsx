@@ -189,16 +189,22 @@ function Blocks({
     if (note) noteRef.current?.focus();
   }, [note]);
 
-  /** Runs one change, then shows `done` (or why not) and reads the list again. */
+  /**
+   * Runs one change, then shows `done` (or why not) and reads the list again. `done` may depend
+   * on the answer's status.
+   */
   async function change(
-    work: () => Promise<unknown>,
-    done: string,
+    work: () => Promise<{ status: number }>,
+    done: string | ((status: number) => string),
   ): Promise<boolean> {
     setBusy(true);
     setNote(null);
     try {
-      await work();
-      setNote({ kind: 'done', text: done });
+      const { status } = await work();
+      setNote({
+        kind: 'done',
+        text: typeof done === 'string' ? done : done(status),
+      });
       return true;
     } catch (err) {
       setNote({ kind: 'error', text: problemText(err) });
@@ -216,7 +222,14 @@ function Blocks({
           method: 'PUT',
           body: blockNoteBody(note),
         }),
-      `${value} is blocked.`,
+      // AB-1 A: 201 is new on the list, 200 was already there. AB-2 A: the entry keeps its
+      // first note, so a note typed now is not saved.
+      (status) =>
+        status === 201
+          ? `${value} is blocked.`
+          : `${value} was already blocked.${
+              trimNote(note) ? ' Its note was not changed.' : ''
+            }`,
     );
   /** BN-4 A: any Admin changes the note; blank clears it ("No note yet"). */
   const saveNote = (kind: Kind, value: string, note: string) =>
