@@ -90,9 +90,12 @@ must show `"storage": "secure_storage"` and no `api_key` field in the profile. I
 `"file"` or an `api_key` field, run `resend logout`, fix the Secret Service and log in again.
 
 **Optional AI tools.** PRs are built and reviewed with Claude Code and the Codex CLI (Joel's global
-mise: `claude`, `codex`). The review briefs live outside this repo. Neither is needed to build,
-test or contribute. The shared `.claude/settings.json` turns Claude Code's project memory off: a rule
-that must last goes into this repo by pull request.
+mise: `claude`, `codex`). Neither is needed to build, test or contribute. How agents build, review and
+coordinate is in the skills under `.agents/skills`. In Claude Code, install the superpowers,
+code-review, security-review and frontend-design plugins (`/plugin`); `pnpm agents:doctor`
+reports any that are missing. Where a plugin and this repo's rules disagree, the repo wins (WORK-027).
+The shared `.claude/settings.json` turns Claude Code's project memory off: a rule that must last goes
+into this repo by pull request.
 
 **In CI** `python3` comes preinstalled on the `ubuntu-latest` runner image (no workflow sets it
 up), as do Docker and kind. The workflows install the same OpenTofu, gitleaks and kubeconform versions, pinned

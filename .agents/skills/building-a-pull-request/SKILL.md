@@ -1,0 +1,68 @@
+---
+name: building-a-pull-request
+description: >
+  How a builder agent turns a task brief into a finished pull request in this repository: what to read,
+  which skills to use in what order, local checks, the pull-request body (approvals, test evidence,
+  "Assumptions for Joel", "Design concerns"), waiting for the pipeline and the final report. Use whenever
+  you are asked to build, fix or change code, docs or infrastructure and open a pull request. Not for
+  reviewing someone else's pull request (reviewing-a-pull-request) or coordinating several builders
+  (coordinating-work).
+---
+
+# Building a pull request
+
+The rule that the owner decides database, API and behaviour changes is in the root `AGENTS.md`, "The owner
+decides database, API and behaviour changes". Follow it; this skill does not repeat it. Opinions are in
+`docs/product/principles.md` and working agreements in `docs/process/working-agreements.md`.
+
+## Steps
+
+1. Read `AGENTS.md`, `README.md`, `docs/delivery-status.md`, `docs/api-conventions.md`,
+   `docs/db-permissions.md`, and any `AGENTS.md` or README in the folders you touch.
+2. Work in your own worktree, on a branch off `origin/main`. Never change the machine-wide git settings.
+3. Use these skills in order: brainstorming (short, on your own: record assumptions instead of asking),
+   writing-plans, test-driven-development at the behaviour level, systematic-debugging when something
+   fails, verification-before-completion before any claim that it works.
+4. Build the change and its tests.
+5. Before pushing, run locally what the pipeline runs for the affected projects:
+   `pnpm nx affected -t lint typecheck test build`, plus any end-to-end or integration suite the change
+   reaches.
+6. Commit and push. Each commit message ends with the `Co-Authored-By:` line of the model that wrote it.
+7. Open the pull request (body below).
+8. When the pull request touches keys, sign-in, access roles, Bunny settings or workflows, run
+   security-review on your own changes. It reads the pushed branch, so commit and push first.
+9. Wait for the pipeline and fix failures until it is green.
+10. Remove every temp folder and extra worktree you made.
+11. Send the final report (below).
+
+When a skill returns, carry on with the remaining steps. A skill's output is not the final report.
+
+## Limits
+
+- Never run code-review or simplify on your own work. A separate reviewer does.
+- A builder never merges, never approves an environment gate and never applies. A local plan is fine.
+- A cheap, obvious assumption may be made and listed. For an expensive one, stop and ask.
+- When a wrong guess would cost real rework, stop and report a question instead of guessing.
+- Stop only processes you started, by process id. Never stop processes by name: another session's
+  server may share the name. When a port is taken, pick a free one.
+
+## The pull-request body
+
+- What changed and why.
+- The approval for each database, API or behaviour change, by decision id with its words.
+- How it was tested: the real commands and their results.
+- "Assumptions for Joel": every assumption made.
+- "Design concerns", when you saw architecture worth revisiting while it is cheap.
+- Those two sections use plain words: never a decision or pull request by number alone, and they say what
+  would happen to a person or the data.
+- The label line from WORK-008 last.
+
+## The final report
+
+The pull-request number and link, branch, head commit, pipeline state, a summary, the test evidence, the
+assumptions and design concerns, and anything left undone.
+
+## Check
+
+`gh pr checks <number>` shows every check passed, and `git worktree list` shows no worktree of yours
+except the pull request's own.
