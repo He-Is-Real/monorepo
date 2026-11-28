@@ -2195,10 +2195,11 @@ components:
               const: he-is-real-my-data
             formatVersion:
               type: integer
-              const: 2
+              const: 3
               description: |
                 Goes up when the file's shape changes in a way a reader of the old one would misread.
                 2 (R6): each story's `statusHistory` replaced its `moderation` list.
+                3 (XL-3 A): each favourite's `publicPath` replaced by `pageUrl`.
             generatedAt:
               type: string
               format: date-time
@@ -2319,6 +2320,7 @@ components:
               [
                 id,
                 slug,
+                pageUrl,
                 status,
                 onSiteNow,
                 title,
@@ -2344,6 +2346,13 @@ components:
                 type: string
               slug:
                 type: string
+              pageUrl:
+                type: [string, 'null']
+                format: uri
+                description: |
+                  XL-1 A, XL-2 A: the story's page on the site, `{site}/stories/{slug}` (`site` is
+                  web_site_url), while the story is public (`onSiteNow`); else `null`. Also `null`
+                  when the service has no site address configured.
               status:
                 $ref: '#/components/schemas/StoryStatus'
               onSiteNow:
@@ -2536,20 +2545,23 @@ components:
           type: array
           description: |
             The person's hearts, newest first: which story and when. The story is its author's, so only
-            its public path while it is public now.
+            a link to its page while it is public now.
           items:
             type: object
             additionalProperties: false
-            required: [storyId, heartedAt, publicPath]
+            required: [storyId, heartedAt, pageUrl]
             properties:
               storyId:
                 type: string
               heartedAt:
                 type: string
                 format: date-time
-              publicPath:
+              pageUrl:
                 type: [string, 'null']
-                description: '`/stories/<slug>` on the site while the story is public; else `null`.'
+                format: uri
+                description: |
+                  XL-3 A: `{site}/stories/{slug}` while the story is public; else `null` (as each
+                  story's `pageUrl`).
         limits:
           type: object
           additionalProperties: false
@@ -2634,6 +2646,7 @@ components:
             required:
               [
                 bunnyVideoId,
+                playbackUrl,
                 imagePath,
                 storyId,
                 format,
@@ -2646,6 +2659,13 @@ components:
             properties:
               bunnyVideoId:
                 type: [string, 'null']
+              playbackUrl:
+                type: [string, 'null']
+                format: uri
+                description: |
+                  XL-4: Bunny's player for `bunnyVideoId`, signed like `media[*].playbackUrl` until
+                  `about.linksExpireAt`. A replaced or deleted video's link may not play. `null` for a
+                  picture, or while signing is off.
               imagePath:
                 type: [string, 'null']
               storyId:

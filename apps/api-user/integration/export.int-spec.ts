@@ -24,6 +24,7 @@ import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { MediaUrls, signCdnUrl } from '@heisreal/story-cards';
 import { RecordId, type Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { SITE_URL } from '../src/app/export/export.controller';
 import {
   CLERK_BACKEND,
   type ClerkBackend,
@@ -109,6 +110,8 @@ class FakeClerk implements ClerkBackend {
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** The site's public origin (web_site_url) that story-page links start with. */
+const SITE = 'https://site.example.org';
 
 describe('download my data', () => {
   const contract = new Contract('api-user.yaml');
@@ -241,6 +244,8 @@ describe('download my data', () => {
       .useValue(new BunnyStreamApi('42', 'library-key', bunnyApi.fetch))
       .overrideProvider(CLERK_BACKEND)
       .useValue(clerkApi)
+      .overrideProvider(SITE_URL)
+      .useValue(SITE)
       // Signing on, with test keys (D52's signer).
       .overrideProvider(MediaUrls)
       .useValue(
@@ -468,6 +473,19 @@ describe('download my data', () => {
         .map((u: { imagePath: string }) => u.imagePath)
         .sort(),
     ).toEqual([draftPicture, livePicture].sort());
+    // XL-4: only rows with a Bunny video id carry a player link.
+    for (const u of file.uploads.filter(
+      (u: { bunnyVideoId: string | null }) => u.bunnyVideoId,
+    )) {
+      expect(u.playbackUrl).toContain(
+        `https://player.mediadelivery.net/embed/42/${u.bunnyVideoId}?token=`,
+      );
+    }
+    expect(
+      file.uploads
+        .filter((u: { format: string }) => u.format === 'image')
+        .map((u: { playbackUrl: string | null }) => u.playbackUrl),
+    ).toEqual([null, null]);
     expect(file.requestKeys.map((k: { key: string }) => k.key).sort()).toEqual(
       [...held['keys']].sort(),
     );
@@ -490,6 +508,8 @@ describe('download my data', () => {
       bylineName: 'Ann',
       themes: [{ id: 'healing', name: 'Healing' }],
       onSiteNow: false,
+      // XL-1 A: no page link while the story is not on the site.
+      pageUrl: null,
       image: {
         width: 800,
         height: 600,
@@ -523,6 +543,7 @@ describe('download my data', () => {
     expect(story(annDraft.id).socialMediaSharingConsent).toBeNull();
     expect(story(annLive.id)).toMatchObject({
       onSiteNow: true,
+      pageUrl: `${SITE}/stories/${story(annLive.id).slug}`,
       publishedAt: expect.any(String),
       statusHistory: [
         { action: 'sent', status: 'pending', actor: 'person' },
@@ -596,6 +617,8 @@ describe('download my data', () => {
       file.uploads.find((u: { storyId: string }) => u.storyId === 'ann_video'),
     ).toMatchObject({
       imagePath: null,
+      // XL-4: every upload with a Bunny video id links to Bunny's player, signed like the rest.
+      playbackUrl: clip.playbackUrl,
       storyId: 'ann_video',
       format: 'video',
       contentType: 'video/mp4',
@@ -605,7 +628,9 @@ describe('download my data', () => {
       {
         storyId: zedLive.id,
         heartedAt: expect.any(String),
-        publicPath: expect.stringMatching(/^\/stories\//),
+        pageUrl: expect.stringMatching(
+          new RegExp(`^${SITE.replaceAll('.', '\\.')}/stories/[^/]+$`),
+        ),
       },
     ]);
     // R14: when it was hearted is read back from the heart's ULID id.

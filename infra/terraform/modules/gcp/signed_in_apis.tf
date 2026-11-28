@@ -186,6 +186,8 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
             CLERK_SECRET_KEY_SECRET     = google_secret_manager_secret.clerk_secret_key.secret_id
             CLERK_WEBHOOK_SECRET_SECRET = google_secret_manager_secret.clerk_webhook_signing_secret.secret_id
           },
+          # Download my data's story-page links (XL-5): the same origin web uses (web.tf).
+          var.web_site_url == "" ? {} : { SITE_URL = var.web_site_url },
           var.api_user_media_signing ? local.api_public_read_media_env : {},
           var.api_user_uploads ? {
             BUNNY_STREAM_LIBRARY_ID     = var.api_public_read_media.stream_library_id
