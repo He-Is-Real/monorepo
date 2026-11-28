@@ -27,7 +27,7 @@ loading again; we don't approve the story again.
   owner still sees it as published.
 - When the same media is `ready` again with its size and duration, the database publishes the
   story again in the same write (an `approved` entry by the system). It keeps its first
-  `publishedAt` and its old slugs. Nobody has to approve it again.
+  `publishedAt`. Nobody has to approve it again.
 - The approval's status entry keeps what the moderator reviewed (`reviewedMediaFile`,
   `reviewedImageFile`: the story's file rows); the hide's entry says why (`hiddenReason`)
   and since when. Nobody can write either by hand.

@@ -156,23 +156,11 @@ describe('the public answer cache (R13)', () => {
     expect(await title('/v1/stories?format=video')).toBeUndefined();
   });
 
-  it('never keeps an error or a redirect', async () => {
+  it('never keeps an error', async () => {
     const { get, title } = await start();
     expect((await get(`/v1/stories/${SECOND}`)).status).toBe(404);
-    expect((await get('/v1/stories/old-cache-slug')).status).toBe(404);
-    await run(
-      await t.migrator(),
-      `${publish('cache_second', SECOND, 'Second')}
-       UPDATE story:cache_first SET slugHistory = ['old-cache-slug'];`,
-    );
+    await run(await t.migrator(), publish('cache_second', SECOND, 'Second'));
     expect(await title(`/v1/stories/${SECOND}`)).toBe('Second');
-    const moved = await get('/v1/stories/old-cache-slug');
-    expect(moved.status).toBe(301);
-    await run(
-      await t.migrator(),
-      `UPDATE story:cache_first SET slugHistory = []`,
-    );
-    expect((await get('/v1/stories/old-cache-slug')).status).toBe(404);
   });
 
   it('drops the answer used longest ago when full', async () => {
@@ -226,13 +214,5 @@ describe('the public answer cache (R13)', () => {
     const fresh = await get(path, { 'if-none-match': etag });
     expect(fresh.status).toBe(304);
     expect(fresh.headers.get('cache-control')).toBe('public, max-age=30');
-    // Redirects aren't kept in memory, and never stale-while-revalidate (30 seconds in total).
-    await run(
-      await t.migrator(),
-      `UPDATE story:cache_first SET slugHistory = ['old-cache-slug']`,
-    );
-    const moved = await get('/v1/stories/old-cache-slug');
-    expect(moved.status).toBe(301);
-    expect(moved.headers.get('cache-control')).toBe('public, max-age=30');
   });
 });

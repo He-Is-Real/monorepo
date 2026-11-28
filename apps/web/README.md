@@ -141,6 +141,5 @@ Cache Components is on (`next.config.js`). Public pages listed in `src/page-cach
 kept in each server's memory for their environment's time (`SITE_ENVIRONMENT`, set by OpenTofu;
 unset means nothing is kept); `src/lib/page-cache.ts` refuses personal, staff and single-story
 pages and never serves a copy past its time. Because Next.js streams a page's shell first,
-request-time `notFound()` answers 200 with a `noindex` robots tag, and `redirect()` (an old story
-slug) moves the browser in the page rather than with a 301 (Joel, 2026-11-21). Rules:
+request-time `notFound()` answers 200 with a `noindex` robots tag (Joel, 2026-11-21). Rules:
 `docs/product/behaviour/browse.md`, "How fresh public pages are" and REQ-BRW-041 and REQ-BRW-042.

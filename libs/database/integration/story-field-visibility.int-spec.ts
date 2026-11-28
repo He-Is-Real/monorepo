@@ -31,8 +31,6 @@ const PUBLIC_FIELDS: Record<string, string[]> = {
     'mediaFile',
     'primaryFormat',
     'slug',
-    'slugHistory',
-    'slugHistory.*',
     'themeIds',
     'themeIds.*',
     'themeRefs',

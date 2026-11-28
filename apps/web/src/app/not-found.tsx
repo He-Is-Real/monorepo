@@ -17,9 +17,7 @@ export default function NotFound() {
         404
       </Heading>
       <Heading level={1}>We couldn’t find that page</Heading>
-      <Text tone="quiet">
-        The story may have moved or is no longer published.
-      </Text>
+      <Text tone="quiet">The story may no longer be published.</Text>
       <TextLink href="/" kind="standalone">
         Go to the home page
       </TextLink>

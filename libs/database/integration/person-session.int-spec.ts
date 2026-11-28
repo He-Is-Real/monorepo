@@ -240,13 +240,11 @@ describe('person sessions via Clerk JWT (D27)', () => {
       const [created] = await draft(ann, 'ann_new', {
         version: 99,
         createdAt: new Date('2020-01-01T00:00:00Z'),
-        slugHistory: ['someone-elses-slug'],
       });
       expect(created).toMatchObject({
         id: 'story:ann_new',
         submitter: 'user:ann',
         version: 1,
-        slugHistory: [],
       });
       expect(created['currentStatus']).toBeUndefined(); // a draft
       expect(Date.parse(String(created['createdAt']))).toBeGreaterThan(

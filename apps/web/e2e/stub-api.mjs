@@ -565,9 +565,6 @@ stories[WITHDRAWN] = {
   publishedAt: '2026-10-23T20:00:00Z',
 };
 
-// An old slug answers 301 to the story's current one, as api-public-read does.
-const ALIASES = { 'old-video-story': 'video-story' };
-
 /** `StorySummary` (libs/contracts): a card, never a player link. */
 function summaryOf(s) {
   const media = s.media?.[0];
@@ -912,11 +909,6 @@ const handler = (mode) => (req, res) => {
         status: 503,
       }),
     );
-  }
-  const alias = match && ALIASES[match[1]];
-  if (alias) {
-    res.writeHead(301, { location: `/v1/stories/${alias}` });
-    return res.end();
   }
   if (match) reads.set(match[1], (reads.get(match[1]) ?? 0) + 1);
   const unreadable = match && UNREADABLE[match[1]];

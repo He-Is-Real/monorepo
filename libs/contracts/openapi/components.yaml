@@ -72,7 +72,7 @@ components:
       name: slug
       in: path
       required: true
-      description: The story's current or a previous slug. A previous slug answers `301` to the current one.
+      description: The story's slug.
       schema:
         type: string
         pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
@@ -141,7 +141,7 @@ components:
         type: string
         example: W/"5f2b9c"
     Location:
-      description: URL of the created resource or of the current slug.
+      description: URL of the created resource.
       schema:
         type: string
         format: uri-reference
@@ -224,13 +224,6 @@ components:
           description: The validator the matching `200` returned, strong (`"3"`) or weak (`W/"5f2b9c"`).
           schema:
             type: string
-    MovedToCurrentSlug:
-      description: An old slug (from `slugHistory`); `Location` holds the current URL.
-      headers:
-        Location:
-          $ref: '#/components/headers/Location'
-        Cache-Control:
-          $ref: '#/components/headers/CacheControlPublic'
     Accepted:
       description: Accepted; the work continues asynchronously.
       content:

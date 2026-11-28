@@ -126,17 +126,6 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     }
   });
 
-  it('answers 301 for a previous slug', async () => {
-    await run(
-      await t.migrator(),
-      `UPDATE story:dev_seed SET slugHistory = ['old-test-slug']`,
-    );
-    const moved = await fetch(`${url}/v1/stories/old-test-slug`, {
-      redirect: 'manual',
-    });
-    expect(moved.status).toBe(301);
-    expect(moved.headers.get('location')).toBe(`/v1/stories/${SLUG}`);
-  });
   it('serves a written story’s image by its shape, never its storage path (D53)', async () => {
     await run(
       await t.migrator(),

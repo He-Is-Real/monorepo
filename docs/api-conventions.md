@@ -77,8 +77,8 @@ brackets).
 - **There is one `story` table** (database review 2, Joel 2026-11-04/05). The public reads
   the same table as everyone else, and the database's rules decide what it sees: an approved
   story (its current status entry says `approved`), and only its published fields (slug,
-  `slugHistory`, title, description and text, byline, themes, playback fields, the publish date on
-  its current approved status entry). Never the submitter, consent, raw
+  title, description and text, byline, themes, playback fields, the publish date on its current
+  approved status entry). Never the submitter, consent, raw
   transcript, moderation data or quality signal, which only the owner and the services that need
   them can read ([db-permissions.md](db-permissions.md)).
 - Approving publishes it, Edit or a hide takes it off at once, and erasure (which is how a
@@ -202,8 +202,7 @@ short-lived upload credentials.
   isn't staff); an address over the limit is refused before anything else runs. Signed-in staff
   are never counted.
 - **IDs and slugs:** public queries use the slug (`GET /v1/stories/{slug}`); commands and admin
-  routes use the ID. An old slug answers `301` to the current one (through `slugHistory`), so
-  shared links survive a title edit.
+  routes use the ID.
 - **Pagination:** cursors only. `?limit=&cursor=` → `{ data, nextCursor }`, `nextCursor: null` on
   the last page. No total counts, and no engagement metrics anywhere public.
 - **Fields:** camelCase, RFC 3339 UTC timestamps, opaque IDs (record IDs without the table prefix;

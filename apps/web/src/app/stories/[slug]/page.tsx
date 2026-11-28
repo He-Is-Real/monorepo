@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { StoryTakeDown } from '@/components/moderation/story-take-down';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { RestartingMessage } from '@/components/restarting/restarting-message';
@@ -74,8 +74,7 @@ function StoryUnavailable({ slug }: { slug: string }) {
 
 /**
  * A published story, server-rendered from api-public-read. Unknown slugs get the 404
- * page; an old slug redirects to the current one; if api-public-read can't be reached,
- * StoryUnavailable says so. Related stories are optional: if they can't load, the story shows
+ * page; if api-public-read can't be reached, StoryUnavailable says so. Related stories are optional: if they can't load, the story shows
  * without them.
  */
 export default async function StoryPage({ params }: Props) {
@@ -93,8 +92,6 @@ export default async function StoryPage({ params }: Props) {
     return <StoryUnavailable slug={slug} />;
   }
   if (result.kind === 'not_found') notFound();
-  if (result.story.slug !== slug)
-    permanentRedirect(`/stories/${result.story.slug}`);
   const story = result.story;
   return (
     <main id="main" className="w-full flex-1 px-4 py-8 sm:px-10 sm:py-12">

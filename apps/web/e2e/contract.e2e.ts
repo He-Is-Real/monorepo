@@ -6,8 +6,8 @@ import { fixtureToken, STUB_URL, STUB_USER_URL } from './servers';
 // T3: the stub api-public-read (stub-api.mjs) answers as libs/contracts/openapi/
 // api-public-read.yaml says, like the real service does in its integration tests
 // (apps/api-public-read/integration/contract.ts). Every kind of answer the stub gives is
-// checked: lists with filters, search and cursors, every story, related, health, the
-// old-slug redirect and the errors. One device: none of this depends on the screen.
+// checked: lists with filters, search and cursors, every story, related, health and the
+// errors. One device: none of this depends on the screen.
 
 const STUB = STUB_URL;
 const contract = new Contract('api-public-read.yaml');
