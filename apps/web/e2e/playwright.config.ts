@@ -137,9 +137,11 @@ export default defineConfig({
       API_USER_URL: STUB_USER_URL,
       // The stub api-user also answers api-admin's legal document routes (stub-api-user.mjs).
       API_ADMIN_URL: STUB_USER_URL,
-      // Only the monthly Buy Button (donate.e2e.ts): the One-off option is hidden.
+      // Only the monthly Buy Button (donate.e2e.ts): the One-off option is hidden. The portal
+      // link shows on My profile (profile.e2e.ts).
       STRIPE_PUBLISHABLE_KEY: STRIPE_E2E.publishableKey,
       STRIPE_DONATE_MONTHLY_BUTTON_ID: STRIPE_E2E.monthlyButtonId,
+      STRIPE_DONOR_PORTAL_URL: STRIPE_E2E.donorPortalUrl,
     }),
   ],
 });

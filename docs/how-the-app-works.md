@@ -1013,7 +1013,8 @@ Planned (M3):
   choice. Stripe's page takes the payment, so we never handle card details. (D116)
 - One-off: the donor chooses the amount, from £1 (starting at £10). Monthly: the donor chooses
   how many £1s a month (1 to 999, starting at 10). Monthly donors can change or stop their gift
-  through Stripe's donor portal.
+  through Stripe's donor portal; the Donate page and My profile both link to it (Joel,
+  2026-11-28).
 - Dev uses Stripe's test mode only. Nothing about donors is stored in our database yet; Gift Aid
   comes after the charity is registered (planned, M4).
 

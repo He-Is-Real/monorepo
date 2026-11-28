@@ -17,7 +17,12 @@ import {
   shots,
   withReference,
 } from './helpers';
-import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+import {
+  fixtureToken,
+  STRIPE_E2E,
+  STUB_USER_URL,
+  WEB_SIGNED_IN_URL,
+} from './servers';
 
 // My profile (M2 plan PR 8), on the signed-in server against the stub api-user
 // (stub-api-user.mjs, checked against api-user.yaml in contract.e2e.ts). Each test is its own
@@ -741,6 +746,10 @@ test.describe('behaviour', () => {
     await expect(card).toContainText('It withdraws your consent');
     // Nothing kept afterwards suggests consent: no "record of your consents" is promised.
     await expect(card).not.toContainText('record of the consents');
+    // A monthly gift is changed or stopped on Stripe's portal, linked here as on /donate.
+    await expect(
+      page.getByRole('link', { name: 'Change or stop your gift on Stripe' }),
+    ).toHaveAttribute('href', STRIPE_E2E.donorPortalUrl);
   });
 
   test('delete my account, by keyboard: it asks for the word, then the account is gone', async ({
