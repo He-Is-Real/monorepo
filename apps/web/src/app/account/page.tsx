@@ -7,7 +7,12 @@ import {
 import { MySubmissions } from '@/components/account/my-submissions';
 import { ClerkYourData, FixtureYourData } from '@/components/account/your-data';
 import { NarrowColumn, PageHeader } from '@/components/page/page-header';
-import { clerkPublishableKey, e2eFixtures } from '@/lib/config';
+import { TextLink } from '@/components/page/text-link';
+import {
+  clerkPublishableKey,
+  e2eFixtures,
+  stripeDonations,
+} from '@/lib/config';
 import { pageMetadata } from '@/lib/seo';
 import { Card, Heading, Text } from '@heisreal/web-ui';
 
@@ -31,6 +36,9 @@ export function generateMetadata(): Metadata {
  */
 export default async function ProfilePage() {
   await connection();
+  // Monthly donors change or stop their gift on Stripe's portal, the same link as on /donate
+  // (RQ-126, Joel 2026-11-28); shown only where OpenTofu sets it (`web_donations`).
+  const donorPortalUrl = stripeDonations()?.donorPortalUrl;
   const manage = e2eFixtures() ? (
     <FixtureManageAccount />
   ) : clerkPublishableKey() ? (
@@ -63,6 +71,15 @@ export default async function ProfilePage() {
                 by our sign-in provider, Clerk. Change them there.
               </Text>
               {manage}
+              {donorPortalUrl && (
+                <Text tone="quiet" className="mt-4">
+                  Give monthly?{' '}
+                  <TextLink href={donorPortalUrl} touch>
+                    Change or stop your gift on Stripe
+                  </TextLink>{' '}
+                  (Stripe emails you a sign-in link).
+                </Text>
+              )}
             </Card>
           </section>
         )}
