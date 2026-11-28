@@ -253,10 +253,6 @@ test('a video card plays in place with a freshly signed Bunny embed link', async
 // dev (`site_videos` in the gcp root). It is there, Bunny accepts its signed link, and the video
 // itself loads: after Play, its playlist answers 200 and the media element reports its metadata.
 test('the founder’s video is on About and loads', async ({ page, request }) => {
-  const playlist = page.waitForResponse(
-    (r) => /\.b-cdn\.net\/.*\.m3u8/.test(r.url()),
-    { timeout: 30_000 },
-  );
   await page.goto('/about');
   const frame = page
     .getByRole('main')
@@ -272,6 +268,11 @@ test('the founder’s video is on About and loads', async ({ page, request }) =>
   await expectStatus(request, player.toString(), 200);
 
   const bunny = await playerFrame(page);
+  // Waiter made just before Play (About doesn't preload), so setup time doesn't eat its timeout.
+  const playlist = page.waitForResponse(
+    (r) => /\.b-cdn\.net\/.*\.m3u8/.test(r.url()),
+    { timeout: 30_000 },
+  );
   await page
     .frameLocator('iframe[title^="Video: The heart behind He Is Real"]')
     .getByRole('button', { name: /play/i })
