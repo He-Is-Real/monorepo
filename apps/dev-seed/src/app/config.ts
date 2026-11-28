@@ -12,7 +12,7 @@ export interface SeedConfig {
   project: string;
 }
 
-/** The only place this may run (D49). The database checks its own environment too. */
+/** The only place this may run. The database checks its own environment too. */
 export const DEV_PROJECT = 'heisreal-dev';
 
 export class RefusedError extends Error {}

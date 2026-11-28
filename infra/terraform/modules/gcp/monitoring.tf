@@ -1,5 +1,5 @@
 # A Cloud Monitoring dashboard, "<name>: health" (named "database restarts" until it also held the
-# media worker's certificate renewals, at the bottom: worker_identity.tf; Joel, 2026-11-09, W2-4):
+# media worker's certificate renewals, at the bottom: worker_identity.tf; Joel, 2026-11-09):
 # database restarts (SurrealDB on Spot; Joel, 2026-11-08: "ensure
 # even gcp dashboards are defined in OpenTofu"). Dashboards live here only: one made or changed
 # in the Console is overwritten by the next apply. No alert policies or notification channels

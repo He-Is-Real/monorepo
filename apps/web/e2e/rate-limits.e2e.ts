@@ -8,9 +8,9 @@ import { RATE_LIMITS } from '@heisreal/http/rate-limits';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { WEB_LIMITED_URL } from './servers';
 
-// Rate limits in the website (RL-8 A, Joel 2026-11-21): proxy.ts counts each visitor's page
-// loads and server actions by address. A visitor over the limit gets exactly what a crash gives
-// (RL-5): a crash's status and headers and the site's error page (app/error.tsx). Runs against the
+// Rate limits in the website (Joel 2026-11-21): proxy.ts counts each visitor's page
+// loads and server actions by address. A visitor over the limit gets exactly what a crash gives:
+// a crash's status and headers and the site's error page (app/error.tsx). Runs against the
 // one e2e server with limits on, whose clock stands still
 // (E2E_NOW), so counts never slide away mid-test; each test and device has addresses of its own.
 

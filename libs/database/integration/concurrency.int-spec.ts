@@ -14,7 +14,7 @@ import { answered, draft, ERASE, step, submit } from './support/world';
 /**
  * Review round 2, P1-A. A transaction reads a snapshot, so its permission and agreement checks can
  * pass while another transaction commits the opposite (erasure). Every write
- * that depends on or changes a person's state also writes that person's fence record (`fence:person-<id>`, R5), so
+ * that depends on or changes a person's state also writes that person's fence record (`fence:person-<id>`), so
  * of two overlapping transactions the SECOND TO COMMIT fails with a retryable conflict.
  *
  * Each test interleaves two sessions deterministically: A begins and writes (uncommitted), B runs
@@ -108,7 +108,7 @@ describe('concurrent transactions are fenced per person', () => {
     expect(await draft(bea, 'bea_story')).toHaveLength(1); // commits first
     expect(await commit(erasing)).toMatch(CONFLICT);
     expect(await truth('SELECT VALUE id FROM story:bea_story')).toHaveLength(1);
-    // D39: erasure is idempotent, so the handler retries it; now it sees and erases the story.
+    // Erasure is idempotent, so the handler retries it; now it sees and erases the story.
     await run(apiUser, ERASE, {
       clerkUserId: 'user_bea',
       reason: 'account_deleted',
@@ -121,7 +121,7 @@ describe('concurrent transactions are fenced per person', () => {
   it('workflow’s write to a file row that overlaps erasure: the write never lands', async () => {
     const wes = await t.person('user_wes');
     await draft(wes, 'wes_story', { primaryFormat: 'video' });
-    // Their upload (as storyFile_attach makes it, D80, R12), which workflow then processes.
+    // Their upload (as storyFile_attach makes it), which workflow then processes.
     await run(
       migrator,
       `CREATE storyFile:vidwes CONTENT { story: story:wes_story, person: user:wes,
@@ -186,7 +186,7 @@ describe('concurrent transactions are fenced per person', () => {
     });
   });
 
-  // D-1 (Joel, 2026-11-11): two moderators deciding the same story; the first decision wins.
+  // Joel, 2026-11-11: two moderators deciding the same story; the first decision wins.
   it('two moderators deciding the same story at once: the second conflicts, and its retry finds it decided', async () => {
     await draft(vic, 'vic_twice');
     await submit(vic, 'vic_twice');

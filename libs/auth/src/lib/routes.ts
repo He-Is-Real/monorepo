@@ -23,7 +23,7 @@ export interface RegisteredRoute {
 
 /**
  * Every HTTP route the application registers. Reads the same metadata Nest's router uses, so
- * a route can't be missed. Used by the role check (D1): `ClerkAuthModule` and the apps' routes
+ * a route can't be missed. Used by the role check: `ClerkAuthModule` and the apps' routes
  * specs.
  */
 export function listRoutes(

@@ -2,7 +2,7 @@
 
 How to find things in our logs: a request from its reference, a person's visit, errors, slow calls,
 media jobs and search counts. The rules for writing logs are in the writing-logs skill
-(`.agents/skills/writing-logs/SKILL.md`) and AGENTS.md "Logging"; the decisions are LG-1 to LG-9 in
+(`.agents/skills/writing-logs/SKILL.md`) and AGENTS.md "Logging"; the decisions are in
 `../project/context/research/logging.html`.
 
 ## Contents
@@ -15,14 +15,14 @@ media jobs and search counts. The rules for writing logs are in the writing-logs
 - Local runs
 
 **Where logs are.** Every service writes one JSON line per event to stdout; Cloud Run hands it to
-Cloud Logging, London bucket, kept 30 days, everything kept (no sampling, LG-6 A). The media worker
+Cloud Logging, London bucket, kept 30 days, everything kept (no sampling). The media worker
 runs off Google and sends its own lines there as the `media-worker` account (log name
 `media-worker`). Every service and the media worker also send each line, unchanged, to **Axiom**
-(LG-3): dataset `heisreal-dev`, edge deployment EU Central 1 (Frankfurt), kept 30 days. Cloud Run
+(free plan): dataset `heisreal-dev`, edge deployment EU Central 1 (Frankfurt), kept 30 days. Cloud Run
 also writes its own line per request (status, latency, IP, browser), only in Google, except for
-search addresses, which a log filter drops (LG-2g A).
+search addresses, which a log filter drops.
 
-**Read in Axiom first (LG-5).** Open Axiom → Query, dataset `heisreal-dev`, and filter in APL:
+**Read in Axiom first.** Open Axiom → Query, dataset `heisreal-dev`, and filter in APL:
 
 ```kusto
 ['heisreal-dev'] | where ref == "0199c3e2-7b4a-7c3e-9f00-1a2b3c4d5e6f"
@@ -86,8 +86,8 @@ Main fields: `ref`, `service.name`, `http.route`, `http.status_code`, `http.dura
 `db.total_ms` / `db.slowest`, `external.<bunny|clerk|stripe|resend>.ms`, `job.id`, `job.steps`, `job.duration_ms` (a job's whole time),
 `process.cold_start` / `process.uptime_ms` (the first request or job a running copy handled, and how
 long it had been up), and on api-public-read `cache.hit`, `cache.stale`, `cache.age_ms`,
-`cache.not_modified` (LG-12).
-The full list is LG-2 of the decision doc.
+`cache.not_modified`.
+The full list is in the decision doc, under the log event shape.
 
 ## Reading with gcloud
 
@@ -121,7 +121,7 @@ gcloud logging read 'jsonPayload.ref="019ab7c4-3df6-7f13-9030-75f14addacc4"' \
 A reference with no lines never reached us; a UUID v7 still tells you when it was made (its first
 12 hex digits are the Unix time in milliseconds).
 
-### A request's timeline (spans, LG-15)
+### A request's timeline (spans)
 
 Every request and job is also an OpenTelemetry span in Axiom's `heisreal-traces` dataset, with its
 database queries and outside calls (Clerk, Bunny) as child spans; on the website, Next's own spans
@@ -166,7 +166,7 @@ gcloud logging read 'jsonPayload.user.session_hash="hk1:…"' --project heisreal
 ```
 
 `user.token_hash` answers "was this exact token used?" the same way. Search events have neither
-(LG-2g A): a person's searches can't be found this way, and don't build tooling that does.
+(they are their own events): a person's searches can't be found this way, and don't build tooling that does.
 
 ### Errors
 
@@ -222,8 +222,8 @@ Three Axiom dashboards read `heisreal-dev`. They are OpenTofu's (`infra/terrafor
 one `dashboard-*.tf` file each): a change made in Axiom's editor is undone at the next apply, and the
 weekly drift check reports it. Change the file instead. Auto-refresh is off: a dashboard only
 queries while it's open, and every query uses the free plan's 10 GB-hours a month. Like every stat
-(LG-8), no chart lists or groups by a person, a story or an address; the site-use dashboard also
-groups by device type, browser, theme and search term (LG-8 as widened by LG-14c).
+(Axiom, last 30 days), no chart lists or groups by a person, a story or an address; the site-use dashboard also
+groups by device type, browser, theme and search term (as widened for the site-use dashboard).
 
 | Dashboard                           | Opens on      | What it shows                                                                                                                                                                                                                             |
 | ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -236,17 +236,17 @@ groups by device type, browser, theme and search term (LG-8 as widened by LG-14c
 slowest request's time, `trace_id` and `ref` (the same id with dashes, as the logs write it). Axiom
 can't make a dashboard column open a trace, so copy the `trace_id` into Query
 (`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or
-search the logs with the `ref`. A trace id is a random id, not a person (LG-8 allows it).
+search the logs with the `ref`. A trace id is a random id, not a person (the stats rule allows it).
 
 A job's kind is its service and `job.name` (the media worker's `media.check`, `media.render`…), or
-the route for the result writer's events. Users and popular pages wait for Joel's choice (LG-14d);
+the route for the result writer's events. Users and popular pages wait for Joel's choice;
 the site-use dashboard keeps a marked place for them. A chart over a field nobody has written yet
 (`job.duration_ms`, `search.*`, `client.browser`) stays empty instead of failing: it reads the
 field through `column_ifexists()`.
 
 ## Counts (stats)
 
-LG-8: stats are Axiom queries, grouped **only** by route, service, outcome, action or day,
+Stats are Axiom queries, grouped **only** by route, service, outcome, action or day,
 **never** by person, story or address, for example
 `['heisreal-dev'] | where event == "request" | summarize count() by ['service.name'], ['http.route'], outcome`.
 The dashboards above hold the usual ones. Nothing is set up in Google for stats (no Log Analytics,
@@ -262,7 +262,7 @@ gcloud logging read 'jsonPayload.action:*' --project heisreal-dev --freshness=1d
 # Searches per day and outcome, and how many found nothing
 gcloud logging read 'jsonPayload.event="search"' --project heisreal-dev --freshness=7d --format=json \
   | jq -r '.[] | "\(.timestamp[0:10]) \(.jsonPayload.outcome) \(if .jsonPayload.search.result_count == 0 then "no_results" else "results" end)"' | sort | uniq -c
-# Cold starts per service and day: how many, and their average and slowest time (LG-12)
+# Cold starts per service and day: how many, and their average and slowest time
 gcloud logging read 'jsonPayload.process.cold_start=true' --project heisreal-dev --freshness=7d --format=json \
   | jq -r 'map({k: "\(.timestamp[0:10]) \(.jsonPayload.service.name)", ms: .jsonPayload.http.duration_ms}) | group_by(.k)[]
       | "\(.[0].k) cold_starts=\(length) avg_ms=\(map(.ms // 0) | add / length | floor) max_ms=\(map(.ms // 0) | max)"'

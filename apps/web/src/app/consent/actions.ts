@@ -32,7 +32,7 @@ export type AgreementTexts =
  * A text to agree to, as its step shows it (plan 4e): the latest version, rendered, and what
  * changed since `from` (the version the person agreed to, or the one the page showed before a
  * newer one was saved), in one go however many versions came between. Read by web's server from
- * api-public-read like every page (D32); `from` is only a version number, nothing about who asks.
+ * api-public-read like every page; `from` is only a version number, nothing about who asks.
  * Anyone can call a server action, so the input is checked again here.
  */
 export async function agreementTexts(

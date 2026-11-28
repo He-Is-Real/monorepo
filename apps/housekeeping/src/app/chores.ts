@@ -15,9 +15,9 @@ import { orphanVideosTask } from './videos';
 /**
  * The nightly chores, run in this order: expired request keys and story senders' IP addresses 30
  * days old (block list) first (nothing depends on them),
- * then expired drafts, rejected stories and abandoned stories (G3 B) before orphaned videos, so
+ * then expired drafts, rejected stories and abandoned stories before orphaned videos, so
  * their videos are orphans the same night; the
- * files stories stopped showing (R12), then the file rows that no longer count (whose media jobs
+ * files stories stopped showing, then the file rows that no longer count (whose media jobs
  * go with them), a new check of
  * each waiting story whose media job gave up on our side (Part 1a), then ended media jobs 30 days
  * old (J2), last.

@@ -1,14 +1,14 @@
 /**
- * The browser's small error reports (LG-1c, LG-9a; Joel 22–24 Nov 2026): when the page crashes
+ * The browser's small error reports (Joel 22–24 Nov 2026): when the page crashes
  * in the browser (`browser_crash`), or one of its calls to our APIs got no answer
  * (`no_answer`: offline, a timeout), it tells api-user the reference it showed, the page's path
  * and the kind (`POST /v1/error-reports`, which writes one log line). Server errors are never
  * reported from here: anyone can read their own network traffic, so the servers log those.
  *
- * Held in this page's memory only, never the browser's storage (device storage law, LG-1c), and
+ * Held in this page's memory only, never the browser's storage (device storage law), and
  * dropped if the page closes first. A "no answer" report waits until the connection is back:
  * the next call that gets an answer, the browser coming back online, or a retry every 30 s. Each
- * report is tried three times at most (the retries rule, RT-13), then dropped: an outage longer
+ * report is tried three times at most (the retries rule), then dropped: an outage longer
  * than about a minute and a half goes unreported (low stakes; the servers log their own side).
  */
 import { MAX_TRIES } from './retries';

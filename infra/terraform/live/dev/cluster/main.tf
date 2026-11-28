@@ -5,7 +5,7 @@
 #   terraform apply -var surrealdb_replicas=0   # or =1
 # Back up now:
 #   terraform apply -var backup_run=<new id>
-# Migrate the schema (D14): every apply; a new Job runs when libs/database/schema or
+# Migrate the schema: every apply; a new Job runs when libs/database/schema or
 # clerk.auto.tfvars changed. Migrate, then deploy.
 
 terraform {
@@ -104,11 +104,11 @@ module "cluster" {
   surrealdb_replicas     = var.surrealdb_replicas
   backup_run             = var.backup_run
 
-  # Schema migration (D14): applied by the migrate Job on every content change.
+  # Schema migration: applied by the migrate Job on every content change.
   schema_dir           = "${path.root}/../../../../../libs/database/schema"
   clerk_jwt_public_key = var.clerk_jwt_public_key
-  # D49: the dev-seed Job's own system user (password from the gcp root's dev_seed). Dev only:
-  # modules/cluster and modules/db-identity refuse it anywhere else. The Job loads the D47
+  # The dev-seed Job's own system user (password from the gcp root's dev_seed). Dev only:
+  # modules/cluster and modules/db-identity refuse it anywhere else. The Job loads the
   # dataset.
   dev_seed_login = true
   # Wipe dev's database once and rebuild it from the schema and data scripts, then dev-seed
@@ -121,21 +121,21 @@ module "cluster" {
   # m3-story-states: five story states and an action on each status log entry, Edit instead of
   # Withdraw, and the version 0 legal texts edited in place (M3, Joel 2026-11-11); wiped again.
   # m3-block-list: version 0 of the legal texts edited in place for the block list and AI tools
-  # (Joel 2026-11-11, LT-1 and G18: dev only, no real users); data/0009 changed, so wiped again.
+  # (Joel 2026-11-11, dev only, no real users); data/0009 changed, so wiped again.
   # share-flow-tidy: a story's picture has no description any more (image.alt removed, Joel
   # 2026-11-14); wiped again, no migration.
   # picture-at-submit: a video's picture is set at Bunny when the story is sent, and the picture
-  # lock field is gone (Joel 2026-11-17, P1-13 A); wiped again, no migration.
+  # lock field is gone (Joel 2026-11-17); wiped again, no migration.
   # sender-staff-emails: version 0 of the privacy notice edited in place for the email each story
-  # is sent with, and the status log keeps the sender's and staff members' emails (EM-1 B, EM-2,
-  # Joel 2026-11-17); data/0009 changed, so wiped again, no migration.
+  # is sent with, and the status log keeps the sender's and staff members' emails
+  # (Joel 2026-11-17); data/0009 changed, so wiped again, no migration.
   # privacy-originals: version 0 of the privacy notice edited in place: Bunny keeps each video's
-  # original upload (PV-1 A, Joel 2026-11-19); data/0009 changed, so wiped again, no migration.
+  # original upload (Joel 2026-11-19); data/0009 changed, so wiped again, no migration.
   # block-list-notes: block-list entries gain an optional note, which api-admin may change, and
-  # version 0 of the privacy notice says we keep it (BN-2, BN-4 A, BN-6 A, Joel 2026-11-22);
-  # data/0009 changed, so wiped again, no migration (BN-5 A).
+  # version 0 of the privacy notice says we keep it (Joel 2026-11-22);
+  # data/0009 changed, so wiped again, no migration.
   dev_database_reset = "block-list-notes"
-  # D42: the automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
+  # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 
   # Rotating service passwords (gcp root) restarts SurrealDB with the new ones (identity.tf).

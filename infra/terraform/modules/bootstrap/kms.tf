@@ -1,4 +1,4 @@
-# Cloud KMS keys that encrypt OpenTofu state and saved plans (D54; each root's
+# Cloud KMS keys that encrypt OpenTofu state and saved plans (each root's
 # encryption.tf). Two keys, because the bunny root's state holds Bunny keys
 # (AGENTS.md): only tf-bunny and developers can use tofu-bunny, so no other CI
 # identity can open Bunny state even if it got the object. The other roots

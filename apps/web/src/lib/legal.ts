@@ -3,7 +3,7 @@ import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
 import type { LegalDocumentName } from './legal-text';
 
 // Plan 4e: the four legal texts are public, so web's server reads them from api-public-read like a
-// story, with nothing from the visitor's request (D32). The browser then agrees to exactly the
+// story, with nothing from the visitor's request. The browser then agrees to exactly the
 // version it was shown, through api-user (agreement-step.tsx).
 
 /** `LegalDocumentVersion`: one version, without its words. */
@@ -38,7 +38,7 @@ async function read(path: string): Promise<unknown> {
   const res = await fetch(`${apiPublicReadUrl()}${path}`, {
     headers: {
       accept: 'application/json',
-      // RL-8 A: web's calls share the website's allowance at api-public-read.
+      // web's calls share the website's allowance at api-public-read.
       [WEBSITE_KEY_HEADER]: websiteKey(),
     },
     // Read fresh each time: a new version is in force the moment it's saved.

@@ -98,21 +98,21 @@ import { OwnMediaPreview, previewHref } from './own-media';
 
 /**
  * The submit flow for written stories (M2 plan PR 4), from the mockup authenticated/submit.html,
- * reordered by D67: Choose → Your story and your data (the testimony consent, plan 4e: only when
+ * reordered so consent comes first: Choose → Your story and your data (the testimony consent, plan 4e: only when
  * the person hasn't agreed to its latest version, with what changed if they agreed to an older
  * one) → Prepare (prompts, guidance only, never stored) → Write → Details (optional first name, no
  * email: Clerk has it) → Review (the optional social media sharing box; 18+ is in the terms of use
  * agreed at sign-up) → submitted for review. A video or audio story uploads its file where a
  * written one is written (M2 plan PR 7: upload-panel.tsx), with its title; recording in the
- * browser is left out of M2 (A5).
+ * browser is left out of M2.
  *
- * Everything personal happens in the browser, against api-user (D32, D83). Nothing is stored
+ * Everything personal happens in the browser, against api-user. Nothing is stored
  * before the testimony consent is agreed; the draft is created once it has a title and text, and autosaves
- * (use-draft.ts). The database enforces the agreements and D94's limits; the page says them plainly.
+ * (use-draft.ts). The database enforces the agreements and the weekly limit; the page says them plainly.
  */
 
 /**
- * The limits an admin sets and the person's own (W3, D112: `GET /v1/account/limits`): the page
+ * The limits an admin sets and the person's own (W3, `GET /v1/account/limits`): the page
  * shows and checks these, never numbers of its own.
  */
 /** The account's field for each text a person agrees to. */
@@ -223,7 +223,7 @@ const PROMPTS = [
   { title: 'What changed?', text: 'How is your life different now?' },
 ];
 
-// The library's button looks (BT-1 A), on plain buttons and links; their words wrap at large
+// The library's button looks, on plain buttons and links; their words wrap at large
 // text sizes rather than widening the page.
 const primary = buttonVariants({ wrap: true });
 const secondary = buttonVariants({ variant: 'outline', wrap: true });
@@ -417,7 +417,7 @@ function SignedInFlow({
     if (step === 'choose' && moved.current) refreshLimits();
   }, [step, refreshLimits]);
 
-  // A chosen theme was deleted meanwhile (A7): the list is read again to choose from. Answers
+  // A chosen theme was deleted meanwhile: the list is read again to choose from. Answers
   // the list read, or null if it couldn't be.
   const reloadThemes = useCallback(
     () =>
@@ -916,7 +916,7 @@ type HeadingRef = React.RefObject<HTMLHeadingElement | null>;
 type DraftState = ReturnType<typeof useDraft>;
 
 /**
- * The title's character counter, the same look as the story text's (RQ-12: Joel, 2026-11-28). It
+ * The title's character counter, the same look as the story text's (Joel, 2026-11-28). It
  * counts what the field's maxLength counts (UTF-16 units), so it never shows room the field will
  * not accept. An emoji counts as 2 here although the database counts it as 1: such a title only
  * stops a little early, it is never refused.
@@ -972,7 +972,7 @@ function ChooseStep({
   const limits = useLimits();
   const [busy, setBusy] = useState(false);
   const [format, setFormat] = useState<StoryFormat>('written');
-  // Starting a story waits at a limit, said plainly (D94, D113): a new draft past the open
+  // Starting a story waits at a limit, said plainly: a new draft past the open
   // drafts allowed, or a video or audio story while no upload can start.
   const draftsFull =
     limits.openDrafts.max !== null &&
@@ -1398,7 +1398,7 @@ function usePictureGate(noun: string) {
   /** Whether the picture holds the step back, saying why. */
   const blocked = () => {
     if (state.current === 'cropping') {
-      // A thumbnail being cut is only on this device until it's used (thumbnail crop TC-6 A).
+      // A thumbnail being cut is only on this device until it's used (thumbnail crop).
       setProblem('Use this thumbnail, or cancel it, before you go on.');
       return true;
     }
@@ -1469,7 +1469,7 @@ function WriteStep({
 }) {
   const limits = useLimits();
   const earlier = useEarlierPicture(calls, draft.draftId);
-  // The draft exists once it has its title and text (D53), so the picture comes after them.
+  // The draft exists once it has its title and text, so the picture comes after them.
   const preparePicture = async () => {
     if (!draft.fields.title.trim() || !draft.fields.body.trim()) {
       return 'Write your title and your story first, then add a picture.';
@@ -1630,7 +1630,7 @@ function MediaStep({
   const earlier = (story?.media.length ?? 0) > 0;
   // The video a thumbnail is cut to (thumbnail crop, Joel 2026-11-21): this tab's file as the
   // browser read it, else (a draft carried on elsewhere) the shape our video host reports. A file
-  // chosen here whose shape can't be read waits for our video host too (TC-4).
+  // chosen here whose shape can't be read waits for our video host too.
   const [chosen, setChosen] = useState<{
     file: File;
     facts: MediaFacts;
@@ -1698,7 +1698,7 @@ function MediaStep({
           <Text weight="bold" className="mb-1.5">
             Your {noun}
           </Text>
-          {/* Part 1a: the file sent before couldn't be used. P1-6 A (Joel, 2026-11-14): for an
+          {/* Part 1a: the file sent before couldn't be used. Joel, 2026-11-14: for an
               audio story's picture video, the recording is asked for again (and a picture if they
               like). Codex r4 F2: "your new file is in" only once api-user says the failed file was
               replaced (a new upload since the failure: `mediaProblem` null again while the story
@@ -1966,7 +1966,7 @@ export function ReviewStep({
   calls: ReturnType<typeof shareApi>;
   /** The page's limits and drafts read again (when the server's answer shows them stale). */
   refreshLimits: () => void;
-  /** The themes read again (a chosen one was deleted meanwhile, A7); null if unreadable. */
+  /** The themes read again (a chosen one was deleted meanwhile); null if unreadable. */
   refreshThemes: () => Promise<ThemeCategory[] | null>;
   /** A newer terms of use or testimony consent must be agreed first (the draft is kept). */
   onAgreementNeeded: (which: 'testimony-consent' | 'terms-of-use') => void;
@@ -1994,7 +1994,7 @@ export function ReviewStep({
       live = false;
     };
   }, [calls, storyId]);
-  // The weekly submissions are used up (D94): submitting waits, said before they try.
+  // The weekly submissions are used up: submitting waits, said before they try.
   const waiting = !draft.submittedBefore && !!submissionsState(limits).until;
   // A submission whose outcome is unknown (an answer lost) is sent again exactly as it was, so
   // its sharing choice is shown as sent, and can't change until it's resolved.
@@ -2043,7 +2043,7 @@ export function ReviewStep({
     .map((t) => t.name);
   const offerSharing = !!sharing && !alreadyShared;
 
-  /** A7: a chosen theme was deleted meanwhile; the person chooses again from the new list. */
+  /** A chosen theme was deleted meanwhile; the person chooses again from the new list. */
   function chooseThemesAgain(message: string) {
     draft.update({ themeIds: [] });
     setProblem(
@@ -2239,7 +2239,7 @@ export function ReviewStep({
         }
         // Deleting a theme takes it off every draft carrying it, which moves the story's version
         // on, so the submission comes back stale. If a chosen theme has left the list, that's
-        // why (A7), not another tab.
+        // why, not another tab.
         const fresh =
           err instanceof StaleVersion && chosen.length > 0
             ? await refreshThemes()
@@ -2346,7 +2346,7 @@ export function ReviewStep({
             </>,
           );
         } else if (p.code === 'themes_changed') {
-          // A7: a chosen theme was deleted meanwhile. The list is read again and the person
+          // A chosen theme was deleted meanwhile. The list is read again and the person
           // chooses again (useDraft clears the choice when a save says so; here, submit did).
           void refreshThemes();
           chooseThemesAgain(
@@ -2382,7 +2382,7 @@ export function ReviewStep({
     />
   );
   // An empty optional answer is grey; an empty required one (Themes) is in the warning colour,
-  // since submit asks for it (RP-2 A).
+  // since submit asks for it.
   const none = (words: string, required = false) => (
     <span
       className={textVariants({
@@ -2443,10 +2443,10 @@ export function ReviewStep({
               <>
                 {mediaState === 'done' &&
                   (own && !media?.playbackUrl ? (
-                    // Still with the video host: one calm line (RP-3 A).
+                    // Still with the video host: one calm line.
                     <Uploaded name={mediaFile} format={draft.format} />
                   ) : (
-                    // Ready: the player, as before (RP-3 A); or the story is still being read.
+                    // Ready: the player, as before; or the story is still being read.
                     <>
                       {own && <OwnMediaPreview story={own} />}
                       <Attached kind={fileKind} name={mediaFile} first={!own} />
@@ -2667,7 +2667,7 @@ function Attached({
 }
 
 /**
- * One answer on "Review and submit" (RP-1 A, Joel 2026-11-22; GOV.UK "Check answers"): label,
+ * One answer on "Review and submit" (Joel 2026-11-22; GOV.UK "Check answers"): label,
  * answer and its link on one line on wider screens, label and link above the answer on phones.
  * The link keeps a 44 px tap area that reaches past its line (negative margin), so its word lines
  * up with the label's first line instead of floating in the middle of the tap area. The link is
@@ -2711,7 +2711,7 @@ function SummaryRow({
 }
 
 /**
- * A video or audio file the host is still processing, on "Review and submit" (RP-3 A, Joel
+ * A video or audio file the host is still processing, on "Review and submit" (Joel
  * 2026-11-22): one status line, a tick, the file's name when this tab knows it, and that its
  * preview comes later. No empty player box.
  */

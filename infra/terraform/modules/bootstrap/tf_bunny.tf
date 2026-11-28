@@ -1,10 +1,10 @@
-# --- tf-bunny: the bunny root only (D57 C) ---------------------------------
+# --- tf-bunny: the bunny root only ---------------------------------
 # The only CI identity that can read the bunny root's state (state.tf), the
 # `bunny-*` secrets and the tofu-bunny key (kms.tf). CI gets it only on main, in
 # tofu-apply.yml and tofu-drift.yml (bunny_gate.cel.tftpl); PRs never plan bunny.
 # Developers impersonate it (developers_impersonate), so `tf.sh bunny plan`
 # works from any branch. tf-deployer gets no grants on any of this. It could
-# grant itself access through its service-account roles; that is accepted (D57).
+# grant itself access through its service-account roles; that is accepted.
 resource "google_service_account" "tf_bunny" {
   project      = google_project.this.project_id
   account_id   = "tf-bunny"

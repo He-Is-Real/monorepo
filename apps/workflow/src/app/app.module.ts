@@ -20,12 +20,12 @@ import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
     HealthModule.forService('workflow'),
   ],
   controllers: [MediaJobsController],
-  // D30: every error as an RFC 9457 problem; unknown errors never say why (a 500: the worker leaves the job in the queue).
+  // Every error as an RFC 9457 problem; unknown errors never say why (a 500: the worker leaves the job in the queue).
   // The database restarting (Spot) is `503 service_restarting`, at once, not a hung request.
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },
     { provide: APP_INTERCEPTOR, useClass: DatabaseAvailabilityInterceptor },
-    // Bunny's library key and the images token key (K1), and the job queue (J1 check e).
+    // Bunny's library key and the images token key, and the job queue (J1 check e).
     {
       provide: WRITER_BUNNY,
       inject: [SecretsService],

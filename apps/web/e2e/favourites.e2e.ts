@@ -28,7 +28,7 @@ import {
 } from './servers';
 
 // Hearts (M2): a person's own favourites, private to them, filled in by the browser from
-// api-user (D83) after web's server renders the same page for everyone. Signed in, against the
+// api-user after web's server renders the same page for everyone. Signed in, against the
 // stub api-user (stub-api-user.mjs, checked against the contract in contract.e2e.ts); each test
 // has its own session there, so its hearts are its own. The behaviour runs on one phone and one
 // desktop; the layout (44 px targets, no sideways scroll, light and dark) on every device.
@@ -299,12 +299,12 @@ test.describe('hearts', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/stories`);
     const only = page.getByRole('switch', {
       name: 'Favourites only',
-      // On a phone it's in the Filters panel, hidden until that opens (BS-1 C).
+      // On a phone it's in the Filters panel, hidden until that opens.
       includeHidden: true,
     });
     await expect(only).not.toBeChecked();
     await expect(page.getByRole('search', { name: 'Stories' })).toBeVisible();
-    // In the filters column, or the Filters panel on a phone (BS-1 C).
+    // In the filters column, or the Filters panel on a phone.
     await browseFilters(page);
     await only.click();
     await expect(only).toBeChecked();
@@ -349,13 +349,13 @@ test.describe('hearts', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}${HEART_PAGE}&favourites=1`);
     const only = page.getByRole('switch', {
       name: 'Favourites only',
-      // On a phone it's in the Filters panel, hidden until that opens (BS-1 C).
+      // On a phone it's in the Filters panel, hidden until that opens.
       includeHidden: true,
     });
     await expect(only).toBeChecked();
     await expect(page.locator('main article h2')).toHaveText([title]);
     await browseFilters(page);
-    // On, the knob shows a ✓ (SW-1 B); off, it doesn't.
+    // On, the knob shows a ✓; off, it doesn't.
     await expect(only.locator('[data-switch-tick]')).toBeVisible();
     await only.click();
     await expect(only).not.toBeChecked();
@@ -422,7 +422,7 @@ test.describe('hearts', () => {
       page.getByRole('button', { name: 'Favourite', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
 
-    // Signed out, Favourites only lists this browser's hearts (FV-1, Joel 2026-11-14); there is
+    // Signed out, Favourites only lists this browser's hearts (Joel 2026-11-14); there is
     // no My favourites link.
     await page.goto('/stories');
     await expect(page.getByRole('link', { name: 'My favourites' })).toHaveCount(
@@ -430,7 +430,7 @@ test.describe('hearts', () => {
     );
     const only = page.getByRole('switch', {
       name: 'Favourites only',
-      // On a phone it's in the Filters panel, hidden until that opens (BS-1 C).
+      // On a phone it's in the Filters panel, hidden until that opens.
       includeHidden: true,
     });
     await expect(only).not.toBeChecked();
@@ -767,7 +767,7 @@ test.describe('hearts', () => {
 });
 
 // Joel, 2026-10-31: favourites show stories as browse does (the same masonry and cards):
-// each card at its media's own clamped shape (D53), a written story without a picture as text
+// each card at its media's own clamped shape, a written story without a picture as text
 // only, and the cards stacked in staggered columns, not in even rows. Every device, as the
 // column count changes with the width. Stub: `aspect-test`'s stories (stub-api.mjs).
 test('Favourites only keeps each card at its media’s shape, in browse’s masonry', async ({
@@ -824,21 +824,21 @@ const browseIds = (n: number) =>
 /**
  * The stub's browse stories `browse_01`…`browse_08` (browse_01 published last), hearted in an
  * order unlike publication's, newest heart first (05 newest, 04 oldest), so the sort tests tell
- * "by publish date" (FV-3 A) from "by when hearted".
+ * "by publish date" from "by when hearted".
  */
 const HEART_ORDER = [5, 3, 8, 2, 6, 1, 7, 4].map((n) => `browse_0${n}`);
 /** Each card's title, from its number (03 and 08 have a long title that wraps). */
 const titleOf = (n: number) => new RegExp(`^Browse test story 0${n}\\b`);
 const titlesOf = (...ns: number[]) => ns.map(titleOf);
 
-// FV-2 B (Joel, 2026-11-14): with "Favourites only" on, browse's search, sort, format and theme
+// Joel, 2026-11-14: with "Favourites only" on, browse's search, sort, format and theme
 // filters stay and work on the favourites, with browse's meanings, kept in the address. The
 // eight stories' formats: 01 video, 02 written, 03 video, 04 audio, 05 written, 06 video,
 // 07 written, 08 video; 04 alone has the themes Depression and Salvation (stub-api.mjs).
 async function filtersOverFavourites(page: Page, base: string) {
   const only = page.getByRole('switch', {
     name: 'Favourites only',
-    // On a phone it's in the Filters panel, hidden until that opens (BS-1 C).
+    // On a phone it's in the Filters panel, hidden until that opens.
     includeHidden: true,
   });
   const cards = page.locator('[data-favourites] article h2');
@@ -847,7 +847,7 @@ async function filtersOverFavourites(page: Page, base: string) {
   // Latest first, by when each story was published (as browse), whatever the hearts' order.
   await expect(cards).toHaveText(titlesOf(1, 2, 3, 4, 5, 6, 7, 8));
 
-  // Sort and format: in the filters column, or the Filters panel on a phone (BS-1 C).
+  // Sort and format: in the filters column, or the Filters panel on a phone.
   const filters = await browseFilters(page);
   // The radio's input hides behind its drawn mark: press its line, as a person does.
   await filters.locator('label').filter({ hasText: 'Oldest first' }).click();
@@ -892,7 +892,7 @@ async function filtersOverFavourites(page: Page, base: string) {
   await expect(cards).toHaveCount(8);
 }
 
-// BS-9 (Joel, 2026-11-21): "Favourites only" is in the server's page for everyone, so on a
+// Joel, 2026-11-21: "Favourites only" is in the server's page for everyone, so on a
 // computer the filters column never moves once shown (it used to arrive with the session and
 // push the themes down), and it works at once, signed out with this browser's hearts.
 test('the filters column stays put from the first paint, and Favourites only works at once, signed out', async ({
@@ -928,7 +928,7 @@ test('the filters column stays put from the first paint, and Favourites only wor
   expect(new Set(ys).size, 'the first theme never moved').toBe(1);
 });
 
-// BS-9: "Favourites only" pressed while the page doesn't yet know who is looking (Clerk still
+// "Favourites only" pressed while the page doesn't yet know who is looking (Clerk still
 // loading; the e2e fixtures hold the session unknown with window.e2eHoldSession,
 // account-control.tsx). The switch acts at once: the address has it and the favourites' loading
 // space shows (never browse's list, never anyone's favourites); once the session is known, the
@@ -1048,7 +1048,7 @@ test.describe('filters over favourites', () => {
   });
 });
 
-// The whole list is loaded, every page of it (FV-2 B: filtered in the browser). 52 hearts (the
+// The whole list is loaded, every page of it (filtered in the browser). 52 hearts (the
 // stub's 48 browse stories and 4 others) are 2 of api-user's pages.
 test('Favourites only shows every favourite, across api-user’s pages', async ({
   page,

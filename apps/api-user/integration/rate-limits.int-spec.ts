@@ -16,7 +16,7 @@ import { AppModule } from '../src/app/app.module';
 const MINUTE = 60_000;
 const LIMIT = RATE_LIMITS.deletion.limit;
 
-/** Our generic server error (D30), the only thing a limited caller sees (RL-5). */
+/** Our generic server error, the only thing a limited caller sees. */
 const GENERIC = {
   type: 'about:blank',
   title: 'Internal server error',
@@ -24,7 +24,7 @@ const GENERIC = {
 };
 
 /**
- * Rate limits on api-user (Joel 2026-11-21, RL-1..RL-9) through its real AppModule, per address,
+ * Rate limits on api-user (Joel 2026-11-21) through its real AppModule, per address,
  * on the test's clock (nothing waits on real time). Requests count before sign-in is checked, so
  * these send no token: each answers 401 until the caller is over the limit.
  */

@@ -61,7 +61,7 @@ test('at Go live, the story page’s outage message isn’t indexed', async ({
 });
 
 test('at Go live, the site’s error page isn’t indexed', async ({ page }) => {
-  // A page that fails to render (rate-limits.e2e.ts): the site's error page (PC-3 A).
+  // A page that fails to render (rate-limits.e2e.ts): the site's error page.
   await page.goto(`${WEB_LIVE_URL}/something-went-wrong`);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Something went wrong' }),

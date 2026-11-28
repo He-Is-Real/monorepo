@@ -2,7 +2,7 @@
 import { Text } from '@heisreal/web-ui';
 // (2026-10-24, pending Joel): the content spec's numbers were placeholders, and the site shows
 // no made-up figures. To bring it back, add real figures to IMPACT_FIGURES. They must not be
-// story counts or engagement metrics (D62, design principles).
+// story counts or engagement metrics (design principles).
 
 export interface ImpactFigure {
   value: string;

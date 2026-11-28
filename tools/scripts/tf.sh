@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One OpenTofu entry point for CI and laptops (D54).
+# One OpenTofu entry point for CI and laptops.
 #
 #   tools/scripts/tf.sh <root> <tofu args...>       tofu -chdir=infra/terraform/live/dev/<root> ...
 #                                                    (org: infra/terraform/live/org)
@@ -19,7 +19,7 @@
 #     tf-bunny; bootstrap and org always with your own credentials.
 # Impersonation needs `gcloud auth login --update-adc` and Token Creator on the account.
 #
-# Every `plan` (bunny's too) is checked by tf-location-check.sh, D119's interim UK guard, for the
+# Every `plan` (bunny's too) is checked by tf-location-check.sh, the interim UK guard, for the
 # root's environment (live/<environment>/<root>; org's is `org`): in dev a finding is a warning
 # and the exit code stays tofu's; in any other environment it exits 1. Findings also go to the GitHub step summary.
 # Without -out it plans to a scratch file.
@@ -184,7 +184,7 @@ if [ "$target" = bunny-mask ]; then
     ;;
   state)
     # The five sensitive Bunny attributes (spike S11), plus the Stream pull zone's token_auth_key
-    # from data.bunnynet_pullzone (same type, resources and data sources alike; D52). No state
+    # from data.bunnynet_pullzone (same type, resources and data sources alike). No state
     # yet: no values, no output.
     json="$(tofu -chdir="$dir" show -json 2> /dev/null)" || fail state
     values="$(jq -r '

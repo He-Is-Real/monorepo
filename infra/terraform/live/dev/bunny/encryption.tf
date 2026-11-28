@@ -1,4 +1,4 @@
-# State and saved plans encrypted with Cloud KMS (D54). Only developers and tf-bunny can use
+# State and saved plans encrypted with Cloud KMS. Only developers and tf-bunny can use
 # tofu-bunny (modules/bootstrap/kms.tf). Losing it loses this state.
 terraform {
   encryption {

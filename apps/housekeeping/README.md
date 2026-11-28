@@ -40,7 +40,7 @@ oldest first; the rest wait for the next run. One chore failing doesn't stop the
    time 15 minutes after its story went, once any upload link signed before then has expired.
 3. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
    person deletes their own draft. Only drafts (never sent).
-4. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (G3 B, Joel
+4. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
    2026-11-11), files included, the way a person deletes their own story.
 5. **`abandoned-stories`**: deletes a story left in editing after it was sent at least once (sent
    back, its file unusable, or taken down to edit) once nobody has touched it for 186 days, by the
@@ -57,15 +57,15 @@ oldest first; the rest wait for the next run. One chore failing doesn't stop the
    deleted here.
 9. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file
    of each story waiting for review, or taken off the site by the system (a `hiddenBySystem`
-   entry, P1-5 and P1-8, Joel 2026-11-14; never one a moderator hid), whose newest media job gave
+   entry, Joel 2026-11-14; never one a moderator hid), whose newest media job gave
    up on our side (never Bunny's final failure: that story went back to its owner) and has none
    open, while the file has given up at most 3 times (`fn::media::our_problem`): a new check on
    up to 3 nights. After that the moderators' list shows "a problem on our side" (a story off the
-   site stays off, and is never deleted automatically: P1-9). It sends nothing: the 18:00 resend
+   site stays off, and is never deleted automatically). It sends nothing: the 18:00 resend
    sends the job that evening.
 10. **`old-media-jobs`**: deletes media jobs 30 days after they ended, except those
     `fn::media::job_kept` keeps: every job of a story waiting for review or taken off the site by
-    the system (P1-3, P1-9, Joel 2026-11-14: they go 30 days after it is decided, shown again or
+    the system (Joel 2026-11-14: they go 30 days after it is decided, shown again or
     deleted, so its give-ups keep counting and its retries never start again). Open jobs are never
     deleted.
 

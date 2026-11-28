@@ -1,6 +1,6 @@
 # contracts
 
-The OpenAPI 3.1 contracts for every service. **They are the source of truth (D23):** change the
+The OpenAPI 3.1 contracts for every service. **They are the source of truth:** change the
 spec in the same PR as the code that implements it. The rules they all follow are under
 [Conventions](#conventions) below.
 

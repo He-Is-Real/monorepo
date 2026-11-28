@@ -1,4 +1,4 @@
-// The WIF attribute mapping that gates tf-cluster-planner (D42), evaluated with a CEL engine
+// The WIF attribute mapping that gates tf-cluster-planner, evaluated with a CEL engine
 // against GitHub OIDC claim fixtures: the plain `plan-cluster` job's claims are accepted, and
 // each way of not being that job is rejected. Google evaluates the same template
 // (ci_identity.tf). Claims: https://docs.github.com/en/actions/reference/security/oidc

@@ -7,20 +7,20 @@ const SITE = 'mx-auto w-full max-w-site px-4 sm:px-10';
 const NARROW = 'max-w-[calc(var(--container-narrow)-5rem)]';
 
 /**
- * How wide an admin page's content is, below its header, always centred on the page (OQ-4 D,
+ * How wide an admin page's content is, below its header, always centred on the page (Joel
  * Joel 2026-11-19; the widths are each page's own, Joel 2026-11-17): `narrow` the standard 800 px column; `site` the site's full content width (1200 px);
  * `double` the standard column on phones and tablets, and twice it from 1280 px (consent's edit
  * box and preview side by side, Joel 2026-11-14), centred on the page there; `story` 800 px,
  * as the story page's article, which sets its own widths inside it (a story under review);
  * `wide` the site's width on phones and tablets, and up to 1600 px from 1280 px, centred like
- * `double` (the moderation list, OQ-3 A and MQ-1 E: Joel 2026-11-17; no column in it over 1200 px).
+ * `double` (the moderation list, Joel 2026-11-17; no column in it over 1200 px).
  */
 export type AdminPageWidth = 'narrow' | 'site' | 'double' | 'story' | 'wide';
 /** `double` and `wide` from 1280 px: twice the standard column (1600 px), centred. */
 const WIDE = `${SITE} xl:max-w-[calc(var(--container-narrow)*2)]`;
 
 /**
- * The shell every admin and moderation page shares (Joel, 2026-11-17; centred, OQ-4 D, Joel
+ * The shell every admin and moderation page shares (Joel, 2026-11-17; centred, Joel
  * 2026-11-19): the admin pages' links, the h1 and the description are centred in the site's
  * default container, so they stay in the same place when switching pages; the content below keeps
  * its own width, centred under them. Text inside the content stays left-aligned. `data-admin-page`

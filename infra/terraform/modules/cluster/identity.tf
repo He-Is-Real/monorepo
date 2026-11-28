@@ -1,4 +1,4 @@
-# SurrealDB's identity config (D13 B cutover; modules/db-identity): the init template
+# SurrealDB's identity config (the cutover to one login per service; modules/db-identity): the init template
 # ConfigMap and its ExternalSecret are applied as copies named after the identity hash, and the
 # StatefulSet (patched in surrealdb.tf) mounts that Secret and carries the hash, so a change
 # restarts SurrealDB with the new startup init: old system users are removed before the server
@@ -7,7 +7,7 @@
 # passwords stay in the cluster: Terraform only sees the template and secret names.
 
 locals {
-  # D48, D49: the environment comes from the GCP project the overlay and the gcp root agree on
+  # The environment comes from the GCP project the overlay and the gcp root agree on
   # (surrealdb.tf), not from a free-form input: heisreal-dev -> dev.
   environment = trimprefix(lookup(var.surrealdb_expected_settings, "GCP_PROJECT", ""), "heisreal-")
 

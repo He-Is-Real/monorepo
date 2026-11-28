@@ -8,7 +8,7 @@ import { AppModule } from './app.module';
 useTestClerkEnv();
 
 /**
- * D1: every api-user route declares its minimum role (@RequiresRole) or @NoRoleRequired(reason);
+ * Every api-user route declares its minimum role (@RequiresRole) or @NoRoleRequired(reason);
  * the app refuses to start otherwise (libs/auth role.guard.spec.ts). The declared minimum must equal the contract's
  * `x-required-role` (api-user.yaml, the source of truth), read from the spec itself.
  */

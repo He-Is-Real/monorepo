@@ -57,7 +57,7 @@ export class RenderSlot {
 }
 
 /**
- * The retries rule for a job sent back to the queue (Joel, 2026-11-27, RT-9: "count real failures
+ * The retries rule for a job sent back to the queue (Joel, 2026-11-27: "count real failures
  * towards the same 3, then the nightly clean-up picks it up; do not count 'the worker is busy'").
  * Every delivery of a job that ends in RETRY for trouble counts here: the writer or the database
  * behind it couldn't be reached or answered 5xx (a restart), Google refused the worker's sign-in,
@@ -189,7 +189,7 @@ export interface JobDeps {
   renderer: Renderer;
   /** Taken before a render asks for its pass, given back when it ends. */
   renderSlot: RenderSlot;
-  /** How many times each job went back to the queue for trouble (RT-9). */
+  /** How many times each job went back to the queue for trouble. */
   sendBacks: SendBacks;
   writer: Writer;
   log(entry: LogEntry): void;
@@ -337,8 +337,8 @@ function readPass(body: unknown): RenderPass | null {
 }
 
 /**
- * A render job (audio-picture-video.html decisions 1B and 2 = K1): take the render slot, ask the
- * writer for the pass, ask it for a link to the sound just before downloading it (R3), make and
+ * A render job (audio-picture-video.html: a new picture video for an audio story, made with a one-hour upload pass): take the render slot, ask the
+ * writer for the pass, ask it for a link to the sound just before downloading it, make and
  * upload the picture video, tell the writer it's done. With the slot
  * taken by another render, the job goes back to the queue before anything is asked (its pass and
  * picture link are fresh when its render starts). The writer may answer that no picture video is
@@ -401,7 +401,7 @@ async function renderInSlot(
   const pass = readPass(passReply.body);
   if (!pass) return fail('pass_malformed');
 
-  // R3: each MP4 copy's link is asked for just before its download, and used once.
+  // Each MP4 copy's link is asked for just before its download, and used once.
   let stopped: Delivery | undefined;
   const soundLinks = async (height: number): Promise<string | null> => {
     const stop = (d: Delivery) => {

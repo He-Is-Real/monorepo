@@ -6,7 +6,7 @@ import { cn } from './cn';
 import { Confirm } from './confirm';
 
 /**
- * The look of every delete that can't be undone (DL-1 A as changed and DL-2 A, Joel, 20
+ * The look of every delete that can't be undone (as changed, Joel, 20
  * November 2026): a red-outlined, faintly red box with a warning sign in its title, and a solid
  * danger button with a bin, labelled just "Delete" (no grey explanation line). Pressing it
  * swaps the button for the "Are you sure?" step (`Confirm`, danger: "Keep it" is the way out;

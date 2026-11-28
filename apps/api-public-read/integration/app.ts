@@ -24,12 +24,12 @@ const START = Date.UTC(2026, 10, 5, 12);
 
 /**
  * api-public-read's real AppModule (every controller, the health check and the error format)
- * on its own read-only login (D13), listening locally. Only what reaches outside is swapped:
+ * on its own read-only login, listening locally. Only what reaches outside is swapped:
  * the database connection is the test database's, Secret Manager is never called, and media
  * signing is off unless a `MediaUrls` is given. `connection` replaces the login, e.g. with a
  * closed one to stand for a database that's down. Site videos are none unless given.
  *
- * The in-memory answer cache (R13) runs on a test clock that stands still: `now` if given (e.g.
+ * The in-memory answer cache runs on a test clock that stands still: `now` if given (e.g.
  * the media signer's), else one the test moves with `passTime`. A test that changes the
  * database after reading it moves the clock past the 30 seconds, as a visitor would wait.
  *

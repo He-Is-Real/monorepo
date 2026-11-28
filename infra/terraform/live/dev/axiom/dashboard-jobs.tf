@@ -1,7 +1,7 @@
-# Dashboard "Jobs" (LG-14b A, Joel 25 Nov 2026): background work, from the `job` events (the media
+# Dashboard "Jobs" (Joel 25 Nov 2026): background work, from the `job` events (the media
 # worker's, one per job, and the result writer's, one per call from the worker) and housekeeping's
 # chore lines. A job's kind is its service and `job.name` (media.check, media.render…), or its route
-# for the result writer. Grouped by kind, outcome, chore and day only (LG-8). Last 7 days by
+# for the result writer. Grouped by kind, outcome, chore and day only. Last 7 days by
 # default: jobs are few, and a per-day chart needs more than one day.
 #
 # Fields a job may not have written yet are read through column_ifexists(), so a chart over them

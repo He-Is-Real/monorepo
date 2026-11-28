@@ -17,7 +17,7 @@ import {
 } from './support/world';
 
 /**
- * Images (M2 plan PR 10; D53, D65, D80; R12): a written story's image or an audio story's picture
+ * Images (M2 plan PR 10): a written story's image or an audio story's picture
  * is server-assigned like a video. api-user names the file `stories/<story>/<random>.webp` and
  * records its storyFile row (path = id, size) on its own login; the row's event points the draft
  * at it, with the description. Nothing else puts a picture on a story: the person's session may
@@ -39,7 +39,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     (
       await rows<{ version: number; image?: Record<string, unknown> }>(
         migrator,
-        // The picture as the story shows it (R12: through its pointer).
+        // The picture as the story shows it (through its pointer).
         `SELECT version, IF image != NONE { {
              path: record::id(image.file), width: image.file.width, height: image.file.height,
              processing: image.file.processing } } AS image
@@ -378,7 +378,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     );
     expect((await image('gus_w')).image).toMatchObject({ processing: 'ready' });
     // Processing writes the file's row, and steps the story's version (what its owner reads
-    // changed: D29's ETag): version 3.
+    // changed: the ETag): version 3.
     await grantImage(apiUser, {
       story: 'gus_w',
       person: 'gus',
@@ -491,7 +491,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
 });
 
 /**
- * A deleted story's pictures (D82, D40; Codex #140 round 4): every picture of a story lives in
+ * A deleted story's pictures (Codex #140 round 4): every picture of a story lives in
  * `stories/<its id>/`, so its delete queues that folder from the story row, whoever deletes it,
  * never from its upload grants (pruned after 7 days once no longer the picture). The row's last
  * try waits until a PUT link signed before the delete has expired.

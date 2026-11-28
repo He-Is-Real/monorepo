@@ -23,8 +23,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * /moderation/{id} (M3 task 3.2, M3 plan PR 1): one story under review, read-only, for
- * Moderators and above. Like /moderation, web's server sends the same shell to everyone (D32);
- * the browser asks api-admin with the person's own token (D31).
+ * Moderators and above. Like /moderation, web's server sends the same shell to everyone;
+ * the browser asks api-admin with the person's own token.
  */
 export default async function ModerationReviewPage({ params }: Props) {
   await connection();

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 
 /**
- * The two keyed hashes (HMAC-SHA-256) the logs use (LG-2d C, LG-2g A; Joel 23–24 Nov 2026):
+ * The two keyed hashes (HMAC-SHA-256) the logs use (Joel 23–24 Nov 2026):
  *
  * - the general key (Secret Manager `log-hmac`, prefix `hk1:`): `user.session_hash`,
  *   `user.token_hash` and long text written as a fingerprint (`story.body_hash`);

@@ -21,7 +21,7 @@ import { surrealTestLogin } from './login';
 export const MIGRATION_TIMEOUT_MS = 60_000;
 
 export const SCHEMA_DIR = join(__dirname, '../../schema');
-/** The migrate Job's runner (D14): the tests apply the schema with it, exactly as the Job does. */
+/** The migrate Job's runner: the tests apply the schema with it, exactly as the Job does. */
 export const RUNNER = join(SCHEMA_DIR, 'migrate.py');
 export const IDENTITY_CHECK = join(
   __dirname,
@@ -160,7 +160,7 @@ export async function outcome(
 
 /**
  * One isolated namespace/database per test file, with the schema and seeds applied by an
- * OWNER `migrator` system user (as the D14 migration Job will), and one `service` record per
+ * OWNER `migrator` system user (as the migration Job will), and one `service` record per
  * service with a random password (argon2-hashed in the database).
  */
 /** The theme TestDatabase.create gives every migrated database (in Other); drafts carry it. */
@@ -360,7 +360,7 @@ export class TestDatabase {
       services: Record<string, string>;
     },
     expected?: string,
-    /** system-users.json: other system users (D49: dev_seed in dev) and their passwords. */
+    /** system-users.json: other system users (dev_seed in dev) and their passwords. */
     extraUsers?: Record<string, string>,
   ): Promise<{ ready: boolean; output: string }> {
     const dir = await mkdtemp(join(tmpdir(), 'identity-check-'));
@@ -507,7 +507,7 @@ export class TestDatabase {
   }
 
   /**
-   * A person's session (D27): its own connection, authenticated with their Clerk token.
+   * A person's session: its own connection, authenticated with their Clerk token.
    *
    * Like a browser's Clerk client, it gets a fresh token (60 s, as Clerk's) whenever the last one
    * expires: passed to connect(), the token callback is what surrealdb.js 2.0.8 renews through.
@@ -571,7 +571,7 @@ export async function createPeople(
 }
 
 /**
- * Marks people trusted submitters (D94, D112: submitterLimits.trusted), as the migrator: no
+ * Marks people trusted submitters (submitterLimits.trusted), as the migrator: no
  * open-drafts or weekly limit. For suites about other rules that start more stories per person
  * than the limits allow.
  */
@@ -599,7 +599,7 @@ export async function publishVersion(
   table: LegalTable,
   content = `Stand-in ${table} text.`,
 ): Promise<number> {
-  // R3: a version names the admin who published it (api-admin's publish sets it).
+  // A version names the admin who published it (api-admin's publish sets it).
   const created = await rows<{ id: string }>(
     await t.service('api_admin'),
     `LET $n = (math::max(SELECT VALUE record::id(id) FROM type::table($table)) ?? -1) + 1;

@@ -1,11 +1,11 @@
 import { BadRequestException, PayloadTooLargeException } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
-/** A story is at most ~10,000 characters of text plus a few short fields (A3). */
+/** A story is at most ~10,000 characters of text plus a few short fields. */
 const MAX_BYTES = 100 * 1024;
 
 /**
- * Parses an `application/merge-patch+json` body (D28: PATCH is JSON Merge Patch), which Nest's
+ * Parses an `application/merge-patch+json` body (PATCH is JSON Merge Patch), which Nest's
  * built-in JSON parser doesn't read. `application/json` bodies are already parsed by Nest.
  */
 export function mergePatchBody(

@@ -8,9 +8,9 @@ import type { SecretsService } from '@heisreal/secrets';
 import { svixKey } from './svix';
 
 /**
- * Clerk's Backend API, for erasure, the data download (D39, D81: account deletion and the data
+ * Clerk's Backend API, for erasure, the data download (account deletion and the data
  * download are two of the three server jobs that may use Clerk's secret key) and fresh passes for
- * a person whose own runs short during their request (decision T, option B). The key
+ * a person whose own runs short during their request (option B). The key
  * (`clerk-secret-key`, which only api-user may read) and the webhook's signing secret come from
  * Secret Manager when needed, not at startup, and are read again once they are more than
  * `SECRET_MAX_AGE_MS` old: a secret with no version yet (before the owner adds it) turns off only

@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * web's one client for api-user: **browser only** (D31, D32, D83). The browser calls api-user
+ * web's one client for api-user: **browser only**. The browser calls api-user
  * directly with the person's Clerk session token; web's server never does, and never sees the
  * token. `'use client'` and the check in `apiUser()` keep it out of server code (a server
  * component can't call these functions), and apps/web/eslint.config.mjs lets only this file
- * build request headers and read response headers (the reviewed carve-out in D32's guardrail;
+ * build request headers and read response headers (the reviewed carve-out in web's header guardrail;
  * apps/web/README.md).
  *
  * - **A fresh token on every call:** `getToken()` (Clerk's, from `useAuth()`) is asked each
  *   time; Clerk caches and renews it (it lives 60 s). No token, no request ({@link NotSignedIn}).
- * - **Errors are RFC 9457 problems** (libs/contracts/README.md, D30): any answer that isn't 2xx
+ * - **Errors are RFC 9457 problems** (libs/contracts/README.md): any answer that isn't 2xx
  *   or 304 throws an {@link ApiUserProblem} with the problem's `status`, `code`, `detail` and
  *   field `errors`. A network failure or timeout throws {@link ApiUserUnavailable}, and so does a
  *   success whose body can't be read or parsed: either way the outcome is unknown.
@@ -19,16 +19,16 @@
  *   `RestartingNotice`, which says when to try again. The next successful answer clears it.
  * - **412 means the resource changed since it was read** ({@link StaleVersion}): re-read it,
  *   re-apply the change if nothing it touched has changed, and ask the person only on a real
- *   clash (D70). **428 means we forgot `If-Match`**, a bug in our code, never the person's.
+ *   clash. **428 means we forgot `If-Match`**, a bug in our code, never the person's.
  * - Commands that modify an existing resource send `If-Match` with its `version`
  *   ({@link ifMatch}); non-idempotent `POST`s send an `Idempotency-Key`
- *   ({@link newIdempotencyKey}), kept and reused when retrying the same command (D29).
- * - **One reference per call (LG-1, LG-4 A; Joel 22–24 Nov 2026):** each call makes a UUID v7 and
+ *   ({@link newIdempotencyKey}), kept and reused when retrying the same command.
+ * - **One reference per call (Joel 22–24 Nov 2026):** each call makes a UUID v7 and
  *   sends it as the W3C `traceparent` trace id, so the API's wide event has it as `ref`. Its
  *   errors carry it (`reference`) for the "Reference:" line under the message; a call that got no
  *   answer is reported, by that reference, once the page can reach us again (`error-reports.ts`).
  * - **api-admin too:** staff pages (`/admin/consent`) call api-admin with this same client at
- *   api-admin's origin (`API_ADMIN_URL`): the same token, the same rules (D31).
+ *   api-admin's origin (`API_ADMIN_URL`): the same token, the same rules.
  */
 
 import {
@@ -106,7 +106,7 @@ export class ApiUserProblem extends Error {
   }
 }
 
-/** 412: `If-Match` didn't match, so the resource changed since it was read (D29). */
+/** 412: `If-Match` didn't match, so the resource changed since it was read. */
 export class StaleVersion extends ApiUserProblem {
   override name = 'StaleVersion';
 }
@@ -124,8 +124,8 @@ export class ApiUserUnavailable extends Error {
 }
 
 /**
- * The call got no answer at all (offline, a timeout): the LG-9a "no answer" case. People see
- * `NO_ANSWER` ("We couldn't reach He Is Real…") instead of `TRY_AGAIN_LATER` (LG-13c, Joel
+ * The call got no answer at all (offline, a timeout): the "no answer" case. People see
+ * `NO_ANSWER` ("We couldn't reach He Is Real…") instead of `TRY_AGAIN_LATER` (Joel
  * 25 Nov 2026): it says nothing about our side, only that the connection didn't get through.
  * An answer that came but couldn't be read stays a plain {@link ApiUserUnavailable}.
  */
@@ -171,11 +171,11 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   'media_not_ready',
   'media_recently_uploaded',
   'media_still_processing',
-  // A moderator's decision on a story another moderator decided first (D-1), or in a state
+  // A moderator's decision on a story another moderator decided first, or in a state
   // that no longer allows it
   'already_decided',
   'wrong_status',
-  // A video's picture at Bunny isn't the one recorded when it was sent (Joel, 2026-11-17, RE-2 B)
+  // A video's picture at Bunny isn't the one recorded when it was sent (Joel, 2026-11-17)
   'picture_changed_at_bunny',
   // Their story's state
   'story_locked',
@@ -214,7 +214,7 @@ export const SYSTEM_CODES: ReadonlySet<string> = new Set([
   // Who's asking: handled by the page itself (sign-in, "This page is for admins")
   'unknown_person',
   'role_required',
-  // On the block list (G21 D): people see only the generic message
+  // On the block list: people see only the generic message
   'blocked',
   // Not found: pages that expect it explain it themselves ("this draft no longer exists")
   'not_found',
@@ -255,7 +255,7 @@ export const restartWait = (err: unknown): number | undefined =>
   err instanceof ApiUserProblem ? err.restartingSeconds : undefined;
 
 /**
- * The message for anything on our side or the connection (LG-13c, Joel 25 Nov 2026): `NO_ANSWER`
+ * The message for anything on our side or the connection (Joel 25 Nov 2026): `NO_ANSWER`
  * when the call got no answer, otherwise only `TRY_AGAIN_LATER` (Joel, 2026-11-09), then `kept`
  * if given (what of theirs is safe, e.g. "Your story is saved.").
  */
@@ -278,7 +278,7 @@ export function plainMessage(
   return fallback;
 }
 
-/** A strong `If-Match` for an aggregate's `version` (D29). */
+/** A strong `If-Match` for an aggregate's `version`. */
 export const ifMatch = (version: number): string => `"${version}"`;
 
 /** A new `Idempotency-Key` (16–128 characters); reuse it when retrying the same command. */
@@ -299,12 +299,12 @@ export interface CommandOptions {
   version?: number;
   /**
    * A tag the API gave out to send back in `If-Match` instead of a version: a moderator's
-   * decision names the story's `reviewTag` (G14 B).
+   * decision names the story's `reviewTag`.
    */
   tag?: string;
   /** Required on non-idempotent `POST`s. */
   idempotencyKey?: string;
-  /** `PATCH` bodies are JSON Merge Patch (D28). */
+  /** `PATCH` bodies are JSON Merge Patch. */
   mergePatch?: boolean;
 }
 
@@ -349,14 +349,14 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
         method,
         headers,
         body,
-        // No cookies: api-user takes the token in Authorization only (D31).
+        // No cookies: api-user takes the token in Authorization only.
         credentials: 'omit',
         cache: 'no-store',
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (err) {
       // No answer (offline, a timeout): nothing on our side saw it, so the page reports it
-      // once it can reach us again (LG-9a).
+      // once it can reach us again.
       reportNoAnswer(reference);
       throw new NoAnswer(
         `api-user could not be reached: ${err instanceof Error ? err.name : 'error'}`,

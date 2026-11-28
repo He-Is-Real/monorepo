@@ -79,7 +79,7 @@ const listeners = new Set<() => void>();
 
 /**
  * Called by api-user's client when an answer is `503 service_restarting`, with that call's
- * reference (shown under the notice, LG-1).
+ * reference (shown under the notice).
  */
 export function reportRestarting(seconds: number, reference?: string): void {
   reported = { seconds, at: Date.now(), reference };

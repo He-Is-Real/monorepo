@@ -6,7 +6,7 @@ import { ErrorReference } from './error-reference';
 
 /**
  * `text` and, when `err` is one of ours (anything shown only as "Something went wrong. Please try
- * again later."), its reference line under it (LG-1): the failed call's reference, or a fresh one.
+ * again later."), its reference line under it: the failed call's reference, or a fresh one.
  * An input refusal's own message has none: it's about what the person sent.
  */
 export function withReference(text: string, err: unknown): ReactNode {
@@ -26,7 +26,7 @@ export function withReference(text: string, err: unknown): ReactNode {
 /**
  * Something on our side or the connection, as `ourSideMessage` (lib/api-user.ts): "We couldn't
  * reach He Is Real…" when the call got no answer, else "Something went wrong. Please try again
- * later." (LG-13c), then `kept` if given, with the reference line.
+ * later.", then `kept` if given, with the reference line.
  */
 export function ourSideProblem(err: unknown, kept?: string): ReactNode {
   return withReference(ourSideMessage(err, kept), err);
@@ -41,7 +41,7 @@ export function plainProblem(
   return withReference(plainMessage(err, fallback, kept), err);
 }
 
-/** The database restarting (named, counted down) after `err`, with its reference line (LG-1). */
+/** The database restarting (named, counted down) after `err`, with its reference line. */
 export function restartingProblem(
   err: unknown,
   seconds: number,

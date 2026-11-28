@@ -4,7 +4,7 @@ import { BEHAVIOUR_DEVICES } from './devices';
 import { enlargeText, expectNoHorizontalOverflow } from './helpers';
 import { STUB_USER_URL, WEB_DOWN_URL, WEB_SIGNED_IN_URL } from './servers';
 
-// The site's notices (NT-1 A1, Joel, 21 November 2026) are one library piece in four kinds. What
+// The site's notices (Joel, 21 November 2026) are one library piece in four kinds. What
 // screen readers hear is the behaviour: a notice keeps the role it had before the new look, so
 // errors interrupt (alert) and news waits its turn (status), and a live region that announces
 // later is in the page before its words arrive.

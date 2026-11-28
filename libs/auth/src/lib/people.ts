@@ -2,7 +2,7 @@ import type { SurrealQueryable } from 'surrealdb';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 
 /**
- * Who creates a person's `user` row, and with what rights (D13, D27). SurrealDB's
+ * Who creates a person's `user` row, and with what rights. SurrealDB's
  * `DEFINE ACCESS clerk` only opens sessions for people it already knows, so the row must exist
  * before the person's first query. The schema lets exactly one identity create users:
  * `service:api_user` (`user` PERMISSIONS `FOR create`). A person can't create their own row,
@@ -14,7 +14,7 @@ const FIND = `SELECT VALUE id FROM user WHERE clerkUserId = $clerkUserId LIMIT 1
 const CREATE = `CREATE user SET clerkUserId = $clerkUserId RETURN VALUE id`;
 
 /**
- * The database refused the Clerk id because that account was erased (D82: `erasedIdentity`,
+ * The database refused the Clerk id because that account was erased (the deletion safety net: `erasedIdentity`,
  * `user_not_erased_identity`). A token minted before erasure, or a Clerk account whose deletion
  * hasn't gone through yet, never gets a row again.
  */
@@ -23,7 +23,7 @@ export class ErasedIdentityError extends Error {
 }
 
 /**
- * The block list (G21 D, Joel 2026-11-11): the email is blocked, so it can't create an account
+ * The block list (Joel 2026-11-11): the email is blocked, so it can't create an account
  * (on our side: its `user` row is never made). A person who already has a row isn't refused here;
  * a blocked email can't send a story either (api-user checks at submit).
  */

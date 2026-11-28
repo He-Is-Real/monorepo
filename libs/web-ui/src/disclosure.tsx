@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from './cn';
 
 /**
- * An open/close section (DS-1 A+E 4, Joel, 20 November 2026), on the browser's own
+ * An open/close section (Joel, 20 November 2026), on the browser's own
  * `<details>`/`<summary>`, so it works before the page's JavaScript loads; Tab reaches it, Enter
  * or Space opens and closes it, and screen readers say "collapsed" or "expanded".
  *

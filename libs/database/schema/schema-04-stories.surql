@@ -1,25 +1,25 @@
--- schema-04-stories.surql: stories (one table, R11), their status log (R6), their files (R12)
+-- schema-04-stories.surql: stories (one table), their status log, their files
 -- and draft retention. story and storyStatusLog hold special-category (Art 9) data: an account's
 -- erasure (fn::account::erase) deletes its stories, and their status log entries go with them.
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
--- ---------------------------------------------------------------- story (R11: the one story table)
--- A story is its content only (R6, Joel 2026-11-05). Its status is its status log's newest entry
+-- ---------------------------------------------------------------- story (the one story table)
+-- A story is its content only (Joel 2026-11-05). Its status is its status log's newest entry
 -- (storyStatusLog, below), which story.currentStatus points at; no entry = editing, never sent
 -- (a "Draft"). Its picture and
--- its video or audio file are rows of storyFile (R12, below), which image.file and mediaFile point
--- at. Everyone, signed in or not, reads the published fields of an approved story (R11 B; db
+-- its video or audio file are rows of storyFile (below), which image.file and mediaFile point
+-- at. Everyone, signed in or not, reads the published fields of an approved story (db
 -- review 2, section 6 item 4); the private fields only the owner and the services that need them.
--- A person's commands run in their own session (D27), so ownership is checked by the database.
+-- A person's commands run in their own session, so ownership is checked by the database.
 -- api-user's own login reads only what everyone reads, and deletes (erasure): it can't create,
 -- reassign or edit stories.
--- Write scope per field (D41): the person's words (content fields) only by the person; the file
--- pointers only by a new upload's storyFile row (D80: api-user's login, never the person's
+-- Write scope per field: the person's words (content fields) only by the person; the file
+-- pointers only by a new upload's storyFile row (api-user's login, never the person's
 -- session; storyFile_attach), except that the person may take their picture off; the status
 -- pointer by the status log's event only. A field write outside its
 -- scope is silently dropped (field PERMISSIONS or VALUE), so check the stored state.
--- WARNING (BE-12): a field on story is public for a published story unless it has its own
+-- WARNING: a field on story is public for a published story unless it has its own
 -- `PERMISSIONS FOR select`. Every new field must say which: its own select rule, or Joel's
 -- choice to make it public. story-field-visibility.int-spec.ts (libs/database) enforces it.
 DEFINE TABLE OVERWRITE story SCHEMAFULL PERMISSIONS               -- id = story:<ulid>
@@ -27,7 +27,7 @@ DEFINE TABLE OVERWRITE story SCHEMAFULL PERMISSIONS               -- id = story:
   -- content fields below refuse it) to find abandoned drafts and stories, rejected stories and
   -- orphaned Bunny videos.
   -- Everyone else: their own stories, and any story whose newest status entry says approved
-  -- (R11's row rule; the status log's own rule lets them read that entry, and only that one).
+  -- (the story table's row rule; the status log's own rule lets them read that entry, and only that one).
   FOR select WHERE submitter = $auth
     OR $auth IN [service:api_admin, service:workflow, service:housekeeping]
     OR currentStatus.status = 'approved',
@@ -36,16 +36,16 @@ DEFINE TABLE OVERWRITE story SCHEMAFULL PERMISSIONS               -- id = story:
   FOR update WHERE (submitter = $auth AND $auth.status != 'deleted')
     OR $auth IN [service:api_admin, service:workflow],
   FOR delete WHERE $auth IN [service:api_user, service:api_admin]   -- erasure
-    -- ED-3 (Joel, 2026-11-11): the owner deletes their own story in every state, straight away
+    -- Joel, 2026-11-11: the owner deletes their own story in every state, straight away
     -- (DeleteStory).
     OR (submitter = $auth AND $auth.status != 'deleted')
-    -- D71 and G3 B (Joel, 2026-11-11): the nightly housekeeping Job deletes a story past its
+    -- Joel, 2026-11-11: the nightly housekeeping Job deletes a story past its
     -- deletion date (fn::story::deletes_at: a draft nobody has touched for 186 days, a rejected
     -- story the settings' days after its rejection, a story left in editing after it was sent the
     -- settings' days after it was last touched), and nothing else; the same delete as a person's
     -- own (events and cascade included).
     OR ($auth = service:housekeeping AND fn::story::deletion_due(id));
--- Private (R11's field rule): the owner and the services that need it, never everyone else.
+-- Private (the story table's field rule): the owner and the services that need it, never everyone else.
 -- api-user's login reads it only on an erased person's stories, which fn::account::erase deletes
 -- in the same transaction as it marks them erased (its DELETE ... WHERE submitter: a WHERE sees
 -- only fields the caller may read). Never a published story's while its owner exists.
@@ -53,13 +53,13 @@ DEFINE FIELD OVERWRITE submitter     ON story TYPE record<user> READONLY   -- ow
   PERMISSIONS FOR select WHERE submitter = $auth
     OR $auth IN [service:api_admin, service:workflow, service:housekeeping]
     OR ($auth = service:api_user AND submitter.status = 'deleted');
--- D29: +1 on every write; the owner's ETag. One exception (Joel, 2026-11-07, audio-picture-video
--- decision 1B): the result writer moving an audio story to its picture video isn't the person's
+-- +1 on every write; the owner's ETag. One exception (Joel, 2026-11-07, audio-picture-video):
+-- the result writer moving an audio story to its picture video isn't the person's
 -- edit, so that write (workflow's login, with the query parameter $renderMove) keeps the version.
 DEFINE FIELD OVERWRITE version       ON story TYPE int
   VALUE IF $before = NONE { 1 } ELSE IF $auth = service:workflow AND $renderMove = true { $before }
     ELSE { $before + 1 };
--- Content: what the person wrote. Never api-admin or workflow (D41); moderators request changes.
+-- Content: what the person wrote. Never api-admin or workflow; moderators request changes.
 -- housekeeping never reads the words (select below): it needs only ids, the status, dates and files.
 DEFINE FIELD OVERWRITE slug          ON story TYPE string           -- generated at create, unique
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
@@ -76,29 +76,29 @@ DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- written s
   ASSERT $value = NONE OR string::len($value) <= 50000
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
-DEFINE FIELD OVERWRITE bylineName    ON story TYPE option<string>   -- story content chosen per story (D16); NONE = anonymous
+DEFINE FIELD OVERWRITE bylineName    ON story TYPE option<string>   -- story content chosen per story; NONE = anonymous
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
 DEFINE FIELD OVERWRITE primaryFormat ON story TYPE string ASSERT $value IN ['video', 'audio', 'written']
   PERMISSIONS FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
--- The story's themes (D15: links, no denormalised names). 20 is a hard ceiling; the number a
+-- The story's themes (links, no denormalised names). 20 is a hard ceiling; the number a
 -- story needs is a setting, checked at submission only (story_text_limits).
 DEFINE FIELD OVERWRITE themeRefs     ON story TYPE array<record<theme>> DEFAULT []
   ASSERT array::len($value) <= 20 AND array::len(array::distinct($value)) = array::len($value)
   PERMISSIONS FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
--- R6 (Joel, 2026-11-05): the story's newest status entry that moved it (history-only entries
+-- Joel, 2026-11-05: the story's newest status entry that moved it (history-only entries
 -- don't); NONE = editing, never sent (a draft). Only the status log's
 -- event moves it (storyStatusLog_step: events run elevated, so this rule doesn't stop it), always
 -- to an entry of this story (story_status_pointer); nobody's session can write it (dropped).
 DEFINE FIELD OVERWRITE currentStatus ON story TYPE option<record<storyStatusLog>>
   PERMISSIONS FOR create, update NONE;
--- D53: the optional picture of a written story, an audio story's own picture (M2 plan PR 10; it
+-- The optional picture of a written story, an audio story's own picture (M2 plan PR 10; it
 -- becomes the clip's thumbnail through processing, M7), or a video's own thumbnail (Joel,
 -- 2026-10-30): readers show it in place of Bunny's generated thumbnail. One image system: it is
--- never set at Bunny. R12 (Joel, 2026-11-05): the picture is a storyFile row (its path in the
+-- never set at Bunny. Joel, 2026-11-05: the picture is a storyFile row (its path in the
 -- images storage zone is the row's id; its pixel size and processing state live there), and the
 -- story keeps only the pointer. No description (Joel, 2026-11-14): readers show a neutral alt.
--- D65/D80: only a new upload's row puts a picture on (storyFile_attach, on api-user's login); the
+-- Only a new upload's row puts a picture on (storyFile_attach, on api-user's login); the
 -- person's session may only take the picture off (NONE), never point at another file. System users ($auth NONE: the migrator, dev-seed) write it as given, still only to
 -- the story's own rows (story_files).
 DEFINE FIELD OVERWRITE image         ON story TYPE option<object>
@@ -108,8 +108,8 @@ DEFINE FIELD OVERWRITE image         ON story TYPE option<object>
   PERMISSIONS FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
 DEFINE FIELD OVERWRITE image.file    ON story TYPE record<storyFile>
   PERMISSIONS FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
--- R12: the story's one video or audio file, a storyFile row (its id is the Bunny video id; its
--- thumbnail, size, real length and processing state live there). D80 (Joel, 2026-10-25): never
+-- The story's one video or audio file, a storyFile row (its id is the Bunny video id; its
+-- thumbnail, size, real length and processing state live there). Joel, 2026-10-25: never
 -- the person's session or api-admin: a new upload's row moves it (storyFile_attach, elevated),
 -- and system users load it as given. One more (Joel, 2026-11-07, audio-picture-video decision
 -- 1B): workflow's login moves an audio story from its file to that file's own picture video
@@ -123,7 +123,7 @@ DEFINE FIELD OVERWRITE mediaFile     ON story TYPE option<record<storyFile>>
 -- permission to share and can't be withdrawn: deleting the story stops future
 -- use). Recorded with the submission, by the person's own session, on the latest version, with
 -- the database's time (fn::legal::check_pointer, from story_agreements). Gone with the story.
--- Private (R11's field rule).
+-- Private (the story table's field rule).
 DEFINE FIELD OVERWRITE socialMediaSharingConsent ON story TYPE option<record<socialMediaSharingConsent>>
   PERMISSIONS FOR select WHERE submitter = $auth
     OR $auth IN [service:api_admin, service:workflow, service:housekeeping];
@@ -131,28 +131,28 @@ DEFINE FIELD OVERWRITE socialMediaSharingConsentAgreedAt ON story TYPE option<da
   VALUE IF $this.socialMediaSharingConsent = NONE { NONE } ELSE IF $value != $before { time::now() } ELSE { $before }
   PERMISSIONS FOR select WHERE submitter = $auth
     OR $auth IN [service:api_admin, service:workflow, service:housekeeping];
--- Private (R11's field rule): an internal date.
+-- Private (the story table's field rule): an internal date.
 DEFINE FIELD OVERWRITE createdAt     ON story TYPE datetime VALUE $before OR time::now() READONLY
   PERMISSIONS FOR select WHERE submitter = $auth
     OR $auth IN [service:api_admin, service:workflow, service:housekeeping];
 -- The server time on every write. Only a system user ($auth = NONE: the migrator, dev's seed)
 -- may keep or supply another: so a migration doesn't make a draft look touched, and tests can
--- age a draft for D71's 6-month expiry (housekeeping).
+-- age a draft for the 6-month draft expiry (housekeeping).
 DEFINE FIELD OVERWRITE updatedAt     ON story TYPE datetime
   VALUE IF $auth = NONE AND $value != NONE { $value } ELSE { time::now() };
--- D30: the story's old slugs, so an old link answers 301 to the current one (R11: moved from
+-- The story's old slugs, so an old link answers 301 to the current one (moved from
 -- the published copy). Only a system user writes it (nothing in the services changes a
 -- published story's slug); anyone else's value is ignored.
 DEFINE FIELD OVERWRITE slugHistory   ON story TYPE array<string>
   VALUE IF $auth = NONE { $value ?? [] } ELSE { $before ?? [] };
 -- The themes' ids as text, computed on every write (no writer sets them), for ?theme= and for
--- whether a published story uses a theme (D63: /v1/themes lists a theme that isn't highlighted
+-- whether a published story uses a theme (/v1/themes lists a theme that isn't highlighted
 -- only then). 3.2.4 returns no rows from an element index over record links (`themeRefs.*`),
 -- but indexes strings correctly (see the gotchas). Kept stored, not computed on read: computed
 -- fields can't be indexed the same way (db review 2, section 6).
 DEFINE FIELD OVERWRITE themeIds      ON story TYPE array<string>
   VALUE (themeRefs ?? []).map(|$t| record::id($t));
--- R6: a story's status (a story value already read, e.g. $before / $after in events, or its
+-- A story's status (a story value already read, e.g. $before / $after in events, or its
 -- record): its newest status entry's that moved it, or 'editing' with none (never sent: the
 -- person sees a "Draft", Joel 2026-11-11).
 DEFINE FUNCTION OVERWRITE fn::story::status_of($s: any) {
@@ -191,11 +191,11 @@ DEFINE FUNCTION OVERWRITE fn::story::step_allowed($actor: string, $action: strin
         OR ($action = 'editStarted' AND $from IN ['pending', 'approved', 'hidden'])
     } ELSE IF $actor = 'moderator' {
       ($action IN ['approved', 'changesRequested', 'rejected'] AND $from = 'pending')
-        -- Overturning a rejection (OV-1 C, Joel 2026-11-20): approve it, send it back, or put it
+        -- Overturning a rejection (Joel 2026-11-20): approve it, send it back, or put it
         -- back in the waiting list unchanged (returnedToQueue).
         OR ($action IN ['approved', 'changesRequested', 'returnedToQueue'] AND $from = 'rejected')
         OR ($action = 'hiddenByModerator' AND $from = 'approved')
-        -- Every taken-down story, whoever took it down (OV-2 A, Joel 2026-11-20; P1-9, P1-11):
+        -- Every taken-down story, whoever took it down (Joel 2026-11-20):
         -- show it again, send it back or reject it.
         OR ($action IN ['shownByModerator', 'changesRequested', 'rejected'] AND $from = 'hidden')
     } ELSE {
@@ -212,7 +212,7 @@ DEFINE FUNCTION OVERWRITE fn::story::content($s: any) {
     mediaFile: $s.mediaFile, image: $s.image
   };
 };
--- D53: whether a picture's pixel size is allowed: positive, and no taller than 1:3 or wider
+-- Whether a picture's pixel size is allowed: positive, and no taller than 1:3 or wider
 -- than 3:1 (strips, not photos). Cards clamp further, between 9:16 and 2:1 (the readers' job).
 DEFINE FUNCTION OVERWRITE fn::shape::allowed($width: any, $height: any) {
   RETURN type::is_int($width) AND type::is_int($height) AND $width > 0 AND $height > 0
@@ -226,7 +226,7 @@ DEFINE FUNCTION OVERWRITE fn::shape::allowed($width: any, $height: any) {
 DEFINE FUNCTION OVERWRITE fn::text::trimmed_length($text: option<string>) {
   RETURN string::len(string::trim(string::replace($text ?? '', '\u{FEFF}', ' ')));
 };
--- D53: what's wrong with a story's type and shape, or NONE. Three types, each with one main part
+-- What's wrong with a story's type and shape, or NONE. Three types, each with one main part
 -- and one optional part:
 --   written: text (body, not blank), no video or audio; optional picture
 --   video / audio: one file of that format (mediaFile), optional text; an optional picture (M2
@@ -234,7 +234,7 @@ DEFINE FUNCTION OVERWRITE fn::text::trimmed_length($text: option<string>) {
 --   in place of Bunny's generated thumbnail
 -- A draft is created before its upload (CreateDraftStory), so video and audio need their file
 -- once sent (pending, approved, hidden), and may lack it while editing or rejected.
--- The status is the story's newest status entry's (R6), so moving the pointer is checked too.
+-- The status is the story's newest status entry's, so moving the pointer is checked too.
 -- The files' own sizes and shapes are checked on their rows (storyFile_shape).
 -- A written story's minimum length (Joel, 2026-10-23, from the POC; a setting since W3) is
 -- checked when it's submitted (story_text_limits), so a short draft can still be saved.
@@ -268,7 +268,7 @@ DEFINE FUNCTION OVERWRITE fn::media::safe_segment($s: any) {
   RETURN type::is_string($s) AND string::matches($s, '^[A-Za-z0-9._-]+$')
     AND $s NOT IN ['.', '..'];
 };
--- A story's own picture's path (M2 plan PR 10, D80): `stories/<that story's id>/<32 hex>.webp`,
+-- A story's own picture's path (M2 plan PR 10): `stories/<that story's id>/<32 hex>.webp`,
 -- the only name api-user gives one (storyFile_attach checks it when the row is made).
 DEFINE FUNCTION OVERWRITE fn::media::own_image($story: any, $path: any) {
   RETURN type::is_record($story) AND type::is_string($path)
@@ -283,13 +283,13 @@ DEFINE FUNCTION OVERWRITE fn::media::own_thumbnail($f: any) {
   RETURN array::len($parts) = 2 AND $parts[0] = $video
     AND fn::media::safe_segment($parts[0]) AND fn::media::safe_segment($parts[1]);
 };
--- A2 (Joel, 2026-10-23): what keeps a story from being approved or published, or NONE. Every
+-- Joel, 2026-10-23: what keeps a story from being approved or published, or NONE. Every
 -- upload must be processed by workflow (M7: size, duration, the malware and content checks) and
 -- carry the facts processing found: a video its width, height and length, an audio file its
 -- length and its thumbnail with that picture's width and height (the person's image or the
 -- site's default, set by processing; Joel, 2026-10-24), a picture (already sized by the person's
 -- browser) processing = 'ready'. So nothing unprocessed, or possibly malicious, reaches the
--- public view. R12: read from the files the story points at. Messages start with
+-- public view. Read from the files the story points at. Messages start with
 -- 'media_not_ready:' so api-admin answers 409 (libs/database isMediaNotReadyError).
 DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
   LET $m = IF $s.mediaFile != NONE { (SELECT * FROM ONLY $s.mediaFile) };
@@ -312,31 +312,31 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
     RETURN 'media_not_ready: the story’s image hasn’t finished processing';
   };
   -- The picture Bunny shows (Joel: video-bundle-rethink part A, 2026-11-06, for a video's own
-  -- picture; audio-picture-video decision 1B, 2026-11-07, for an audio story's picture video):
+  -- picture; audio-picture-video, 2026-11-07, for an audio story's picture video):
   -- the video or audio file's thumbnailOf is the story's picture now, or both are empty (a video
   -- shows Bunny's own frame; an audio story's picture video has the site's default background).
   -- api-user sets it for a video when the story is sent, once Bunny has that picture (Joel,
-  -- 2026-11-17, P1-13 A); the result writer for a picture video. So the public never sees another.
+  -- 2026-11-17); the result writer for a picture video. So the public never sees another.
   IF $s.mediaFile != NONE AND $m.thumbnailOf != $s.image.file {
     RETURN 'media_not_ready: Bunny doesn’t show the story’s picture yet';
   };
   RETURN NONE;
 };
--- What keeps a moderator from approving the story yet, or NONE (Joel, 2026-11-07: decision 5
--- and J6, media-worker-final.html section 3). Unlike approval_problem it is about the review, not
+-- What keeps a moderator from approving the story yet, or NONE (Joel, 2026-11-07: upload links
+-- and open media jobs, media-worker-final.html section 3). Unlike approval_problem it is about the review, not
 -- about the files being fit to show, so only a moderator's approval checks it (storyStatusLog_step):
 -- a system restore and the hiding of an approved story never do.
 -- - The upload cooldown: a file's upload link may still be used to replace what the moderator
 --   watched, until the last link signed for it (storyFile at, or renewedAt for a resume) has run
 --   its length (fn::upload::link_lifetime). Refused while $now is before that; the message gives
 --   the time, rounded up to the second, from which it can be approved.
--- - An open media job (J6): a check or render for the story's media file or picture that hasn't
+-- - An open media job: a check or render for the story's media file or picture that hasn't
 --   ended (mediaJob doneAt), e.g. the picture video of an audio story whose picture changed.
 --   Here, not in approval_problem: it is a moment of the review, not the files being unfit to
 --   show, so it must never hide an approved story or stop one coming back (check_files,
 --   restorable).
 -- An Admin may approve anyway while the media is still being processed (not during the upload
--- cooldown: G11 B), and the entry records it (storyStatusLog.skippedMediaWait).
+-- cooldown), and the entry records it (storyStatusLog.skippedMediaWait).
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
 -- Runs elevated from the event (only the services read mediaJob).
 DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
@@ -356,14 +356,14 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   };
   RETURN NONE;
 };
--- D65, D80, R12: a story points only at files uploaded for it. The pointers are the permission
+-- A story points only at files uploaded for it. The pointers are the permission
 -- slip: a new pointer must name a storyFile row of this story, of the right kind, not detached
 -- (one story per file: its id is the Bunny video id or the picture's path), whoever writes,
 -- system users too (Codex, #188 review: a row two stories share is hidden, detached and
 -- deleted through one while the other still shows it; dev-seed gives each story its own rows).
 -- Only storyFile_attach moves them (the person can only take their picture off), so this
 -- guards against a bug or a misused login.
--- R12 / db review 2, section 6 item 7: whenever a story stops pointing at a file (a new upload
+-- db review 2, section 6 item 7: whenever a story stops pointing at a file (a new upload
 -- replaced it, or the person took their picture off), the file's row gets detachedAt in the same
 -- write, whoever writes; the nightly clean-up deletes the file once no upload link for it can
 -- still be used, and records removedAt.
@@ -402,7 +402,7 @@ DEFINE EVENT OVERWRITE story_files ON story
     };
     IF $event = 'UPDATE' { fn::story::check_files($after) };
   };
--- R6: the status pointer only ever moves to an entry of this story that moved it, whoever writes
+-- The status pointer only ever moves to an entry of this story that moved it, whoever writes
 -- (system users too; sessions can't write it at all), and a new story starts as a draft (editing,
 -- never sent) unless a system user loads it otherwise.
 DEFINE EVENT OVERWRITE story_status_pointer ON story
@@ -423,7 +423,7 @@ DEFINE EVENT OVERWRITE story_shape ON story
     LET $problem = fn::story::shape_problem($after);
     IF $problem != NONE { THROW $problem };
   };
--- Only while a story is being edited can its owner change its content (M3-6 A: everything; G15:
+-- Only while a story is being edited can its owner change its content (everything; Joel 2026-11-11:
 -- its contents and themes); once sent it is locked, so what a moderator reviewed is what gets
 -- published. To change a sent or published story the person presses Edit first (editStarted).
 -- Which steps the owner may take is the status log's rule (storyStatusLog_step).
@@ -473,21 +473,21 @@ DEFINE EVENT OVERWRITE story_agreements ON story
       fn::legal::require_testimony($after.submitter);
     };
   };
--- D94, D112 (founder, 2026-10-25/28): limits on what a person starts, from the settings an admin
+-- Founder, 2026-10-25/28: limits on what a person starts, from the settings an admin
 -- adjusts (submissionSettings, below) and the person's own overrides (submitterLimits): open
 -- drafts (default 3) and stories submitted for review in any rolling 7 days (default 1). A trusted
 -- submitter has neither. Only the person's own writes are limited ($auth = submitter): the
 -- migrator and dev-seed load data as themselves. A submission counts from its first submit, kept
--- in submissionLog (D113) for 7 days whatever happens to the story since (edited, rejected,
+-- in submissionLog for 7 days whatever happens to the story since (edited, rejected,
 -- deleted), so deleting and submitting again doesn't get round it; sending a story again after
--- an edit or "changes requested" isn't a new one (R6: a story's first submission is its first
+-- an edit or "changes requested" isn't a new one (a story's first submission is its first
 -- `sent` status entry). Open drafts are stories never sent (no status entry). Messages start with a code so api-user answers
 -- 409 with it (libs/database submissionLimitOf). Both checks read the person's other rows; every
 -- story write bumps their fence (story_fence), so two overlapping creates or submissions conflict
 -- at commit and the retry sees the other.
 -- The limits that apply to a person: their override where an admin set one, else the setting.
 -- Trusted: no open-drafts, weekly or weekly-upload limit (NONE = unlimited), and the uploads'
--- size and length limits are the hard ceilings (D113's video limits, Joel 2026-10-30: "trusted
+-- size and length limits are the hard ceilings (the upload limits, Joel 2026-10-30: "trusted
 -- submitters are exempt, as with the other limits"); the hourly upload limit still applies (an
 -- abuse guard, raised per person if needed).
 -- Runs with the caller's permissions: a person reads the settings and their own override row.
@@ -539,7 +539,7 @@ DEFINE EVENT OVERWRITE story_limits ON story
       IF fn::story::next_submission_at($after.submitter) != NONE {
         THROW 'limit_weekly_submission: the person has submitted as many stories as they may in 7 days (D94)';
       };
-      -- D113: the submission is recorded for 7 days; older entries of theirs go now.
+      -- The submission is recorded for 7 days; older entries of theirs go now.
       DELETE submissionLog WHERE person = $after.submitter AND at <= time::now() - 7d;
       CREATE submissionLog CONTENT { person: $after.submitter } RETURN NONE;
     };
@@ -556,7 +556,7 @@ DEFINE EVENT OVERWRITE story_limits ON story
 --     the text's minimum and maximum length, from themesMin to
 --     themesMax themes, and every theme still there, as they are now. A story already submitted
 --     or published is never re-checked (a deleted theme may leave it under the minimum), nor
---     a rejected one a moderator approves or puts back in the waiting list (OV-1 C: unchanged).
+--     a rejected one a moderator approves or puts back in the waiting list (unchanged).
 -- Hard ceilings stay on the fields (body, themeRefs). Messages start with a code for api-user.
 DEFINE EVENT OVERWRITE story_text_limits ON story
   WHEN $event IN ['CREATE', 'UPDATE']
@@ -592,7 +592,7 @@ DEFINE EVENT OVERWRITE story_text_limits ON story
       };
     };
   };
-DEFINE EVENT OVERWRITE story_approval_media ON story          -- A2: whoever approves (system users too)
+DEFINE EVENT OVERWRITE story_approval_media ON story          -- Whoever approves (system users too)
   WHEN $event IN ['CREATE', 'UPDATE'] AND fn::story::status_of($after) = 'approved'
     AND fn::story::status_of($before) != 'approved'
   THEN {
@@ -602,18 +602,18 @@ DEFINE EVENT OVERWRITE story_approval_media ON story          -- A2: whoever app
 -- Joel, 2026-10-23: an approved story stays approved when its media stops being ready ('failed',
 -- back to 'processing', a fact removed): "we need to ... get it loading again instead of
 -- approving again". While a file isn't ready the story is hidden: the same write adds a system
--- `hidden` entry to its status log (R6), so it leaves the public's view at once. When the same
+-- `hidden` entry to its status log, so it leaves the public's view at once. When the same
 -- files are ready again (Bunny re-encodes the video; workflow sets processing back to 'ready'
 -- with its facts) the same write adds a system shownBySystem entry: it comes back with its first
 -- publishedAt and no new review. Only workflow and system users can cause either: the person's
 -- content is locked unless they press Edit (which takes the story off the site first) and
 -- api-admin can't write files.
--- What was reviewed (R6/R12; db review 2, section 6 item 1): each approved entry records the
+-- What was reviewed (db review 2, section 6 item 1): each approved entry records the
 -- exact files the story pointed at (reviewedMediaFile, reviewedImageFile). It comes back without
 -- a new review only while it still points at both; a new picture or video is a new file row, so
 -- it needs a review. Bunny's thumbnails of the same file (thumbnailPath, set by processing) may
 -- change, as before. A story whose files differ from the reviewed ones (only a system user can
--- point a published story elsewhere) is hidden too (reason media_changed; D59: changed after
+-- point a published story elsewhere) is hidden too (reason media_changed; changed after
 -- going public needs approving again).
 DEFINE FUNCTION OVERWRITE fn::story::reviewed_files($s: any) {
   -- Bound first: inside the SELECT, $this is the row being read.
@@ -645,16 +645,16 @@ DEFINE FUNCTION OVERWRITE fn::story::restorable($s: any) {
     AND fn::story::shows_reviewed_files($s)
     AND $s.submitter.testimonyConsent != NONE;
 };
--- Part 1a (Joel, 2026-11-10; G2, 2026-11-11): whether the story's video or audio file can't be
+-- Part 1a (Joel, 2026-11-10, 2026-11-11): whether the story's video or audio file can't be
 -- used: it is `failed`, which only the result writer sets, and only from Bunny's "failed to
--- process", confirmed by the writer (mediaJob.errorType file_unusable; RE-1 A, Joel, 2026-11-17:
+-- process", confirmed by the writer (mediaJob.errorType file_unusable; Joel, 2026-11-17:
 -- no automatic re-encode). The person sees it
 -- as the owner's `mediaProblem` (api-user). With the caller's permissions (the owner's session
 -- reads its own files); elevated in events.
 DEFINE FUNCTION OVERWRITE fn::story::file_unusable($s: any) {
   RETURN $s.mediaFile != NONE AND (SELECT VALUE processing FROM ONLY $s.mediaFile) = 'failed';
 };
--- Part 1a (P1-2, Joel, 2026-11-14; G17 B): which of the story's files couldn't be used, for its
+-- Part 1a (Joel, 2026-11-14): which of the story's files couldn't be used, for its
 -- fileUnusable entry (storyStatusLog.unusableFile): `picture` when its file is an audio story's
 -- picture video (renderOf) made with the story's picture (thumbnailOf), else `recording` (a video,
 -- an audio file, or a picture video on the site's default background, which has no picture).
@@ -666,7 +666,7 @@ DEFINE FUNCTION OVERWRITE fn::story::unusable_file($s: any) {
 -- pointers, story_files): hide it or show it again as above. $s: the story as it is now.
 -- Part 1a: a story waiting for review, published or off the site whose video or audio file can't
 -- be used goes back to its owner instead, in the same write as the file became failed: a system
--- fileUnusable entry (editing; "Needs a new file"). No timer (G2): a published story goes at once.
+-- fileUnusable entry (editing; "Needs a new file"). No timer: a published story goes at once.
 -- The person replaces the file with the existing upload and sends it again.
 DEFINE FUNCTION OVERWRITE fn::story::check_files($s: any) {
   LET $status = fn::story::status_of($s);
@@ -711,8 +711,8 @@ DEFINE EVENT OVERWRITE story_theme_fence ON story
     };
   };
 -- Erasure: api-user's login may delete stories but can't read their status log. Deleting a story
--- removes it in the same transaction, whoever deletes it (R6: a status entry goes only with its
--- story). Its storyFile rows stay: the upload limits count them for 7 days (D113), and its files
+-- removes it in the same transaction, whoever deletes it (a status entry goes only with its
+-- story). Its storyFile rows stay: the upload limits count them for 7 days, and its files
 -- go as before (pendingDeletion; db review 2, section 6 item 7).
 DEFINE EVENT OVERWRITE story_erasure_cascade ON story
   WHEN $event = 'DELETE'
@@ -720,7 +720,7 @@ DEFINE EVENT OVERWRITE story_erasure_cascade ON story
     DELETE storyStatusLog WHERE story = $before.id;
     DELETE favourite WHERE story = $before.id;                  -- others' hearts on it
   };
--- Every deleted story's picture folder in the images zone (M2 plan PR 10, D82, D40), whoever
+-- Every deleted story's picture folder in the images zone (M2 plan PR 10), whoever
 -- deletes it (its owner, erasure, housekeeping's expired drafts, dev-seed): every picture of a
 -- story lives in `stories/<its id>/`, so the folder is queued from the story row itself, never
 -- from its storyFile rows (they are pruned after 7 days, Codex #140 r4). One queue row per folder (its key is the story's id), with its final pass
@@ -760,7 +760,7 @@ DEFINE INDEX OVERWRITE story_submitter ON story FIELDS submitter, createdAt;
 -- An element index (`slugHistory.*`): the old-slug lookup's `CONTAINS` uses it; a plain index over
 -- the array is never used (EXPLAIN on 3.2.4, 2026-11-05: a table scan).
 DEFINE INDEX OVERWRITE story_slughist  ON story FIELDS slugHistory.*;
-DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- D63
+DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides themes with no published stories
 -- No search index on story: search goes over storySearch (below), which holds published stories'
 -- words only.
 
@@ -850,7 +850,7 @@ DEFINE EVENT OVERWRITE storySearch_theme_renamed ON theme
     };
   };
 
--- ---------------------------------------------------------------- storyStatusLog (R6)
+-- ---------------------------------------------------------------- storyStatusLog
 -- The story's status log (Joel, 2026-11-05): everything that happens to a story is a row here,
 -- never changed afterwards, and story.currentStatus points at the newest row that moved it; its
 -- status is the story's (no entry yet = editing, never sent: a "Draft"). The same pattern as the
@@ -858,17 +858,17 @@ DEFINE EVENT OVERWRITE storySearch_theme_renamed ON theme
 -- Five states (Joel, 2026-11-11, "Story states"; m3-plan-and-m2-extras.html): editing (the person
 -- can change it and send it), pending (sent, waiting for a moderator, locked), approved (on the
 -- site), hidden (approved but off the site), rejected (the person can only delete it; a moderator
--- may overturn it, OV-1 C).
--- Each row's `action` says how the story got there (ED-2 B: "easier for moderators to understand
+-- may overturn it).
+-- Each row's `action` says how the story got there (Joel: "easier for moderators to understand
 -- why things are happening"); the row's status follows from it (fn::story::action_status).
 -- Who adds which action (fn::story::step_allowed), checked by storyStatusLog_step whoever writes:
 --   the person (their own session, own story): sent (editing -> pending) and editStarted
---     (pending, approved or hidden -> editing: Edit, ED-1/ED-4; it leaves the site at once);
+--     (pending, approved or hidden -> editing: Edit; it leaves the site at once);
 --   a moderator (api-admin, naming the moderator in `by`): approved, changesRequested or rejected
---     (from pending: the first decision wins, D-1; a second finds the story no longer pending);
---     from rejected (OV-1 C, Joel 2026-11-20): approved, changesRequested or returnedToQueue
+--     (from pending: the first decision wins; a second finds the story no longer pending);
+--     from rejected (Joel 2026-11-20): approved, changesRequested or returnedToQueue
 --     (back to pending unchanged, no note); hiddenByModerator (from approved); from hidden,
---     whoever hid it (OV-2 A): shownByModerator, changesRequested or rejected; changesRequested,
+--     whoever hid it: shownByModerator, changesRequested or rejected; changesRequested,
 --     rejected and hiddenByModerator carry the moderator's note (`comment`);
 --   the system: hiddenBySystem (from approved) when the media fails or changes, shownBySystem
 --     (from hidden) when the same media is ready again, fileUnusable (pending, approved or hidden
@@ -883,7 +883,7 @@ DEFINE EVENT OVERWRITE storySearch_theme_renamed ON theme
 -- The database sets each entry's status, time, who wrote it and, on approval, publishedAt; refuses
 -- a step the current status doesn't allow; and moves the pointer, in the same write. No session can
 -- move the pointer, or change or delete an entry; entries go only with their story.
--- Everyone (R11; db review 2, section 6 items 3 and 4) may read an entry's story, status and
+-- Everyone (db review 2, section 6 items 3 and 4) may read an entry's story, status and
 -- publishedAt only while it is its story's current, approved entry; older entries, comments,
 -- names and reasons never. The owner reads their own story's entries, never who wrote them; only
 -- api-admin reads `by` and `staffEmail`; `senderIp` and `senderEmail` only api-admin and the
@@ -893,19 +893,19 @@ DEFINE EVENT OVERWRITE storySearch_theme_renamed ON theme
 -- else: of the pending entries it sees only those still holding an address that old, and
 -- storyStatusLog_append_only
 -- refuses any other change.
--- WARNING (BE-12): a field on storyStatusLog is public for a published story unless it has its own
+-- WARNING: a field on storyStatusLog is public for a published story unless it has its own
 -- `PERMISSIONS FOR select`. Every new field must say which: its own select rule, or Joel's
 -- choice to make it public. story-field-visibility.int-spec.ts (libs/database) enforces it.
 DEFINE TABLE OVERWRITE storyStatusLog SCHEMAFULL PERMISSIONS        -- id = storyStatusLog:<ulid>
   -- housekeeping, two needs, kept apart by status (only a "sent" entry is pending, and only a
   -- "sent" entry holds senderIp):
-  --   G3 B (Joel 2026-11-11): every entry that isn't pending, for its story, status and time, to
+  --   Joel 2026-11-11: every entry that isn't pending, for its story, status and time, to
   --     find rejected stories and stories left in editing that are due for deletion
   --     (fn::story::deletes_at; a pending story is never due, so it needs none of those);
   --   block list: a pending entry only while it still holds an address 30 days old, so the
   --     chore can pick the ones to clear without reading the address (a field it may not read
   --     is NONE in its WHERE).
-  --   Part 1a (P1-8, Joel 2026-11-14): of a system hide, also hiddenReason, to find the stories
+  --   Part 1a (Joel 2026-11-14): of a system hide, also hiddenReason, to find the stories
   --     the site took off itself whose media check gave up (fn::story::keeps_media_jobs). A
   --     waiting story's current entry it can't read is pending (fn::story::waiting).
   -- Every other field refuses it (who, what was said, the action, the files, publishedAt, the
@@ -980,17 +980,17 @@ DEFINE FIELD OVERWRITE publishedAt  ON storyStatusLog TYPE option<datetime> READ
         WHERE story = $story AND status = 'approved' AND publishedAt != NONE)
         ?? (IF $auth = NONE AND $value != NONE { $value } ELSE { $this.at })
     }
-  -- Everyone the table lets read the entry, except housekeeping (G3 B: story, status, at only).
+  -- Everyone the table lets read the entry, except housekeeping (story, status, at only).
   PERMISSIONS FOR select WHERE $auth != service:housekeeping;
 -- On the system's hiddenBySystem entries: why (media_unavailable or media_changed; a moderator's
--- own words go in `comment`). Housekeeping reads it too (Part 1a, P1-5, Joel, 2026-11-14): set
+-- own words go in `comment`). Housekeeping reads it too (Part 1a, Joel, 2026-11-14): set
 -- only on the system's own hides, it tells a story the site took off itself from one a moderator
 -- hid, for the nightly new check (fn::media::our_problem).
 DEFINE FIELD OVERWRITE hiddenReason ON storyStatusLog TYPE option<string> READONLY
   ASSERT $value = NONE OR $value IN ['media_unavailable', 'media_changed']
   PERMISSIONS FOR select WHERE story.submitter = $auth
     OR $auth IN [service:api_admin, service:housekeeping];
--- On approved entries (R6/R12; db review 2, section 6 item 1): the exact files the story pointed
+-- On approved entries (db review 2, section 6 item 1): the exact files the story pointed
 -- at when it was approved, set by the database. A hidden story comes back without a new review
 -- only while it still points at both (fn::story::restorable).
 DEFINE FIELD OVERWRITE reviewedMediaFile ON storyStatusLog TYPE option<record<storyFile>> READONLY
@@ -1001,20 +1001,20 @@ DEFINE FIELD OVERWRITE reviewedImageFile ON storyStatusLog TYPE option<record<st
   PERMISSIONS FOR select WHERE story.submitter = $auth OR $auth = service:api_admin;
 -- On a moderator's approved (or shown again) entry: true when an Admin approved anyway while
 -- the media was still being processed (an open media job or the picture at Bunny unconfirmed,
--- fn::story::approval_wait; Joel, 2026-11-07: decision 5 and J6, "the approval records that it
--- did"). Never the upload cooldown (G11 B, Joel 2026-11-11): that refusal stands for Admins too.
--- Roles live in Clerk (D1), so api-admin sets it, only for an Admin (as it names the
+-- fn::story::approval_wait; Joel, 2026-11-07: "the approval records that it
+-- did"). Never the upload cooldown (Joel 2026-11-11): that refusal stands for Admins too.
+-- Roles live in Clerk, so api-admin sets it, only for an Admin (as it names the
 -- moderator in `by`); the database refuses it on any other entry, or when there was nothing to
 -- skip, so it is true exactly when the wait was skipped. api-admin's alone to read.
 DEFINE FIELD OVERWRITE skippedMediaWait ON storyStatusLog TYPE option<bool> READONLY
   ASSERT $value = NONE OR $value = true
   PERMISSIONS FOR select WHERE $auth = service:api_admin;
--- On a person's "sent" entry (pending): the IP address the story was sent from (block list,
--- G21 D; Joel 2026-11-11), so an Admin can block a recent abuser's address. api-user supplies it
+-- On a person's "sent" entry (pending): the IP address the story was sent from (block list;
+-- Joel 2026-11-11), so an Admin can block a recent abuser's address. api-user supplies it
 -- (the client address Cloud Run passes: apps/api-user/src/app/stories/sender-ip.ts); kept only on the person's own
 -- "sent" entries (anything else is dropped), lower-case. Read by api-admin (Admins only:
 -- api-admin shows it to an Admin, never a Moderator) and by the person who sent it, in their own
--- "Download my data" export (BL-4, Joel 2026-11-14). The nightly housekeeping clears it 30 days
+-- "Download my data" export (Joel 2026-11-14). The nightly housekeeping clears it 30 days
 -- after the entry (fn::story::sender_ips_expire_before). Goes with the story, like the entry.
 DEFINE FIELD OVERWRITE senderIp     ON storyStatusLog TYPE option<string>
   VALUE IF $auth = NONE OR (record::tb($auth) = 'user' AND $this.action = 'sent'
@@ -1022,7 +1022,7 @@ DEFINE FIELD OVERWRITE senderIp     ON storyStatusLog TYPE option<string>
   ASSERT $value = NONE OR (string::len($value) <= 45 AND string::is_ip($value)
     AND $value = string::lowercase($value))
   PERMISSIONS FOR select WHERE $auth = service:api_admin OR story.submitter = $auth;
--- On a person's "sent" entry: the email the story was sent with (EM-1 B, Joel 2026-11-17), the
+-- On a person's "sent" entry: the email the story was sent with (Joel 2026-11-17), the
 -- sign-in's verified email, the one api-user's block check uses, so an Admin can block it from the
 -- moderation page. Kept only on the person's own "sent" entries (anything else is dropped),
 -- lower-case. Unlike senderIp it isn't cleared after 30 days ("we have the right to retain the
@@ -1036,7 +1036,7 @@ DEFINE FIELD OVERWRITE senderEmail  ON storyStatusLog TYPE option<string> READON
     AND $value = string::lowercase($value))
   PERMISSIONS FOR select WHERE $auth = service:api_admin OR story.submitter = $auth;
 -- On a moderator's entry (every one api-admin writes: approve, send back, reject, hide, show
--- again): the email of the Moderator or Admin who took the action (EM-1, Joel 2026-11-17: "for
+-- again): the email of the Moderator or Admin who took the action (Joel 2026-11-17: "for
 -- showing which admins took what action"), from their verified sign-in; required on every entry
 -- api-admin writes (storyStatusLog_step). Kept only on moderator entries. api-admin's alone to
 -- read, like `by`: the person who sent the story never sees it. Text, not a link to the staff
@@ -1046,7 +1046,7 @@ DEFINE FIELD OVERWRITE staffEmail   ON storyStatusLog TYPE option<string> READON
   ASSERT $value = NONE OR (string::len($value) <= 254 AND string::is_email($value)
     AND $value = string::lowercase($value))
   PERMISSIONS FOR select WHERE $auth = service:api_admin;
--- On the system's fileUnusable entries, and only on them (Part 1a, P1-2, Joel, 2026-11-14; G17 B):
+-- On the system's fileUnusable entries, and only on them (Part 1a, Joel, 2026-11-14):
 -- which file couldn't be used, `recording` (the story's video or audio file) or `picture` (an
 -- audio story's picture video made with its picture: "We couldn't use your picture"). Written only
 -- by the database (fn::story::check_files, fn::story::unusable_file); the owner reads it as
@@ -1064,7 +1064,7 @@ DEFINE INDEX OVERWRITE storyStatusLog_story     ON storyStatusLog FIELDS story, 
 -- Adding an entry checks the step and moves the pointer in the same write (db review 2, section 6
 -- item 2); a history-only entry leaves it. Every entry bumps the story's owner's fence
 -- (fn::person::live), as every write to the story, to its files (storyFile_fence) and its erasure
--- do, so two steps at once (two moderators deciding, D-1), or a step racing erasure or a file's
+-- do, so two steps at once (two moderators deciding), or a step racing erasure or a file's
 -- processing, can't both commit: the second conflicts, and its retry checks again from scratch
 -- (and finds the story decided). The moved pointer is a story write, so the story's own events
 -- check it too: the shape and the text and theme limits on sending, the weekly limit on a first
@@ -1099,9 +1099,9 @@ DEFINE EVENT OVERWRITE storyStatusLog_step ON storyStatusLog
     IF $action = 'fileUnusable' AND $after.unusableFile = NONE {
       THROW 'status_step: a fileUnusable entry says which file (unusableFile)';
     };
-    -- A moderator's approval waits for the media (decision 5, J6): refused while
+    -- A moderator's approval waits for the media: refused while
     -- fn::story::approval_wait says so, unless an Admin skips it (skippedMediaWait). System
-    -- users (the migrator, dev-seed) load approved stories as given. G11 B (Joel, 2026-11-11):
+    -- users (the migrator, dev-seed) load approved stories as given. Joel, 2026-11-11:
     -- "approve anyway" never skips the upload-link hour, only the processing (an open media job,
     -- the picture at Bunny), so what was watched is what gets published.
     LET $wait = IF $action IN ['approved', 'shownByModerator'] AND $auth != NONE {
@@ -1152,23 +1152,23 @@ DEFINE FUNCTION OVERWRITE fn::story::hidden_by_media() {
   }).filter(|$r| $r.problem != NONE OR $r.mediaChanged);
 };
 
--- ---------------------------------------------------------------- draft retention (D71)
--- D71: an untouched draft (never sent) is deleted after 6 months (186 days: a month counted as 31 days). It was
+-- ---------------------------------------------------------------- draft retention
+-- An untouched draft (never sent) is deleted after 6 months (186 days: a month counted as 31 days). It was
 -- the testimony form's draftRetentionMonths; plan 4e's version tables hold only the text, so the
 -- period lives here, unchanged.
 DEFINE FUNCTION OVERWRITE fn::story::draft_retention() {
   RETURN 186d;
 };
--- D71: a draft last touched before this has expired, and housekeeping deletes it (story FOR
+-- A draft last touched before this has expired, and housekeeping deletes it (story FOR
 -- delete).
 DEFINE FUNCTION OVERWRITE fn::story::drafts_expire_before() {
   RETURN time::now() - fn::story::draft_retention();
 };
--- D71: when `$story` expires if nobody touches it again: fn::story::draft_retention() after its
+-- When `$story` expires if nobody touches it again: fn::story::draft_retention() after its
 -- last activity, the later of its last edit (updatedAt) and the last time an upload link was
 -- signed for it again (storyFile.renewedAt, a resume). NONE if it isn't a draft. The one rule:
 -- housekeeping deletes by it (draft_expired) and the profile shows it (api-user's
--- StoryMine.deletesAt, R5). The owner's session reads its own files.
+-- StoryMine.deletesAt). The owner's session reads its own files.
 DEFINE FUNCTION OVERWRITE fn::story::draft_expires_at($story: record<story>) {
   LET $s = (SELECT currentStatus, updatedAt FROM ONLY $story);
   IF $s = NONE OR $s.currentStatus != NONE { RETURN NONE };
@@ -1177,10 +1177,10 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expires_at($story: record<story>) {
   LET $last = IF $renewed != NONE AND $renewed > $s.updatedAt { $renewed } ELSE { $s.updatedAt };
   RETURN $last + fn::story::draft_retention();
 };
--- G3 B (Joel, 2026-11-11, "More M3 answers"): when the nightly housekeeping deletes `$story`, or
+-- Joel, 2026-11-11, "More M3 answers": when the nightly housekeeping deletes `$story`, or
 -- NONE if it never does. One rule, which housekeeping deletes by (deletion_due) and the person
 -- sees on My submissions (api-user's StoryMine.deletesAt):
---   a draft (never sent): fn::story::draft_expires_at (D71: 186 days after it was last touched);
+--   a draft (never sent): fn::story::draft_expires_at (186 days after it was last touched);
 --   rejected: the settings' rejectedRetentionDays (90) after its rejection (its status entry's
 --     time; it can't change after that);
 --   editing after being sent at least once (sent back, its file unusable, or taken down to edit):
@@ -1204,14 +1204,14 @@ DEFINE FUNCTION OVERWRITE fn::story::deletes_at($story: record<story>) {
   LET $last = IF $renewed != NONE AND $renewed > $s.updatedAt { $renewed } ELSE { $s.updatedAt };
   RETURN $last + type::duration(string::concat($set.editingRetentionDays, 'd'));
 };
--- G3 B: whether `$story` is past fn::story::deletes_at. story FOR delete (housekeeping) and the
+-- Whether `$story` is past fn::story::deletes_at. story FOR delete (housekeeping) and the
 -- chores ask this. Both writes fence the person, so an edit or resume racing the delete
 -- conflicts and one of them loses.
 DEFINE FUNCTION OVERWRITE fn::story::deletion_due($story: record<story>) {
   LET $at = fn::story::deletes_at($story);
   RETURN $at != NONE AND $at < time::now();
 };
--- D71: whether `$story` is a draft past fn::story::draft_expires_at, i.e. nobody has touched it
+-- Whether `$story` is a draft past fn::story::draft_expires_at, i.e. nobody has touched it
 -- since fn::story::drafts_expire_before(). story FOR delete (housekeeping) and the chore both
 -- ask this. Both writes fence the person (story_fence, storyFile_fence), so a resume racing
 -- the delete conflicts and one of them loses.
@@ -1221,23 +1221,23 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expired($story: record<story>) {
 };
 
 
--- ---------------------------------------------------------------- storyFile (R12; D65, D80, D113)
--- One row per file uploaded for a story (R12, Joel 2026-11-05): a video or
+-- ---------------------------------------------------------------- storyFile
+-- One row per file uploaded for a story (Joel 2026-11-05): a video or
 -- audio file api-user created at Bunny Stream (RequestUpload, M2 plan PR 7; id =
 -- storyFile:<bunnyVideoId>), or a picture in the images storage zone (M2 plan PR 10; id =
--- storyFile:`stories/<story id>/<random>.webp`, its path, which api-user picks, D80). So a file
+-- storyFile:`stories/<story id>/<random>.webp`, its path, which api-user picks). So a file
 -- belongs to one story. The story points at its current files (story.mediaFile, story.image.file:
 -- the permission slip, story_files); the row holds what is known about the file.
 -- Only api-user's own login creates a row, after creating the video itself (title = the story
--- id, D69) or picking the picture's path; its event checks the draft and the person's upload
--- limits and points the draft at the file in the same write (D80: the browser never names a
+-- id) or picking the picture's path; its event checks the draft and the person's upload
+-- limits and points the draft at the file in the same write (the browser never names a
 -- file, and a person's session never writes the pointers). The upload links stay as they were:
 -- a TUS link for one video until it expires, a single-use presigned PUT for one picture.
--- Also the per-person record of uploads (D113, Joel 2026-10-28: the limits must hold when stories
+-- Also the per-person record of uploads (Joel 2026-10-28: the limits must hold when stories
 -- or videos are deleted): rows stay when a file is replaced or a story deleted, so the hourly and
 -- weekly counts stay honest. Person-linked: erasure deletes them all. The person reads their own
 -- (the limits page, the submit checks, "download my data").
--- Replaced files are tracked until they are really gone (R12; db review 2, section 6 item 7):
+-- Replaced files are tracked until they are really gone (db review 2, section 6 item 7):
 -- when a story stops pointing at a file, its row gets detachedAt (story_files); the nightly
 -- housekeeping deletes the file at Bunny or in the images zone once no upload link for it can
 -- still be used (fn::upload::links_expire_after), then sets removedAt. A row detached but not
@@ -1245,20 +1245,20 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expired($story: record<story>) {
 -- longer counts towards the limits (7 days) and its file is removed or its story gone (a deleted
 -- story's files go as before: api-user's delete at Bunny, the orphan sweep and pendingDeletion).
 -- Fields: storyVersion: the `If-Match` the command was given: the event refuses another (412).
--- sizeBytes / durationSeconds: what the browser declared (the TUS link binds neither, D68); the
+-- sizeBytes / durationSeconds: what the browser declared (the TUS link binds neither); the
 -- limits are checked on them here and again at submit, with Bunny's own length once it has one.
--- width/height: a picture's real size (D53, 1:3..3:1), from the person's browser; a video's (and
+-- width/height: a picture's real size (1:3..3:1), from the person's browser; a video's (and
 -- an audio file's thumbnail's) from processing. lengthSeconds, thumbnailPath, processing:
--- processing's (workflow, M7; A2). renewedAt: when api-user last signed a link for it again (a
--- resume, or a replayed request; fn::upload::renew). It counts as touching the draft (D71).
+-- processing's (workflow, M7). renewedAt: when api-user last signed a link for it again (a
+-- resume, or a replayed request; fn::upload::renew). It counts as touching the draft.
 -- expectedImage: the path of the picture the person's page showed when they chose theirs (NONE:
 -- none). The event refuses the row (image_changed) if the story's picture is another one by
 -- then, whatever its version: a picture another tab put on (or took off) is replaced only when
 -- the person chooses to, never by a request the page rebased onto a newer version (Codex #140 r3).
 -- Everyone reads the published fields (format, width, height, lengthSeconds, thumbnailPath, and
 -- the id: the Bunny video id or the picture's path) of a file an approved story points at now
--- (R12; db review 2, section 6 item 4); the rest only the person and the services.
--- WARNING (BE-12): a field on storyFile is public for a published story unless it has its own
+-- (db review 2, section 6 item 4); the rest only the person and the services.
+-- WARNING: a field on storyFile is public for a published story unless it has its own
 -- `PERMISSIONS FOR select`. Every new field must say which: its own select rule, or Joel's
 -- choice to make it public. story-field-visibility.int-spec.ts (libs/database) enforces it.
 DEFINE TABLE OVERWRITE storyFile SCHEMAFULL PERMISSIONS
@@ -1266,7 +1266,7 @@ DEFINE TABLE OVERWRITE storyFile SCHEMAFULL PERMISSIONS
     OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping]
     OR (story.currentStatus.status = 'approved' AND (story.mediaFile = id OR story.image.file = id)),
   -- api-user: a person's upload (storyFile_attach). workflow: an audio file's picture video
-  -- (renderOf, storyFile_render; Joel, 2026-11-07, audio-picture-video decision 1B).
+  -- (renderOf, storyFile_render; Joel, 2026-11-07, audio-picture-video).
   FOR create WHERE $auth = service:api_user OR ($auth = service:workflow AND renderOf != NONE),
   FOR update WHERE $auth IN [service:api_user, service:workflow, service:housekeeping],
   FOR delete WHERE $auth = service:api_user                          -- erasure
@@ -1307,8 +1307,8 @@ DEFINE FIELD OVERWRITE height          ON storyFile TYPE option<int> ASSERT $val
   VALUE IF $auth = service:workflow AND $this.format = 'image' { $before } ELSE { $value }
   PERMISSIONS FOR update WHERE $auth = service:workflow;
 -- Bunny's real length (cards show it, M1 step 6a; the approval gate means a published clip has
--- it) and the thumbnail's path at Bunny, `<bunny video id>/<file name>` (D53/D60; for audio the
--- picture shown for it, Joel 2026-10-24). Who writes thumbnailPath (Joel, 2026-11-17, RE-2 B):
+-- it) and the thumbnail's path at Bunny, `<bunny video id>/<file name>` (for audio the
+-- picture shown for it, Joel 2026-10-24). Who writes thumbnailPath (Joel, 2026-11-17):
 -- - a person's video: api-user, when the story is sent, the file name Bunny's read-back named
 --   (in the write that records thumbnailOf; storyFile_update holds it to the video of the story
 --   being sent and to fn::media::own_thumbnail). api-admin's approval compares it with Bunny's
@@ -1321,10 +1321,10 @@ DEFINE FIELD OVERWRITE thumbnailPath   ON storyFile TYPE option<string>
   PERMISSIONS FOR create WHERE $auth = service:workflow,
     FOR update WHERE ($auth = service:workflow AND format = 'audio')
       OR ($auth = service:api_user AND format = 'video' AND renderOf = NONE);
--- A2: NONE = not processed yet (just uploaded); then 'processing', 'ready' or 'failed'. Only
+-- NONE = not processed yet (just uploaded); then 'processing', 'ready' or 'failed'. Only
 -- 'ready' can be approved and published (fn::story::approval_problem). Workflow writes it (M7).
 -- A picture is also marked 'ready' by api-user's login, only as part of submitting (Joel,
--- 2026-10-30, m2-remaining-decisions R3 = A; m2-media-ready-plan D128 B): its 40-byte check at
+-- 2026-10-30, m2-remaining-decisions; m2-media-ready-plan): its 40-byte check at
 -- submit found the file there, of its recorded size, a WebP of its recorded width and height,
 -- with no hidden metadata or animation. storyFile_update holds api-user to that one step.
 DEFINE FIELD OVERWRITE processing      ON storyFile TYPE option<string>
@@ -1354,7 +1354,7 @@ DEFINE FIELD OVERWRITE renewedAt       ON storyFile TYPE option<datetime>   -- s
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:api_user;
--- Audio picture video (Joel, 2026-11-07, audio-picture-video decision 1B): on a picture video the
+-- Audio picture video (Joel, 2026-11-07, audio-picture-video): on a picture video the
 -- result writer made of an audio file (a new Bunny video), the file whose sound it holds. Only
 -- workflow sets it, when it makes the row (storyFile_render); never changed. Such a row isn't the
 -- person's upload, so the upload limits skip it.
@@ -1366,7 +1366,7 @@ DEFINE FIELD OVERWRITE renderOf        ON storyFile TYPE option<record<storyFile
 -- 2026-11-06; audio-picture-video 1B, 2026-11-07): a picture row of the same story, or NONE
 -- (Bunny's own frame for a video; the site's default background for a picture video). Set once
 -- Bunny has it: for a video, by api-user when the story is sent, after Bunny confirmed the
--- picture (Joel, 2026-11-17, P1-13 A; only the story being edited's current picture, or NONE:
+-- picture (Joel, 2026-11-17; only the story being edited's current picture, or NONE:
 -- storyFile_update); for a picture video, by the result writer, the picture it was made with.
 -- Approval needs it to be the story's picture now (approval_problem).
 DEFINE FIELD OVERWRITE thumbnailOf     ON storyFile TYPE option<record<storyFile>>
@@ -1388,7 +1388,7 @@ DEFINE FIELD OVERWRITE removedAt       ON storyFile TYPE option<datetime>
     FOR create NONE, FOR update WHERE $auth = service:housekeeping;
 DEFINE INDEX OVERWRITE storyFile_person   ON storyFile FIELDS person, at;
 DEFINE INDEX OVERWRITE storyFile_story    ON storyFile FIELDS story;
--- The clean-up's list, and the check that it is keeping up (R12).
+-- The clean-up's list, and the check that it is keeping up.
 DEFINE INDEX OVERWRITE storyFile_detached ON storyFile FIELDS detachedAt;
 -- How long after its story stops pointing at a file an upload link for it may still be used: a
 -- TUS link lives an hour (api-user's UPLOAD_LINK_SECONDS) and a picture's PUT 10 minutes
@@ -1398,7 +1398,7 @@ DEFINE INDEX OVERWRITE storyFile_detached ON storyFile FIELDS detachedAt;
 DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
   RETURN 2h;
 };
--- How long one upload link for a file of `$format` lasts once signed (D68): a video or audio
+-- How long one upload link for a file of `$format` lasts once signed: a video or audio
 -- file's TUS link an hour, a picture's PUT 10 minutes. The one place these lengths live:
 -- api-user's UPLOAD_LINK_SECONDS and IMAGE_LINK_SECONDS must match (their comments point here).
 -- A file can be replaced through its link until then, so a moderator waits for it before
@@ -1427,7 +1427,7 @@ DEFINE FUNCTION OVERWRITE fn::upload::next_allowed_at($user: option<record<user>
 };
 -- An image's bounds (M2 plan PR 10): the browser re-encodes it to WebP at most 2048 px on its
 -- longer side, so the largest only stops what no browser of ours sends (mirrored in api-user,
--- uploads.ts). No smallest size (Joel 2026-11-21, thumbnail crop TC-7 A): 1 px up. The file's
+-- uploads.ts). No smallest size (Joel 2026-11-21, thumbnail crop): 1 px up. The file's
 -- size is the admin's setting (imageMaxBytes, Joel 2026-11-20).
 DEFINE FUNCTION OVERWRITE fn::upload::image_limits() {
   RETURN { maxBytes: fn::settings::submission().imageMaxBytes, maxSide: 4096 };
@@ -1435,8 +1435,8 @@ DEFINE FUNCTION OVERWRITE fn::upload::image_limits() {
 -- RequestUpload's write (api-user's login; system users load rows as given): the story must be the
 -- person's and editable at the version they saw, they must have agreed to the latest terms of use
 -- and testimony consent (plan 4e, Q2: an upload is the person's write, made for them), and the file
--- must be within the limits; then the story points at it (D80), and story_files detaches the
--- file it replaces. A new video also takes the story's thumbnail off (TC-9 B). The story's
+-- must be within the limits; then the story points at it, and story_files detaches the
+-- file it replaces. A new video also takes the story's thumbnail off. The story's
 -- version steps once, to storyVersion + 1.
 DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
   WHEN $event = 'CREATE' AND $auth != NONE AND $after.renderOf = NONE THEN {
@@ -1452,7 +1452,7 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
     IF $after.format = 'image' {
       -- A written story's image, an audio story's picture or a video's own thumbnail, in the
       -- story's own folder, named by api-user (a 32-hex random name), a WebP of a size and
-      -- shape we take (D53).
+      -- shape we take.
       IF !fn::media::own_image($s.id, record::id($after.id)) {
         THROW 'upload_refused: an image goes in its story’s own folder, under a name api-user picks';
       };
@@ -1464,7 +1464,7 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
       IF $after.sizeBytes > $il.maxBytes {
         THROW 'limit_upload_size: the image is bigger than the setting allows (imageMaxBytes)';
       };
-      -- No smallest size (TC-7 A): the fields themselves take any width and height over 0.
+      -- No smallest size: the fields themselves take any width and height over 0.
       IF $after.width = NONE OR $after.height = NONE
         OR $after.width > $il.maxSide OR $after.height > $il.maxSide
         OR !fn::shape::allowed($after.width, $after.height) {
@@ -1499,8 +1499,8 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
     IF $after.format = 'image' {
       UPDATE $after.story SET image = { file: $after.id } RETURN NONE;
     } ELSE IF $after.format = 'video' {
-      -- A new video takes the story's thumbnail off in this same write (thumbnail crop TC-3 B,
-      -- TC-9 B; Joel 2026-11-22), so a video never keeps a picture cut for another one;
+      -- A new video takes the story's thumbnail off in this same write (thumbnail crop,
+      -- Joel 2026-11-22), so a video never keeps a picture cut for another one;
       -- story_files detaches the old picture's row as it does a removed one. A resume makes no
       -- row, so it keeps the picture.
       UPDATE $after.story SET mediaFile = $after.id, image = NONE RETURN NONE;
@@ -1519,7 +1519,7 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
 -- (fn::media::own_image), so nothing that signs or deletes a story's picture (its owner's link,
 -- erasure, housekeeping) can be pointed at another story's file. The one exception is dev-seed's
 -- own fixed files, `dev-seed/<name>.webp`, which only a system user can add. And a file's pixel
--- size: both or neither, no taller than 1:3 or wider than 3:1 (D53).
+-- size: both or neither, no taller than 1:3 or wider than 3:1.
 DEFINE EVENT OVERWRITE storyFile_shape ON storyFile
   WHEN $event IN ['CREATE', 'UPDATE'] THEN {
     IF $event = 'CREATE' AND $after.format = 'image'
@@ -1535,7 +1535,7 @@ DEFINE EVENT OVERWRITE storyFile_shape ON storyFile
         ELSE { 'a video’s or audio thumbnail’s shape is beyond 1:3 or 3:1' };
     };
   };
--- Audio picture video (Joel, 2026-11-07, audio-picture-video decision 1B), whoever writes: a row
+-- Audio picture video (Joel, 2026-11-07, audio-picture-video), whoever writes: a row
 -- with renderOf is a picture video of an audio file of the same story and person, made only by
 -- workflow (or a system user loading data); and a file's thumbnailOf is always a picture of its
 -- own story.
@@ -1569,7 +1569,7 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
     ELSE { fn::person::live($after.person) };
   };
 -- After a change to a file:
--- - a resume (renewedAt, D71): the link is signed again only if this commits. The story must
+-- - a resume (renewedAt): the link is signed again only if this commits. The story must
 --   still be the person's, editable and showing this file, and the person must have the latest
 --   terms of use and testimony consent, as for a new upload (plan 4e, Q2). The fence makes it
 --   conflict with a draft's deletion (story_fence), so housekeeping never deletes a draft whose
@@ -1577,13 +1577,13 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
 -- - removed (removedAt, housekeeping): only a detached file, once no upload link for it can
 --   still be used, and only once;
 -- - processing (workflow): a story showing the file is hidden or shown again
---   (fn::story::check_files), and its version steps (D29: the owner's ETag and If-Match) when
+--   (fn::story::check_files), and its version steps (the owner's ETag and If-Match) when
 --   something its owner's story shows changed (fn::story::file_view): once, so not again if
---   that write already hid it or showed it again. As before R12, when processing wrote the story.
--- - thumbnailOf (api-user, a video's picture set at Bunny at submit; Joel, 2026-11-17, P1-13 A):
+--   that write already hid it or showed it again. As before the storyFile table, when processing wrote the story.
+-- - thumbnailOf (api-user, a video's picture set at Bunny at submit; Joel, 2026-11-17):
 --   only the current picture (or NONE) of the video a story being edited shows now; and its
---   thumbnailPath (RE-2 B), only on that video and only a path fn::media::own_thumbnail accepts.
--- - processing (api-user, the picture check at submit; Joel, 2026-10-30, R3 = A): only 'ready',
+--   thumbnailPath, only on that video and only a path fn::media::own_thumbnail accepts.
+-- - processing (api-user, the picture check at submit; Joel, 2026-10-30): only 'ready',
 --   only on a picture not marked yet, only the one the person's story being edited shows now. It doesn't step the version: the owner's story never shows a picture's
 --   processing, and the submit that follows is still at the version the person's page sent.
 DEFINE FUNCTION OVERWRITE fn::story::file_view($f: any) {
@@ -1599,7 +1599,7 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
       IF fn::story::status_of($s) != 'editing' { THROW 'story_cmd:locked' };
       fn::legal::require_testimony($after.person);
     };
-    -- A video's picture at Bunny (api-user, at submit; Joel, 2026-11-17, P1-13 A): only on the
+    -- A video's picture at Bunny (api-user, at submit; Joel, 2026-11-17): only on the
     -- video the story being edited shows now, and only its current picture, or NONE for none.
     IF $auth = service:api_user AND $after.thumbnailOf != $before.thumbnailOf
       AND ($after.format != 'video' OR $s = NONE OR $s.mediaFile != $after.id
@@ -1608,7 +1608,7 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
       THROW 'picture_set: api-user only records the current picture of the video a story being edited shows';
     };
     -- The file name Bunny's read-back named for that video's picture (api-user, at submit; Joel,
-    -- 2026-11-17, RE-2 B): only on the video (not a picture video) the story being edited shows
+    -- 2026-11-17): only on the video (not a picture video) the story being edited shows
     -- now, and only `<that video's id>/<one file name>`.
     IF $auth = service:api_user AND $after.thumbnailPath != $before.thumbnailPath
       AND ($after.format != 'video' OR $after.renderOf != NONE OR $s = NONE
@@ -1715,7 +1715,7 @@ DEFINE FIELD OVERWRITE outcome    ON mediaJob TYPE option<string>
 -- the job gave up. Set once, with outcome gave_up, and only then (mediaJob_rules); NONE while it
 -- succeeds or is still trying. Only the result writer writes it:
 -- - file_unusable: Bunny's "failed to process", as the writer itself asked Bunny (the worker can
---   never set it; no automatic re-encode: RE-1 A, Joel, 2026-11-17). Only this reaches the
+--   never set it; no automatic re-encode: Joel, 2026-11-17). Only this reaches the
 --   person: the file becomes failed and its story goes back to them (fn::story::check_files);
 -- - bunny_unavailable: Bunny didn't answer, or had an outage, on every try;
 -- - worker_error: our worker failed (a bug, a missing tool, a crash);
@@ -1746,7 +1746,7 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
       WHERE file = $after.file AND kind = $after.kind AND doneAt = NONE AND id != $after.id) != [] {
       THROW 'media_job_open: this file already has an open job of this kind';
     };
-    -- Part 1a (P1-9, Joel, 2026-11-14: "Retries must be capped"): the one place a new job of a
+    -- Part 1a (Joel, 2026-11-14: "Retries must be capped"): the one place a new job of a
     -- file meets the nightly retry cap, whoever opens it (a redelivered answer, Bunny's notice, a
     -- submit, the nightly chores). Judged here because an event runs elevated: workflow and
     -- api-user can't read a waiting story's status. A job opened for a file whose retries are
@@ -1762,7 +1762,7 @@ DEFINE EVENT OVERWRITE storyFile_jobs ON storyFile
   WHEN $event = 'DELETE' THEN { DELETE mediaJob WHERE file = $before.id };
 -- Opens a job for `$file` (a check or render), or adds `$reason` to the open one (J1 check a), on
 -- the caller's login. Returns the job's id, the story's id (the queue's ordering key) and the
--- Bunny video id, or NONE if there is no such file or its retries are used (Part 1a, P1-9:
+-- Bunny video id, or NONE if there is no such file or its retries are used (Part 1a:
 -- mediaJob_rules takes such a new job away; an open job still gets the reason).
 DEFINE FUNCTION OVERWRITE fn::media::queue_job($file: record<storyFile>, $kind: string, $reason: string) {
   LET $f = (SELECT id, story FROM ONLY $file);
@@ -1774,7 +1774,7 @@ DEFINE FUNCTION OVERWRITE fn::media::queue_job($file: record<storyFile>, $kind: 
   } ELSE {
     (UPDATE ONLY $open SET reasons = array::union(reasons, [$reason]) RETURN VALUE id)
   };
-  -- Part 1a (P1-9): mediaJob_rules took a new job away (the file's retries are used).
+  -- Part 1a: mediaJob_rules took a new job away (the file's retries are used).
   IF !record::exists($job) { RETURN NONE };
   RETURN { job: <string> record::id($job), story: <string> record::id($f.story),
     video: <string> record::id($file) };
@@ -1786,8 +1786,8 @@ DEFINE FUNCTION OVERWRITE fn::media::queue_job($file: record<storyFile>, $kind: 
 DEFINE FUNCTION OVERWRITE fn::story::waiting($s: any) {
   RETURN $s.currentStatus != NONE AND ($s.currentStatus.status ?? 'pending') = 'pending';
 };
--- Part 1a (P1-3, P1-9, Joel, 2026-11-14): a story waiting for review, or one the site took off
--- itself (hidden with the system's hiddenReason, P1-8; never one a moderator took down). Its
+-- Part 1a (Joel, 2026-11-14): a story waiting for review, or one the site took off
+-- itself (hidden with the system's hiddenReason; never one a moderator took down). Its
 -- file's checks are kept (fn::media::job_kept), so the count of its give-ups holds and its 3
 -- nightly retries never start again, and the nightly housekeeping retries its file after our own
 -- give-up (fn::media::our_problem).
@@ -1796,7 +1796,7 @@ DEFINE FUNCTION OVERWRITE fn::story::keeps_media_jobs($s: any) {
     AND $s.currentStatus.hiddenReason != NONE);
 };
 -- Part 1a: the media jobs the 30-day tidy-up (J2) keeps, until the file itself goes
--- (storyFile_jobs): every job of a story fn::story::keeps_media_jobs keeps (P1-3, P1-9). `$file`:
+-- (storyFile_jobs): every job of a story fn::story::keeps_media_jobs keeps. `$file`:
 -- the job's.
 DEFINE FUNCTION OVERWRITE fn::media::job_kept($file: record<storyFile>) {
   RETURN fn::story::keeps_media_jobs($file.story);
@@ -1812,13 +1812,13 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- times since it was uploaded (the housekeeping opens a new check that night), then `ours` (the
 -- moderators' list shows "Can't be reviewed yet: a problem on our side"; the person keeps seeing
 -- "Waiting for review"). The same for a published story the site took off itself while its file
--- isn't ready (P1-5, Joel, 2026-11-14): it stays off the site, and its owner keeps seeing
+-- isn't ready (Joel, 2026-11-14): it stays off the site, and its owner keeps seeing
 -- "We're fixing your video", and the moderators' list shows "a problem on our side". A story's
 -- jobs stay while it waits for review or is off the site (fn::media::job_kept), so the count holds
 -- and the retries never start again. With the caller's permissions: housekeeping and api-admin
 -- read the jobs. `$opening`: a job being opened now, left out (mediaJob_rules judges the file as
 -- it was before it).
--- The retries rule (Joel, 2026-11-27, RT-10: the 18:00 resend stops after three evenings): a job
+-- The retries rule (Joel, 2026-11-27, the 18:00 resend stops after three evenings): a job
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is
 -- `unanswered` until the worker answers it (apps/housekeeping media-jobs.ts: MAX_SENDS,
@@ -1843,7 +1843,7 @@ DEFINE FUNCTION OVERWRITE fn::media::our_problem($file: option<record<storyFile>
     unanswered: $unanswered
   };
 };
--- Part 1a (P1-9, Joel, 2026-11-14): the one nightly retry cap, shared by every path that opens a
+-- Part 1a (Joel, 2026-11-14): the one nightly retry cap, shared by every path that opens a
 -- job of a file (mediaJob_rules, the nightly chores): `$file`'s story waits for review or the site
 -- took it off itself (fn::story::keeps_media_jobs), and its file gave up on our side more than
 -- fn::media::nightly_retries() times (fn::media::our_problem's `ours`). `$opening`: as there.

@@ -3,15 +3,15 @@ import type { SecretsService } from '@heisreal/secrets';
 import { signCdnUrl, tusSignature } from '@heisreal/story-cards';
 
 /**
- * Bunny, as the result writer uses it (Joel, 2026-11-07: audio-picture-video.html decisions 1B
- * and 2 = K1; 2026-11-06: video-bundle-rethink.html part A). The full library key never leaves
+ * Bunny, as the result writer uses it (Joel, 2026-11-07: audio-picture-video.html
+ * and 2026-11-06: video-bundle-rethink.html part A). The full library key never leaves
  * Google Cloud: with it the writer makes an audio story's picture video at Bunny and signs the
  * worker a one-hour upload pass for that one video. (A video's own picture is set at Bunny by
- * api-user when the story is sent: Joel, 2026-11-17, P1-13 A.) With the images zone's token key
+ * api-user when the story is sent: Joel, 2026-11-17.) With the images zone's token key
  * it signs a 10-minute link to the story's picture, for the worker (its picture video). With the
  * sound zone's token
  * key it signs the worker a 2-minute link to one MP4 copy of an audio file, when the worker is
- * about to download it (Joel, 2026-11-08, R3: single-file links on a need-to-use basis). The keys
+ * about to download it (Joel, 2026-11-08, single-file links on a need-to-use basis). The keys
  * come from Secret Manager and are never logged.
  */
 export const WRITER_BUNNY = Symbol('WRITER_BUNNY');
@@ -20,15 +20,15 @@ const API = 'https://video.bunnycdn.com';
 /** Where the worker sends its upload (Bunny's resumable uploads, as browsers use). */
 export const TUS_ENDPOINT = `${API}/tusupload`;
 /**
- * How long the worker's upload pass lasts: one hour, as a person's (decision 2, K1). The
+ * How long the worker's upload pass lasts: one hour, as a person's. The
  * database's fn::upload::link_lifetime('audio') says the same: a moderator waits that long after
  * the picture video's row is made before approving.
  */
 export const UPLOAD_PASS_SECONDS = 3600;
-/** How long a link to a story's picture lasts: as long as a picture's upload link (D68). */
+/** How long a link to a story's picture lasts: as long as a picture's upload link. */
 export const PICTURE_LINK_SECONDS = 600;
 /**
- * How long a link to an audio file's sound lasts (R3): only long enough to start its download,
+ * How long a link to an audio file's sound lasts: only long enough to start its download,
  * which the worker does at once. Bunny checks a link when the download starts, not while it runs.
  */
 export const SOUND_LINK_SECONDS = 120;
@@ -73,7 +73,7 @@ export interface UploadPass {
 }
 
 export interface WriterBunny {
-  /** Makes an empty video titled `title` (its story's id, D69); answers its id. */
+  /** Makes an empty video titled `title` (its story's id); answers its id. */
   createVideo(title: string): Promise<string>;
   /** Whether Bunny still has the video (a picture video made for an earlier try). */
   exists(videoId: string): Promise<boolean>;
@@ -90,7 +90,7 @@ export interface WriterBunny {
   pictureUrl(path: string, now?: number): Promise<string | null>;
   /**
    * A 2-minute link to one MP4 copy (`height`p) of a video's sound, read straight from the
-   * library's storage through the sound zone, which keeps no copies (R3); null if the video id or
+   * library's storage through the sound zone, which keeps no copies; null if the video id or
    * height isn't one.
    */
   soundUrl(
@@ -103,7 +103,7 @@ export interface WriterBunny {
 export interface WriterBunnyConfig {
   libraryId: string;
   imagesCdnHost: string;
-  /** The sound zone's host (a pull zone over the library's storage, with no cache; R3). */
+  /** The sound zone's host (a pull zone over the library's storage, with no cache). */
   soundCdnHost: string;
   /** Read once a few minutes old, so a rotated key arrives without a redeploy. */
   libraryKey: () => Promise<string>;

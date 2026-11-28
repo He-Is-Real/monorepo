@@ -9,11 +9,11 @@ import {
 import { PAGE_CACHE, type PageCachePath } from '@/page-cache.config';
 
 /**
- * The website's wide event (writing-logs skill; LG-2 C, LG-4 A; Joel 22–24 Nov 2026): one per
+ * The website's wide event (writing-logs skill; Joel 22–24 Nov 2026): one per
  * request, made and written by `proxy.ts`. Its `ref` is the trace Google's front end gives the
  * request (`traceparent`), so it matches Cloud Run's own request line (status, latency) and the
  * error line `onRequestError` writes for the same request (instrumentation.ts); a new UUID v7 when
- * there is none (local runs). With tracing on (LG-15), Next continues that trace in its own
+ * there is none (local runs). With tracing on, Next continues that trace in its own
  * request span and hands the proxy its `traceparent`, so the event's span is a child of Next's
  * and `ref` is still the same trace id.
  */
@@ -30,7 +30,7 @@ export function startRequestEvent(traceparent: string | undefined): WideEvent {
   );
 }
 
-/** The `client` group: the address and the browser, plain (LG-2). */
+/** The `client` group: the address and the browser, plain. */
 export function clientFields(
   ip: string | undefined,
   userAgent: string | undefined,

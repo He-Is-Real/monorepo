@@ -9,12 +9,12 @@ import { Card, Text } from '@heisreal/web-ui';
 
 /**
  * Clerk's own sign-in, with sign-up in the same flow (`withSignUp`: an email without an account
- * continues to sign-up), in the browser only (D32). Google and email, as the instance allows
- * (D2); never Apple. Afterwards Clerk sends the person to `returnTo`, a path on this site
+ * continues to sign-up), in the browser only. Google and email, as the instance allows
+ * (with a password or an email code); never Apple. Afterwards Clerk sends the person to `returnTo`, a path on this site
  * (return-path.ts). Hash routing keeps every step on /sign-in. Clerk's colours, font and corners
  * are the site's tokens, so it follows the light and dark themes. The page's "Welcome" is its
  * only h1, so Clerk's own h1 (each step's title) is hidden and the page labels the form. Clerk
- * is the site's one ClerkProvider (app/layout.tsx, D115).
+ * is the site's one ClerkProvider (app/layout.tsx).
  */
 export function SignInPanel({ returnTo }: { returnTo: string }) {
   return (

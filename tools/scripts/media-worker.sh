@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the media worker on this machine against dev (docs/runbooks/media.md, "Media ready"):
-# Dapr's sidecar (its Pub/Sub building block only, D129) beside apps/media-worker, both signed in
-# as the media-worker Google account with this machine's own certificate (W1-A; Joel, 2026-11-08):
+# Dapr's sidecar (its Pub/Sub building block only) beside apps/media-worker, both signed in
+# as the media-worker Google account with this machine's own certificate (Joel, 2026-11-08):
 # nobody's gcloud login, never a Google key file. The worker renews the certificate itself.
 #
 #   tools/scripts/media-worker.sh
@@ -48,7 +48,7 @@ done
 echo "media-worker: building" >&2
 (cd "$root" && pnpm nx run media-worker:build --output-style=static >/dev/null) || die "the build failed"
 
-# This machine's identity (W1-A): the standard external_account credentials for its certificate,
+# This machine's identity: the standard external_account credentials for its certificate,
 # which the worker and Dapr both use. `check` refuses a missing or expired certificate (then:
 # worker-identity.sh enrol) and prints the project number.
 identity_dir="${WORKER_IDENTITY_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/heisreal/worker-identity}"
@@ -85,7 +85,7 @@ DAPR_API_TOKEN="$(head -c 32 /dev/urandom | base64 | tr '+/' '-_' | tr -d '=\n')
 export DAPR_API_TOKEN
 
 # The worker first: Dapr asks it for its subscription when it starts. Its logs also go to Axiom
-# (LG-3) and its spans to the traces dataset (LG-15): it reads the ingest token from Secret
+# and its spans to the traces dataset: it reads the ingest token from Secret
 # Manager as media-worker, like the Bunny key.
 GCP_PROJECT="$project" MEDIA_WORKER_ACCOUNT="$account" RESULT_WRITER_URL="$writer" \
   BUNNY_STREAM_LIBRARY_ID="$library" BUNNY_STREAM_READONLY_KEY_SECRET=bunny-stream-readonly-key \

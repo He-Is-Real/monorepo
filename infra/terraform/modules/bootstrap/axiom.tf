@@ -1,4 +1,4 @@
-# Axiom API token for the axiom root's provider (the logs dataset, LG-3), read ephemerally at
+# Axiom API token for the axiom root's provider (the logs dataset), read ephemerally at
 # plan/apply time and never written to state. OpenTofu owns the container; the value is
 # human-supplied: Joel makes an advanced token `heisreal-terraform` in Axiom and adds it as a new
 # version (runbook: infra/terraform/README.md "Axiom (logs)").

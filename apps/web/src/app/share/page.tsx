@@ -31,8 +31,8 @@ export function generateMetadata(): Metadata {
 /**
  * Share your story (M2 plan PR 4: written stories; mockup authenticated/submit.html). The
  * server renders the frame and reads the testimony form, the social sharing form and the
- * privacy document in force from api-public-read (D32); the flow itself runs in the browser
- * against api-user with the person's Clerk token (D83), so it needs JavaScript.
+ * privacy document in force from api-public-read; the flow itself runs in the browser
+ * against api-user with the person's Clerk token, so it needs JavaScript.
  */
 export default async function SharePage() {
   await connection();

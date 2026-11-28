@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Reports, and outside dev refuses, a plan that would put something outside the UK (D119's
-# interim guard; kept beside the organisation's location policy, D102, live/org, because it
+# Reports, and outside dev refuses, a plan that would put something outside the UK (the
+# interim UK guard; kept beside the organisation's location policy, live/org, because it
 # fails at plan time and also sees Bunny).
 # Tests: tests/tf-location-check.test.mjs.
 #
@@ -84,7 +84,7 @@ derived_when_unknown='{
 }'
 
 # Bunny names its own regions. UK is London (images). DE (Frankfurt) only for the Stream
-# library's storage zone: Bunny sets Stream storage there and offers no other (D89). Zones are
+# library's storage zone: Bunny sets Stream storage there and offers no other. Zones are
 # never replicated (copies elsewhere can never be removed again). bunnynet_dns_record.zone and
 # bunnynet_storage_file.zone are a DNS zone and a storage zone, not places.
 # shellcheck disable=SC2016 # a jq program: its $names are jq's

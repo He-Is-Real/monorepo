@@ -14,7 +14,7 @@ export type SwitchProps = Omit<
 };
 
 /**
- * An on/off switch (SW-1 B, Joel, 20 November 2026), only where pressing it acts at once
+ * An on/off switch (Joel, 20 November 2026), only where pressing it acts at once
  * ("Favourites only" on Stories); a choice saved later is a `Checkbox`. On: the brand track and
  * a white knob with a ✓. Off: the field edge (3:1 in light and dark) and a grey knob. A button
  * with `role="switch"` and `aria-checked`, named by its words.

@@ -642,7 +642,7 @@ const state = JSON.stringify({
               token_auth_key: 't1',
               name: 'also-not',
             }),
-            // D52: the Stream pull zone, read as a data source (key not marked sensitive).
+            // The Stream pull zone, read as a data source (key not marked sensitive).
             {
               address: 'module.bunny.data.bunnynet_pullzone.stream',
               mode: 'data',

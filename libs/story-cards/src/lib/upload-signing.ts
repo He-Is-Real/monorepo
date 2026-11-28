@@ -39,7 +39,7 @@ export interface StorageZone {
 
 export interface Presign {
   method: 'PUT' | 'GET' | 'HEAD' | 'DELETE';
-  /** Object key inside the zone; api-user picks it (D80). */
+  /** Object key inside the zone; api-user picks it. */
   key: string;
   /** Seconds the link is valid; Bunny refuses more than 7 days (400). */
   expiresIn: number;
@@ -105,7 +105,7 @@ export function presignStorageUrl(zone: StorageZone, p: Presign): string {
   return `https://${zone.host}${path}?${query}&X-Amz-Signature=${signature}`;
 }
 
-/** A story's picture's path in the images zone, as api-user names it (D80). */
+/** A story's picture's path in the images zone, as api-user names it. */
 export const STORY_IMAGE_PATH =
   /^stories\/([A-Za-z0-9_]{1,64})\/[0-9a-f]{32}\.webp$/;
 
@@ -125,7 +125,7 @@ function edgeStorageBase(zone: Pick<StorageZone, 'name' | 'host'>): string {
 }
 
 /**
- * Deletes one picture of a story that is still there (R12: a replaced or removed picture,
+ * Deletes one picture of a story that is still there (a replaced or removed picture,
  * `stories/<story id>/<32 hex>.webp`), the same way as deleteStoryFolder. Done on 200, or 404
  * (already gone); anything else throws.
  */

@@ -8,7 +8,7 @@ const PER_ADDRESS = RATE_LIMITS.publicReads.limit;
 const WEBSITE = RATE_LIMITS.website.limit;
 const KEY = 'test-website-key-0123456789abcdef';
 
-/** Our generic server error (D30), the only thing a limited caller sees (RL-5). */
+/** Our generic server error, the only thing a limited caller sees. */
 const GENERIC = {
   type: 'about:blank',
   title: 'Internal server error',
@@ -16,9 +16,9 @@ const GENERIC = {
 };
 
 /**
- * Rate limits on api-public-read (Joel 2026-11-21, RL-1..RL-9) through its real AppModule: each
+ * Rate limits on api-public-read (Joel 2026-11-21) through its real AppModule: each
  * address has `publicReads`; web's own server, with the website key, shares the large `website`
- * allowance (RL-8 A). The clock is the test's: nothing waits on real time. Every answer, the
+ * allowance. The clock is the test's: nothing waits on real time. Every answer, the
  * limited one included, is checked against the contract (app.ts).
  */
 describe('api-public-read rate limits', () => {

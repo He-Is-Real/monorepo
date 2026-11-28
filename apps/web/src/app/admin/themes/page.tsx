@@ -19,9 +19,9 @@ export function generateMetadata(): Metadata {
 
 /**
  * /admin/themes (themes plan v3): the categories and themes people choose from when they share
- * a story and browse by. For Admin and above (D1): the page asks api-admin from the browser with
- * the person's own token (D31), and api-admin refuses anyone else; web's server renders the same
- * shell for everyone (D32) and only hands over api-admin's address.
+ * a story and browse by. For Admin and above: the page asks api-admin from the browser with
+ * the person's own token, and api-admin refuses anyone else; web's server renders the same
+ * shell for everyone and only hands over api-admin's address.
  */
 export default async function AdminThemesPage() {
   await connection();

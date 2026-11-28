@@ -26,7 +26,7 @@ import {
 } from './share-api';
 
 /**
- * A written draft and its autosave (D29, D70, concern C8):
+ * A written draft and its autosave (concern C8):
  *
  * - Every change is kept in this tab's sessionStorage at once, and stays there until the server
  *   has it: a reload, a crash or api-user being down never loses what the person wrote.
@@ -46,7 +46,7 @@ export type SaveStatus =
   | 'saved'
   | 'offline' // api-user couldn't be reached, or its answer couldn't be read; kept on this device
   | 'conflict' // the same field changed in another tab
-  | 'error' // refused (e.g. D94's draft limit); `error` says why
+  | 'error' // refused (e.g. the weekly limit); `error` says why
   | 'submitted'; // it has been submitted meanwhile (e.g. a submission whose answer was lost)
 
 interface Stored {
@@ -57,7 +57,7 @@ interface Stored {
   createKey: string | null;
   /**
    * What the create with `createKey` sent, exactly. If its answer is lost, the retry sends the
-   * same key and the same body, so api-user replays it (D29) and the draft's id is recovered;
+   * same key and the same body, so api-user replays it and the draft's id is recovered;
    * what changed since then goes in a PATCH afterwards. Cleared once it's answered.
    */
   createSent: StoryFields | null;
@@ -90,19 +90,19 @@ export interface Draft {
   status: SaveStatus;
   /**
    * The loaded story went for review before (sent back for changes, or taken down with Edit):
-   * sending it again doesn't count against the weekly limit (D94, D113).
+   * sending it again doesn't count against the weekly limit.
    */
   submittedBefore: boolean;
   error: string | null;
   /**
    * The reference of the save that failed on our side (no answer, or "try again later"): the
-   * call's, or a fresh one; for the reference line under the message (LG-1). Null otherwise.
+   * call's, or a fresh one; for the reference line under the message. Null otherwise.
    */
   errorReference: string | null;
-  /** The last save got no answer at all ("We couldn't reach He Is Real…", LG-13c). */
+  /** The last save got no answer at all ("We couldn't reach He Is Real…"). */
   noAnswer: boolean;
   /**
-   * Counts the saves refused because a chosen theme no longer exists (themes plan v3, A7): the
+   * Counts the saves refused because a chosen theme no longer exists (themes plan v3): the
    * choice is cleared and the flow reads the themes again.
    */
   themesChanged: number;
@@ -129,7 +129,7 @@ export interface Draft {
   /** The draft's id and version now (after a save), not as of the last render. */
   current: () => { draftId: string | null; version: number | null };
   /**
-   * The submission to send for this draft at `version` (D29): the unresolved one when there is
+   * The submission to send for this draft at `version`: the unresolved one when there is
    * one for that version, else a new one, kept (in this tab's storage, per person and draft)
    * until it's settled. So a lost answer, then Back and Review again, or a reload, sends the
    * same key and the API replays what happened (Codex #118).
@@ -194,7 +194,7 @@ function removeStored(owner: string, id: string | null) {
 }
 
 /**
- * D70's three-way check: `base` is what this tab last saw from the server, `local` what it has
+ * Autosave's three-way check: `base` is what this tab last saw from the server, `local` what it has
  * now, `server` what the server has. A field only this tab changed keeps this tab's value; a
  * field only the server changed takes the server's; the same field changed on both sides to
  * different values is a clash, for the person to settle.
@@ -231,7 +231,7 @@ export function settle(
 
 const dirty = (s: Stored) =>
   Object.keys(mergePatch(s.local, s.saved)).length > 0;
-/** A written story needs its title and text; a video or audio story its title (D53). */
+/** A written story needs its title and text; a video or audio story its title. */
 export const canCreate = (f: StoryFields, format: StoryFormat = 'written') =>
   !!f.title.trim() && (format !== 'written' || !!f.body.trim());
 
@@ -288,7 +288,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const saveOnce = useCallback(async (): Promise<boolean> => {
     if (!api) return false;
-    // The retries rule (RT-6): three rounds of "re-read, re-apply, save" at most.
+    // The retries rule: three rounds of "re-read, re-apply, save" at most.
     for (let round = 0; round < MAX_TRIES; round++) {
       if (!alive.current) return false;
       const s = state.current;
@@ -301,7 +301,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           );
           return false;
         }
-        // One create per key, with exactly the body first sent under it (D29).
+        // One create per key, with exactly the body first sent under it.
         const createKey = s.createKey ?? newIdempotencyKey();
         const sent =
           s.createKey && s.createSent ? s.createSent : normalise(s.local);
@@ -377,7 +377,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         // Still stale on the last round: stop with the usual error and its "Try saving again"
         // (Codex review, round 1), rather than stay "Saving…" with nothing running.
         if (round === MAX_TRIES - 1) throw err;
-        // D70: re-read, and re-apply only what nobody else changed.
+        // Re-read, and re-apply only what nobody else changed.
         const story = await api.story(s.draftId);
         if (!alive.current) return false;
         const server = fieldsOf(story);
@@ -420,7 +420,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         } catch (err) {
           ok = false;
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
-            // A7: no attempt to keep the choice; the person chooses again.
+            // No attempt to keep the choice; the person chooses again.
             commit({
               ...state.current,
               local: { ...state.current.local, themeIds: [] },
@@ -539,7 +539,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     async (keep: 'mine' | 'theirs') => {
       if (!conflict) return;
       const s = state.current;
-      // D70, per field: the choice settles the clashing fields only. Everything else on screen
+      // Autosave clashes, per field: the choice settles the clashing fields only. Everything else on screen
       // (this tab's other changes, and the other tab's that merged) stays and is saved.
       commit({
         ...s,

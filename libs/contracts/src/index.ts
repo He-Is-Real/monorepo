@@ -1,5 +1,5 @@
 /**
- * The OpenAPI 3.1 contracts are the source of truth for the APIs (D23); see
+ * The OpenAPI 3.1 contracts are the source of truth for the APIs; see
  * `libs/contracts/README.md`. Generated TypeScript types for `web` land here when it needs them.
  */
 export const openApiSpecs = {

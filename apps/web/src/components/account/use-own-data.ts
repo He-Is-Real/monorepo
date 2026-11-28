@@ -16,14 +16,14 @@ export type OwnData<T> =
   | { status: 'loading' }
   | { status: 'signed-out' }
   /**
-   * `reference`: the failed call's, for the reference line (LG-1); `noAnswer`: it got no answer
-   * ("We couldn't reach He Is Real…", LG-13c).
+   * `reference`: the failed call's, for the reference line; `noAnswer`: it got no answer
+   * ("We couldn't reach He Is Real…").
    */
   | { status: 'failed'; owner: string; reference?: string; noAnswer?: boolean }
   | { status: 'ready'; owner: string; data: T };
 
 /**
- * Something of the signed-in person's own, read from api-user in the browser (D83), for the
+ * Something of the signed-in person's own, read from api-user in the browser, for the
  * profile's parts. Like My favourites (Codex, #117): an answer is used only while the same person
  * is still signed in and no newer load has started, so nobody ever sees someone else's.
  *

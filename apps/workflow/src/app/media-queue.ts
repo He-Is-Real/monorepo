@@ -57,7 +57,7 @@ export function mediaQueueFromEnv(
           publisher.publishMessage({
             json: job,
             orderingKey,
-            // The request's trace id, so the job can be followed (LG-4 A).
+            // The request's trace id, so the job can be followed.
             attributes: traceAttributes(),
           }),
           PUBLISH_TIMEOUT_MS,

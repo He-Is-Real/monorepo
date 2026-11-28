@@ -8,7 +8,7 @@ import {
 import type { Response } from 'express';
 
 /**
- * Every error as an RFC 9457 problem (D30), like the other services. libs/http's filter would
+ * Every error as an RFC 9457 problem, like the other services. libs/http's filter would
  * bring the database library with it, and this service has no database.
  */
 @Catch()

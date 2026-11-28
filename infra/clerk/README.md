@@ -17,24 +17,24 @@ node infra/clerk/clerk-config.mjs           # check: exit 1 and the differences 
 node infra/clerk/clerk-config.mjs --apply   # show the request (dry run), patch, check again
 ```
 
-It needs the Clerk CLI logged in and linked to the "He Is Real" app (decision 13). It prints only
+It needs the Clerk CLI logged in and linked to the "He Is Real" app. It prints only
 the settings `dev.json` lists, never keys. A `PATCH` only touches those keys; everything else stays
 as Clerk's defaults or the dashboard left it. Change settings here, in a PR, and apply after
 merge. If you change one in the dashboard, copy it into `dev.json` too: `check` shows the drift.
 
-## What `dev.json` sets (D2, D1)
+## What `dev.json` sets
 
 - **Sign-in:** Google (Clerk's shared dev credentials) and email. Email signs in with a code or a
   password: passwords are optional (`required: false`), with an 8-character minimum and the
   leaked-password (HIBP) check, on sign-in too. Clerk links accounts by verified email, so Google
   and email work on one account.
 - **Protection:** CAPTCHA and lockout stay on. Multi-factor login and passkeys stay off, because
-  they need Clerk Pro (decide at M3, D2). The instance stays on the free Hobby plan.
+  they need Clerk Pro (decide at M3). The instance stays on the free Hobby plan.
 - **Session token:** a 60 s lifetime, 5 s clock skew, and six custom claims:
-  - `ns`, `db`, `ac`: route the token to SurrealDB's `DEFINE ACCESS clerk` (D27; checked
+  - `ns`, `db`, `ac`: route the token to SurrealDB's `DEFINE ACCESS clerk` (personal work runs as the person; checked
     against the services' settings in `libs/auth`'s `clerk-instance.spec.ts`);
-  - `role`: `{{user.public_metadata.role || 'User'}}`, the role (D1): `Moderator` or `Admin` for
-    staff (set from the Staff page, G8 B), `User` for everyone else;
+  - `role`: `{{user.public_metadata.role || 'User'}}`, the role: `Moderator` or `Admin` for
+    staff (set from the Staff page), `User` for everyone else;
   - `email` and `email_verified`: `{{user.primary_email_address}}` and `{{user.email_verified}}`
     (M3, staff roles). api-admin uses the email only when it is verified, to record which Admin
     added someone to the staff list, and a Moderator or Admin role counts only when it is a verified
@@ -72,7 +72,7 @@ with it. About 900 bytes. That token, now expired, is the fixture in
   rm -f "$t"
   ```
 
-  Never `clerk env pull` it into a `.env` file (decision 13).
+  Never `clerk env pull` it into a `.env` file.
 
 - **Key rotation:** a rotated Clerk signing key breaks every person session until the new PEM is
   pinned: update `clerk.auto.tfvars` (one file: the gcp root links to it) and the local
@@ -82,7 +82,7 @@ with it. About 900 bytes. That token, now expired, is the fixture in
 
 ## Webhook (erasure, M2 plan PR 11)
 
-Clerk's `user.deleted` event erases the person in our database too (D39): someone who deletes
+Clerk's `user.deleted` event erases the person in our database too: someone who deletes
 their account in Clerk's own panel, or whom an admin deletes in Clerk's dashboard, loses their
 stories and media with it. api-user receives it at `POST /v1/webhooks/clerk`, checks the Svix
 signature with the endpoint's signing secret, and ignores every other event. Webhook endpoints
@@ -112,5 +112,5 @@ and Svix retries them. The same holds for `clerk-secret-key`, which api-user (er
 (staff roles on the Staff page, and the baseline admins on each start) and the nightly
 housekeeping (retrying a Clerk deletion that failed) read; housekeeping reads it once per run.
 
-The production instance needs a domain we own, so it waits for the domain cutover (D7). It gets
+The production instance needs a domain we own, so it waits for the domain cutover. It gets
 its own `prod.json`, keys and PEM.

@@ -1,7 +1,7 @@
 /**
  * Every flattened field name our log entries can carry (dot-joined, as Axiom shows them), across
  * all services, the media worker and the website's server code. Axiom's free plan keeps at most
- * 256 fields per dataset and drops new fields beyond that (LG-3), so this list is our budget: a
+ * 256 fields per dataset and drops new fields beyond that, so this list is our budget: a
  * new field goes here in the same change, and `fields.spec.ts` fails once it passes
  * {@link MAX_LOG_FIELDS}. An array is one field. Prefer an existing field to a new one.
  */

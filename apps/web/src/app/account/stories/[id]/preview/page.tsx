@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /**
  * /account/stories/{id}/preview (M3 plan PR 2, part 1b): the person's own story as the public
- * story page shows it. web's server sends the same shell to everyone (D32); the browser asks
- * api-user with the person's own token (D83), which answers only the story's owner.
+ * story page shows it. web's server sends the same shell to everyone; the browser asks
+ * api-user with the person's own token, which answers only the story's owner.
  */
 export default async function OwnStoryPreviewPage({ params }: Props) {
   await connection();

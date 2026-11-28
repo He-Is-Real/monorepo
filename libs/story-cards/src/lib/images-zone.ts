@@ -9,8 +9,8 @@ const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const REGION = /^[a-z0-9-]{1,32}$/;
 
 /**
- * The images storage zone (M2 plan PR 10; D68, D80) for api-user (picture uploads, deleted
- * stories' folders) and api-admin (an Admin's Delete removes the story's folder at once: DEL-1,
+ * The images storage zone (M2 plan PR 10) for api-user (picture uploads, deleted
+ * stories' folders) and api-admin (an Admin's Delete removes the story's folder at once,
  * Joel 2026-11-14): on when `BUNNY_STORAGE_PASSWORD_SECRET` names the zone password's secret
  * (`bunny-storage-password`), with the zone in `BUNNY_STORAGE_ZONE` and its S3 endpoint in
  * `BUNNY_STORAGE_S3_HOST` / `BUNNY_STORAGE_S3_REGION` (infra/terraform/README.md, "Uploads").

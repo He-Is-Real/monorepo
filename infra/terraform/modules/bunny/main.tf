@@ -1,5 +1,5 @@
 # Bunny.net media for one environment (stack decision: Stream for video and
-# audio, Storage + CDN for images). No custom hostnames (D7).
+# audio, Storage + CDN for images). No custom hostnames.
 #
 # STATE HOLDS SECRETS here, and only here (approved exception, see AGENTS.md):
 # the provider stores the library keys (api_key, api_key_readonly), the zone
@@ -33,13 +33,13 @@ resource "bunnynet_stream_library" "media" {
   # C1 (Joel, 2026-11-06): Bunny also stores an MP4 file per encoded resolution
   # (<video id>/play_<height>p.mp4, up to 1080p), so "Download my data" can give
   # people their video as a file to keep (GDPR Art 20, portability). Costs
-  # storage at Bunny (Frankfurt, D89). Only videos encoded after it's applied
+  # storage at Bunny (Frankfurt). Only videos encoded after it's applied
   # get MP4s. Anyone allowed to watch a video can fetch its MP4 with the
   # player's token, but it's the same video they can already watch.
   mp4_fallback_enabled = true
-  # RE-1 A (Joel, 2026-11-17): Bunny keeps each video's original upload (as the
+  # Joel, 2026-11-17: Bunny keeps each video's original upload (as the
   # browser sent it), for later social media processing. Nothing uses it yet.
-  # It is stored with the video (Frankfurt, D89) and goes when the video is
+  # It is stored with the video (Frankfurt) and goes when the video is
   # deleted. Only videos uploaded after it's applied keep one. Early play stays
   # off: it would serve the original to viewers.
   original_files_keep               = true
@@ -52,9 +52,9 @@ resource "bunnynet_stream_library" "media" {
   transcribing_smart_description_enabled = false
   content_tagging_enabled                = false
 
-  # Security: no domain yet (D7), so no referrer lists. The embed player is how
+  # Security: no domain yet, so no referrer lists. The embed player is how
   # videos are watched, so direct play URLs (Bunny's /play page) are off. Token
-  # auth (D52) guards every file: the player needs a signed embed URL (view
+  # auth guards every file: the player needs a signed embed URL (view
   # token) and every CDN file, HLS, thumbnails and MP4s included, a signed,
   # expiring URL (CDN token). The player signs its own HLS requests. Both use
   # the Stream pull zone's key (secrets.tf), which api-public-read signs with.
@@ -128,8 +128,8 @@ resource "bunnynet_stream_collection" "site_assets" {
 
 # The storage zone Bunny made for the library, where its videos live. Bunny sets
 # Stream storage's main region (Frankfurt, EU) and it can't be chosen: neither
-# Bunny's create-library API nor the provider can set it. D89 (Joel,
-# 2026-10-25): Frankfurt is accepted since London isn't possible; no
+# Bunny's create-library API nor the provider can set it. Joel
+# (2026-10-25): Frankfurt is accepted since London isn't possible; no
 # replication, so no copy in London or anywhere else. We declare it anyway
 # so where the videos live is written down and any change shows up as drift.
 # Adopted by the root's import block (it exists only once the library does).
@@ -153,11 +153,11 @@ resource "bunnynet_storage_zone" "stream" {
   }
 }
 
-# --- Sound links for the media worker (R3) -------------------------------------
-# Audio picture videos (Joel, 2026-11-08, R3: "per file links", "single file links on a need to use
+# --- Sound links for the media worker -------------------------------------
+# Audio picture videos (Joel, 2026-11-08: "per file links", "single file links on a need to use
 # basis"): the worker on Joel's machine reads an audio file's sound through a link the result
 # writer signs for that one MP4 copy, for 2 minutes, when the worker is about to download it. This
-# pull zone serves the library's own storage zone (Frankfurt, D89) with token authentication and
+# pull zone serves the library's own storage zone (Frankfurt) with token authentication and
 # NO cache: every request reads the stored file, so a recording replaced through its upload link
 # (same video id) is never served as the old copy, which Bunny's Stream CDN keeps for up to 30 days
 # (audio-picture-video.html section 2). EU edges only, so the bytes stay in Europe. Its token key
@@ -252,10 +252,10 @@ resource "bunnynet_pullzone" "images" {
 
   block_root_path     = true # no directory-style requests
   block_post_requests = true
-  block_no_referer    = false # no domain yet (D7): referrer rules come with it
+  block_no_referer    = false # no domain yet: referrer rules come with it
   tls_support         = []    # TLS 1.2+ only
 
-  # D52: every image needs a signed, expiring URL (api-public-read signs those of
+  # Every image needs a signed, expiring URL (api-public-read signs those of
   # published stories), so unpublished images aren't reachable. No IP binding:
   # visitors' addresses change (mobile networks).
   token_auth_enabled       = var.token_auth.images

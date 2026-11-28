@@ -1,9 +1,9 @@
 // Configuration read at request time from the environment that
 // Terraform sets on the Cloud Run service (never baked into the image).
 //
-// D32: web server-renders from api-public-read only. It never calls api-user
+// web server-renders from api-public-read only. It never calls api-user
 // or api-admin, and holds no database access or user tokens. Its one secret is
-// the website key for api-public-read's rate limits (RL-8 A, websiteKey below).
+// the website key for api-public-read's rate limits (websiteKey below).
 // api-user's address (apiUserUrl) is only handed to the browser, which calls it
 // itself.
 
@@ -23,7 +23,7 @@ export function apiPublicReadUrl(): string {
 export const WEBSITE_KEY_HEADER = 'x-website-key';
 
 /**
- * The website key (RL-8 A, Joel 2026-11-21), sent with web's server calls to api-public-read so
+ * The website key (Joel 2026-11-21), sent with web's server calls to api-public-read so
  * they share the website's one large allowance there instead of being counted as one address.
  * Cloud Run puts it in `WEBSITE_KEY` from Secret Manager (OpenTofu: `website-key`); it is never
  * logged or sent anywhere else. Unset (local runs, e2e) = '' (an ordinary caller).
@@ -33,7 +33,7 @@ export function websiteKey(): string {
 }
 
 /**
- * The Clerk instance's publishable key (public, D32), or undefined when it isn't set: the site
+ * The Clerk instance's publishable key (public), or undefined when it isn't set: the site
  * then shows no sign-in control. Clerk itself runs in the browser only.
  */
 export function clerkPublishableKey(): string | undefined {
@@ -83,7 +83,7 @@ function validOrigin(raw: string): boolean {
 /**
  * The site's public origin (`SITE_URL`, set by OpenTofu: `web_site_url`), without a trailing
  * slash, or undefined when unset. Canonical URLs, Open Graph, JSON-LD, robots.txt and the
- * sitemap are built from it; it never comes from the visitor's request (D32). A malformed value
+ * sitemap are built from it; it never comes from the visitor's request. A malformed value
  * is logged and treated as unset (no absolute URLs, no indexing), so it can't take pages down.
  */
 export function siteUrl(): string | undefined {
@@ -109,7 +109,7 @@ export function indexingAllowed(): boolean {
 
 /**
  * api-admin's origin (`API_ADMIN_URL`, set by OpenTofu), for staff pages' own calls from the
- * browser with the person's Clerk token (D31), through the same client as api-user's. Like
+ * browser with the person's Clerk token, through the same client as api-user's. Like
  * `apiUserUrl()`: https, or http for localhost only; otherwise undefined.
  */
 export function apiAdminUrl(): string | undefined {
@@ -126,7 +126,7 @@ export function apiAdminUrl(): string | undefined {
 
 /**
  * api-user's origin (`API_USER_URL`, set by OpenTofu), for the browser's own calls with the
- * person's Clerk token (D31, D83). web's server never calls it (D32): it only hands the address
+ * person's Clerk token. web's server never calls it: it only hands the address
  * to client components. https, or http for localhost only (local and e2e), since the token
  * travels with every call. Unset or malformed = undefined: the signed-in parts that need
  * api-user stay empty, and nothing else changes.
@@ -160,7 +160,7 @@ export function e2eSignedInName(): string | undefined {
 }
 
 /**
- * The time web's server judges "new" against (D72: a card says NEW for its story's first 7
+ * The time web's server judges "new" against (a card says NEW for its story's first 7
  * days): now, or in e2e only (`E2E_FIXTURES=true`) the fixed `E2E_NOW`, so the 7-day boundary
  * is tested against a pinned clock, the same locally and in CI.
  */

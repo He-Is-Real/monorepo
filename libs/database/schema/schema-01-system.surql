@@ -1,6 +1,6 @@
 -- schema-01-system.surql: the runner's bookkeeping, the service logins and the write fences.
 -- The declarative schema is the schema-NN-*.surql files in this folder, applied in name order, in
--- one transaction, on every migration (D14; runner: migrate.py, next to them). Every statement is
+-- one transaction, on every migration (runner: migrate.py, next to them). Every statement is
 -- OVERWRITE, so re-running is safe. Declarative means: what's here is defined; deleting a line
 -- removes nothing (write an explicit REMOVE ... IF EXISTS, and drop it once every database has run
 -- it). Data changes go in data/NNNN-*.surql (run once, recorded in _migration). DEFINE ACCESS clerk
@@ -60,7 +60,7 @@ DEFINE TABLE OVERWRITE _setting SCHEMAFULL PERMISSIONS
   FOR create, update, delete NONE;
 DEFINE FIELD OVERWRITE environment       ON _setting TYPE option<string>;  -- e.g. 'dev'
 
--- ---------------------------------------------------------------- identities (D13 B, D27 B)
+-- ---------------------------------------------------------------- identities
 -- Services sign in as `service` records: service:api_public_read, :api_user, :api_admin,
 -- :workflow, :housekeeping (the nightly Cloud Run Job, apps/housekeeping). SurrealDB's startup init writes their argon2 secret hashes from the Secret Manager
 -- passwords (infra/k8s/surrealdb/base/init.surql.tmpl); the migrator never sees them. People
@@ -77,12 +77,12 @@ DEFINE ACCESS OVERWRITE svc ON DATABASE TYPE RECORD
           AND crypto::argon2::compare(secretHash, $secret))
   DURATION FOR TOKEN 15m, FOR SESSION 12h;
 
--- ---------------------------------------------------------------- fence (write fences, R5)
+-- ---------------------------------------------------------------- fence (write fences)
 -- Transactions read a snapshot, so a check like "agreed to the latest terms" or "not erased" can pass
 -- in one transaction while another commits the opposite (review round 2). Every write that
 -- depends on or changes a person's state (or a theme's, or an erased Clerk id's) therefore also
 -- writes that thing's fence record, so of two overlapping transactions the second to commit
--- fails with a retryable conflict, and its retry sees the other. One table (R5, Joel
+-- fails with a retryable conflict, and its retry sees the other. One table (Joel
 -- 2026-11-04/05), its ids saying what they guard:
 --   fence:person-<user id>     anything depending on or changing a person's state
 --   fence:identity-<sha256>    a Clerk id being provisioned or erased (user_not_erased_identity)

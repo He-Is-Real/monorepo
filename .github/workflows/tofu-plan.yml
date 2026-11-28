@@ -12,11 +12,11 @@ name: OpenTofu plan
 # available on main, and tf-planner can't read the Stripe key or the Axiom token. bootstrap and org (the
 # organisation's settings, live/org) are planned and applied locally.
 #
-# Every plan also gets the UK location check (D119's interim guard): `tf.sh <root> plan` runs
+# Every plan also gets the UK location check: `tf.sh <root> plan` runs
 # tools/scripts/tf-location-check.sh on it. In dev a finding is a warning in the step summary and
 # the plan goes on; outside dev it fails the plan.
 #
-# The cluster plan (D42) is a separate job. Its kustomization diffs are server-side dry runs,
+# The cluster plan is a separate job. Its kustomization diffs are server-side dry runs,
 # which Kubernetes authorises like real writes, so it runs as tf-cluster-planner, which can
 # create/patch in the `database` namespace (modules/cluster/planner_rbac.tf). It runs only for
 # this repository's own PRs, in the protected `cluster-plan` environment (a maintainer approves
@@ -126,7 +126,7 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - name: Render and check every Kustomize overlay
         run: infra/k8s/surrealdb/scripts/validate.sh
-      # The cluster planner's RBAC + dry-run-only admission policy (D42), against a real API
+      # The cluster planner's RBAC + dry-run-only admission policy, against a real API
       # server in a throwaway kind cluster (preinstalled on ubuntu-latest).
       - name: Test the planner's dry-run-only policy
         run: infra/terraform/modules/cluster/tests/planner-dry-run-only.sh

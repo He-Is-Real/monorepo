@@ -10,7 +10,7 @@ import {
 import { PICTURE_START_BYTES, type PictureStart } from './picture-check';
 
 /**
- * The images storage zone for uploads (M2 plan PR 10; D68, D80): api-user signs the browser's S3
+ * The images storage zone for uploads (M2 plan PR 10): api-user signs the browser's S3
  * presigned PUT for an image whose path it picked. The PUT binds the path, `Content-Type`, the
  * exact `Content-Length`, the expiry and one use (`If-None-Match: *`: a second PUT to the path
  * answers 412). The zone password (`bunny-storage-password`, which api-user reads:
@@ -18,15 +18,15 @@ import { PICTURE_START_BYTES, type PictureStart } from './picture-check';
  * Without `BUNNY_STORAGE_PASSWORD_SECRET`, image uploads are off and RequestUpload answers `503`.
  * api-user never deletes a replaced or removed picture (one may still be on an approved story's
  * public copy; the clean-up sweep removes orphans, docs/runbooks/media.md), only the folders of stories that
- * are gone: from the deletion queue (D40) straight after an erasure, and a story's own folder
- * straight after its owner deletes it (OD-1, Joel 2026-11-14).
+ * are gone: from the deletion queue straight after an erasure, and a story's own folder
+ * straight after its owner deletes it (Joel 2026-11-14).
  */
 export const BUNNY_STORAGE = Symbol('BUNNY_STORAGE');
 
 /**
- * How long an image's PUT link lasts (D68: a few minutes; the browser has the file ready). The
+ * How long an image's PUT link lasts (a few minutes; the browser has the file ready). The
  * database's fn::upload::link_lifetime('image') must say the same: a moderator waits this long
- * after the link before approving (decision 5).
+ * after the link before approving.
  */
 export const IMAGE_LINK_SECONDS = 600;
 
@@ -50,8 +50,8 @@ export interface ImageStore {
   start(path: string): Promise<PictureStart | null>;
   /**
    * A deleted story's folder, `stories/<id>/`: one the database queued when the story went
-   * (pendingDeletion `image`, D40, story_picture_folder), or the folder of a story its owner has
-   * just deleted (OD-1). Deletes the folder with every picture in it (`deleteStoryFolder`).
+   * (pendingDeletion `image`, story_picture_folder), or the folder of a story its owner has
+   * just deleted. Deletes the folder with every picture in it (`deleteStoryFolder`).
    * Throws unless it's done.
    */
   deleteFolder(folder: string): Promise<void>;
@@ -88,7 +88,7 @@ export class BunnyImageStore implements ImageStore {
   }
 
   /**
-   * A presigned GET with `Range: bytes=0-39` (the R3 research read a picture's first 40 bytes and
+   * A presigned GET with `Range: bytes=0-39` (the picture check's research read a picture's first 40 bytes and
    * its exact size this way on dev): S3 answers 206 with `Content-Range: bytes 0-39/<size>`. A 200
    * (the range ignored) gives the size in `Content-Length`; only the first bytes are read either
    * way. An empty file is 416. Any answer that contradicts itself (a range not from byte 0 to

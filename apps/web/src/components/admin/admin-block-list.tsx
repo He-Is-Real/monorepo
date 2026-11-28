@@ -45,7 +45,7 @@ interface BlockList {
 
 type Kind = 'emails' | 'ips';
 
-/** A block note's longest length, in characters (BN-2, Joel 2026-11-22; api-admin checks it too). */
+/** A block note's longest length, in characters (Joel 2026-11-22; api-admin checks it too). */
 export const BLOCK_NOTE_MAX = 500;
 
 /** Trims as api-admin and the database do: Unicode White_Space at either end. */
@@ -59,15 +59,15 @@ const noteLength = (note: string) => [...trimNote(note)].length;
 export const blockNoteTooLong = (note: string) =>
   noteLength(note) > BLOCK_NOTE_MAX;
 
-/** The note a Block command sends: trimmed, and none when blank (BN-2: a note is optional). */
+/** The note a Block command sends: trimmed, and none when blank (a note is optional). */
 export const blockNoteBody = (note: string) => ({
   note: trimNote(note) || null,
 });
 
 /**
- * The note box for a block (BN-1 C, BN-2, BN-6 A; Joel 2026-11-22): "Why is it blocked?", with the
+ * The note box for a block (Joel 2026-11-22): "Why is it blocked?", with the
  * grey suggestion and, under it, the hint that stays visible. Optional; at most 500 characters.
- * Used on the Block list page (blocking, and Edit note) and in a story's moderation view (BN-7).
+ * Used on the Block list page (blocking, and Edit note) and in a story's moderation view.
  */
 export function BlockNoteField({
   value,
@@ -131,8 +131,8 @@ type Loaded =
 type Note = { kind: 'done' | 'error'; text: ReactNode } | null;
 
 /**
- * The Block list page (G21 D, G24; Joel 2026-11-11), Admins only (api-admin checks it too): the
- * blocked emails and IP addresses, each with an optional note on why (BN-1 to BN-6, Joel
+ * The Block list page (Joel 2026-11-11), Admins only (api-admin checks it too): the
+ * blocked emails and IP addresses, each with an optional note on why (Joel
  * 2026-11-22), adding one, changing its note and removing one. A blocked email can't create an
  * account or send a story; a blocked IP address can't send a story. `initialIp`: an address to
  * add, from a story's moderation view.
@@ -222,7 +222,7 @@ function Blocks({
           method: 'PUT',
           body: blockNoteBody(note),
         }),
-      // AB-1 A: 201 is new on the list, 200 was already there. AB-2 A: the entry keeps its
+      // 201 is new on the list, 200 was already there. Then the entry keeps its
       // first note, so a note typed now is not saved.
       (status) =>
         status === 201
@@ -231,7 +231,7 @@ function Blocks({
               trimNote(note) ? ' Its note was not changed.' : ''
             }`,
     );
-  /** BN-4 A: any Admin changes the note; blank clears it ("No note yet"). */
+  /** Any Admin changes the note; blank clears it ("No note yet"). */
   const saveNote = (kind: Kind, value: string, note: string) =>
     change(
       () =>
@@ -310,8 +310,8 @@ interface Entry {
 }
 
 /**
- * One entry: the value, its note on its own line in full (BN-3 A; "No note yet" without one,
- * BN-2), who blocked it and when, then Edit note (BN-4 A) and Unblock.
+ * One entry: the value, its note on its own line in full ("No note yet" without one),
+ * who blocked it and when, then Edit note and Unblock.
  */
 function BlockEntry({
   kind,

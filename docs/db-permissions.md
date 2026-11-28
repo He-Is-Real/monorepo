@@ -11,13 +11,13 @@ Runs on **SurrealDB v3.2.4** (the digest the cluster runs) with **surrealdb.js 2
 
 ## Files and tests
 
-| Path                                      | What                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `libs/database/schema/schema-0N-*.surql`  | Declarative schema (D14), one file per area, applied in name order as one step |
-| `libs/database/schema/access-clerk.surql` | `DEFINE ACCESS clerk`, only when `$clerk_jwt_public_key` is set                |
-| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0006 settings, 0009 legal texts v0, 0010 theme Other)   |
-| `libs/database/schema/migrate.py`         | The D14 runner: the migrate Job and the tests both use it                      |
-| `libs/database/integration/*.int-spec.ts` | Integration tests against a real SurrealDB                                     |
+| Path                                      | What                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `libs/database/schema/schema-0N-*.surql`  | Declarative schema, one file per area, applied in name order as one step     |
+| `libs/database/schema/access-clerk.surql` | `DEFINE ACCESS clerk`, only when `$clerk_jwt_public_key` is set              |
+| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0006 settings, 0009 legal texts v0, 0010 theme Other) |
+| `libs/database/schema/migrate.py`         | The migration runner: the migrate Job and the tests both use it              |
+| `libs/database/integration/*.int-spec.ts` | Integration tests against a real SurrealDB                                   |
 
 ```bash
 pnpm nx run database:test-integration    # needs Docker
@@ -45,7 +45,7 @@ pnpm nx run database:test-integration    # needs Docker
   (read-only), `api_user`, `api_admin`, `workflow`, `housekeeping`. Passwords come from Secret
   Manager; SurrealDB's startup init writes the hashes (`infra/k8s/surrealdb/base/init.surql.tmpl`).
 - **People** open a session with their Clerk token (`DEFINE ACCESS clerk`, `sub` → `user` by
-  `clerkUserId`; see "Clerk side"). A person's commands run in their own session (D27), so the
+  `clerkUserId`; see "Clerk side"). A person's commands run in their own session, so the
   database checks ownership. Moderators and admins act through api-admin's login, which names them
   (`by`, `changedBy`, `publishedBy`).
 - Only the migrator can `DEFINE`/`REMOVE` anything; every service and person session is refused,
@@ -77,12 +77,12 @@ their fence (see "Transactions").
   `favourite_rules` event keeps in its own table (never on the story, so hearts don't bump its
   `version`), readable by the owner only: a number, never who. Specs: `favourites`, api-user's
   `favourites`.
-- **`erasedIdentity`** (D82 tombstone): id = sha256 of the Clerk user id, nothing else. Only
+- **`erasedIdentity`** (the deletion safety net's tombstone): id = sha256 of the Clerk user id, nothing else. Only
   api-user's login reads or creates it; nobody updates or deletes it. `user_not_erased_identity`
   refuses that Clerk id on any `user` create or update. It is a retained identity fingerprint
   (pseudonymous personal data, not anonymous), kept so a deleted sign-in can't come back; the
   privacy policy must say so.
-- **`pendingDeletion`** (D40): what must still go outside the database: `bunny_video`, `image` (a
+- **`pendingDeletion`**: what must still go outside the database: `bunny_video`, `image` (a
   deleted story's folder `stories/<story id>/`) and `clerk_user`. No person link. api-user creates
   rows (never `image`); a story's delete queues its folder (`story_picture_folder`, keyed
   `pendingDeletion:⟨image-<story id>⟩`, from the story row, whoever deletes it). api-user and
@@ -92,7 +92,7 @@ their fence (see "Transactions").
   before the delete lives 10 minutes. A story can't be created while its folder row is still
   queued (except by a system user), so an old row never deletes a new story's pictures. Specs:
   `erasure`, `images`, housekeeping's `housekeeping`.
-- **`staffMember`** (the Staff page's list; S-1 to S-4, G7, G8 B, Joel 2026-11-11): id = the
+- **`staffMember`** (the Staff page's list; S-1 to S-4, Joel 2026-11-11): id = the
   email, lower-case (`staffMember:⟨ann@heisreal.today⟩`); `email` (the same, `@heisreal.today` only),
   `role` (`Moderator` or `Admin`), `addedBy` (the adding Admin's email from their token; NONE = the
   deploy's baseline step; set once), `addedAt`. Only api-admin's login reads, creates, updates and
@@ -103,14 +103,14 @@ their fence (see "Transactions").
   exempt (wiping dev data). Staff work emails, not story data: not linked to `user`, not on the
   erasure checklist. Specs: `staff`, api-admin's `staff`.
 
-- **`blockedEmail`, `blockedIp`** (the block list; G21 D, Joel 2026-11-11): id = the value,
+- **`blockedEmail`, `blockedIp`** (the block list, Joel 2026-11-11): id = the value,
   lower-case (`blockedEmail:⟨spam@example.com⟩`; `blockedIp:⟨203.0.113.7⟩`, IPv6 in its short
   form as api-admin writes it, `canonicalIp` in `libs/http`); `email` / `ip` (the same; a valid
   email, `string::is_email`, or IP address, `string::is_ip`), `addedBy` (the adding Admin's email
   from their token; required from any session, NONE only from a system user), `addedAt`, `note`
-  (optional, why it is blocked: trimmed, 1–500 characters, or NONE; BN-2, Joel 2026-11-22).
+  (optional, why it is blocked: trimmed, 1–500 characters, or NONE, Joel 2026-11-22).
   api-admin's login reads, creates, deletes and updates (it checks the caller is an Admin); an update
-  can change only `note` (the value, `addedBy` and `addedAt` are read-only; BN-4 A, no record of who
+  can change only `note` (the value, `addedBy` and `addedAt` are read-only; no record of who
   edited it). `note` has its own field permission: only api-admin reads or writes it. **api-user may read one row it names:** the rule is `email = $blockCheck` /
   `ip = $blockCheck`, the query's own parameter, so api-user can ask whether one email or address
   is blocked (at a person's first call and when a story is sent) but can't list the block list, and
@@ -121,11 +121,11 @@ their fence (see "Transactions").
 
 ### Stories (`schema-04-stories.surql`)
 
-- **`story`: one table (R11), its content only.** `currentStatus` points at its newest status
+- **`story`: one table, its content only.** `currentStatus` points at its newest status
   entry that moved it (none = a draft, never sent); `image: {file}` and `mediaFile` point at its `storyFile` rows (a picture has no description:
   Joel, 2026-11-14).
   - **Read:** the owner; api-admin, workflow, housekeeping all rows (api-admin's read already
-    covers the moderators' list, MD-3/MD-4, Joel 2026-11-14, so it needed no new database
+    covers the moderators' list, Joel 2026-11-14, so it needed no new database
     permission: the database knows moderators only as api-admin's login, so api-admin itself
     keeps drafts never sent, `currentStatus` NONE, to Admin sessions, on the list and on a story's
     review answer); everyone else (the public,
@@ -136,7 +136,7 @@ their fence (see "Transactions").
     `description`, `body`, `bylineName`).
   - **Create:** the person's own draft, live, after agreeing to the latest terms of use and
     testimony consent (`story_agreements`). `version` and `createdAt` are the server's.
-  - **Write scope (D41), dropped silently outside it:** content fields only by the person, and
+  - **Write scope, dropped silently outside it:** content fields only by the person, and
     only while `editing` (`story_owner_content_lock`); never api-admin or
     workflow. File pointers only through a new `storyFile` row (`storyFile_attach`, api-user's
     login), except that the person may take their picture off or change its description, and
@@ -151,12 +151,12 @@ their fence (see "Transactions").
     `render` job (reason `picture_changed`). api-user sends them after the person's write.
     `currentStatus` only through the status log's event. `submitter` is `READONLY` (an error).
     `updatedAt` is the server's time except for system users.
-  - **Shape (D53, `fn::story::shape_problem`, event `story_shape`):** `written` needs non-blank
+  - **Shape (`fn::story::shape_problem`, event `story_shape`):** `written` needs non-blank
     text and no video or audio, may have a picture; `video`/`audio` hold exactly one file of their
     format from submit on, and may also have a picture (an audio story's picture, a video's own
     thumbnail). Pixel sizes positive, never beyond 1:3 or 3:1
     (`fn::shape::allowed`). Specs: `story-shape`.
-  - **Limits (D94, D112, D113; `story_limits`, `story_text_limits`).** On the person's own writes
+  - **Limits (`story_limits`, `story_text_limits`).** On the person's own writes
     only: no new draft over the open-drafts limit (`limit_open_drafts:`); no first submission before
     `fn::story::next_submission_at` (`limit_weekly_submission:`). Whoever writes (system users and
     the migrator included): text over `storyTextMax` refused
@@ -167,11 +167,11 @@ their fence (see "Transactions").
     ceilings: 50,000 characters, 20 themes. Limits are anti-spam controls, not invariants: a write
     in flight when a setting changes may finish under the old values. Specs: `submission-limits`,
     `themes`, api-user's `stories`.
-  - **Approval (A2, `story_approval_media`; `story_approval_testimony`):** refused unless every
+  - **Approval (`story_approval_media`; `story_approval_testimony`):** refused unless every
     file is `ready` with its sizes and length (`fn::story::approval_problem`; `media_not_ready:`,
     api-admin `409`) and the submitter has a testimony consent (any version). Specs:
     `media-processing`, `agreements`.
-  - **A moderator's approval waits for the media (decision 5 and J6, Joel 2026-11-07;
+  - **A moderator's approval waits for the media (Joel 2026-11-07;
     `storyStatusLog_step`, `fn::story::approval_wait`):** a moderator's approved entry (from in
     review, or "show again" from hidden) is refused while an upload link for the story's video,
     audio file or picture could still be used (its row's `at` or `renewedAt` plus the link's length,
@@ -179,54 +179,54 @@ their fence (see "Transactions").
     time it can be approved) or a media job for those files is open (`media_still_processing:`). An
     Admin may approve anyway while the media is still being processed: api-admin sets
     `skippedMediaWait` (roles live in Clerk), which the database accepts only on a moderator's
-    approval that the wait would refuse, and never for the upload cooldown (G11 B, Joel
+    approval that the wait would refuse, and never for the upload cooldown (Joel
     2026-11-11: `media_recently_uploaded:` stands). The system's
     hide and show again, and system users, are never held. Specs: `approval-wait`.
   - **Delete:** erasure (api-user, api-admin; api-admin's is also an Admin's Delete on the review
-    page, P1-11, Joel 2026-11-14: the role check is api-admin's, as for every moderator action);
-    the owner, live, in any state (ED-3, Joel
-    2026-11-11; D71); housekeeping only for `fn::story::deletion_due(id)`, past
+    page, Joel 2026-11-14: the role check is api-admin's, as for every moderator action);
+    the owner, live, in any state (Joel
+    2026-11-11; drafts too); housekeeping only for `fn::story::deletion_due(id)`, past
     `fn::story::deletes_at`: a draft (never sent) untouched for 186 days
     (`fn::story::draft_retention`) since the later of `updatedAt` and its files' `renewedAt`; a
     story in editing after it was sent, untouched by the same clock for the settings'
     `editingRetentionDays`; a rejected story the settings' `rejectedRetentionDays` after its status
-    entry's `at` (G3 B, Joel 2026-11-11), only while it is still rejected (overturned, OV-1 C:
+    entry's `at` (Joel 2026-11-11), only while it is still rejected (overturned:
     its clock stops, by its new state). The owner's page shows the same `fn::story::deletes_at`
     (api-user's `deletesAt`). A delete takes the status log and
     others' hearts (`story_erasure_cascade`) and the search row (`story_search`), and queues the
     picture folder; its `storyFile` rows stay for the upload limits. Specs: `person-session`, api-user's `my-stories`, housekeeping's suite.
   - `themeIds` (text copies of `themeRefs`, computed) exists for the element index (gotchas).
-    `slugHistory` keeps old slugs for a 301 (D30); only system users write it.
-- **`storyStatusLog` (R6): one entry per step, append-only (Story states, Joel 2026-11-11).**
+    `slugHistory` keeps old slugs for a 301; only system users write it.
+- **`storyStatusLog`: one entry per step, append-only (Story states, Joel 2026-11-11).**
   Fields: `story`, `action` (what happened: `sent`, `editStarted`, `changesRequested`,
   `fileUnusable` (Part 1a), `approved`, `rejected`, `hiddenBySystem`, `shownBySystem`,
-  `hiddenByModerator`, `shownByModerator`, `returnedToQueue` (OV-1 C), and the history-only
+  `hiddenByModerator`, `shownByModerator`, `returnedToQueue`, and the history-only
   `fileReplaced`, `pictureReplaced` and `wordsChanged`), `status` (computed from the action: `editing`, `pending`,
   `approved`, `hidden`, `rejected`; a history-only entry keeps the story's), `actor` (set by the database: `person`, `moderator`, `system`), `by` (the person or
   moderator; api-admin alone reads it), `storyVersion`, `comment`, `at` (server time),
   `publishedAt` (approved entries: the first approval's time, kept on later ones), `hiddenReason`
   (`media_unavailable`, `media_changed`), `unusableFile` (the system's `fileUnusable` entries
-  only, required there: `recording` or `picture`, which file couldn't be used; P1-2, Joel
+  only, required there: `recording` or `picture`, which file couldn't be used; Joel
   2026-11-14; owner and api-admin read it), `reviewedMediaFile`/`reviewedImageFile` (approved
   entries: the files approved), `skippedMediaWait` (an Admin's approval during the media wait;
-  api-admin alone reads it), `senderIp` (block list, G21 D: the IP address a person's own
+  api-admin alone reads it), `senderIp` (block list: the IP address a person's own
   `sent` entry was sent from, as api-user supplies it, lower-case; dropped on any other entry;
   api-admin reads it and shows it to Admins only; the owner reads it too, for their own "Download
-  my data" export, BL-4), `senderEmail` (EM-1 B, Joel 2026-11-17: the email a person's own `sent`
+  my data" export), `senderEmail` (Joel 2026-11-17: the email a person's own `sent`
   entry was sent with, the sign-in's verified email as api-user supplies it, lower-case, a valid
   email of at most 254 characters; dropped on any other entry; `READONLY` and never cleared, so it
   goes only with the entry, i.e. with the story or the account; api-admin reads it and shows it to
-  Admins only; the owner reads it for their own export), `staffEmail` (EM-1: on a moderator's
+  Admins only; the owner reads it for their own export), `staffEmail` (on a moderator's
   entry, the Moderator's or Admin's verified email, as api-admin supplies it; required on every
   entry api-admin writes (`storyStatusLog_step`), dropped on any other entry, same email checks,
   `READONLY`; api-admin alone reads it, like `by`).
   - **Read:** the owner (never `by` or `staffEmail`; `senderIp` and `senderEmail` only on their own stories' entries) and
     api-admin; housekeeping every entry that isn't pending for its `story`, `status` and `at`
-    only, never who, what was said, the action, the files or `publishedAt` (G3 B: to find the
+    only, never who, what was said, the action, the files or `publishedAt` (to find the
     stories due for deletion; a pending story never is), and a pending (`sent`) entry only while
     it still holds a `senderIp` 30 days old (`fn::story::sender_ips_expire_before`), never the
     address (block list: a field it may not read is NONE in its WHERE, so these rows are how it
-    picks what to clear), and `hiddenReason` (P1-8, Joel 2026-11-14: set only on the system's
+    picks what to clear), and `hiddenReason` (Joel 2026-11-14: set only on the system's
     own hides, to find the stories the site took off itself whose media check gave up; so for
     housekeeping a story's current entry it can't read is pending, `fn::story::waiting`);
     everyone else only an entry's `story`, `status` and `publishedAt`, while it is its story's
@@ -236,13 +236,13 @@ their fence (see "Transactions").
     never from a direct write. `storyStatusLog_step` checks who may take which
     step (`fn::story::step_allowed`): the owner sends (from editing) and starts editing (Edit, from
     pending, approved or hidden); a moderator (api-admin, naming `by`) approves, sends back or
-    rejects from pending (so of two decisions the first wins, D-1); from rejected approves, sends
-    back or puts it back in the waiting list (`returnedToQueue` → pending, no note; OV-1 C, Joel
+    rejects from pending (so of two decisions the first wins); from rejected approves, sends
+    back or puts it back in the waiting list (`returnedToQueue` → pending, no note; Joel
     2026-11-20); hides (from approved, with a note); and from hidden, whoever hid it, shows again,
-    sends back or rejects (OV-2 A, Joel 2026-11-20; P1-9, P1-11); each naming the staff member's
+    sends back or rejects (Joel 2026-11-20); each naming the staff member's
     email (`staffEmail`). Nothing else: a rejected story is never hidden, shown again or rejected
     again. An approval from rejected runs every approval check (the media wait, the testimony
-    consent) and keeps the story's first `publishedAt` (OV-5 A). The system hides and shows again for media
+    consent) and keeps the story's first `publishedAt`. The system hides and shows again for media
     (`hiddenBySystem` needs a `hiddenReason`) and sends a story back when its video or audio file
     can't be used (`fileUnusable`, from pending, approved or hidden: `fn::story::check_files`, in
     the same write as the file becomes `failed`; Part 1a). Sending back and rejecting need a note.
@@ -267,7 +267,7 @@ their fence (see "Transactions").
   it points at both reviewed files, they are ready, and the person still has testimony consent.
   The owner sees a hidden story as published (api-user's `OWNER_STATUS_FIELDS`). Runbook:
   [runbooks/media.md](runbooks/media.md). Specs: `media-processing`.
-- **`storyFile` (R12): one row per uploaded file.** Id = the Bunny video id or the picture's path
+- **`storyFile`: one row per uploaded file.** Id = the Bunny video id or the picture's path
   (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
   only for system users).
   - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
@@ -281,7 +281,7 @@ their fence (see "Transactions").
     (`upload_refused:`), the upload limits (`limit_upload_size|duration|hourly|weekly:`; a picture
     doesn't count towards the weekly limit) and, for a picture, that the story still shows
     `expectedImage` (`image_changed:`). It then points the draft at the file; a new video also
-    takes the story's picture off in the same write (thumbnail crop TC-9 B, Joel 2026-11-22), so
+    takes the story's picture off in the same write (thumbnail crop, Joel 2026-11-22), so
     `story_files` detaches the old picture's row as for a removed one. `story_files` refuses
     a pointer to a row of another story, another kind or detached (`media_not_granted`) for every
     login, system users included (two stories sharing a row would have it hidden, detached and
@@ -293,11 +293,11 @@ their fence (see "Transactions").
     this video, or that this picture video was made with; only ever a picture of the same story,
     `storyFile_render`). Both are private (not in the public read). Only workflow writes
     `renderOf`, and `thumbnailOf` of a picture video. api-user writes a video's `thumbnailOf` when
-    the story is sent, once Bunny shows the picture (Joel 2026-11-17, P1-13 A): only the current
+    the story is sent, once Bunny shows the picture (Joel 2026-11-17): only the current
     picture of the video a story being edited shows now, or NONE for none (`storyFile_update`,
     `picture_set:`). `fn::story::approval_problem` refuses a story whose file's `thumbnailOf`
     isn't its picture now (`media_not_ready`).
-  - **`thumbnailPath` (Joel 2026-11-17, RE-2 B):** api-user writes a person's video's
+  - **`thumbnailPath` (Joel 2026-11-17):** api-user writes a person's video's
     `thumbnailPath` when the story is sent, in the write that records `thumbnailOf`: `<bunny video
 id>/<the file name Bunny's read-back named>` (or, for a video never given a picture, its
     untouched `thumbnail.jpg`; never a name our own confirmed set didn't produce). The field allows api-user only on a `video` with no `renderOf`, and
@@ -310,14 +310,14 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     writer; it applies only later ones, in the same transaction, Joel 2026-11-07, F1; read like `processing`); api-user `renewedAt` (server time, through `fn::upload::renew`,
     which refuses unless the story still exists, is the person's, is editable and shows that file:
     `nothing_to_resume:`); api-user a picture's `processing`, only as the picture check at submit
-    (Joel 2026-10-30, R3 = A): only to `ready`, only on a picture not marked yet, and only the one a
+    (Joel 2026-10-30): only to `ready`, only on a picture not marked yet, and only the one a
     draft (or story sent back for changes) shows now (`storyFile_update`, `picture_check:`);
     api-user a video's `thumbnailOf` and `thumbnailPath` (above); events `detachedAt`; housekeeping `removedAt` (once, not before
     `fn::upload::links_expire_after()`, 2 h: `file_not_removable`). Housekeeping deletes the file
     at Bunny or in the images zone first (a 404 counts as done, so a placeholder's made-up id is
     fine); a picture outside the stories' folders (dev-seed's fixed pictures, which every reset
     reuses) is marked removed but never deleted.
-  - **Processing shows in the story's version (D29).** When a file the story points at changes in
+  - **Processing shows in the story's version.** When a file the story points at changes in
     a field its owner's story shows (`fn::story::file_view`: `format`, `thumbnailPath`, `width`,
     `height`, `lengthSeconds`, `processing`), `storyFile_update` steps the story's `version` in the
     same write (once: not again if that write hid it or showed it again), so the owner's `ETag`
@@ -352,18 +352,18 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   kind instead (the `mediaJob_rules` event refuses a second open one). The same event (elevated,
   since workflow and api-user can't read a waiting story's status) takes a new job away at once
   when its file's story is waiting for review or off the site because the site took it off, and
-  the file has used its 3 nightly retries (Part 1a, P1-9: `fn::media::retries_used`);
+  the file has used its 3 nightly retries (Part 1a, `fn::media::retries_used`);
   `queue_job` then answers NONE, whoever called it. **Update:** api-user (new
   reasons, `sentAt`, `sends`), housekeeping (the 18:00 resend: `sentAt`, `sends`, the reason
   `resent`), workflow (all of it); only workflow writes
   `failures`, `lastError`, `madeFile`, `doneAt`, `outcome` and `errorType`. **Delete:** housekeeping, a job 30
-  days after it ended (J2), but never while its file's story is waiting for review (P1-3, Joel
-  2026-11-14) or off the site because the site took it off itself (P1-9, 2026-11-14), so its
+  days after it ended (J2), but never while its file's story is waiting for review (Joel
+  2026-11-14) or off the site because the site took it off itself (2026-11-14), so its
   give-ups keep counting and its 3 nightly retries never start again; `fn::media::job_kept`. A file's row going deletes its
   jobs (`storyFile_jobs`). Every write
   needs the file's person live and bumps their fence, which also serialises two writes racing to
   open the same job. The result writer saves an answer and ends its job in one transaction.
-  An open job holds a moderator's approval of its story (J6, above).
+  An open job holds a moderator's approval of its story (above).
   Specs: `media-jobs` (here, workflow's and housekeeping's), `person-linked`, api-user's
   `media-webhook`, `approval-wait`.
 - **Public lists read the status log's `(status, publishedAt)` index** (scale test; query only).
@@ -412,16 +412,16 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 - **`submissionSettings:current`**: everyone reads; only api-admin's login writes (with
   `changedBy`, `changedByRole`); nobody deletes; min ≤ max checked (`submissionSettings_check`).
   It also holds housekeeping's two deletion times, `rejectedRetentionDays` and
-  `editingRetentionDays` (7 to 3,650 days; G3 B).
+  `editingRetentionDays` (7 to 3,650 days).
   `fn::settings::submission()` fills defaults; `fn::settings::upload_ceilings()` caps uploads
   (10 GiB video, 2 GiB audio, 3 h), which is also what trusted people get.
   `imageMaxBytes` (200 KiB to 20 MiB, 3 MiB by default; Joel 2026-11-20) is the largest picture
   file for everyone, trusted too: `fn::upload::image_limits()` reads it for `storyFile_attach`.
-- **`submitterLimits:<user id>`** (D112): `trusted` and optional overrides. The person reads their
+- **`submitterLimits:<user id>`**: `trusted` and optional overrides. The person reads their
   own; api-user and api-admin read; only api-admin writes (naming the admin; a reset is an update,
   so it says who); only api-user deletes (erasure). `devSeed` rows are refused outside dev.
   `fn::limits::effective($user)` is the one definition of what applies.
-- **`submissionLog`** (D113): one row per first submission, written and pruned to 7 days by
+- **`submissionLog`**: one row per first submission, written and pruned to 7 days by
   `story_limits` only, no story link (deleting a story doesn't free the week). The person reads
   their own; api-user deletes at erasure.
 - **`idempotencyKey`**: id `[service, user record | 'svix' | 'stripe', key]`. api-user and api-admin
@@ -445,7 +445,7 @@ and here.
 
 | Table             | Holds or links                                                                                                                          | Class  | On create/update                                                             | After erasure                                                 |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| `user`            | the person (Clerk id until erasure)                                                                                                     | root   | fence; binding and erasure rules (D37); `status` → `deleted` only by erasure | stub: id, `createdAt`, `status`                               |
+| `user`            | the person (Clerk id until erasure)                                                                                                     | root   | fence; binding and erasure rules; `status` → `deleted` only by erasure       | stub: id, `createdAt`, `status`                               |
 | `story`           | testimony; `submitter`                                                                                                                  | linked | submitter live; owner and agreement rules                                    | deleted                                                       |
 | `storyStatusLog`  | a story's status history; `story`, `by`, `senderIp` (30 days), `senderEmail`, `staffEmail`                                              | linked | step rules; submitter live (the pointer move)                                | deleted (cascade)                                             |
 | `storySearch`     | a published story's words; `story`                                                                                                      | linked | events only, with the write that publishes or unpublishes the story          | deleted with the story                                        |
@@ -456,11 +456,11 @@ and here.
 | `submitterLimits` | per-person limits and trusted mark; `user`, `changedBy`                                                                                 | linked | user live; `changedBy` required from api-admin; `devSeed` dev only           | deleted                                                       |
 | `submissionLog`   | recent first submissions; `person`                                                                                                      | linked | written by `story_limits` only; person live                                  | deleted                                                       |
 | `fence`           | counters                                                                                                                                | none   | events only; `PERMISSIONS NONE`                                              | stays (no data)                                               |
-| `erasedIdentity`  | sha256 of an erased Clerk id (D82): pseudonymous; no link, no date                                                                      | kept   | api-user creates and reads; nobody updates or deletes                        | kept for ever                                                 |
-| `pendingDeletion` | Bunny ids, deleted stories' folders, a Clerk id until deleted (D40); no link                                                            | kept   | erasure and story deletes; api-user and housekeeping retry and delete        | gone once done, a folder after its final pass                 |
+| `erasedIdentity`  | sha256 of an erased Clerk id: pseudonymous; no link, no date                                                                            | kept   | api-user creates and reads; nobody updates or deletes                        | kept for ever                                                 |
+| `pendingDeletion` | Bunny ids, deleted stories' folders, a Clerk id until deleted; no link                                                                  | kept   | erasure and story deletes; api-user and housekeeping retry and delete        | gone once done, a folder after its final pass                 |
 | `staffMember`     | staff emails and roles (Staff page); no user link                                                                                       | none   | api-admin only; `@heisreal.today`; never the last Admin (fenced)             | removed on the Staff page; not erased (staff, not story data) |
-| `blockedEmail`    | a blocked email (block list); no user link                                                                                              | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (G21 D: permanent)             |
-| `blockedIp`       | a blocked IP address (block list); no user link                                                                                         | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (G21 D: permanent)             |
+| `blockedEmail`    | a blocked email (block list); no user link                                                                                              | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
+| `blockedIp`       | a blocked IP address (block list); no user link                                                                                         | none   | api-admin only (api-user reads one it names); `addedBy` required             | kept until an Admin removes it (permanent)                    |
 | reference tables  | `submissionSettings`, `themeCategory`, `theme`, `themeCatalog`, the four legal texts, `service`, `_migration*`, `_identity`, `_setting` | none   | —                                                                            | —                                                             |
 
 - **Staff links.** `storyStatusLog.by`, the legal texts' `publishedBy` and the settings' and
@@ -496,8 +496,8 @@ erasure logs internal ids only, which the restore runbook replays; backups age o
 
 - **Race-safe for the linked tables only:** a write for an erased person is refused, even from a
   session opened before; a write overlapping erasure fails at commit; erasure losing that race is
-  retried. Bunny and Clerk are application ordering (D39/D40).
-- **Accepted risk (D13):** a compromised api-user login can erase anyone (destructive, not a
+  retried. Bunny and Clerk are application ordering.
+- **Accepted risk:** a compromised api-user login can erase anyone (destructive, not a
   disclosure); the backup restores it and the erasure log keeps erased people erased.
 
 Specs: `erasure`, `person-linked`, `concurrency`, api-user's `erasure`, `libs/auth`'s
@@ -518,7 +518,7 @@ retried`. One fence per person: unrelated people never conflict. The same goes f
   committed state, so a newer legal version or an erasure now refuses it. A third try notes which
   record was fought over (`db.conflict_third_try`); a conflict on the third writes the shared
   `retry_limit` ERROR line.
-- **Erasure retries like any other command** (3 tries; D39 makes it idempotent), and a retry
+- **Erasure retries like any other command** (3 tries; erasure is idempotent), and a retry
   erases the write that beat it. After the third the person sees the usual error and presses
   Delete again; nothing is half-deleted.
 - **Expected conflicts:** a moderator approving while the person edits, two tabs of one person, a
@@ -641,7 +641,7 @@ try {
   new session can run nothing. (`request-sessions` checks the safe pattern: isolated, cleaned up.)
 - **2.0.8 renewal-timer leak:** a session closed without `invalidate()` keeps its renewal timer and
   later emits `error` on the connection (fixed in 2.1.0, surrealdb.js#688).
-- **2.0.8 ends a person's session at their token's `exp`, even mid-query (decision T):** quick
+- **2.0.8 ends a person's session at their token's `exp`, even mid-query:** quick
   work uses the person's token while it lasts 10 s more; slow work (Bunny, the data download)
   always opens on a fresh 6-minute pass api-user gets from Clerk for the same session
   (`PersonSessions.run(…, 'slow')`, `libs/auth`) and stops retrying after 2 minutes.

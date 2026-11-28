@@ -20,7 +20,7 @@ import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { Card, Text } from '@heisreal/web-ui';
 
 type Role = Account['role'];
-/** D1's order: each role can do what the ones before it can (S-1: Moderator, then Admin). */
+/** The roles in order: each role can do what the ones before it can (S-1: Moderator, then Admin). */
 const RANK: Record<Role, number> = {
   Viewer: 0,
   User: 1,
@@ -34,7 +34,7 @@ const atLeast = (role: Role | undefined, min: StaffRole) =>
 
 /**
  * The staff pages, each linking the others, each shown to its role and up: Moderation to
- * Moderators and Admins (M3 plan PR 1), the rest to Admins only (G24).
+ * Moderators and Admins (M3 plan PR 1), the rest to Admins only.
  */
 const ADMIN_PAGES: { href: string; label: string; min: StaffRole }[] = [
   { href: '/moderation', label: 'Moderation', min: 'Moderator' },
@@ -94,8 +94,8 @@ export function useStaffNavLinks(): {
 /**
  * What to tell an admin when api-admin refused what they sent (an input refusal's own message,
  * `isInputRefusal`), or `ourSideMessage` for anything else ("We couldn't reach…" when there was no
- * answer, LG-13c; otherwise only `TRY_AGAIN_LATER`, Joel 2026-11-09), with its reference line
- * (LG-1).
+ * answer; otherwise only `TRY_AGAIN_LATER`, Joel 2026-11-09), with its reference line
+ * (every error has one).
  */
 export const problemText = (err: unknown): ReactNode =>
   withReference(problemWords(err), err);
@@ -111,7 +111,7 @@ function problemWords(err: unknown): string {
 
 /**
  * Links to the staff pages the person's role may use (none until their role is known), centred
- * (OQ-4 D). The row keeps its height meanwhile, so the page doesn't jump when the links appear.
+ * (Joel 2026-11-20). The row keeps its height meanwhile, so the page doesn't jump when the links appear.
  */
 export function AdminNav() {
   const here = usePathname();
@@ -130,7 +130,7 @@ export function AdminNav() {
               {/* The current page is bold with the site navigation's teal line under it (Joel,
                   2026-11-21). Each link is as wide as its bold self (an unseen bold copy after it, with no
                   text for screen readers), so the centred row keeps its width whichever page is
-                  current (bold), and nothing moves sideways (OQ-4 D). */}
+                  current (bold), and nothing moves sideways. */}
               <span
                 data-label={p.label}
                 className="grid after:invisible after:col-start-1 after:row-start-1 after:font-semibold after:content-[attr(data-label)_/_'']"
@@ -149,10 +149,10 @@ export function AdminNav() {
 }
 
 /**
- * The staff gate every admin page shares (D1): api-admin's client for a signed-in person of at
+ * The staff gate every admin page shares: api-admin's client for a signed-in person of at
  * least `min` (Admin unless the page says Moderator), or what to tell anyone else. api-admin
  * checks the role again on every call; this only spares others a page of errors. The browser
- * calls api-admin with the person's own token (D31), through the same client as api-user.
+ * calls api-admin with the person's own token, through the same client as api-user.
  */
 export function AdminAccess({
   apiAdminUrl,

@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 
-// Bunny's token authentication (D52). Pure functions: the keys come from the caller.
+// Bunny's token authentication. Pure functions: the keys come from the caller.
 //
 // - Stream embed (player) tokens: sha256_hex(key + videoId + expires), on
 //   https://player.mediadelivery.net/embed/<library>/<video>?token=…&expires=… (Bunny docs,
@@ -10,7 +10,7 @@ import { createHash, createHmac } from 'node:crypto';
 //   with no extra parameters (BunnyWay/BunnyCDN.TokenAuthentication). Basic (MD5) tokens are
 //   deprecated by Bunny, so they aren't used.
 
-/** Links last at least this long (D52: longer than any cached response, 60 s + 300 s today). */
+/** Links last at least this long (longer than any cached response, 60 s + 300 s today). */
 export const LINK_TTL_SECONDS = 6 * 60 * 60;
 /** Expiries are rounded up to the hour, so a story's body and ETag change at most hourly. */
 export const LINK_BUCKET_SECONDS = 60 * 60;

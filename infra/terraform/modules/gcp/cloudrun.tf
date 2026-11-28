@@ -38,9 +38,9 @@ resource "google_cloud_run_v2_service" "api_public_read" {
   deletion_protection = var.run_deletion_protection
   labels              = local.labels
 
-  # Public = Cloud Run skips the invoker check (D31, 0.9). Not an allUsers binding: the org's
+  # Public = Cloud Run skips the invoker check (0.9). Not an allUsers binding: the org's
   # domain-restricted sharing refuses those (README "Lessons learned"). Anonymous by design:
-  # its database login sees only public tables (D13).
+  # its database login sees only public tables.
   invoker_iam_disabled = var.api_public_read_public
 
   template {
@@ -86,7 +86,7 @@ resource "google_cloud_run_v2_service" "api_public_read" {
         name  = "SURREAL_DATABASE"
         value = "main"
       }
-      # Signs in as service:api_public_read through DEFINE ACCESS svc (D13 B).
+      # Signs in as service:api_public_read through DEFINE ACCESS svc.
       env {
         name  = "SURREAL_USER"
         value = "api_public_read"
@@ -95,7 +95,7 @@ resource "google_cloud_run_v2_service" "api_public_read" {
         name  = "SURREAL_PASSWORD_SECRET"
         value = "surreal-api-public-read-password"
       }
-      # Rate limits (RL-8 A): the website key's name; the service reads its value through
+      # Rate limits: the website key's name; the service reads its value through
       # libs/secrets and gives web's calls one large shared allowance (secrets.tf).
       env {
         name  = "WEBSITE_KEY_SECRET"
@@ -110,7 +110,7 @@ resource "google_cloud_run_v2_service" "api_public_read" {
           value = google_secret_manager_secret.log_hmac[env.value].secret_id
         }
       }
-      # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+      # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
       dynamic "env" {
         for_each = local.axiom_env
         content {
@@ -118,12 +118,12 @@ resource "google_cloud_run_v2_service" "api_public_read" {
           value = env.value
         }
       }
-      # D31: the browser may call it from web's origins only.
+      # The browser may call it from web's origins only.
       env {
         name  = "CORS_ALLOWED_ORIGINS"
         value = join(",", var.web_origins)
       }
-      # D52: signs Bunny media links. Secret names, never values: the service reads
+      # Signs Bunny media links. Secret names, never values: the service reads
       # the keys from Secret Manager at startup (bunny root grants the access).
       dynamic "env" {
         for_each = merge(local.api_public_read_media_env, local.site_video_env)

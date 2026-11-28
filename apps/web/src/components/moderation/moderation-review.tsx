@@ -91,7 +91,7 @@ const currentAction = (story: ModerationStory): string | null =>
   [...story.statusLog].reverse().find((e) => !HISTORY_ONLY.includes(e.action))
     ?.action ?? null;
 
-/** What the page says the story is now, from its newest entry that moved it (MD-4's labels). */
+/** What the page says the story is now, from its newest entry that moved it (the moderation list's labels). */
 function statusLabel(story: ModerationStory): string {
   if (story.status === 'editing' && !story.submittedAt) {
     return stateLabel('draft', null);
@@ -100,8 +100,8 @@ function statusLabel(story: ModerationStory): string {
 }
 
 /**
- * The states with something to decide (G5, G24; a rejection can be overturned, OV-1 C); a story
- * being edited is read only (MD-4).
+ * The states with something to decide (a rejection can be overturned); a story
+ * being edited is read only.
  */
 const DECIDABLE: ModerationStory['status'][] = [
   'pending',
@@ -111,14 +111,14 @@ const DECIDABLE: ModerationStory['status'][] = [
 ];
 
 /**
- * /moderation/{id} (M3 task 3.2; M3 plan PR 6; MD-4): one story in any state the moderators'
- * list shows (drafts never sent for Admins only, MD-3), or a published one, for Moderators and up
+ * /moderation/{id} (M3 task 3.2; M3 plan PR 6): one story in any state the moderators'
+ * list shows (drafts never sent for Admins only), or a published one, for Moderators and up
  * (api-admin checks it too, M3 plan concern C2). The story shows as the public would see it,
  * through the story page's own parts, with the player's speed menu on; then what the moderator
- * can do with it (approve, send back or reject a waiting story; hide a published one, G5; show a
- * taken-down one again, send it back or reject it, OV-2 A; approve a rejected one, send it back or
- * put it back in the waiting list, OV-1 C; nothing for one being edited;
- * Admins can also delete it in any state, P1-11) and its history, with moderators' notes.
+ * can do with it (approve, send back or reject a waiting story; hide a published one; show a
+ * taken-down one again, send it back or reject it; approve a rejected one, send it back or
+ * put it back in the waiting list; nothing for one being edited;
+ * Admins can also delete it in any state) and its history, with moderators' notes.
  */
 export function ModerationReview({
   id,
@@ -345,7 +345,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
 }
 
 /**
- * Block list (G21 D, G24; EM-1 B, EM-2: Joel 2026-11-17): the email and the IP address the story
+ * Block list (Joel 2026-11-17): the email and the IP address the story
  * was sent with, which api-admin gives Admins only (the address for 30 days, the email as long as
  * the story), each with a Block button that blocks it here, without leaving the page. The Block
  * list page stays for the overview, manual blocking and unblocking.
@@ -395,7 +395,7 @@ function Sender({
 }
 
 /**
- * BN-7 A (Joel 2026-11-22): a block note starts with the story's title and the day it was sent,
+ * Joel 2026-11-22: a block note starts with the story's title and the day it was sent,
  * e.g. `Story "Buy cheap…" (sent 20 Nov 2026): `, for the Admin to add why (or clear).
  */
 function blockNoteStart(story: ModerationStory): string {
@@ -406,7 +406,7 @@ function blockNoteStart(story: ModerationStory): string {
         year: 'numeric',
       })})`
     : '';
-  // Capped so the start alone fits a note (BN-2): a long title is shortened with "…".
+  // Capped so the start alone fits a note: a long title is shortened with "…".
   const room = BLOCK_NOTE_MAX - [...`Story ""${sent}: `].length;
   const chars = [...story.title];
   const title =
@@ -416,7 +416,7 @@ function blockNoteStart(story: ModerationStory): string {
 
 /**
  * One of the sender's details with its inline Block: Block, then a short confirm with the note
- * box (BN-7 A, started with `startNote`), then "Blocked".
+ * box (started with `startNote`), then "Blocked".
  */
 function SenderLine({
   kind,
@@ -537,7 +537,7 @@ const NOTED: Record<
     confirm: string;
     confirmVariant: 'default' | 'caution' | 'danger';
     field: string;
-    /** Why the button is greyed out before anything is typed (OT-2 A). */
+    /** Why the button is greyed out before anything is typed. */
     empty: string;
   }
 > = {
@@ -569,7 +569,7 @@ const NOTED: Record<
 
 /**
  * The note a decision needs (1–2000 characters), and its confirm and Cancel buttons: the review
- * page's, and the Take down form on a published story's own page (MD-1: the same form).
+ * page's, and the Take down form on a published story's own page (the same form).
  * `onSubmit` gets the body to send.
  */
 export function NoteForm({
@@ -639,10 +639,10 @@ export function NoteForm({
 }
 
 /**
- * What the moderator can do with the story in its state (G24: Moderators approve, send back,
+ * What the moderator can do with the story in its state (Moderators approve, send back,
  * reject, hide and show again; Admins also approve anyway, and delete it in any state after one
- * "This can't be undone" question, P1-11). Each decision (and Delete) names what the page
- * showed (`reviewTag`, G14 B). A refusal says why in plain words; when the story moved on (D-1:
+ * "This can't be undone" question). Each decision (and Delete) names what the page
+ * showed (`reviewTag`). A refusal says why in plain words; when the story moved on (the first decision wins:
  * another moderator decided first) the page says so and refreshes.
  */
 function Decisions({
@@ -687,7 +687,7 @@ function Decisions({
       setSending(false);
     }
   }
-  /** P1-11: an Admin's Delete, as the owner's (ED-3); the page then says it's gone. */
+  /** An Admin's Delete, as the owner's; the page then says it's gone. */
   async function remove() {
     setSending(true);
     setRefusal(null);
@@ -820,7 +820,7 @@ function Decisions({
           </Notice>
         )}
         {isAdmin && !open && (
-          // DL-1 A (as changed): an Admin's Delete stands apart from Reject, in the Danger zone;
+          // As changed: an Admin's Delete stands apart from Reject, in the Danger zone;
           // its "Are you sure?" step sits in place of the button.
           <DangerZone
             title="Danger zone (Admins)"

@@ -1,5 +1,5 @@
 /**
- * cert-signer: the media worker's certificate signing service (W1-A; Joel, 2026-11-08,
+ * cert-signer: the media worker's certificate signing service (self-renewing worker certificates; Joel, 2026-11-08,
  * worker-and-gcloud-sign-in.html). One route: the worker sends a new public key, proves it holds
  * a current certificate from our authority, and gets a certificate for the new key with the same
  * machine name, signed by the authority's Cloud KMS key. No database, nothing stored. Only the
@@ -14,7 +14,7 @@ import { AppModule } from './app/app.module';
 import { startTracing } from '@heisreal/logging/tracing';
 import { readSecret } from '@heisreal/secrets/read';
 
-// First: OpenTelemetry spans to Axiom where OpenTofu configured them (LG-15; off locally).
+// First: OpenTelemetry spans to Axiom where OpenTofu configured them (off locally).
 startTracing({ service: 'cert-signer', read: (name) => readSecret(name) });
 
 async function bootstrap() {

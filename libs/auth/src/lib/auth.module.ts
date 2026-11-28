@@ -26,9 +26,9 @@ export interface ClerkAuthModuleOptions {
 }
 
 /**
- * Clerk sign-in for api-user and api-admin (task 0.5, D1, D27). Provides the verification
+ * Clerk sign-in for api-user and api-admin (task 0.5). Provides the verification
  * settings ({@link CLERK_CONFIG}, read and checked at startup), the service's authenticator and
- * {@link PersonSessions} (the person's own database session, D27), and installs the global
+ * {@link PersonSessions} (the person's own database session), and installs the global
  * {@link RoleGuard}: every route must carry `@RequiresRole` or `@NoRoleRequired`
  * (`@heisreal/roles`), or the application refuses to start. Requires `DatabaseModule`.
  */

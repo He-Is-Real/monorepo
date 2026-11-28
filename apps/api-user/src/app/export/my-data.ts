@@ -11,12 +11,12 @@ export const LINK_SECONDS = 7 * 24 * 60 * 60;
 
 /**
  * Everything the database holds about the person, read in one query in **their own session**
- * (D27): every table below shows a person their own rows and nobody else's, so the export can't
+ * (the database runs as them): every table below shows a person their own rows and nobody else's, so the export can't
  * reach anyone else's data whatever this query asks. A status entry's moderator (`by`) reads as
  * absent to them (api-admin's alone). Their own "sent" entries carry the IP address the story was sent
- * from while it is still kept (30 days; BL-4, Joel 2026-11-14): the field reads to its owner and
+ * from while it is still kept (30 days, Joel 2026-11-14): the field reads to its owner and
  * api-admin only. Status, feedback and dates are GetStory's
- * (OWNER_STATUS_FIELDS), and the file has the whole log (R6: "Download my data includes the log").
+ * (OWNER_STATUS_FIELDS), and the file has the whole log ("Download my data includes the log").
  */
 const HELD_SQL = `
 LET $stories = SELECT id, slug, title, description, body, bylineName, primaryFormat,
@@ -248,7 +248,7 @@ export function toExport(
         senderIp: or(e.senderIp),
         senderEmail: or(e.senderEmail),
       }));
-  // XL-1 A: a story's page link only while the story is public; otherwise null.
+  // A story's page link only while the story is public; otherwise null.
   const pageUrl = (slug: string) =>
     siteUrl ? `${siteUrl}/stories/${encodeURIComponent(slug)}` : null;
   const heartedPage = new Map(
@@ -258,8 +258,8 @@ export function toExport(
   return {
     about: {
       format: 'he-is-real-my-data',
-      // 2 (B1, R6): each story's whole status history replaced its list of moderation decisions.
-      // 3 (XL-3 A): hearted stories' publicPath replaced by pageUrl.
+      // 2 (B1): each story's whole status history replaced its list of moderation decisions.
+      // 3: hearted stories' publicPath replaced by pageUrl.
       formatVersion: 3,
       generatedAt: generatedAt.toISOString(),
       linksExpireAt: urls.linksExpireAt(),
@@ -362,7 +362,7 @@ export function toExport(
     // A grant's id is the Bunny video's id, or a picture's path in the images zone.
     uploads: held.uploads.map((u) => ({
       bunnyVideoId: u.format === 'image' ? null : u.id,
-      // XL-4: the player link for every Bunny video id, signed like the stories' media. A
+      // The player link for every Bunny video id, signed like the stories' media. A
       // replaced or deleted video's link may not play; nothing filters those out.
       playbackUrl: u.format === 'image' ? null : urls.playbackUrl(u.id),
       imagePath: u.format === 'image' ? u.id : null,

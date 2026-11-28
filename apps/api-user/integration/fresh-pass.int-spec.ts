@@ -28,11 +28,11 @@ import {
 } from '@heisreal/story-cards/bunny-stream';
 
 /**
- * Decision T, option B: a person's request isn't cut off when their Clerk pass (60 s, often
+ * A person's request isn't cut off when their Clerk pass (60 s, often
  * less by the time it arrives) runs out midway. surrealdb.js 2.0.8 ends a session at its token's
  * `exp` (#164), so api-user asks Clerk for a fresh pass for the same session when the person's
  * own can't last as long as the work may take, and the database still does the work as them
- * (D27). Through api-user's real AppModule, real `ClerkBackendApi` and a real SurrealDB; Clerk's
+ * (in their own session). Through api-user's real AppModule, real `ClerkBackendApi` and a real SurrealDB; Clerk's
  * Backend API is a stand-in at its HTTP boundary that signs passes with the test instance's key,
  * as Clerk signs them with the dev instance's. Bunny Stream is an in-memory stand-in.
  *
@@ -241,7 +241,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     (
       await rows(
         migrator,
-        // R6: a story's status is its newest status log entry, or draft before any.
+        // A story's status is its newest status log entry, or draft before any.
         `SELECT VALUE fn::story::status_of($this) FROM type::record('story', $id)`,
         {
           id,

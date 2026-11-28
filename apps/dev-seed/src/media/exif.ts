@@ -1,6 +1,6 @@
 /**
  * Writes (and reads back) a small EXIF block with a GPS position into a WebP file, so the dummy
- * images carry the kind of location metadata a phone photo does. D53: the browser strips
+ * images carry the kind of location metadata a phone photo does. The browser strips
  * metadata before upload and the server checks before approval; these files give that check
  * something to catch. Standard library only; the EXIF is little-endian TIFF, as WebP's EXIF
  * chunk holds it (no "Exif\0\0" prefix).

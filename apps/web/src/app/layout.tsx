@@ -68,7 +68,7 @@ export const viewport: Viewport = {
 };
 
 /**
- * Every page, in the site's one ClerkProvider (D115; clerk-browser.tsx). Per request, for the
+ * Every page, in the site's one ClerkProvider (clerk-browser.tsx). Per request, for the
  * deployment's publishable key (OpenTofu sets it on the Cloud Run service; images are built
  * once for every environment). So every page renders per request and nothing is rendered at
  * build time with the build's settings; a page's own saved copy (page-cache.ts) is made at
@@ -102,7 +102,7 @@ export default async function RootLayout({
       <DeviceHeartsPrompt />
       {/* An action answered "restarting" (SurrealDB on Spot): when to try again. */}
       <RestartingNotice />
-      {/* Browser crashes and unanswered calls, reported to api-user (LG-1c, LG-9a). */}
+      {/* Browser crashes and unanswered calls, reported to api-user. */}
       <ErrorReports apiUserUrl={apiUserUrl()} />
     </>
   );

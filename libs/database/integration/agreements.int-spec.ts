@@ -94,7 +94,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
         expect(skip).toMatchObject({ ok: false });
         expect(!skip.ok && skip.error).toContain('legal_version_number');
 
-        // R3 (Joel, 2026-11-04): each version names the admin who published it.
+        // Joel, 2026-11-04: each version names the admin who published it.
         const anonymous = await outcome(
           await t2.service('api_admin'),
           `CREATE privacyNotice:1 CONTENT { content: 'Version one' }`,
@@ -341,7 +341,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
           `SELECT VALUE socialMediaSharingConsent FROM ONLY story:d1`,
         ),
       ).toEqual([]);
-      // The submission's transaction: the sharing pointer, then the pending entry (R6).
+      // The submission's transaction: the sharing pointer, then the pending entry.
       const both = await outcome(
         dan,
         `BEGIN TRANSACTION;
@@ -356,7 +356,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
         `SELECT version AS v, fn::story::status_of($this) AS s,
            socialMediaSharingConsentAgreedAt AS at FROM ONLY story:d1`,
       );
-      // Two story writes: the pointer, then the status step (D29: +1 each).
+      // Two story writes: the pointer, then the status step (+1 each).
       expect(after).toMatchObject({ v: (before?.v ?? 0) + 2, s: 'pending' });
       expect(after?.at).toBeTruthy();
     });
@@ -403,7 +403,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       const [stub] = await truth<Record<string, unknown>>(
         `SELECT * FROM ONLY user:ann`,
       );
-      // R3 (Joel, 2026-11-05): just a status, with no date and no reason.
+      // Joel, 2026-11-05: just a status, with no date and no reason.
       expect(stub).toEqual({
         id: 'user:ann',
         createdAt: expect.any(String),

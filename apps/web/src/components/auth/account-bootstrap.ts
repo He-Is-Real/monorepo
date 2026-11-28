@@ -12,7 +12,7 @@ import {
 
 /**
  * The account bootstrap (M2): once a page has loaded signed in, the browser calls api-user's
- * `GET /v1/account` once, with the person's Clerk token (D31, D83). The first call creates the
+ * `GET /v1/account` once, with the person's Clerk token. The first call creates the
  * person's account row, which staff need before api-admin knows them; the answer says where
  * they stand with the terms of use and the testimony consent (plan 4e).
  *
@@ -26,8 +26,8 @@ export type AccountBootstrap =
   | { status: 'loading' }
   | { status: 'ready'; account: Account }
   /**
-   * `reference`: the failed call's, for the reference line (LG-1); `noAnswer`: it got no answer
-   * ("We couldn't reach He Is Real…", LG-13c).
+   * `reference`: the failed call's, for the reference line; `noAnswer`: it got no answer
+   * ("We couldn't reach He Is Real…").
    */
   | { status: 'failed'; reference?: string; noAnswer?: boolean };
 

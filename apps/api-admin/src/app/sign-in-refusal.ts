@@ -4,7 +4,7 @@ import { hasRole, isRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
 
 /**
- * What api-admin's `staffRefused` limit counts (RL-2, Joel 2026-11-21): requests it refuses for
+ * What api-admin's `staffRefused` limit counts (Joel 2026-11-21): requests it refuses for
  * sign-in, never a signed-in moderator's or admin's (`RateLimits.refusals`).
  *
  * - On arrival: a request with no sign-in at all (no `Authorization: Bearer` token). Every

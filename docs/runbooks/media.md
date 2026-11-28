@@ -29,7 +29,7 @@ loading again; we don't approve the story again.
   story again in the same write (an `approved` entry by the system). It keeps its first
   `publishedAt` and its old slugs. Nobody has to approve it again.
 - The approval's status entry keeps what the moderator reviewed (`reviewedMediaFile`,
-  `reviewedImageFile`: the story's file rows, R12); the hide's entry says why (`hiddenReason`)
+  `reviewedImageFile`: the story's file rows); the hide's entry says why (`hiddenReason`)
   and since when. Nobody can write either by hand.
 
 Two cases don't come back on their own:
@@ -38,7 +38,7 @@ Two cases don't come back on their own:
   than the approval reviewed). A moderator approved the old media, so the new one needs a
   moderator's review. The list below shows `mediaChanged: true`. This also hides a story that
   was still public.
-  A new thumbnail of the same file doesn't count (R12): re-encoding often picks another frame, and
+  A new thumbnail of the same file doesn't count: re-encoding often picks another frame, and
   the story comes back with it. So re-encode a broken video. Don't upload it again (a new Bunny
   video id).
 - **The story is no longer approved** (taken down to edit, or a moderator's decision since). A media fix
@@ -67,7 +67,7 @@ republishes (Joel, 2026-11-05: no audit log).
 3. Re-encode it with the library's settings:
    `tools/scripts/tf.sh bunny-cli stream videos encode <video id> --library <library id>`.
    Bunny re-encodes only from a kept original, so this works only for videos uploaded since the
-   library keeps originals (RE-1 A, 2026-11-17).
+   library keeps originals (2026-11-17).
 4. If it still fails, contact Bunny support (dashboard → Support) with the library id and video
    id. Never send the person's story text or other personal data.
 5. When Bunny has encoded it, processing records it `ready` with its size and duration, and the
@@ -80,7 +80,7 @@ Until the media worker runs (below), nothing marks media as not ready, so nothin
 
 ## Media ready
 
-How a video or audio file becomes `ready` (M2 plan item 13; D78, D126, D129; design:
+How a video or audio file becomes `ready` (M2 plan item 13; design:
 `project/context/research/media-worker-final.html`; OpenTofu: `infra/terraform/modules/gcp/media.tf`):
 
 1. Bunny posts each video event to api-user's `POST /v1/webhooks/bunny` (the library's webhook
@@ -104,7 +104,7 @@ How a video or audio file becomes `ready` (M2 plan item 13; D78, D126, D129; des
    video's title isn't the story's id). The database then hides or shows the story again as
    above. A `failed` answer (Part 1a, Joel 2026-11-10) is believed only once the writer asks Bunny
    itself (library key) and Bunny says failed too, else the reply is "try again later". A
-   confirmed failure is final at once (RE-1 A, Joel 2026-11-17: no automatic re-encode): the file
+   confirmed failure is final at once (Joel 2026-11-17: no automatic re-encode): the file
    becomes `failed`, the job `gave_up` with `errorType` `file_unusable`, and the database sends the
    story back to its owner ("Needs a new file"); a published story leaves the site. A
    `gone` answer (Bunny has no such video) leaves the file `processing` and ends the job
@@ -129,7 +129,7 @@ How a video or audio file becomes `ready` (M2 plan item 13; D78, D126, D129; des
 
 An audio story is shown as a video of its picture (or the site's default waveform picture,
 `apps/media-worker/assets/default-audio-background.jpg`) with its sound (Joel, 2026-11-07:
-`project/context/research/audio-picture-video.html`, decisions 1B, 2 = K1 and 4):
+`project/context/research/audio-picture-video.html`):
 
 1. Jobs: a check that finds an audio file ready leaves it `processing` and opens a `render` job;
    so does an audio story's picture being changed or taken off while it can be edited (the
@@ -145,7 +145,7 @@ An audio story is shown as a video of its picture (or the site's default wavefor
    to the picture.
 3. Holding its render slot, the worker reads Bunny's largest MP4 copy of the audio file. Just
    before each download it asks `POST .../sound-link` (`{ videoId, height }`) for a link to that
-   one MP4 copy (Joel, 2026-11-08, R3: single-file links on a need-to-use basis). The writer signs
+   one MP4 copy (Joel, 2026-11-08, single-file links on a need-to-use basis). The writer signs
    it with the sound zone's token key (`bunny-sound-token-key`, readable by the writer only),
    valid 2 minutes, on `heisreal-dev-sound.b-cdn.net`: a pull zone over the library's storage zone
    with no cache, so it always reads the stored file, never an old copy (Bunny's Stream CDN keeps
@@ -165,9 +165,9 @@ An audio story is shown as a video of its picture (or the site's default wavefor
    ready.
 
 A video's own picture is set at Bunny by api-user when the story is sent, never by a job (Joel,
-2026-11-17, P1-13 A). In the submit request, after the picture check, api-user calls Bunny's "set
+2026-11-17). In the submit request, after the picture check, api-user calls Bunny's "set
 thumbnail" with a signed link to the story's picture, signed right before the call and valid for
-15 seconds (`PICTURE_LINK_SECONDS`, below the 20-second budget; Joel, 2026-11-17, RE-4 A: a call
+15 seconds (`PICTURE_LINK_SECONDS`, below the 20-second budget; Joel, 2026-11-17: a call
 api-user gave up on can't fetch the picture later, as Bunny refuses an expired link with "Origin
 returned HTTP 403" and leaves the thumbnail as it was), or `thumbnail_1.jpg` (Bunny's own frame)
 when the person took their picture off, reads the video back, and once Bunny names a new
@@ -179,12 +179,12 @@ new `thumbnail_<random>.jpg`; checked on dev Bunny 2026-11-17). So a set whose r
 is still undone when the person removes the picture, and a picture that reached Bunny late
 (a send that timed out) is replaced at the next send, never recorded. All of Bunny's calls get 20 seconds together. In
 the same write as `thumbnailOf`, api-user records the thumbnail file Bunny's read-back named as the
-video's `thumbnailPath`, `<video id>/<file name>` (Joel, 2026-11-17, RE-2 B; for a
+video's `thumbnailPath`, `<video id>/<file name>` (Joel, 2026-11-17; for a
 video never given a picture, its untouched `thumbnail.jpg`). The writer's checks of the video never touch its
 picture or its `thumbnailPath` (only a picture video's).
 
 **"The picture changed at Bunny"** (api-admin logs `Video <id>: Bunny shows another picture than
-the one recorded at send; approval refused`): a moderator's approval or Show again (RE-3 A; the
+the one recorded at send; approval refused`): a moderator's approval or Show again (the
 story stays hidden) found Bunny showing another
 thumbnail file than the video's `thumbnailPath`. Usually an earlier send's picture that timed out
 reached Bunny late, or two tabs sent at once. Nothing to fix by hand: the moderator sends the story
@@ -202,7 +202,7 @@ answering `Origin returned HTTP 403` means the images pull zone refused the 15-s
 expired before Bunny fetched it (Bunny slower than 15 seconds), or the signing machine's clock is
 off by more than a few seconds (a laptop without time sync: local runs against dev Bunny).
 
-**A removed picture showing on a published video** (accepted as known, Joel, 2026-11-17, RE-5 A):
+**A removed picture showing on a published video** (accepted as known, Joel, 2026-11-17):
 Bunny downloaded an earlier send's picture in time but saved it more than 20 seconds later, after
 the person had removed or changed it and sent again. Take the story down (Hide); the person sends
 it again, which sets the picture at Bunny again and records it; then approve as usual.
@@ -238,7 +238,7 @@ The worker runs on Joel's machine against dev, and only while he runs it. It rea
 Google and Bunny; nothing can reach it (it and Dapr listen on 127.0.0.1 only; the worker refuses any call without the secret Dapr's sidecar sends, `APP_API_TOKEN`, and the sidecar offers only its health check, behind its own `DAPR_API_TOKEN`; both new each run, so neither another program nor a web page can hand it a job). It never touches
 the database, holds only Bunny's read-only key (read from Secret Manager while it runs), and writes
 nothing to disk. Uploads use a one-hour pass for one video that the writer signs, and it reads an
-audio file's sound through a 2-minute link to that one file, asked for just before the download. Dapr is used for its Pub/Sub part only (D129): no state store, no
+audio file's sound through a 2-minute link to that one file, asked for just before the download. Dapr is used for its Pub/Sub part only: no state store, no
 actors, no control plane.
 
 **What it needs (once):**
@@ -258,7 +258,7 @@ Its log is one JSON line per job, ids and short codes only (`answered` with the 
 writer's outcome, e.g. `ready:applied`; or `failed` with the code), plus `identity_renewed` or
 `identity_renewal_failed` for its certificate. **Stop:** Ctrl+C (either part stopping stops both).
 
-How it signs in: with the machine's own certificate (W1-A; Joel, 2026-11-08). The identity
+How it signs in: with the machine's own certificate (Joel, 2026-11-08). The identity
 directory holds Google's standard `external_account` credential configuration for a certificate;
 the script points `GOOGLE_APPLICATION_CREDENTIALS` at it, so Dapr's GCP component and the worker
 (Secret Manager, and the ID token it calls the writer with) get 1-hour Google tokens as
@@ -276,13 +276,13 @@ lifetimes are the safety net.
   (`IDENTITY_RENEW_HOURS`), proves its current certificate to `cert-signer` (Cloud Run; only
   `media-worker` may call it) by signing the request with the current key, and gets a certificate
   for the new key with the same name, valid 24 hours (`worker_identity.certificate_lifetime_hours`).
-  Only the newest certificate issued for a machine may renew (W2-1 A, "newest only"; Joel,
+  Only the newest certificate issued for a machine may renew ("newest only"; Joel,
   2026-11-09): `cert-signer` keeps each machine's newest serial in one small object in a private
   London bucket (`<project>-worker-certificates`, only `cert-signer` may use it). If a copy of the
   certificate and key renews first, the real worker's next renewal is refused and it logs
   `identity_renewal_failed` saying so; `cert-signer`'s log says "not the newest certificate for
   <machine>: possible copy; cancel and enrol a new name". Do exactly that (below).
-  A lost answer doesn't strand the machine (W3-1 A; Joel, 2026-11-09): the worker saves its new
+  A lost answer doesn't strand the machine (Joel, 2026-11-09): the worker saves its new
   key (`keys/pending.pem`, owner-only) before asking and asks again with that same key until a
   certificate for it is installed; `cert-signer` keeps the newest certificate itself, the hash of
   its key and the serial it replaced, and answers such a retry with that same certificate
@@ -405,11 +405,11 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
      file, the person was asked for a new one: nothing to do), or ours, after 3 failures
      (`bunny_unavailable`, `worker_error`, `other`). For ours, the nightly housekeeping
      (`media-retry`) opens a new check of the file of a waiting story, or of a published story the
-     site took off itself (P1-5), on up to 3 nights; the night that opens the third logs one
+     site took off itself, on up to 3 nights; the night that opens the third logs one
      `retry_limit` ERROR line (`what: media_nightly_retry`); after that the moderators' list shows
      "a problem on our side", and a story off the site stays off (never deleted automatically,
-     P1-9). The jobs of a waiting story or one the site took off aren't tidied away after 30
-     days (P1-3, P1-9), so the count holds and the retries never start again. Once the
+     Joel 2026-11-14). The jobs of a waiting story or one the site took off aren't tidied away after 30
+     days, so the count holds and the retries never start again. Once the
      3 retries are used, the database refuses every new job of that file, from whatever sends it
      (`fn::media::retries_used`, in `mediaJob_rules`): re-encoding the video at Bunny doesn't
      help, because Bunny's "finished" notice is refused like the rest, and nor does the owner
@@ -429,7 +429,7 @@ signed and what each link enforces: [infra/terraform/README.md](../../infra/terr
 
 | Upload       | Goes to                                                                  | Stored in                                            |
 | ------------ | ------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Video, audio | Bunny Stream by TUS (`video.bunnycdn.com/tusupload`), one video per item | Frankfurt, Germany: the library's storage (D89)      |
+| Video, audio | Bunny Stream by TUS (`video.bunnycdn.com/tusupload`), one video per item | Frankfurt, Germany: the library's storage            |
 | Story image  | The images storage zone by S3 PUT (`uk-s3.storage.bunnycdn.com`)         | London: `heisreal-dev-image-store` in dev, no copies |
 
 "Story image" is any story's own picture (M2 plan PR 10): a written story's image, an audio
@@ -437,10 +437,10 @@ story's picture, or a video's own thumbnail (Joel, 2026-10-30). It's always `sto
 `stories/<story id>/<32 hex>.webp`, never set at Bunny Stream; cards and the story page show it in
 place of Bunny's generated thumbnail (`clipPicture`, `libs/story-cards`). Processing and the
 media-ready step can't change it: the story points at the picture's own file row (`image.file`,
-R12), and workflow writes only that row's processing fields
+the storyFile table), and workflow writes only that row's processing fields
 (`libs/database/schema/schema-04-stories.surql`).
 
-**Picture check at submit (Joel, 2026-10-30, R3 = A):** when a person submits a story with a
+**Picture check at submit (Joel, 2026-10-30):** when a person submits a story with a
 picture, api-user reads only the first 40 bytes of the file from the images zone (a presigned GET
 with a `Range` header). The file must be there, of the exact size recorded at upload, a WebP of
 the recorded width and height, and without EXIF, XMP or animation (a canvas never writes them; a
@@ -467,7 +467,7 @@ to the largest copy (`mp4Url`). api-user asks Bunny's API which copies each vide
 (`hasMP4Fallback`, `availableResolutions`), one call per video, because the database doesn't
 record it. Videos encoded before the switch have none (`mp4Url` is `null`).
 
-**Kept originals (RE-1 A, Joel 2026-11-17):** the library keeps each video's original upload
+**Kept originals (Joel 2026-11-17):** the library keeps each video's original upload
 (`original_files_keep = true`), as the browser sent it, for later social media processing. Nothing
 uses it yet, and "Download my data" still gives the MP4 copy. It is stored with the video
 (Frankfurt) and is deleted with it: every deletion (erasure, a replaced or removed upload,
@@ -487,16 +487,16 @@ Opening a link from the file sends no `Referer`, so the library allows requests 
 one; the signed token still guards every file. Anyone allowed to watch a published video can also
 fetch its MP4 with the player's token: it is the same video they can already watch.
 
-No personal data goes into Bunny names: a video's title is the story id (D69) and an image's path
-is under the story's folder (D80). Deleting an image leaves its folder behind, so deletions remove
+No personal data goes into Bunny names: a video's title is the story id and an image's path
+is under the story's folder. Deleting an image leaves its folder behind, so deletions remove
 the folder too. To check uploads still work against dev: `pnpm nx run dev-seed:upload-spike` (a
 developer, with gcloud ADC and ffmpeg; it deletes what it uploads).
 
 ## Replaced and orphaned videos
 
-Each video or audio story has one Bunny video at a time, titled with the story id (D69). api-user
+Each video or audio story has one Bunny video at a time, titled with the story id. api-user
 creates it when the person chooses a file (RequestUpload), and the database puts it on the draft
-through its file row (`storyFile`, R12; D80: the person's browser never names a video).
+through its file row (`storyFile`; the person's browser never names a video).
 
 - **Replaced:** choosing another file creates a new video and deletes the old one at Bunny at
   once, because nobody reviewed it. Its file row is marked detached (`detachedAt`); the nightly
@@ -505,12 +505,12 @@ through its file row (`storyFile`, R12; D80: the person's browser never names a 
   or removed picture. The row stays until it no longer counts towards the 7-day upload limits.
   A detached row with no `removedAt` a day or two later means the clean-up is failing:
   `SELECT * FROM storyFile WHERE detachedAt < time::now() - 1d AND removedAt = NONE`.
-- **Deleted stories:** when a person deletes a story, in any state (D71, ED-3),
+- **Deleted stories:** when a person deletes a story, in any state,
   api-user deletes every video it made for that story (its file rows) at Bunny straight
-  after the database commits, and the story's picture folder too (OD-1, Joel 2026-11-14; the
+  after the database commits, and the story's picture folder too (Joel 2026-11-14; the
   folder also stays queued for housekeeping's final pass). Only those videos and that folder:
   dev's seeded media and site assets are never touched. The rows stay for the upload limits. An
-  Admin's Delete on the review page does the same from api-admin (DEL-1, Joel 2026-11-14). Both
+  Admin's Delete on the review page does the same from api-admin (Joel 2026-11-14). Both
   use the same code (`discardDeletedStoryMedia`, `@heisreal/story-cards/story-media`): the
   deletions run side by side and the Delete waits at most 8 seconds for them. A failure there, or
   one Bunny hadn't answered in time (`… Bunny hadn’t answered within 8 s`), is logged
@@ -540,7 +540,7 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   Its log is one JSON line per chore with counts and ids only:
   `gcloud logging read 'resource.labels.job_name="housekeeping"' --limit 20`.
 
-- **Abandoned drafts** (D71): the same Job first deletes drafts nobody has touched for 186 days
+- **Abandoned drafts**: the same Job first deletes drafts nobody has touched for 186 days
   (6 months of 31 days, `fn::story::draft_retention`), the way a person deletes their own
   draft. Resuming an upload counts as touching the draft: api-user signs the link only once that
   is recorded, and the two can't both win a race. Their videos are then orphans, and go in the same run once they're 48 hours old.
@@ -554,14 +554,14 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   Delete one with `tools/scripts/tf.sh bunny-cli api DELETE /library/<library id>/videos/<guid>`.
   A Stream video has no storage folder to remove (the empty-folder issue is the images zone's).
 
-- **A link still in use after submit:** a TUS link lasts an hour and binds only the video (D68),
+- **A link still in use after submit:** a TUS link lasts an hour and binds only the video,
   so a file could be uploaded over an unfinished one until it expires. api-user signs no new
   link once the story is submitted, and submit needs Bunny's own length of the file.
 
 ## Replaced and orphaned images
 
 Pictures (M2 plan PR 10) work like videos, but api-user **never deletes a replaced or removed
-one itself**: the nightly sweep does, once its PUT link can no longer be used (R12, the
+one itself**: the nightly sweep does, once its PUT link can no longer be used (the
 `detached-files` chore: the file `stories/<story id>/<32 hex>.webp`, then `removedAt` on its
 row). A deleted story's pictures go a whole folder (`stories/<story id>/`) at a time, through the
 deletion queue (`pendingDeletion`, kind `image`). **Every story delete queues its folder**,
@@ -569,12 +569,12 @@ whoever deletes it, in the same transaction (the database event `story_picture_f
 per folder): it works from the story itself, never from its file rows, which are pruned 7 days
 after they stop counting (a queue built from those rows missed files).
 
-- **Erasure** (D39, D40): api-user deletes the erased person's stories' folders straight after
+- **Erasure**: api-user deletes the erased person's stories' folders straight after
   the commit, and the nightly housekeeping retries what failed.
-- **A person deleting their own story** (OD-1, Joel 2026-11-14) and **an Admin's Delete** (DEL-1):
+- **A person deleting their own story** (Joel 2026-11-14) and **an Admin's Delete**:
   the service deletes the folder at once, straight after the commit (see "Deleted stories"
   above); its row stays queued for the final pass below and as the backup if Bunny failed then.
-- **Abandoned drafts** housekeeping deletes (D71): the next night's pending-deletions chore
+- **Abandoned drafts** housekeeping deletes: the next night's pending-deletions chore
   deletes the folder (the dry-run rule applies: in a dry run it only logs it).
 - **Late uploads:** a picture's PUT link lasts 10 minutes, so one signed just before the story's
   delete could still put a file in the folder after it was deleted. So a folder's row stays
@@ -597,18 +597,18 @@ Deleting a folder deletes everything in it (Bunny's Edge Storage API,
 reads the zone password through the bunny root's `storage_password_readers`; without it, picture
 deletions wait in the queue and the run logs an error.
 
-A picture its story stopped pointing at is deleted by the nightly `detached-files` chore (R12):
+A picture its story stopped pointing at is deleted by the nightly `detached-files` chore:
 
 - **Replaced:** a new picture for the same story (its row stays 7 days for the hourly limit;
   pictures never count towards the weekly one, Joel 2026-10-30).
 - **Removed:** the person removes the picture (`PATCH` `image: null`), or a video's thumbnail
   (the video goes back to Bunny's own).
 
-Otherwise each of these leaves an orphan file in the images zone (D40):
+Otherwise each of these leaves an orphan file in the images zone:
 
 - **Never uploaded:** the file row committed and the picture is on the draft, but the browser's PUT
   never arrived (closed tab, expired 10-minute link). The story then points at a missing file;
-  processing (M7) marks it `failed`, and approval waits for `ready` (A2). A picture whose PUT
+  processing (M7) marks it `failed`, and approval waits for `ready`. A picture whose PUT
   arrived after the person replaced it is an orphan too.
 - **Lost answers:** api-user lost the database's answer to the file row; the retry with the same
   Idempotency-Key replays the same path, so nothing new is made. The browser keeps the upload's

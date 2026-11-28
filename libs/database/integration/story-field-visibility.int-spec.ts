@@ -1,7 +1,7 @@
 import { rows, TestDatabase } from './support/harness';
 
 /**
- * BE-12 (Joel, 2026-11-27): on `story`, `storyStatusLog` and `storyFile`, everyone may read a
+ * Joel, 2026-11-27: on `story`, `storyStatusLog` and `storyFile`, everyone may read a
  * published story's row, and then every field on it that has no select rule of its own. So a
  * field added without `PERMISSIONS FOR select ...` would be public at once. This test makes that
  * a choice: every field on those tables either has its own select rule, or is in the list of

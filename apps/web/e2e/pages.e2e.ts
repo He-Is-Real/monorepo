@@ -108,7 +108,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectNoHorizontalOverflow(page);
       await expectAllTargets(page);
       await shots(page, info.project.name, scheme, 'browse');
-      // With filters chosen: the chips under the search box on tablets and phones (BS-1 C).
+      // With filters chosen: the chips under the search box on tablets and phones.
       await page.goto('/stories?theme=hope&format=video&sort=oldest');
       await expect(page.getByText('Video stories about Hope')).toBeVisible();
       await expectNoHorizontalOverflow(page);
@@ -257,7 +257,7 @@ test.describe('behaviour', () => {
     page,
   }) => {
     await page.goto('/stories');
-    // In the filters column, or the Filters panel on a phone (BS-1 C).
+    // In the filters column, or the Filters panel on a phone.
     const themes = (await browseFilters(page)).getByRole('navigation', {
       name: 'Themes',
     });
@@ -289,7 +289,7 @@ test.describe('behaviour', () => {
     // Chosen, so it's shown first now, and pressing it again shows every story.
     const chosen = themes.getByRole('link', { name: 'Grief' });
     await expect(chosen).toHaveAttribute('aria-current', 'true');
-    // Chosen: the ✓ (CH-1 A), which no other chip has.
+    // Chosen: the ✓, which no other chip has.
     await expect(chosen.locator('[data-chip-tick]')).toBeVisible();
     await expect(themes.locator('[data-chip-tick]')).toHaveCount(1);
     await expect(page.locator('main article').first()).toBeVisible();
@@ -335,7 +335,7 @@ test.describe('behaviour', () => {
     const end = page.getByText('You’ve seen every story here.');
     await scrollUntil(page, end);
     await expect(cards(page)).toHaveCount(54);
-    // Screen readers hear that more loaded, for each of the 3 pages, never how many (D62: no
+    // Screen readers hear that more loaded, for each of the 3 pages, never how many (no
     // story counts anywhere).
     expect(await announced()).toEqual([
       'More stories loaded.',
@@ -411,7 +411,7 @@ test.describe('behaviour', () => {
       order.push(label);
       if (label === 'card') break;
     }
-    // The search box's magnifier first; then, on a computer, the filters column (BS-1 C), and
+    // The search box's magnifier first; then, on a computer, the filters column, and
     // on a phone the Filters button (the filters are in its panel).
     expect(order[0]).toBe('Search');
     if (info.project.name === 'desktop-1280') {
@@ -623,7 +623,7 @@ test.describe('story pages and failures the stub can stage', () => {
   test('an old slug lands on the story’s current address (D30)', async ({
     page,
   }) => {
-    // Saved pages (PC-1 A): the move happens in the page, not as an HTTP redirect.
+    // Saved pages: the move happens in the page, not as an HTTP redirect.
     await page.goto('/stories/old-video-story');
     await expect(page).toHaveURL(/\/stories\/video-story$/);
     await expect(

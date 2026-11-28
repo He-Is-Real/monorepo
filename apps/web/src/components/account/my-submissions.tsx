@@ -44,14 +44,14 @@ export interface MyStoryRow {
   themes: { id: string; name: string }[];
   /** The moderator's note while sent back for changes or rejected ("What our team said"). */
   rejectionFeedback: string | null;
-  /** Hidden by a moderator (G5): "Taken down by our team". */
+  /** Hidden by a moderator: "Taken down by our team". */
   takenDown?: boolean;
   /** When it was first sent for review; null for a story never sent (a "Draft"). */
   submittedAt?: string | null;
   createdAt: string;
   /**
    * When the nightly clean-up deletes it (api-user's rule; never recomputed here): a draft or a
-   * story being edited after it was sent, if nobody touches it; a rejected story (G3 B).
+   * story being edited after it was sent, if nobody touches it; a rejected story.
    */
   deletesAt?: string | null;
   /**
@@ -65,7 +65,7 @@ export interface MyStoryRow {
    */
   mediaProblem?: 'unusable' | null;
   /**
-   * Part 1a (P1-1, P1-2): which file the system sent it back for (`recording` or `picture`), while
+   * Part 1a: which file the system sent it back for (`recording` or `picture`), while
    * it is still sent back for it (api-user works it out from the history).
    */
   unusableFile?: 'recording' | 'picture' | null;
@@ -74,9 +74,9 @@ export interface MyStoryRow {
 /**
  * What the owner sees of each state (Story states, Joel 2026-11-11). A story being edited is a
  * "Draft" if it was never sent, "Sent back" while a moderator's note is on it, and "Being edited"
- * once its owner took it down with Edit. G2: a hidden story shows as it is; G5: one a moderator
+ * once its owner took it down with Edit. A hidden story shows as it is; one a moderator
  * took down says so. Part 1a: a story whose file can't be used "Needs a new file", then, once the
- * system sent it back for that and a new file is in, "Ready to send again" (P1-1).
+ * system sent it back for that and a new file is in, "Ready to send again".
  */
 type Label =
   | 'draft'
@@ -89,7 +89,7 @@ type Label =
   | 'hidden'
   | 'taken_down'
   | 'rejected';
-/** Each label's words and badge colour, by meaning (CH-2 A, Joel, 20 November 2026). */
+/** Each label's words and badge colour, by meaning (Joel, 20 November 2026). */
 const LABEL: Record<Label, { label: string; tone: StatusTone }> = {
   draft: { label: 'Draft', tone: 'neutral' },
   needs_file: { label: 'Needs a new file', tone: 'brand' },
@@ -112,7 +112,7 @@ function labelOf(story: MyStoryRow): Label {
   if (story.status === 'hidden' && story.takenDown) return 'taken_down';
   return story.status as Label;
 }
-/** api-user's own rule (story-store.ts): Edit takes these down to edit (ED-1, ED-4). */
+/** api-user's own rule (story-store.ts): Edit takes these down to edit. */
 const CAN_START_EDITING = ['pending', 'approved', 'hidden'];
 
 const FORMAT = { video: 'Video', audio: 'Audio', written: 'Written' };
@@ -128,7 +128,7 @@ const LONG_DATE = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
   timeZone: 'Europe/London',
 });
-/** A person has few stories (D94's limits); a bound in case. */
+/** A person has few stories (the weekly limit); a bound in case. */
 const MAX_PAGES = 10;
 
 /** The person's stories. */
@@ -166,11 +166,11 @@ type Command = 'edit' | 'delete';
  * feedback when there is some, and what they can do with each: preview it as others will see it
  * (M3 plan PR 2; a published one is viewed on the site instead), continue a story being edited (a
  * draft shows when it goes if left untouched), Edit one waiting for review, published or not on
- * the site right now (ED-1, ED-4: it is taken down at once, then opens in the share flow), and
- * Delete any of them after one "This can't be undone" question (ED-3); and whether the person
+ * the site right now (it is taken down at once, then opens in the share flow), and
+ * Delete any of them after one "This can't be undone" question; and whether the person
  * allowed it to be shared on social media (plan 4e: chosen once, at the end of its upload; read
  * only here).
- * Filled in by the browser from api-user (D83), with its space kept while it loads.
+ * Filled in by the browser from api-user, with its space kept while it loads.
  */
 export function MySubmissions() {
   const own = useOwnData(readMine);
@@ -208,7 +208,7 @@ export function MySubmissions() {
       }
     }
     if (command === 'edit') {
-      // Taken down: it opens in the share flow, where everything can change (M3-6 A).
+      // Taken down: it opens in the share flow, where everything can change.
       router.push(`/share?draft=${id}`);
       return null;
     }
@@ -327,7 +327,7 @@ function StoryRow({
   const titleId = `story-${story.id}`;
   const what = label === 'draft' ? 'draft' : 'story';
   const media = story.primaryFormat === 'audio' ? 'recording' : 'video';
-  // P1-2 (G17 B): an audio story's picture video failed, not its recording.
+  // An audio story's picture video failed, not its recording.
   const unusable = story.unusableFile === 'picture' ? 'picture' : media;
 
   const go = async (command: Command) => {
@@ -416,7 +416,7 @@ function StoryRow({
         {label === 'needs_file' && (
           <Text data-media-problem="" className="mb-3">
             {unusable === 'picture'
-              ? // P1-6 A (Joel, 2026-11-14): the recording again, a picture if they like.
+              ? // Joel, 2026-11-14: the recording again, a picture if they like.
                 'We couldn’t use your picture. Please upload your recording again, and a picture if you like.'
               : `We couldn’t use your ${unusable}. Please upload another file.`}
           </Text>
@@ -504,7 +504,7 @@ function StoryRow({
                 wrap
                 aria-describedby={titleId}
                 disabled={busy}
-                // ED-1: a published story leaves the site on pressing Edit, so it asks first; one
+                // A published story leaves the site on pressing Edit, so it asks first; one
                 // waiting for review or already off the site opens straight away.
                 onClick={() => (onSite ? setConfirm('edit') : go('edit'))}
               >

@@ -31,12 +31,12 @@ import { currentEvent } from '@heisreal/logging/event';
 const SVIX_ID = /^[A-Za-z0-9_-]{1,100}$/;
 
 /**
- * Clerk's webhooks (`POST /v1/webhooks/clerk`, D33): `user.deleted` erases the person (D39), as
+ * Clerk's webhooks (`POST /v1/webhooks/clerk`): `user.deleted` erases the person, as
  * Clerk deleting them means their token no longer exists (someone deleted their account in Clerk's
  * own panel, or Clerk's dashboard). Verified with the Svix signature over the raw body, never a
- * Clerk JWT, and deduplicated on `svix-id` (D29): a redelivery is acknowledged without running
+ * Clerk JWT, and deduplicated on `svix-id`: a redelivery is acknowledged without running
  * again (erasure is idempotent anyway). Other events are acknowledged and ignored: we store
- * nothing from Clerk (D16).
+ * nothing from Clerk.
  */
 @NoRoleRequired('Clerk webhooks are signed by Svix, not by a person’s token')
 @Controller('v1/webhooks/clerk')
@@ -109,7 +109,7 @@ export class ClerkWebhookController {
 }
 
 /**
- * Erasure (M2 plan PR 11; D39, D40, D82): `Erasure` for "Delete my account" (AccountController,
+ * Erasure (M2 plan PR 11): `Erasure` for "Delete my account" (AccountController,
  * also how a person withdraws all consent, plan 4e) and Clerk's webhook. Global; its Clerk client
  * also serves the data download (ExportModule) and people's fresh passes (PersonSessions).
  */
@@ -123,7 +123,7 @@ export class ClerkWebhookController {
       inject: [SecretsService],
       useFactory: (secrets: SecretsService) => createClerkBackend(secrets),
     },
-    // Fresh passes for libs/auth's PersonSessions (decision T, option B); null without the key.
+    // Fresh passes for libs/auth's PersonSessions (option B); null without the key.
     {
       provide: PERSON_PASS_ISSUER,
       inject: [CLERK_BACKEND],

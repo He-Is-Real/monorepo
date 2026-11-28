@@ -8,10 +8,10 @@ import type { ReadableStream as WebReadableStream } from 'node:stream/web';
 import { BunnyFailure, type BunnyLibrary } from './bunny';
 
 /**
- * An audio story's picture video (Joel, 2026-11-07: audio-picture-video.html decisions 1B, 2 = K1
- * and 4 = own shape). The worker takes the sound from Bunny's largest MP4 copy of the story's
+ * An audio story's picture video (Joel, 2026-11-07: audio-picture-video.html: a new picture video, a one-hour upload pass
+ * and the picture's own shape). The worker takes the sound from Bunny's largest MP4 copy of the story's
  * file, through a 2-minute link to that one file the writer signs when the worker is about to
- * download it (Joel, 2026-11-08, R3: single-file links on a need-to-use basis), read straight from
+ * download it (Joel, 2026-11-08, single-file links on a need-to-use basis), read straight from
  * the library's storage (never a cached copy, which could be the old one), puts it under the story's picture (or the site's default
  * background) with ffmpeg, the sound copied unchanged and every tag dropped, and uploads the file
  * to the one new Bunny video its pass is for. Files live in a folder of their own in memory
@@ -87,7 +87,7 @@ export type PictureFormat = 'webp' | 'jpeg';
 
 /**
  * The render (audio-picture-video.html section 3): one picture frame a second, at most 1280 px on
- * its longer side in the picture's own shape (decision 4), the sound copied as it is, and no tags,
+ * its longer side in the picture's own shape, the sound copied as it is, and no tags,
  * chapters or other metadata from either file. A person uploaded the picture, so ffmpeg never
  * guesses what a file is: each input names its format (a WebP or JPEG image, Bunny's MP4) and may
  * read only local files, so no file can make ffmpeg open another file or a URL.
@@ -336,7 +336,7 @@ export class FfmpegRenderer implements Renderer {
 
   /**
    * Bunny's largest MP4 copy of the story's file, each try through a fresh link to that one copy,
-   * asked for just before its download and used once (R3).
+   * asked for just before its download and used once.
    */
   private async fetchSound(
     videoId: string,
@@ -442,7 +442,7 @@ export class FfmpegRenderer implements Renderer {
       headers: {
         ...base,
         'Upload-Length': String(size),
-        // The title is the story's id only (D69), as the browser's upload says.
+        // The title is the story's id only, as the browser's upload says.
         'Upload-Metadata': `filetype ${b64('video/mp4')},title ${b64(pass.title)}`,
       },
     });

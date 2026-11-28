@@ -3,7 +3,7 @@ import { TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 import { CACHED_TIMES, STUB_CACHED_URL, WEB_CACHED_URL } from './servers';
 
 // Page caching (Joel, 2026-11-21): a public page's saved copy is served for its time and never
-// after it, even when the refresh fails (D51's problem: an old copy kept while the API is down).
+// after it, even when the refresh fails (the reason for no CDN in dev: an old copy kept while the API is down).
 // On the page-cache server only (production's column, with test times: home and About 1 hour, Stories
 // 1 second), whose stub port nothing else uses. Every other server runs dev's column.
 //

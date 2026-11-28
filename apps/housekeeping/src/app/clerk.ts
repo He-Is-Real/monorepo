@@ -1,6 +1,6 @@
 /**
  * Clerk's Backend API, as housekeeping sees it: delete one user, for an erasure whose Clerk
- * deletion failed when api-user tried it (D39, D40; D81: account deletion is one of the server
+ * deletion failed when api-user tried it (account deletion is one of the server
  * jobs that may use Clerk's secret key). The key (`clerk-secret-key`) goes to Clerk's API only
  * and is never logged.
  */

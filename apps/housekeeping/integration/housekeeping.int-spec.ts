@@ -32,7 +32,7 @@ import { runTasks, type TaskContext } from '../src/app/tasks';
 /**
  * The nightly housekeeping Job against a real SurrealDB, signed in as service:housekeeping, with
  * a stand-in for Bunny's library. What matters is what it deletes: drafts untouched for 6 months
- * (D71) and story videos nothing refers to, and never anything else.
+ * and story videos nothing refers to, and never anything else.
  */
 
 /** Bunny's library, in memory: the list and the deletes. */
@@ -64,7 +64,7 @@ const NOW = new Date();
 const ago = (hours: number) => new Date(NOW.getTime() - hours * 3600_000);
 let n = 0;
 const guid = () => `0f0e0d0c-0b0a-4908-8706-${String(++n).padStart(12, '0')}`;
-/** A story id as RequestUpload titles a video (a ULID, D69). */
+/** A story id as RequestUpload titles a video (a ULID). */
 const storyTitle = () => `01J${String(n).padStart(23, '0')}`;
 const story = (
   g: string,
@@ -131,7 +131,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     daysAgo: number,
     fields: Record<string, unknown> = {},
   ) => touch(migrator, id, daysAgo, fields);
-  /** The story's video (R12): a file row made long ago, which the story points at. */
+  /** The story's video: a file row made long ago, which the story points at. */
   const media = (id: string, v: string) =>
     run(
       migrator,
@@ -208,7 +208,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     await touched('young_draft', 184);
     // Never a draft: sent 200 days ago, and sent then taken down to edit 180 days ago (only a
     // story never sent expires as a draft, Story states 2026-11-11; a story being edited after it
-    // was sent has its own 186 days, G3 B: the suite below).
+    // was sent has its own 186 days: the suite below).
     await draft(bob, 'old_pending', 'video');
     await media('old_pending', V.pendingRef);
     await submit(bob, 'old_pending');
@@ -435,10 +435,10 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
 });
 
 /**
- * G3 B (Joel, 2026-11-11, "More M3 answers"): a rejected story is deleted the settings' days (90)
+ * Joel, 2026-11-11, "More M3 answers": a rejected story is deleted the settings' days (90)
  * after its rejection, and a story left in editing after it was sent the settings' days (186)
  * after it was last touched. Admins change both on the Limits page. Never a pending, approved or
- * hidden story (P1-9: never one the site took off itself, however long ago).
+ * hidden story (never one the site took off itself, however long ago).
  */
 describe('housekeeping: old rejected and abandoned stories', () => {
   let t: TestDatabase;
@@ -521,7 +521,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     await createDraft(cat, 'old_pending', 'written');
     await submit(cat, 'old_pending');
     await touch(migrator, 'old_pending', 400);
-    // P1-9 (Joel, 2026-11-14): published, then taken off the site by the site itself 400 days
+    // Joel, 2026-11-14: published, then taken off the site by the site itself 400 days
     // ago (its media failed) and untouched since: never deleted automatically.
     await createDraft(cat, 'site_hidden', 'written');
     await submit(cat, 'site_hidden');
@@ -538,7 +538,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     await decided('approved_then_edited', 'approved', 10);
     await edit(cat, 'approved_then_edited');
 
-    // OV-1 C (Joel, 2026-11-20): rejected 120 days ago, then overturned 100 days ago: put back in
+    // Joel, 2026-11-20: rejected 120 days ago, then overturned 100 days ago: put back in
     // the waiting list, or approved. Neither is rejected any more, so neither is due.
     for (const [id, action] of [
       ['requeued_rejected', 'returnedToQueue'],
@@ -609,7 +609,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     expect(await days('young_editing')).toBe(1);
     expect(await days('old_pending')).toBeNull();
     expect(await days('site_hidden')).toBeNull();
-    // OV-1 C: the 90 days stop once a story leaves Rejected.
+    // The 90 days stop once a story leaves Rejected.
     expect(await days('requeued_rejected')).toBeNull();
     expect(await days('approved_rejected')).toBeNull();
   });
@@ -701,7 +701,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
 });
 
 /**
- * R4 (Joel, 2026-11-05): the request keys ("already done" notes, D29) are useless after their
+ * Joel, 2026-11-05: the request keys ("already done" notes) are useless after their
  * 24 hours, so the nightly run deletes those, whoever they belong to, and nothing else.
  */
 describe('housekeeping: expired request keys', () => {
@@ -1067,7 +1067,7 @@ describe('housekeeping racing a resumed upload', () => {
 });
 
 /**
- * R12 (Joel, 2026-11-05; db review 2, section 6 item 7): a file a story stopped pointing at is
+ * Joel, 2026-11-05; db review 2, section 6 item 7: a file a story stopped pointing at is
  * deleted once no upload link for it can still be used, and its row records removedAt; a row goes
  * once it no longer counts towards the upload limits (7 days) and its file is removed or its story
  * gone.

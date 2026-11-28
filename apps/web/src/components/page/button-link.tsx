@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { Button } from '@heisreal/web-ui';
 
 /**
- * A link that looks like a button: the library's `Button` on the link (BT-1 A, Joel, 20
+ * A link that looks like a button: the library's `Button` on the link (Joel, 20
  * November 2026), its words free to wrap. Internal paths use Next's Link; external and mailto
  * links are plain anchors that send no referrer.
  */

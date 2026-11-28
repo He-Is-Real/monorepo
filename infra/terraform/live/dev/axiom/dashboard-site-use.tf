@@ -1,9 +1,9 @@
-# Dashboard "How the site is used" (LG-14c, Joel 25 Nov 2026; LG-8 allows grouping by device
+# Dashboard "How the site is used" (Joel 25 Nov 2026; the stats rule allows grouping by device
 # type, theme and search term): which devices and browsers ask for pages, bots vs people, popular
 # themes, top search terms, searches per day and how often a search finds nothing. Page requests
 # are the website's own `request` events (`service.name` web); searches are the `search` events.
 # Never by person, story or address: nothing here lists a user, a session, an address or a story.
-# Users and popular pages wait for LG-14d (counts vs a list; page kinds vs individual stories).
+# Users and popular pages wait for a decision (counts vs a list; page kinds vs individual stories).
 # Last 7 days by default: searches are few, and a per-day chart needs more than one day.
 #
 # Fields not written yet are read through column_ifexists(), so a chart over them is empty

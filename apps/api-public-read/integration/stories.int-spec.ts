@@ -4,7 +4,7 @@ import { startPublicRead } from './app';
 
 /**
  * M0 task 0.9 end to end: one published story in SurrealDB 3.2.4, read by api-public-read's
- * real app on its own read-only login (D13), as the contract says (api-public-read.yaml,
+ * real app on its own read-only login, as the contract says (api-public-read.yaml,
  * getStoryBySlug), and what it answers when the database is down.
  */
 const SLUG = 'test-story-walking-skeleton';
@@ -149,7 +149,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
        CREATE storyStatusLog CONTENT { story: story:dev_seed, action: 'shownByModerator',
          actor: 'moderator', by: user:dev_seed_moderator };`,
     );
-    passTime(30_000); // the story page read earlier is 30 seconds old (R13)
+    passTime(30_000); // the story page read earlier is 30 seconds old
     const story = (await (await fetch(`${url}/v1/stories/${SLUG}`)).json()) as {
       image: unknown;
     };

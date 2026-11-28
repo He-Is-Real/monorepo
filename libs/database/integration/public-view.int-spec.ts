@@ -18,9 +18,9 @@ import {
 } from './support/world';
 
 /**
- * R11 (Joel, 2026-11-04/05): one story table. Everyone (the public login, any signed-in person,
+ * Joel, 2026-11-04/05: one story table. Everyone (the public login, any signed-in person,
  * api-user's own login) reads the published fields of approved stories, of their current
- * approved status entry and of the files they point at now (R12), and nothing else: no other
+ * approved status entry and of the files they point at now, and nothing else: no other
  * status, no older entry, no other file, no private field, whichever way the query asks (db
  * review 2, section 6 items 3 and 4). These tests try to leak.
  */
@@ -47,7 +47,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     'socialMediaSharingConsentAgreedAt',
   ];
 
-  /** The picture `n` of story `id` (R12: its storyFile row's key is its path). */
+  /** The picture `n` of story `id` (its storyFile row's key is its path). */
   const pic = (id: string, n: number) =>
     `stories/${id}/${String(n).padStart(32, '0')}.webp`;
   const PRIVATE_FILE_FIELDS = [
@@ -79,7 +79,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     migrator = await t.migrator();
     const apiUser = await t.service('api_user');
     await createPeople(t, { cara: 'user_cara' });
-    // Pictures (R12): ann_draft's, ann_editing's and ann_hidden's, and ann_live's, whose first
+    // Pictures: ann_draft's, ann_editing's and ann_hidden's, and ann_live's, whose first
     // picture was replaced before it was submitted (detached).
     const picture = async (
       id: string,
@@ -119,7 +119,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
       await step(admin, id, to, { comment: `Moderator note on ${id}` });
     }
     // Approved straight after their pictures' upload, while the links could still be used: no
-    // moderator may skip that wait (G11 B), so the migrator loads the approvals as given.
+    // moderator may skip that wait, so the migrator loads the approvals as given.
     for (const id of ['ann_editing', 'ann_hidden', 'ann_live']) {
       await asModerator(id, 'approved');
     }
@@ -257,7 +257,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     },
   );
 
-  // api-user's own login reads every file row, as it read the upload grants before (R12): erasure
+  // api-user's own login reads every file row, as it read the upload grants before: erasure
   // queues the person's files from them, and a resume renews one (fn::upload::renew).
   it.each([0, 1])(
     'reader %#: of the files, only those an approved story shows now, and only their published fields',
@@ -453,7 +453,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
       `SELECT VALUE publishedAt FROM storyStatusLog WHERE story = story:ann_hidden AND status = 'approved'`,
     );
     // Its picture's upload link could still be used (just uploaded), which no moderator may skip
-    // (G11 B): the migrator loads the moderator's "show again" as given.
+    // (not even with approve anyway): the migrator loads the moderator's "show again" as given.
     await asModerator('ann_hidden', 'shownByModerator');
     expect(
       await rows(

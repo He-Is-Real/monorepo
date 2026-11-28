@@ -4,7 +4,7 @@ import { LOG_SINKS } from '@heisreal/logging/event';
 import { startPublicRead } from './app';
 
 /**
- * R13 (Joel, 2026-11-05; 30 s since 2026-11-21, PC-2 B): each running api-public-read keeps recent public answers in memory, so
+ * Joel, 2026-11-05; 30 s since 2026-11-21: each running api-public-read keeps recent public answers in memory, so
  * the same request is answered without asking the database, for 30 seconds in total, end to end.
  * The clock is the test's: nothing here waits.
  */

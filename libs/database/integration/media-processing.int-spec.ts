@@ -20,12 +20,12 @@ import {
 } from './support/world';
 
 /**
- * A2 (Joel, 2026-10-23): "approval should be blocked until size and processing is completed".
- * R12: a story's files are storyFile rows it points at (mediaFile, image.file), and each row
+ * Joel, 2026-10-23: "approval should be blocked until size and processing is completed".
+ * A story's files are storyFile rows it points at (mediaFile, image.file), and each row
  * carries `processing` (NONE = not processed yet, then 'processing', 'ready' or 'failed') and the
  * facts processing found. Only workflow (M7) and system users set them: the person and api-admin
  * can't write a file row at all. A new upload is a new row, so it starts unprocessed. The
- * database refuses an approved status entry (R6), whoever adds it, unless every file is 'ready'
+ * database refuses an approved status entry, whoever adds it, unless every file is 'ready'
  * with its facts: a video its width, height and length, an audio file its length and its
  * thumbnail with that picture's width and height (Joel, 2026-10-24), the picture 'ready'.
  * An approved story is hidden while a file isn't ready, and comes back by itself only with the
@@ -63,7 +63,7 @@ describe('approval waits for media processing (A2, R12)', () => {
         { id },
       )
     )[0];
-  /** What the public login sees of the story: its id while it is public (R11). */
+  /** What the public login sees of the story: its id while it is public. */
   const published = async (id: string) =>
     rows(
       await t.service('api_public_read'),
@@ -697,7 +697,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       ).toEqual([0, 0, 0]);
     });
   });
-  // Part 1a (Joel, 2026-11-10; G2, 2026-11-11): a video or audio file becomes failed only when
+  // Part 1a (Joel, 2026-11-10, 2026-11-11): a video or audio file becomes failed only when
   // Bunny has failed it for good (the result writer: apps/workflow). The database itself then
   // sends a story waiting for review, published or off the site back to its owner, in the same
   // write: a system fileUnusable entry, "Needs a new file". No timer: a published story goes at
@@ -715,7 +715,7 @@ describe('approval waits for media processing (A2, R12)', () => {
         action: 'fileUnusable',
         status: 'editing',
         actor: 'system',
-        // P1-2: the story's own video or audio file, not an audio story's picture video.
+        // The story's own video or audio file, not an audio story's picture video.
         unusableFile: 'recording',
       });
       expect(await published(id)).toEqual([]);

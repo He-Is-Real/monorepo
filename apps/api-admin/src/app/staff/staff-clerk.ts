@@ -2,7 +2,7 @@ import { timedFetch } from '@heisreal/logging/event';
 import type { SecretsService } from '@heisreal/secrets';
 
 /**
- * Clerk's Backend API for staff roles (G8 B, Joel 2026-11-11: "clerk as a source of truth and
+ * Clerk's Backend API for staff roles (Joel 2026-11-11: "clerk as a source of truth and
  * the table just to make it easy for admins to say who is admin"). A staff member's role is their
  * Clerk `publicMetadata.role`, which the session token carries as `role` (infra/clerk/dev.json).
  * No invitations (S-7, Joel 2026-11-11): a person signs up as an ordinary user first, then an

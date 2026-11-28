@@ -28,7 +28,7 @@ export interface VerifiedClerkToken {
   /** `sub`: the Clerk user id. */
   clerkUserId: string;
   /**
-   * The {@link ROLE_CLAIM} claim (D1) as it counts: a Moderator or Admin claim without a verified
+   * The {@link ROLE_CLAIM} claim as it counts: a Moderator or Admin claim without a verified
    * `@heisreal.today` email is a User (S-5 A, `effectiveRole`).
    */
   role: Role;
@@ -43,7 +43,7 @@ export interface VerifiedClerkToken {
   sessionId: string;
   /** `exp`, seconds since the epoch. */
   expiresAt: number;
-  /** The compact token itself, unchanged: it also opens the person's SurrealDB session (D27). */
+  /** The compact token itself, unchanged: it also opens the person's SurrealDB session. */
   token: string;
 }
 

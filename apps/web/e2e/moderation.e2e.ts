@@ -12,22 +12,22 @@ import {
 } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
-// The moderators' pages (M3 plan PRs 1 and 6; MD-1 to MD-4; MQ-1 E and OQ-2): /moderation lists
+// The moderators' pages (M3 plan PRs 1 and 6): /moderation lists
 // every story that isn't public, one state at a time as tabs with counts (opening on waiting for
 // review, oldest sent first; drafts never sent for Admins only), narrowed by a title search,
 // formats and themes in a side panel (folded into "Filters and sort" on phones) and sorted, all
 // in the address; and /moderation/{id} shows one as the public would see it (the story page's
 // own parts, with the player's speed menu), what the moderator can do with it, and its history
 // with moderators' notes. Approve, Send back and Reject a waiting story (a note for the last two),
-// Take down a published one and Show it again (G5); refusals in plain words; the first decision
-// wins (D-1); only an Admin approves anyway, never in the upload-link hour (G11 B, G24); a
-// rejected story can be approved, sent back or put back in the waiting list (OV-1 C), and any
-// taken-down one shown again, sent back or rejected (OV-2 A); only an Admin deletes, after one
-// question (P1-11).
+// Take down a published one and Show it again; refusals in plain words; the first decision
+// wins; only an Admin approves anyway, never in the upload-link hour; a
+// rejected story can be approved, sent back or put back in the waiting list, and any
+// taken-down one shown again, sent back or rejected; only an Admin deletes, after one
+// question.
 // Moderators and up only; the admin menu shows Moderation to them. The pages fit every device;
 // the behaviour runs on one phone and one desktop. The stub api-admin (stub-api-user.mjs) serves
 // fixed stories and keeps each session's decisions; a published story's public page offers its
-// Take down to moderators only (MD-1); sessions starting `moderator` are
+// Take down to moderators only; sessions starting `moderator` are
 // Moderators, `admin` Admins.
 
 async function useSession(page: Page, session: string) {
@@ -131,7 +131,7 @@ test('/moderation and a story under review fit, with 44 px targets', async ({
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
   // An Admin's list (five tabs), and their view of a story: the sender's email and address, with
-  // a Block confirm open (EM-2).
+  // a Block confirm open.
   await useSession(page, fresh('admin-fit'));
   await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
   await expect(tabs(page)).toHaveCount(5);
@@ -272,7 +272,7 @@ test.describe('moderation', () => {
     await expect(notice(page)).toHaveText(
       'Sent back. The person can read your note.',
     );
-    // Still open to moderators (MD-4), with nothing to decide.
+    // Still open to moderators, with nothing to decide.
     await expect(page.locator('[data-review-status]')).toHaveText(
       'Sent back by a moderator',
     );
@@ -302,7 +302,7 @@ test.describe('moderation', () => {
       'Another moderator has already decided this story.',
     );
     await expect(page.locator('[data-review-status]')).toHaveText('Rejected');
-    // Now it's the rejection's buttons (OV-1 C), not the waiting story's.
+    // Now it's the rejection's buttons, not the waiting story's.
     await expect(page.locator('[data-decisions] button')).toHaveText([
       'Approve',
       'Send back',
@@ -324,14 +324,14 @@ test.describe('moderation', () => {
       page.getByRole('button', { name: 'Approve anyway' }),
     ).toHaveCount(0);
 
-    // An Admin may approve anyway while it is still processing (G24)…
+    // An Admin may approve anyway while it is still processing…
     await useSession(page, fresh('admin-approves-anyway'));
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_processing`);
     await decisions(page).getByRole('button', { name: 'Approve' }).click();
     await page.getByRole('button', { name: 'Approve anyway' }).click();
     await expect(notice(page)).toHaveText('Approved. It’s on the site now.');
 
-    // …but not while the upload link could still replace the file (G11 B). The browser's clock is
+    // …but not while the upload link could still replace the file. The browser's clock is
     // fixed on the deadline's day, so the message names the time only, rounded up to the minute
     // (the stub's deadline is 14:05:59).
     await page.clock.setFixedTime(new Date('2026-11-01T13:30:00.000Z'));
@@ -387,7 +387,7 @@ test.describe('moderation', () => {
     await expect(page.locator('[data-player]')).toHaveCount(0);
   });
 
-  // Part 1a (Joel, 2026-11-10; P1-5, P1-9, 2026-11-14): what moderators see of a file our side
+  // Part 1a (Joel, 2026-11-10, 2026-11-14): what moderators see of a file our side
   // couldn't check, and of one that couldn't be used.
   test('the list says when a story has a problem on our side', async ({
     page,
@@ -507,7 +507,7 @@ test.describe('moderation', () => {
     );
   });
 
-  // MD-3 and MD-4: every story that isn't public, by state; drafts for Admins only. MQ-1 E: the
+  // Every story that isn't public, by state; drafts for Admins only. The
   // states are tabs with counts, links in the address (Back works).
   test('a moderator moves between the states’ tabs, each with its count', async ({
     page,
@@ -546,7 +546,7 @@ test.describe('moderation', () => {
     ]);
     await tab(page, 'Rejected').click();
     await expect(titles(page)).toHaveText(['Not for this site']);
-    // A rejected story opens with its history, and its rejection can be overturned (OV-1 C).
+    // A rejected story opens with its history, and its rejection can be overturned.
     await listItems(page).first().getByRole('link').click();
     await expect(page.locator('[data-review-status]')).toHaveText('Rejected');
     await expect(page.locator('[data-decisions] button')).toHaveText([
@@ -566,7 +566,7 @@ test.describe('moderation', () => {
     await expect(page.locator('[data-review-gone]')).toBeVisible();
   });
 
-  // MQ-1 E and OQ-2 (Joel, 2026-11-17): search, sort, formats (any) and themes (all) in the side
+  // Joel, 2026-11-17: search, sort, formats (any) and themes (all) in the side
   // panel, every one of them in the address.
   test('a moderator searches, sorts and filters by format and theme, and clears the filters', async ({
     page,
@@ -598,7 +598,7 @@ test.describe('moderation', () => {
     await expect(page).toHaveURL(/\/moderation$/);
     await expect(listItems(page)).toHaveCount(20);
 
-    // Themes stack, as browse (BS-7, Joel 2026-11-21), with browse's own picker: the folded ones
+    // Themes stack, as browse (Joel 2026-11-21), with browse's own picker: the folded ones
     // open in place, each turns on and off on its own, and a story must carry every chosen one.
     const theme = (p: Locator, name: string) =>
       p.getByRole('link', { name, exact: true });
@@ -791,7 +791,7 @@ test.describe('moderation', () => {
     );
   });
 
-  // OQ-2: on Waiting for review, the time turns orange after 2 days and red after 7.
+  // On Waiting for review, the time turns orange after 2 days and red after 7.
   test('the Waiting column shows how long each story has waited, orange after 2 days and red after 7', async ({
     page,
   }) => {
@@ -874,11 +874,11 @@ test.describe('moderation', () => {
       'Draft, never sent',
     );
     await expect(page.getByRole('main')).toContainText('Never sent for review');
-    // Nothing to decide: only an Admin's Delete (P1-11).
+    // Nothing to decide: only an Admin's Delete.
     await expect(decisions(page).getByRole('button')).toHaveText(['Delete']);
   });
 
-  // P1-11: Admins delete a story in any state, after one question; Moderators never see it.
+  // Admins delete a story in any state, after one question; Moderators never see it.
   test('an Admin deletes a story after “This can’t be undone”; a moderator has no Delete', async ({
     page,
   }) => {
@@ -893,7 +893,7 @@ test.describe('moderation', () => {
     await expect(confirm).toHaveCount(0);
     await expect(page.locator('[data-review-status]')).toHaveText('Published');
     await decisions(page).getByRole('button', { name: 'Delete' }).click();
-    // Focus lands on the question, never on the danger button (CD-1 A).
+    // Focus lands on the question, never on the danger button.
     await expect(
       confirm.getByText('Delete this story for good?'),
     ).toBeFocused();
@@ -917,7 +917,7 @@ test.describe('moderation', () => {
     }
   });
 
-  // OV-1 C, OV-2 A (Joel, 2026-11-20): a rejection or a take-down can be overturned.
+  // Joel, 2026-11-20: a rejection or a take-down can be overturned.
   test('a rejected story can be put back in the waiting list, then decided again', async ({
     page,
   }) => {
@@ -993,7 +993,7 @@ test.describe('moderation', () => {
     );
   });
 
-  // MD-1: Take down on the story's public page, for moderators only.
+  // Take down on the story's public page, for moderators only.
   test('a moderator takes a story down from its public page; others never see the button', async ({
     page,
   }) => {
@@ -1019,7 +1019,7 @@ test.describe('moderation', () => {
     await expect(takeDown).toContainText('The person can read this');
     const confirm = takeDown.getByRole('button', { name: 'Take down' });
     await expect(confirm).toBeDisabled();
-    // OT-2 A: why it's greyed out, under it and read with it.
+    // Why it's greyed out, under it and read with it.
     await expect(confirm).toHaveAccessibleDescription('Write a reason first.');
     await reason.fill('Someone named in it asked us to check it first.');
     await expect(takeDown.getByText('Write a reason first.')).toHaveCount(0);
@@ -1125,7 +1125,7 @@ test.describe('moderation', () => {
     await email.getByRole('button', { name: 'Cancel' }).click();
     await expect(email.locator('[data-sender-blocked]')).toHaveCount(0);
     await email.getByRole('button', { name: 'Block' }).click();
-    // The note box starts with the story's title and when it was sent (BN-7 A); the Admin adds why.
+    // The note box starts with the story's title and when it was sent; the Admin adds why.
     const note = email.getByLabel('Why is it blocked?');
     await expect(note).toBeFocused();
     await expect(note).toHaveValue(
@@ -1228,7 +1228,7 @@ test('the stub api-admin’s moderation answers fit the contract', async ({
     (await check('/v1/moderation/stories/mod_draft', fresh('admin-contract')))
       .status,
   ).toBe(200);
-  // MQ-1 E: filtered (one format and stacked themes, as browse), sorted and paged; the counts (an
+  // Filtered (one format and stacked themes, as browse), sorted and paged; the counts (an
   // Admin's with drafts). A repeated format, or more than 10 themes, is refused, as browse
   // refuses it.
   for (const sort of ['oldest', 'newest', 'changed']) {
@@ -1318,7 +1318,7 @@ test('the stub api-admin’s moderation answers fit the contract', async ({
   ).toBe(409);
   expect((await check('/v1/moderation/stories/no_such')).status).toBe(404);
   expect((await check('/v1/moderation/stories', 'user-x')).status).toBe(403);
-  // An Admin's Delete (P1-11): Moderators refused (DEL-2 A); no If-Match (DEL-3), then gone.
+  // An Admin's Delete: Moderators refused; no If-Match, then gone.
   const admin = fresh('admin-contract-delete');
   const remove = async (session: string) => {
     const res = await request.delete(

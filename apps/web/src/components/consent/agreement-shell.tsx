@@ -5,7 +5,7 @@ import type { AgreementName } from '@/lib/legal-text';
 import { Card } from '@heisreal/web-ui';
 
 /**
- * The frame of /consent/terms and /consent/testimony: the same for everyone (D32); the step itself
+ * The frame of /consent/terms and /consent/testimony: the same for everyone; the step itself
  * runs in the browser for the person signed in (agreement-page.tsx), so it needs JavaScript.
  */
 export async function AgreementShell({

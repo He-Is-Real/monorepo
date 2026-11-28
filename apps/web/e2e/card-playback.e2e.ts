@@ -6,7 +6,7 @@ import { STUB_PORT } from './servers';
 
 // Playing a story from its card (Joel, 2026-10-24): a video or audio card's media area plays the
 // story in place, in Bunny's player (the stub's here), with a player link signed on demand by
-// api-public-read (a server action reads the story, D32). The text below still opens the story's
+// api-public-read (a server action reads the story). The text below still opens the story's
 // page. Written cards are unchanged. One card plays at a time. Stub stories: `theme=play_test`.
 
 const LIST = '/stories?theme=play_test';
@@ -385,7 +385,7 @@ test("a story page's related cards play in place from 1024 px", async ({
   await expectNoHorizontalOverflow(page);
 });
 
-// Joel, 2026-10-31: every related preview keeps its own (clamped, D53) shape, on phones' small
+// Joel, 2026-10-31: every related preview keeps its own (clamped) shape, on phones' small
 // list and in the desktop row, and a video plays in its own shape's box (as browse's cards
 // do). Stub: `aspect-test`'s related stories.
 test('a story page’s related previews keep their own shapes', async ({

@@ -12,7 +12,7 @@ export class PersonSessionRefusedError extends Error {
 }
 
 /**
- * Runs `work` in a SurrealDB session **as the person** (D27), on the service's one long-lived
+ * Runs `work` in a SurrealDB session **as the person**, on the service's one long-lived
  * connection: the pattern proven in integration/request-sessions.int-spec.ts.
  *
  * - Never authenticate the shared connection, or a session other requests use, as a person:

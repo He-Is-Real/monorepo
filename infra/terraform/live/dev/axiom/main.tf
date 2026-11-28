@@ -1,4 +1,4 @@
-# Axiom, where every log entry also goes (LG-3, LG-5, LG-8; libs/logging/src/axiom.ts): Joel's
+# Axiom, where every log entry also goes (libs/logging/src/axiom.ts): Joel's
 # free (Personal) organisation "He Is Real" (id he-is-real-uuwg), default edge deployment EU
 # Central 1 (AWS). Applied like stripe, as tf-deployer:
 #
@@ -67,10 +67,10 @@ resource "axiom_dataset" "logs" {
   kind                 = "axiom:events:v1"
   edge_deployment      = local.edge_deployment
   use_retention_period = true
-  retention_days       = 30 # LG-6 A: every event kept for 30 days, no sampling
+  retention_days       = 30 # Every event kept for 30 days, no sampling
 }
 
-# OpenTelemetry spans (LG-15, Joel 2026-11-25): Axiom keeps each OpenTelemetry signal in its own
+# OpenTelemetry spans (Joel 2026-11-25): Axiom keeps each OpenTelemetry signal in its own
 # dataset. One traces dataset is shared by dev and production (each span carries
 # `deployment.environment.name`), so the free plan's 3 datasets are logs-dev, logs-prod and this one.
 # Managed here; a prod root only sends to it.
@@ -84,7 +84,7 @@ resource "axiom_dataset" "traces" {
 }
 
 # Dashboards (dashboard-*.tf), one file each. Stats group by route, service, outcome, action or
-# day only, never by person, story or address (LG-8): no chart lists or groups by a user, session
+# day only, never by person, story or address: no chart lists or groups by a user, session
 # or token hash, an IP, an email or a story. One table lists trace ids (`ref`, a random id, not a
 # person): Service health's slowest requests, to open each in Axiom's trace view. Monitors and
 # notifiers come later, once Joel has chosen what to watch and who gets told (the free plan allows

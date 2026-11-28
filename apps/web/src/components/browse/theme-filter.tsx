@@ -17,7 +17,7 @@ import {
 } from '@/lib/browse-query';
 
 /**
- * Browse by theme (themes plan v3, mockup 3; BS-6 B, Joel 2026-11-21): the shared picker, each
+ * Browse by theme (themes plan v3, mockup 3, Joel 2026-11-21): the shared picker, each
  * theme a link that turns it on or off (`?theme=` once per chosen theme); only stories with every
  * chosen theme show. With "Favourites only" on, it filters the favourites. A plain click is one of
  * BrowseChoices' navigations, so two themes pressed quickly both count (Codex, #259); a click
@@ -54,7 +54,7 @@ export const THEME_LIMIT_NOTE = `You can choose up to ${THEMES_MAX} themes.`;
 
 /**
  * Themes to filter a list by, as links in the shared picker: browse's, and the moderators'
- * list's, which filters exactly as browse does (revised OQ-2, Joel 2026-11-19; BS-7, Joel
+ * list's, which filters exactly as browse does (Joel 2026-11-19; Joel
  * 2026-11-21). Each theme turns on and off on its own and shows ✓ when chosen; a "Clear themes"
  * link appears once any is chosen. `hrefOf` gives each theme's link (a chosen one's takes it
  * off), `clearHref` the list without themes. `onChoose` and `onClear`, if given, take a plain

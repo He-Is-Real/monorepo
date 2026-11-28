@@ -69,8 +69,8 @@ function laidFrom(cards: StorySummary[]): Laid {
 }
 
 /**
- * Story cards in browse's balanced masonry (D55, lib/masonry.ts and its MASONRY_CSS): each
- * card at its media's own clamped shape (D53), a written story without a picture as text only,
+ * Story cards in browse's balanced masonry (lib/masonry.ts and its MASONRY_CSS): each
+ * card at its media's own clamped shape, a written story without a picture as text only,
  * the list in date order, each card in the column the server predicted, spanning the rows
  * predicted for the band of widths the list is in. In the browser the measured heights replace
  * the predicted spans. Browse passes the layouts it continues page by page; favourites (Joel,

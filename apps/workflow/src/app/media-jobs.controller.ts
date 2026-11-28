@@ -41,8 +41,8 @@ import {
 } from './render';
 
 /**
- * The result writer's routes (media-worker-final.html, sections 1 and 2; J5; audio-picture-video
- * decision 2 = K1 for the render's two): the media worker on Joel's machine calls them directly,
+ * The result writer's routes (media-worker-final.html, sections 1 and 2; J5; audio-picture-video,
+ * the one-hour upload pass for the render's two): the media worker on Joel's machine calls them directly,
  * for each job it pulled from `media-jobs`. Cloud Run is
  * the gate: only the media-worker Google account holds run.invoker
  * (infra/terraform/modules/gcp/media.tf), so anyone else is refused before this code runs.
@@ -62,9 +62,9 @@ export class MediaJobsController {
   /**
    * The answer to a check job: the file's facts and the job's end, in one transaction. A ready
    * video's picture is left alone: api-user set it at Bunny when the story was sent (Joel,
-   * 2026-11-17, P1-13 A).
+   * 2026-11-17).
    * Part 1a: a "failed" answer is believed only once Bunny tells the writer the same
-   * ({@link answerFailed}); the writer then records the file as unusable at once (RE-1 A: no
+   * ({@link answerFailed}); the writer then records the file as unusable at once (no
    * automatic re-encode). 503 with Bunny off: the worker tries again later.
    */
   @Post(':job/answer')
@@ -112,7 +112,7 @@ export class MediaJobsController {
   }
 
   /**
-   * A render job's pass (K1): whether a picture video is still needed and, if so, a one-hour
+   * A render job's pass: whether a picture video is still needed and, if so, a one-hour
    * upload pass for its new Bunny video only and a 10-minute link to the story's picture. 503 with
    * Bunny off; Bunny refusing counts as the job's failure (reply as the failed route's).
    */
@@ -149,7 +149,7 @@ export class MediaJobsController {
   }
 
   /**
-   * A render job's link to one MP4 copy of its audio file's sound (R3), asked for when the worker
+   * A render job's link to one MP4 copy of its audio file's sound, asked for when the worker
    * is about to download it: valid 2 minutes, for that one file. 503 with Bunny off; 400 before
    * the job's pass or for a height Bunny doesn't make.
    */
@@ -262,7 +262,7 @@ export class MediaJobsController {
 
 /**
  * Facts about the job on this call's event (`event: "job"`, wideEvents in main.ts; the writer's
- * own lines folded in, LG-2 C): ids, outcomes and codes only, never a pass, a link or a key.
+ * own lines folded in): ids, outcomes and codes only, never a pass, a link or a key.
  * If the worker hung up while the database was still busy, the event is already written: the
  * facts then go on their own line with the same `ref` and the job's ids, so the failure code,
  * the retry decision and the result are never lost.

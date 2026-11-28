@@ -13,7 +13,7 @@ import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 
 /**
  * RequestUpload's idempotent request, shared by the video/audio panel (M2 plan PR 7) and the
- * picture panel (PR 10). A new upload's request (D29; Codex #133 round 1) is kept in this tab's
+ * picture panel (PR 10). A new upload's request (Codex #133 round 1) is kept in this tab's
  * storage, with its Idempotency-Key and the version and body it was sent with, until its answer
  * settles it. Its answer can be lost after api-user put the file on the draft and counted it:
  * choosing the same file again then sends the very same request, and api-user replays it (the

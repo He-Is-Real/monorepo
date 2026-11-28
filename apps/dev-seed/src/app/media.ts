@@ -1,8 +1,8 @@
 /**
- * The dummy media set (D47): ~10 synthetic clips of at most 20 s and ~5 small WebP images.
+ * The dummy media set: ~10 synthetic clips of at most 20 s and ~5 small WebP images.
  * `src/media/generate.ts` makes the files from this list with ffmpeg; `src/media/upload.ts`
  * uploads each one once to the dev Bunny library or storage zone and records what Bunny
- * reports in `bunny-media.json`. A story points only at its own file rows (R12), so each clip's upload
+ * reports in `bunny-media.json`. A story points only at its own file rows, so each clip's upload
  * belongs to one story; a story that is never public and needs the same clip gets a placeholder row
  * of its own (StoryFixture.media.placeholder).
  *
@@ -25,11 +25,11 @@ export interface ImageSpec {
   label: string;
   width: number;
   height: number;
-  /** Fake GPS position written into the file's EXIF, so the D53 stripping check has something to catch. */
+  /** Fake GPS position written into the file's EXIF, so the location stripping check has something to catch. */
   gps: { latitude: number; longitude: number };
 }
 
-/** At most 20 seconds per clip (D47). */
+/** At most 20 seconds per clip. */
 export const MAX_CLIP_SECONDS = 20;
 
 export const CLIPS = {

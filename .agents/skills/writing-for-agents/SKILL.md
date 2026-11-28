@@ -3,7 +3,7 @@ name: writing-for-agents
 description: >
   How to write text that another AI agent will read and act on: behaviour and direction lines, AGENTS.md files,
   skills and their descriptions, briefs for sub-agents, code comments, pull-request descriptions, final reports
-  and decision register rows. Use before writing or editing any of these. Covers what to include and what to
+  and Behaviour decisions rows. Use before writing or editing any of these. Covers what to include and what to
   leave out, wording, reasons and examples, structure, and what a brief or a report must contain. The line
   format and ids of the reference under docs/ are in writing-the-reference.
 ---
@@ -23,7 +23,7 @@ Before you finish.
 3. Give each fact one home. Elsewhere, point to it; do not say it again. Two versions of one rule leave the
    reader to pick one.
 4. Say what is true now. Leave out dates, who decided, what it used to be and which option won. History is in
-   git and the decision register. A record whose format asks for a date (a register row, a decided answer on a
+   git and Behaviour decisions. A record whose format asks for a date (a Behaviour decisions row, a decided answer on a
    decision page) keeps it.
 5. When something changes, rewrite the line in place and delete the old words everywhere. Delete a caution
    whose reason no longer holds.
@@ -105,7 +105,7 @@ line does. No history.
 was checked, with the proof, and what was not. Say plainly what failed or was skipped. List what was removed.
 Choose what to include; do not shorten by writing fragments or arrows.
 
-**Behaviour line, direction line, register row.** The format is in writing-the-reference. The rules above
+**Behaviour line, direction line, Behaviour decisions row.** The format is in writing-the-reference. The rules above
 apply to the words.
 
 ## Before you finish

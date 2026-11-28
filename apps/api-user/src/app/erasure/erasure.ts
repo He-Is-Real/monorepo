@@ -39,15 +39,15 @@ export const IMAGE_DELETER = Symbol('IMAGE_DELETER');
 const RETRY_EARLIER = 10;
 
 /**
- * EraseAccount (D39) for its two callers: "Delete my account" (also how a person withdraws all
+ * EraseAccount for its two callers: "Delete my account" (also how a person withdraws all
  * consent, plan 4e) and Clerk's `user.deleted` webhook. The database half is one
  * transaction on api-user's own login (`ERASE_ACCOUNT`), tried up to three times; it leaves the
- * erased-identity tombstone (D82) and queues what must go elsewhere (D40). Then the queue is
+ * erased-identity tombstone and queues what must go elsewhere. Then the queue is
  * drained at once: the person's Bunny videos and pictures, and their Clerk account (which ends
  * their sessions). Draining never fails the erasure: once the database half has committed, the
  * person is erased, and a deletion that fails (or a drain the database couldn't finish) stays
  * queued for the nightly housekeeping, which retries with backoff (pendingDeletion). Logged with
- * internal ids only (D40), for the restore runbook.
+ * internal ids only, for the restore runbook.
  */
 @Injectable()
 export class Erasure {
@@ -59,7 +59,7 @@ export class Erasure {
   ) {}
 
   async erase(clerkUserId: string, reason: ErasureReason): Promise<void> {
-    // Three tries, like every save a person waits on (the retries rule, RT-5: it was 8). After
+    // Three tries, like every save a person waits on (the retries rule, it was 8). After
     // the third the person sees the usual error and presses Delete again; nothing is half-deleted.
     const [user, pending] = await retryOnConflict(async () => {
       const results = await runQuery(this.db, ERASE_ACCOUNT, {
@@ -69,7 +69,7 @@ export class Erasure {
       return results[results.length - 2] as [string | undefined, string[]];
     });
     if (user) {
-      // The record backup recovery replays from (D40): on the request's event, or its own line
+      // The record backup recovery replays from: on the request's event, or its own line
       // (same ref) if the caller already hung up and the event was written.
       note(
         {

@@ -35,31 +35,31 @@ import { setVideoPicture } from './video-picture';
 import { currentEvent, note } from '@heisreal/logging/event';
 
 /**
- * Video and audio uploads (M2 plan PR 7; D65, D68, D80, D113): RequestUpload, and the checks
+ * Video and audio uploads (M2 plan PR 7): RequestUpload, and the checks
  * SubmitStory makes on a video or audio story's file.
  *
- * - api-user creates the video at Bunny (title = the story id, D69), then on its own login records
- *   its storyFile row (R12), whose event points the person's draft at it in the same write (D80):
+ * - api-user creates the video at Bunny (title = the story id), then on its own login records
+ *   its storyFile row, whose event points the person's draft at it in the same write:
  *   the browser never names a video, and the TUS link it gets binds only that video.
  * - One video per draft: a new file replaces the draft's video, and the old one is deleted at
  *   Bunny at once (nobody reviewed it). A new video's row also takes the story's thumbnail off in
- *   the same write (storyFile_attach; thumbnail crop TC-9 B, Joel 2026-11-22), so the answer
+ *   the same write (storyFile_attach; thumbnail crop, Joel 2026-11-22), so the answer
  *   means "and the thumbnail is gone"; its file is tidied up as a removed picture's is. A resume signs the draft's own video again, only while
  *   nothing has arrived for it, and only once its row's renewal commits: that counts as
- *   touching the draft, so housekeeping doesn't delete it as abandoned (D71).
- * - The TUS link bounds neither size nor type (D68), so the person's limits (D113, admin
+ *   touching the draft, so housekeeping doesn't delete it as abandoned.
+ * - The TUS link bounds neither size nor type, so the person's limits (admin
  *   settings) are checked before anything is created at Bunny, by the database again when the
  *   row is written, and at submit with the limits in force then and Bunny's own length.
  *
- * Images (M2 plan PR 10; D53, D65, D80): a written story's image, an audio story's picture or a
+ * Images (M2 plan PR 10): a written story's image, an audio story's picture or a
  * video's own thumbnail (Joel, 2026-10-30; shown instead of Bunny's, and set at Bunny when the
  * story is sent: video-picture.ts, Joel 2026-11-17). The
  * browser re-encodes it to WebP without metadata and sends its size, pixel size and description;
  * api-user picks its path, `stories/<story id>/<random>.webp`, records its storyFile row (whose
  * event points the draft at it) and signs an S3 presigned PUT binding that path, the type and the
- * exact size (D68). Nothing is made at Bunny before the row, so a refusal leaves nothing behind. A
+ * exact size. Nothing is made at Bunny before the row, so a refusal leaves nothing behind. A
  * replaced picture's file is never deleted here: its row is detached, and housekeeping deletes it
- * once its PUT link can no longer be used (R12; docs/runbooks/media.md).
+ * once its PUT link can no longer be used (docs/runbooks/media.md).
  */
 
 export interface UploadRequest {
@@ -68,7 +68,7 @@ export interface UploadRequest {
   fileSizeBytes: number;
   durationSeconds?: number;
   resume: boolean;
-  /** Images: the real pixel size (D53). */
+  /** Images: the real pixel size. */
   width?: number;
   height?: number;
   /**
@@ -98,7 +98,7 @@ export type UploadTarget =
 /**
  * An image's pixel bounds, as the database's fn::upload::image_limits: the browser sends at most
  * 2048 px on the longer side, so the largest only stops what no browser of ours sends. There is no
- * smallest size beyond 1 px (Joel 2026-11-21, thumbnail crop TC-7 A: pixel art is welcome; the
+ * smallest size beyond 1 px (Joel 2026-11-21, thumbnail crop: pixel art is welcome; the
  * browser enlarges small pictures with hard edges before upload). Its file's size is the admin's
  * setting, `imageMaxBytes` (Joel, 2026-11-20), read for each request and send.
  */
@@ -107,7 +107,7 @@ export const IMAGE_LIMITS = {
   maxSide: 4096,
 };
 
-/** A4: video MP4/MOV/WebM, audio MP3/M4A/WAV (browsers name some of them two ways); images WebP. */
+/** Video MP4/MOV/WebM, audio MP3/M4A/WAV (browsers name some of them two ways); images WebP. */
 export const CONTENT_TYPES: Record<UploadRequest['format'], readonly string[]> =
   {
     image: ['image/webp'],
@@ -273,7 +273,7 @@ export class Uploads {
   private readonly arrived = new Set<string>();
 
   constructor(
-    /** api-user's own login: only it creates storyFile rows (D80, R12). */
+    /** api-user's own login: only it creates storyFile rows. */
     private readonly service: SurrealQueryable,
     private readonly bunny: BunnyStream | null,
     private readonly images: ImageStore | null = null,
@@ -292,7 +292,7 @@ export class Uploads {
   }
 
   /**
-   * RequestUpload on the person's draft `id` at version `ifMatch`, once per Idempotency-Key (D29):
+   * RequestUpload on the person's draft `id` at version `ifMatch`, once per Idempotency-Key:
    * a new file's row is counted against the person's upload limits, so a retry after a lost
    * answer replays the same video and version instead of starting (and counting) another.
    */
@@ -332,8 +332,8 @@ export class Uploads {
       replaced = draft.videoId;
       return {
         status: 200,
-        // The row's event attaches the video (and, for a video, takes the thumbnail off: TC-9 B);
-        // it's the story's only version step (D29).
+        // The row's event attaches the video (and, for a video, takes the thumbnail off);
+        // it's the story's only version step.
         statements: `LET $grant = (CREATE ONLY type::record('storyFile', $video) CONTENT {
             story: type::record('story', $id), person: $person, format: $format,
             contentType: $contentType, sizeBytes: $size, durationSeconds: $duration,
@@ -404,7 +404,7 @@ export class Uploads {
   /**
    * RequestUpload for an image (M2 plan PR 10), once per Idempotency-Key like a video's: its
    * row counts towards the hourly upload limit (never the weekly one: Joel, 2026-10-30), so a
-   * retry after a lost answer replays the same path. The path is picked here, never by the browser (D80), and the row's event puts it on
+   * retry after a lost answer replays the same path. The path is picked here, never by the browser, and the row's event puts it on
    * the draft with its size and description. A replay signs the same path again only while it's
    * still the story's image and the story editable; the PUT is one use (`If-None-Match: *`), so
    * a file already there can't be replaced, and the picture still within the largest picture file
@@ -580,7 +580,7 @@ export class Uploads {
 
   /**
    * Before a link for an existing file is signed again: its row's renewal (fn::upload::renew) counts
-   * as touching the draft (D71). It conflicts with housekeeping deleting the draft as abandoned,
+   * as touching the draft. It conflicts with housekeeping deleting the draft as abandoned,
    * so if the deletion wins, the retry finds no draft and no link is signed.
    */
   private async renew(user: RecordId, id: string, videoId: string) {
@@ -683,7 +683,7 @@ export class Uploads {
   /**
    * SubmitStory's checks on a story's files. Its picture, if it has one, passes the picture check
    * (`checkPicture`: `400 image_not_uploaded`; `503 uploads_unavailable` when the zone can't say). A video or
-   * audio story's file (D80, D113) has arrived at Bunny (`409 media_not_uploaded`), Bunny could
+   * audio story's file has arrived at Bunny (`409 media_not_uploaded`), Bunny could
    * read it (`409 media_failed`), and it's within the limits in force now (`409
    * media_over_limit`): "new rules apply to everyone" (Joel, 2026-10-30), so a draft started
    * under older limits is checked against today's. Last, a video's picture is set at Bunny
@@ -720,7 +720,7 @@ export class Uploads {
       });
     }
     // The length is Bunny's own once it has read the file; until then the declared one can't be
-    // trusted (the TUS link binds neither size nor length, D68), so submit waits for it.
+    // trusted (the TUS link binds neither size nor length), so submit waits for it.
     if (!(video.length > 0)) {
       throw new ConflictException({
         code: 'media_processing',
@@ -744,7 +744,7 @@ export class Uploads {
         } one, then submit your story.`,
       });
     }
-    // A video's picture goes to Bunny now, or the story isn't sent (Joel, 2026-11-17, P1-13 A).
+    // A video's picture goes to Bunny now, or the story isn't sent (Joel, 2026-11-17).
     if (grant.format === 'video') {
       await setVideoPicture({
         service: this.service,
@@ -758,7 +758,7 @@ export class Uploads {
   }
 
   /**
-   * The picture check at submit (Joel, 2026-10-30: m2-remaining-decisions R3 = A, with its extra
+   * The picture check at submit (Joel, 2026-10-30: m2-remaining-decisions, the first-bytes picture check, with its extra
    * suggestion; picture-check.ts): reads only the picture's first 40 bytes from the images zone,
    * always (never this instance's memory). Missing, incomplete, not a WebP, not the recorded size
    * or with hidden metadata or animation: `400 image_not_uploaded`, the person adds it again and
@@ -977,7 +977,7 @@ export class Uploads {
 }
 
 /**
- * An image's checks before anything is written (D53; the database checks them again): a written
+ * An image's checks before anything is written (the database checks them again): a written
  * story's image, an audio story's picture or a video's own thumbnail (Joel, 2026-10-30), within
  * the admin's size limit (`maxBytes`) and the fixed pixel bounds, 1:3..3:1. Its description is
  * never required (Joel, 2026-10-30).

@@ -57,7 +57,7 @@ depends on `"@heisreal/web-ui": "workspace:*"`.
      `/* eslint-disable @heisreal/web-ui/no-raw-colour -- why */` and `eslint-enable`
      (`apps/web` share-menu.tsx: WhatsApp, Facebook and Instagram).
 
-   - `@heisreal/web-ui/no-text-look` (TX-7 A, Joel, 21 November 2026): a text colour, size,
+   - `@heisreal/web-ui/no-text-look` (Joel, 21 November 2026): a text colour, size,
      weight, line height, letter spacing, capitals or italics class (`text-sm`,
      `text-secondary-text`, `font-semibold`, `leading-relaxed`, `tracking-wide`, `uppercase`,
      `italic`) in page code fails; use `Heading`, `Text`, `Quote` or `TextLink`. Only strings that
@@ -80,7 +80,7 @@ means. Pages use only these names, as Tailwind classes (`bg-danger`, `text-dange
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `background`, `foreground`             | The page and its text.                                                                                                  |
 | `raised`, `card`, `surface`, `popover` | Surfaces above the page: raised strips, bordered panels, filled areas, pop-up menus.                                    |
-| `secondary-text`                       | Quieter text (hints, captions, dates, card text): one grey (TX-1 A). Pages use `Text tone="quiet"`.                     |
+| `secondary-text`                       | Quieter text (hints, captions, dates, card text): one grey. Pages use `Text tone="quiet"`.                              |
 | `faint`                                | The quietest: large text, placeholders and icons only.                                                                  |
 | `link`, `link-hover`                   | Links.                                                                                                                  |
 | `primary`, `primary-foreground`        | The main action (filled buttons) and its text.                                                                          |
@@ -104,7 +104,7 @@ means. Pages use only these names, as Tailwind classes (`bg-danger`, `text-dange
 
 ## Components
 
-Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks, only layout.
+Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 
 - `Heading`: `level` (1–6) picks the tag; `size` picks the look, with a default per level:
   `display` (the two hero pages, Home and Greatest Story: 40 px on a phone growing to 64 px),
@@ -120,14 +120,14 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   text), `danger`, `success`, `warning`, `media` / `media-quiet` (white words on pictures, video and the dark
   hero), or the colour around it (default); `weight` `bold` for a name, count or label that stands
   out, `regular` for words inside a bold line ("(optional)") (bold words inside a sentence stay plain `<strong>`); `italic` for
-  quotes, speech and subtle hints only (TX-8 C, Joel, 24 November 2026: a prayer, a quoted note, a
+  quotes, speech and subtle hints only (Joel, 24 November 2026: a prayer, a quoted note, a
   spoken line, "No note yet"). A `p` unless `as` says otherwise;
   `asChild` puts the look on its child. `textVariants(…)` gives the classes.
 - `Quote`: a pull quote (a written story's page, About, Greatest Story's verses): a brand bar on the
   left, 22 px italic in the normal text colour; `source` adds who said it as a small caption.
   Italic is for quotes, speech and subtle hints only: `Quote`, or `Text italic`; never an `italic`
   class or `font-style` in a page.
-- `TextLink` and `textLinkVariants`: a link that looks like a link (TX-6 A): `kind` `inline` (in a
+- `TextLink` and `textLinkVariants`: a link that looks like a link: `kind` `inline` (in a
   sentence: always underlined, so it never relies on colour) or `standalone` (on its own or beside a
   value, "Back to the list", "Change": semibold, underlined on hover, at least 44 px). An `<a>`, or
   `asChild` round a router's link (`apps/web`'s `TextLink` does this for internal and external
@@ -141,27 +141,27 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   native `<select>` (forms work without JavaScript; touch screens keep their own picker).
   Options are passed as `options={[{ value, label }]}`; `onValueChange` reports a choice;
   `submitOnChange` submits the surrounding form once the new value is in it.
-- `Input`: the site's text box (TF-1 B, Joel, 20 November 2026): one look in two sizes. `size`
+- `Input`: the site's text box (Joel, 20 November 2026): one look in two sizes. `size`
   `compact` (default; small text, for a search box beside drop-downs) or `standard` (normal text,
   everywhere people type: Share, admin forms, "Delete my account"). The theme-naming box keeps its
   round ends (`rounded-full`), as it stands in for a theme chip while you type.
 - `RadioGroup`: radio buttons as a fieldset with its legend as a small heading over 44 px rows,
-  each a drawn 22 px round button (the check box's size, MG-4 A) filled teal when chosen (the moderators' list's sort, and the Stories
+  each a drawn 22 px round button (the check box's size) filled teal when chosen (the moderators' list's sort, and the Stories
   page's since Joel, 2026-11-20). Controlled (`value`) or in a form (`name`, `defaultValue`,
   `submitOnChange`).
-- `SearchBox`: the search box (BS-2 A, Joel 2026-11-20): the compact `Input` with a magnifier submit
+- `SearchBox`: the search box (Joel 2026-11-20): the compact `Input` with a magnifier submit
   button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page and the
-  moderators' list both use it (BS-4 B).
+  moderators' list both use it.
 - `Textarea`: the standard text box, taller (set the height with a `min-h-*` class).
 - `Field`, `FieldLabel`, `FieldHint`, `FieldError`: the label, hint and error of one control. One
-  label look everywhere, semibold (MG-5 A); outside a `Field`, `FieldLabel` takes `htmlFor`. `Field`
+  label look everywhere, semibold; outside a `Field`, `FieldLabel` takes `htmlFor`. `Field`
   adds no element: inside it, the label points at the control, and the `Input`, `Textarea` or
   `Select` takes the id, `aria-describedby` (hint, any `describedBy` ids, error) and `aria-invalid`
   (while there is an error). A control given its own `id` keeps it and takes nothing from the field.
   `FieldError` shows only while the field has an error.
 - `Card`: a bordered panel on the card colour, one look (its unused coloured edges went in round
   3). `asChild` puts the look on its child (a `section`, `form`, `ul`).
-- `Dialog`: a panel over the page (MG-3 A, the Stories Filters panel's look, for every dialog): on
+- `Dialog`: a panel over the page (the Stories Filters panel's look, for every dialog): on
   a phone it rises from the bottom, from 640 px a centred box (40 rem; a page may pass a width). A
   title bar (`title`, the sub-heading look) with a × (`closeLabel` names it), a scrolling body and
   an optional `footer` of buttons. `open` and `onClose`; the browser's modal `<dialog>`, so focus
@@ -170,14 +170,14 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   `initialFocus` takes a ref to what gets focus on opening (otherwise the ×). `ref` reaches
   the `<dialog>`; `bodyRef` the body (the Stories filters move in with a portal). The Stories
   Filters panel and the Admin themes dialogs.
-- `Accordion`: questions that open one at a time (MG-2 B, the FAQ page's look): a bordered box per
+- `Accordion`: questions that open one at a time (the FAQ page's look): a bordered box per
   question with a chevron on the right, the WAI-ARIA accordion pattern (a button in a heading,
   `headingLevel` 3 by default, controlling a region). Answers are in the server's HTML, hidden
   until opened. `items` of `{ id, title, content }`; `idPrefix` starts the ids. For one "show
   more", use `Disclosure`.
 - `PopoverPanel`: the panel of a pop-up menu (Radix Popover content, in a portal). Inside a
   `Popover.Root`; pass padding only.
-- `Button` and `buttonVariants`: the site's buttons (BT-1 A, Joel, 20 November 2026): 44 px tall
+- `Button` and `buttonVariants`: the site's buttons (Joel, 20 November 2026): 44 px tall
   by default, semibold words, 8 px corners and the site's keyboard focus (the 2 px outline with a
   gap) on every kind. `variant`: `default`, `danger` (can't be undone: delete, reject), `caution`
   (moderation's Send back), `outline` (the stronger edge, teal on hover), `secondary`, `ghost`,
@@ -186,9 +186,9 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   looks like a button is `Button asChild` round the link (`apps/web`'s `ButtonLink` does this for
   internal and external links); `buttonVariants()` gives the same look (classes already merged, so
   `wrap` wins over the base) to an element that can't take `asChild`. Pages don't set a button's height or padding.
-  `disabledReason`: while it's disabled, a short line under it says why (OT-2 A: "Write a reason
+  `disabledReason`: while it's disabled, a short line under it says why (Joel: "Write a reason
   first."), read with it; only where the page has a reason.
-- `Chip` and `chipVariants`: a chip you press (CH-1 A): the browse chip everywhere (browse, a
+- `Chip` and `chipVariants`: a chip you press: the browse chip everywhere (browse, a
   story's page, Share's theme picker, chosen filters, Admin themes). `chosen`: the brand outline,
   the pale brand fill, bold words and a ✓ (`ChipTick` when `asChild` puts the look on a `Link` or
   a `label`). `add`: the dashed "+ Add" chip. A chip of several controls (an Admin theme's name and
@@ -198,7 +198,7 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   (Draft, Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new
   file), `success` (Published), `warning` (Taken down, Hidden), `danger` (Not accepted). My
   submissions and the moderators' list.
-- `Confirm`: the one "Are you sure?" step (CD-1 A, CD-2 B), shown in place of the buttons that
+- `Confirm`: the one "Are you sure?" step, shown in place of the buttons that
   opened it: a bold `question`, the detail (children: a line, a list), the action
   (`confirmLabel`, `onConfirm`) and the way out (`onCancel`; "Keep it" for `danger`, "Cancel"
   otherwise). Focus lands on the question, never the action; Escape is the way out; it's an
@@ -208,7 +208,7 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   action can't go ahead now (a stale page), so its button waits while the way out still works.
   `danger`: a danger outline and button. Used for Limits save, Consent & legal save, removing
   staff, and My submissions' Edit.
-- `DangerZone`: every delete that can't be undone (DL-1 A as changed, DL-2 A): a red-outlined,
+- `DangerZone`: every delete that can't be undone (as changed): a red-outlined,
   faintly red box with a warning sign in its title ("Danger zone", "Danger zone (Admins)") and a
   solid danger button with a bin ("Delete"). Pressing it shows a danger `Confirm` in its place
   (`question`, `detail`, `confirmLabel`, `onConfirm`), or the page's own step (`children`, with
@@ -216,23 +216,23 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   button when the step closes. `disabled` (a stale page, another action running) holds both the
   Delete button and the step's action button. An Admin's Delete in moderation, "Delete my
   account", and Delete on My submissions.
-- `Checkbox`: the site's check box (CB-1 A): a 22 px box with the field edge, dark brand when
+- `Checkbox`: the site's check box: a 22 px box with the field edge, dark brand when
   ticked, the whole line pressable. `card` puts the line in a pale brand box (the agreement step,
   Share's sharing box; its edge turns danger with `aria-invalid`); `boxAfter` puts the box at the
   line's end (the Themes panel's "★ Highlighted").
-- `Switch`: on/off (SW-1 B), only where it acts at once ("Favourites only"). A ✓ in the knob when
+- `Switch`: on/off, only where it acts at once ("Favourites only"). A ✓ in the knob when
   on, the field edge when off. `checked`, `onCheckedChange`, its words as children.
-- `Tabs` and `tabId`: underlined tabs (TB-1 A, Consent & legal): one row, two rows of two on
+- `Tabs` and `tabId`: underlined tabs (Consent & legal): one row, two rows of two on
   phones; arrow keys move and choose. The page draws the panel with `aria-labelledby={tabId(…)}`.
-- `ChoiceCards`: big radio cards (CB-2 B, Share's Written / Video / Audio), the chosen one with a
+- `ChoiceCards`: big radio cards (Share's Written / Video / Audio), the chosen one with a
   2 px brand edge.
-- `SegmentedChoice`: a rounded tray of radios, the chosen one filled (CB-2 B, donate's One-off /
-  Monthly; kept, MG-1 B).
-- `Disclosure`: an open/close section (DS-1 A+E 4) on the native `<details>`: closed, link
+- `SegmentedChoice`: a rounded tray of radios, the chosen one filled (donate's One-off /
+  Monthly; kept).
+- `Disclosure`: an open/close section on the native `<details>`: closed, link
   words with a solid triangle; open, `variant` `short` (default; the content hangs from a grey
   bar: "See all versions", "How to format it") or `long` (words and content in a light panel:
   "Read the full version 3"). `summary` is the words to press.
-- `Notice`: something that just happened or needs attention (NT-1 A1): a tinted box, the whole
+- `Notice`: something that just happened or needs attention: a tinted box, the whole
   box rounded, a 4 px bar on the left and the kind's plain icon. `kind`: `danger` (it went
   wrong), `warning` (needs a second look), `success` (done), `info` (worth knowing); `title`: a
   bold first line. It adds no role: pass `role="alert"` or `role="status"` as the page announces
@@ -243,15 +243,15 @@ Text (round 3, TX-1 to TX-6 A, Joel, 21 November 2026): pages hold no text looks
   picture would clash. Plain one-line messages inside lists and red error words under a field
   aren't notices either, and neither is a page whose whole content is that the thing isn't here
   ("This draft isn't available", a preview or a story under review that's gone): that is the
-  page's state, a plain `Card`. Padding and gap are in px (A1's), so large text grows the
+  page's state, a plain `Card`. Padding and gap are in px (the chosen notice design's), so large text grows the
   words, not the space.
-- `Quiet`: quiet context that isn't news (NT-2 B): a plain grey box (Share's weekly limit line,
+- `Quiet`: quiet context that isn't news: a plain grey box (Share's weekly limit line,
   an empty My submissions).
 - `fieldVariants`: the field look, for a control the library doesn't have yet.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.
 - `browserThemeColour`: the page background, light and dark, for `theme-color` meta tags.
 
-Keyboard focus is one look on everything pressable (MG-4 A): the site's 2 px outline with a gap
+Keyboard focus is one look on everything pressable: the site's 2 px outline with a gap
 (the theme's `:focus-visible`, or `has-[:focus-visible]:outline-*` on a label round a hidden
 input). Text boxes keep their glow.
 

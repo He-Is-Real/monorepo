@@ -3,7 +3,7 @@ import nx from '@nx/eslint-plugin';
 import webUi from '@heisreal/web-ui/eslint';
 import baseConfig from '../../eslint.config.mjs';
 
-// D32: Clerk runs in the browser only. Its session cookie reaches web's server incidentally
+// Clerk runs in the browser only. Its session cookie reaches web's server incidentally
 // (same origin), but web never reads, logs, stores or forwards it, or any request header that
 // could carry a token. These rules enforce that in all of web's code.
 // A guardrail against honest mistakes, not a security boundary: code review is the other half
@@ -72,7 +72,7 @@ const TOKEN_SELECTORS = [
 // to run on the server; cookies and every other rule above still apply to it.
 const API_USER_CLIENT = 'src/lib/api-user.ts';
 
-// The second carve-out (rate limiting, RL-8 A, Joel 2026-11-21; logging, LG-2 and LG-4 A, Joel
+// The second carve-out (rate limiting, Joel 2026-11-21; logging, Joel
 // 22–24 Nov 2026; apps/web/README.md): the proxy's counter key is the visitor's address, and the
 // request's wide event carries the address, the browser's user agent and the trace Google's front
 // end gives it. So this one file may read exactly these request headers, by their literal names:

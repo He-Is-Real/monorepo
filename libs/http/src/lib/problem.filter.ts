@@ -38,7 +38,7 @@ export interface FieldError {
   message: string;
 }
 
-/** Throw this for a problem with a stable `code` (D30). */
+/** Throw this for a problem with a stable `code`. */
 export class ProblemException extends HttpException {
   constructor(
     status: HttpStatus,
@@ -62,7 +62,7 @@ export class ProblemException extends HttpException {
 }
 
 /**
- * Every error as `application/problem+json` (D30). Unknown errors become a bare 500 with no
+ * Every error as `application/problem+json`. Unknown errors become a bare 500 with no
  * detail: messages are logged, never echoed (they could hold testimony text). The database being
  * unreachable (it's restarting: SurrealDB runs on Spot) is `503 service_restarting` with
  * `Retry-After` (docs/product/behaviour/errors.md, "When the database restarts").

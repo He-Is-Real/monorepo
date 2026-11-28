@@ -20,7 +20,7 @@ import { AppModule } from '../src/app/app.module';
 const MINUTE = 60_000;
 const LIMIT = RATE_LIMITS.staffRefused.limit;
 
-/** Our generic server error (D30), the only thing a limited caller sees (RL-5). */
+/** Our generic server error, the only thing a limited caller sees. */
 const GENERIC = {
   type: 'about:blank',
   title: 'Internal server error',
@@ -28,7 +28,7 @@ const GENERIC = {
 };
 
 /**
- * Rate limits on api-admin (RL-2, Joel 2026-11-21: "dont rate limit moderators or admins
+ * Rate limits on api-admin (Joel 2026-11-21: "dont rate limit moderators or admins
  * themselves when authed but do rate limit unauthenticated requests strictly") through its real
  * AppModule and a real SurrealDB, on the test's clock (nothing waits on real time). Only
  * requests refused for sign-in count, per address; signed-in staff are never counted.

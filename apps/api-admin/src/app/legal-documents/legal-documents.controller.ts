@@ -38,7 +38,7 @@ const isDocument = (d: string): d is DocumentName =>
 /** The text's limit, as the contract's and the schema's (characters). */
 export const MAX_CONTENT = 100_000;
 
-/** A field error, as RFC 9457 `errors[]` (D30). */
+/** A field error, as RFC 9457 `errors[]`. */
 const invalid = (pointer: string, code: string, message: string) =>
   new ProblemException(
     HttpStatus.BAD_REQUEST,
@@ -138,7 +138,7 @@ const iso = (d: string) => new Date(d).toISOString();
 
 /**
  * api-admin.yaml, tag LegalDocuments (plan 4e): the four legal texts, each a series of immutable
- * versions numbered from 0, for Admins at /admin/consent (D1). An admin edits the
+ * versions numbered from 0, for Admins at /admin/consent. An admin edits the
  * latest version's Markdown and saves the result as the next number, in force at once. Nothing
  * here changes or deletes a version: the database refuses that anyway, whoever asks.
  */
@@ -196,7 +196,7 @@ export class LegalDocumentsController {
   /**
    * PublishLegalVersion: saves `content` as version `version`, which must be one after the
    * latest (409 `document_changed` otherwise: another admin saved meanwhile). The version names
-   * the admin who published it (`publishedBy`, R3: from their own user record, never the
+   * the admin who published it (`publishedBy`, from their own user record, never the
    * request); the database sets its release date. It is in force the moment it commits.
    */
   @Post(':document/versions')
@@ -209,7 +209,7 @@ export class LegalDocumentsController {
   ) {
     if (!isDocument(document)) throw notFound();
     const input = parsePublish(body);
-    // Who saves it: the admin's own user record, from their own database session (D27).
+    // Who saves it: the admin's own user record, from their own database session.
     const user = await this.people.run(req, async ({ user }) => user);
     let results: unknown[];
     try {

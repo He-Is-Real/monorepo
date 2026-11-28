@@ -39,7 +39,7 @@ interface Answer {
 }
 
 /**
- * Recent public answers, in memory, per running copy (R13): served for 30 seconds, and kept for
+ * Recent public answers, in memory, per running copy: served for 30 seconds, and kept for
  * 30 minutes as the fallback while the database restarts. No timers: an answer's age is
  * checked only when a request asks for it, so an idle copy costs nothing and its cache dies
  * with it (Cloud Run bills per request and scales to zero). A `Map` keeps insertion order, so
@@ -128,7 +128,7 @@ export function representationOf(res: Response): unknown {
 }
 
 /**
- * R13: answers a GET from memory when it was answered in the last 30 seconds, otherwise asks the
+ * Answers a GET from memory when it was answered in the last 30 seconds, otherwise asks the
  * handler. If the handler can't reach the database (it's restarting), the newest copy kept in the
  * last 30 minutes is served instead, with `Cache-Control: no-store` so no browser or CDN keeps
  * it; with no copy, the error stands (`503 service_restarting`). Only `200` answers whose handler set an `ETag` (`withETag`: every public query) are
@@ -219,7 +219,7 @@ export class PublicCacheInterceptor implements NestInterceptor {
 }
 
 /**
- * The memory cache's part of the request's wide event (LG-12, Joel 24 Nov 2026): `cache.hit`
+ * The memory cache's part of the request's wide event (Joel 24 Nov 2026): `cache.hit`
  * (answered from memory, fresh or as the restart fallback), `cache.stale` (the fallback, served
  * because the database was away), `cache.age_ms` (how old the answer from memory was) and
  * `cache.not_modified` (the browser already had it: a `304`, set as the response finishes). Plain; nothing about a person.

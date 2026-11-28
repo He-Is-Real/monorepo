@@ -23,8 +23,8 @@ export interface BrowseQuery {
   /** Full-text search, trimmed; `null` = no search. */
   q: string | null;
   /**
-   * Themes' ids, unique and sorted: only stories that carry every one (BS-6 B). Empty = any. An
-   * id that isn't a theme is ignored by the query (themes plan v3, A8: a link to a deleted theme
+   * Themes' ids, unique and sorted: only stories that carry every one. Empty = any. An
+   * id that isn't a theme is ignored by the query (themes plan v3: a link to a deleted theme
    * shows every story).
    */
   themes: string[];
@@ -128,7 +128,7 @@ export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
   }
 
   // The theme and format: the filter every story list shares (libs/story-filters).
-  // `theme` repeats, one value per theme (BS-6 B).
+  // `theme` repeats, one value per theme.
   const rawThemes = query['theme'];
   let themes: string[] = [];
   if (

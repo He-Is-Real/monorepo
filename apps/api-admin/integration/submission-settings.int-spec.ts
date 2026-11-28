@@ -15,8 +15,8 @@ import { AppModule } from '../src/app/app.module';
 import { useBodyParser } from '../src/app/body-parser';
 
 /**
- * The submission limits (W3, D94, D112, D113) through api-admin's real AppModule on its own
- * login (D13) and a real SurrealDB, as /admin/limits calls them: read them with their version,
+ * The submission limits (W3) through api-admin's real AppModule on its own
+ * login and a real SurrealDB, as /admin/limits calls them: read them with their version,
  * save the whole set at that version (If-Match), and the audit row the database writes. Every
  * answer is checked against api-admin.yaml.
  */
@@ -42,7 +42,7 @@ describe('submission settings (api-admin)', () => {
     mediaMaxSeconds: 900,
     // Joel, 2026-11-20: the largest picture file, 3 MiB.
     imageMaxBytes: 3_145_728,
-    // G3 B: the deletion times, read as their defaults before any admin saved them.
+    // The deletion times, read as their defaults before any admin saved them.
     rejectedRetentionDays: 90,
     editingRetentionDays: 186,
   };
@@ -82,7 +82,7 @@ describe('submission settings (api-admin)', () => {
       migrator,
       `SELECT * OMIT id, updatedAt, changedBy, changedByRole FROM ONLY submissionSettings:current`,
     ).then(([r]) => r);
-  /** R3: no audit log; the row keeps who changed it last, and their role. */
+  /** No audit log; the row keeps who changed it last, and their role. */
   const changedBy = () =>
     rows(
       migrator,

@@ -153,7 +153,7 @@ test.describe('behaviour', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/about`);
     const banner = page.locator('[data-consent-banner]');
     await expect(banner).toContainText('Our testimony consent has changed');
-    // A region named by its heading, as before the notice look (NT-1 A1).
+    // A region named by its heading, as before the notice look.
     await expect(
       page.getByRole('region', { name: 'Our testimony consent has changed' }),
     ).toBeVisible();
@@ -259,7 +259,7 @@ test.describe('behaviour', () => {
     );
     await page.getByText('See all versions').click();
     await expect(page.locator('[data-versions] [data-version]')).toHaveCount(2);
-    // An open/close section (DS-1 A+E 4) opens and closes from the keyboard: Enter, then Space.
+    // An open/close section opens and closes from the keyboard: Enter, then Space.
     const howTo = page.locator('summary', { hasText: 'How to format it' });
     const cheatSheet = page.locator('[data-cheat-sheet]');
     await expect(cheatSheet).toBeHidden();
@@ -287,7 +287,7 @@ test.describe('behaviour', () => {
     );
     await confirm.getByRole('button', { name: 'Cancel' }).click();
     await expect(confirm).toHaveCount(0);
-    // Focus goes back to the Save button that opened the step (CD-1 A).
+    // Focus goes back to the Save button that opened the step.
     await expect(
       page.getByRole('button', { name: 'Save as version 2…' }),
     ).toBeFocused();
@@ -314,7 +314,7 @@ test.describe('behaviour', () => {
     ).toContainText('v2 · ');
   });
 
-  // CS-1 C4 (Joel, 2026-11-17): underlined tabs with each text's current version and date, and
+  // Joel, 2026-11-17: underlined tabs with each text's current version and date, and
   // the chosen text in the address.
   test('/admin/consent: tabs give each text’s version and date, and the address keeps the text', async ({
     page,

@@ -17,7 +17,7 @@ import {
 import { NoRoleRequired } from '@heisreal/roles';
 import type { Request } from 'express';
 
-/** A UUID v7, as the browser makes them (LG-1b A). */
+/** A UUID v7, as the browser makes them. */
 const REFERENCE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 /** A page's path: no query or fragment (a query can hold search words). */
@@ -30,7 +30,7 @@ const FIELDS: ReadonlySet<string> = new Set(['reference', 'route', 'kind']);
 
 /**
  * This route's path. Its request body is never logged (`apiUserWideEvents`), not even when
- * refused or rate-limited: an exception to LG-9b's "refusals log the body" (coordinator
+ * refused or rate-limited: an exception to "refusals log the body" (coordinator
  * decision, Codex review of #286), because anyone may call it and could otherwise write their
  * own text into our logs. A refusal logs only fixed metadata: the failed field names and checks.
  */
@@ -74,7 +74,7 @@ function parseReport(body: unknown): {
 }
 
 /**
- * `POST /v1/error-reports` (LG-1c, LG-9a; Joel 22–24 Nov 2026): the browser's small report of a
+ * `POST /v1/error-reports` (Joel 22–24 Nov 2026): the browser's small report of a
  * failure our servers couldn't see, a crash in our JavaScript or a call that got no answer. It
  * writes one `event: "error_report"` line with the person's reference, and stores nothing,
  * so it answers while the database is restarting too.

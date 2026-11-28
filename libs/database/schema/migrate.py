@@ -102,7 +102,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# The declarative schema, one file per area (R10, 2026-11-05), applied in name order as one step.
+# The declarative schema, one file per area (2026-11-05), applied in name order as one step.
 SCHEMA_FILE = re.compile(r"^schema-\d{2}-[a-z]+(-[a-z]+)*\.surql$")
 CLERK = "access-clerk.surql"
 RESET = "dev_database_reset"
@@ -155,7 +155,7 @@ class RetryableCommitError(Exception):
     """The server refused a step's COMMIT with a retryable conflict: nothing was kept."""
 
 
-# The retries rule (Joel, 2026-11-27, retries-cap.html; RT-1 A: three tries IN ALL, the first
+# The retries rule (Joel, 2026-11-27, retries-cap.html: three tries IN ALL, the first
 # included). The services share their own copy (libs/logging MAX_TRIES). A deploy that runs out
 # fails, and the developer applying it sees why; waiting for the database to start is a deadline,
 # not a count (wait_until).
@@ -680,7 +680,7 @@ def migrate(client, top, data, params, deadline):
 
     # 2. The token, then read-only checks.
     lease = None
-    # Taking the token: MAX_TRIES tries (RT-14: it was 10).
+    # Taking the token: MAX_TRIES tries (it was 10).
     for attempt in range(MAX_TRIES):
         try:
             lease = run(client, "token", in_transaction(BOOKKEEPING, TAKE_TOKEN), {"migration_bundle": bundle_id})

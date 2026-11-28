@@ -2,13 +2,13 @@ import { sanitizeStoryFilters, toggleTheme } from '@heisreal/story-filters';
 import type { BrowseParams, BrowseSort, StoryFormat } from './browse';
 
 // The browse page's state lives in its URL (`/stories?q=&theme=&theme=&format=&sort=&pages=`; `theme`
-// once per chosen theme, BS-6 B), so links,
-// Back and reloads show the same stories (D55: "the position is kept in the URL"). Anything the
+// once per chosen theme; themes stack), so links,
+// Back and reloads show the same stories ("the position is kept in the URL"). Anything the
 // API would refuse is dropped here rather than turned into an error page.
 
 export interface BrowseFilters {
   q: string;
-  /** The chosen themes' ids, sorted: stories with every one (BS-6 B, Joel 2026-11-21). */
+  /** The chosen themes' ids, sorted: stories with every one (Joel 2026-11-21). */
   themes: string[];
   format: StoryFormat | null;
   sort: BrowseSort;
@@ -101,7 +101,7 @@ export function browseHref(
   return sp.size ? `/stories?${sp}` : '/stories';
 }
 
-/** Each theme turns on and off on its own (BS-6 B). */
+/** Each theme turns on and off on its own. */
 export { toggleTheme };
 
 /** The API call for these filters (`lib/browse.ts`). */

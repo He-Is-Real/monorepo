@@ -12,7 +12,7 @@ import {
 import { draft, grantUpload, processed, submit } from './support/world';
 
 /**
- * Video and audio uploads (M2 plan PR 7; D65, D80, D113; R12). api-user's own login writes a
+ * Video and audio uploads (M2 plan PR 7). api-user's own login writes a
  * storyFile row once it has created the video at Bunny, and the row's event points the person's
  * draft at it. The database refuses everything else: no session or other service writes the
  * story's file pointer, a file belongs to one story, and the per-person upload limits hold
@@ -172,7 +172,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       { format: 'video', bunnyVideoId: dans },
     ]);
     // Nor a system user (the migrator, dev-seed): a story points only at its own rows, for
-    // everyone (R12; Codex, #188 review). A shared row is detached, deleted and hidden through
+    // everyone (Codex, #188 review). A shared row is detached, deleted and hidden through
     // one story while the other still shows it.
     expect(
       error(
@@ -294,7 +294,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       { detached: false, processing: 'ready' },
     ]);
     // Processing writes the file's row, and steps the story's version (what its owner reads
-    // changed: D29's ETag): version 3.
+    // changed: the ETag): version 3.
     expect((await story('gus_v')).version).toBe(3);
     await grantUpload(apiUser, {
       video: second,

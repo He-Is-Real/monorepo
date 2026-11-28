@@ -3,7 +3,7 @@ import type { MediaUrls } from './media-urls';
 import type { ThemeRef } from './themes';
 
 /**
- * A published clip's stored fields (R12: the storyFile row `story.mediaFile` points at; its id is
+ * A published clip's stored fields (the storyFile row `story.mediaFile` points at; its id is
  * the Bunny video id). Never sent as they are.
  */
 export interface StoredMedia {
@@ -16,7 +16,7 @@ export interface StoredMedia {
 
 /**
  * A story's stored image: a written story's image, an audio story's picture or a video's own
- * thumbnail (M2 plan PR 10). R12: the storyFile row `story.image.file` points at (its id is the
+ * thumbnail (M2 plan PR 10). The storyFile row `story.image.file` points at (its id is the
  * path; its size). Never sent as it is.
  */
 export interface StoredImage {
@@ -26,7 +26,7 @@ export interface StoredImage {
 }
 
 /**
- * `components.yaml#/components/schemas/StorySummary`: a card. What D55's balanced masonry
+ * `components.yaml#/components/schemas/StorySummary`: a card. What the balanced masonry
  * predicts heights from: the picture's size (clip or image), and a bounded excerpt to measure.
  * No metrics, nothing about the submitter, no playback or storage data.
  */
@@ -60,7 +60,7 @@ export const FETCH_CHARS = EXCERPT_CHARS + 60;
 
 /**
  * A story's published files as StoredMedia[] (`media`), the clip's length (`durationSeconds`) and
- * StoredImage (`image`), for `SELECT … FROM story`. R12: read through the story's pointers to its
+ * StoredImage (`image`), for `SELECT … FROM story`. Read through the story's pointers to its
  * storyFile rows; only the fields a reader uses, never `processing`, which the public can't read
  * anyway.
  */
@@ -75,9 +75,9 @@ export const FILE_FIELDS = `
   } AS image`;
 
 /**
- * The card fields of a published story, for `SELECT … FROM story` (R11: one story table; its
+ * The card fields of a published story, for `SELECT … FROM story` (one story table; its
  * publish date is on its current approved status entry). Only the start of the description and
- * text: a description can be 5,000 characters and a text 10,000 (A3). Only the file fields a
+ * text: a description can be 5,000 characters and a text 10,000. Only the file fields a
  * card uses (FILE_FIELDS).
  */
 export const SUMMARY_FIELDS = `
@@ -135,7 +135,7 @@ export function clipPicture(
   };
 }
 
-/** A card; thumbnail and image links are signed by the same `MediaUrls` as the story page (D52). */
+/** A card; thumbnail and image links are signed by the same `MediaUrls` as the story page. */
 export function toSummary(row: SummaryRow, urls: MediaUrls): StorySummary {
   const picture = clipPicture(row.media?.[0], row.image, urls);
   return {

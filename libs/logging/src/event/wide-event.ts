@@ -36,11 +36,11 @@ import { clientKind } from './user-agent';
 export { type ServiceFields, serviceFields };
 
 /**
- * One wide event per request or job (the writing-logs skill; LG-2 C, Joel 22 Nov 2026): started
+ * One wide event per request or job (the writing-logs skill, Joel 22 Nov 2026): started
  * at the edge, given fields while the work runs, written once when it ends, success or failure.
- * Field names and data classes: the skill's tables and LG-2 of the logging decision doc.
+ * Field names and data classes: the skill's tables and the logging decision doc's log event shape.
  *
- * Each event is also an OpenTelemetry span (LG-15 D, `@heisreal/logging/tracing`) when tracing
+ * Each event is also an OpenTelemetry span (`@heisreal/logging/tracing`) when tracing
  * is on: started with the event, ended when it is written, with `timeDb` and `timeExternal` as
  * its child spans. Its trace id is the event's `ref`. Tracing off (locally, tests): no spans, and
  * everything else is the same.
@@ -63,7 +63,7 @@ function openSpan(
       ? otel.setSpanContext(ROOT_CONTEXT, {
           traceId: incoming.traceId,
           spanId: incoming.parentSpanId,
-          // Everything is recorded and sent (LG-6 A), whatever the caller's flag said.
+          // Everything is recorded and sent, whatever the caller's flag said.
           traceFlags: TraceFlags.SAMPLED,
           isRemote: true,
         })
@@ -133,7 +133,7 @@ export type Outcome =
   | 'refused'
   | 'error';
 
-/** Outcomes whose long text is written in full (LG-2e, LG-9b B). */
+/** Outcomes whose long text is written in full. */
 const PLAIN_LONG_TEXT: ReadonlySet<Outcome> = new Set([
   'error',
   'input_refused',
@@ -165,7 +165,7 @@ interface ExternalTiming {
 
 /**
  * Where an event goes: stdout (Cloud Run hands it to Cloud Logging, London), which also hands it
- * to every sink added with `addLogSink` (Axiom, LG-3; `@heisreal/logging/axiom`). Tests replace
+ * to every sink added with `addLogSink` (Axiom; `@heisreal/logging/axiom`). Tests replace
  * the list to capture events.
  */
 export type { LogSink };
@@ -195,7 +195,7 @@ function emit(severity: Severity, entry: Record<string, unknown>): void {
 export const MAX_ENTRY_BYTES = 200_000;
 
 /**
- * Whether this process has written a request or job event yet (LG-12, Joel 24 Nov 2026): the
+ * Whether this process has written a request or job event yet (Joel 24 Nov 2026): the
  * first one it writes is its cold start (`process.cold_start: true`), every later one `false`.
  */
 let eventWritten = false;
@@ -283,7 +283,7 @@ export class WideEvent {
   private readonly db: Timing = { calls: 0, total_ms: 0 };
   private readonly external: Record<string, ExternalTiming> = {};
   private readonly startedAt = performance.now();
-  /** How long the process had been up when this work started (`process.uptime_ms`, LG-12). */
+  /** How long the process had been up when this work started (`process.uptime_ms`). */
   private readonly uptimeMs = Math.round(process.uptime() * 1000);
   /** Set by {@link write}: whether this is the first event the process writes. */
   private coldStart?: boolean;
@@ -346,7 +346,7 @@ export class WideEvent {
   }
 
   /**
-   * Long text (hash unless error, LG-9c): decided when the event is written. In full under
+   * Long text (hash unless error): decided when the event is written. In full under
    * `path` when the work ends in an error, an input refusal or a rate limit; otherwise only
    * `<path>_hash` (general key). `<path>_length` either way.
    */
@@ -429,7 +429,7 @@ export class WideEvent {
           : 'INFO';
     const body: Record<string, unknown> = structuredClone(this.fields);
     body['outcome'] = outcome;
-    // The search terms live only on the separate search event (LG-2g A).
+    // The search terms live only on the separate search event.
     delete body['search'];
     const plain = PLAIN_LONG_TEXT.has(outcome);
     for (const [path, value] of this.longTexts) {
@@ -446,7 +446,7 @@ export class WideEvent {
       merge(body, { debug: { plain_content: plain } });
     }
     if (this.db.calls) merge(body, { db: this.db });
-    // The job's whole time, start to written (LG-14b A, Joel 25 Nov 2026): one field for every
+    // The job's whole time, start to written (Joel 25 Nov 2026): one field for every
     // job event, whoever writes it (the media worker, the workflow service's result writer).
     if (this.kind === 'job')
       merge(body, { job: { duration_ms: this.elapsedMs() } });
@@ -492,9 +492,9 @@ export class WideEvent {
   }
 
   /**
-   * Ends the span with the plain, low-variety fields only (LG-15: the logs' data classes): the
+   * Ends the span with the plain, low-variety fields only (the logs' data classes): the
    * method, route pattern, status, outcome, error type and code, job name, and the cold start
-   * and uptime (LG-12).
+   * and uptime.
    */
   private endSpan(): void {
     const span = this.span;
@@ -522,7 +522,7 @@ export class WideEvent {
           attributes[path] = value;
         }
       }
-      // Whether this was the instance's first piece of work, and how long it had been up (LG-12).
+      // Whether this was the instance's first piece of work, and how long it had been up.
       if (this.coldStart !== undefined) {
         attributes['process.cold_start'] = this.coldStart;
       }
@@ -607,8 +607,8 @@ export function currentEvent(): WideEvent | undefined {
 }
 
 /**
- * A fact about the current work: a field on its event while there is one still open (LG-2 C:
- * lines inside a request are folded into it). Otherwise its own line: for background work outside
+ * A fact about the current work: a field on its event while there is one still open
+ * (lines inside a request are folded into it). Otherwise its own line: for background work outside
  * any request, or for work that goes on after its request's event was written (the caller hung
  * up), in which case the line carries that request's `ref`, trace and service so it still joins.
  */
@@ -687,7 +687,7 @@ export function retryLimitFields(limit: RetryLimit): LogFields {
 }
 
 /**
- * The one ERROR line every "the tries ran out" writes (RT-3, Joel, 2026-11-27: "for now just
+ * The one ERROR line every "the tries ran out" writes (Joel, 2026-11-27: "for now just
  * log"; one shape, so a single Axiom monitor can watch `event == "retry_limit"` later). Always a
  * line of its own, even inside a request or job (like the immediate unexpected-error line), with
  * that work's `ref`, so it can be found without reading every event. Never throws.
@@ -702,7 +702,7 @@ export function writeRetryLimit(limit: RetryLimit): void {
 
 /**
  * The trace id of the current request or job as a Pub/Sub message attribute (`traceparent`,
- * W3C format; LG-4 A), for a job this work puts on a queue. Empty outside any event.
+ * W3C format), for a job this work puts on a queue. Empty outside any event.
  */
 export function traceAttributes(): Record<string, string> {
   const event = currentEvent();
@@ -834,7 +834,7 @@ export interface SearchEventInput {
 }
 
 /**
- * The separate search event (LG-2g A, Joel 24 Nov 2026): the terms, filters, result count,
+ * The separate search event (Joel 24 Nov 2026): the terms, filters, result count,
  * timing and outcome plain; who searched only as `hs1:` hashes (`client.ip_hash`,
  * `user.email_hash`, `user.id_hash`), never plain, not on error. No `ref`, no trace field, no
  * session or token hash, no account age: nothing joins it to the request's own event.
@@ -925,7 +925,7 @@ export function writeErrorLine(
   }
 }
 
-/** What a browser's error report says went wrong (LG-1c, LG-9a). */
+/** What a browser's error report says went wrong. */
 export type ErrorReportKind = 'browser_crash' | 'no_answer';
 
 export interface ErrorReportInput {
@@ -939,7 +939,7 @@ export interface ErrorReportInput {
 }
 
 /**
- * The browser's small report of a failure the servers couldn't see (LG-1c, LG-9a; Joel 22–24 Nov
+ * The browser's small report of a failure the servers couldn't see (Joel 22–24 Nov
  * 2026): `event: "error_report"` with the person's reference as its `ref` (and the trace field),
  * so searching the reference finds it; the page's route and the kind (`browser_crash`,
  * `no_answer`); who sent it, plain like every request's `client`. Nothing else: the browser

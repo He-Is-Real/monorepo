@@ -33,7 +33,7 @@ export function describeRolePolicy(route: RegisteredRoute): {
 }
 
 /**
- * The global role guard (D1), installed by `ClerkAuthModule`:
+ * The global role guard, installed by `ClerkAuthModule`:
  * - `@RequiresRole(minimum)` authenticates the caller (401 if not signed in) and answers 403
  *   `role_required` unless the token's role is at least `minimum`;
  * - `@NoRoleRequired(reason)` passes;

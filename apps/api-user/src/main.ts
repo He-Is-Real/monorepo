@@ -1,5 +1,5 @@
 /**
- * api-user: the signed-in person's own reads and commands (Clerk JWT on every route), plus signed webhooks (D33, D35). Signs in as service:api_user; personal queries run as the person (D27).
+ * api-user: the signed-in person's own reads and commands (Clerk JWT on every route), plus signed webhooks. Signs in as service:api_user; personal queries run as the person.
  * See project docs: context/future/architecture/service-topology.md
  */
 import { Logger } from '@nestjs/common';
@@ -11,12 +11,12 @@ import { apiUserWideEvents } from './app/wide-events';
 import { startTracing } from '@heisreal/logging/tracing';
 import { readSecret } from '@heisreal/secrets/read';
 
-// First: OpenTelemetry spans to Axiom where OpenTofu configured them (LG-15; off locally).
+// First: OpenTelemetry spans to Axiom where OpenTofu configured them (off locally).
 startTracing({ service: 'api-user', read: (name) => readSecret(name) });
 
 async function bootstrap() {
-  // D31: the browser calls this service directly, from web's origin only (CORS_ALLOWED_ORIGINS).
-  // rawBody: Clerk's and Bunny's webhooks are verified over the exact bytes they signed (D33).
+  // The browser calls this service directly, from web's origin only (CORS_ALLOWED_ORIGINS).
+  // rawBody: Clerk's and Bunny's webhooks are verified over the exact bytes they signed.
   const app = await NestFactory.create(AppModule, {
     cors: corsOptions(),
     rawBody: true,

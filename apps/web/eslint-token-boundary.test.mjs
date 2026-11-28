@@ -1,4 +1,4 @@
-// Regression probes for web's token boundary (D32, apps/web/eslint.config.mjs), from #44's
+// Regression probes for web's token boundary (apps/web/eslint.config.mjs), from #44's
 // reviews: each forbidden pattern must give a no-restricted-* error, and the patterns web needs
 // must stay clean. Run by the `lint` target (`lint-rules`). The rules are a guardrail against
 // honest mistakes, not a security boundary: code review is the other half.

@@ -1,4 +1,4 @@
-// The WIF attribute mapping that gates ci-dev-seeder (dev_seed_gate.cel.tftpl, D50), evaluated
+// The WIF attribute mapping that gates ci-dev-seeder (dev_seed_gate.cel.tftpl), evaluated
 // with a CEL engine against GitHub OIDC claim fixtures: only "Reset dev data" and "Dev
 // behavioural tests", dispatched on main, may start dev-seed.
 //

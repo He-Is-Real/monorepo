@@ -17,7 +17,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { canonicalIp } from './ip';
 
 /**
- * The request's wide event for every API (writing-logs skill; LG-2 C, LG-4 A; Joel 22–24 Nov
+ * The request's wide event for every API (writing-logs skill; Joel 22–24 Nov
  * 2026). Express middleware, added first in each service's `main.ts` with
  * `app.use(wideEvents('api-user'))`, so it runs before CORS, the rate limiters, guards,
  * interceptors and the exception filter: a refusal at any of them still ends in the event.
@@ -29,7 +29,7 @@ import { canonicalIp } from './ip';
  *   exception filter records errors; `timeDb` / `timeExternal` add timings.
  * - It is written once, when the response is closed (also when the caller hangs up), after the
  *   answer has gone; writing never throws into the request.
- * - It is also the request's OpenTelemetry server span (LG-15 D, `@heisreal/logging/tracing`),
+ * - It is also the request's OpenTelemetry server span (`@heisreal/logging/tracing`),
  *   named by the route pattern (`GET /v1/stories/:id`), never the address, with the database and
  *   outside calls as child spans. Its trace id is the `ref`.
  *
@@ -50,7 +50,7 @@ export function wideEvents(
   }: {
     /**
      * Paths whose request body is never logged, not hashed and not in full, whatever the
-     * outcome: an exception to LG-9b's "refusals log the body", for anonymous routes anyone could
+     * outcome: an exception to "refusals log the body", for anonymous routes anyone could
      * use to write their own text into our logs (api-user's `/v1/error-reports`). Their
      * refusals still log the failed field names and checks (fixed metadata, never the values).
      */
@@ -182,7 +182,7 @@ function finishRequest(
 export const requestEvent = currentEvent;
 
 /**
- * Writes the separate search event for a search on this request (LG-2g A): who searched is
+ * Writes the separate search event for a search on this request: who searched is
  * taken from the request (its address, user agent, and the signed-in person if any) and written
  * only as search-key hashes; the terms go only here, never on the request's own event.
  */

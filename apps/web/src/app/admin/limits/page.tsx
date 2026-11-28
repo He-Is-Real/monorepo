@@ -18,11 +18,11 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * /admin/limits (W3, D94, D112, D113): the submission limits everyone shares stories under, in
+ * /admin/limits (W3): the submission limits everyone shares stories under, in
  * plain words with their units, and saving new ones after a confirmation. For Admin and above
- * (D1): the page asks api-admin from the browser with the person's own token (D31), and
- * api-admin refuses anyone else; web's server renders the same shell for everyone (D32) and only
- * hands over api-admin's address. The page uses the site's full content width (SL-1 C, Joel
+ * (the role on their Clerk account): the page asks api-admin from the browser with the person's own token, and
+ * api-admin refuses anyone else; web's server renders the same shell for everyone and only
+ * hands over api-admin's address. The page uses the site's full content width (Joel
  * 2026-11-17): the groups down the side, one group's limits beside them.
  */
 export default async function AdminLimitsPage() {

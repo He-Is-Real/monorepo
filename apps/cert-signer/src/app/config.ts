@@ -12,11 +12,11 @@ export interface SignerConfig {
   ca: X509Certificate;
   /** The machines that may hold a certificate; the same list Google's provider allows. */
   allowed: ReadonlySet<string>;
-  /** How long a new certificate is valid (default 24 hours; Joel, 2026-11-08, W1-A). */
+  /** How long a new certificate is valid (default 24 hours; Joel, 2026-11-08). */
   lifetimeHours: number;
   /** The authority's Cloud KMS key version. */
   kmsKeyVersion: string;
-  /** The private bucket holding each machine's newest certificate (W2-1 A; newest.ts). */
+  /** The private bucket holding each machine's newest certificate (newest.ts). */
   recordsBucket: string;
 }
 

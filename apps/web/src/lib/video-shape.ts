@@ -1,6 +1,6 @@
 /**
- * What the browser can tell about a chosen video or audio file before it uploads (thumbnail crop
- * TC-4, Joel 2026-11-21): its length, and for a video its shape (width and height as it's shown,
+ * What the browser can tell about a chosen video or audio file before it uploads (thumbnail crop,
+ * Joel 2026-11-21): its length, and for a video its shape (width and height as it's shown,
  * a phone's "turn this" note applied) and whether this browser can play it.
  *
  * The browser's own quick look comes first (the same one that reads the length). When it can't

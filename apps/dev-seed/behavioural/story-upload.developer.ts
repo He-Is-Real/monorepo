@@ -8,20 +8,20 @@ import { codeSent } from './clerk-card';
 
 // A video story end to end on dev (M2 plan PR 7): a Clerk test user shares a real 2-second clip
 // at /share, which api-user creates at Bunny Stream and signs, the browser uploads by TUS and
-// submit checks; the story is then pending with that video, titled with the story id only (D69).
+// submit checks; the story is then pending with that video, titled with the story id only.
 // Developer-run, like the upload spike (`pnpm nx run dev-seed:upload-spike`): it reads the Stream
-// library key to check the video (D50), which CI's behavioural job can't. Needs ffmpeg with
+// library key to check the video, which CI's behavioural job can't. Needs ffmpeg with
 // libx264 and your gcloud ADC.
 //
 // The test user (a `+clerk_test` address: Clerk's dev instance takes the fixed code 424242) is
 // signed up on first use and ticks the boxes a person would (plan 4e): the terms of use step the
 // first time (or after the terms change), then the testimony consent on /share the first time it
 // shares (or after it changes). It leaves the optional social media sharing box unticked. It's
-// a trusted submitter on dev (dev-seed's testAccounts, D112), so the weekly limit doesn't stop a
+// a trusted submitter on dev (dev-seed's testAccounts), so the weekly limit doesn't stop a
 // second run; until a reset has marked it, it may submit once a week, and the test says so
 // before uploading anything.
 // What's left behind: nothing of the story. The test deletes it as the person
-// would (D71), which deletes its video at Bunny, and deletes the video itself if anything failed
+// would, which deletes its video at Bunny, and deletes the video itself if anything failed
 // before that. A Stream video has no storage folder to remove (the empty-folder finding is the
 // images zone's). Its agreements stay on its account, as anyone's would.
 const TEST_USER = 'upload-behaviour+clerk_test@example.com';
@@ -225,7 +225,7 @@ test('a test user shares a 2-second video: it reaches Bunny, and the story is pe
       timeout: 60_000,
     });
 
-    // Bunny has the video, titled with the story id only (D69).
+    // Bunny has the video, titled with the story id only.
     const video = (await (await stream(`/videos/${videoId}`)).json()) as {
       title: string;
     };
@@ -272,8 +272,8 @@ test('a test user shares a 2-second video: it reaches Bunny, and the story is pe
       media: [{ format: 'video' }],
     });
   } finally {
-    // D50: nothing stays, pass or fail. As the person would: delete it (in any state, ED-3),
-    // which deletes its video at Bunny (D71). The video goes directly too, in
+    // Nothing stays, pass or fail. As the person would: delete it (in any state),
+    // which deletes its video at Bunny. The video goes directly too, in
     // case the story never got it or the delete failed.
     // A cleanup error is reported on its own (soft), so it never hides the test's own failure.
     const cleanupErrors: string[] = [];
@@ -302,7 +302,7 @@ test('a test user shares a 2-second video: it reaches Bunny, and the story is pe
   }
 });
 
-/** Deletes the story, in whatever state it is, as the person would (ED-3). */
+/** Deletes the story, in whatever state it is, as the person would. */
 async function removeStory(page: Page, storyId: string) {
   const id = encodeURIComponent(storyId);
   const mine = await asPerson(page, `/v1/account/stories/${id}`);

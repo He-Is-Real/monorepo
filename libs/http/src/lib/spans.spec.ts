@@ -23,7 +23,7 @@ import { ProblemFilter } from './problem.filter';
 import { wideEvents } from './wide-events';
 
 /**
- * OpenTelemetry spans (LG-15 D): each request is one server span named by its route pattern, with
+ * OpenTelemetry spans: each request is one server span named by its route pattern, with
  * its database and outside calls as child spans, all in the trace whose id is the request's `ref`.
  */
 
@@ -117,7 +117,7 @@ describe('request spans (LG-15)', () => {
       'http.route': '/v1/stories/:id/submit',
       'http.status_code': 201,
       outcome: 'ok',
-      // The instance's first request (LG-12), as on the wide event.
+      // The instance's first request, as on the wide event.
       'process.cold_start': true,
       'process.uptime_ms': event['process'].uptime_ms,
     });
@@ -167,7 +167,7 @@ describe('request spans (LG-15)', () => {
   it('continues the caller’s traceparent: the same trace id, as the event’s ref', async () => {
     const caller = '01a204cc3df67f13903075f14addacc4';
     const { event, spans } = await request({
-      // An unsampled flag is still recorded and sent (no sampling, LG-6 A).
+      // An unsampled flag is still recorded and sent (no sampling).
       traceparent: `00-${caller}-00f067aa0ba902b7-00`,
     });
     expect(event['ref']).toBe('01a204cc-3df6-7f13-9030-75f14addacc4');

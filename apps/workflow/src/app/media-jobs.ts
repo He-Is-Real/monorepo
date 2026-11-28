@@ -11,7 +11,7 @@ import type { QueuedJob } from './media-queue';
  * asks Bunny itself, with the read-only key, just before it calls the writer, and answers with
  * what it found.
  * - `ready`: encoded, with its real facts; `title` is the video's title at Bunny, which is the
- *   story's id (D69), a second check that the video is that story's.
+ *   story's id, a second check that the video is that story's.
  * - `failed`: Bunny couldn't encode it.
  * - `encoding`: Bunny is still working on it (a notice that came early).
  * - `gone`: Bunny has no such video (deleted).
@@ -58,7 +58,7 @@ export class MediaJobNotFound extends Error {
 
 /**
  * After this many failures a job gives up (J4: the table replaces dead letters), and the nightly
- * clean-up's new check picks its file up (the retries rule, kind 2, RT-8: it was 5; Joel,
+ * clean-up's new check picks its file up (the retries rule, kind 2: it was 5; Joel,
  * 2026-11-27). The queue redelivers 10 s, then 20 s, apart, so a job gives up after about 30
  * seconds of trouble.
  */
@@ -207,29 +207,29 @@ export function parseFailure(input: unknown): string {
  * open): read the job and its file, decide, write the file's facts and end the job, together
  * (Joel, 2026-11-07: F1, J5 and the round 3 fix; nothing is computed from an earlier read).
  * - gone: the file isn't one its story shows now (replaced, removed, the story deleted), it isn't
- *   a video or audio file, or a `ready` answer's title isn't the story's id (D69);
+ *   a video or audio file, or a `ready` answer's title isn't the story's id;
  * - stale: an answer that reached the writer at or after this one's `$at` is already in
  *   (storyFile.checkedAt);
  * - applied: every fact written, with checkedAt = `$at`, even when they were already so, so an
  *   older answer arriving later still loses. The file's events then hide or show the story
  *   again (fn::story::check_files) and step its version only if something it shows changed.
- * What a ready answer writes (the render decision, audio-picture-video.html decision 1B):
+ * What a ready answer writes (the render decision, audio-picture-video.html):
  * - a person's video: its facts, never its thumbnailPath (api-user records the file name Bunny's
- *   read-back named when the story is sent; Joel, 2026-11-17, RE-2 B);
+ *   read-back named when the story is sent; Joel, 2026-11-17);
  * - a person's own audio upload (no renderOf): its length only, still `processing`: it is ready
  *   only once its picture video is (approval needs that), so a render job of it opens;
  * - a picture video (renderOf): its facts and its thumbnailPath; if the story's picture is no longer the
  *   one it was made with (thumbnailOf), a render job of it opens (reason picture_changed).
  * A video's picture is never touched here: api-user sets it at Bunny when the story is sent
- * (Joel, 2026-11-17, P1-13 A). Every answer ends the job if it is still open; a job already ended
+ * (Joel, 2026-11-17). Every answer ends the job if it is still open; a job already ended
  * keeps its outcome. A render doesn't open for a waiting or system-hidden story whose file has
- * used its nightly retries (Part 1a, P1-9; Codex r6): the database's mediaJob_rules refuses every
+ * used its nightly retries (Part 1a; Codex r6): the database's mediaJob_rules refuses every
  * new job then, so `render` comes back empty and "a problem on our side" stays.
  * Part 1a (Joel, 2026-11-10; P1a-4 A): what a not-ready answer writes (`$failure`, set by
  * {@link answerVars}):
  * - `unusable`: Bunny's "failed to process", which the writer confirmed ({@link answerFailed}):
  *   the file is `failed` and the job gives up with errorType file_unusable, together. No
- *   automatic re-encode (Joel, 2026-11-17, RE-1 A). The database then sends a story waiting for
+ *   automatic re-encode (Joel, 2026-11-17). The database then sends a story waiting for
  *   review, published or off the site back to its owner at once (fn::story::check_files);
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
@@ -294,7 +294,7 @@ export type WriterAnswer = MediaAnswer;
  * The query's variables: whether the answer is ready, the facts for a file that isn't
  * (`notReady`) and for a ready one (`video`; an audio upload keeps only its length), its
  * thumbnail's file name, which the write puts under a picture video's own folder at Bunny (its
- * file's id, R12; a person's video's is api-user's, RE-2 B).
+ * file's id; a person's video's is api-user's).
  */
 export function answerVars(
   job: string,
@@ -309,7 +309,7 @@ export function answerVars(
     failure: undefined as Failure | undefined,
   };
   if (answer.outcome !== 'ready') {
-    // Part 1a, RE-1 A: Bunny's failure, confirmed by the writer, makes the file failed. A video
+    // Part 1a: Bunny's failure, confirmed by the writer, makes the file failed. A video
     // Bunny no longer has leaves it processing.
     const failure: Failure | undefined =
       answer.outcome === 'gone'
@@ -343,7 +343,7 @@ export interface AnswerResult {
 /**
  * Applies the worker's answer about `video` to the job's file (refused with
  * {@link MediaJobWrongVideo} if that isn't the job's video), signed in as service:workflow (the
- * only login that may set a file's processing, A2), and ends the job, in one transaction.
+ * only login that may set a file's processing), and ends the job, in one transaction.
  * `arrivedAt` is when the worker's call reached the writer (F1): an answer applies only if no
  * answer that arrived at or after it is in. A transaction conflict (another answer, a moderator's
  * step or an erasure on the same person) re-runs it from scratch.
@@ -393,7 +393,7 @@ const BEFORE_FAILED_SQL = `
  * take the worker's word for it (a home PC can never make a file unusable). It asks Bunny itself;
  * unless Bunny says failed too, the answer is set aside (`retry`: the worker leaves the job in the
  * queue, and the next delivery asks again), counting nothing. A confirmed failure makes the file
- * unusable at once (RE-1 A, Joel, 2026-11-17: no automatic re-encode): failed, the job given up
+ * unusable at once (Joel, 2026-11-17: no automatic re-encode): failed, the job given up
  * with errorType file_unusable, and the story sent back to its owner by the database.
  * A Bunny call that fails is the job's failure, as on the render routes ({@link failJob}).
  */

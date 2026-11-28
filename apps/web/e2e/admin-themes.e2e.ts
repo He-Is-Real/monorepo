@@ -12,8 +12,8 @@ import { WEB_SIGNED_IN_URL } from './servers';
 // behaviour runs on one phone and one desktop. An admin changes themes and categories
 // through the panel (phones and keyboards; dragging is never the only way), every change is held
 // on the page, and one Save sends them all after a summary of what reaches beyond the page.
-// Dragging is checked once, on a desktop mouse (A6). A save on themes another admin changed
-// meanwhile asks to reload (A2). The stub api-admin (stub-api-user.mjs) keeps each test's
+// Dragging is checked once, on a desktop mouse. A save on themes another admin changed
+// meanwhile asks to reload. The stub api-admin (stub-api-user.mjs) keeps each test's
 // themes apart by its session: Feelings (Grief, Hope★), Journeys (Coming to faith, Doubt used by
 // 4 stories), Topics (Healing★, Loss★, Work) and an empty Other.
 
@@ -38,7 +38,7 @@ const pill = (page: Page, name: string) =>
 const namesIn = (page: Page, name: string, part: 'highlighted' | 'rest') =>
   zone(page, name, part).locator('[data-theme]');
 
-/** "★ Highlighted" in a theme's panel: a check box whose words are pressed (CB-1 A). */
+/** "★ Highlighted" in a theme's panel: a check box whose words are pressed. */
 async function highlighted(dialog: Locator, on: boolean) {
   const box = dialog.getByRole('checkbox', { name: /Highlighted/ });
   if ((await box.isChecked()) !== on)
@@ -73,7 +73,7 @@ test('/admin/themes fits with 44 px targets, and a theme’s panel, a delete and
   // The panel, with a longer name and Highlighted on.
   let dialog = await panel(page, 'Work');
   await dialog.getByLabel('Name').fill('work and money');
-  // A check box now (SW-1 B, CB-1 A): pressing its words ticks it.
+  // A check box now: pressing its words ticks it.
   await dialog.getByText('★ Highlighted').click();
   await expect(
     dialog.getByRole('checkbox', { name: /Highlighted/ }),

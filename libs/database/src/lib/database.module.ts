@@ -31,7 +31,7 @@ export const RECONNECT = {
 } as const;
 
 /**
- * Record-access sign-in as `service:<username>` (D13 B). surrealdb.js 2.0.8 types
+ * Record-access sign-in as `service:<username>`. surrealdb.js 2.0.8 types
  * `authentication` for system users and tokens only, but signs in with any credentials.
  */
 export async function serviceSignIn(

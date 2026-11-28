@@ -12,7 +12,7 @@ import type { ThemeCategory, ThemeRef } from '@/lib/browse';
 
 /**
  * The submit flow's calls to api-user (api-user.yaml), through web's one api-user client
- * (src/lib/api-user.ts, browser only, D32).
+ * (src/lib/api-user.ts, browser only).
  */
 
 /** The editable fields of a draft, as the flow holds them (strings, never null). */
@@ -68,7 +68,7 @@ export interface MyStory {
    */
   mediaProblem?: 'unusable' | null;
   /**
-   * Part 1a (P1-1, P1-2): which file the system sent it back for, `recording` or `picture` (an
+   * Part 1a: which file the system sent it back for, `recording` or `picture` (an
    * audio story's picture video), while it is still sent back for it; null otherwise.
    */
   unusableFile?: 'recording' | 'picture' | null;
@@ -102,7 +102,7 @@ export interface StoryPicture {
  */
 export const TITLE_MAX = 140;
 
-/** The contract's `SubmissionLimits`: the admin's settings and the person's own (W3, D112). */
+/** The contract's `SubmissionLimits`: the admin's settings and the person's own (W3). */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };
   themes: { min: number; max: number };
@@ -114,7 +114,7 @@ export interface SubmissionLimits {
     nextAvailableAt: string | null;
   };
   /**
-   * Video and audio files (D113): one file's size and length, and new uploads per hour/7 days
+   * Video and audio files: one file's size and length, and new uploads per hour/7 days
    * (pictures never count).
    */
   uploads: {
@@ -131,9 +131,9 @@ export interface SubmissionLimits {
 }
 
 /**
- * The contract's `UploadTarget`: a TUS upload link for the draft's own video (D80), or an image's
+ * The contract's `UploadTarget`: a TUS upload link for the draft's own video, or an image's
  * presigned PUT (M2 plan PR 10). Its `headers` (Bunny's signature for that one file, not a
- * person's token) are `signed` here, so web's D32 rule against touching `.headers` keeps meaning
+ * person's token) are `signed` here, so web's rule against touching `.headers` keeps meaning
  * request headers.
  */
 export interface UploadTarget {
@@ -201,7 +201,7 @@ export const sameField = (
   k: keyof StoryFields,
 ) => same(a[k], b[k]);
 
-/** The fields where `local` differs from `saved`, as a merge patch (D28). */
+/** The fields where `local` differs from `saved`, as a merge patch. */
 export function mergePatch(
   local: StoryFields,
   saved: StoryFields,
@@ -349,7 +349,7 @@ export function shareApi(api: ApiUser) {
           body: {
             title: n.title,
             primaryFormat: format,
-            // A video or audio story's text is optional (D53): none until it has some.
+            // A video or audio story's text is optional: none until it has some.
             body: format === 'written' || n.body.trim() ? n.body : null,
             description: n.description,
             bylineName: n.bylineName || null,
@@ -370,7 +370,7 @@ export function shareApi(api: ApiUser) {
      * RequestUpload (M2 plan PR 7): a TUS link for the draft's video (a new one, or `resume`), or
      * (PR 10) a presigned PUT for its picture.
      * A new one counts against the person's upload limits, so a retry after a lost answer sends
-     * the same Idempotency-Key, version and body, and gets the same video back (D29).
+     * the same Idempotency-Key, version and body, and gets the same video back.
      */
     uploadUrl: async (
       id: string,

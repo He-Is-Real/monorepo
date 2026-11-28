@@ -1,5 +1,5 @@
 /**
- * OpenTelemetry spans (LG-15 D, Joel 25 Nov 2026: "use open telemetry"): each request's and job's
+ * OpenTelemetry spans (Joel 25 Nov 2026: "use open telemetry"): each request's and job's
  * timeline, sent to Axiom's traces dataset (`heisreal-traces`) beside the logs. The wide event
  * stays the record of what happened; spans show where the time went.
  *
@@ -14,7 +14,7 @@
  *   `tools/scripts/otel-nest-check.mjs` (weekly, tofu-drift.yml) fails once it does.
  * - **The Reference is the trace id.** New traces get a UUID v7 trace id ({@link uuidv7TraceIds}),
  *   as `ref` always was; an incoming `traceparent` (the browser's, the media worker's) is
- *   continued. Everything is recorded and sent with the sampled flag `01` (no sampling, LG-6 A).
+ *   continued. Everything is recorded and sent with the sampled flag `01` (no sampling).
  * - **Same data classes as the logs.** Every span leaves through {@link cleanSpan}: only the
  *   attributes in {@link SPAN_ATTRIBUTES} (routes, methods, statuses, outcomes, query names,
  *   outside services and operations, job names), span names without addresses, query strings or
@@ -127,17 +127,17 @@ export class TraceparentOnly implements TextMapPropagator {
   }
 }
 
-/** Trace ids are UUID v7s (the Reference, LG-1b A); span ids are random. */
+/** Trace ids are UUID v7s (the Reference); span ids are random. */
 export const uuidv7TraceIds: IdGenerator = {
   generateTraceId: () => uuidv7().replace(/-/g, ''),
   generateSpanId: () => randomBytes(8).toString('hex'),
 };
 
 /**
- * The only span attributes that leave the process (the logs' data classes, LG-2; LG-15). Ours:
+ * The only span attributes that leave the process (the logs' data classes). Ours:
  * `http.*` (method, route pattern, status), `outcome`, `error.type / code`, `db.*` (SurrealDB and
  * the query's name: a function or a statement and table, never the variables), `external.*` (the
- * service and the HTTP method), `job.name`, `process.cold_start / uptime_ms` (LG-12). Next's own (the website): its route patterns, span
+ * service and the HTTP method), `job.name`, `process.cold_start / uptime_ms`. Next's own (the website): its route patterns, span
  * kinds, fetch cache state and the API host it called. A new attribute needs Joel's decision
  * first (AGENTS.md, logging).
  */
@@ -368,7 +368,7 @@ export class WithoutOwnTelemetry implements SpanProcessor {
 }
 
 /**
- * The process's resource (LG-10, the wide event's `service` group): `service.name / version /
+ * The process's resource (the wide event's `service` group): `service.name / version /
  * revision`, `service.region` and `service.instance` (Cloud Run, once Google's metadata server has
  * answered) and `deployment.environment.name`. Read again for each batch, so the region and
  * instance found after start-up are on every span sent after that.
@@ -471,7 +471,7 @@ type Started = { provider: TracerProvider; exporter: CleanExporter };
 const started = globalThis as { [STARTED]?: Started };
 
 export interface TracingOptions {
-  /** The service or job (`api-user`): `service.name` on every span, like the logs (LG-10). */
+  /** The service or job (`api-user`): `service.name` on every span, like the logs. */
   service: string;
   /** Reads a Secret Manager secret by name (libs/secrets). */
   read?: (secretName: string) => Promise<string>;

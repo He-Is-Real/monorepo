@@ -2,7 +2,7 @@ import { getLegalDocument } from './legal';
 import { renderLegalMarkdown } from './markdown';
 
 // The text the submit flow shows at its end (plan 4e): the latest social media sharing consent,
-// read server-side from api-public-read (D32) through lib/legal, so what the person reads is the
+// read server-side from api-public-read through lib/legal, so what the person reads is the
 // version they agree to. The testimony consent is read in the browser's step (agreement-step.tsx),
 // which knows which version the person agreed to.
 

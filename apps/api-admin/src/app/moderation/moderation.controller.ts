@@ -54,7 +54,7 @@ import { StoryMedia, StoryMediaModule } from './story-media';
 export const MODERATION_LINK_SECONDS = 60 * 60;
 
 /**
- * The moderators' list (MD-3, MD-4: Joel 2026-11-14): every story that is not public, one state
+ * The moderators' list (Joel 2026-11-14): every story that is not public, one state
  * at a time. Moderators see waiting for review (`pending`), being edited (`editing` after it was
  * sent: sent back, or its owner pressed Edit), taken down (`hidden`, by a moderator or by the
  * site) and rejected; Admins also see drafts never sent (`draft`: `editing` with no status entry),
@@ -69,10 +69,10 @@ const LIST_STATES = [
 ] as const;
 type ListState = (typeof LIST_STATES)[number];
 
-/** MQ-1 E: a title search is 1–100 characters once trimmed. */
+/** A title search is 1–100 characters once trimmed. */
 const MAX_SEARCH = 100;
 /**
- * MQ-1 E: the list's orders. `oldest` (the default, the old queue's) and `newest` by when the
+ * The list's orders. `oldest` (the default, the old queue's) and `newest` by when the
  * story entered its state; `changed` by when the story last changed, newest first. Each breaks
  * ties by the row's id, the same way round, so paging never repeats or skips a row.
  */
@@ -87,7 +87,7 @@ const LIST_FIELDS = (
     ${s}.themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes`;
 
 /**
- * The filters a row of state `$state` must pass (revised OQ-2, Joel 2026-11-19): browse's own
+ * The filters a row of state `$state` must pass (Joel 2026-11-19): browse's own
  * theme and format filter (libs/story-filters: stacked themes and one format, `$themes` and `$format`, after
  * `STORY_FILTERS_LET`), and the title containing `$q`, ignoring capitals. `s` names the story;
  * `format` false leaves the format filter out (the format counts).
@@ -116,7 +116,7 @@ function paging(sort: Sort, t: string) {
  * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
  * entry of a story that has moved on is skipped. Bind `$state`, the filters, `$after` = [time,
  * entry id] or NONE, `$take`.
- * `ours` (Part 1a, P1-5, P1-9): a story waiting for review or taken off the site by the system
+ * `ours` (Part 1a): a story waiting for review or taken off the site by the system
  * whose file's check gave up on our side and the nightly retries are used up, or whose job went
  * unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
  */
@@ -155,7 +155,7 @@ function listDraftsSql(sort: Sort): string {
 }
 
 /**
- * MQ-1 E: how many stories each state holds, whatever the filters (drafts only when `$drafts`,
+ * How many stories each state holds, whatever the filters (drafts only when `$drafts`,
  * for an Admin), and how many of the asked state's stories are in each format, with the search
  * and theme applied but not the format filter.
  */
@@ -172,7 +172,7 @@ const STATE_COUNTS_SQL = `
     draft: IF $drafts { array::len(SELECT VALUE id FROM story WHERE currentStatus = NONE) }
   };`;
 
-/** MQ-1 E: the asked state's stories by format, filtered but for the format. */
+/** The asked state's stories by format, filtered but for the format. */
 function formatCountsSql(state: ListState): string {
   return state === 'draft'
     ? `SELECT primaryFormat AS format, count() AS n FROM story
@@ -185,7 +185,7 @@ function formatCountsSql(state: ListState): string {
 /**
  * One story under review (task 3.2): what the public would see, its files' processing state, and
  * its status log with moderators' notes and, on a moderator's entry, the staff member's email
- * (EM-1, Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
+ * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
  * only what an Admin gets: the email and IP address it was sent with (block list).
  */
 const STORY_SQL = `
@@ -210,7 +210,7 @@ const STORY_SQL = `
   FROM storyStatusLog WITH INDEX storyStatusLog_story
     WHERE story = $s ORDER BY at ASC, id ASC;`;
 
-/** EM-2: whether the sender's email and IP address are on the block list (Admins only). */
+/** Whether the sender's email and IP address are on the block list (Admins only). */
 const BLOCKED_SQL = `RETURN {
   email: IF $email != NONE { record::exists(type::record('blockedEmail', $email)) } ELSE { false },
   ip: IF $ip != NONE { record::exists(type::record('blockedIp', $ip)) } ELSE { false }
@@ -266,12 +266,12 @@ interface EntryRow {
   status: string;
   actor: string;
   comment?: Opt<string>;
-  /** On a moderator's entry: the Moderator's or Admin's email (EM-1). */
+  /** On a moderator's entry: the Moderator's or Admin's email. */
   staffEmail?: Opt<string>;
   at: string;
   /** The sent entry's sender IP address, if it is under 30 days old (block list). */
   senderIp?: Opt<string>;
-  /** The sent entry's sender email (EM-1 B: kept as long as the story). */
+  /** The sent entry's sender email (kept as long as the story). */
   senderEmail?: Opt<string>;
 }
 
@@ -296,7 +296,7 @@ function parseLimit(raw: string | undefined): number {
 }
 
 /**
- * The cursor (MQ-1 E): the sort it pages, and the last row's sort time as the database gave it
+ * The cursor: the sort it pages, and the last row's sort time as the database gave it
  * (to the nanosecond) and its own id, so no row repeats or is skipped.
  */
 function encodeCursor(sort: Sort, row: ListRow): string {
@@ -341,7 +341,7 @@ function many(raw: unknown, pointer: string): string[] {
 }
 
 /**
- * The search, browse's theme and format filter (libs/story-filters; revised OQ-2) and the sort,
+ * The search, browse's theme and format filter (libs/story-filters) and the sort,
  * checked: anything else is a `400`.
  */
 function parseFilters(query: {
@@ -356,7 +356,7 @@ function parseFilters(query: {
     return values[0];
   };
   const { filters, errors } = checkStoryFilters({
-    // Themes stack (BS-7): `theme` repeats, one value per theme.
+    // Themes stack: `theme` repeats, one value per theme.
     themes: many(query.theme, '/theme'),
     format: once(query.format, '/format'),
   });
@@ -377,7 +377,7 @@ function parseFilters(query: {
   return { ...filters, sort, q };
 }
 
-/** MD-3: drafts never sent are for Admins only. */
+/** Drafts never sent are for Admins only. */
 function requireAdmin(role?: string): void {
   if (role !== 'Admin') {
     throw new ForbiddenException({
@@ -388,7 +388,7 @@ function requireAdmin(role?: string): void {
   }
 }
 
-/** What a command names in `If-Match` (`reviewTag`, G14 B): `428` missing, `412` not ours. */
+/** What a command names in `If-Match` (`reviewTag`): `428` missing, `412` not ours. */
 function reviewedOf(ifMatch: string | undefined): Reviewed {
   const reviewed = parseReviewTag(ifMatch);
   if (reviewed === undefined) {
@@ -427,11 +427,11 @@ function conditional<T>(
 }
 
 /**
- * api-admin.yaml, tag Moderation (M3 plan PRs 1 and 6; MD-3, MD-4): the moderators' list, one
+ * api-admin.yaml, tag Moderation (M3 plan PRs 1 and 6): the moderators' list, one
  * story, and the decisions on it: approve, send back, reject (from pending, or hidden by the site:
- * P1-9), hide (from approved) and show again (from hidden); an Admin also deletes it (P1-11). Moderator and above on all: the database knows moderators only as api-admin's
+ * never deleted automatically), hide (from approved) and show again (from hidden); an Admin also deletes it. Moderator and above on all: the database knows moderators only as api-admin's
  * login (M3 plan concern C2), so this role check is the one gate, and the integration tests refuse
- * a User on each route. "Approve anyway" and drafts never sent are Admin only (G24, MD-3).
+ * a User on each route. "Approve anyway" and drafts never sent are Admin only.
  */
 @Controller('v1/moderation')
 export class ModerationController {
@@ -443,7 +443,7 @@ export class ModerationController {
   ) {}
 
   /**
-   * One decision (decisions.ts): checked against what the moderator reviewed (`If-Match`, G14 B),
+   * One decision (decisions.ts): checked against what the moderator reviewed (`If-Match`),
    * written as the moderator (their own user record, `by`), answering the story's version and, in
    * `ETag`, what the next decision names.
    */
@@ -459,10 +459,10 @@ export class ModerationController {
     const reviewed = reviewedOf(ifMatch);
     const { role, email: staffEmail } = await this.people.authenticate(req);
     requireAdminForAnyway(anyway, role);
-    // Who decides: the moderator's own user record, from their own database session (D27), and
-    // their email from their verified sign-in (EM-1: the history shows staff who did what).
+    // Who decides: the moderator's own user record, from their own database session, and
+    // their email from their verified sign-in (the history shows staff who did what).
     const by = await this.people.run(req, async ({ user }) => user);
-    // Approve, Approve anyway and Show again put the story on the site (RE-2 B, RE-3 A).
+    // Approve, Approve anyway and Show again put the story on the site.
     if (action === 'approved' || action === 'shownByModerator') {
       await this.confirmVideoPicture(id);
     }
@@ -480,8 +480,8 @@ export class ModerationController {
   }
 
   /**
-   * RE-2 B (Joel, 2026-11-17): a person's video story (not an audio story's picture video) is
-   * approved only while Bunny shows the picture api-user recorded at send (StoryMedia). RE-3 A
+   * Joel, 2026-11-17: a person's video story (not an audio story's picture video) is
+   * approved only while Bunny shows the picture api-user recorded at send (StoryMedia). Also
    * (Joel, 2026-11-17): "Show again" runs the same check, so a hidden story never goes back on
    * the site unchecked.
    */
@@ -574,8 +574,8 @@ export class ModerationController {
   }
 
   /**
-   * OV-1 C (Joel, 2026-11-20): put a rejected story back in the waiting list, unchanged and with
-   * no note (OV-3 A): a `returnedToQueue` entry (→ `pending`).
+   * Joel, 2026-11-20: put a rejected story back in the waiting list, unchanged and with
+   * no note: a `returnedToQueue` entry (→ `pending`).
    */
   @Post('stories/:id/return-to-queue')
   @HttpCode(200)
@@ -590,10 +590,10 @@ export class ModerationController {
   }
 
   /**
-   * An Admin's Delete (P1-11, Joel 2026-11-14): the story in any state an Admin can open, gone as
+   * An Admin's Delete (Joel 2026-11-14): the story in any state an Admin can open, gone as
    * its owner's Delete takes it (decisions.ts, deleteStory), whatever changed since the page was
-   * opened (DEL-3: no If-Match). Then its videos and picture folder go at Bunny at once (DEL-1,
-   * StoryMedia). Moderators are refused (403, DEL-2 A). No Admin's account id is sent or stored:
+   * opened (no If-Match). Then its videos and picture folder go at Bunny at once (Joel 2026-11-14,
+   * StoryMedia). Moderators are refused (403). No Admin's account id is sent or stored:
    * the status log goes with the story, so the database keeps no record of who deleted it.
    */
   @Delete('stories/:id')
@@ -622,7 +622,7 @@ export class ModerationController {
     const { themes, format, sort, q } = parseFilters(req.query);
     const take = parseLimit(limit);
     const after = decodeCursor(cursor, sort);
-    // MD-3: drafts never sent, and how many there are, are for Admins only.
+    // Drafts never sent, and how many there are, are for Admins only.
     const { role } = await this.people.authenticate(req);
     if (state === 'draft') requireAdmin(role);
     const drafts = role === 'Admin';
@@ -667,7 +667,7 @@ export class ModerationController {
         })),
         nextCursor:
           rows.length > take && last ? encodeCursor(sort, last) : null,
-        // MQ-1 E: a Moderator never sees how many drafts there are.
+        // A Moderator never sees how many drafts there are.
         counts: {
           states: drafts ? { ...logged, draft: draft ?? 0 } : logged,
           formats: Object.fromEntries(
@@ -696,11 +696,11 @@ export class ModerationController {
     const s = rows[0];
     if (!s) throw new NotFoundException();
     const { role } = await this.people.authenticate(req);
-    // MD-3: a draft never sent (no status entry) opens for Admins only; to a Moderator it isn't
+    // A draft never sent (no status entry) opens for Admins only; to a Moderator it isn't
     // there, as it isn't on their list.
     if (!s.entry && role !== 'Admin') throw new NotFoundException();
     const sent = log.filter((e) => e.action === 'sent').at(-1);
-    // Block list (G21 D, G24; EM-1 B, EM-2): the address and the email it was sent with, for an
+    // Block list: the address and the email it was sent with, for an
     // Admin to block from the page; Moderators never see them. The address is kept 30 days (then
     // housekeeping clears it), the email as long as the story.
     const admin = role === 'Admin';

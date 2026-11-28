@@ -14,7 +14,7 @@ import { StaleVersionException } from './story-store';
 import { currentEvent } from '@heisreal/logging/event';
 
 /**
- * A video's picture, set at Bunny when the story is sent (Joel, 2026-11-17, P1-13 A: "remove the
+ * A video's picture, set at Bunny when the story is sent (Joel, 2026-11-17: "remove the
  * jobs for picture uploads… If a picture upload fails just ask the user to upload again, before
  * submitting. If picture uploads fails then no submission."). SubmitStory (and sending a story
  * again after Edit) of a video story, after the picture check and the video's own checks, in the
@@ -26,12 +26,12 @@ import { currentEvent } from '@heisreal/logging/event';
  *   untouched first thumbnail ({@link BUNNY_UNTOUCHED}): an earlier Submit may have set a picture
  *   at Bunny and then lost the read-back, which recorded nothing (Codex, #233 review);
  * - otherwise Bunny is told to show the story's picture, fetched through a signed link to the
- *   images zone that expires {@link PICTURE_LINK_SECONDS} after it's made (RE-4 A), or, with no picture any more, its own frame again ({@link BUNNY_FRAME}); then the
+ *   images zone that expires {@link PICTURE_LINK_SECONDS} after it's made, or, with no picture any more, its own frame again ({@link BUNNY_FRAME}); then the
  *   video is read back, and the new picture counts only once Bunny names a new thumbnail file;
  * - on success, api-user's own login records the picture as the video's `thumbnailOf` (NONE for
  *   Bunny's frame), which the database allows only for the story being edited's current picture,
  *   and, in the same write, the thumbnail file Bunny's read-back named as its `thumbnailPath`,
- *   `<video id>/<file name>` (Joel, 2026-11-17, RE-2 B). Nothing needs doing at Bunny only while
+ *   `<video id>/<file name>` (Joel, 2026-11-17). Nothing needs doing at Bunny only while
  *   it shows ({@link VideoPicture.before}) exactly the file already recorded there: any other name
  *   is a picture that reached Bunny late (a send that timed out, another tab), so the picture is
  *   set and read back again. A name Bunny shows that our own confirmed write didn't produce is
@@ -47,7 +47,7 @@ import { currentEvent } from '@heisreal/logging/event';
 export const PICTURE_BUDGET_MS = 20_000;
 
 /**
- * How long the link Bunny fetches the picture through lasts (Joel, 2026-11-17, RE-4 A): signed
+ * How long the link Bunny fetches the picture through lasts (Joel, 2026-11-17): signed
  * right before the set call, it expires 15 seconds later (16 at most: the signer rounds up to the
  * second), before {@link PICTURE_BUDGET_MS} runs out. So a set call this send has given up on can't
  * fetch the picture afterwards: Bunny refuses a link that has expired ("Origin returned HTTP 403",
@@ -70,7 +70,7 @@ export const BUNNY_FRAME = 'thumbnail_1.jpg';
  */
 export const BUNNY_UNTOUCHED = 'thumbnail.jpg';
 
-/** What the person sees when Bunny wouldn't take the picture (Joel, P1-13 A). */
+/** What the person sees when Bunny wouldn't take the picture (Joel). */
 export const PICTURE_FAILED =
   'We couldn’t add your picture. Please add it again, then submit.';
 
@@ -146,7 +146,7 @@ export async function setVideoPicture({
   // Nothing changed since Bunny last took it (a re-send after Edit with the same picture): only
   // while Bunny still shows the very file our own confirmed write recorded. Any other name there
   // is a change that reached Bunny late (a send that timed out, another tab), never accepted
-  // (RE-2 B): the picture is set again and read back. With no picture, a video Bunny has never
+  // (Joel 2026-11-17): the picture is set again and read back. With no picture, a video Bunny has never
   // been given one (its untouched thumbnail, nothing recorded) is kept, and recorded; any other
   // picture there gets Bunny's frame back (a frame put back gets a new name).
   if ((recorded?.picture ?? null) === wanted) {
@@ -167,7 +167,7 @@ export async function setVideoPicture({
       throw new PictureNotTaken('picture links are off');
     }
     const after = await within(budgetMs, async (signal) => {
-      // Signed right before the call, so the link expires inside the budget (RE-4 A).
+      // Signed right before the call, so the link expires inside the budget.
       const source =
         wanted === null
           ? BUNNY_FRAME
@@ -198,7 +198,7 @@ export async function setVideoPicture({
 }
 
 /**
- * api-user's one write to the video's row: its `thumbnailPath` (RE-2 B), and its `thumbnailOf`
+ * api-user's one write to the video's row: its `thumbnailPath`, and its `thumbnailOf`
  * when `picture` is given (null: Bunny's own frame). Only a path that changes is written.
  */
 async function record(

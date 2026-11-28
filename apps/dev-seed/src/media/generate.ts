@@ -1,5 +1,5 @@
 /**
- * Generates the dummy media (D47) with ffmpeg into tmp/dev-seed-media (git-ignored), then checks
+ * Generates the dummy media with ffmpeg into tmp/dev-seed-media (git-ignored), then checks
  * each file with ffprobe against the spec in src/app/media.ts. Run once by a developer before
  * `upload-media`; the files aren't committed (the uploaded copies are the ones that matter,
  * and the spec regenerates equivalent files any time).
@@ -23,7 +23,7 @@ import { exifBlock, readGps, withExif } from './exif';
 import { clipArgs, clipFile, imageArgs, imageFile } from './ffmpeg';
 
 export const MEDIA_DIR = join(__dirname, '../../../../tmp/dev-seed-media');
-const IMAGE_BYTES = { min: 50_000, max: 150_000 }; // D47: 50–150 KB each
+const IMAGE_BYTES = { min: 50_000, max: 150_000 }; // 50–150 KB each
 
 interface Probe {
   width?: number;
@@ -83,7 +83,7 @@ function generateImage(id: string, image: ImageSpec, work: string): void {
   const label = join(work, `${id}.txt`);
   writeFileSync(label, image.label);
   const plain = join(work, imageFile(id));
-  // Lower the quality until the file is inside D47's size range.
+  // Lower the quality until the file is inside the dummy dataset's size range.
   for (const quality of [80, 70, 60, 50, 40, 30, 20]) {
     execFileSync('ffmpeg', imageArgs(image, label, plain, quality), {
       stdio: 'inherit',

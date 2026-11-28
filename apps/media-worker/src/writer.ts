@@ -52,8 +52,8 @@ export function httpWriter(
     } catch {
       return 'no_token';
     }
-    // The job's trace id, so the writer's event joins the worker's (LG-4 A), and its span is a
-    // child of the job's span (LG-15).
+    // The job's trace id, so the writer's event joins the worker's, and its span is a
+    // child of the job's span.
     const event = currentEvent();
     let res: Response;
     try {

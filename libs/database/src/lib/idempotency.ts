@@ -11,7 +11,7 @@ import {
 } from './query';
 
 /**
- * `Idempotency-Key` handling (D29) on the `idempotencyKey` table:
+ * `Idempotency-Key` handling on the `idempotencyKey` table:
  * id = `idempotencyKey:[<service>, <user record>, <key>]`.
  *
  * The key, the request hash and the stored response are written **in the same transaction as
@@ -20,7 +20,7 @@ import {
  * and of two requests racing with one key exactly one commits (the other conflicts, looks the
  * key up again and replays, or gets `422` if its body differs).
  *
- * Keys replay until `expiresAt` (24 h); the nightly housekeeping Job deletes them after that (R4).
+ * Keys replay until `expiresAt` (24 h); the nightly housekeeping Job deletes them after that.
  */
 export type IdempotencyService = 'api-user' | 'api-admin';
 
@@ -97,7 +97,7 @@ const KEY_TAKEN = /already exists/i;
  * other request committed this key, its response is replayed, even when preparing again would
  * now refuse (e.g. a newer terms of use version was saved meanwhile).
  *
- * {@link MAX_TRIES} tries in all, like every conflicting save (the retries rule, RT-4: it was 4).
+ * {@link MAX_TRIES} tries in all, like every conflicting save (the retries rule, it was 4).
  * `deadline` (ms since the epoch): no new attempt starts after it; the last retryable error is
  * thrown instead, as when the attempts run out. Work that waits on others (Bunny) passes its
  * person session's (`PersonContext.deadline`), so it ends before the session does.

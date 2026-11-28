@@ -1,4 +1,4 @@
-// BE-18: outside dev, the deploy and bunny gates are wrapped in production_approval.cel.tftpl, so
+// Outside dev, the deploy and bunny gates are wrapped in production_approval.cel.tftpl, so
 // tofu-apply.yml gets tf-deployer or tf-bunny only in a job in the `production` GitHub
 // environment (which has a required reviewer). Drift still plans unattended. Dev is unwrapped.
 //

@@ -1,5 +1,5 @@
 /**
- * How every picture leaves the device (D53; thumbnail crop TC-7 A, Joel 2026-11-21): the chosen
+ * How every picture leaves the device (thumbnail crop, Joel 2026-11-21): the chosen
  * part of a photo (or a video's frame) redrawn on a canvas as a WebP, which carries no metadata.
  *
  * - At most 2048 px on its longer side (larger pictures are scaled down, smoothly).

@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 
 /**
- * The request's reference (LG-1b A, LG-4 A; Joel 22–24 Nov 2026): a UUID v7, made by the browser
+ * The request's reference (Joel 22–24 Nov 2026): a UUID v7, made by the browser
  * before it sends (or by the first service when no browser sent one), travelling as the W3C
  * `traceparent` trace id (the same 128 bits without dashes) and shown to people as their error
- * "Reference". OpenTelemetry (LG-15, `@heisreal/logging/tracing`) makes new trace ids the same
+ * "Reference". OpenTelemetry (`@heisreal/logging/tracing`) makes new trace ids the same
  * way and continues an incoming one.
  */
 
@@ -81,7 +81,7 @@ export const TRACE_FIELD = 'logging.googleapis.com/trace';
 /**
  * A W3C `traceparent` carrying `traceId`, for a call or message this work starts (the media
  * worker's calls to the result writer, a job put on Pub/Sub): its parent is `spanId` (the work's
- * span), or a new random id when spans are off. Always sampled (`01`, LG-6 A).
+ * span), or a new random id when spans are off. Always sampled (`01`).
  */
 export function traceparentFor(traceId: string, spanId?: string): string {
   return `00-${traceId}-${spanId ?? randomBytes(8).toString('hex')}-01`;

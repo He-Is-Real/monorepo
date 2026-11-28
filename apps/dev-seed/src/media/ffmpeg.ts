@@ -1,7 +1,7 @@
 import { type ClipSpec, type ImageSpec } from '../app/media';
 
 /**
- * ffmpeg arguments for the dummy media (D47): a moving test pattern with its label burned in and
+ * ffmpeg arguments for the dummy media: a moving test pattern with its label burned in and
  * a tone (video), a tone (audio), or a still test pattern with its label (image). Arguments are
  * passed as an array (no shell). The label is read from a file (`textfile`), so it needs no
  * escaping. Small on purpose: low frame rate, high CRF, mono 64 kb/s audio.

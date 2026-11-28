@@ -1,5 +1,5 @@
 /**
- * Obviously fake story text (D47): plain sentences that say they're test content, so nothing
+ * Obviously fake story text: plain sentences that say they're test content, so nothing
  * on dev can be mistaken for a real testimony. Deterministic: the same dataset every reset.
  */
 const SENTENCES = [

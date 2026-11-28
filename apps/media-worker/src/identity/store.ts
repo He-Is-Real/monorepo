@@ -1,5 +1,5 @@
 /**
- * The worker's identity on disk (W1-A): one directory per user, 0700, every file 0600.
+ * The worker's identity on disk: one directory per user, 0700, every file 0600.
  *
  *   ca.pem                    our authority's certificate (public): checks each new certificate
  *   identity.json             machine name, Google project, pool, provider, service account,
@@ -12,7 +12,7 @@
  *                             and nothing ever sees a certificate without its key.
  *   keys/pending.pem          the next key (private), saved before it is sent for a certificate
  *                             and used for every retry until that certificate is installed, so a
- *                             lost reply can be asked for again (W3-1 A; Joel, 2026-11-09).
+ *                             lost reply can be asked for again (Joel, 2026-11-09).
  *
  * Default place: $XDG_STATE_HOME/heisreal/worker-identity (~/.local/state/...), so it survives a
  * restart; WORKER_IDENTITY_DIR overrides it. Nothing here is ever printed.
@@ -74,7 +74,7 @@ async function writePrivate(path: string, content: string): Promise<void> {
 /**
  * Makes a rename in `dir` survive a power cut: syncing the file alone doesn't keep its new name
  * (fsync(2)). Without it, a pending key renewal has already used could be gone after a restart,
- * and its replacement would be refused (W3-1 A). Windows can't open a directory: skipped there.
+ * and its replacement would be refused. Windows can't open a directory: skipped there.
  */
 async function syncDir(dir: string): Promise<void> {
   if (process.platform === 'win32') return;
@@ -118,7 +118,7 @@ export class IdentityStore {
     return join(this.keysDir, 'current.pem');
   }
 
-  /** The next key, saved before renewal asks for its certificate (W3-1 A). */
+  /** The next key, saved before renewal asks for its certificate. */
   get pendingPath(): string {
     return join(this.keysDir, 'pending.pem');
   }

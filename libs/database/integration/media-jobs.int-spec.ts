@@ -60,7 +60,7 @@ describe('mediaJob: who may do what', () => {
     publicRead = await t.service('api_public_read');
     await createPeople(t, { pat: 'user_pat' });
     await trustSubmitters(t, 'pat');
-    // More drafts and uploads than a person may have at once (D94, D113): not what's tested here.
+    // More drafts and uploads than a person may have at once: not what's tested here.
     await run(
       migrator,
       `UPDATE submitterLimits:pat SET openDraftsMax = 100, uploadRequestsPerHour = 100,
@@ -191,7 +191,7 @@ describe('mediaJob: who may do what', () => {
     });
   });
 
-  // P1-9 (Joel, 2026-11-14: "Retries must be capped"): every path that opens a job of a file meets
+  // Joel, 2026-11-14: "Retries must be capped": every path that opens a job of a file meets
   // the one cap in the database (mediaJob_rules, fn::media::retries_used). After the original
   // check and 3 nightly retries gave up on our side, a waiting story's file gets no new job,
   // whoever opens it, and the moderators' "a problem on our side" stays.

@@ -1,5 +1,5 @@
 /**
- * Renewal (W1-A; Joel, 2026-11-08: a new key and certificate every 6 hours, each valid 24 hours,
+ * Renewal (self-renewing worker certificates; Joel, 2026-11-08: a new key and certificate every 6 hours, each valid 24 hours,
  * both settings): make a new key, ask the signing service for a certificate for it (proving the
  * current one with the current key), check what came back, swap it in, delete the old key.
  * A copied certificate dies within its lifetime; the key it belongs to is gone the moment the
@@ -7,7 +7,7 @@
  *
  * The new key is saved (keys/pending.pem) before it is sent, and every retry sends that same key
  * until its certificate is installed: if the signing service issued one but the reply was lost,
- * the retry gets that same certificate back (W3-1 A; Joel, 2026-11-09).
+ * the retry gets that same certificate back (Joel, 2026-11-09).
  */
 import {
   createPrivateKey,
@@ -198,7 +198,7 @@ export function startRenewal(options: {
       const wait = retryWait(retryMs, validTo, now());
       failures += 1;
       log({
-        // Finding the way back is exempt from the retries rule (RT-2 A): it keeps trying. From
+        // Finding the way back is exempt from the retries rule: it keeps trying. From
         // the third failure in a row each line also carries the shared retry_limit fields.
         ...(failures >= MAX_TRIES
           ? retryLimitFields({

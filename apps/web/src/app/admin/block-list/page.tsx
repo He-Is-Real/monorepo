@@ -18,10 +18,10 @@ export function generateMetadata(): Metadata {
 }
 
 /**
- * /admin/block-list (G21 D, G24; Joel 2026-11-11): the blocked emails and IP addresses, and
- * adding and removing them. For Admins only (D1): the page asks api-admin from the browser with
- * the person's own token (D31), and api-admin refuses anyone else; web's server renders the same
- * shell for everyone (D32) and only hands over api-admin's address. `?ip=` fills in an address
+ * /admin/block-list (Joel 2026-11-11): the blocked emails and IP addresses, and
+ * adding and removing them. For Admins only: the page asks api-admin from the browser with
+ * the person's own token, and api-admin refuses anyone else; web's server renders the same
+ * shell for everyone and only hands over api-admin's address. `?ip=` fills in an address
  * to block, from a story's moderation view.
  */
 export default async function AdminBlockListPage({

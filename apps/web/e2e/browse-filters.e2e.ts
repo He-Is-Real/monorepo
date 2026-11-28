@@ -10,12 +10,12 @@ import {
   textSetting,
 } from './helpers';
 
-// The Stories page's filters (BS-1 C, Joel 2026-11-20: "for compact search implement option
-// C"). From 1024 px screens (BS-5 B, Joel 2026-11-21) "Favourites only", sort, format and every
+// The Stories page's filters (Joel 2026-11-20: "for compact search implement option
+// C"). From 1024 px screens (Joel 2026-11-21) "Favourites only", sort, format and every
 // theme are a column beside the stories, and only the search box sits above them. On portrait
 // tablets and phones a "Filters" button beside the search box opens them in a panel, and what's
-// chosen shows under the search box as removable chips, with a count on the button. Themes stack
-// (BS-6 B): a story shows only if it has every chosen theme. Everything stays in the address.
+// chosen shows under the search box as removable chips, with a count on the button. Themes stack:
+// a story shows only if it has every chosen theme. Everything stays in the address.
 
 /** One phone and one tablet: the panel. */
 const PANEL_DEVICES = ['phone-320', 'ipad-mini-portrait'];
@@ -59,7 +59,7 @@ test.describe('tablets and phones: the Filters panel', () => {
       'aria-current',
       'true',
     );
-    // The chosen chip has the ✓ (CH-1 A); the others don't.
+    // The chosen chip has the ✓; the others don't.
     await expect(
       panel.getByRole('link', { name: 'Hope' }).locator('[data-chip-tick]'),
     ).toBeVisible();
@@ -215,7 +215,7 @@ test.describe('computers: the filters column', () => {
   });
 });
 
-// BS-5 B (Joel, 2026-11-21): the column from 1024 px screens (small laptops, landscape tablets);
+// Joel, 2026-11-21: the column from 1024 px screens (small laptops, landscape tablets);
 // the Filters button below that (portrait tablets, phones). Beside the column the stories take 2
 // columns until about 1200 px, then 3.
 test.describe('where the column starts', () => {
@@ -266,7 +266,7 @@ test.describe('where the column starts', () => {
   });
 });
 
-// BS-5 B exactly at its edge (Codex, #259): 1023 px has the Filters button, 1024 px the column
+// The filters column exactly at its 1024 px edge (Codex, #259): 1023 px has the Filters button, 1024 px the column
 // with 2 story columns beside it.
 test('the column starts at exactly 1024 px', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'one computer, resized');
@@ -297,7 +297,7 @@ test('the column starts at exactly 1024 px', async ({ page }, info) => {
   }
 });
 
-// BS-8 B (Joel 2026-11-21, round 3): from about 1760 px screens the story list (search box and 3
+// Joel 2026-11-21, round 3: from about 1760 px screens the story list (search box and 3
 // story columns) is as wide as Home's content and centred on the screen like every other page,
 // the heading lined up with it, and the filters column to its left, outside the site's width.
 // From about 1480 px the filters and the 3 story columns are centred together (the heading lined
@@ -396,7 +396,7 @@ test('a desktop screen keeps the column at Large text, the Filters button from V
   }
 });
 
-// BS-6 B (Joel, 2026-11-21): themes stack, and a story shows only if it has every chosen theme.
+// Joel, 2026-11-21: themes stack, and a story shows only if it has every chosen theme.
 test.describe('stacked themes', () => {
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(({}, info) => {
@@ -463,7 +463,7 @@ test.describe('stacked themes', () => {
     for (const address of [
       '/stories?theme=hope&theme=faith',
       '/stories?theme=faith&theme=hope&theme=hope',
-      // An id that isn't a theme filters nothing (A8).
+      // An id that isn't a theme filters nothing.
       '/stories?theme=faith&theme=no_such_theme&theme=hope',
     ]) {
       await page.goto(address);

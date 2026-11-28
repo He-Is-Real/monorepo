@@ -412,7 +412,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  // P1-2 (G17 B), P1-6 A (Joel, 2026-11-14): an audio story's picture video couldn't be used:
+  // Joel, 2026-11-14: an audio story's picture video couldn't be used:
   // the recording is asked for again, and a picture if they like.
   test('a story whose picture couldn’t be used asks for the recording again', async ({
     page,

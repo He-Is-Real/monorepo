@@ -12,7 +12,7 @@ export type ConfirmProps = {
   /** The action button's words ("Delete story", "Yes, save"). */
   confirmLabel: React.ReactNode;
   /**
-   * The way out (CD-2 B, Joel, 20 November 2026): "Keep it" when deleting, "Cancel" for saves
+   * The way out (Joel, 20 November 2026): "Keep it" when deleting, "Cancel" for saves
    * and edits. Defaults to "Keep it" for `danger`, "Cancel" otherwise.
    */
   cancelLabel?: React.ReactNode;
@@ -38,7 +38,7 @@ export type ConfirmProps = {
 } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'role'>;
 
 /**
- * The one "Are you sure?" step (CD-1 A and CD-2 B, Joel, 20 November 2026). It sits in place of
+ * The one "Are you sure?" step (Joel, 20 November 2026). It sits in place of
  * the buttons that opened it and works the same everywhere:
  * - a bold question, the detail (a line or a list), the action button named for what it does,
  *   and the way out, side by side (stacked full width on phones);

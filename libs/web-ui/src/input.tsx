@@ -8,7 +8,7 @@ import { useFieldControl } from './field';
 export type InputProps = Omit<React.ComponentProps<'input'>, 'size'> & {
   /**
    * `compact` (default): small text, a search box beside drop-downs. `standard`: normal text,
-   * everywhere people type (TF-1 B).
+   * everywhere people type.
    */
   size?: FieldSize;
 };

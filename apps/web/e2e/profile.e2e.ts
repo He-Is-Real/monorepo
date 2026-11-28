@@ -55,7 +55,7 @@ const EVERY_STATUS = [
     title: 'Waiting one',
     submittedAt: SENT,
   },
-  // Sent, then taken down to edit; last changed 1 November 2026: kept 186 days (G3 B).
+  // Sent, then taken down to edit; last changed 1 November 2026: kept 186 days.
   {
     id: 's_editing',
     status: 'editing',
@@ -98,7 +98,7 @@ const EVERY_STATUS = [
     title: 'Not accepted one',
     submittedAt: SENT,
     rejectionFeedback: FEEDBACK,
-    // Rejected 3 November 2026: deleted 90 days later (G3 B).
+    // Rejected 3 November 2026: deleted 90 days later.
     decidedAt: '2026-11-03T12:00:00.000Z',
   },
 ].map((s, i) => ({
@@ -209,12 +209,12 @@ test.describe('behaviour', () => {
       status: 'Sent back',
       actions: ['Continue editing', 'Preview', 'Delete'],
     });
-    // G2: a hidden story shows as it is.
+    // A hidden story shows as it is.
     expect(await offers('Hidden one')).toEqual({
       status: 'Not on the site right now',
       actions: ['Preview', 'Edit', 'Delete'],
     });
-    // G5: one a moderator took down says so.
+    // One a moderator took down says so.
     expect(await offers('Taken down one')).toEqual({
       status: 'Taken down by our team',
       actions: ['Preview', 'Edit', 'Delete'],
@@ -225,7 +225,7 @@ test.describe('behaviour', () => {
       actions: ['Preview', 'Delete'],
     });
     // The moderator's note, under "What our team said", while sent back or not accepted, and
-    // why a moderator took it down (MD-2).
+    // why a moderator took it down.
     for (const title of ['Sent back one', 'Not accepted one']) {
       await expect(row(page, title).locator('[data-feedback]')).toContainText(
         `What our team said${FEEDBACK}`,
@@ -236,7 +236,7 @@ test.describe('behaviour', () => {
     ).toContainText(`What our team said${TAKE_DOWN_REASON}`);
     await expect(page.locator('[data-feedback]')).toHaveCount(3);
     // A draft or a story being edited says when it goes if nobody touches it, and a rejected
-    // story when it goes (G3 B); nothing waiting, published or hidden does.
+    // story when it goes; nothing waiting, published or hidden does.
     await expect(
       row(page, 'My draft').locator('[data-draft-expiry]'),
     ).toHaveText(
@@ -270,7 +270,7 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', '/account/stories/s_pending/preview');
   });
 
-  // Part 1a (Joel, 2026-11-10; G2): a file that couldn't be used, and a video being fixed.
+  // Part 1a (Joel, 2026-11-10): a file that couldn't be used, and a video being fixed.
   test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed', async ({
     page,
     request,
@@ -291,7 +291,7 @@ test.describe('behaviour', () => {
           status: 'editing',
           title: 'Unusable video',
           mediaProblem: 'unusable',
-          // Sent back for its file 1 November 2026: kept 186 days (G3 B).
+          // Sent back for its file 1 November 2026: kept 186 days.
           updatedAt: '2026-11-01T12:00:00.000Z',
         },
         {
@@ -338,14 +338,14 @@ test.describe('behaviour', () => {
     await expect(
       video.getByRole('link', { name: 'Upload another file' }),
     ).toHaveAttribute('href', '/share?draft=s_video');
-    // G3 B: still being edited, so it says when it goes if nobody touches it.
+    // Still being edited, so it says when it goes if nobody touches it.
     await expect(video.locator('[data-draft-expiry]')).toHaveText(
       'If you don’t change this story, we’ll delete it after 6 May 2027.',
     );
     await expect(
       row(page, 'Unusable recording').locator('[data-media-problem]'),
     ).toHaveText('We couldn’t use your recording. Please upload another file.');
-    // P1-2 (G17 B), P1-6 A: an audio story's picture video failed: the recording is asked for
+    // An audio story's picture video failed: the recording is asked for
     // again, and a picture if they like.
     const picture = row(page, 'Unusable picture');
     await expect(picture.locator('[data-status]')).toHaveText(
@@ -357,7 +357,7 @@ test.describe('behaviour', () => {
     await expect(
       picture.getByRole('link', { name: 'Upload your recording again' }),
     ).toHaveAttribute('href', '/share?draft=s_picture');
-    // P1-1: sent back for its file, and the new one is in.
+    // Sent back for its file, and the new one is in.
     const ready = row(page, 'New file in');
     await expect(ready.locator('[data-status]')).toHaveText(
       'Ready to send again',
@@ -384,7 +384,7 @@ test.describe('behaviour', () => {
       'Delete',
     ]);
     // Codex r1 F6: a video a moderator took down won't come back by itself; it shows the reason
-    // (MD-2) instead.
+    // instead.
     const takenDown = row(page, 'Video taken down');
     await expect(takenDown.locator('[data-status]')).toHaveText(
       'Taken down by our team',
@@ -517,7 +517,7 @@ test.describe('behaviour', () => {
     await expect(story.locator('[data-confirm]')).toContainText(
       'It comes off the site straight away',
     );
-    // "Cancel" (an edit's way out, CD-2 B) leaves it on the site.
+    // "Cancel" (an edit's way out) leaves it on the site.
     await story.getByRole('button', { name: 'Cancel' }).click();
     expect(await me.stories()).toEqual([['p1', 'approved']]);
     await story.getByRole('button', { name: 'Edit' }).click();
@@ -626,7 +626,7 @@ test.describe('behaviour', () => {
     });
     await page.goto(PROFILE);
     const story = row(page, 'Keep me');
-    // In the Danger zone (DL-2 A), opened from the keyboard.
+    // In the Danger zone, opened from the keyboard.
     await story.getByRole('button', { name: 'Delete' }).focus();
     await page.keyboard.press('Enter');
     const step = story.getByRole('alertdialog', {

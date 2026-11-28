@@ -1,5 +1,5 @@
 /**
- * The media worker's own Google identity (W1-A; Joel, 2026-11-08): a certificate from our
+ * The media worker's own Google identity (Joel, 2026-11-08): a certificate from our
  * authority instead of anyone's gcloud login. Set up once per machine with
  * `tools/scripts/worker-identity.sh enrol <machine>`; from then on the worker renews it itself.
  */
@@ -8,7 +8,7 @@ import { idTokens, serviceAccountClient } from './google';
 import { httpRequestCertificate, MAX_TIMER_MS, startRenewal } from './renewal';
 import { defaultIdentityDir, IdentityStore } from './store';
 
-/** Default: a new key and certificate every 6 hours (Joel, 2026-11-08, W1-A). */
+/** Default: a new key and certificate every 6 hours (Joel, 2026-11-08). */
 const DEFAULT_RENEW_HOURS = 6;
 
 export async function workerIdentity(

@@ -3,7 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { WEB_SIGNED_IN_URL } from './servers';
 
-// The admin and moderation pages share one header (Joel, 2026-11-17), centred (OQ-4 D, Joel
+// The admin and moderation pages share one header (Joel, 2026-11-17), centred (Joel
 // 2026-11-19): the admin pages' links, the h1 and the description are centred in the site's
 // default container on every page, so nothing jumps sideways when an admin switches pages,
 // whether the page scrolls or not and however wide its content is; each page's content is

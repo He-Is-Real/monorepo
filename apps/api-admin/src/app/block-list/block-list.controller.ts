@@ -43,7 +43,7 @@ interface Row {
   note: string | null;
 }
 
-/** A note's longest length, in characters (BN-2, Joel 2026-11-22). */
+/** A note's longest length, in characters (Joel 2026-11-22). */
 export const NOTE_MAX = 500;
 
 const invalid = (pointer: string, code: string, message: string) =>
@@ -95,7 +95,7 @@ function onlyNote(body: Record<string, unknown>): void {
 }
 
 /**
- * Blocking's optional body (BN-2): `{ note }`. A missing body, or a missing, `null` or blank note,
+ * Blocking's optional body: `{ note }`. A missing body, or a missing, `null` or blank note,
  * is no note (`undefined`).
  */
 function parseBlockNote(body: unknown): string | undefined {
@@ -106,7 +106,7 @@ function parseBlockNote(body: unknown): string | undefined {
 }
 
 /**
- * A note change, JSON Merge Patch (D28): the body is required. An omitted `note` leaves it as it is
+ * A note change, JSON Merge Patch: the body is required. An omitted `note` leaves it as it is
  * (`unchanged`); `null` or blank clears it (`undefined`); otherwise the new note.
  */
 const UNCHANGED = Symbol('unchanged');
@@ -144,14 +144,13 @@ function listValue(kind: Kind, raw: string): string {
 }
 
 /**
- * api-admin.yaml, tag BlockList (G21 D, G24; Joel 2026-11-11; m3-plan-and-m2-extras.html, "Block
- * list"): the block list at /admin/block-list, Admins only (D1). A blocked email can't create an
+ * api-admin.yaml, tag BlockList (Joel 2026-11-11; m3-plan-and-m2-extras.html, "Block
+ * list"): the block list at /admin/block-list, Admins only. A blocked email can't create an
  * account or send a story; a blocked IP address can't send a story (api-user checks both); reading
  * is never blocked. Entries are permanent until an Admin removes them, and hold who added them,
- * when, and an optional note on why (BN-1 to BN-7, Joel 2026-11-22), which any Admin may change
- * later. Adding answers 201 when the entry is new and 200 when it was already listed (AB-1 A, Joel
- * 2026-11-28); adding something already listed changes nothing (it keeps its first adder and note,
- * AB-2 A).
+ * when, and an optional note on why (Joel 2026-11-22), which any Admin may change
+ * later. Adding answers 201 when the entry is new and 200 when it was already listed (Joel
+ * 2026-11-28); adding something already listed changes nothing (it keeps its first adder and note).
  */
 @Controller('v1/admin/block-list')
 export class BlockListController {
@@ -192,7 +191,7 @@ export class BlockListController {
     return this.add(req, res, 'emails', raw, body);
   }
 
-  /** ChangeEmailNote (BN-4 A): sets or clears its note. */
+  /** ChangeEmailNote: sets or clears its note. */
   @Patch('emails/:email')
   @RequiresRole('Admin')
   changeEmailNote(@Param('email') raw: string, @Body() body: unknown) {
@@ -219,7 +218,7 @@ export class BlockListController {
     return this.add(req, res, 'ips', raw, body);
   }
 
-  /** ChangeIpNote (BN-4 A): sets or clears its note. */
+  /** ChangeIpNote: sets or clears its note. */
   @Patch('ips/:ip')
   @RequiresRole('Admin')
   changeIpNote(@Param('ip') raw: string, @Body() body: unknown) {
@@ -234,7 +233,7 @@ export class BlockListController {
     await this.remove('ips', raw);
   }
 
-  /** 201 when this call put it on the list, 200 when it was already there (AB-1 A). */
+  /** 201 when this call put it on the list, 200 when it was already there. */
   private async add(
     req: Request,
     res: Response,
@@ -278,7 +277,7 @@ export class BlockListController {
     return { id: value, version: null };
   }
 
-  /** The later save wins (no version check; BN-4 A keeps no record of who changed it). */
+  /** The later save wins (no version check; notes keep no record of who changed it). */
   private async changeNote(kind: Kind, raw: string, body: unknown) {
     const value = listValue(kind, raw);
     const note = parseNotePatch(body);

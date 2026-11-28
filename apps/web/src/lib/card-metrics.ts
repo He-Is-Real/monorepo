@@ -1,6 +1,6 @@
 // A story card's sizes, in px at the browser's default 16 px text size: story-card.tsx draws the
 // card with them (as rem, through CARD_CSS's custom properties, so they grow with a reader's text
-// size) and lib/masonry.ts predicts its height from them (D55). One place, so the two can't drift.
+// size) and lib/masonry.ts predicts its height from them. One place, so the two can't drift.
 // tools/scripts/card-glyph-widths.mjs measures the fonts below for lib/card-glyphs.ts.
 
 export const CARD = {
@@ -24,7 +24,7 @@ export const CARD = {
      */
     belowHeart: 32,
   },
-  /** D72's NEW badge before the label: semibold, tracked, in a pill. */
+  /** The NEW badge before the label: semibold, tracked, in a pill. */
   badge: {
     font: 11,
     weight: 600,

@@ -2,20 +2,20 @@ import { createHash } from 'node:crypto';
 import type { Response } from 'express';
 
 /**
- * R13 (Joel, 2026-11-05; 30 s since 2026-11-21, PC-2 B): a public answer is at most 30 seconds
+ * Joel, 2026-11-05; 30 s since 2026-11-21: a public answer is at most 30 seconds
  * old, end to end.
  */
 export const PUBLIC_MAX_AGE_SECONDS = 30;
 
 /**
- * D51: API responses are `no-store` in dev, so a story that is hidden, taken down to edit, deleted or erased
- * disappears from browsers and CDNs at once (this service's own memory keeps it at most 30 seconds,
- * R13). Shared caching needs `PUBLIC_RESPONSE_CACHING=on`, which no environment sets yet (Go
+ * API responses are `no-store` in dev, so a story that is hidden, taken down to edit, deleted or erased
+ * disappears from browsers and CDNs at once (this service's own memory keeps it at most 30 seconds).
+ * Shared caching needs `PUBLIC_RESPONSE_CACHING=on`, which no environment sets yet (Go
  * live's front door decides it). Anything else fails safe. When on, a public query may be
  * kept for the `seconds` its answer has left, and never served stale beyond them (no
- * `stale-while-revalidate`): 30 seconds is the total (R13). An answer with no time left is
+ * `stale-while-revalidate`): 30 seconds is the total. An answer with no time left is
  * `no-store`. Signed media links outlive that by
- * hours (D52).
+ * hours.
  */
 export function publicCacheControl(seconds = PUBLIC_MAX_AGE_SECONDS): string {
   return process.env['PUBLIC_RESPONSE_CACHING'] === 'on' && seconds > 0
@@ -32,7 +32,7 @@ export function representationETag(body: unknown): string {
   return `"${createHash('sha256').update(JSON.stringify(body)).digest('base64url').slice(0, 27)}"`;
 }
 
-/** Collections take a weak, representation-based ETag (D29). */
+/** Collections take a weak, representation-based ETag. */
 export function collectionETag(body: unknown): string {
   return `W/${representationETag(body)}`;
 }

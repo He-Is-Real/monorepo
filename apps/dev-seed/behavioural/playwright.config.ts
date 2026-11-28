@@ -1,8 +1,8 @@
 import { resolve } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-// D50 "Dev behavioural tests": the deployed dev site and APIs, right after a reset to
-// the D47 dataset (.github/workflows/dev-behavioural-tests.yml). Run locally against dev with
+// "Dev behavioural tests": the deployed dev site and APIs, right after a reset to
+// the dummy dataset (.github/workflows/dev-behavioural-tests.yml). Run locally against dev with
 // `pnpm nx run dev-seed:behavioural` (reset first: the tests expect exactly the dataset).
 // DEV_WEB_URL, DEV_API_URL (api-public-read), DEV_API_USER_URL and DEV_API_ADMIN_URL override
 // the dev URLs.

@@ -36,7 +36,7 @@ spec:
             - --log-format=json
             # Startup init (init.surql.tmpl): system users, service logins, removal of old
             # users. Runs on every start before the server answers anything, so a restart
-            # with a new init is also the moment every older session ends (D13 B cutover).
+            # with a new init is also the moment every older session ends (the cutover to one login per service).
             - --import-file=/init/init.surql
             - rocksdb:///data/surreal.db
           env:
@@ -92,7 +92,7 @@ spec:
               mountPath: /logs
             - name: tmp
               mountPath: /tmp
-        # Readiness of the identities (D13 B): the pod is Ready only when the startup init
+        # Readiness of the identities: the pod is Ready only when the startup init
         # succeeded with the intended credentials (identity_check.py). SurrealDB serves even after
         # a failed import and /health doesn't tell, so this is what keeps a pod with wrong
         # identities out of DNS. The SurrealDB image has no shell or client that could run this

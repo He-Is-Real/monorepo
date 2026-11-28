@@ -11,7 +11,7 @@ export type SearchBoxProps = Omit<InputProps, 'type' | 'size'> & {
 };
 
 /**
- * The site's search box (BS-2 A, Joel 2026-11-20): the text box with a magnifier button inside
+ * The site's search box (Joel 2026-11-20): the text box with a magnifier button inside
  * it at the end. The button is a real submit button named "Search", so Enter, the keyboard,
  * screen readers and pages before JavaScript all search with it. Inside a `<form>`.
  */

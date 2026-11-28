@@ -31,11 +31,11 @@ export interface StoryFolders {
 }
 export const STORY_FOLDERS = Symbol('STORY_FOLDERS');
 
-/** How long an approval waits for Bunny's answer about a video's picture (RE-2 B). */
+/** How long an approval waits for Bunny's answer about a video's picture. */
 export const PICTURE_CHECK_MS = Symbol('PICTURE_CHECK_MS');
 export const DEFAULT_PICTURE_CHECK_MS = 10_000;
 
-/** What a moderator reads when Bunny shows another picture than the one recorded (Joel, RE-2 B). */
+/** What a moderator reads when Bunny shows another picture than the one recorded (Joel). */
 export const PICTURE_CHANGED =
   'The picture changed at Bunny. Send it back so the person sends again.';
 
@@ -46,8 +46,8 @@ export interface RecordedVideo {
 }
 
 /**
- * DEL-1 (Joel, 2026-11-14): an Admin's Delete removes the story's videos at Bunny Stream and its
- * picture folder in the images zone at once, as the owner's Delete does (OD-1), with the same
+ * Joel, 2026-11-14: an Admin's Delete removes the story's videos at Bunny Stream and its
+ * picture folder in the images zone at once, as the owner's Delete does, with the same
  * shared code and time budget (`discardDeletedStoryMedia`): never failing the Delete.
  */
 @Injectable()
@@ -60,8 +60,8 @@ export class StoryMedia {
   ) {}
 
   /**
-   * RE-2 B (Joel, 2026-11-17): before a person's video story is approved (also "approve anyway",
-   * and "show again": RE-3 A),
+   * Joel, 2026-11-17: before a person's video story is approved (also "approve anyway",
+   * and "show again"),
    * Bunny's current thumbnail file must be the one api-user recorded when the story was sent
    * (`thumbnailPath`, `<video id>/<file name>`). A picture that reached Bunny late (an earlier send
    * that timed out, or another tab) would otherwise be published unseen.

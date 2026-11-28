@@ -15,7 +15,7 @@ import { AppModule } from '../src/app/app.module';
 import { useBodyParser } from '../src/app/body-parser';
 
 /**
- * R15 (Joel, 2026-11-05): admins' read-only view of every story, through api-admin's real
+ * Joel, 2026-11-05: admins' read-only view of every story, through api-admin's real
  * AppModule on its own login. Every id its list gives out opens the story and pages on (Codex,
  * B1 round 1: dev-seed's `seed_v01` ids answered 404 and their cursors 400). Every answer is
  * checked against api-admin.yaml.

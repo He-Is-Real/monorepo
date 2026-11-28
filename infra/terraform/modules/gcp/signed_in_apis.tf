@@ -1,8 +1,8 @@
 # api-user and api-admin on Cloud Run (M2 prerequisite): the signed-in person's own API and the
 # moderation API. Same shape as api-public-read (scale to zero, capped, Direct VPC egress to
 # SurrealDB on GKE), but every route needs a Clerk session token, verified in the app against
-# the pinned key (task 0.5, D1, D21). Each has its own runtime service account, which may read
-# only its own database password, and signs in as its own service record (D13 B). Verification
+# the pinned key (task 0.5). Each has its own runtime service account, which may read
+# only its own database password, and signs in as its own service record. Verification
 # is offline. api-user reads Clerk's secret key for erasure, api-admin for staff roles (secrets.tf).
 
 locals {
@@ -46,7 +46,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
   labels              = local.labels
 
   # Public = Cloud Run skips the invoker check, as for api-public-read (not an allUsers binding:
-  # the org's domain-restricted sharing refuses those). The browser calls these directly (D31),
+  # the org's domain-restricted sharing refuses those). The browser calls these directly,
   # so Cloud Run's own IAM can't be the gate; the app refuses any request without a valid Clerk
   # session token, except /health.
   invoker_iam_disabled = var.signed_in_apis_public
@@ -94,7 +94,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
         name  = "SURREAL_DATABASE"
         value = "main"
       }
-      # Signs in as service:<db_user> through DEFINE ACCESS svc (D13 B).
+      # Signs in as service:<db_user> through DEFINE ACCESS svc.
       env {
         name  = "SURREAL_USER"
         value = each.value.db_user
@@ -118,7 +118,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
         name  = "CLERK_AUTHORIZED_PARTIES"
         value = join(",", var.web_origins)
       }
-      # D31: the browser may call it from web's origins only.
+      # The browser may call it from web's origins only.
       env {
         name  = "CORS_ALLOWED_ORIGINS"
         value = join(",", var.web_origins)
@@ -132,7 +132,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
           value = google_secret_manager_secret.log_hmac[env.value].secret_id
         }
       }
-      # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+      # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
       dynamic "env" {
         for_each = local.axiom_env
         content {
@@ -141,7 +141,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
         }
       }
       # Hearts (M2): api-user signs the media links on favourites' cards like api-public-read
-      # (D52). Uploads (M2 plan PR 7): it creates and signs Stream uploads with the library key;
+      # (signed, expiring links). Uploads (M2 plan PR 7): it creates and signs Stream uploads with the library key;
       # images (PR 10): it signs S3 presigned PUTs with the images zone's password.
       # Erasure (PR 11): Clerk's secret key deletes the person at Clerk, and the webhook's signing
       # secret verifies user.deleted; both are read when first needed, so a secret without a
@@ -149,7 +149,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
       # bunny root grant the access.
       # Moderation (M3 plan PR 1): api-admin signs moderators' one-hour player and picture
       # links with the same two token auth keys (the bunny root grants the access).
-      # Staff roles (M3, G8 B): api-admin writes them to Clerk with its secret key, named here
+      # Staff roles (M3): api-admin writes them to Clerk with its secret key, named here
       # (never the value), read when first needed; the baseline admins (S-4) on each start.
       dynamic "env" {
         for_each = each.key == "api-admin" ? {
@@ -160,7 +160,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
           value = env.value
         }
       }
-      # An Admin's Delete (DEL-1, Joel 2026-11-14): api-admin deletes the story's videos with the
+      # An Admin's Delete (Joel 2026-11-14): api-admin deletes the story's videos with the
       # library key and its picture folder with the images zone's password, at once (names,
       # never values; the bunny root's stream_key_readers and storage_password_readers grants).
       dynamic "env" {
@@ -186,7 +186,7 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
             CLERK_SECRET_KEY_SECRET     = google_secret_manager_secret.clerk_secret_key.secret_id
             CLERK_WEBHOOK_SECRET_SECRET = google_secret_manager_secret.clerk_webhook_signing_secret.secret_id
           },
-          # Download my data's story-page links (XL-5): the same origin web uses (web.tf).
+          # Download my data's story-page links: the same origin web uses (web.tf).
           var.web_site_url == "" ? {} : { SITE_URL = var.web_site_url },
           var.api_user_media_signing ? local.api_public_read_media_env : {},
           var.api_user_uploads ? {

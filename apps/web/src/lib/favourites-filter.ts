@@ -1,12 +1,12 @@
 import type { StorySummary } from './browse';
 import type { BrowseFilters } from './browse-query';
 
-// "Favourites only" with browse's filters (FV-2 B; Joel, 2026-11-14: "make it searchable and
+// "Favourites only" with browse's filters (Joel, 2026-11-14: "make it searchable and
 // filterable… I dont expect people to have more than 100… we will do optimization later"). The
 // browser holds the person's whole favourites list and filters it here, with browse's meanings:
 //
 // - **format**: the story's main format, as browse.
-// - **themes**: stories carrying every chosen theme, as browse (BS-6 B). A theme that doesn't
+// - **themes**: stories carrying every chosen theme, as browse. A theme that doesn't
 //   exist (or was deleted) filters nothing, as browse (Codex, #223). It exists if browse lists it or a favourite carries
 //   it; while the themes can't be read, every theme is taken to exist. (A real theme browse
 //   doesn't list, used by no published story, then filters nothing where browse finds none.)

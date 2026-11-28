@@ -4,9 +4,9 @@ import { Slot } from 'radix-ui';
 import { cn } from './cn';
 
 /*
- * Text (web library round 3, TX-1 to TX-6 A, Joel, 21 November 2026): every heading, paragraph
- * and link look the site has, so pages hold no text colours, sizes or weights (lint refuses them,
- * TX-7 A). Pages pass layout only (margins, width, alignment, wrapping, line clamps).
+ * Text (web library round 3, Joel, 21 November 2026): every heading, paragraph
+ * and link look the site has, so pages hold no text colours, sizes or weights (lint refuses them).
+ * Pages pass layout only (margins, width, alignment, wrapping, line clamps).
  */
 
 const headingVariants = cva('', {
@@ -15,10 +15,10 @@ const headingVariants = cva('', {
       /** The two hero pages' opening line (Home, Greatest Story): 40 px on a phone growing to 64 px. */
       display:
         'text-[clamp(2.5rem,7vw,4rem)] leading-[1.12] font-normal tracking-tight text-balance',
-      /** Every other page's title: 32 px on a phone, 44 px wider, normal weight (TX-2 A). */
+      /** Every other page's title: 32 px on a phone, 44 px wider, normal weight. */
       title:
         'text-[2rem] leading-tight font-normal text-balance sm:text-[2.75rem]',
-      /** A section of a page: 24 px on a phone, 28 px wider, normal weight, everywhere (TX-3 A). */
+      /** A section of a page: 24 px on a phone, 28 px wider, normal weight, everywhere. */
       section: 'text-2xl font-normal text-balance sm:text-[1.75rem]',
       /** A heading inside a panel, dialog or list: 18 px semibold. */
       sub: 'text-lg font-semibold',
@@ -74,13 +74,13 @@ function Heading({
 const textVariants = cva('', {
   variants: {
     size: {
-      /** The paragraph under a title, 18 px (TX-4 A). */
+      /** The paragraph under a title, 18 px. */
       intro: 'text-lg',
       /** Reading text (a story, Greatest Story): 18 px with roomy lines. */
       story: 'text-lg leading-8',
-      /** Normal text, 16 px (card paragraphs too, TX-5 A). */
+      /** Normal text, 16 px (card paragraphs too). */
       body: 'text-base/[1.6]',
-      /** Small text, 14 px: hints, captions, dates, tables (TX-5 A). */
+      /** Small text, 14 px: hints, captions, dates, tables. */
       small: 'text-sm',
       /** The size around it (a line inside a sized block). */
       inherit: '',
@@ -89,7 +89,7 @@ const textVariants = cva('', {
       /** The colour around it. */
       inherit: '',
       normal: 'text-foreground',
-      /** Quieter text: one grey for hints, captions, dates and card text (TX-1 A). */
+      /** Quieter text: one grey for hints, captions, dates and card text. */
       quiet: 'text-secondary-text',
       danger: 'text-danger-text',
       success: 'text-success-text',
@@ -108,7 +108,7 @@ const textVariants = cva('', {
       bold: 'font-semibold',
     },
     /**
-     * Italic, for quotes, speech and subtle hints only (TX-8 C, Joel, 24 November 2026): a prayer,
+     * Italic, for quotes, speech and subtle hints only (Joel, 24 November 2026): a prayer,
      * a quoted note, a spoken line, "No note yet".
      */
     italic: { true: 'italic', false: '' },
@@ -191,7 +191,7 @@ const textLinkVariants = cva(
   {
     variants: {
       kind: {
-        /** A link inside a sentence: always underlined, so it never relies on colour (TX-6 A). */
+        /** A link inside a sentence: always underlined, so it never relies on colour. */
         inline: 'underline decoration-1',
         /** A link on its own or beside a value ("Back to the list", "Change"): semibold, underlined on hover, 44 px to press. */
         standalone:
@@ -209,7 +209,7 @@ const textLinkVariants = cva(
 );
 
 /**
- * A link that looks like a link (TX-6 A): `kind` `inline` (in a sentence, underlined) or
+ * A link that looks like a link: `kind` `inline` (in a sentence, underlined) or
  * `standalone` (on its own, semibold, underlined on hover, at least 44 px). `touch` makes an
  * inline link 44 px tall too, for one that is a short line's only tap target. An `<a>`, or with
  * `asChild` the look on its child (a router's link; `apps/web`'s `TextLink` does this).

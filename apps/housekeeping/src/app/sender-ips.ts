@@ -2,7 +2,7 @@ import { retryOnConflict, runQuery } from '@heisreal/database';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * The block list (G21 D, Joel 2026-11-11): the IP address each story is sent from
+ * The block list (Joel 2026-11-11): the IP address each story is sent from
  * (`storyStatusLog.senderIp`) is kept 30 days, so an Admin can block a recent abuser's address,
  * then cleared. The database lets service:housekeeping see only status entries still holding an
  * address 30 days old (`fn::story::sender_ips_expire_before`), never the address itself, and

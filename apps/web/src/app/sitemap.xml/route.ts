@@ -7,7 +7,7 @@ import {
   sharedStoryEntries,
 } from '@/lib/sitemap';
 
-// D51: nothing that lists stories is cached, so a story taken off the site doesn't linger here.
+// Nothing that lists stories is cached, so a story taken off the site doesn't linger here.
 // Caching is the front door's question, decided at Go live.
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
@@ -22,7 +22,7 @@ const retryable = (err: unknown) =>
  * /sitemap.xml: only when indexing is allowed (Go live). Until then (always in dev) it doesn't
  * exist, so nothing invites a crawler in. While api-public-read is down, or the walk goes over
  * its budget: 503, never a sitemap missing its stories. Only the request's abort signal is
- * used (so a closed request can stop the walk); nothing is read from the request (D32).
+ * used (so a closed request can stop the walk); nothing is read from the request.
  */
 export async function GET(request: Request): Promise<Response> {
   // Per request, never at build time: the switch is the deployment's (OpenTofu), and stories change.

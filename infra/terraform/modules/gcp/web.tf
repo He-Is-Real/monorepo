@@ -1,11 +1,11 @@
-# web (Next.js, apps/web) on Cloud Run (D4): same image pattern and scaling as
-# the APIs. It server-renders from api-public-read only (D32), so it has no VPC
+# web (Next.js, apps/web) on Cloud Run: same image pattern and scaling as
+# the APIs. It server-renders from api-public-read only, so it has no VPC
 # access and no database login. Its secrets are the website key for
-# api-public-read's rate limits (RL-8 A, secrets.tf) and the logs' HMAC keys
+# api-public-read's rate limits (secrets.tf) and the logs' HMAC keys
 # (`log-hmac`, `log-search-hmac`); its service account may read only those (Stripe's publishable key
 # and Buy Button IDs are public by design).
 # Public since the walking-skeleton page (0.9), together with api-public-read
-# (D31).
+# (the browser calls it directly).
 
 resource "google_service_account" "web" {
   project      = var.project_id
@@ -45,14 +45,14 @@ resource "google_cloud_run_v2_service" "web" {
       }
 
       # Read at request time by apps/web/src/lib/config.ts. Server-side only:
-      # the browser's own calls to the APIs (D31) arrive with 0.9.
+      # the browser's own calls to the APIs arrive with 0.9.
       env {
         name  = "API_PUBLIC_READ_URL"
         value = google_cloud_run_v2_service.api_public_read.uri
       }
 
-      # api-user's origin for the browser's own calls (D31): handed to the browser, which
-      # sends the Clerk token itself. web's server never calls api-user (D32).
+      # api-user's origin for the browser's own calls: handed to the browser, which
+      # sends the Clerk token itself. web's server never calls api-user.
       env {
         name  = "API_USER_URL"
         value = google_cloud_run_v2_service.signed_in_api["api-user"].uri
@@ -65,7 +65,7 @@ resource "google_cloud_run_v2_service" "web" {
         value = google_cloud_run_v2_service.signed_in_api["api-admin"].uri
       }
 
-      # Public (D32): read at request time and handed to Clerk in the browser,
+      # Public: read at request time and handed to Clerk in the browser,
       # which is the only place Clerk runs. web's server holds no Clerk secret.
       env {
         name  = "CLERK_PUBLISHABLE_KEY"
@@ -120,7 +120,7 @@ resource "google_cloud_run_v2_service" "web" {
         value = var.web_donations.donor_portal_url
       }
 
-      # Rate limits (RL-8 A, Joel 2026-11-21): the website key, sent with web's calls to
+      # Rate limits (Joel 2026-11-21): the website key, sent with web's calls to
       # api-public-read so they share one large allowance. Cloud Run reads it from Secret
       # Manager when a copy starts; the plan and state hold only its name and version.
       env {
@@ -142,7 +142,7 @@ resource "google_cloud_run_v2_service" "web" {
           value = google_secret_manager_secret.log_hmac[env.value].secret_id
         }
       }
-      # Logs also go to Axiom (LG-3): dataset, edge domain and the token's secret name (secrets.tf).
+      # Logs also go to Axiom: dataset, edge domain and the token's secret name (secrets.tf).
       dynamic "env" {
         for_each = local.axiom_env
         content {

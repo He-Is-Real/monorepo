@@ -30,14 +30,14 @@ export function generateMetadata(): Metadata {
 
 /**
  * My profile (M2 plan PR 8; mockup authenticated/profile.html). web's server renders the same
- * shell for everyone (D32); the person's stories and choices are filled in by the browser from
- * api-user (D83), with their space kept so nothing jumps. Personal details are Clerk's own panel
- * (D81): no country, display name or notification settings (no emails in M2, D79).
+ * shell for everyone; the person's stories and choices are filled in by the browser from
+ * api-user, with their space kept so nothing jumps. Personal details are Clerk's own panel
+ * (decided 2026-10-25): no country, display name or notification settings (no emails in M2).
  */
 export default async function ProfilePage() {
   await connection();
   // Monthly donors change or stop their gift on Stripe's portal, the same link as on /donate
-  // (RQ-126, Joel 2026-11-28); shown only where OpenTofu sets it (`web_donations`).
+  // (Joel 2026-11-28); shown only where OpenTofu sets it (`web_donations`).
   const donorPortalUrl = stripeDonations()?.donorPortalUrl;
   const manage = e2eFixtures() ? (
     <FixtureManageAccount />

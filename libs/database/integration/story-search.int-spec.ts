@@ -78,7 +78,7 @@ describe('storySearch: published stories’ words, and only theirs', () => {
     await submit(bob, 'bob_second');
     await approve(admin, 'bob_second');
     expect(await indexed()).toEqual(['bob_live', 'bob_second']);
-    // A published story is deleted straight away (ED-3).
+    // A published story is deleted straight away.
     await run(bob, `DELETE story:bob_second`);
     expect(
       await rows(migrator, 'SELECT * FROM storySearch:bob_second'),

@@ -1,7 +1,7 @@
 import { renderLegalMarkdown } from './markdown';
 
 /**
- * The renderer's safety rules (D125): its HTML is set as the page's, so these are checked
+ * The renderer's safety rules: its HTML is set as the page's, so these are checked
  * where they're decided. How the documents look is the e2e suites' (legal-documents.e2e.ts).
  */
 describe('renderLegalMarkdown', () => {

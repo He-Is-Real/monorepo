@@ -35,11 +35,11 @@ export class LogKeysLoader implements OnModuleInit {
 }
 
 /**
- * Sends every log entry to Axiom too (LG-3, `@heisreal/logging/axiom`) where OpenTofu configured
+ * Sends every log entry to Axiom too (`@heisreal/logging/axiom`) where OpenTofu configured
  * it: `AXIOM_DATASET`, `AXIOM_DOMAIN`, and the token's Secret Manager name `AXIOM_TOKEN_SECRET`,
  * read through libs/secrets. A token that can't be read (no version yet) is one warning, never a
  * failed start. On shutdown (SIGTERM, Nest's shutdown hooks; Cloud Run gives the instance CPU
- * for 10 s) it sends what is still waiting, log lines and spans (LG-15, started in `main.ts`),
+ * for 10 s) it sends what is still waiting, log lines and spans (started in `main.ts`),
  * at most 3 s.
  */
 @Injectable()

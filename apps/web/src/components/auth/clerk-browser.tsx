@@ -3,11 +3,11 @@
 import { ClerkProvider } from '@clerk/react';
 
 /**
- * The site's one Clerk setup (D115): app/layout.tsx wraps every page in it, so the header, the
+ * The site's one Clerk setup: app/layout.tsx wraps every page in it, so the header, the
  * sign-in page, the agreement steps and Share all read the same session through Clerk's own
  * hooks and components.
  *
- * Clerk runs in the browser only (D32): this client component loads Clerk's browser SDK with
+ * Clerk runs in the browser only: this client component loads Clerk's browser SDK with
  * the instance's publishable key (public). Clerk keeps its session in a cookie on this origin,
  * so the browser also sends it to web's server on same-origin requests: incidental, never used.
  * web never reads, logs, stores or forwards it (enforced by apps/web/eslint.config.mjs), holds no

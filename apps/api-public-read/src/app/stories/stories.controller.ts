@@ -48,14 +48,14 @@ export interface MediaPlayback {
   durationSeconds: number | null;
 }
 
-/** `components.yaml#/components/schemas/StoryImage` (D53). */
+/** `components.yaml#/components/schemas/StoryImage`. */
 export interface StoryImage {
   url: string | null;
   width: number;
   height: number;
 }
 
-// Approved stories only (R11; isPublished), and only the published fields (its files: playback
+// Approved stories only (isPublished), and only the published fields (its files: playback
 // fields, never `processing`).
 const BY_SLUG = `
   SELECT record::id(id) AS id, slug, title, description, body, bylineName, primaryFormat,
@@ -84,7 +84,7 @@ function toPublic(row: Row, urls: MediaUrls): StoryPublic {
     body: row.body ?? null,
     bylineName: row.bylineName ?? null,
     primaryFormat: row.primaryFormat,
-    // D52: signed, expiring links (MediaUrls), never bare ids or storage paths. Only
+    // Signed, expiring links (MediaUrls), never bare ids or storage paths. Only
     // approved stories are read, so only published media is signed. Captions come with M7.
     // The picture shown before playing: the person's own image wins over Bunny's thumbnail
     // (clipPicture, M2 plan PR 10). A video's box keeps the video's size; an audio file's is its
@@ -98,7 +98,7 @@ function toPublic(row: Row, urls: MediaUrls): StoryPublic {
         width: (m.format === 'audio' ? picture.width : m.width) ?? null,
         height: (m.format === 'audio' ? picture.height : m.height) ?? null,
         captionsUrl: null,
-        // One clip per story (D53): the first clip's duration.
+        // One clip per story: the first clip's duration.
         durationSeconds: row.durationSeconds ?? null,
       };
     }),
@@ -137,7 +137,7 @@ export class StoriesController {
     if (!row) {
       const moved = previous[0];
       if (!moved) throw notFound();
-      // D30: an old slug answers 301 to the current one.
+      // An old slug answers 301 to the current one.
       res
         .status(HttpStatus.MOVED_PERMANENTLY)
         .setHeader('Location', `/v1/stories/${moved}`)

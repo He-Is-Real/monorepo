@@ -3,7 +3,7 @@ info:
   title: He Is Real Today — worker certificate signing service
   version: 1.0.0
   description: |
-    **The media worker's own identity (W1-A; Joel, 2026-11-08, worker-and-gcloud-sign-in.html).**
+    **The media worker's own identity (Joel, 2026-11-08, worker-and-gcloud-sign-in.html).**
     Not a public API. `cert-signer` runs on Cloud Run; only the `media-worker` Google account may
     call it (Cloud Run IAM checks the ID token before the request reaches the service). It has one
     route: the worker sends the public part of a new key it just made, with its current
@@ -20,12 +20,12 @@ info:
       default 24 hours) from now. The worker renews every 6 hours by default.
     - A machine whose certificate has expired can't renew: a developer enrols it again with their
       own gcloud login (`tools/scripts/worker-identity.sh enrol <machine>`, outside this API).
-    - Only the newest certificate issued for a machine may renew (W2-1 A, "newest only"; Joel,
+    - Only the newest certificate issued for a machine may renew ("newest only"; Joel,
       2026-11-09). No database: the service keeps one small record per machine in a private
       London Cloud Storage bucket (that certificate, its serial and expiry, the SHA-256 of its key
       and the serial of the certificate it replaced). Each renewal is logged with the machine name
       and expiry only.
-    - A lost reply (W3-1 A; Joel, 2026-11-09): a retry from the certificate the newest one
+    - A lost reply (Joel, 2026-11-09): a retry from the certificate the newest one
       replaced, for the **same** new key, gets the newest certificate back unchanged (same
       serial, same expiry; nothing new is signed). Any other key is refused.
   contact:
@@ -88,7 +88,7 @@ paths:
               schema:
                 $ref: './components.yaml#/components/schemas/Problem'
         '503':
-          description: "`signing_unavailable`: a Google service the signing needs is down (Cloud KMS, which holds the authority's key, or the records bucket). Try again later. (W3-2; Joel, 2026-11-09.)"
+          description: "`signing_unavailable`: a Google service the signing needs is down (Cloud KMS, which holds the authority's key, or the records bucket). Try again later. (Joel, 2026-11-09.)"
           content:
             application/problem+json:
               schema:

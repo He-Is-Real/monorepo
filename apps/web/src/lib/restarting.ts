@@ -19,7 +19,7 @@ export async function restartingSecondsOf(
   const body = (await res.json().catch(() => undefined)) as
     { code?: unknown; retryAfterSeconds?: unknown } | undefined;
   if (body?.code !== 'service_restarting') return undefined;
-  // The body's `retryAfterSeconds` (D32: web's server reads no headers outside api-user.ts).
+  // The body's `retryAfterSeconds` (web's server reads no headers outside api-user.ts).
   return restartingSeconds(body.retryAfterSeconds);
 }
 

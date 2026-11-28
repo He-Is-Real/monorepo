@@ -1,7 +1,7 @@
 // A stand-in api-public-read for the e2e tests: the dev seed's story, a story with long
 // unbroken words (overflow check), a long written story (the "Continue reading" preview),
 // video, audio and image stories with stub media, 48 generated browse stories (every kind and
-// shape, D53/D55), the list, related and themes endpoints (step 6a's contract, cursors bound to
+// shape), the list, related and themes endpoints (step 6a's contract, cursors bound to
 // the filters), test-only stories for the hide, withdrawal, card playback and hearts tests, a 503 for
 // "down" and 404 problems for anything else.
 //
@@ -86,7 +86,7 @@ stories['long-story'] = {
   body: LONG_PARAGRAPHS.join('\n\n'),
 };
 
-// Media (D52): signed-looking links to this stub, which plays the part of Bunny's player and
+// Media: signed-looking links to this stub, which plays the part of Bunny's player and
 // the images CDN. Shapes: a tall phone video, a wide image beyond the card clamp, and audio.
 const stub = `http://127.0.0.1:${port}`;
 const playback = (id) => `${stub}/embed/1/${id}?token=stub&expires=4102444800`;
@@ -151,7 +151,7 @@ stories['image-story'] = {
 // The themes (apps/dev-seed's catalogue, themes plan v3) and 48 generated published stories,
 // newest first: every kind (video, audio, written with and without an image) and shape, from 1:3
 // (beyond the card clamp) to 2.5:1, with short and long titles and excerpts. Topics' themes and
-// Feelings' Hope are highlighted (Topics has a one-letter A); Gratitude is highlighted with no story (A14: still listed).
+// Feelings' Hope are highlighted (Topics has a one-letter A); Gratitude is highlighted with no story (still listed).
 // Ids are short words here (the real ones are ULIDs); `?theme=` takes either.
 const CATEGORIES = [
   { id: 'topics', name: 'Topics' },
@@ -369,7 +369,7 @@ const prefetchStory = (slug) => {
     media: clip('video', id, 1920, 1080),
   });
 };
-// The NEW badge (new-badge.e2e.ts, D72): stories listed only under `theme=new_test`, dated around
+// The NEW badge (new-badge.e2e.ts): stories listed only under `theme=new_test`, dated around
 // the e2e servers' pinned clock (E2E_NOW in servers.ts, 2026-10-25T12:00:00Z). New means less
 // than 7 days old, so exactly 7 days isn't, and one second less is.
 const NEW_TEST = 'new_test';
@@ -565,7 +565,7 @@ stories[WITHDRAWN] = {
   publishedAt: '2026-10-23T20:00:00Z',
 };
 
-// D30: an old slug answers 301 to the story's current one, as api-public-read does.
+// An old slug answers 301 to the story's current one, as api-public-read does.
 const ALIASES = { 'old-video-story': 'video-story' };
 
 /** `StorySummary` (libs/contracts): a card, never a player link. */
@@ -664,8 +664,8 @@ function listStories(mode, url, res) {
     });
   }
   const q = p.get('q')?.toLowerCase() ?? '';
-  // Themes stack (BS-6 B): a story must carry every one; at most 10, order and repeats don't
-  // matter. An id that isn't a theme filters nothing (A8).
+  // Themes stack: a story must carry every one; at most 10, order and repeats don't
+  // matter. An id that isn't a theme filters nothing.
   const asked = [...new Set(p.getAll('theme'))].sort();
   if (asked.length > 10) return problem(res, 400, 'validation_failed');
   const themes = asked.filter(

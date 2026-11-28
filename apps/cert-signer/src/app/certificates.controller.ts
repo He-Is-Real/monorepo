@@ -51,14 +51,14 @@ const problem = (status: HttpStatus, code: string, title: string) =>
   new HttpException({ type: 'about:blank', title, status, code }, status);
 
 /**
- * The signing service's one route (W1-A; Joel, 2026-11-08: "give me a certificate for this new
+ * The signing service's one route (self-renewing worker certificates; Joel, 2026-11-08: "give me a certificate for this new
  * key"). Cloud Run lets only the media-worker Google account call it. The caller proves it holds
  * a current certificate from our authority by signing the request with that certificate's key;
  * the new certificate names the same machine, never one the caller didn't prove. Only the newest
- * certificate issued for the machine may renew (W2-1 A, Joel 2026-11-09; newest.ts), so a copied
+ * certificate issued for the machine may renew (Joel 2026-11-09; newest.ts), so a copied
  * certificate and key can't keep renewing alongside the real worker. A retry after a lost reply
  * (the certificate that newest one replaced, asking for the same key) gets the very same
- * certificate back, nothing new signed (W3-1 A, Joel 2026-11-09; replayFor).
+ * certificate back, nothing new signed (Joel 2026-11-09; replayFor).
  */
 @Controller('v1/certificates')
 export class CertificatesController {

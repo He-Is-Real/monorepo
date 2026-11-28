@@ -127,7 +127,7 @@ output "images" {
   }
 }
 
-# D33/D36 rename (api-read -> api-public-read, api-write -> api-user). Remove
+# The service rename (api-read -> api-public-read, api-write -> api-user). Remove
 # once applied.
 moved {
   from = terraform_data.image["api-read"]

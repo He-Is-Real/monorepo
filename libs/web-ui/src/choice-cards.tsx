@@ -11,7 +11,7 @@ export type ChoiceOption<T extends string> = {
 };
 
 /**
- * Big choice cards (CB-2 B, Joel, 20 November 2026: Share's Written / Video / Audio, as they
+ * Big choice cards (Joel, 20 November 2026: Share's Written / Video / Audio, as they
  * were): native radios in a fieldset, each a card at least 80 px tall; the chosen one a 2 px
  * brand edge, the pale brand fill and bold words. Arrow keys move between them. Three across
  * from 640 px, stacked on phones.
@@ -68,7 +68,7 @@ function ChoiceCards<T extends string>({
 }
 
 /**
- * A segmented switcher (CB-2 B: the donate page's One-off / Monthly, as it was): native radios
+ * A segmented switcher (the donate page's One-off / Monthly, as it was): native radios
  * in a rounded tray, the chosen one filled with the primary colour. Arrow keys move between
  * them, Tab leaves the group. Named by `aria-labelledby` (a visible question above it).
  */

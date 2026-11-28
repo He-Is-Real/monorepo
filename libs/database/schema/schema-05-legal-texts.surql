@@ -14,7 +14,7 @@
 --     agrees to it (no ticks, no approvals, no view logs)
 -- id = the version, an int from 0 (testimonyConsent:0, :1...); content = the full Markdown text as
 -- shown; release_date = when it was saved, set by the database; publishedBy = the admin who
--- published it (R3, Joel 2026-11-04/05: in place of an audit row), set by api-admin from the
+-- published it (Joel 2026-11-04/05: in place of an audit row), set by api-admin from the
 -- admin's own user record, never by the browser, and readable by api-admin only (the public
 -- never learns who saved a version). NONE only for a system user's version (data/0009's
 -- version 0). A saved version is in force at

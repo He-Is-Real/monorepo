@@ -1,4 +1,4 @@
-// Workflow hygiene for a public repository (D57): every workflow starts from no permissions and
+// Workflow hygiene for a public repository: every workflow starts from no permissions and
 // each job asks for what it uses; jobs that sign in to Google (directly, through a local action
 // or through a local reusable workflow) ask for an OIDC token themselves; pull_request_target
 // (fork code with this repository's secrets) is never a trigger.

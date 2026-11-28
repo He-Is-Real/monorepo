@@ -20,7 +20,7 @@ import {
 
 /**
  * An audio story's picture video and the picture Bunny shows (Joel: audio-picture-video.html
- * decision 1B, 2026-11-07; video-bundle-rethink.html part A, 2026-11-06):
+ * 2026-11-07; video-bundle-rethink.html part A, 2026-11-06):
  * - the result writer (workflow's login) makes a picture video of an audio file as a new file row
  *   (renderOf), which isn't the person's upload, so the upload limits skip it;
  * - it moves the story from the file to that picture video only while the story still points at
@@ -230,7 +230,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
            AND format != 'image' AND renderOf = NONE)`,
       );
       // Exactly at the weekly limit with the person's own uploads: one more picture video
-      // changes nothing, and the person may still upload once more (D113).
+      // changes nothing, and the person may still upload once more.
       await run(
         migrator,
         `UPDATE submitterLimits:pat SET uploadsPer7Days = $limit`,
@@ -327,7 +327,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
       ).toEqual(before);
     });
 
-    // Joel, 2026-11-17, P1-13 A: api-user sets a video's picture at Bunny when the story is sent
+    // Joel, 2026-11-17: api-user sets a video's picture at Bunny when the story is sent
     // and records it, on its own login.
     it('api-user records a video’s picture only while its story is being edited, and only its current picture or none', async () => {
       const id = `pv_${++n}`;
@@ -413,7 +413,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
       expect(await recorded()).toBe(third);
     });
 
-    // Joel, 2026-11-17, RE-2 B: api-user records the thumbnail file Bunny's read-back named for a
+    // Joel, 2026-11-17: api-user records the thumbnail file Bunny's read-back named for a
     // video at send; the result writer never does for a person's video.
     it('api-user records a video’s thumbnailPath only on the video its story being edited shows, and only `<its id>/<file name>`', async () => {
       const id = `pv_${++n}`;
@@ -493,7 +493,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
     });
   });
 
-  // Part 1a, P1-2 (Joel, 2026-11-14; G17 B): when an audio story's picture video can't be used
+  // Part 1a (Joel, 2026-11-14): when an audio story's picture video can't be used
   // (Bunny failed it for good), its fileUnusable entry says it was the picture, so its owner reads
   // "We couldn't use your picture" rather than being asked for a new recording.
   describe('a picture video that can’t be used (P1-2)', () => {

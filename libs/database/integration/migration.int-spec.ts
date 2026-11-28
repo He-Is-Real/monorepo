@@ -26,7 +26,7 @@ import {
 } from './support/harness';
 
 /**
- * D14 + the D13 B cutover, with the files they ship with: libs/database/schema through the Job's
+ * The migration Job and the cutover to one login per service, with the files they ship with: libs/database/schema through the Job's
  * runner (libs/database/schema/migrate.py), infra/k8s/surrealdb/base/init.surql.tmpl rendered the
  * way External Secrets Operator renders it (with the identity marker OpenTofu substitutes), and
  * infra/k8s/surrealdb/base/identity_check.py, the readiness check of the identity-check sidecar.
@@ -100,7 +100,7 @@ async function renderInit(
       return JSON.stringify(passwords[key]);
     })
     .replace(/\bheisreal\b/g, namespace);
-  // modules/db-identity's two forms of the dev-seed line (D49), with or without dev_seed_login.
+  // modules/db-identity's two forms of the dev-seed line, with or without dev_seed_login.
   text = text.replace(
     '-- @dev-seed-login',
     devSeedPassword
@@ -185,7 +185,7 @@ const categoryIds = async (t: TestDatabase, ...ids: string[]) =>
 const category = (id: string) =>
   `CREATE themeCategory:${id} SET name = '${id}';\n`;
 
-// ---------------------------------------------------------------- identities (D13 B)
+// ---------------------------------------------------------------- identities
 
 describe('init + identity check + migrate on an empty database', () => {
   let t: TestDatabase;
@@ -195,7 +195,7 @@ describe('init + identity check + migrate on an empty database', () => {
 
   beforeAll(async () => {
     t = await TestDatabase.create({ migrate: false });
-    // The state before D13 B: per-service system users, as the old init Job made them.
+    // The state before one login per service: per-service system users, as the old init Job made them.
     const root = await t.root();
     for (const [user, role] of [
       ['api_read', 'VIEWER'],

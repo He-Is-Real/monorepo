@@ -20,8 +20,8 @@ export function generateMetadata(): Metadata {
 /**
  * /admin (Joel, 2026-11-20): where the site navigation's "Admin" link leads. The shared admin
  * header with the staff menu for the person's role, no page in it chosen, and nothing else. For
- * Moderators and up, refused to anyone else like the moderation pages (D1); web's server renders
- * the same shell for everyone (D32) and only hands over api-admin's address.
+ * Moderators and up, refused to anyone else like the moderation pages; web's server renders
+ * the same shell for everyone and only hands over api-admin's address.
  */
 export default async function AdminHomePage() {
   await connection();

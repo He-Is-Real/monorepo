@@ -1,6 +1,6 @@
 /**
  * /admin/themes' held changes (themes plan v3). The page keeps the whole picture of categories
- * and themes as it should be; Save sends it (SaveThemes, A1) at the version it loaded (A2). What
+ * and themes as it should be; Save sends it (SaveThemes) at the version it loaded. What
  * changed is worked out by comparing that picture with the one loaded, never kept as a list of
  * steps.
  */
@@ -49,7 +49,7 @@ export const fromApi = (data: AdminThemes): Picture =>
 
 /**
  * A name as everyone sees it, as api-admin tidies it: no spaces at the ends, single spaces
- * inside, the first character capitalised (A4).
+ * inside, the first character capitalised.
  */
 export function tidyName(name: string): string {
   const spaced = name.trim().replace(/\s+/gu, ' ');
@@ -57,7 +57,7 @@ export function tidyName(name: string): string {
   return first.toUpperCase() + rest.join('');
 }
 
-/** "delete Doubt", ignoring spaces at the ends and capitals (A10). */
+/** "delete Doubt", ignoring spaces at the ends and capitals. */
 export const confirmsDelete = (typed: string, name: string) =>
   typed.trim().toLowerCase() === `delete ${name}`.toLowerCase();
 

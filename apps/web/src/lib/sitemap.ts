@@ -2,7 +2,7 @@ import { browseStories, type BrowseParams, type StoryPage } from './browse';
 import { STATIC_PAGES } from './site-pages';
 
 // The sitemap (M1 1.7): the site's own pages and every published story, from api-public-read
-// (D32: server-side, nothing from the visitor). Served only when indexing is allowed
+// (server-side, nothing from the visitor). Served only when indexing is allowed
 // (app/sitemap.xml/route.ts).
 
 /** The sitemaps.org limit for one file; beyond it we'd need a sitemap index. */
@@ -109,7 +109,7 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 
 /**
  * The stories for a sitemap request. Concurrent requests share one walk (single flight); it's
- * dropped as soon as it settles, so nothing is kept between walks (D51: no stale story data).
+ * dropped as soon as it settles, so nothing is kept between walks (no stale story data).
  * A request that goes away stops waiting; when every waiting request has gone, the walk itself
  * is aborted, down to the API call in flight.
  */

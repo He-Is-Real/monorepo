@@ -1,18 +1,18 @@
 import { canonicalIp } from '@heisreal/http/rate-limits';
 
 /**
- * The few request headers web's server reads (D32's second carve-out, apps/web/README.md;
+ * The few request headers web's server reads (web's second header carve-out, apps/web/README.md;
  * eslint.config.mjs lets only this file read them, each by its literal name). Never a cookie,
  * a token or a whole header set.
  *
- * - `x-forwarded-for`: the visitor's address, for rate limiting (RL-8 A, Joel 2026-11-21) and,
- *   plain, as the request's `client.ip` (LG-2, Joel 23 Nov 2026); on a search event only as a
- *   search-key hash (LG-2g A).
+ * - `x-forwarded-for`: the visitor's address, for rate limiting (Joel 2026-11-21) and,
+ *   plain, as the request's `client.ip` (Joel 23 Nov 2026); on a search event only as a
+ *   search-key hash.
  * - `user-agent`: the request's `client.user_agent`, plain (bot detection, Joel 23 Nov 2026).
- * - `traceparent`: the W3C trace Google's front end gives the request (LG-4 A), so our event's
+ * - `traceparent`: the W3C trace Google's front end gives the request, so our event's
  *   `ref` and trace field match Cloud Run's own request line.
  * - `next-router-prefetch`: whether Next's router is only prefetching a page, which is not a
- *   search someone made (LG-2g A).
+ *   search someone made.
  *
  * Nothing here is stored or forwarded; the logs write them as the logging rules say.
  */

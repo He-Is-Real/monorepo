@@ -1,4 +1,4 @@
-// How a list of stories is filtered, defined once (revised OQ-2, Joel 2026-11-19: "same as main
+// How a list of stories is filtered, defined once (Joel 2026-11-19: "same as main
 // browser, however have this track filtering behaviour of the main browser if we change it
 // there"). The public Stories browse page (api-public-read and web) and the moderators' list
 // (api-admin and web) both filter through this file, so a change here changes both.
@@ -6,8 +6,8 @@
 // The rule: one format at a time, and any number of themes stacked (up to THEMES_MAX), each
 // optional (any), combined with each other and with the list's own search (a story must pass
 // every one). Stacked themes mean "every chosen theme": a story shows only if it carries all of
-// them (BS-6 B and BS-7, Joel 2026-11-21). Their order doesn't matter and a repeat counts once.
-// An id that isn't a theme (deleted, or never was) filters nothing (themes plan v3, A8); the
+// them (Joel 2026-11-21). Their order doesn't matter and a repeat counts once.
+// An id that isn't a theme (deleted, or never was) filters nothing (themes plan v3); the
 // other chosen themes still do.
 //
 // No dependencies: the services and the browser both import it.
@@ -26,7 +26,7 @@ export const ANY_FORMAT_LABEL = 'All formats';
 
 /** A theme id, as the filters take it. */
 export const THEME_ID = /^[0-9A-Za-z_]{1,40}$/;
-/** At most this many themes stacked in one request (BS-6 B, Joel 2026-11-21). */
+/** At most this many themes stacked in one request (Joel 2026-11-21). */
 export const THEMES_MAX = 10;
 
 export interface StoryFilters {
@@ -111,7 +111,7 @@ export function sanitizeStoryFilters(given: {
 }
 
 /**
- * Each theme turns on and off on its own (BS-6 B): a chosen one is taken off, another is added
+ * Each theme turns on and off on its own: a chosen one is taken off, another is added
  * (not past THEMES_MAX).
  */
 export function toggleTheme<F extends { themes: string[] }>(

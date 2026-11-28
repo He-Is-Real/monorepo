@@ -108,7 +108,7 @@ describe('favourites', () => {
     expect(await heartsOf('ann')).toEqual(['bob_live']);
   });
 
-  // R14 (Joel, 2026-11-05): the id carries the time, so it must be a ULID made just now.
+  // Joel, 2026-11-05: the id carries the time, so it must be a ULID made just now.
   it.each([
     [
       'a ULID from yesterday',

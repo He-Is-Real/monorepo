@@ -37,7 +37,7 @@ Use:
 ## Wide events (`@heisreal/logging/event`)
 
 One event per request or job (the writing-logs skill, `.agents/skills/writing-logs/SKILL.md`;
-decisions LG-1 to LG-9 in `../project/context/research/logging.html`). Node only.
+decisions in `../project/context/research/logging.html`). Node only.
 
 - **Start, add, finish.** `startEvent('request' | 'job', service, trace)`; `runWithEvent(event, work)`
   makes it `currentEvent()` for everything `work` calls; `event.set({ story: { id } })` adds plain
@@ -55,7 +55,7 @@ decisions LG-1 to LG-9 in `../project/context/research/logging.html`). Node only
   publisher of `media-jobs` adds. The result writer (apps/workflow) uses `wideEvents('workflow',
 'job')`: one `event: "job"` per call from the media worker, with the worker's trace.
 - **Job time:** every `event: "job"` carries `job.duration_ms`, the job's whole time from start to
-  written (LG-14b A, Joel 25 Nov 2026); `libs/logging` adds it, never by hand.
+  written (Joel 25 Nov 2026); `libs/logging` adds it, never by hand.
 - **Timings:** `timeDb(name, work)` (libs/database's `runQuery` already does it), `timeExternal(name,
 work)` and `timedFetch(name, fetch)` for Clerk, Bunny, Stripe, Resend → `db { calls, total_ms,
 slowest { name, ms } }`, `external.<name> { calls, ms, status }`.
@@ -72,7 +72,7 @@ slowest { name, ms } }`, `external.<name> { calls, ms, status }`.
   own, `event: "retry_limit"`, with the current work's `ref` (`then`: `gave_up`,
   `nightly_cleanup` or `keeps_trying`); `retryLimitFields` gives the same fields for a line written
   anyway. One shape, so one Axiom monitor can watch it later.
-- **Browser error reports** (LG-1c, LG-9a): `writeErrorReport({ reference, route, kind, client })`
+- **Browser error reports**: `writeErrorReport({ reference, route, kind, client })`
   writes `event: "error_report"` with the person's reference as `ref` (api-user's
   `POST /v1/error-reports`); `kind` is `browser_crash` or `no_answer`.
 
@@ -110,7 +110,7 @@ slowest { name, ms } }`, `external.<name> { calls, ms, status }`.
   The media worker, off Google Cloud, also sends events to Cloud Logging itself
   (apps/media-worker/src/cloud-logging.ts). A sink that throws, or fails to send, is counted
   (`failedLogWrites()`), never thrown into the request. No sampling.
-- **Axiom (`@heisreal/logging/axiom`, LG-3):** `startAxiomLogs({ read })` adds the Axiom sink
+- **Axiom (`@heisreal/logging/axiom`):** `startAxiomLogs({ read })` adds the Axiom sink
   where `AXIOM_DATASET` (`heisreal-dev`; `heisreal-prod` later), `AXIOM_DOMAIN`
   (`eu-central-1.aws.edge.axiom.co`, EU Central 1) and `AXIOM_TOKEN_SECRET` (`axiom-ingest-token`,
   read through `read`, libs/secrets) are set. It queues each entry and sends the queue to
@@ -139,7 +139,7 @@ slowest { name, ms } }`, `external.<name> { calls, ms, status }`.
 - **Fields:** Axiom's free plan keeps 256 fields per dataset. `src/fields.ts` lists every
   flattened field name we write; its test fails past 200.
 
-### Tracing (`@heisreal/logging/tracing`, LG-15)
+### Tracing (`@heisreal/logging/tracing`)
 
 OpenTelemetry core, no automatic tracing (Joel, 25 Nov 2026: "use open telemetry"): each request's
 and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
@@ -162,10 +162,10 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
   calls to the result writer). Tracing off: none of this happens and the event is the same.
 - **The Reference is the trace id:** new traces get a UUID v7 trace id (`uuidv7TraceIds`), an
   incoming `traceparent` is continued, and `ref` is the span's trace id. Everything is recorded
-  and sent with the sampled flag `01` (LG-6 A). An incoming `tracestate` is ignored and none is
+  and sent with the sampled flag `01`. An incoming `tracestate` is ignored and none is
   sent (`TraceparentOnly`): it is a caller's free text.
 - **What a span carries:** request and job spans also have `process.cold_start` and
-  `process.uptime_ms` (LG-12). Every span's resource is the wide event's `service` group:
+  `process.uptime_ms`. Every span's resource is the wide event's `service` group:
   `service.name / version / revision`, `service.region` and `service.instance` (Cloud Run, once
   Google's metadata server has answered; read again for each batch) and
   `deployment.environment.name` (`dev`, `prod`, `local`).
@@ -196,7 +196,7 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
   once the latest release's supported range includes 12.
 - **Cost:** about +50 ms and +7 MB per cold start (api-public-read, one CPU, measured locally).
 
-### Deployment details (`service`, LG-10)
+### Deployment details (`service`)
 
 Every entry this library writes carries the `service` group (Joel, 24 Nov 2026: "Let's add
 deployment details too"): wide, job and search events, `note` and error lines, and `writeLog`,
@@ -222,7 +222,7 @@ deployment details too"): wide, job and search events, `note` and error lines, a
   of the two lands on its own as soon as it arrives. Locally and on the media worker's machine they
   are never written; the media worker names itself (`serviceFields('media-worker')` at start-up).
 
-### Cold starts (`process`, LG-12)
+### Cold starts (`process`)
 
 Every request and job event carries `process.cold_start` and `process.uptime_ms` (Joel, 24 Nov
 2026: "add both"). The first such event a process writes is its cold start (`true`), every later

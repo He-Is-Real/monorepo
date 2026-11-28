@@ -1,7 +1,7 @@
 import { isIP } from 'node:net';
 
 /**
- * An IP address in the one form the block list keeps (G21 D, Joel 2026-11-11), so the same
+ * An IP address in the one form the block list keeps (Joel 2026-11-11), so the same
  * address always matches: IPv4 dotted; IPv6 in its short lower-case form; an IPv4-mapped IPv6
  * address as plain IPv4. api-user writes a story's sender address this way and api-admin a
  * blocked one; the database checks the result is a lower-case IP address.

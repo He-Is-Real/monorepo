@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests planner_dry_run_policy.yaml.tftpl (D42) against a real API server: a throwaway kind
+# Tests planner_dry_run_policy.yaml.tftpl against a real API server: a throwaway kind
 # cluster, the same file rendered for a test user, and requests made as that user through
 # impersonation. Never touches GKE. Needs kind, kubectl and python3 (with PyYAML or not: the
 # file is rendered with sed and applied as-is).

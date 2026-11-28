@@ -2,7 +2,7 @@ import { STORY_STATUS } from './story-status';
 
 /**
  * A story's files with their processing state, for those who read the whole storyFile row: the
- * story's owner (GetStory, "download my data") and api-admin (R12). `media`: its video or audio
+ * story's owner (GetStory, "download my data") and api-admin. `media`: its video or audio
  * file as one item, with Bunny's real length as `durationSeconds`; `image`: its picture.
  */
 export const OWNER_FILE_FIELDS = `
@@ -22,7 +22,7 @@ export interface DetachedFile {
 }
 
 /**
- * Files a story stopped pointing at (R12, storyFile.detachedAt) once no upload link for them can
+ * Files a story stopped pointing at (storyFile.detachedAt) once no upload link for them can
  * still be used (fn::upload::links_expire_after), the longest-detached first, at most `$limit`.
  * No story points at a detached file: a story points only at its own rows, never at a detached
  * one (story_files, for every login).
@@ -38,8 +38,8 @@ export const DETACHED_FILE_REMOVED = `
   UPDATE type::record('storyFile', $key) SET removedAt = time::now() RETURN NONE`;
 
 /**
- * Rows that no longer count towards the upload limits (7 days, D113) whose file is removed or
- * whose story is gone (R12), at most `$limit`; the database refuses deleting any other.
+ * Rows that no longer count towards the upload limits (7 days) whose file is removed or
+ * whose story is gone, at most `$limit`; the database refuses deleting any other.
  */
 export const OLD_FILE_ROWS = `
   SELECT VALUE record::id(id) FROM storyFile
@@ -50,7 +50,7 @@ export const OLD_FILE_ROW_DELETE = `
   DELETE type::record('storyFile', $key) RETURN BEFORE`;
 
 /**
- * Super admins' list of every story (R15; api-admin's GET /v1/admin/stories), newest created
+ * Super admins' list of every story (api-admin's GET /v1/admin/stories), newest created
  * first: its fields, and the page query (bind `$after` = [createdAt, story id] or NONE, `$take`).
  * Also timed by api-public-read's local scale test.
  */

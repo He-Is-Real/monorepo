@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from './cn';
 
 /**
- * A grey label that only says something (CH-2 A, Joel, 20 November 2026): a story card's themes,
+ * A grey label that only says something (Joel, 20 November 2026): a story card's themes,
  * "Coming soon" on Get ready, a story's themes in the moderators' list. Not pressable; a chip
  * (`Chip`) is. Pass layout classes only; a story card passes its own sizes.
  */
@@ -21,7 +21,7 @@ function Tag({ className, ...props }: React.ComponentProps<'span'>) {
 }
 
 /**
- * A story's status as a dot and a word, coloured by meaning (CH-2 A): `neutral` grey (Draft,
+ * A story's status as a dot and a word, coloured by meaning: `neutral` grey (Draft,
  * Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new file),
  * `success` (Published), `warning` (Taken down, Hidden), `danger` (Not accepted). Each text
  * colour is 4.5:1 or more on its tint over the card, light and dark.

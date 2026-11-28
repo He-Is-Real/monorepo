@@ -67,10 +67,10 @@ resource "google_service_account_iam_member" "surrealdb_secrets_wi" {
 # container; the value is human-supplied from the Clerk CLI as a new version
 # (runbook: infra/clerk/README.md). api-user and api-admin verify session tokens
 # without the network against the pinned public key. Three read it: api-user, to
-# delete an erased person's Clerk account (M2 plan PR 11, D39, D81); the nightly
+# delete an erased person's Clerk account (M2 plan PR 11); the nightly
 # housekeeping, to retry such a deletion that failed (housekeeping.tf); and
 # api-admin, to set staff roles from the Staff page and put the baseline admins
-# back on each start (M3, G8 B and S-4, Joel 2026-11-11).
+# back on each start (M3, S-4, Joel 2026-11-11).
 resource "google_secret_manager_secret" "clerk_secret_key" {
   project   = var.project_id
   secret_id = "clerk-secret-key"
@@ -86,7 +86,7 @@ resource "google_secret_manager_secret" "clerk_secret_key" {
 }
 
 # The signing secret (whsec_…) of Clerk's webhook endpoint for api-user's
-# POST /v1/webhooks/clerk (user.deleted → erasure, D39). The owner creates the
+# POST /v1/webhooks/clerk (user.deleted → erasure). The owner creates the
 # endpoint in Clerk's dashboard and adds the secret as a version
 # (infra/clerk/README.md, "Webhook"); api-user reads it when a webhook comes, and
 # again every five minutes, so until then webhooks answer 503 and Svix retries.
@@ -104,7 +104,7 @@ resource "google_secret_manager_secret" "clerk_webhook_signing_secret" {
   }
 }
 
-# api-user reads both Clerk secrets (erasure, D81: account deletion is one of the
+# api-user reads both Clerk secrets (erasure; account deletion is one of the
 # server jobs that may use Clerk's secret key).
 resource "google_secret_manager_secret_iam_member" "api_user_clerk" {
   for_each = {
@@ -120,7 +120,7 @@ resource "google_secret_manager_secret_iam_member" "api_user_clerk" {
 
 # api-admin reads Clerk's secret key only (never the webhook's signing secret):
 # staff roles live on the Clerk user's publicMetadata.role, and the Staff page
-# writes them there first (G8 B, Joel 2026-11-11: "just code in the api service
+# writes them there first (Joel 2026-11-11: "just code in the api service
 # to hit clerk and update the db on change").
 resource "google_secret_manager_secret_iam_member" "api_admin_clerk_key" {
   project   = var.project_id
@@ -129,7 +129,7 @@ resource "google_secret_manager_secret_iam_member" "api_admin_clerk_key" {
   member    = google_service_account.signed_in_api["api-admin"].member
 }
 
-# The website key (rate limiting, RL-8 A, Joel 2026-11-21): web's server sends it to
+# The website key (rate limiting, Joel 2026-11-21): web's server sends it to
 # api-public-read, which then counts web's calls in one large shared allowance instead of as one
 # visitor's address. Generated ephemerally and sent write-only, so it never appears in state or
 # plans. web gets it as an environment variable from Secret Manager (pinned to this version, so
@@ -174,7 +174,7 @@ resource "google_secret_manager_secret_iam_member" "website_key" {
   member    = each.value
 }
 
-# The logs' HMAC keys (logging build, decision doc logging.html: LG-2d and round 6). `log-hmac`
+# The logs' HMAC keys (logging build, decision doc logging.html: the hashed session id and round 6). `log-hmac`
 # makes the `hk1:` keyed hashes on every event (the session id, the token, long text such as
 # story text and transcripts); `log-search-hmac` makes the `hs1:` hashes of who searched, on
 # search events only, and nothing else, so the two never line up. Generated ephemerally and sent
@@ -255,14 +255,14 @@ resource "google_secret_manager_secret_iam_member" "log_hmac" {
   member    = each.value.member
 }
 
-# Axiom's ingest token (LG-3, Joel 2026-11-25): every log entry also goes to Axiom
+# Axiom's ingest token (Joel 2026-11-25): every log entry also goes to Axiom
 # (libs/logging/src/axiom.ts), EU Central 1 edge, one dataset per environment (var.axiom_dataset).
 # OpenTofu owns only the empty container; the owner adds the ingest-only token as a version by
 # hand (README, "Axiom"), so the value is never in code, state or plans. Each service account
 # that writes logs (the log keys' readers above) may read it. Services get its name
 # (`AXIOM_TOKEN_SECRET`) and read it at start-up through libs/secrets; until a version exists
 # they write one warning and log to stdout only (deploys don't wait for it).
-# The same token sends their OpenTelemetry spans to the traces dataset (LG-15 D, Joel 2026-11-25;
+# The same token sends their OpenTelemetry spans to the traces dataset (Joel 2026-11-25;
 # libs/logging/src/tracing.ts), `AXIOM_TRACES_DATASET`.
 locals {
   axiom_env = var.axiom_dataset == null ? {} : {

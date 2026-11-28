@@ -20,9 +20,9 @@ export function generateMetadata(): Metadata {
 
 /**
  * /admin/consent (plan 4e; replaces /admin/legal): the four texts people read and agree to, and
- * saving the next version of any of them. For Admin and above (D1): the page asks api-admin from
- * the browser with the person's own token (D31), and api-admin refuses anyone else; web's server
- * renders the same shell for everyone (D32) and only hands over api-admin's address.
+ * saving the next version of any of them. For Admin and above: the page asks api-admin from
+ * the browser with the person's own token, and api-admin refuses anyone else; web's server
+ * renders the same shell for everyone and only hands over api-admin's address.
  */
 export default async function AdminConsentPage() {
   await connection();

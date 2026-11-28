@@ -7,7 +7,7 @@ import { startPublicRead } from './app';
 
 /**
  * Plan 4e: the four legal texts as /privacy, /terms and every agree page read them, on
- * api-public-read's read-only login (D13). Every response is checked against the contract.
+ * api-public-read's read-only login. Every response is checked against the contract.
  */
 describe('GET /v1/legal/documents on SurrealDB', () => {
   let t: TestDatabase;

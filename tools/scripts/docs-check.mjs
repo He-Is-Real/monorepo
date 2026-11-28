@@ -17,8 +17,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// About 240 old decision ids are still cited; a later change removes them and turns this on.
-const OLD_IDS_ENFORCED = false;
+// Old decision ids outside the register fail the check; cite the words or the rule id instead.
+const OLD_IDS_ENFORCED = true;
 
 const LIMITS = {
   rule: 50,
@@ -454,7 +454,7 @@ for (const r of register) {
   }
 }
 
-// --- Changes since --base (KS-10) -------------------------------------------------------------
+// --- Changes since --base ---------------------------------------------------------------------
 if (base) {
   const git = (...a) =>
     execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
@@ -543,12 +543,16 @@ for (const f of agentsFiles('')) {
 }
 
 // --- Old decision ids cited without a register row --------------------------------------------
-// Ids shaped like D72, LG-9b, TX-8 or J-2026-11-08 in tracked text files. Approximate on purpose:
-// it only counts until the old ids are gone.
+// Ids shaped like D72, LG-9b, TX-8 or J- with a date in tracked text files. Approximate on purpose;
+// the glyph table's letter-number strings and this checker's own test fixtures are skipped.
 const OLD_ID =
-  /\b(?:D\d{1,3}|[A-Z]{1,4}-\d{1,2}[a-z]?|J-\d{4}-\d{2}-\d{2}[a-z]?)\b/g;
+  /\b(?:D\d{1,3}|[A-Z]{1,4}-\d{1,2}[a-z]?|J-\d{4}-\d{2}-\d{2}(?:-[A-Z]{2,5}[a-z]?|[a-z])?)\b/g;
+// Questions asked but not decided yet, so they have no register row; text may still name them.
+const OPEN_QUESTIONS = new Set(['LG-14d']);
+const OLD_ID_SKIP =
+  /(^|\/)fixtures\/|^tools\/scripts\/tests\/|^apps\/web\/src\/lib\/card-glyphs\.ts$/;
 const NOT_IDS =
-  /^(REQ|WORK|PRIN|UTF|SHA|ISO|RFC|AES|TLS|CVE|ES|HS|RS|PS|GDPR|PR|ID|UK|EU|UTC|GMT|HTTP|IP|E|N|A|B|C|K|M|P|S|T|X|V)-/;
+  /^(REQ|WORK|PRIN|UTF|SHA|ISO|RFC|AES|TLS|CVE|ES|HS|RS|PS|GDPR|PR|ID|UK|EU|UTC|GMT|HTTP|IP|MPEG|E|N|A|B|C|K|M|P|S|T|X|V)-/;
 let tracked = [];
 try {
   tracked = execFileSync('git', ['-C', root, 'ls-files'], {
@@ -562,7 +566,7 @@ for (const f of tracked.filter(
   (f) =>
     /\.(md|mdx|ts|tsx|mjs|js|ya?ml|tf|json|sh|surql|py)$/.test(f) &&
     f !== REGISTER &&
-    !f.includes('fixtures/'),
+    !OLD_ID_SKIP.test(f),
 )) {
   let text;
   try {
@@ -571,7 +575,12 @@ for (const f of tracked.filter(
     continue;
   }
   for (const id of text.match(OLD_ID) ?? [])
-    if (!NOT_IDS.test(id) && !registerIds.has(id) && !cited.has(id))
+    if (
+      !NOT_IDS.test(id) &&
+      !registerIds.has(id) &&
+      !OPEN_QUESTIONS.has(id) &&
+      !cited.has(id)
+    )
       cited.set(id, f);
 }
 if (cited.size) {

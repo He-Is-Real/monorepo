@@ -309,7 +309,7 @@ test.describe('behaviour', () => {
     await format.selectOption('video');
     release();
     // Sort and format apply as they change, so once the JavaScript runs it applies the choice
-    // (BS-1 C: the search box's button no longer sends them), and the themed list's button
+    // (the search box's button no longer sends them), and the themed list's button
     // shows it.
     await expect(page).toHaveURL(/\/stories\?.*format=video/);
     await hydrated(format, info);
@@ -359,7 +359,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/stories');
     await page.getByLabel('Format', { exact: true }).selectOption('audio');
     await page.locator('label').filter({ hasText: 'Oldest first' }).click();
-    // Without JavaScript the filters have their own button (BS-1 C).
+    // Without JavaScript the filters have their own button.
     await page.getByRole('button', { name: 'Show stories' }).click();
     await expect(page).toHaveURL(/format=audio/);
     await expect(page).toHaveURL(/sort=oldest/);

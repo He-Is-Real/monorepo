@@ -55,7 +55,7 @@ class FakeClerk implements StaffClerk {
 }
 
 /**
- * The Staff page's routes (S-1 to S-4, G7, G8 B, G24; Joel 2026-11-11) through api-admin's real
+ * The Staff page's routes (S-1 to S-4; Joel 2026-11-11) through api-admin's real
  * AppModule on its own login and a real SurrealDB, with Clerk faked at its one client: each change
  * goes to Clerk first, then the list; the baseline admins are put back on every start; only
  * Admins may use any of it. Every answer is checked against api-admin.yaml.

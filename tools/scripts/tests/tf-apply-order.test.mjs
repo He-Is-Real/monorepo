@@ -178,7 +178,7 @@ test("a failed CI blocks wave 1's stages, and so wave 2 and the behavioural test
   }
 });
 
-// BE-18 (Joel, 2026-11-27): dev applies run on their own after merge; an apply to production
+// Joel, 2026-11-27: dev applies run on their own after merge; an apply to production
 // needs one manual approval. This workflow deploys dev only, so it has no approval stop.
 const wave1 = ({
   gcp = 'false',

@@ -2,7 +2,7 @@ import { IS_DRAFT, retryOnConflict, runQuery } from '@heisreal/database';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * D71: a draft nobody has touched for 6 months (not edited, by its `updatedAt`, and no upload
+ * A draft nobody has touched for 6 months (not edited, by its `updatedAt`, and no upload
  * link signed for it again, by its grants' `renewedAt`; precisely, 186 days, a month counted as
  * 31 days: fn::story::draft_retention and fn::story::draft_expired) is deleted, the way a person deletes their own draft: the
  * story row goes, and the database's events delete
@@ -10,7 +10,7 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  * that was ever submitted is moderation's or the person's to remove. The database enforces the
  * same rule on service:housekeeping's delete (story's permissions, schema-04-stories.surql), so this query only picks.
  * The draft's Bunny video then has no story, and the orphan-videos chore deletes it (its upload
- * grant stays for the upload limits, D113). Its delete also queues its folder in the images zone
+ * grant stays for the upload limits). Its delete also queues its folder in the images zone
  * (story_picture_folder: pendingDeletion `image`, from the story itself, so a picture whose grant
  * was pruned goes too), which the pending-deletions chore deletes, for the last time once a PUT
  * link signed before the delete has expired. A draft was never public, so nothing else can show

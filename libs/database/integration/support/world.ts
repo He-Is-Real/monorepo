@@ -33,7 +33,7 @@ export async function draft(
 }
 
 /**
- * RequestUpload's database half (D80, R12), as api-user runs it on its own login after creating
+ * RequestUpload's database half, as api-user runs it on its own login after creating
  * the video at Bunny: a storyFile row for the person's story, whose event points the draft at it.
  * `version` is the story's version (If-Match); the defaults suit a small video.
  */
@@ -67,7 +67,7 @@ export function grantUpload(
 }
 
 /**
- * RequestUpload's database half for an image (M2 plan PR 10, R12): the storyFile row api-user
+ * RequestUpload's database half for an image (M2 plan PR 10): the storyFile row api-user
  * records for the file it named, `stories/<story>/<32 hex>.webp` unless `path` says otherwise. The
  * defaults suit a small portrait WebP. `expectedImage`: the path of the picture the person's
  * page showed (left out: none), which must be the story's picture now.
@@ -114,7 +114,7 @@ export function grantImage(
 const NOTED = ['changesRequested', 'rejected', 'hiddenByModerator'];
 
 /**
- * Adds an entry to the story's status log (R6) as `who` (the person's session, api-admin's login,
+ * Adds an entry to the story's status log as `who` (the person's session, api-admin's login,
  * a system user): the database checks the action against the story's state, sets the entry's
  * status from it and moves story.currentStatus (history-only actions leave it). Answers the entry
  * as `who` reads it back. A moderator's entry names user:moderator, and a noted action carries a
@@ -141,17 +141,17 @@ export function step(
   );
 }
 
-/** The owner sends it (R6: a `sent` entry): editing → pending. */
+/** The owner sends it (a `sent` entry): editing → pending. */
 export function submit(person: SurrealQueryable, id: string): Promise<Row[]> {
   return step(person, id, 'sent');
 }
 
-/** The owner presses Edit (ED-1/ED-4: an editStarted entry): pending, approved or hidden → editing. */
+/** The owner presses Edit (an editStarted entry): pending, approved or hidden → editing. */
 export function edit(person: SurrealQueryable, id: string): Promise<Row[]> {
   return step(person, id, 'editStarted');
 }
 
-/** A story's status as its newest entry says (R6), read by a system user. */
+/** A story's status as its newest entry says, read by a system user. */
 export async function statusOf(
   migrator: SurrealQueryable,
   id: string,
@@ -165,7 +165,7 @@ export async function statusOf(
 }
 
 /**
- * M7 processing as workflow will record it (A2, R12): the story's video or audio file and its
+ * M7 processing as workflow will record it: the story's video or audio file and its
  * picture `ready`, with the facts processing found (a video's size and length; an audio file's
  * length and its thumbnail, by default the site's 1280 x 720 default audio thumbnail, with that
  * picture's size). Approval and publishing are refused until then. Answers the files' rows.
@@ -196,7 +196,7 @@ export async function processed(
 /**
  * The result writer has answered every open media job for the story's files (a check at Submit,
  * Bunny's notices, a picture video), as it does once the media worker has looked: they end, so a
- * moderator's approval no longer waits for them (J6).
+ * moderator's approval no longer waits for them.
  */
 export async function answered(
   workflow: SurrealQueryable,
@@ -212,8 +212,8 @@ export async function answered(
 }
 
 /**
- * A moderator approves a pending story (R6: approved, straight from pending), as api-admin does
- * (M3). The approval publishes it: the public rules read its newest entry (R11).
+ * A moderator approves a pending story (approved, straight from pending), as api-admin does
+ * (M3). The approval publishes it: the public rules read its newest entry.
  */
 export async function approve(admin: SurrealQueryable, id: string) {
   await run(
@@ -227,7 +227,7 @@ export async function approve(admin: SurrealQueryable, id: string) {
 /**
  * A moderator's approval as a system user loads it (the migrator, dev-seed): as given, with no
  * media wait. For a story whose files were uploaded moments ago, which no moderator may approve
- * until their upload links have run out (decision 5; G11 B: not even an Admin).
+ * until their upload links have run out (not even an Admin).
  */
 export async function loadApproval(migrator: SurrealQueryable, id: string) {
   await run(
@@ -256,7 +256,7 @@ export async function buildWorld(t: TestDatabase) {
     admin,
     `CREATE theme:doubt SET name = 'Doubt', category = themeCategory:other`,
   );
-  // The world has more stories per person than D94's limits allow a person to start: trusted.
+  // The world has more stories per person than the weekly limit allows a person to start: trusted.
   await run(
     await t.migrator(),
     `CREATE submitterLimits:ann SET user = user:ann, trusted = true;
@@ -283,5 +283,5 @@ export async function buildWorld(t: TestDatabase) {
   return { admin, ann, bob };
 }
 
-/** EraseAccount (D39) exactly as api-user runs it (libs/database erasure.ts). Bind $clerkUserId and $reason. */
+/** EraseAccount exactly as api-user runs it (libs/database erasure.ts). Bind $clerkUserId and $reason. */
 export const ERASE = ERASE_ACCOUNT;

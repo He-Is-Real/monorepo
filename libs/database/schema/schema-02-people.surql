@@ -2,9 +2,9 @@
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
--- ---------------------------------------------------------------- user (D16, D1, D22)
--- Only a reference to the Clerk user. Email, name and country live in Clerk (D16);
--- roles live in Clerk (D1). A legacy person (D22) has no Clerk account yet: NONE, linked
+-- ---------------------------------------------------------------- user
+-- Only a reference to the Clerk user. Email, name and country live in Clerk;
+-- roles live in Clerk. A legacy person has no Clerk account yet: NONE, linked
 -- by an admin if they sign up later.
 DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
   FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow],
@@ -14,7 +14,7 @@ DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
     -- (user_agreements: those four fields only)
     OR (id = $auth AND $auth.status != 'deleted'),
   FOR delete NONE;
--- The identity binding (D37). Set once: by api-admin linking a legacy person (or on create by
+-- The identity binding. Set once: by api-admin linking a legacy person (or on create by
 -- api-user). Cleared once: by api-user's erasure, in the same update that sets the status to
 -- deleted, leaving a stub (internal id + status; plan 4e: no agreement survives it).
 -- Never changed otherwise, and never set again after erasure: a compromised service must not
@@ -32,13 +32,13 @@ DEFINE EVENT OVERWRITE user_clerk_binding ON user
        AND $auth = service:api_user)
    )
   THEN { THROW 'clerkUserId can only be linked once, or cleared once at erasure' };
--- Erasure is final and always leaves a stub without a Clerk id (D37).
+-- Erasure is final and always leaves a stub without a Clerk id.
 DEFINE EVENT OVERWRITE user_erasure_final ON user              -- also on CREATE/INSERT (round 4)
   WHEN ($event = 'UPDATE' AND $before.status = 'deleted' AND $after.status != 'deleted')
     OR ($event IN ['CREATE', 'UPDATE'] AND $after.status = 'deleted' AND $after.clerkUserId != NONE)
   THEN { THROW 'an erased user stays erased, without a clerkUserId' };
 DEFINE FIELD OVERWRITE createdAt     ON user TYPE datetime VALUE $before OR time::now() READONLY;
--- R3 (Joel, 2026-11-04/05): whether the account still exists: 'active', or 'deleted' once erased
+-- Joel, 2026-11-04/05: whether the account still exists: 'active', or 'deleted' once erased
 -- (fn::account::erase), with no date and no reason. Every rule that asks "is this person
 -- erased?" asks status = 'deleted' (a row without one counts as active). Final: once deleted, a
 -- write that sets it back is ignored.
@@ -75,7 +75,7 @@ DEFINE EVENT OVERWRITE user_agreements ON user
       THROW 'a person agrees on their own row; nothing else there is theirs to change';
     };
   };
--- D82: an erased Clerk id never gets a row again, whoever writes it (erasedIdentity below). A token
+-- An erased Clerk id never gets a row again, whoever writes it (erasedIdentity below). A token
 -- minted before erasure lives 60 s, and a Clerk user whose deletion failed can still sign in, so
 -- api-user's first-use create (provisionPerson) and a legacy link are both refused here.
 -- Both sides write fence:identity-<fingerprint>, so a first-use create racing the erasure of a Clerk
@@ -113,11 +113,11 @@ DEFINE EVENT OVERWRITE user_fence ON user                         -- erasure, bi
 -- a counter in its own table, kept by favourite_rules, never on story (it would bump
 -- story.version); the owner reads only the number. One per person and story. A heart needs the person to have
 -- agreed to the latest terms of use (plan 4e, Q2: their own write) and a story that is public now
--- (approved: its newest status entry, R6/R11). A story that stops being public later keeps the
+-- (approved: its newest status entry). A story that stops being public later keeps the
 -- heart, but lists show public stories only, so it no longer shows (C15). Person-linked twice: a new
 -- heart fences both the person and the story's owner. Erasure deletes the person's hearts
 -- (user_erasure_favourites), and deleting a story deletes the hearts on it (story_erasure_cascade). Nothing about a heart changes after it is made.
--- R14 (Joel, 2026-11-05): the id is a ULID, which starts with the moment the heart was made, so
+-- Joel, 2026-11-05: the id is a ULID, which starts with the moment the heart was made, so
 -- there is no separate date: the list sorts and pages by id, and "Download my data" reads the
 -- time back with time::from_ulid. favourite_rules refuses an id that isn't a ULID made just now,
 -- so nobody can backdate a heart. The list uses favourite_unique's person prefix (no index can
@@ -159,7 +159,7 @@ DEFINE EVENT OVERWRITE user_erasure_favourites ON user
   WHEN $event = 'UPDATE' AND $before.status != 'deleted' AND $after.status = 'deleted'
   THEN { DELETE favourite WHERE person = $after.id };
 
--- ---------------------------------------------------------------- erasedIdentity (D82 tombstone)
+-- ---------------------------------------------------------------- erasedIdentity (deletion tombstone)
 -- id = erasedIdentity:<sha256 of the Clerk user id>: a retained fingerprint of an erased identity,
 -- and nothing else (no date, no user link). It is not anonymous: whoever holds the Clerk id can
 -- hash it and match the row, so it stays personal data (pseudonymous), kept on purpose and named
@@ -180,7 +180,7 @@ DEFINE EVENT OVERWRITE erasedIdentity_fingerprint ON erasedIdentity
     fn::fence::touch('identity', record::id($after.id));        -- see user_not_erased_identity
   };
 
--- ---------------------------------------------------------------- pendingDeletion (D40)
+-- ---------------------------------------------------------------- pendingDeletion
 -- What must still be deleted outside the database, written in the transaction that made it
 -- needed and deleted row by row once done: kind 'bunny_video' (a Stream video api-user made: an
 -- erased person's video and audio storyFile rows, never seeded media), 'image' (a deleted story's whole folder in
@@ -236,26 +236,26 @@ DEFINE FUNCTION OVERWRITE fn::erasure::retry_after($attempts: int) {
   RETURN duration::from_hours(<int> math::min([math::pow(2, $attempts), 168]));
 };
 
--- ---------------------------------------------------------------- EraseAccount (D39, D82, D40)
+-- ---------------------------------------------------------------- EraseAccount
 -- The database half of erasing a person, in the caller's transaction: api-user's ERASE_ACCOUNT
 -- (libs/database erasure.ts, on its own login), for "Delete my account" (which is also how a person
 -- withdraws all consent, plan 4e) and Clerk's user.deleted. Answers [user, keys]:
 -- the erased user (or NONE: already erased, or never known) and the pendingDeletion keys written.
--- - The erased-identity tombstone (D82): the sha256 of the Clerk id, written even when nobody has
+-- - The erased-identity tombstone: the sha256 of the Clerk id, written even when nobody has
 --   that id, so provisioning refuses it from now on (user_not_erased_identity).
--- - What must go outside the database (D40): each of the person's video and audio files not yet
+-- - What must go outside the database: each of the person's video and audio files not yet
 --   removed (storyFile, bunny_video), each of their stories' picture folders (image: queued by the
 --   story's own delete, story_picture_folder, from the story rows, so a pruned row can't hide
 --   one), and,
 --   unless Clerk has already deleted the person ($reason clerk_user_deleted), their Clerk account.
--- - Then the user row becomes a stub (D37) and their own hearts go with it
+-- - Then the user row becomes a stub and their own hearts go with it
 --   (user_erasure_favourites); then the stories (the cascade takes their status log and others'
---   hearts), idempotency keys, limits, submission log and files (storyFile). R3: the stub's status is 'deleted',
+--   hearts), idempotency keys, limits, submission log and files (storyFile). The stub's status is 'deleted',
 --   with no date and no reason ($reason only decides whether the Clerk account is queued).
 -- Plan 4e: the stub keeps no agreement (the terms and testimony pointers are cleared with it), and
 -- nothing else kept (the tombstone) records consent. On a caller's own
 -- permissions (api-user's rights are exactly these); anyone else's leave nothing done.
--- Accepted risk (D13): api-user's own login can erase anyone's account. It destroys but discloses
+-- Accepted risk: api-user's own login can erase anyone's account. It destroys but discloses
 -- nothing, and a backup recovers the database rows in its export (not the Bunny media or the
 -- Clerk account erasure queues for deletion).
 DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: string) {
@@ -273,15 +273,15 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
   -- another delete committed in the same instant may join them: trying it early is harmless).
   LET $since = time::now();
   IF $u != NONE {
-    -- The stub first (D37): api-user reads a story's submitter only once its owner is erased
-    -- (R11's field rule), which the story delete below needs.
+    -- The stub first: api-user reads a story's submitter only once its owner is erased
+    -- (the story table's field rule), which the story delete below needs.
     UPDATE $u SET status = 'deleted', clerkUserId = NONE,
       termsOfUse = NONE, testimonyConsent = NONE;
     DELETE story WHERE submitter = $u;              -- cascades the status log and hearts
     DELETE idempotencyKey WHERE record::id(id)[1] = $u;   -- keys are scoped by user record
-    DELETE submitterLimits WHERE user = $u;         -- D112: their limits and trusted mark
-    DELETE submissionLog WHERE person = $u;         -- D113: their recent submissions
-    DELETE storyFile WHERE person = $u;             -- D80, D113, R12: their files (queued above, D40)
+    DELETE submitterLimits WHERE user = $u;         -- Their limits and trusted mark
+    DELETE submissionLog WHERE person = $u;         -- Their recent submissions
+    DELETE storyFile WHERE person = $u;             -- Their files (queued above)
   };
   LET $folders = IF $u = NONE { [] } ELSE { (SELECT VALUE record::id(id) FROM pendingDeletion
     WHERE kind = 'image' AND at >= $since) };
@@ -289,16 +289,16 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
 };
 
 -- ---------------------------------------------------------------- staffMember (Staff page; Joel 2026-11-11)
--- The list of staff the Admins see and edit on the Staff page (S-1 to S-4, G7, G8 B). Clerk is
+-- The list of staff the Admins see and edit on the Staff page (S-1 to S-4). Clerk is
 -- the source of truth for roles: each staff member's role is on their Clerk account
 -- (publicMetadata.role) and travels in their session token, so no authorization reads this
 -- table. api-admin writes the role to Clerk first, then this row. One row per email; the id is
 -- the email, lower-case (staffMember:`ann@heisreal.today`).
---   email: lower-case, @heisreal.today only (G7, "just enforce @heisreal.today domain emails");
+--   email: lower-case, @heisreal.today only ("just enforce @heisreal.today domain emails");
 --   role: 'Moderator' or 'Admin' (the Clerk role it was given);
 --   addedBy: the email of the Admin who added them (from their session token), NONE when the
 --     deploy's baseline step added them (S-4); addedAt: when they were added.
--- Only api-admin's login reads or writes it, and only for an Admin (it checks the role, D1);
+-- Only api-admin's login reads or writes it, and only for an Admin (it checks the role);
 -- the migrator as a system user. Not personal story data: staff work emails, not on the
 -- erasure checklist.
 -- Never the last Admin: removing or demoting the last row with role 'Admin' is refused, and
@@ -327,26 +327,26 @@ DEFINE EVENT OVERWRITE staffMember_last_admin ON staffMember
   };
 
 -- ---------------------------------------------------------------- blockedEmail, blockedIp (block list; Joel 2026-11-11)
--- The block list (G21 D: "ips and emails in plain text for admins to blacklist"; m3-plan-and-m2-
+-- The block list (Joel 2026-11-11: "ips and emails in plain text for admins to blacklist"; m3-plan-and-m2-
 -- extras.html, "Block list"). Admins keep it at /admin/block-list, through api-admin. A blocked
 -- email can't create an account or send a story; a blocked IP address can't send a story;
 -- reading is never blocked. An entry is permanent ("blacklist permanently"): it stays until an
 -- Admin removes it, even after the person deletes their account, so it is not person-linked and
 -- not on the erasure checklist (the privacy notice says so). Each entry keeps who added it and
--- when, and an optional note on why (BN-2, Joel 2026-11-22; block-list-notes.html).
+-- when, and an optional note on why (Joel 2026-11-22; block-list-notes.html).
 --   id = the value itself, lower-case (blockedEmail:`ann@example.com`, blockedIp:`203.0.113.7`;
 --     an IPv6 address in its short form, as api-admin writes it), so each is listed once;
 --   addedBy: the email of the Admin who added it (from their session token), as on the Staff
 --     page; NONE only from a system user; addedAt: when.
---   note: why it is blocked, for other Admins (BN-1 to BN-6, Joel 2026-11-22): plain text, trimmed,
+--   note: why it is blocked, for other Admins (Joel 2026-11-22): plain text, trimmed,
 --     1-500 characters, or NONE ("No note yet": blank is allowed for a fast ban wave, filled in
 --     later). It is personal data about the blocked person: only api-admin reads it (a field
 --     permission, so api-user's one-row check never sees it), and it goes with the entry.
--- Who reads and writes: api-admin's login, for an Admin only (it checks the role, D1, G24).
+-- Who reads and writes: api-admin's login, for an Admin only (it checks the role).
 -- api-user enforces the block when an account is first used and when a story is sent, so its
 -- login may read ONE row, the one it names in the query's $blockCheck parameter (an exact
 -- email or address): it can ask "is this one blocked?" but can't list the block list. Nobody
--- else reads it, people and Moderators included. api-admin may change only the note (BN-4 A, no
+-- else reads it, people and Moderators included. api-admin may change only the note (no
 -- record of who edited it); the value, adder and date are read-only.
 DEFINE TABLE OVERWRITE blockedEmail SCHEMAFULL PERMISSIONS
   FOR select WHERE $auth = service:api_admin
@@ -387,5 +387,5 @@ DEFINE EVENT OVERWRITE blockedIp_by ON blockedIp
   WHEN $event = 'CREATE' AND $auth != NONE AND $after.addedBy = NONE
   THEN { THROW 'a block names the admin who added it (addedBy)' };
 
--- Later milestones add (same file): seen edges (dropped, D72), donor/donation (M4),
+-- Later milestones add (same file): seen edges (dropped), donor/donation (M4),
 -- helped/concern edges + trust/quality fields (M6), embedOrigin (M8).

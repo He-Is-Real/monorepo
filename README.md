@@ -15,21 +15,21 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 
 | Path                   | What                                            | Notes                                                                    |
 | ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
-| `apps/web`             | Next.js (App Router) site                       | Tailwind v4 + shadcn/ui; reads api-public-read only (D32)                |
+| `apps/web`             | Next.js (App Router) site                       | Tailwind v4 + shadcn/ui; reads api-public-read only                      |
 | `apps/api-public-read` | Anonymous public read API (NestJS/Express)      | DB login `service:api_public_read`, read-only                            |
-| `apps/api-user`        | The signed-in person's reads and commands       | DB login `service:api_user`; personal work runs as the person (D27)      |
+| `apps/api-user`        | The signed-in person's reads and commands       | DB login `service:api_user`; personal work runs as the person            |
 | `apps/api-admin`       | Moderation/admin API (restricted hostname)      | DB login `service:api_admin`                                             |
-| `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend (D71)    | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
-| `apps/workflow`        | Media result writer, Cloud Run (D78)            | Only the media worker may call it; DB login `service:workflow`           |
-| `apps/media-worker`    | Media worker with Dapr, on Joel's machine (D78) | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
-| `apps/dev-seed`        | Dev-only Job: resets dev to dummy data (D49)    | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
+| `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend          | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
+| `apps/workflow`        | Media result writer, Cloud Run                  | Only the media worker may call it; DB login `service:workflow`           |
+| `apps/media-worker`    | Media worker with Dapr, on Joel's machine       | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
+| `apps/dev-seed`        | Dev-only Job: resets dev to dummy data          | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
 | `libs/secrets`         | Reads GCP Secret Manager via the SDK            | Fetched once at startup; missing secret = clear failure                  |
 | `libs/database`        | SurrealDB client (surrealdb.js), schema         | Own login per service; startup fails after 15 s if DB is down            |
 | `libs/story-cards`     | Public story cards and media link signing       | Shared by api-public-read and api-user                                   |
 | `libs/health`          | `GET /health` → `{ status, service, db }`       | 503 when the DB is down; `/testing` boots an app in tests                |
 | `libs/auth`            | Clerk sign-in for api-user and api-admin        | Networkless JWT check, `user` row on first use, role guard; `/testing`   |
-| `libs/http`            | CORS allowlist and RFC 9457 problem responses   | `CORS_ALLOWED_ORIGINS` (D31); `ProblemFilter` (D30)                      |
-| `libs/roles`           | The role set and role decorators (D1)           | `@RequiresRole` / `@NoRoleRequired` on every api-user/api-admin route    |
+| `libs/http`            | CORS allowlist and RFC 9457 problem responses   | `CORS_ALLOWED_ORIGINS`; `ProblemFilter`                                  |
+| `libs/roles`           | The role set and role decorators                | `@RequiresRole` / `@NoRoleRequired` on every api-user/api-admin route    |
 | `libs/logging`         | The shared JSON log format (one line per entry) | `severity`, `message`, `timestamp`; `LOG_LEVEL` (default INFO); `/nest`  |
 | `libs/contracts`       | OpenAPI 3.1 specs, the API source of truth      | `pnpm nx run contracts:lint-openapi`; [README](libs/contracts/README.md) |
 | `infra/k8s/surrealdb`  | SurrealDB on Kubernetes (Kustomize)             | [README](infra/k8s/surrealdb/README.md)                                  |
@@ -39,7 +39,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 
 Services never call each other; each API only talks to SurrealDB (and, later, queues).
 
-**Background work (D78: Dapr off Google Cloud).** The Dapr workers run off Google Cloud, on
+**Background work (Dapr off Google Cloud).** The Dapr workers run off Google Cloud, on
 Joel's machine and later on church hardware, never on GKE. They pull work from Pub/Sub and connect
 outbound only, so they can't reach the database. They call the Cloud Run result writer,
 `apps/workflow`, directly with their answers (only the worker's Google account may), and it writes
@@ -89,7 +89,7 @@ and its Jobs) get secrets from External Secrets Operator, or `local-secrets.mjs`
 
 ## Cloud and CI
 
-All cloud changes go through OpenTofu (D54, run with `tools/scripts/tf.sh`); see [infra/terraform/README.md](infra/terraform/README.md).
+All cloud changes go through OpenTofu (run with `tools/scripts/tf.sh`); see [infra/terraform/README.md](infra/terraform/README.md).
 Dev runs in GCP project `heisreal-dev` (London): `api-public-read` and `web` (public since 0.9) and
 `api-user` and `api-admin` (since M2's start; a Clerk token on every route but `/health`) on Cloud
 Run (scale to zero, max 2 instances each; https://web-jbxp6odnsa-nw.a.run.app, not indexed) and SurrealDB on
@@ -121,6 +121,6 @@ GKE Autopilot Spot Pods, about £3–5/month.
   successful apply it dispatches **`dev-behavioural-tests.yml`** (reset dev, then test the real site,
   API and Bunny together).
 - **`tofu-drift.yml`**: weekly full-refresh plans; fails on drift.
-- **`reset-dev-data.yml`** and **`dev-behavioural-tests.yml`** (manual, `main`; D50): reset dev to
+- **`reset-dev-data.yml`** and **`dev-behavioural-tests.yml`** (manual, `main`): reset dev to
   the dummy dataset with the `dev-seed` Job, then (tests) check the dev URLs against it
   ([apps/dev-seed](apps/dev-seed/README.md)).

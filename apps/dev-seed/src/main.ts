@@ -1,6 +1,6 @@
 /**
- * dev-seed (D49): resets the dev database to the D47 dummy dataset. A Cloud Run Job, dev only
- * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder (D50) or by
+ * dev-seed: resets the dev database to the dummy dataset. A Cloud Run Job, dev only
+ * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder or by
  * a developer with `gcloud run jobs execute dev-seed --region europe-west2 --wait`.
  *
  * Exit status: 0 reset done; 1 failed (nothing changed: the reset is one transaction);

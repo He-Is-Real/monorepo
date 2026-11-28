@@ -180,7 +180,7 @@ export function AdminConsent({ apiAdminUrl }: { apiAdminUrl?: string }) {
 }
 
 function ConsentTexts({ client }: { client: ApiUser }) {
-  // CS-1 C4 (Joel, 2026-11-17): the chosen text is in the address, so a link opens it and Back
+  // Joel, 2026-11-17: the chosen text is in the address, so a link opens it and Back
   // returns to the text before.
   const document = textFrom(useSearchParams().get(TEXT_PARAM));
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
@@ -368,7 +368,7 @@ function EditVersion({
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const alert = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
-  /** The Save button: focus goes back to it after "Cancel" (CD-1 A). */
+  /** The Save button: focus goes back to it after "Cancel". */
   const saveButton = useRef<HTMLButtonElement>(null);
   useFullHeight(box, text);
   const content = text.replace(/\r\n?/g, '\n');

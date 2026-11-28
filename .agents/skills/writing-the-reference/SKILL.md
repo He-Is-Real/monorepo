@@ -2,8 +2,8 @@
 name: writing-the-reference
 description: >
   The format of the project's reference under docs/: the one-line shape of a behaviour or system rule, ids,
-  approval tags, working agreements, opinions (principles), glossary terms, actors and the decision register.
-  Use whenever you add, change or remove any rule, opinion, glossary term or register row under docs/, or move
+  approval tags, working agreements, opinions (principles), glossary terms, actors and Behaviour decisions (the decision list).
+  Use whenever you add, change or remove any rule, opinion, glossary term or Behaviour decisions row under docs/, or move
   guidance into the reference. Ends with `pnpm docs:check`. For the wording itself, use writing-for-agents with
   it.
 ---
@@ -19,7 +19,7 @@ description: >
 | `docs/process/working-agreements.md`    | how we work                         | `WORK-<NNN>`       |
 | `docs/product/principles.md`            | opinions                            | `PRIN-<NN>`        |
 | `docs/product/glossary.md`, `actors.md` | terms, actors                       | the word itself    |
-| `docs/decisions/register.md`            | one row per decision                | the decision id    |
+| `docs/decisions/register.md`            | Behaviour decisions: one row each   | the decision id    |
 
 ## How to write here
 
@@ -32,10 +32,10 @@ The rules below are the format this reference adds, and `pnpm docs:check` enforc
 4. Glossary and actor names only. No soft words ("should", "usually", "generally", "appropriate", "where possible", "as needed", "TBD").
 5. No dates, names, history ("used to", "previously", "no longer", "formerly", "superseded"), option letters or pull-request numbers. A line in a behaviour file (`docs/product/behaviour/`) or the direction page (`docs/system/direction.md`) ends with its approval tag; elsewhere the tag is optional.
 6. Each promise is written once; everywhere else cites its id. Remove a specialised line when a broader line implies it so plainly that a reader would infer it from the broader line alone. A pull request that removes lines for this reason lists each removed line with the broader line that covers it.
-7. Behaviour and direction lines are rewritten in this format, never kept in the owner's typed words. (The register's Source column quotes chat approvals as its template says.)
+7. Behaviour and direction lines are rewritten in this format, never kept in the owner's typed words. (The Source column in Behaviour decisions quotes chat approvals as its template says.)
 8. Add `Why:` only when it changes a case the rule does not name (always for an opinion). Add `Example:` or `Not:` only for a judgement word or a rule that was misread.
-9. To change a rule: rewrite it in place, keep the id, delete the old words wherever they are, and add the register row, in the pull request that builds it.
-10. Never link from the reference to a decision doc. The register is the only bridge.
+9. To change a rule: rewrite it in place, keep the id, delete the old words wherever they are, and add its Behaviour decisions row, in the pull request that builds it.
+10. Never link from the reference to a decision doc. Behaviour decisions is the only bridge.
 
 ## Ids
 
@@ -55,16 +55,16 @@ The rules below are the format this reference adds, and `pnpm docs:check` enforc
   Not: <the near-miss that is wrong>
 ```
 
-| Part                | Rule                                                                                                                                                                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| id                  | Required, from `Next id:`.                                                                                                                                                                                                                     |
-| text                | Required. One behaviour, at most 2 sentences and 50 words.                                                                                                                                                                                     |
-| `(planned)`         | Optional, just before the tag, when approved but not built. The pull request that builds it removes the word.                                                                                                                                  |
-| `[<decision id>]`   | Required in the behaviour files and the direction page, optional elsewhere; last on the line. Exactly one id with a register row: a question id from a decision doc's decided box, an old id, or `J-YYYY-MM-DD` for an approval given in chat. |
-| `Why:`              | Optional. One sentence, at most 25 words.                                                                                                                                                                                                      |
-| `Example:` / `Not:` | Optional, one line each. Typical cases, not a full list.                                                                                                                                                                                       |
+| Part                | Rule                                                                                                                                                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| id                  | Required, from `Next id:`.                                                                                                                                                                                                                                   |
+| text                | Required. One behaviour, at most 2 sentences and 50 words.                                                                                                                                                                                                   |
+| `(planned)`         | Optional, just before the tag, when approved but not built. The pull request that builds it removes the word.                                                                                                                                                |
+| `[<decision id>]`   | Required in the behaviour files and the direction page, optional elsewhere; last on the line. Exactly one id with a row in Behaviour decisions: a question id from a decision doc's decided box, an old id, or `J-YYYY-MM-DD` for an approval given in chat. |
+| `Why:`              | Optional. One sentence, at most 25 words.                                                                                                                                                                                                                    |
+| `Example:` / `Not:` | Optional, one line each. Typical cases, not a full list.                                                                                                                                                                                                     |
 
-**Register row**, in `docs/decisions/register.md`, newest first. No file per decision.
+**Behaviour decisions row**, in `docs/decisions/register.md`, newest first. No file per decision.
 
 ```
 | Id | Date | Decided, in plain words | Now at | Status | Source |
@@ -72,7 +72,7 @@ The rules below are the format this reference adds, and `pnpm docs:check` enforc
 
 | Column  | Rule                                                                                                                                                      |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Id      | The decision id, unique in the register. A new decision doc picks a prefix the register does not use. `J-YYYY-MM-DD` (then `b`, `c`) for a chat approval. |
+| Id      | The decision id, unique in Behaviour decisions. A new decision doc picks a prefix not used there yet. `J-YYYY-MM-DD` (then `b`, `c`) for a chat approval. |
 | Date    | The date in the decided box, `YYYY-MM-DD`.                                                                                                                |
 | Decided | At most 20 words, readable alone.                                                                                                                         |
 | Now at  | The rule ids or files it was written into, comma-separated; `removed` if it only removed something.                                                       |
@@ -106,7 +106,7 @@ Except: <the one allowed exception>
 ## One change, end to end
 
 1. The decision exists: a decided box in a decision doc, or an approval in chat.
-2. In one pull request with the code and its tests: rewrite or add the rule line (keep the id when changing it), add the register row at the top, and delete any repeat elsewhere or replace it with the id.
+2. In one pull request with the code and its tests: rewrite or add the rule line (keep the id when changing it), add its Behaviour decisions row at the top, and delete any repeat elsewhere or replace it with the id.
 3. Set the old row's status to `replaced by <new id>` if this was its only rule; otherwise leave it `in force`.
 4. The pull request description says `Approved: <decision id>`; the reviewer checks the line says what was decided, no more and no less.
 5. Check: run `pnpm docs:check` (add `--base origin/main` to check only what the branch changed, as CI does) and fix every message.
@@ -121,7 +121,7 @@ Decision `LG-9b`: input refusals and rate limits log long text in full, like err
     Why: hashing long text only keeps log volume down. It is not a privacy measure.
 ```
 
-and adds one row at the top of `docs/decisions/register.md`:
+and adds one row at the top of Behaviour decisions (`docs/decisions/register.md`):
 
 ```
 | LG-9b | 2026-11-24 | Input refusals and rate limits log long text in full, like errors | REQ-LOG-014 | in force | logging.html |

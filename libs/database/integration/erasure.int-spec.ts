@@ -37,7 +37,7 @@ describe('erasure on api_user’s service login', () => {
     await approve(admin, 'ann_live');
     migrator = await t.migrator();
     apiUser = await t.service('api_user');
-    // Ann's video draft, its video made by api-user (an upload grant, D80).
+    // Ann's video draft, its video made by api-user (an upload grant).
     await draft(ann, 'ann_video', { primaryFormat: 'video', body: undefined });
     expect(
       await grantUpload(apiUser, {
@@ -66,7 +66,7 @@ describe('erasure on api_user’s service login', () => {
 
   it('can’t delete a person’s status log without the cascade', async () => {
     // Why the story_erasure_cascade event exists: nobody deletes status entries directly
-    // (append-only, R6); they go only with their story.
+    // (append-only); they go only with their story.
     expect(
       await rows(
         apiUser,
@@ -193,7 +193,7 @@ describe('erasure on api_user’s service login', () => {
     const [user] = await truth<Record<string, unknown>>(
       'SELECT * FROM user:ann',
     );
-    // R3 (Joel, 2026-11-05): the stub is just a status, with no date and no reason.
+    // Joel, 2026-11-05: the stub is just a status, with no date and no reason.
     expect(user).toEqual({
       id: 'user:ann',
       createdAt: expect.any(String),
@@ -279,7 +279,7 @@ describe('erasure on api_user’s service login', () => {
       ),
     ).toEqual({ ok: false, error: expect.stringContaining('has been erased') });
     expect(await truth('SELECT * FROM story:bob_ghost')).toEqual([]);
-    // And no new session: the Clerk id is gone (D37).
+    // And no new session: the Clerk id is gone.
     await expect(t.person('user_bob')).rejects.toThrow();
   });
 

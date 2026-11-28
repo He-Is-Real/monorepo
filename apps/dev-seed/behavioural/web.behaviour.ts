@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { DATASET } from '../src/app/dataset';
 
 // web on dev, after a reset: the pages a visitor sees show the dummy dataset through
-// api-public-read (D32).
+// api-public-read.
 const story = (id: string) => {
   const s = DATASET.stories.find((x) => x.id === id);
   if (!s) throw new Error(`no ${id} in the dataset`);
@@ -33,7 +33,7 @@ test('a story page shows its title', async ({ page }) => {
   ).toBeVisible();
 });
 
-// PC-1 A (Joel, 2026-11-21): with page caching, a page that isn't there is answered 200 with the
+// Joel, 2026-11-21: with page caching, a page that isn't there is answered 200 with the
 // usual "not found" page and a "don't index" tag, not a 404.
 test('a story that isn’t approved shows the not-found page, kept out of search engines', async ({
   page,
@@ -50,7 +50,7 @@ test('a story that isn’t approved shows the not-found page, kept out of search
   ).toHaveCount(0);
 });
 
-// M1 step 6b-1: browse, search and related stories on dev, over the D47 dataset.
+// M1 step 6b-1: browse, search and related stories on dev, over the dummy dataset.
 const published = DATASET.stories.filter((s) => s.status === 'approved');
 const unpublished = DATASET.stories.filter((s) => s.status !== 'approved');
 const cards = (page: import('@playwright/test').Page) =>

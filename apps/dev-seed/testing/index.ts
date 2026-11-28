@@ -10,7 +10,7 @@ export type { StoryFixture, ThemeFixture } from '../src/app/dataset';
 
 /**
  * A SurrealDB (3.2.4, the real schema) set up the way dev is: its environment's name, version 0
- * of the legal texts (data/0009, in every environment) and the dev-only `dev_seed` login (D49).
+ * of the legal texts (data/0009, in every environment) and the dev-only `dev_seed` login.
  * For integration tests: `@heisreal/dev-seed/testing`.
  */
 export async function devDatabase(params: {
@@ -30,9 +30,9 @@ export async function devDatabase(params: {
 }
 
 /**
- * A dev database holding the whole D47 dataset (uploads are stand-ins with the media spec's
+ * A dev database holding the whole dummy dataset (uploads are stand-ins with the media spec's
  * sizes and durations), loaded by the real reset. Other projects' integration tests read it
- * through their own service logins. `dataset`: the D47 dataset with a test's changes (two
+ * through their own service logins. `dataset`: the dummy dataset with a test's changes (two
  * stories given the same publishedDaysAgo are published at the same instant).
  */
 export async function devDatabaseWithDataset(

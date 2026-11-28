@@ -107,14 +107,14 @@ module "gcp" {
   ci_snapshot_pusher_email = local.bootstrap.ci_snapshot_pusher_email
 
   images = local.resolved_images
-  # Every log entry also goes to Axiom (LG-3): this dataset, EU Central 1 edge. The token is
+  # Every log entry also goes to Axiom: this dataset, EU Central 1 edge. The token is
   # added by hand (infra/terraform/README.md, "Axiom").
   axiom_dataset = "heisreal-dev"
-  # Public since the walking-skeleton page (0.9, D31): Cloud Run's invoker check is off. Both
-  # stay capped at 2 instances and scale to zero (budget, decision 10).
+  # Public since the walking-skeleton page (0.9): Cloud Run's invoker check is off. Both
+  # stay capped at 2 instances and scale to zero (budget).
   api_public_read_public   = true
   api_public_read_invokers = []
-  # D52: media signing, on since the bunny root applied its token auth keys and
+  # Media signing, on since the bunny root applied its token auth keys and
   # api-public-read's access to them (#63; infra/terraform/README.md, "Media token auth").
   # Values: `tf.sh bunny output bunny`.
   api_public_read_media = {
@@ -129,7 +129,7 @@ module "gcp" {
   # Apply the bunny root first (it lets api-admin read them), or api-admin's new revision won't
   # start.
   api_admin_media_signing = true
-  # An Admin's Delete (DEL-1, Joel 2026-11-14): api-admin deletes the story's videos and picture
+  # An Admin's Delete (Joel 2026-11-14): api-admin deletes the story's videos and picture
   # folder at Bunny at once. Apply the bunny root first (its stream_key_readers and
   # storage_password_readers grants let api-admin read the two keys), or api-admin's new
   # revision won't start.
@@ -152,13 +152,13 @@ module "gcp" {
     next-steps    = "992ad3c2-8f25-4081-b57c-fb54c64c2689"
   }
   # api-user and api-admin (M2): public at the Cloud Run layer like api-public-read, because the
-  # browser calls them directly (D31); every route but /health needs a Clerk session token, which
+  # browser calls them directly; every route but /health needs a Clerk session token, which
   # the apps verify. Capped at 2 instances each and scale to zero.
   signed_in_apis_public   = true
   signed_in_apis_invokers = []
   web_public              = true
   web_invokers            = []
-  # web's two generated URLs (project number and hash forms); CORS on the APIs (D31) and the
+  # web's two generated URLs (project number and hash forms); CORS on the APIs and the
   # Clerk tokens' allowed azp on api-user and api-admin.
   web_origins = [
     "https://web-jbxp6odnsa-nw.a.run.app",
@@ -166,7 +166,7 @@ module "gcp" {
   ]
   # Not indexed: web_indexing stays off (the module refuses it in dev).
   web_site_url = "https://web-jbxp6odnsa-nw.a.run.app" # canonical URLs
-  # The Clerk dev instance (D7: no production instance without our own domain). Public.
+  # The Clerk dev instance (no production instance without our own domain). Public.
   clerk_publishable_key   = "pk_test_c3VwZXJiLW1pbmstODk2Ny5jbGVyay5hY2NvdW50cy5kZXYk"
   clerk_issuer            = "https://superb-mink-8967.clerk.accounts.dev"
   clerk_jwt_public_key    = var.clerk_jwt_public_key
@@ -184,15 +184,15 @@ module "gcp" {
     donor_portal_url       = "https://billing.stripe.com/p/login/test_aFa8wR1Hv3lE8gk6Ly1wY00"
   }
 
-  # D49/D50: the dev-seed Job (dev only) and who may start it. try(): until bootstrap is applied
+  # The dev-seed Job (dev only) and who may start it. try(): until bootstrap is applied
   # with ci-dev-seeder, the Job exists but no CI identity may start it.
   dev_seed            = true
   ci_dev_seeder_email = try(local.bootstrap.ci_dev_seeder_email, "")
 
-  # Media ready (M2 plan item 13; D78): the job and result topics in London, the media-worker
-  # identity Joel's own gcloud login may act as (D126; no key file), the private result writer
+  # Media ready (M2 plan item 13): the job and result topics in London, the media-worker
+  # identity Joel's own gcloud login may act as (no key file), the private result writer
   # (apps/workflow) and api-user's Bunny webhook. The bunny root makes the read-only key's secret.
-  # R3 (Joel, 2026-11-08): the bunny root's sound zone (`tf.sh bunny output bunny`,
+  # Joel, 2026-11-08: the bunny root's sound zone (`tf.sh bunny output bunny`,
   # sound_cdn_hostname). Apply the bunny root first: it makes the zone and lets the writer read its
   # token key, or the writer's new revision won't start.
   media_ready = {
@@ -200,7 +200,7 @@ module "gcp" {
     sound_cdn_hostname   = "heisreal-dev-sound.b-cdn.net"
   }
 
-  # The media worker's own identity (W1-A; Joel, 2026-11-08): certificates from our KMS-backed
+  # The media worker's own identity (Joel, 2026-11-08): certificates from our KMS-backed
   # authority, a new one every 6 hours, each valid 24 hours. The authority's certificate is
   # worker-ca.pem beside this file (`tools/scripts/worker-identity.sh ca`); until it exists only
   # the KMS key is made (infra/terraform/modules/gcp/worker_identity.tf, "Order"). Cancel a machine

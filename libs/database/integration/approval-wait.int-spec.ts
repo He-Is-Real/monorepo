@@ -11,7 +11,7 @@ import {
 import { draft, processed, step, submit } from './support/world';
 
 /**
- * A moderator's approval waits for the media (Joel, 2026-11-07: decision 5 and J6,
+ * A moderator's approval waits for the media (Joel, 2026-11-07,
  * media-worker-final.html section 3):
  * - the upload cooldown: not while the last upload link signed for the story's video, audio file
  *   or picture could still replace it (an hour for video and audio, 10 minutes for a picture,
