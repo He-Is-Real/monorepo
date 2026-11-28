@@ -333,6 +333,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- An Admin may approve anyway while the media is still being processed (not during the upload
 -- cooldown), and the entry records it (storyStatusLog.skippedMediaWait).
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
+-- The time after "approved after" is a UTC timestamp that api-admin reads back out of the text
+-- (decisions.ts availableAtOf; approval-wait.int-spec.ts pins the wording): keep it the last word.
 -- Runs elevated from the event (only the services read mediaJob).
 DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   LET $files = [$s.mediaFile, $s.image.file].filter(|$f| $f != NONE);
@@ -1814,7 +1816,10 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is
 -- `unanswered` until the worker answers it (apps/housekeeping media-jobs.ts: MAX_SENDS,
--- EVENINGS_OVER and RESEND_AFTER hold the same numbers). The moderators' list shows "a problem on our
+-- dueTimes and RESEND_AFTER hold the same numbers). The 84 hours is an elapsed rule on purpose
+-- (Joel, 2026-11-28, dates-and-times.html DT-2 A), not the London evenings worked out a second
+-- time: it lands close to the third 18:00 London evening, and can be up to an hour off it when the
+-- evenings cross a clock change. The moderators' list shows "a problem on our
 -- side" for `ours` or `unanswered`; only `ours` stops new jobs (fn::media::retries_used), so a late
 -- answer still opens the render it needs.
 DEFINE FUNCTION OVERWRITE fn::media::our_problem($file: option<record<storyFile>>,

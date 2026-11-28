@@ -46,6 +46,7 @@ const day = (iso: string) =>
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Europe/London',
   });
 const path = (email: string) => `/v1/admin/staff/${encodeURIComponent(email)}`;
 

@@ -469,7 +469,11 @@ variable "dev_seed" {
 variable "housekeeping" {
   description = "The nightly housekeeping Cloud Run Job and its Cloud Scheduler trigger (housekeeping.tf): cron schedule (Europe/London time), media_resend_schedule (the second trigger, only the media resend; needs media_ready), dry_run (only log what it would delete, or resend) and max_deletions (per chore per run). null: none. Needs api_public_read_media (the Stream library)."
   type = object({
-    schedule              = optional(string, "30 3 * * *")
+    # The database backup runs an hour before, at 02:30 London time
+    # (infra/k8s/surrealdb/base/backup-cronjob.yaml). Move both together.
+    schedule = optional(string, "30 3 * * *")
+    # The hour is a London-clock rule worked out in code: RESEND_HOUR_LONDON in
+    # libs/logging/src/london-evening.ts. Change both together.
     media_resend_schedule = optional(string, "0 18 * * *")
     dry_run               = optional(bool, true)
     max_deletions         = optional(number, 50)
