@@ -39,7 +39,7 @@ Next id: REQ-DAT-051
 
 - **REQ-DAT-037** Deleting an account deletes the person's stories with their history, their hearts and others' hearts on their stories, their uploaded files, their limits and their saved requests. [D39]
 - **REQ-DAT-035** A story and its history are special-category personal data; REQ-DAT-037 says when they are deleted. [D39]
-- **REQ-DAT-038** After an account is deleted, the person's videos, audio and pictures are deleted at the outside services straight away; any that fail are tried again every night, slowly, until done, never given up; from the third failure on, each failure also logs an error line for a developer. [D40]
+- **REQ-DAT-038** After an account is deleted, the person's videos, audio and pictures are deleted at the outside services straight away; any that fail are tried again every night until done, as REQ-ERR-036 says. [D40]
 - **REQ-DAT-050** After an account is deleted, its sign-in account is deleted last, which signs the person out everywhere. [RQ-134]
 - **REQ-DAT-039** After an account is deleted, all that remains of the account itself is an empty record with its creation date and the word "deleted", and a one-way fingerprint of the old sign-in id that cannot be turned back into it. [D37]
 - **REQ-DAT-040** The fingerprint of a deleted account's sign-in holds no date and no link to anything else, and nobody can change or remove it. [D82]
@@ -51,7 +51,7 @@ Next id: REQ-DAT-051
 
 ## Where data is held outside the UK
 
-- **REQ-DAT-021** Video and audio files are held by the video host in Frankfurt. [D89]
+- **REQ-DAT-021** The video host stores uploaded videos and audio in Frankfurt, Germany, because it does not offer London; pictures are stored in London. [D89]
 - **REQ-DAT-022** The sign-in service, which holds sign-in data, is hosted in the US. [D6]
 - **REQ-DAT-023** The video host's delivery network serves files worldwide. [D103]
 
