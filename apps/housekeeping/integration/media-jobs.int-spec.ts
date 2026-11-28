@@ -12,7 +12,11 @@ import {
 import type { Surreal } from 'surrealdb';
 import { RUNS } from '../src/app/chores';
 import { housekeepingConfig, RefusedError } from '../src/app/config';
-import type { MediaJobMessage, MediaJobs } from '../src/app/media-jobs';
+import {
+  type MediaJobMessage,
+  type MediaJobs,
+  resendEvening,
+} from '../src/app/media-jobs';
 import { runTasks, type Task, type TaskContext } from '../src/app/tasks';
 
 /** Google's media-jobs queue, in memory: what was sent, in order. */
@@ -62,13 +66,17 @@ describe('housekeeping: media jobs', () => {
     );
     return { job: queued.job, story, video };
   };
-  /** As api-user records its send, `ago` (a SurrealQL duration) ago. */
+  /**
+   * As api-user records its send, `ago` (a SurrealQL duration) before the evening a run started
+   * now belongs to (the resend counts every time to it, not to the clock), so these tests read
+   * the same at any time of day.
+   */
   const sent = (job: string, ago: string) =>
     run(
       migrator,
       `UPDATE type::record('mediaJob', $job) SET sends += 1,
-         sentAt = time::now() - <duration> $ago`,
-      { job, ago },
+         sentAt = <datetime> $evening - <duration> $ago`,
+      { job, ago, evening: resendEvening(new Date()).toISOString() },
     );
   /** As the result writer ends it (`ago` ago: only a system user may say when). */
   const ended = (
@@ -151,6 +159,18 @@ describe('housekeeping: media jobs', () => {
   afterAll(() => t?.close());
 
   describe('the 18:00 resend', () => {
+    it('counts a run to its evening: 18:00 London time that day, or the day before', () => {
+      const at = (iso: string) => resendEvening(new Date(iso)).toISOString();
+      // Winter (GMT): a run 7 minutes late, and a manual run the next morning.
+      expect(at('2026-11-28T18:07:00Z')).toBe('2026-11-28T18:00:00.000Z');
+      expect(at('2026-11-29T10:00:00Z')).toBe('2026-11-28T18:00:00.000Z');
+      // Summer (BST): 18:00 in London is 17:00 UTC.
+      expect(at('2026-07-01T17:00:00Z')).toBe('2026-07-01T17:00:00.000Z');
+      expect(at('2026-07-01T16:59:59Z')).toBe('2026-06-30T17:00:00.000Z');
+      // Across the autumn clock change (25 October 2026).
+      expect(at('2026-10-25T12:00:00Z')).toBe('2026-10-24T17:00:00.000Z');
+    });
+
     it('sends again only open jobs last sent over 12 hours ago, as api-user sends them, and records it', async () => {
       const due = await openJob();
       await sent(due.job, '13h');
@@ -233,7 +253,13 @@ describe('housekeeping: media jobs', () => {
       // The first send (api-user's) and two evenings' resends, the last 13 hours ago.
       for (let i = 0; i < 3; i++) await sent(used.job, '13h');
 
+      // Its last send fails: no line yet, as it is tried again (here: a rerun the same evening).
+      queue.failing = true;
       let lines = await retryLimits(() => sweep(RUNS['media-resend']));
+      expect(lines).toEqual([]);
+      queue.failing = false;
+
+      lines = await retryLimits(() => sweep(RUNS['media-resend']));
       expect(queue.sent.map((s) => s.job.jobId)).toContain(used.job);
       expect(await job(used.job)).toMatchObject({ sends: 4 });
       expect(lines).toEqual([
@@ -276,11 +302,15 @@ describe('housekeeping: media jobs', () => {
       const lost = await openJob();
       queue.failing = true;
       const hour = 60 * 60 * 1000;
+      // Its first evening: the first 18:00 over 12 hours after it was written. Each run starts 7
+      // minutes late, which must cost no evening.
+      const first = resendEvening(new Date(Date.now() + 36 * hour)).getTime();
       const evenings: { tried: boolean; lines: unknown[] }[] = [];
-      for (const after of [13, 37, 61, 85]) {
+      for (let k = 0; k < 4; k++) {
+        const evening = resendEvening(new Date(first + (24 * k + 3) * hour));
         const lines = await retryLimits(() =>
           sweep(RUNS['media-resend'], {
-            now: new Date(Date.now() + after * hour),
+            now: new Date(evening.getTime() + 7 * 60 * 1000),
           }),
         );
         evenings.push({

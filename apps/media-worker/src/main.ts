@@ -23,13 +23,14 @@ import { JsonLogger } from '@heisreal/logging/nest';
 import { SecretsService } from '@heisreal/secrets';
 import { Logger } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { homedir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
 import { FfmpegRenderer, isPicture } from './render';
 import { workerServer } from './server';
-import { RenderSlot, SendBacks } from './worker';
+import { RenderSlot, SendBacks, sendBacksFile } from './worker';
 import { httpWriter } from './writer';
 
 /** How long the read-only key is used before it is read again (a rotated key arrives). */
@@ -83,6 +84,16 @@ const log = (fields: Record<string, unknown>) =>
     severity: severityOf(fields),
     message: String(fields['step'] ?? 'media-worker'),
   });
+
+/**
+ * Where the count of each job's send-backs is kept across a restart (worker.ts SendBacks): beside
+ * the machine's identity, under $XDG_STATE_HOME (~/.local/state). Job ids and numbers only.
+ */
+function sendBacksPath(): string {
+  const state =
+    process.env['XDG_STATE_HOME'] || join(homedir(), '.local', 'state');
+  return join(state, 'heisreal', 'media-worker', 'send-backs.json');
+}
 
 async function main() {
   const project = env('GCP_PROJECT', NAME);
@@ -146,7 +157,7 @@ async function main() {
       check: (video) => checkAnswer(bunny, video),
       renderer,
       renderSlot: new RenderSlot(),
-      sendBacks: new SendBacks(),
+      sendBacks: new SendBacks(Date.now, sendBacksFile(sendBacksPath())),
       writer: httpWriter(writerUrl.toString(), idToken),
     },
     appApiToken,

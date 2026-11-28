@@ -44,13 +44,15 @@ async function deleteExpiredDraft(
 ): Promise<boolean> {
   // One statement, so the check and the delete read the same snapshot; the folder's queueing
   // (story_picture_folder) commits with it.
-  const results = await retryOnConflict(() =>
-    runQuery(
-      ctx.db,
-      `RETURN array::len(DELETE type::record('story', $id)
+  const results = await retryOnConflict(
+    () =>
+      runQuery(
+        ctx.db,
+        `RETURN array::len(DELETE type::record('story', $id)
          WHERE fn::story::draft_expired(id) RETURN BEFORE);`,
-      { id },
-    ),
+        { id },
+      ),
+    { record: `story:${id}` },
   );
   return results[results.length - 1] === 1;
 }

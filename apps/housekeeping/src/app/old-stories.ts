@@ -46,13 +46,15 @@ function oldStoriesTask(name: string, status: 'rejected' | 'editing'): Task {
     id: string,
   ): Promise<boolean> => {
     // One statement, so the check and the delete read the same snapshot.
-    const results = await retryOnConflict(() =>
-      runQuery(
-        ctx.db,
-        `RETURN array::len(DELETE type::record('story', $id)
+    const results = await retryOnConflict(
+      () =>
+        runQuery(
+          ctx.db,
+          `RETURN array::len(DELETE type::record('story', $id)
            WHERE fn::story::deletion_due(id) RETURN BEFORE);`,
-        { id },
-      ),
+          { id },
+        ),
+      { record: `story:${id}` },
     );
     return results[results.length - 1] === 1;
   };

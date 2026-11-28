@@ -1,5 +1,5 @@
 import type { SurrealQueryable } from 'surrealdb';
-import { retryOnConflict, runQuery } from '@heisreal/database';
+import { identityFence, retryOnConflict, runQuery } from '@heisreal/database';
 
 /**
  * Who creates a person's `user` row, and with what rights. SurrealDB's
@@ -79,26 +79,29 @@ export async function provisionPerson(
   clerkUserId: string,
   { email }: { email?: string } = {},
 ): Promise<string> {
-  return retryOnConflict(async () => {
-    const existing = await findPerson(db, clerkUserId);
-    if (existing) return existing;
-    if (await isBlocked(db, 'blockedEmail', email)) {
-      throw new BlockedEmailError();
-    }
-    try {
-      const [created] = (await runQuery(db, CREATE, { clerkUserId })) as [
-        string[],
-      ];
-      if (created.length === 1) return created[0];
-    } catch (err) {
-      if (isErasedIdentity(err)) throw new ErasedIdentityError(clerkUserId);
-      if (!isUniqueViolation(err)) throw err;
-    }
-    // Lost a race to another request for the same person, or the create was refused.
-    const winner = await findPerson(db, clerkUserId);
-    if (!winner) {
-      throw new Error(`The user row for ${clerkUserId} could not be created`);
-    }
-    return winner;
-  });
+  return retryOnConflict(
+    async () => {
+      const existing = await findPerson(db, clerkUserId);
+      if (existing) return existing;
+      if (await isBlocked(db, 'blockedEmail', email)) {
+        throw new BlockedEmailError();
+      }
+      try {
+        const [created] = (await runQuery(db, CREATE, { clerkUserId })) as [
+          string[],
+        ];
+        if (created.length === 1) return created[0];
+      } catch (err) {
+        if (isErasedIdentity(err)) throw new ErasedIdentityError(clerkUserId);
+        if (!isUniqueViolation(err)) throw err;
+      }
+      // Lost a race to another request for the same person, or the create was refused.
+      const winner = await findPerson(db, clerkUserId);
+      if (!winner) {
+        throw new Error(`The user row for ${clerkUserId} could not be created`);
+      }
+      return winner;
+    },
+    { record: identityFence(clerkUserId) },
+  );
 }

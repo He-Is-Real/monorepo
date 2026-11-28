@@ -87,18 +87,68 @@ export const MAX_SENDS = 1 + MAX_TRIES;
  * happened, still uses up an evening. The run is at 18:00 each day and sends a job 12 hours
  * after its last send or its writing, so a job's first evening comes 12 to 36 hours after it was
  * written, its third 60 to 84 hours after, and a fourth never under 84 hours: {@link LAST_EVENING}
- * marks the third, {@link EVENINGS_OVER} ends them. A run delayed past the hour may lose a job's
- * third evening; accepted (rare, and the job is then "a problem on our side" as below).
+ * marks the third, {@link EVENINGS_OVER} ends them. The age and the 12 hours are counted to the
+ * run's evening ({@link resendEvening}, 18:00 that day), not to when the run started, so a run
+ * that starts late neither loses a job's third evening nor gives a job a fourth.
  *
- * The run that makes a job's last allowed send writes the shared ERROR line then (it is the
- * job's last try, whether or not the publish works); a manual rerun of that evening's run may
- * write it again. If the job stays unanswered, the moderators' list shows "Can't be reviewed yet:
- * a problem on our side" (fn::media::our_problem's `unanswered`, which holds the same 4 sends, 84
- * hours and 12 hours). If the worker answers later (Pub/Sub keeps the message 31 days), the job
- * ends as usual.
+ * The shared ERROR line is written once the job's last allowed send has been made (published and
+ * recorded), or when a send fails on the job's last evening by age (no later evening picks it
+ * up). A last send by count that fails is tried again the next evening, which writes the line. A
+ * manual rerun the same evening repeats the line only for a job whose last send failed in the
+ * first run (nothing stored says the line was written). If the job stays unanswered, the
+ * moderators' list shows "Can't be reviewed yet: a problem on our side"
+ * (fn::media::our_problem's `unanswered`, which holds the same 4 sends, 84 hours and 12 hours). If
+ * the worker answers later (Pub/Sub keeps the message 31 days), the job ends as usual.
  */
 const LAST_EVENING = '60h';
 const EVENINGS_OVER = '84h';
+
+/**
+ * The evening resend's hour, London time (housekeeping.tf, `media_resend_schedule` "0 18 * * *"
+ * in Europe/London; the media worker's RESEND_HOUR_LONDON). Change all three together.
+ */
+const RESEND_HOUR_LONDON = 18;
+
+const londonParts = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+});
+
+/** London's wall-clock time at `ms`, read as if it were UTC (so the difference is the offset). */
+function londonWallClock(ms: number): number {
+  const p = Object.fromEntries(
+    londonParts.formatToParts(ms).map((x) => [x.type, Number(x.value)]),
+  );
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+}
+
+/**
+ * The evening a run belongs to: the latest 18:00 London time at or before `now`. A run started at
+ * 18:07 belongs to that 18:00; a manual run at 10:00 to the evening before (as a late rerun of
+ * it). 18:00 never falls in a clock change (those are at 01:00 UTC), so the offset read at that
+ * day's 18:00 is exact.
+ */
+export function resendEvening(now: Date): Date {
+  const at = now.getTime();
+  const wall = new Date(londonWallClock(at));
+  for (let day = 0; ; day--) {
+    const wallEvening = Date.UTC(
+      wall.getUTCFullYear(),
+      wall.getUTCMonth(),
+      wall.getUTCDate() + day,
+      RESEND_HOUR_LONDON,
+    );
+    const evening = wallEvening - (londonWallClock(wallEvening) - wallEvening);
+    if (evening <= at) return new Date(evening);
+  }
+}
+
 /** How long an ended job is kept; the table's delete permission says the same. */
 const KEEP_ENDED = '30d';
 /** Ended jobs are tiny rows: a run deletes up to this many times maxDeletions of them. */
@@ -109,21 +159,25 @@ interface DueJob {
   kind: string;
   video: string;
   story: string;
-  /** This is the job's last allowed send. */
+  /** This is the job's last allowed send (by count or by age). */
   last: boolean;
+  /** This is the job's last evening by age: no later run sends it, even if this send fails. */
+  final: boolean;
 }
 
 /**
- * The longest-waiting jobs to send again, oldest first (so a story's stay in order). `$now`: the
- * run's time.
+ * The longest-waiting jobs to send again, oldest first (so a story's stay in order). Every time is
+ * counted to `$evening`, the evening the run belongs to ({@link resendEvening}), never to when it
+ * started.
  */
-const DUE = `LET $now = <datetime> $at;
+const DUE = `LET $evening = <datetime> $eveningAt;
   SELECT record::id(id) AS job, kind, record::id(file) AS video,
     record::id(file.story) AS story, queuedAt,
-    sends + 1 >= ${MAX_SENDS} OR queuedAt < $now - ${LAST_EVENING} AS last
+    sends + 1 >= ${MAX_SENDS} OR queuedAt < $evening - ${LAST_EVENING} AS last,
+    queuedAt < $evening - ${LAST_EVENING} AS final
   FROM mediaJob WHERE doneAt = NONE AND sends < ${MAX_SENDS}
-    AND queuedAt >= $now - ${EVENINGS_OVER}
-    AND (sentAt ?? queuedAt) < $now - ${RESEND_AFTER}
+    AND queuedAt >= $evening - ${EVENINGS_OVER}
+    AND (sentAt ?? queuedAt) < $evening - ${RESEND_AFTER}
   ORDER BY queuedAt ASC LIMIT $limit`;
 
 /** Records a resend, only if the job is still open. */
@@ -137,7 +191,7 @@ export const mediaResendTask: Task = {
     if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
     const found = (
       await runQuery(ctx.db, DUE, {
-        at: ctx.now.toISOString(),
+        eveningAt: resendEvening(ctx.now).toISOString(),
         limit: ctx.maxDeletions + 1,
       })
     ).at(-1) as DueJob[] | undefined;
@@ -150,14 +204,13 @@ export const mediaResendTask: Task = {
     };
     if (ctx.dryRun) return result;
     for (const j of due) {
-      if (j.last) {
+      const gaveUp = () =>
         writeRetryLimit({
           what: 'media_job_resend',
           id: j.job,
           tries: MAX_SENDS,
           then: 'gave_up',
         });
-      }
       try {
         await ctx.mediaJobs.publish(
           { jobId: j.job, kind: j.kind, videoId: j.video },
@@ -167,9 +220,12 @@ export const mediaResendTask: Task = {
           record: `mediaJob:${j.job}`,
         });
         result.deleted.push(j.job);
+        if (j.last) gaveUp();
       } catch {
-        // Not sent, or sent but not recorded: either way the next evening sends it (again).
+        // Not sent, or sent but not recorded: the next evening sends it (again), unless this
+        // was its last evening by age.
         result.failed.push(j.job);
+        if (j.final) gaveUp();
       }
     }
     return result;
@@ -224,16 +280,6 @@ export const ourGiveUpsTask: Task = {
     };
     if (ctx.dryRun) return result;
     for (const { video, last } of picked) {
-      // This night's check is the file's last (its third nightly retry): the shared ERROR
-      // line says so now, as it is tried. A manual rerun the same night may say it again.
-      if (last) {
-        writeRetryLimit({
-          what: 'media_nightly_retry',
-          id: video,
-          tries: 1 + MAX_TRIES,
-          then: 'gave_up',
-        });
-      }
       try {
         await retryOnConflict(
           () =>
@@ -245,6 +291,17 @@ export const ourGiveUpsTask: Task = {
           { record: `storyFile:${video}` },
         );
         result.deleted.push(video);
+        // This night's check is the file's last (its third nightly retry): the shared ERROR
+        // line says so once it is open. A rerun the same night doesn't pick the file again (it
+        // has an open job); a failed open is tried again the next night, which writes the line.
+        if (last) {
+          writeRetryLimit({
+            what: 'media_nightly_retry',
+            id: video,
+            tries: 1 + MAX_TRIES,
+            then: 'gave_up',
+          });
+        }
       } catch {
         result.failed.push(video);
       }
