@@ -16,7 +16,7 @@ From a fresh machine to `pnpm nx run-many -t lint test build typecheck` and a lo
 2. **Git:** set up a GPG signing key and add it to GitHub; `main` only accepts signed commits
    (ruleset `protect-main`). Use your GitHub noreply address as the repo's `user.email`.
 3. **Clone** `He-Is-Real/monorepo` and install [mise](https://mise.jdx.dev). In the clone run
-   `mise install` (Node, OpenTofu, gitleaks, kubeconform and the Clerk, Bunny, Resend and Axiom CLIs from `mise.toml`), then
+   `mise trust` once, then `mise install` (Node, OpenTofu, gitleaks, kubeconform and the Clerk, Bunny, Resend and Axiom CLIs from `mise.toml`), then
    `tools/scripts/install-hooks.sh` (the gitleaks pre-commit hook, once per clone).
 4. **Node 24 and pnpm 11** (`.nvmrc`, `packageManager` in `package.json`), then `pnpm install`.
 5. **Build and test:** `pnpm nx run-many -t lint test build typecheck`. The integration tests
