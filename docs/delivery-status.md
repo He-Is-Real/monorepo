@@ -95,7 +95,6 @@ Almost everything is built. Four steps are left.
 - ⏸ Joel connects his PC to the video checker (it then renews its own sign-in while it runs; after
   more than a day switched off, Joel connects it again)
 - ✅ Accounts that never agree to the terms are deleted after 30 days
-- ⚪ A final "try it all" walk-through on dev, then M2 is closed
 
 ## M3 Moderation 🟡
 
@@ -141,7 +140,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ One look for notices
 - ✅ One look for pop-up panels, FAQ questions kept as they are, matching ticks and keyboard outlines, one field label
 - ✅ One look each for headings, text and links, with a check that keeps pages from restyling them
-- ⚪ Final docs and a demo walk-through on dev
+- ⚪ Final docs
 - ⚪ Two-step sign-in for staff: deferred until we're happy to pay for it
 
 ## M4 Donations 🟡
