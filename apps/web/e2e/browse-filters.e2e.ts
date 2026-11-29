@@ -92,7 +92,7 @@ test.describe('tablets and phones: the Filters panel', () => {
     await expect(page.getByText('Video stories about Hope')).toBeVisible();
   });
 
-  test('a chip removes its filter, Clear all removes every one, and the address keeps them', async ({
+  test('a chip removes its filter, Clear all removes every one, and the address keeps them (REQ-LOOK-048)', async ({
     page,
   }) => {
     // Straight from an address: the chips are the address's filters.
@@ -304,7 +304,7 @@ test('the column starts at exactly 1024 px', async ({ page }, info) => {
 // up with the filters). Below that, as before: the block is the site's content, centred.
 // The thresholds are in rem, so at the browser's "Large" text (20 px, Joel's own setting) they
 // come at 1.25 times the width: the stories are centred from 2200 px (Codex review of #265).
-test('wide screens centre the stories, with the filters to their left', async ({
+test('wide screens centre the stories, with the filters to their left (REQ-LOOK-038)', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'one computer, resized');
@@ -717,7 +717,7 @@ test.describe('computers: sort', () => {
 
   // Joel, 2026-11-20: "can we set sort to be radio buttons for sorting on the public search
   // instead of pills in the same way as the moderator view?"
-  test('sort is radio buttons, as the moderators’ list’s, kept in the address; arrow keys choose too', async ({
+  test('sort is radio buttons, as the moderators’ list’s, kept in the address; arrow keys choose too (REQ-LOOK-048)', async ({
     page,
   }) => {
     await page.goto('/stories');

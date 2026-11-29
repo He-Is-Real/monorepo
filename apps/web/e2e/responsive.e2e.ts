@@ -165,7 +165,7 @@ test.describe('theme', () => {
     );
   });
 
-  test('the theme toggle cycles light → dark → system and is remembered on reload', async ({
+  test('the theme toggle cycles light → dark → system and is remembered on reload (REQ-LOOK-036)', async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: 'light' });

@@ -74,7 +74,9 @@ test('200% text doubles the prose: FAQ answers, story text, page text', async ({
 });
 
 for (const path of PAGES) {
-  test(`200% text: ${path} fits on a 320 px phone`, async ({ page }) => {
+  test(`200% text: ${path} fits on a 320 px phone (REQ-LOOK-036)`, async ({
+    page,
+  }) => {
     await enlarge(page);
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

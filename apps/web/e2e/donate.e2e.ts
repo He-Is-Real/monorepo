@@ -131,7 +131,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('One-off by default; the choice shows only its Stripe button and stays in the address (REQ-DON-001, REQ-DON-005)', async ({
+  test('One-off by default; the choice shows only its Stripe button and stays in the address (REQ-DON-001, REQ-DON-005, REQ-LOOK-019)', async ({
     page,
   }) => {
     const requested = await standInStripe(page);

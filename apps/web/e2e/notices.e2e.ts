@@ -24,7 +24,7 @@ async function useSession(page: Page, session: string) {
   );
 }
 
-test('Submission limits: "Saved" is a status, and a page that can’t load is an alert', async ({
+test('Submission limits: "Saved" is a status, and a page that can’t load is an alert (REQ-LOOK-046)', async ({
   page,
 }) => {
   await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -78,7 +78,7 @@ test('home and browse say "try again later" as a status, not an alert', async ({
   }
 });
 
-test('My submissions: the status region is there before a delete, and announces it', async ({
+test('My submissions: the status region is there before a delete, and announces it (REQ-LOOK-046)', async ({
   page,
   request,
 }) => {
@@ -101,7 +101,7 @@ test('My submissions: the status region is there before a delete, and announces 
   ).toBeVisible();
 });
 
-test('the owner’s preview: a story that can’t load is an alert', async ({
+test('the owner’s preview: a story that can’t load is an alert (REQ-LOOK-046)', async ({
   page,
   request,
 }) => {

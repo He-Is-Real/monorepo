@@ -213,7 +213,7 @@ for (const [state, baseURL, resolved] of [
     { role: 'button', name: `Account: ${SIGNED_IN_NAME}` },
   ],
 ] as const) {
-  test(`200% text, ${state}: every header control is on screen`, async ({
+  test(`200% text, ${state}: every header control is on screen (REQ-LOOK-039)`, async ({
     page,
   }) => {
     await enlargeText(page);

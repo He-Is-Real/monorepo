@@ -98,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('the closed drop-downs use the theme’s field and chevron', async ({
+    test('the closed drop-downs use the theme’s field and chevron (REQ-LOOK-001)', async ({
       page,
     }, info) => {
       await page.goto('/stories');
@@ -131,7 +131,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }
     });
 
-    test('the open list uses the theme’s colours, with 44 px options', async ({
+    test('the open list uses the theme’s colours, with 44 px options (REQ-LOOK-001, REQ-LOOK-035)', async ({
       page,
     }, info) => {
       test.skip(touch(info), 'touch screens keep their own picker (U3)');
@@ -236,7 +236,7 @@ test.describe('on phones and tablets (U3)', () => {
     test.skip(!touch(info), 'touch screens only');
   });
 
-  test('the drop-down is a native select that opens the system picker, and choosing applies the filter', async ({
+  test('the drop-down is a native select that opens the system picker, and choosing applies the filter (REQ-LOOK-002)', async ({
     page,
   }, info) => {
     await page.goto('/stories');
@@ -355,7 +355,9 @@ test.describe('without JavaScript', () => {
     test.skip(info.project.name !== 'desktop-1280', 'one device');
   });
 
-  test('the native drop-downs still submit with the form', async ({ page }) => {
+  test('the native drop-downs still submit with the form (REQ-LOOK-002)', async ({
+    page,
+  }) => {
     await page.goto('/stories');
     await page.getByLabel('Format', { exact: true }).selectOption('audio');
     await page.locator('label').filter({ hasText: 'Oldest first' }).click();

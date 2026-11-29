@@ -64,7 +64,7 @@ const BANDS = [
   'desktop-2560',
 ];
 
-test(`body text runs to at most ${LINE_LIMIT} characters a line`, async ({
+test(`body text runs to at most ${LINE_LIMIT} characters a line (REQ-LOOK-037)`, async ({
   page,
 }, info) => {
   test.skip(!BANDS.includes(info.project.name), 'one device per layout band');
