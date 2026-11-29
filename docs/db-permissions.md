@@ -582,7 +582,10 @@ ones are relied on by the schema and caught only by review.
 - Inside a function a caller's bound variable shadows a `DEFINE PARAM`: nothing a caller mustn't
   control lives in a param (`_setting:current` is a row). (`engine-gotchas`)
 - `string::trim` keeps U+FEFF (JavaScript's `trim()` strips it) and strips U+0085 (JavaScript
-  keeps it): `fn::text::trimmed_length` and `trimmedTextLength` agree on both. (`story-shape`)
+  keeps it): `fn::text::trimmed_length` and `trimmedTextLength` agree on both, and
+  `fn::text::trimmed` (a regex: its `\s` is Unicode White_Space) strips the same set. (`story-shape`)
+- The JavaScript client (`surrealdb` 2.0.8: its CBOR decoder's default `TextDecoder`) drops a U+FEFF
+  at the start of any string it reads back: compare such text in the database. (`story-shape`)
 
 **Queries and indexes**
 

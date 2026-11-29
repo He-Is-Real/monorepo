@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| ZW-1 | 2026-11-29 | A written story's edge spaces and invisible characters are trimmed when sent; they count towards the maximum, not the minimum | REQ-SHR-037 | in force | story-length-invisible-characters.html (Joel 2026-11-29 ZW-1) |
 | TEST-LINKS | 2026-11-29 | Tests name the behaviours they prove; a test's id is its file and name; untested behaviours are counted, never stored | WORK-029, WORK-030, tools/scripts/test-links.mjs | in force | Joel 2026-11-29, TI-1..TI-6 (test-ids-and-coverage.html) |
 | DEV-LOCAL | 2026-11-29 | Agents test on dev from local OpenTofu while building, not waiting on the pipeline; only production needs a person | WORK-015, WORK-028, infra/terraform/AGENTS.md, .agents/skills/coordinating-work/SKILL.md | in force | Joel 2026-11-29 in the coordinator thread |
 | NA-1 | 2026-11-29 | Only accounts that never agreed to any terms are deleted; the nightly clean-up gets database access to just them | REQ-CON-051, libs/database/schema/schema-02-people.surql | in force | no-terms-and-privacy-banner.html |
@@ -436,7 +437,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | D59 | 2026-10-23 | If a story's content or media changes after going public, it needs approving again | REQ-PRO-014, REQ-PRO-016 | in force | m1-open-decisions.html |
 | M1-A2  | 2026-10-23 | Approval and publication wait until every media item finishes processing and its size and length are known                             | apps/dev-seed/src/app/plan.ts                                               | in force           | m1-schema-assumptions.html          |
 | M1O-A1 | 2026-10-23 | Continue reading is omitted when expanding would reveal fewer than 100 characters | REQ-BRW-039 | in force | m1-open-decisions.html |
-| M1O-A2 | 2026-10-23 | Invisible zero-width characters count towards the written-story minimum | REQ-SHR-037 | in force | m1-open-decisions.html |
+| M1O-A2 | 2026-10-23 | Invisible zero-width characters count towards the written-story minimum | REQ-SHR-037 | replaced by ZW-1 | m1-open-decisions.html |
 | M1O-A4 | 2026-10-23 | No story is featured or pinned; Home shows the newest stories | REQ-BRW-002 | in force | m1-open-decisions.html |
 | J-2026-10-23-DB | 2026-10-23 | An approved story whose media breaks or changes is hidden by the system and comes back when fixed | REQ-MOD-149, REQ-MOD-150 | in force | m1-open-decisions.html |
 | D61 | 2026-10-23 | After consent is withdrawn, a story does not come back on its own, not even when consent is given again | removed | withdrawn | m1-open-decisions.html |

@@ -278,6 +278,21 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     }
   });
 
+  it('sending counts every character as typed towards the maximum: spaces at the end aren’t trimmed into it (REQ-SHR-037)', async () => {
+    const hap = await person('hap');
+    try {
+      await settings({ storyTextMax: 10_010 });
+      await draft(hap, 'hap_1', {
+        body: `${'x'.repeat(10_000)}  \u3000\uFEFF `,
+      });
+      await settings({ storyTextMax: 10_000 });
+      expect(error(await pend(hap, 'hap_1'))).toMatch(/story_text_too_long:/);
+      expect(await status('hap_1')).toBe('editing');
+    } finally {
+      await settings({ storyTextMax: 10000 });
+    }
+  });
+
   it('a lowered open-drafts limit keeps someone’s drafts but blocks new ones until they’re under it', async () => {
     const ola = await person('ola');
     for (const id of ['ola_1', 'ola_2', 'ola_3']) await draft(ola, id);
