@@ -26,9 +26,13 @@ const good = fileURLToPath(
 );
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 
+// Without GITHUB_STEP_SUMMARY, so runs in CI add nothing to the run's summary page.
+const env = { ...process.env };
+delete env.GITHUB_STEP_SUMMARY;
 const run = (root, args = []) =>
   spawnSync(process.execPath, [script, '--root', root, ...args], {
     encoding: 'utf8',
+    env,
   });
 
 // A copy of the good fixture, changed by `edit(root)`, checked, then removed.
@@ -623,6 +627,9 @@ test('--base: a new id from "Next id:" and a new rule file pass', () => {
       join(root, 'docs/product/behaviour/look.md'),
       `# Look\n\nWho: everyone.\nNext id: REQ-LOOK-002\n\n${RULE1.replace('REQ-BRW-001', 'REQ-LOOK-001')}\n`,
     );
+    writeTest(
+      "test('a new card shows its badge (REQ-BRW-003, REQ-LOOK-001)', () => {});",
+    )(root);
     git(root, 'add', '-A');
   });
   assert.equal(r.status, 0, r.stderr);
@@ -661,6 +668,59 @@ test('--base: a second file with the same prefix cannot hide a lowered "Next id:
   assert.ok(
     r.stderr.includes(
       `${BROWSE}: "Next id: REQ-BRW-003" is lower than "Next id: REQ-BRW-100" on the merge base`,
+    ),
+    r.stderr,
+  );
+});
+
+// Tests and the behaviours they prove (test-links.mjs, run by docs:check).
+const writeTest = (body) => (root) => {
+  mkdirSync(join(root, 'apps/web/e2e'), { recursive: true });
+  writeFileSync(join(root, 'apps/web/e2e/cards.e2e.ts'), `${body}\n`);
+};
+
+test('tests naming known behaviours, in groups and tables, pass', () => {
+  const r = check(
+    writeTest(
+      [
+        "test.describe('cards (REQ-BRW-001)', () => {",
+        "  test('a new card shows its badge', () => {});",
+        "  it.each([1, 7])('day %i still shows it', () => {});",
+        '});',
+      ].join('\n'),
+    ),
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /BRW {3}2 {6}1 {7}2/);
+});
+
+test('a test naming an unknown behaviour id fails', () => {
+  const r = check(writeTest("test('a badge (REQ-BRW-999)', () => {});"));
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes('REQ-BRW-999 is no behaviour id'), r.stderr);
+});
+
+test('two tests with one name in a file fail', () => {
+  const r = check(
+    writeTest("test('a badge', () => {});\ntest('a badge', () => {});"),
+  );
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes('two tests with the id'), r.stderr);
+});
+
+test('--base: a new behaviour line that no test names fails', () => {
+  const r = withBranch((root) => {
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-004')(root);
+    replace(
+      BROWSE,
+      '## Cards\n',
+      `## Cards\n\n${RULE1.replace('REQ-BRW-001', 'REQ-BRW-003')}\n`,
+    )(root);
+  });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      'REQ-BRW-003 is a new behaviour line and no test names it',
     ),
     r.stderr,
   );

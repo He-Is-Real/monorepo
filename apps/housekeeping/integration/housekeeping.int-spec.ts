@@ -310,7 +310,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     expect(young).toBe(184);
   });
 
-  it('in a dry run, only reports what it would delete', async () => {
+  it('in a dry run, only reports the drafts and videos it would delete', async () => {
     expect(await sweep({ dryRun: true })).toBe(0);
     expect(last('expired-drafts', 'orphan-videos')).toEqual([
       expect.objectContaining({
@@ -634,7 +634,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     }
   });
 
-  it('in a dry run, only reports what it would delete', async () => {
+  it('in a dry run, only reports the stories it would delete', async () => {
     expect(await sweep({ dryRun: true })).toBe(0);
     expect(last('rejected-stories', 'abandoned-stories')).toEqual([
       expect.objectContaining({

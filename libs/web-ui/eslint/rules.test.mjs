@@ -117,7 +117,7 @@ describe('no-raw-colour', () => {
       `export const P = () => <svg><stop stopColor="gold" /></svg>;`,
     ],
   ])
-    it(`fails on ${what}`, async () => {
+    it(`fails on ${what} in a component`, async () => {
       const found = await rules(code);
       assert.ok(found.length > 0, 'reported');
       assert.ok(found.every((id) => id === '@heisreal/web-ui/no-raw-colour'));
@@ -169,7 +169,8 @@ describe('no-raw-colour', () => {
       `export const P = () => <svg><path fill="currentColor" /></svg>;`,
     ],
   ])
-    it(`passes ${what}`, async () => assert.deepEqual(await rules(code), []));
+    it(`passes ${what} in a component`, async () =>
+      assert.deepEqual(await rules(code), []));
 
   it('passes an import path that names a colour', async () =>
     assert.deepEqual(

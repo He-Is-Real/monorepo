@@ -123,8 +123,9 @@ jobs:
           key: nx-ci-${{ github.sha }}
 
   # The reference format (`pnpm docs:check`; on pull requests, also the rules the branch changed,
-  # against its base) and the agent setup (`pnpm agents:doctor --repo`). Runs on every PR, docs-only
-  # ones too. Both are plain Node scripts, so nothing is installed.
+  # against its base, and the tests' behaviour links) and the agent setup (`pnpm agents:doctor
+  # --repo`). Runs on every PR, docs-only ones too. Installs the workspace for the TypeScript
+  # compiler, which the test-link check parses test files with.
   docs:
     runs-on: ubuntu-latest
     permissions:
@@ -139,6 +140,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - name: Check the reference
         env:
           BASE_REF: ${{ github.base_ref }}
