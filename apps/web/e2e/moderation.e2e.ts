@@ -1344,3 +1344,55 @@ test('the stub api-admin’s moderation answers fit the contract', async ({
     (await check('/v1/moderation/stories/mod_written', admin)).status,
   ).toBe(404);
 });
+
+// DT-3: every time is shown in UK time, whoever is looking. The browser is in New York, so a
+// time shown in the viewer's own zone (or the runner's, UTC in CI) reads differently. The
+// story's history is moved to the night the clocks went back (25 October 2026, 01:00 UTC): one
+// time in British Summer Time the evening before, one in the last hour of it, and one in the
+// first hour of GMT, which reads the same 01:30 as the hour before.
+test.describe('times for a viewer abroad', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'one phone and one desktop',
+    );
+  });
+
+  test('a story’s history and sent time are in UK time for a moderator in New York, either side of the clocks going back (REQ-LOOK-047)', async ({
+    page,
+  }) => {
+    const times = [
+      ['2026-10-24T22:30:00.000Z', '24 October 2026 at 23:30'],
+      ['2026-10-25T00:30:00.000Z', '25 October 2026 at 01:30'],
+      ['2026-10-25T01:30:00.000Z', '25 October 2026 at 01:30'],
+    ] as const;
+    await page.route(
+      `${STUB_USER_URL}/v1/moderation/stories/mod_written`,
+      async (route) => {
+        const response = await route.fetch();
+        const story = await response.json();
+        expect(story.statusLog).toHaveLength(times.length);
+        story.statusLog = story.statusLog.map(
+          (e: { at: string }, i: number) => ({ ...e, at: times[i][0] }),
+        );
+        story.submittedAt = times[2][0];
+        await route.fulfill({ response, json: story });
+      },
+    );
+    await useSession(page, fresh('moderator-abroad'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    expect(
+      await page.evaluate(
+        () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ),
+    ).toBe('America/New_York');
+    await expect(page.getByRole('main')).toContainText(
+      `Sent for review ${times[2][1]} by Anonymous`,
+    );
+    await expect(page.locator('[data-history-entry] time')).toHaveText(
+      times.map(([, shown]) => shown),
+    );
+  });
+});

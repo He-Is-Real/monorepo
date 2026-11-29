@@ -47,15 +47,31 @@ export async function shots(
 
 /**
  * Text at 200% (WCAG 1.4.4): a reader's text-size setting scales rem, and so does a 200% root
- * font size. Call before page.goto.
+ * font size. Call before page.goto. Like a reader's setting, it is there from the page's first
+ * layout: the style goes in as soon as the page has a head, before anything is drawn, never
+ * part-way through loading (added at DOMContentLoaded, the header once stayed laid out for
+ * normal text under 200% text on CI).
  */
 export const enlargeText = (page: Page) =>
   page.addInitScript(() => {
-    document.addEventListener('DOMContentLoaded', () => {
+    const enlarge = () => {
       const style = document.createElement('style');
       style.textContent = 'html { font-size: 200% !important; }';
-      document.head.append(style);
+      document.head.prepend(style);
+    };
+    if (document.head) return enlarge();
+    const watch = new MutationObserver(() => {
+      if (!document.head) return;
+      watch.disconnect();
+      enlarge();
     });
+    watch.observe(document, { childList: true, subtree: true });
+  });
+
+/** Waits for the page's web fonts: until then text is in the fallback font, at other widths. */
+export const fontsLoaded = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
   });
 
 export async function expectNoHorizontalOverflow(page: Page) {

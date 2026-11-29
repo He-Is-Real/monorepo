@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   enlargeText,
   expectAllTargets,
+  fontsLoaded,
   expectNoHorizontalOverflow,
   expectTarget,
 } from './helpers';
@@ -221,6 +222,8 @@ for (const [state, baseURL, resolved] of [
     await expect(
       page.getByRole(resolved.role, { name: resolved.name }),
     ).toBeVisible();
+    // Measured in the site's own font (DM Sans swaps in when it arrives).
+    await fontsLoaded(page);
     const header = page.getByRole('banner');
     const width = page.viewportSize()?.width ?? 0;
     // Share is in the header from 640 px; below that it's in the menu.
