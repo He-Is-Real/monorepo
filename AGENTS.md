@@ -80,7 +80,8 @@ How it works:
   and list it in the pull request. TDD happens at the behaviour level, where that behaviour is
   defined.
 - A test ends its name with the ids of the behaviours it proves, `(REQ-SAV-001, REQ-SAV-004)`; `pnpm docs:check --untested <AREA>`
-  lists an area's behaviours with no test (WORK-029, WORK-030).
+  lists an area's behaviours with no test (WORK-029, WORK-030). Every CI run keeps the full table as its
+  `behaviour-coverage` artifact; open it only when you need the detail.
 - Performance and scale tests run only on a developer's machine against a throwaway local SurrealDB in
   Docker: never in CI, GCP or Bunny (budget). They live under `scale/*.scale-spec.ts` with their own
   Vitest config and Nx `scale-test` target (`pnpm nx run api-public-read:scale-test`); do not wire them
