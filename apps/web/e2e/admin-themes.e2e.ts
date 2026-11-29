@@ -387,7 +387,7 @@ test.describe('/admin/themes', () => {
     );
   });
 
-  test('a save on themes another admin changed meanwhile is refused and asks to reload', async ({
+  test('a save on themes another admin changed meanwhile is refused and asks to reload (REQ-SAV-001)', async ({
     browser,
   }) => {
     const session = `admin-${randomUUID().slice(0, 8)}`;

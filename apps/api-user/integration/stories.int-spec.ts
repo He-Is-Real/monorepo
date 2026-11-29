@@ -154,7 +154,7 @@ describe('the submit flow for written stories', () => {
     await t?.close();
   });
 
-  it('creates, autosaves, resumes and submits a written story to pending', async () => {
+  it('creates, autosaves, resumes and submits a written story to pending (REQ-SAV-002, REQ-SAV-003)', async () => {
     await person('ann');
     const k = key();
     const created = await create('ann', { themeIds: [] }, k);
@@ -227,7 +227,7 @@ describe('the submit flow for written stories', () => {
     expect(locked.body.code).toBe('story_locked');
   });
 
-  it('answers 412 to a stale version and 428 without one, changing nothing', async () => {
+  it('answers 412 to a stale version and 428 without one, changing nothing (REQ-SAV-001)', async () => {
     await person('tab');
     const { id } = (await create('tab')).body;
     expect((await patch('tab', id, 1, { title: 'First tab' })).status).toBe(
@@ -677,7 +677,7 @@ describe('the submit flow for written stories', () => {
     ).toEqual(['fine@example.com']);
   });
 
-  it('a send that went through replays its success with the same Idempotency-Key, even after the sender was blocked', async () => {
+  it('a send that went through replays its success with the same Idempotency-Key, even after the sender was blocked (REQ-SAV-003)', async () => {
     const admin = await t.service('api_admin');
     await person('blkr');
     const { id, version } = (await create('blkr', { themeIds: ['healing'] }))

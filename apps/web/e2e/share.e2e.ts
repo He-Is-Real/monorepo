@@ -374,7 +374,7 @@ test.describe('behaviour', () => {
   // Drafts (Joel, 2026-11-14): people needn't write their story in one go. "Save Draft and Exit"
   // shows what autosave is doing (Joel, 2026-11-22): "Saving…" and greyed while it saves, then
   // ready again. It waits for the save, then goes to My submissions, where the draft is listed.
-  test('“Save Draft and Exit” shows the save, waits for it, then My submissions lists the draft to continue', async ({
+  test('“Save Draft and Exit” shows the save, waits for it, then My submissions lists the draft to continue (REQ-SAV-002)', async ({
     page,
     request,
   }) => {
@@ -729,7 +729,7 @@ test.describe('behaviour', () => {
     });
   });
 
-  test('a version moved on only by a background write: typing saves without asking (KC-24)', async ({
+  test('a version moved on only by a background write: typing saves without asking (KC-24, REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -752,7 +752,7 @@ test.describe('behaviour', () => {
     expect(after.version).toBe(before.version + 2);
   });
 
-  test('a create whose answer is lost is recovered, and later typing is saved to the same draft (Codex #118, 3)', async ({
+  test('a create whose answer is lost is recovered, and later typing is saved to the same draft (Codex #118, 3; REQ-SAV-003)', async ({
     page,
     request,
   }) => {
@@ -787,7 +787,7 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(new RegExp(`draft=${stories[0].id}`));
   });
 
-  test('a create answered 201 with no body is recovered the same way: the retry replays it and finds the draft (Codex #118 round 4)', async ({
+  test('a create answered 201 with no body is recovered the same way: the retry replays it and finds the draft (Codex #118 round 4; REQ-SAV-003)', async ({
     page,
     request,
   }) => {
@@ -935,7 +935,7 @@ test.describe('behaviour', () => {
     }),
   });
 
-  test('a submission refused because only a background write moved the version on is sent again and goes through (KC-24)', async ({
+  test('a submission refused because only a background write moved the version on is sent again and goes through (KC-24, REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -951,7 +951,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].status).toBe('pending');
   });
 
-  test('a submission refused again after the check said nothing changed asks to reload at once, with no second read (KC-24)', async ({
+  test('a submission refused again after the check said nothing changed asks to reload at once, with no second read (KC-24, REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -1305,7 +1305,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('after a lost submit answer, Back and Review again replays the same submission (Codex #118 round 2)', async ({
+  test('after a lost submit answer, Back and Review again replays the same submission (Codex #118 round 2; REQ-SAV-003)', async ({
     page,
     request,
   }) => {
@@ -1344,7 +1344,7 @@ test.describe('behaviour', () => {
     ).toBeVisible();
   });
 
-  test('a submit answer cut off after its 200 is an unknown outcome: trying again replays it (Codex #118 round 2)', async ({
+  test('a submit answer cut off after its 200 is an unknown outcome: trying again replays it (Codex #118 round 2; REQ-SAV-003)', async ({
     page,
     request,
   }) => {

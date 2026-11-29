@@ -727,7 +727,7 @@ describe('video and audio uploads', () => {
     expect((await submit('dan', id, 2)).status).toBe(200);
   });
 
-  it('an upload whose database answer is lost keeps its video, and a retry with the same key replays it without counting another (Codex #133, 1)', async () => {
+  it('an upload whose database answer is lost keeps its video, and a retry with the same key replays it without counting another (Codex #133, 1; REQ-SAV-003)', async () => {
     await person('fay');
     const id = await draft('fay');
     const k = key();
@@ -797,7 +797,7 @@ describe('video and audio uploads', () => {
     expect(await grants('hal')).toEqual([first.body.headers.VideoId]);
   });
 
-  it('a grant that never reached the database is not guessed at: 503, the video kept, and the retry goes through once (Codex #133, 1)', async () => {
+  it('a grant that never reached the database is not guessed at: 503, the video kept, and the retry goes through once (Codex #133, 1; REQ-SAV-003)', async () => {
     await person('gus');
     const id = await draft('gus');
     const k = key();
@@ -818,7 +818,7 @@ describe('video and audio uploads', () => {
     expect(await grants('gus')).toEqual([again.body.headers.VideoId]);
   });
 
-  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived', async () => {
+  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived (REQ-SAV-001, REQ-SAV-003)', async () => {
     await person('pia');
     const created = await call('POST', '/v1/stories', 'pia', {
       body: { title: 'Words', primaryFormat: 'written', body: 'x'.repeat(250) },
@@ -918,7 +918,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('submit reads the picture’s first 40 bytes: refuses one missing, incomplete, not the recorded WebP or with hidden extras, waits when the zone is down, and marks a good one checked (Joel, 2026-10-30, R3 = A)', async () => {
+  it('submit reads the picture’s first 40 bytes: refuses one missing, incomplete, not the recorded WebP or with hidden extras, waits when the zone is down, and marks a good one checked (Joel, 2026-10-30, R3 = A; REQ-SAV-005)', async () => {
     await person('pam');
     const created = await call('POST', '/v1/stories', 'pam', {
       body: {
@@ -1175,7 +1175,7 @@ describe('video and audio uploads', () => {
     expect((await submit('pyx', id, 2)).status).toBe(200);
   });
 
-  it('the picture check never passes on a zone answer that contradicts itself or stops short: 503, the story still a draft; a 200 with the whole file is read to 40 bytes and passes (Codex, #208 review)', async () => {
+  it('the picture check never passes on a zone answer that contradicts itself or stops short: 503, the story still a draft; a 200 with the whole file is read to 40 bytes and passes (Codex, #208 review; REQ-SAV-005)', async () => {
     const { id, path } = await pictureStory('rho');
     zone.files.set(path, webp());
     const answer = (

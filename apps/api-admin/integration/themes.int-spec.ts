@@ -199,7 +199,7 @@ describe('themes (api-admin)', () => {
     ).toEqual(['admin']);
   });
 
-  it('refuses a picture from an older version, so nobody overwrites another admin’s save (A2)', async () => {
+  it('refuses a picture from an older version, so nobody overwrites another admin’s save (A2, REQ-SAV-001)', async () => {
     const p = await picture();
     const first = asSent(p);
     first.categories[0].name = 'Feelings';

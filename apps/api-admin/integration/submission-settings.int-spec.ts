@@ -214,7 +214,7 @@ describe('submission settings (api-admin)', () => {
     expect(await stored()).toEqual(before);
   });
 
-  it('a stale save gets 412 and a save without If-Match 428, writing nothing', async () => {
+  it('a stale save gets 412 and a save without If-Match 428, writing nothing (REQ-SAV-001)', async () => {
     const before = await stored();
     const stale = await save({ ...DEFAULTS, themesMax: 6 }, '"1"');
     expect(stale.status).toBe(412);
@@ -224,7 +224,7 @@ describe('submission settings (api-admin)', () => {
     expect(await stored()).toEqual(before);
   });
 
-  it('two admins saving the same version at once: one is saved, the other gets 412', async () => {
+  it('two admins saving the same version at once: one is saved, the other gets 412 (REQ-SAV-001)', async () => {
     const [a, b] = await Promise.all([
       save({ ...DEFAULTS, openDraftsMax: 4 }, '"2"'),
       save({ ...DEFAULTS, openDraftsMax: 5 }, '"2"'),

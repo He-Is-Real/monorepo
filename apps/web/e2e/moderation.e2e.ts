@@ -310,7 +310,7 @@ test.describe('moderation', () => {
     ]);
   });
 
-  test('approval waits for the media, in plain words; only an Admin approves anyway, never in the upload-link hour', async ({
+  test('approval waits for the media, in plain words; only an Admin approves anyway, never in the upload-link hour (REQ-SAV-005)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-waits'));
