@@ -78,6 +78,7 @@ import {
   uploadsState,
 } from './allowance';
 import { ThemePicker } from '@/components/themes/theme-picker';
+import { DraftConflict } from './draft-conflict';
 import { canCreate, type SubmitAttempt, useDraft } from './use-draft';
 import { useRouter } from 'next/navigation';
 import {
@@ -1308,30 +1309,7 @@ function SaveState({
           Try saving again
         </button>
       )}
-      {draft.status === 'conflict' && (
-        <Notice kind="danger" role="alert">
-          <p className="mb-3">
-            This story was changed in another tab or window. Your text here is
-            kept. Which version do you want to keep?
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className={primary}
-              onClick={() => void draft.resolve('mine')}
-            >
-              Keep what’s here
-            </button>
-            <button
-              type="button"
-              className={secondary}
-              onClick={() => void draft.resolve('theirs')}
-            >
-              Use the other version
-            </button>
-          </div>
-        </Notice>
-      )}
+      {draft.status === 'conflict' && <DraftConflict draft={draft} />}
     </div>
   );
 }

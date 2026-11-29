@@ -88,16 +88,6 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
         themes: { id: string }[];
         socialMediaSharingConsent: { version: number } | null;
       }[],
-    /** Another tab: a merge patch at the version it read. */
-    editElsewhere: async (id: string, version: number, patch: object) =>
-      request.patch(`${STUB_USER_URL}/v1/stories/${id}`, {
-        headers: {
-          ...auth,
-          'content-type': 'application/merge-patch+json',
-          'if-match': `"${version}"`,
-        },
-        data: patch,
-      }),
   };
 }
 
@@ -661,7 +651,7 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Title')).toHaveValue('Still writing');
   });
 
-  test('an edit in another tab: a different field is kept silently, the same field is asked about', async ({
+  test('a draft changed in another tab: the save is refused, nothing is merged or overwritten, and Reload shows the latest (REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -670,83 +660,45 @@ test.describe('behaviour', () => {
     await page.getByLabel('Title').fill('Mine');
     await page.getByLabel('Your story').fill(TEXT);
     await saved(page);
-    let [story] = await me.stories();
+    await expect(page).toHaveURL(/\/share\?draft=/);
 
-    // Another tab changes the title; this one changes the text: no question, both kept.
-    await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
-    await page.getByLabel('Your story').fill(`${TEXT} More.`);
-    await saved(page);
-    [story] = await me.stories();
-    expect(story).toMatchObject({ title: 'Other tab', body: `${TEXT} More.` });
+    // The same draft in a second tab (the person's session is in this browser's storage).
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await expect(
+      other.getByRole('heading', { level: 2, name: 'Write your story' }),
+    ).toBeVisible();
+    await other.getByLabel('Title').fill('Other tab');
+    await other.getByLabel('Your story').fill(`${TEXT} Theirs.`);
+    await saved(other);
 
-    // Both change the text: the person chooses, and their text is never lost.
-    await me.editElsewhere(story.id, story.version, {
+    // This tab's next save is refused: it asks to reload and keeps its text on screen.
+    await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toContainText(
+      'This story was changed in another tab or window. Reload to see the latest version.',
+    );
+    await expect(alert.getByRole('button')).toHaveText(['Reload']);
+    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
+    expect((await me.stories())[0]).toMatchObject({
+      title: 'Other tab',
       body: `${TEXT} Theirs.`,
     });
-    await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText(
-      'This story was changed in another tab or window',
-    );
-    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
-    await page.getByRole('button', { name: 'Keep what’s here' }).click();
+
+    // Reload: the other tab's version, whole; this tab's change is dropped.
+    await alert.getByRole('button', { name: 'Reload' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByLabel('Title')).toHaveValue('Other tab');
+    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Theirs.`);
+
+    // Autosave carries on from the latest version.
+    await page.getByLabel('Your story').fill(`${TEXT} After reloading.`);
     await saved(page);
-    // The choice settled the text only: the other tab's title, merged earlier, stays.
     expect((await me.stories())[0]).toMatchObject({
-      body: `${TEXT} Mine.`,
       title: 'Other tab',
+      body: `${TEXT} After reloading.`,
     });
   });
-
-  for (const [choice, button, body] of [
-    ['the other version', 'Use the other version', 'Theirs.'],
-    ['what’s here', 'Keep what’s here', 'Mine.'],
-  ] as const) {
-    test(`settling a clash with “${choice}” changes only the clashing field: both tabs’ other changes are kept (Codex #118, 2)`, async ({
-      page,
-      request,
-    }) => {
-      const me = await person(page, request, SIGNED_UP);
-      await toWrite(page);
-      await page.getByLabel('Title').fill('Mine');
-      await page.getByLabel('Your story').fill(TEXT);
-      await saved(page);
-      const [story] = await me.stories();
-
-      // Another tab changes the text and the description.
-      await me.editElsewhere(story.id, story.version, {
-        body: `${TEXT} Theirs.`,
-        description: 'From the other tab',
-      });
-      // This tab changes the title and the text, held back so both go in one save.
-      const PATCH = `${STUB_USER_URL}/v1/stories/${story.id}`;
-      await page.route(PATCH, (route) => route.abort('connectionrefused'));
-      await page.getByLabel('Title').fill('Mine, renamed');
-      await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
-      await expect(page.locator('[data-save-state]')).toHaveAttribute(
-        'data-save-state',
-        'offline',
-      );
-      await page.unroute(PATCH);
-      await page.getByRole('button', { name: 'Try saving again' }).click();
-      await expect(page.getByRole('main').getByRole('alert')).toContainText(
-        'This story was changed in another tab or window',
-      );
-      // While asked, what merged cleanly is already on screen; this tab's text is kept.
-      await expect(page.getByLabel('Title')).toHaveValue('Mine, renamed');
-      await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
-
-      await page.getByRole('button', { name: button }).click();
-      await saved(page);
-      await expect(page.getByLabel('Your story')).toHaveValue(
-        `${TEXT} ${body}`,
-      );
-      expect((await me.stories())[0]).toMatchObject({
-        body: `${TEXT} ${body}`, // the clash, as chosen
-        title: 'Mine, renamed', // this tab's other change
-        description: 'From the other tab', // the other tab's other change
-      });
-    });
-  }
 
   test('a create whose answer is lost is recovered, and later typing is saved to the same draft (Codex #118, 3)', async ({
     page,
@@ -929,38 +881,6 @@ test.describe('behaviour', () => {
       code,
       detail,
     }),
-  });
-
-  // Codex review of the share review polish, round 1: a save still stale after its tries (three,
-  // the retries rule) ends in the usual error and "Try saving again", not "Saving…" forever.
-  test('a save that stays stale ends in the error with “Try saving again”, and “Save Draft and Exit” is usable', async ({
-    page,
-    request,
-  }) => {
-    const id = 'stale-five';
-    await atReview(page, request, id);
-    await page.getByRole('button', { name: 'Change title' }).click();
-    await step(page, 'Write your story');
-    let patches = 0;
-    await page.route(`${STUB_USER_URL}/v1/stories/${id}`, (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      patches++;
-      return route.fulfill(
-        problem(412, 'stale_version', 'The story changed since you read it'),
-      );
-    });
-    await page.getByLabel('Title').fill('Almost there, renamed');
-    await expect(
-      page.getByRole('button', { name: 'Try saving again' }),
-    ).toBeVisible();
-    await expect(page.locator('[data-save-state]')).toHaveAttribute(
-      'data-save-state',
-      'error',
-    );
-    await expect(
-      page.getByRole('button', { name: 'Save Draft and Exit' }),
-    ).toBeEnabled();
-    expect(patches).toBe(3);
   });
 
   // Codex review of the share review polish, round 1: choosing themes again on Review clears

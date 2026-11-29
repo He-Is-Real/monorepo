@@ -17,9 +17,8 @@
  * - **`503 service_restarting` means the database is restarting** (SurrealDB on Spot): it's
  *   thrown like any problem, so the caller keeps what the person typed, and reported to
  *   `RestartingNotice`, which says when to try again. The next successful answer clears it.
- * - **412 means the resource changed since it was read** ({@link StaleVersion}): re-read it,
- *   re-apply the change if nothing it touched has changed, and ask the person only on a real
- *   clash. **428 means we forgot `If-Match`**, a bug in our code, never the person's.
+ * - **412 means the resource changed since it was read** ({@link StaleVersion}): stop saving
+ *   and ask the person to reload (REQ-SAV-001); nothing is merged or overwritten. **428 means we forgot `If-Match`**, a bug in our code, never the person's.
  * - Commands that modify an existing resource send `If-Match` with its `version`
  *   ({@link ifMatch}); non-idempotent `POST`s send an `Idempotency-Key`
  *   ({@link newIdempotencyKey}), kept and reused when retrying the same command.
