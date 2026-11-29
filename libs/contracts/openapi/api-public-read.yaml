@@ -5,7 +5,7 @@ info:
   description: |
     **Anonymous public queries only**. No authentication, no personal reads: anything that
     needs to know who you are is on `api-user`. Reads only read models and reference data
-    (`publicStory`, `theme`, `themeCategory`, and the four legal texts' versions, plan 4e), through a database
+    (approved stories' published fields in `story`, `theme`, `themeCategory`, and the four legal texts' versions, plan 4e), through a database
     login that sees nothing else. Scales on its own.
 
     - Called by the browser, and server-side by `web` to prerender pages.
@@ -42,7 +42,7 @@ tags:
   - name: Health
     description: 'Liveness and readiness.'
   - name: Stories
-    description: 'Published stories, read from `publicStory`.'
+    description: 'Published stories: the `story` table, approved stories only.'
   - name: Themes
     description: 'Theme categories and themes.'
   - name: Legal
@@ -71,7 +71,7 @@ paths:
       summary: Browse and search published stories
       description: |
         Story cards for browse and home, newest first by default. Approved stories only (the
-        `publicStory` read model). Full-text search is `q` (BM25 on title, description and
+        `story` table, published stories only). Full-text search is `q` (BM25 on title, description and
         text; English stemming, any script). Keyset pages: `nextCursor` gives the next page and
         works only with the same `q`, `theme`, `format` and `sort` (any `limit`); a cursor used with
         others is `400 invalid_cursor`, and so is any changed cursor (every field is checked). Ties

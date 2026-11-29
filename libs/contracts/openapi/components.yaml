@@ -605,7 +605,7 @@ components:
     StorySummary:
       type: object
       description: |
-        Card view for browse, related, favourites and feed. From `publicStory`; no metrics, no
+        Card view for browse, related, favourites and feed. From the `story` table, published stories only; no metrics, no
         submitter data, no playback or storage data. Carries what the balanced masonry predicts a
         card's height from: the picture's size (`thumbnailWidth`/`thumbnailHeight` or `image`) and
         the `excerpt` to measure.
@@ -686,7 +686,7 @@ components:
     StoryPublic:
       type: object
       description: |
-        Public detail view, read only from the `publicStory` read model. Never holds the submitter,
+        Public detail view, read only from published stories in the `story` table. Never holds the submitter,
         consent, raw transcript, moderation data or quality signal.
       required:
         [

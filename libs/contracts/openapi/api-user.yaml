@@ -285,7 +285,7 @@ paths:
       summary: Erase my account (GDPR)
       description: |
         Command `EraseAccount` ("Delete my account"). On api-user's own login, in one
-        transaction: the person's stories (with their `publicStory` rows, reviews and others' hearts),
+        transaction: the person's stories (with their reviews and others' hearts),
         their own hearts, limits, file rows and idempotency keys go; the user record becomes a stub
         without the Clerk id, and a fingerprint of the Clerk id is kept so no token can recreate the
         account. This is also how a person withdraws all consent (plan 4e): the user row's
@@ -442,7 +442,7 @@ paths:
       description: |
         The stories the person has hearted, as cards, newest heart first, read in the person's own
         session. Hearts are private: nobody else can read them, not even the story's owner.
-        Cards come from `publicStory`, so a story that has stopped being public (taken down to edit,
+        Cards show only published stories, so a story that has stopped being public (taken down to edit,
         hidden, unpublished) isn't listed; its heart stays stored until the person removes it.
 
         **Which of these are my favourites?** With `storyId` (1 to 50 of them), the answer lists only
