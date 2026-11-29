@@ -321,7 +321,7 @@ describe('moderation, the decisions (api-admin)', () => {
     );
   });
 
-  it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too', async () => {
+  it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too (REQ-SAV-001)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     // Background work changing the version alone changes nothing reviewed.
@@ -399,7 +399,7 @@ describe('moderation, the decisions (api-admin)', () => {
     }
   });
 
-  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24)', async () => {
+  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24, REQ-SAV-005)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
     // A picture uploaded just now: its link can be used for 10 minutes.
@@ -464,7 +464,7 @@ describe('moderation, the decisions (api-admin)', () => {
     return { id, video };
   };
 
-  it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so', async () => {
+  it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so (REQ-SAV-005)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     // A check of the video still open, as api-user opens one.
@@ -494,7 +494,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
   // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
-  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too', async () => {
+  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005)', async () => {
     const PICTURE_CHANGED = {
       code: 'picture_changed_at_bunny',
       detail:
@@ -573,7 +573,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: Show again puts a story back on the site, so it gets approval's
   // picture check at Bunny too.
-  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send', async () => {
+  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(

@@ -90,7 +90,7 @@ describe('themes and their categories', () => {
     ).toEqual(['Fear', 'Hope']);
   });
 
-  it('the number of themes is checked only when a story is submitted, from themesMin to themesMax', async () => {
+  it('the number of themes is checked only when a story is submitted, from themesMin to themesMax (REQ-SAV-004)', async () => {
     try {
       await settings(2, 3);
       // A draft may hold any number up to the hard ceiling while it's being written.
@@ -314,7 +314,7 @@ describe('themes and their categories', () => {
     });
   });
 
-  it('a published story that falls under the minimum after a delete isn’t re-checked', async () => {
+  it('a published story that falls under the minimum after a delete isn’t re-checked (REQ-SAV-004)', async () => {
     await run(
       admin,
       `CREATE theme:only SET name = 'Only', category = themeCategory:other`,

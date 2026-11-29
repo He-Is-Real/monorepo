@@ -140,7 +140,7 @@ describe('legal texts (api-admin)', () => {
     expect(await publishedBy()).toEqual(['admin', 'superadmin']);
   });
 
-  it('refuses a number that isn’t the next one (another admin saved meanwhile) with 409, writing nothing', async () => {
+  it('refuses a number that isn’t the next one (another admin saved meanwhile) with 409, writing nothing (REQ-SAV-001)', async () => {
     for (const version of [2, 1, 4]) {
       const res = await save({ version, content: 'A stale edit.' });
       expect(res.status, String(version)).toBe(409);

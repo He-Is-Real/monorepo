@@ -295,7 +295,7 @@ test.describe('/admin/limits', () => {
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
   });
 
-  test('a stale save (another admin saved meanwhile) is refused and asks to reload', async ({
+  test('a stale save (another admin saved meanwhile) is refused and asks to reload (REQ-SAV-001)', async ({
     browser,
   }) => {
     const session = `admin-${randomUUID().slice(0, 8)}`;
