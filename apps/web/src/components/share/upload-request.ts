@@ -10,6 +10,7 @@ import {
 import type { AgreementName } from '@/lib/legal-text';
 import { PREFIX } from '@/lib/share-storage';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
+import type { StaleOutcome } from './use-draft';
 
 /**
  * RequestUpload's idempotent request, shared by the video/audio panel (M2 plan PR 7) and the
@@ -151,8 +152,10 @@ export function useRuns() {
 /**
  * A new upload for the file, once per request: a kept one for this file that `reuse` accepts and
  * that never got a settled answer is sent again as it was (its key, version and body), else a new
- * one. After a `412` the draft is read again and the request made once more at its version.
- * Answers null when the run was left behind or when `prepare` gave a reason (`onProblem`); else
+ * one. After a `412` the draft's one check decides (REQ-SAV-001, KC-24): asked once more at the
+ * newer version only when nothing the person wrote, chose or saw changed; else the page asks to
+ * reload. Answers null when the run was left behind, after a `412` that asks to reload, or when
+ * `prepare` gave a reason (`onProblem`); else
  * the target and the request that made it (a replay's, which may differ from `request` where
  * `reuse` allows).
  */
@@ -161,7 +164,8 @@ export function useUploadRequest({
   owner,
   slot,
   prepare,
-  reload,
+  whenStale,
+  changedElsewhere,
   setVersion,
   onProblem,
   reuse,
@@ -171,7 +175,10 @@ export function useUploadRequest({
   owner: string;
   slot: Slot;
   prepare: () => Promise<{ draftId: string; version: number } | string>;
-  reload: (draftId: string) => Promise<boolean>;
+  /** The draft's check after a `412` (REQ-SAV-001, KC-24). */
+  whenStale: () => Promise<StaleOutcome>;
+  /** Asks to reload at once (a second `412` in a row). */
+  changedElsewhere: () => void;
   setVersion: (version: number) => void;
   onProblem: (reason: string) => void;
   /** Whether a kept request may be sent again for this one. */
@@ -221,10 +228,14 @@ export function useUploadRequest({
           // may have granted this one. Kept, it's replayed as it was once they agree.
           if (agreementFirst(err)) throw err;
           writeAttempt(owner, slot, ready.draftId, null);
-          if (!(err instanceof StaleVersion) || again) throw err;
-          // Changed elsewhere (another tab, or a request of this one whose answer was lost):
-          // read it again, then ask at its version.
-          if (!(await reload(ready.draftId)) || gone()) throw err;
+          if (!(err instanceof StaleVersion)) throw err;
+          // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Asked again at the
+          // newer version only when nothing the person wrote, chose or saw changed, and once.
+          if (again) {
+            changedElsewhere();
+            return null;
+          }
+          if ((await whenStale()) !== 'same' || gone()) return null;
           const now = await prepare();
           if (gone()) return null;
           if (typeof now === 'string') {
@@ -235,6 +246,17 @@ export function useUploadRequest({
         }
       }
     },
-    [calls, owner, slot, prepare, reload, setVersion, onProblem, reuse, keep],
+    [
+      calls,
+      owner,
+      slot,
+      prepare,
+      whenStale,
+      changedElsewhere,
+      setVersion,
+      onProblem,
+      reuse,
+      keep,
+    ],
   );
 }

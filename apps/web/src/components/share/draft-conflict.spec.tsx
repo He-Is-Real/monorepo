@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { ApiUserUnavailable, StaleVersion } from '@/lib/api-user';
 import { DraftConflict } from './draft-conflict';
 import type { MyStory, ShareApi } from './share-api';
-import { useDraft } from './use-draft';
+import { unchangedSince, useDraft } from './use-draft';
 
 // REQ-SAV-001 (D70; Joel 2026-11-29): a save of the person's own draft refused with 412 is
 // never merged or overwritten. Autosave stops, the text stays on screen, and Reload puts the
@@ -29,7 +29,12 @@ const story = (version: number, body: string, status = 'editing'): MyStory => ({
 const stale = () =>
   new StaleVersion({ type: 'about:blank', title: 'Stale', status: 412 });
 
-function fakeApi(reads: (MyStory | Error)[], hold = false) {
+function fakeApi(
+  reads: (MyStory | Error)[],
+  hold = false,
+  /** Each save's answer in turn: refused (412), or saved at that version. Default: refused. */
+  answers: ('stale' | number)[] = [],
+) {
   const edits: { version: number; patch: Record<string, unknown> }[] = [];
   /** With `hold`, each save waits until `release()` before it's refused. */
   const waiting: (() => void)[] = [];
@@ -44,7 +49,9 @@ function fakeApi(reads: (MyStory | Error)[], hold = false) {
       async (_id: string, version: number, patch: Record<string, unknown>) => {
         edits.push({ version, patch });
         if (hold) await new Promise<void>((go) => waiting.push(go));
-        throw stale();
+        const answer = answers.shift() ?? 'stale';
+        if (answer === 'stale') throw stale();
+        return { id: 'story_1', version: answer };
       },
     ),
     create: jest.fn(),
@@ -205,5 +212,106 @@ describe('A draft changed in another tab', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('stays asked to reload when the read after the refusal fails: Save sends nothing more, and Reload reads it again', async () => {
+    const { api, edits } = fakeApi([
+      story(1, 'First.'),
+      new ApiUserUnavailable('offline'), // the read after the 412
+      story(2, 'Theirs.'),
+    ]);
+    await refusedSave(api);
+
+    expect(screen.getByTestId('status').textContent).toBe('conflict');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Reload to see the latest version.',
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+    });
+    expect(edits).toHaveLength(1);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    });
+    expect(screen.getByLabelText('Your story')).toHaveProperty(
+      'value',
+      'Theirs.',
+    );
+    expect(edits).toHaveLength(1);
+  });
+});
+
+// KC-24 (Joel 2026-11-29): after a 412 the story is read once; only when nothing the page wrote,
+// chose or knew of the picture changed (e.g. a video finished processing) does saving carry on.
+describe('A draft whose version only a background write moved on', () => {
+  const saved = {
+    title: 'A title',
+    body: 'First.',
+    description: '',
+    bylineName: '',
+    themeIds: ['hope', 'loss'],
+  };
+  const read = (over: Partial<MyStory> = {}): MyStory => ({
+    ...story(2, 'First.'),
+    themes: [
+      { id: 'loss', name: 'Loss' },
+      { id: 'hope', name: 'Hope' },
+    ] as MyStory['themes'],
+    ...over,
+  });
+  const picture = {
+    url: null,
+    width: 900,
+    height: 1200,
+    path: 'stories/story_1/a.webp',
+    uploaded: true,
+  };
+
+  it('counts as unchanged only when every word, theme and the picture are as this page knew them', () => {
+    expect(unchangedSince(read(), saved, null)).toBe(true);
+    expect(unchangedSince(read({ image: picture }), saved, picture.path)).toBe(
+      true,
+    );
+    expect(unchangedSince(read({ title: 'Other' }), saved, null)).toBe(false);
+    expect(unchangedSince(read({ body: 'Other.' }), saved, null)).toBe(false);
+    expect(unchangedSince(read({ bylineName: 'Sam' }), saved, null)).toBe(
+      false,
+    );
+    expect(unchangedSince(read({ themes: [] }), saved, null)).toBe(false);
+    expect(unchangedSince(read({ image: picture }), saved, null)).toBe(false);
+    expect(unchangedSince(read(), saved, picture.path)).toBe(false);
+    // A picture this page never knew of: not known to be unchanged.
+    expect(unchangedSince(read(), saved, undefined)).toBe(false);
+  });
+
+  it('saves again at the new version without asking', async () => {
+    const { api, edits } = fakeApi(
+      [story(1, 'First.'), story(2, 'First.')],
+      false,
+      ['stale', 3],
+    );
+    await refusedSave(api);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+    expect(edits).toEqual([
+      { version: 1, patch: { body: 'Mine.' } },
+      { version: 2, patch: { body: 'Mine.' } },
+    ]);
+  });
+
+  it('a real change elsewhere still asks to reload', async () => {
+    const { api, edits } = fakeApi(
+      [story(1, 'First.'), story(2, 'Theirs.')],
+      false,
+      ['stale', 3],
+    );
+    await refusedSave(api);
+
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Reload to see the latest version.',
+    );
+    expect(edits).toHaveLength(1);
   });
 });

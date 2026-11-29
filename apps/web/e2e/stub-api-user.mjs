@@ -2671,6 +2671,21 @@ async function handle(req, res) {
     res.writeHead(204);
     return res.end();
   }
+  // Test set-up only: a background write (as media processing finishing does) moves a story's
+  // version on without changing anything the person wrote or chose
+  // (`POST /__e2e/sessions/<id>/processed?story=`).
+  const processed = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/processed$/.exec(
+    path,
+  );
+  if (processed && req.method === 'POST') {
+    const st = shareSession(processed[1]).stories.get(
+      url.searchParams.get('story'),
+    );
+    if (!st) return sendJson(res, 404, {});
+    st.version += 1;
+    res.writeHead(204);
+    return res.end();
+  }
   // Test set-up only: what the TUS server does with the next PATCHes ({ fail: n, hold: bool }).
   const tusSet = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/tus$/.exec(path);
   if (tusSet && req.method === 'POST') {

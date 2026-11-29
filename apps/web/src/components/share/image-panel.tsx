@@ -4,6 +4,7 @@ import { ourSideProblem } from '@/components/errors/problem';
 import { plainProblem, restartingProblem } from '@/components/errors/problem';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
+import type { StaleOutcome } from './use-draft';
 import { PREFIX } from '@/lib/share-storage';
 import { DropZone } from './drop-zone';
 import type { ShareApi, StoryFormat, StoryPicture } from './share-api';
@@ -318,7 +319,9 @@ export function ImagePanel({
   prepare: prepareDraft,
   setVersion,
   current,
-  reload,
+  changedElsewhere,
+  whenStale,
+  knowPicture,
   onState,
   maxBytes,
   video,
@@ -335,7 +338,12 @@ export function ImagePanel({
   prepare: () => Promise<{ draftId: string; version: number } | string>;
   setVersion: (version: number) => void;
   current: () => { draftId: string | null; version: number | null };
-  reload: (draftId: string) => Promise<boolean>;
+  /** Asks to reload at once (a second `412` in a row). */
+  changedElsewhere: () => void;
+  /** The draft's one check after a `412` (REQ-SAV-001, KC-24). */
+  whenStale: () => Promise<StaleOutcome>;
+  /** Tells the draft the picture this panel put on, took off or read as the story's. */
+  knowPicture: (path: string | null) => void;
   onState?: (state: PictureState) => void;
   /** The largest picture file (the limits' `uploads.imageMaxBytes`): checked before anything is sent. */
   maxBytes: number;
@@ -439,7 +447,11 @@ export function ImagePanel({
     setNotice(null);
     setAttached(null);
     if (fileInput.current) fileInput.current.value = '';
-    if (now.at !== 'preview' || !now.granted) setPhase({ at: 'idle' });
+    // A grant whose file didn't arrive is this page's too: its "Try again" and kept request go.
+    // What the story has now (that picture, another, or none) is what's read again.
+    held.current = null;
+    if (draftId) forgetAttempt(owner, 'image-request', draftId);
+    setPhase({ at: 'idle' });
     // Only when the draft reloads.
   }, [reloads]);
 
@@ -451,6 +463,7 @@ export function ImagePanel({
     );
     attachedRef.current = shown;
     setAttachedState(shown);
+    knowPicture(earlier.path);
     if (phaseRef.current.at === 'idle' && shown) {
       setPhase({ at: 'done', ...shown });
     }
@@ -489,7 +502,8 @@ export function ImagePanel({
     owner,
     slot: 'image-request',
     prepare: prepareDraft,
-    reload,
+    whenStale,
+    changedElsewhere,
     setVersion,
     onProblem: setProblem,
     // The kept request is sent again for the very same picture, as it was, for the picture it
@@ -648,6 +662,7 @@ export function ImagePanel({
     }
     held.current = null;
     setAttached(null);
+    knowPicture(null);
     setPhase({ at: 'idle' });
     setNotice(showed ? TAKEN_OFF : null);
     // Only when the step says the video was replaced.
@@ -711,6 +726,7 @@ export function ImagePanel({
         });
       }
       setAttached(shown);
+      knowPicture(shown.path || null);
       held.current = { picture, path: shown.path };
       const controller = new AbortController();
       sending.current = controller;
@@ -788,6 +804,7 @@ export function ImagePanel({
     }
     if (left()) return;
     setAttached(now);
+    knowPicture(now?.path ?? null);
     if (now) {
       setPending(picture);
       setPhase({ at: 'done', ...now });
@@ -809,6 +826,7 @@ export function ImagePanel({
   async function edit(
     patch: { image: null },
     gone: () => boolean,
+    again = false,
   ): Promise<string | null> {
     const { draftId: id, version } = current();
     if (!id || !version) return null;
@@ -827,17 +845,21 @@ export function ImagePanel({
     } catch (err) {
       if (left()) return null;
       if (err instanceof StaleVersion) {
-        await reload(id).catch(() => false);
-        if (left()) return null;
+        // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Sent again at the newer
+        // version only when nothing the person wrote, chose or saw changed, and once.
+        if (again) {
+          changedElsewhere();
+          return null;
+        }
+        if ((await whenStale()) !== 'same' || left()) return null;
+        return edit(patch, gone, true);
       }
       setProblem(
-        err instanceof StaleVersion
-          ? 'Your story was changed in another tab or window. Please try again.'
-          : plainProblem(
-              err,
-              `Your ${noun} couldn’t be changed. Your story is saved; please try again.`,
-              'Your story is saved.',
-            ),
+        plainProblem(
+          err,
+          `Your ${noun} couldn’t be changed. Your story is saved; please try again.`,
+          'Your story is saved.',
+        ),
       );
       return null;
     }
@@ -875,6 +897,7 @@ export function ImagePanel({
       }
       if (gone() || current().draftId !== id) return;
       setAttached(now);
+      knowPicture(now?.path ?? null);
       if (!now) {
         forgetAttempt(owner, 'image-request', id);
         keepPictureName(owner, id, null);
@@ -907,6 +930,7 @@ export function ImagePanel({
       keepPictureName(owner, edited, null);
       held.current = null;
       setAttached(null);
+      knowPicture(null);
       setCutFrom(null);
     }
     cleared(removed);

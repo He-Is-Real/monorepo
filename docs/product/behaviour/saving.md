@@ -4,7 +4,7 @@ Who: Signed-in person, Moderator, Admin.
 Data: none.
 Next id: REQ-SAV-006
 
-- **REQ-SAV-001** When something changed since the page opened it, the save is refused and the page asks to reload; nothing is merged or overwritten. Reloading shows the latest version and drops the page's unsaved changes. [D70]
+- **REQ-SAV-001** When something changed since the page opened it, the save is refused and the page asks to reload, dropping unsaved changes; nothing is merged or overwritten. On a person's own story, if only its processing moved on and none of its words, themes or picture changed, the save goes through. [KC-24]
 - **REQ-SAV-002** A person sees their own change as soon as it is saved. [D25]
 - **REQ-SAV-003** When the same save is sent twice, by a double tap or a retry, it is applied once. [D29]
 - **REQ-SAV-004** When an Admin changes a limit, a theme or a legal text, a story already sent or published is never checked again; only its next send is. The exception: changing the rejected time or the editing time moves every story's deletion date at once (REQ-DAT-007). [KC-5]

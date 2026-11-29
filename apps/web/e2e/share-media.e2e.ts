@@ -82,6 +82,15 @@ async function person(
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
       ).json()) as { requests: number; videos: Video[] },
+    /** A background write (as processing finishing does) moves the story's version on, nothing else. */
+    processed: async (story: string) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/processed?story=${story}`,
+          )
+        ).status(),
+      ).toBe(204),
     /** Another tab: a merge patch at the version it read. */
     editElsewhere: async (id: string, version: number, patch: object) =>
       expect(
@@ -787,7 +796,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a draft changed in another tab is read again and the upload goes ahead (Codex #133, 2)', async ({
+  test('a version moved on only by a background write: the upload request is asked again and goes ahead without asking (KC-24)', async ({
     page,
     request,
   }, info) => {
@@ -795,7 +804,31 @@ test.describe('behaviour', () => {
     await toUpload(page);
     await page.getByLabel('Title').fill('My video');
     await expect(page).toHaveURL(/\/share\?draft=/);
-    // The title is saved, so the other tab edits the version this tab last saw.
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saved',
+    );
+    const [story] = await me.stories();
+    await me.processed(story.id);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('clip.mp4')));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Reload to see the latest' }),
+    ).toHaveCount(0);
+    const { requests, videos } = await me.uploads();
+    expect([requests, videos.length]).toEqual([2, 1]);
+  });
+
+  test('a draft changed in another tab: the upload request asks to reload and nothing more is asked for (REQ-SAV-001)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    await expect(page).toHaveURL(/\/share\?draft=/);
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
       'saved',
@@ -807,9 +840,14 @@ test.describe('behaviour', () => {
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
-    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await expect(
+      page.getByRole('alert').filter({
+        hasText:
+          'This story was changed in another tab or window. Reload to see the latest version.',
+      }),
+    ).toBeVisible();
     const { requests, videos } = await me.uploads();
-    expect([requests, videos.length]).toEqual([2, 1]);
+    expect([requests, videos.length]).toEqual([1, 0]);
   });
 
   test('an upload request whose answer is lost, sent again after the consent changed, carries on with the same video once they agree', async ({

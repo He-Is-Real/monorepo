@@ -77,7 +77,7 @@ Almost everything is built. Four steps are left.
 - ✅ A banner tells every visitor when the privacy notice has changed
 - ✅ Share a written, video or audio story, with a picture
 - ✅ Drafts save on their own, with "Save Draft and Exit"
-- ✅ A draft changed in another tab asks to reload, like the admin pages; nothing is merged
+- ✅ A draft changed in another tab asks to reload, like the admin pages; nothing is merged, and a video finishing processing doesn't interrupt
 - ✅ Limits on how much and how often people can share, and how big a picture can be (admins can change them)
 - ✅ My submissions: see each story's status, edit or delete it
 - ✅ Delete my account, with all its stories and files

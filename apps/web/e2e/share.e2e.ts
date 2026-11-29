@@ -69,6 +69,29 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
           )
         ).status(),
       ).toBe(204),
+    /** A background write (as processing finishing does) moves the story's version on, nothing else. */
+    processed: async (story: string) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/processed?story=${story}`,
+          )
+        ).status(),
+      ).toBe(204),
+    /** Another tab saves a change: a merge patch at the version it read. */
+    editElsewhere: async (story: string, version: number, patch: object) =>
+      expect(
+        (
+          await request.patch(`${STUB_USER_URL}/v1/stories/${story}`, {
+            headers: {
+              ...auth,
+              'content-type': 'application/merge-patch+json',
+              'if-match': `"${version}"`,
+            },
+            data: patch,
+          })
+        ).status(),
+      ).toBe(200),
     /** The person's stories as api-user has them. */
     stories: async () =>
       (
@@ -606,26 +629,32 @@ test.describe('behaviour', () => {
     await saved(page);
 
     // An admin deletes Doubt before the person submits: it comes off the draft, whose version
-    // moves on, so the submission is stale; the page says why.
+    // moves on, so the submission is stale. The story's themes changed, so the page asks to
+    // reload (REQ-SAV-001) and says why.
     await me.deleteTheme('doubt');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Review and submit');
     await page.getByRole('button', { name: 'Submit for review' }).click();
     const alert = page.getByRole('main').getByRole('alert');
-    await expect(alert).toContainText(
-      'Themes have changed, please choose again',
-    );
-    await expect(alert).not.toContainText('another tab');
+    await expect(
+      alert.filter({ hasText: 'Themes have changed, please choose again' }),
+    ).toBeVisible();
+    const reload = alert.filter({
+      hasText: 'Reload to see the latest version',
+    });
+    await expect(reload).toBeVisible();
+    await reload.getByRole('button', { name: 'Reload' }).click();
+    await expect(reload).toHaveCount(0);
     await page.getByRole('button', { name: 'Choose themes' }).click();
     await step(page, 'Add some details');
     await themes.getByRole('button', { name: 'More themes' }).click();
     await expect(themes.getByRole('checkbox', { name: 'Doubt' })).toHaveCount(
       0,
     );
-    await expect(
-      themes.getByRole('checkbox', { name: 'Hope' }),
-    ).not.toBeChecked();
-    expect((await me.stories())[0].status).toBe('editing');
+    // What the story has now, without the deleted theme.
+    const [now] = await me.stories();
+    expect(now.status).toBe('editing');
+    expect(now.themes.map((t) => t.id)).not.toContain('doubt');
   });
 
   test('a draft resumes after a reload, and the drafts list offers it', async ({
@@ -698,6 +727,29 @@ test.describe('behaviour', () => {
       title: 'Other tab',
       body: `${TEXT} After reloading.`,
     });
+  });
+
+  test('a version moved on only by a background write: typing saves without asking (KC-24)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await page.getByLabel('Title').fill('Mine');
+    await page.getByLabel('Your story').fill(TEXT);
+    await saved(page);
+    const [before] = await me.stories();
+
+    // e.g. the video finishing processing: nothing the person wrote or chose changed.
+    await me.processed(before.id);
+    await page.getByLabel('Your story').fill(`${TEXT} More.`);
+    await saved(page);
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({ hasText: 'Reload' }),
+    ).toHaveCount(0);
+    const [after] = await me.stories();
+    expect(after.body).toBe(`${TEXT} More.`);
+    expect(after.version).toBe(before.version + 2);
   });
 
   test('a create whose answer is lost is recovered, and later typing is saved to the same draft (Codex #118, 3)', async ({
@@ -881,6 +933,42 @@ test.describe('behaviour', () => {
       code,
       detail,
     }),
+  });
+
+  test('a submission refused because only a background write moved the version on is sent again and goes through (KC-24)', async ({
+    page,
+    request,
+  }) => {
+    const me = await atReview(page, request, 'bumped');
+    await me.processed('bumped');
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'Thank you for sharing your story',
+      }),
+    ).toBeVisible();
+    expect((await me.stories())[0].status).toBe('pending');
+  });
+
+  test('a submission refused because the story changed in another tab asks to reload and submits nothing (REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await atReview(page, request, 'changed');
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({
+        hasText:
+          'This story was changed in another tab or window. Reload to see the latest version.',
+      }),
+    ).toBeVisible();
+    expect((await me.stories())[0]).toMatchObject({
+      status: 'editing',
+      title: 'Other tab',
+    });
   });
 
   // Codex review of the share review polish, round 1: choosing themes again on Review clears

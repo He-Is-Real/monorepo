@@ -30,7 +30,9 @@ brackets).
   (`apps/web/README.md`). web's server only hands it api-user's address (`API_USER_URL`).
 - **How `412` and `428` surface:** `412` is a `StaleVersion`: the resource changed since the page
   read it. Stop saving and ask the person to reload (REQ-SAV-001): nothing is merged or
-  overwritten. `428` means our code forgot `If-Match`: a bug, logged in the
+  overwritten. The one exception, on a person's own story: when a fresh read shows nothing
+  they wrote, chose or saw changed (only processing moved the version on), the write goes again
+  at the new version, once. `428` means our code forgot `If-Match`: a bug, logged in the
   browser console, never shown to the person as their mistake.
 - **Hearts (M2):** web's browser asks `GET /v1/account/favourites?storyId=…` once for a page of
   cards ("which of these are mine?", up to 50 ids), so web's server never needs to know who is

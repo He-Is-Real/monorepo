@@ -1540,11 +1540,13 @@ function WriteStep({
             prepare={preparePicture}
             setVersion={draft.setVersion}
             current={draft.current}
-            reload={draft.load}
+            changedElsewhere={draft.changedElsewhere}
+            whenStale={draft.whenStale}
             onState={picture.onState}
             maxBytes={limits.uploads.imageMaxBytes}
             reloads={draft.reloads}
             conflicted={draft.conflicted}
+            knowPicture={draft.knowPicture}
           />
           {picture.problem && (
             <Text role="alert" tone="danger" className="mt-2">
@@ -1727,7 +1729,8 @@ function MediaStep({
             hasEarlierFile={earlier}
             prepare={prepare}
             setVersion={draft.setVersion}
-            reload={draft.load}
+            changedElsewhere={draft.changedElsewhere}
+            whenStale={draft.whenStale}
             onState={setFile}
             onCounted={refreshLimits}
             onVideo={format === 'video' ? onVideo : undefined}
@@ -1757,12 +1760,14 @@ function MediaStep({
               prepare={prepare}
               setVersion={draft.setVersion}
               current={draft.current}
-              reload={draft.load}
+              changedElsewhere={draft.changedElsewhere}
+              whenStale={draft.whenStale}
               onState={picture.onState}
               maxBytes={limits.uploads.imageMaxBytes}
               video={format === 'video' ? thumbnailVideo : undefined}
               reloads={draft.reloads}
               conflicted={draft.conflicted}
+              knowPicture={draft.knowPicture}
             />
           </div>
         )}
@@ -2033,8 +2038,9 @@ export function ReviewStep({
   const offerSharing = !!sharing && !alreadyShared;
 
   /** A chosen theme was deleted meanwhile; the person chooses again from the new list. */
-  function chooseThemesAgain(message: string) {
-    draft.update({ themeIds: [] });
+  /** `clear`: take the choice off the draft; not while it asks to reload (Reload shows the server's). */
+  function chooseThemesAgain(message: string, clear = true) {
+    if (clear) draft.update({ themeIds: [] });
     setProblem(
       <>
         {message}.{' '}
@@ -2125,7 +2131,7 @@ export function ReviewStep({
     setSavingDraft(false);
   }
 
-  async function submit() {
+  async function submit(again = false) {
     if (waiting) return;
     const chosen = f.themeIds;
     setBusy(true);
@@ -2209,6 +2215,40 @@ export function ReviewStep({
             ? 'testimony-consent'
             : 'terms-of-use',
         );
+      } else if (err instanceof StaleVersion && draftId) {
+        // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Submitted again at the
+        // newer version only when nothing the person wrote, chose or saw changed, and once.
+        // A 412 means this submission wasn't made, so it's settled whatever the check finds.
+        const outcome = await draft.whenStale();
+        draft.settleSubmit(draftId);
+        setKept(null);
+        if (outcome === 'submitted') {
+          onDone();
+          return;
+        }
+        if (outcome === 'same') {
+          if (!again) {
+            await submit(true);
+            return;
+          }
+          draft.changedElsewhere();
+          return;
+        }
+        // Deleting a theme takes it off every draft carrying it, which moves the story's version
+        // on: if a chosen theme has left the list, that's why, not another tab.
+        const fresh =
+          outcome === 'changed' && chosen.length > 0
+            ? await refreshThemes()
+            : null;
+        if (
+          fresh &&
+          chosen.some(
+            (id) => !fresh.some((c) => c.themes.some((t) => t.id === id)),
+          )
+        ) {
+          chooseThemesAgain('Themes have changed, please choose again', false);
+        }
+        // The page asks to reload (the draft's message) either way.
       } else if (changed && draftId) {
         // Already submitted (a submission whose answer was lost, then retried with another
         // key): "Thank you", not an error. Otherwise it changed elsewhere: check it again. The
@@ -2584,6 +2624,11 @@ export function ReviewStep({
         <Text role="alert" tone="danger" className="mt-4">
           {problem}
         </Text>
+      )}
+      {draft.status === 'conflict' && (
+        <div className="mt-4">
+          <DraftConflict draft={draft} />
+        </div>
       )}
       <Actions>
         <div className="flex flex-col-reverse gap-3 sm:flex-row">
