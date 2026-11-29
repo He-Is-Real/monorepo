@@ -212,7 +212,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('dev isn’t indexed: robots.txt turns crawlers away and there is no sitemap', async ({
+  test('dev isn’t indexed: robots.txt turns crawlers away and there is no sitemap (REQ-DEVS-002)', async ({
     request,
   }) => {
     const robots = await request.get('/robots.txt');

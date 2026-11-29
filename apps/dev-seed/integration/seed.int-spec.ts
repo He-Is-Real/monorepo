@@ -32,7 +32,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
   });
   afterAll(() => t.close());
 
-  it('loads the whole dataset', async () => {
+  it('loads the whole dataset (REQ-DEVS-004)', async () => {
     const summary = await reset(seeder, vars());
     const expected: Record<string, number> = {};
     // The database's state: a draft, a story sent back and one taken down are all `editing`.
@@ -65,7 +65,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     await reset(seeder, vars()); // back to the stand-ins for the tests below
   });
 
-  it('is idempotent: a second reset gives the same data', async () => {
+  it('is idempotent: a second reset gives the same data (REQ-DEVS-004)', async () => {
     const before = await rows(
       await t.migrator(),
       'SELECT id, slug, currentStatus.status AS status FROM story ORDER BY id',
@@ -264,7 +264,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     ).toEqual(Array(before.length).fill('testimonyConsent:1'));
   });
 
-  it('keeps people who aren’t fixtures, removes their content and stale fixtures', async () => {
+  it('keeps people who aren’t fixtures, removes their content and stale fixtures (REQ-DEVS-004)', async () => {
     const migrator = await t.migrator();
     await run(
       migrator,
@@ -287,7 +287,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     ).toEqual([]);
   });
 
-  it('marks dev’s Clerk test accounts trusted submitters who agreed to the latest texts, signed in before or not (D112)', async () => {
+  it('marks dev’s Clerk test accounts trusted submitters who agreed to the latest texts, signed in before or not (D112, REQ-DEVS-005)', async () => {
     const migrator = await t.migrator();
     await run(
       migrator,
