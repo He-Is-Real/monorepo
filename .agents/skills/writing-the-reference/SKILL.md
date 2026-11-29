@@ -42,7 +42,7 @@ The rules below are the format this reference adds, and `pnpm docs:check` enforc
 - Each rule file's first lines are a title, one line on who it covers and where the data is, and `Next id: <id>` (within the first 10 lines). A new rule takes that id; then raise `Next id:` by one.
 - `REQ-<AREA>-<NNN>`: area is the file's 2 to 4 capital letters (`MOD`, `BRW`, `LOG`), number three digits. `WORK-<NNN>` and `PRIN-<NN>` likewise.
 - A changed rule keeps its id. A removed rule's id is never used again: on pull requests `pnpm docs:check --base` fails a `Next id:` lower than on the merge base, a new id below the merge base's `Next id:`, and a deleted Behaviour decisions row (withdraw it instead).
-- Files point at each other by id. Tests may quote the id they prove.
+- Files point at each other by id. A test that proves a behaviour ends its name with that id, as in WORK-029 and WORK-030.
 
 ## Templates
 

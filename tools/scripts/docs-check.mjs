@@ -14,7 +14,10 @@
 // in the same change. A wording fix that keeps its tag passes. Ids never go down or come back: a
 // "Next id:" is never lower than on the merge base, an id added since then is at or above the
 // merge base's "Next id:" for its prefix, and no register row on the merge base is deleted.
-import { execFileSync } from 'node:child_process';
+//
+// Then runs test-links.mjs with the same arguments (tests and the behaviours they prove;
+// --untested <AREA> lists one area's behaviours with no test).
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -684,6 +687,16 @@ if (cited.size) {
 }
 
 for (const w of warnings) console.log(`warning: ${w}`);
+const links = spawnSync(
+  process.execPath,
+  [
+    fileURLToPath(new URL('./test-links.mjs', import.meta.url)),
+    '--root',
+    root,
+    ...args,
+  ],
+  { stdio: 'inherit' },
+);
 if (errors.length) {
   for (const e of errors) console.error(e);
   console.error(
@@ -692,5 +705,6 @@ if (errors.length) {
   process.exit(1);
 }
 console.log(
-  `docs:check: ${ruleFiles.length} rule files, ${ids.size} ids, ${register.length} register rows; OK`,
+  `docs:check: ${ruleFiles.length} rule files, ${ids.size} ids, ${register.length} register rows; ${links.status === 0 ? 'OK' : 'the test links above failed'}`,
 );
+if (links.status !== 0) process.exit(1);
