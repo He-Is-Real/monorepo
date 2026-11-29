@@ -69,7 +69,7 @@ describe('themes and their categories', () => {
     }
   });
 
-  it('only api-admin writes themes and categories; everyone reads them', async () => {
+  it('only api-admin writes themes and categories; everyone reads them (REQ-ADM-034)', async () => {
     const reader = await t.service('api_public_read');
     expect(await rows(reader, 'SELECT VALUE name FROM theme:hope')).toEqual([
       'Hope',
@@ -155,7 +155,7 @@ describe('themes and their categories', () => {
     ).toMatch(/story_themes_changed:/);
   });
 
-  it('deleting a theme takes it off every story that carries it, published ones included', async () => {
+  it('deleting a theme takes it off every story that carries it, published ones included (REQ-ADM-035)', async () => {
     await run(
       admin,
       `CREATE theme:passing SET name = 'Passing', category = themeCategory:other`,
@@ -330,7 +330,7 @@ describe('themes and their categories', () => {
     ).toHaveLength(1);
   });
 
-  it('deleting a category moves its themes to Other, not highlighted, in the same transaction', async () => {
+  it('deleting a category moves its themes to Other, not highlighted, in the same transaction (REQ-ADM-026)', async () => {
     await run(
       admin,
       `CREATE themeCategory:journeys SET name = 'Journeys';

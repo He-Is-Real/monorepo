@@ -107,7 +107,7 @@ test.describe('/admin/themes', () => {
     );
   });
 
-  test('an admin changes themes and categories, sees what reaches beyond the page, and saves them all at once', async ({
+  test('an admin changes themes and categories, sees what reaches beyond the page, and saves them all at once (REQ-ADM-021, REQ-ADM-022, REQ-ADM-025, REQ-ADM-026)', async ({
     page,
   }) => {
     await open(page);
@@ -326,7 +326,7 @@ test.describe('/admin/themes', () => {
     ).toBeEnabled();
   });
 
-  test('a duplicate name (ignoring capitals) is refused by the server and nothing is saved', async ({
+  test('a duplicate name (ignoring capitals) is refused by the server and nothing is saved (REQ-ADM-025)', async ({
     page,
   }) => {
     await open(page);
@@ -352,7 +352,7 @@ test.describe('/admin/themes', () => {
     );
   });
 
-  test('on a desktop, a pill dragged into Highlighted is highlighted, and clicking its name edits it in place', async ({
+  test('on a desktop, a pill dragged into Highlighted is highlighted, and clicking its name edits it in place (REQ-ADM-021)', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1280', 'one desktop (A6)');
@@ -387,7 +387,7 @@ test.describe('/admin/themes', () => {
     );
   });
 
-  test('a save on themes another admin changed meanwhile is refused and asks to reload (REQ-SAV-001)', async ({
+  test('a save on themes another admin changed meanwhile is refused and asks to reload (REQ-SAV-001, REQ-ADM-024)', async ({
     browser,
   }) => {
     const session = `admin-${randomUUID().slice(0, 8)}`;

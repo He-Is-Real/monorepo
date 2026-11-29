@@ -154,7 +154,7 @@ describe('themes (api-admin)', () => {
     ]);
   });
 
-  it('saves the whole picture at once: new categories and themes, names tidied, at the version read', async () => {
+  it('saves the whole picture at once: new categories and themes, names tidied, at the version read (REQ-ADM-025)', async () => {
     const before = await picture();
     const sent = asSent(before);
     sent.categories.unshift({
@@ -199,7 +199,7 @@ describe('themes (api-admin)', () => {
     ).toEqual(['admin']);
   });
 
-  it('refuses a picture from an older version, so nobody overwrites another admin’s save (A2, REQ-SAV-001)', async () => {
+  it('refuses a picture from an older version, so nobody overwrites another admin’s save (A2, REQ-SAV-001, REQ-ADM-024)', async () => {
     const p = await picture();
     const first = asSent(p);
     first.categories[0].name = 'Feelings';
@@ -216,7 +216,7 @@ describe('themes (api-admin)', () => {
     expect((await save(second, null)).status).toBe(428);
   });
 
-  it('refuses duplicate names ignoring case, and a renamed or missing Other, writing nothing', async () => {
+  it('refuses duplicate names ignoring case, and a renamed or missing Other, writing nothing (REQ-ADM-025)', async () => {
     const p = await picture();
     const cases: [string, (s: Picture) => void, string][] = [
       [
@@ -270,7 +270,7 @@ describe('themes (api-admin)', () => {
     expect(await picture()).toEqual(p);
   });
 
-  it('deletes what the picture leaves out: a theme comes off every story, a category’s themes move to Other', async () => {
+  it('deletes what the picture leaves out: a theme comes off every story, a category’s themes move to Other (REQ-ADM-035, REQ-ADM-036)', async () => {
     const p = await picture();
     const sent = asSent(p);
     // Delete Common (on every story) and the Feelings category, whose remaining themes the page

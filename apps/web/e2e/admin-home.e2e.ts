@@ -37,7 +37,7 @@ test.describe('/admin', () => {
     );
   });
 
-  test('an admin sees every staff page in the menu, none of them current, and nothing else', async ({
+  test('an admin sees every staff page in the menu, none of them current, and nothing else (REQ-ADM-013)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -67,7 +67,9 @@ test.describe('/admin', () => {
     ).toBeVisible();
   });
 
-  test('a moderator sees Moderation only, not current', async ({ page }) => {
+  test('a moderator sees Moderation only, not current (REQ-ADM-013)', async ({
+    page,
+  }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);
     await page.goto(`${WEB_SIGNED_IN_URL}/admin`);
     await expect(menu(page).getByRole('link')).toHaveText(['Moderation']);
@@ -75,7 +77,9 @@ test.describe('/admin', () => {
     await expect(page.locator('[data-admin-refused]')).toHaveCount(0);
   });
 
-  test('a signed-in user is refused and has no menu', async ({ page }) => {
+  test('a signed-in user is refused and has no menu (REQ-ADM-014)', async ({
+    page,
+  }) => {
     await useSession(page, 'user-not-staff');
     await page.goto(`${WEB_SIGNED_IN_URL}/admin`);
     await expect(page.locator('[data-admin-refused]')).toHaveText(
@@ -84,7 +88,9 @@ test.describe('/admin', () => {
     await expect(menu(page).getByRole('link')).toHaveCount(0);
   });
 
-  test('a signed-out visitor is asked to sign in', async ({ page }) => {
+  test('a signed-out visitor is asked to sign in (REQ-ADM-014)', async ({
+    page,
+  }) => {
     await page.goto('/admin');
     await expect(page.locator('[data-admin-refused]')).toHaveText(
       'Sign in with a moderator account to use this page.',

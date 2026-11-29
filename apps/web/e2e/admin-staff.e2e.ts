@@ -42,7 +42,7 @@ test.describe('/admin/staff', () => {
     );
   });
 
-  test('an admin adds someone as a Moderator, makes them an Admin, then removes them', async ({
+  test('an admin adds someone as a Moderator, makes them an Admin, then removes them (REQ-ADM-030)', async ({
     page,
   }) => {
     await useSession(page, admin());

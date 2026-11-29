@@ -39,7 +39,7 @@ test.describe('/admin/block-list', () => {
     );
   });
 
-  test('an admin blocks an email and an IP address, then unblocks them', async ({
+  test('an admin blocks an email and an IP address, then unblocks them (REQ-ADM-031)', async ({
     page,
   }) => {
     await useSession(page, admin());

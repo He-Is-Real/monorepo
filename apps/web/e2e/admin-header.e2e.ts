@@ -78,7 +78,7 @@ test.describe('admin header', () => {
     );
   });
 
-  test('the admin links and the heading stay centred, in the same place, on every admin page, with the content centred under them', async ({
+  test('the admin links and the heading stay centred, in the same place, on every admin page, with the content centred under them (REQ-ADM-001)', async ({
     page,
   }) => {
     await page.addInitScript(
@@ -110,7 +110,7 @@ test.describe('admin header', () => {
     }
   });
 
-  test('the current page in the staff menu has the teal line under it, and no other link does', async ({
+  test('the current page in the staff menu has the teal line under it, and no other link does (REQ-ADM-002)', async ({
     page,
   }) => {
     await page.addInitScript(

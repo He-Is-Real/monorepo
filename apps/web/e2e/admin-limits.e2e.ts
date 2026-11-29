@@ -92,7 +92,7 @@ test.describe('the Group drop-down on a computer', () => {
     test.skip(info.project.name !== 'desktop-1280', 'a computer');
   });
 
-  test('opens the themed list and switches the group, by mouse and by keyboard', async ({
+  test('opens the themed list and switches the group, by mouse and by keyboard (REQ-ADM-016)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -147,7 +147,7 @@ test.describe('/admin/limits', () => {
     );
   });
 
-  test('an admin changes a limit, confirms, and it is saved', async ({
+  test('an admin changes a limit, confirms, and it is saved (REQ-ADM-015, REQ-ADM-016, REQ-ADM-017, REQ-ADM-018)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -262,7 +262,7 @@ test.describe('/admin/limits', () => {
   });
 
   // Joel, 2026-11-20: the largest picture file, in KB (1,024 bytes), 200 KB to 20 MB.
-  test('an admin changes the largest picture file, confirms, and it is saved', async ({
+  test('an admin changes the largest picture file, confirms, and it is saved (REQ-ADM-033)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -295,7 +295,7 @@ test.describe('/admin/limits', () => {
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
   });
 
-  test('a stale save (another admin saved meanwhile) is refused and asks to reload (REQ-SAV-001)', async ({
+  test('a stale save (another admin saved meanwhile) is refused and asks to reload (REQ-SAV-001, REQ-ADM-019)', async ({
     browser,
   }) => {
     const session = `admin-${randomUUID().slice(0, 8)}`;

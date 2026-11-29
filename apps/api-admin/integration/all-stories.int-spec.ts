@@ -77,7 +77,7 @@ describe('every story, for admins (api-admin)', () => {
     await t?.close();
   });
 
-  it('pages through every story one at a time, and opens each id the list gives out', async () => {
+  it('pages through every story one at a time, and opens each id the list gives out (REQ-ADM-028)', async () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
