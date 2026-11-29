@@ -116,6 +116,8 @@ export interface Draft {
    * this page's unsaved changes. If it can't be read, the conflict stays and `error` says why.
    */
   reload: () => Promise<void>;
+  /** Steps on each Reload, so what the page read of the story elsewhere (its picture) is read again. */
+  reloads: number;
   /** After submitting: forget the copy on this device. */
   forget: () => void;
   /** The story's new version after a command (submit) moved it. */
@@ -213,6 +215,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     useState<Draft['agreementNeeded']>(null);
   const [conflict, setConflict] = useState(false);
   const [submittedBefore, setSubmittedBefore] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
@@ -526,6 +529,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       saved: server,
       version: story.version,
     });
+    setReloads((n) => n + 1);
     setStatus('saved');
   }, [api, commit, owner]);
 
@@ -630,6 +634,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     flush,
     load,
     reload,
+    reloads,
     forget,
     setVersion,
     beginSubmit,

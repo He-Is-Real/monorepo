@@ -1319,6 +1319,8 @@ function useEarlierPicture(
   calls: ReturnType<typeof shareApi>,
   draftId: string | null,
   uploaded = false,
+  /** The draft's Reload count: the latest version's picture is read again (REQ-SAV-001). */
+  reloads = 0,
 ) {
   const [story, setStory] = useState<MyStory | null>(null);
   useEffect(() => {
@@ -1331,7 +1333,7 @@ function useEarlierPicture(
     return () => {
       live = false;
     };
-  }, [calls, draftId, uploaded]);
+  }, [calls, draftId, uploaded, reloads]);
   return story;
 }
 
@@ -1446,7 +1448,7 @@ function WriteStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
-  const earlier = useEarlierPicture(calls, draft.draftId);
+  const earlier = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
   // The draft exists once it has its title and text, so the picture comes after them.
   const preparePicture = async () => {
     if (!draft.fields.title.trim() || !draft.fields.body.trim()) {
@@ -1541,6 +1543,7 @@ function WriteStep({
             reload={draft.load}
             onState={picture.onState}
             maxBytes={limits.uploads.imageMaxBytes}
+            reloads={draft.reloads}
           />
           {picture.problem && (
             <Text role="alert" tone="danger" className="mt-2">
@@ -1604,7 +1607,12 @@ function MediaStep({
   }, [checks]);
   // Whether the story has a file (and a picture) from before (another tab or device); read again
   // once this tab's upload is done (Part 1a: whether it replaced a file that couldn't be used).
-  const story = useEarlierPicture(calls, draftId, file === 'uploaded');
+  const story = useEarlierPicture(
+    calls,
+    draftId,
+    file === 'uploaded',
+    draft.reloads,
+  );
   const earlier = (story?.media.length ?? 0) > 0;
   // The video a thumbnail is cut to (thumbnail crop, Joel 2026-11-21): this tab's file as the
   // browser read it, else (a draft carried on elsewhere) the shape our video host reports. A file
@@ -1752,6 +1760,7 @@ function MediaStep({
               onState={picture.onState}
               maxBytes={limits.uploads.imageMaxBytes}
               video={format === 'video' ? thumbnailVideo : undefined}
+              reloads={draft.reloads}
             />
           </div>
         )}
@@ -1988,7 +1997,7 @@ export function ReviewStep({
   const f = draft.fields;
   // The story as api-user has it now: the picture (M2 plan PR 10) and the person's own video or
   // audio, signed for them once Bunny has processed it (M3 plan PR 2).
-  const own = useEarlierPicture(calls, draft.draftId);
+  const own = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
   const picture = own?.image ?? null;
   // The attached files' names, as this tab knows them (never stored at the server).
   const pictureFile =

@@ -752,7 +752,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a picture asked for once the page caught up with a change made elsewhere still never replaces another tab’s picture (Codex #140 round 3, 1)', async ({
+  test('after another tab changed the picture, the page asks to reload and sends no picture until it has; Reload shows the other tab’s picture (REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -762,27 +762,30 @@ test.describe('behaviour', () => {
     await expect(page.getByText('Picture added.')).toBeVisible();
 
     // Another tab of theirs puts a 16:9 picture on in place of the one this tab shows. This tab
-    // then edits the title (its save finds the story moved on and catches up) and adds a picture.
+    // then edits the title: its save is refused, and the page asks to reload.
     const [first] = (await me.uploads()).images;
     await me.otherTab(first.story, 1280, 720);
     await page.getByLabel('Title').fill('Where it happened, on the hill');
-    await choose(page, 600, 1200);
+    await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
 
-    // The story's picture now is shown, and nothing more was granted.
-    await expect(alert(page, 'was changed in another tab')).toBeVisible();
-    const preview = page.locator('[data-picture-preview]');
-    const wide = await preview.boundingBox();
-    expect((wide?.width ?? 0) / (wide?.height ?? 1)).toBeCloseTo(16 / 9, 1);
+    // A picture chosen now is not asked for: nothing can replace the other tab's.
+    await choose(page, 600, 1200);
+    await expect(alert(page, 'couldn’t be saved yet')).toBeVisible();
     expect((await me.uploads()).images).toHaveLength(2);
 
-    // Replacing it is the person's own choice.
-    await page.getByRole('button', { name: 'Replace with my picture' }).click();
-    await expect(page.getByText('Picture added.')).toBeVisible();
-    const tall = await preview.boundingBox();
-    expect((tall?.width ?? 0) / (tall?.height ?? 1)).toBeCloseTo(0.5, 1);
-    const { images } = await me.uploads();
-    expect(images).toHaveLength(3);
-    expect(images[2].bytes).not.toBeNull();
+    // Reload: the story as it is now, the other tab's picture with it.
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(page.getByLabel('Title')).not.toHaveValue(
+      'Where it happened, on the hill',
+    );
+    const preview = page.locator('[data-picture-preview]');
+    await expect
+      .poll(async () => {
+        const box = await preview.boundingBox();
+        return Math.round(((box?.width ?? 0) / (box?.height ?? 1)) * 10) / 10;
+      })
+      .toBeCloseTo(16 / 9, 1);
+    expect((await me.uploads()).images).toHaveLength(2);
   });
 
   test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1, TC-2)', async ({

@@ -322,6 +322,7 @@ export function ImagePanel({
   onState,
   maxBytes,
   video,
+  reloads = 0,
 }: {
   calls: ShareApi;
   owner: string;
@@ -339,6 +340,11 @@ export function ImagePanel({
   maxBytes: number;
   /** A video story's video, which its thumbnail is cut to. */
   video?: ThumbnailVideo;
+  /**
+   * The draft's Reload count (REQ-SAV-001): after a Reload, the story's picture as read again
+   * replaces what this panel shows, and a picture chosen here but not sent is dropped.
+   */
+  reloads?: number;
 }) {
   const noun = NOUN[format];
   const [phase, setPhaseState] = useState<Phase>({ at: 'idle' });
@@ -415,14 +421,28 @@ export function ImagePanel({
     : null;
 
   // The picture the story already has (another tab, or before a reload).
+  const seenReloads = useRef(reloads);
   useEffect(() => {
     if (!earlier) return;
+    const reloaded = seenReloads.current !== reloads;
+    seenReloads.current = reloads;
     const shown = shownOf(earlier, (path) =>
       draftId ? pictureName(owner, draftId, path) : null,
     );
     attachedRef.current = shown;
     setAttachedState(shown);
-    if (phaseRef.current.at === 'idle' && shown) {
+    const now = phaseRef.current;
+    // After a Reload, this page's unsent choice is dropped like its unsaved text.
+    const replaceable =
+      now.at === 'idle' ||
+      (reloaded &&
+        (now.at === 'done' || (now.at === 'preview' && !now.granted)));
+    if (replaceable && shown) {
+      if (reloaded) {
+        setPending(null);
+        setProblem(null);
+        setNotice(null);
+      }
       setPhase({ at: 'done', ...shown });
     }
     // Only when the story's picture is read again (its draft and person come with it).
