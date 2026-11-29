@@ -136,7 +136,9 @@ module "cluster" {
   # data/0009 changed, so wiped again, no migration.
   # no-imports: every person has a Clerk id from creation until erasure, and the legacy-person
   # link is gone (Joel 2026-11-29, NA-2: imports deferred); wiped again, no migration.
-  dev_database_reset = "no-imports"
+  # trim-story-text: a written story's edge spaces and invisible characters are trimmed when it is
+  # sent (Joel 2026-11-29, ZW-1); functions and events changed, wiped again, no migration.
+  dev_database_reset = "trim-story-text"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 
