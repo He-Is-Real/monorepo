@@ -903,7 +903,7 @@ describe('moderation, the decisions (api-admin)', () => {
       ref: `stories/${id}/`,
     });
 
-  it('an Admin deletes a story as its owner would (P1-11): its log, hearts and search row go, its picture folder at Bunny at once (DEL-1); a Moderator is refused', async () => {
+  it('an Admin deletes a story as its owner would (P1-11): its log, hearts and search row go, its picture folder at Bunny at once (DEL-1); a Moderator is refused (REQ-DAT-031)', async () => {
     const id = await waiting();
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
       200,

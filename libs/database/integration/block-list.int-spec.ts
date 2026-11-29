@@ -505,7 +505,7 @@ describe('block list', () => {
       expect(await fieldOf(migrator, 'senderEmail', 'ann_em3')).toEqual([]);
     });
 
-    it('is not cleared by the nightly housekeeping, which still clears the IP address', async () => {
+    it('is not cleared by the nightly housekeeping, which still clears the IP address (REQ-DAT-016, REQ-DAT-017)', async () => {
       await draft(ann, 'ann_em_old');
       await run(
         migrator,
@@ -526,7 +526,7 @@ describe('block list', () => {
       ]);
     });
 
-    it('goes with the story when it is deleted, and with the account when it is erased', async () => {
+    it('goes with the story when it is deleted, and with the account when it is erased (REQ-DAT-017)', async () => {
       await createPeople(t, { cara: 'user_cara' });
       await trustSubmitters(t, 'cara');
       const cara = await t.person('user_cara');

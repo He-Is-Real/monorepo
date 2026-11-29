@@ -357,7 +357,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
   });
 
-  it('deletes my account: stories, hearts, video, picture, agreements and Clerk account go; my token is refused', async () => {
+  it('deletes my account: stories, hearts, video, picture, agreements and Clerk account go; my token is refused (REQ-DAT-037, REQ-DAT-038)', async () => {
     const { video } = await personWithStories('ann');
     expect((await left('ann')).agreements).toBe(4);
     const folders = ['stories/ann_live/', 'stories/ann_video/'];
@@ -403,7 +403,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     expect((await left('ann')).rowsForClerkId).toEqual([]);
   });
 
-  it('keeps a Clerk deletion that failed queued, pushed back, without holding up the next erasure (D40)', async () => {
+  it('keeps a Clerk deletion that failed queued, pushed back, without holding up the next erasure (D40) (REQ-DAT-026)', async () => {
     await personWithStories('cat');
     clerkApi.failing = true;
     expect((await call('DELETE', '/v1/account', 'cat')).status).toBe(202);
