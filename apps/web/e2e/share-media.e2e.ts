@@ -326,7 +326,7 @@ test.describe('behaviour', () => {
 
   // Part 1a (Joel, 2026-11-10): "Upload another file" opens the story at its upload, which says
   // the file couldn't be used until a new one is in.
-  test('a story whose video couldn’t be used: another file, then “your new file is in”', async ({
+  test('a story whose video couldn’t be used: another file, then “your new file is in” (REQ-PRO-009)', async ({
     page,
     request,
   }, info) => {
@@ -375,7 +375,7 @@ test.describe('behaviour', () => {
 
   // Codex r4 F2: the upload this tab finished before the file was judged unusable is kept by the
   // tab, but isn't the new file: only an upload after the failure is.
-  test('back in the tab that uploaded a file that then couldn’t be used: asks for another, not “your new file is in”', async ({
+  test('back in the tab that uploaded a file that then couldn’t be used: asks for another, not “your new file is in” (REQ-PRO-010)', async ({
     page,
     request,
   }, info) => {
@@ -423,7 +423,7 @@ test.describe('behaviour', () => {
 
   // Joel, 2026-11-14: an audio story's picture video couldn't be used:
   // the recording is asked for again, and a picture if they like.
-  test('a story whose picture couldn’t be used asks for the recording again', async ({
+  test('a story whose picture couldn’t be used asks for the recording again (REQ-PRO-008)', async ({
     page,
     request,
   }) => {
