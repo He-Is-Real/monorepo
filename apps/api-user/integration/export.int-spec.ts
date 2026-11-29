@@ -276,7 +276,7 @@ describe('download my data', () => {
     await t?.close();
   });
 
-  it('holds everything of mine, in every status and table, and nothing of anyone else’s', async () => {
+  it('holds everything of mine, in every status and table, and nothing of anyone else’s (REQ-PRO-028, REQ-PRO-029, REQ-PRO-032, REQ-PRO-033, REQ-PRO-034, REQ-PRO-036, REQ-PRO-037, REQ-PRO-038)', async () => {
     await createPeople(t, { ann: 'user_ann', zqx: 'user_zqx' });
     const ann = await t.person('user_ann');
     const zed = await t.person('user_zqx');
@@ -698,7 +698,7 @@ describe('download my data', () => {
     }
   });
 
-  it('holds the address each of my recent stories was sent from, and never anyone else’s (block list, BL-4) (REQ-ACS-008)', async () => {
+  it('holds the address each of my recent stories was sent from, and never anyone else’s (block list, BL-4) (REQ-ACS-008, REQ-PRO-030, REQ-PRO-031)', async () => {
     await createPeople(t, { ipa: 'user_ipa', ipz: 'user_ipz' });
     await agreeAll(await t.person('user_ipa'));
     await agreeAll(await t.person('user_ipz'));
@@ -781,7 +781,7 @@ describe('download my data', () => {
     expect(his).not.toContain('ipa@example.com');
   });
 
-  it('is all or nothing: when Clerk can’t answer, 503 and no file', async () => {
+  it('is all or nothing: when Clerk can’t answer, 503 and no file (REQ-PRO-036)', async () => {
     await createPeople(t, { cy: 'user_cy' });
     // Bunny is only asked about videos: with none, Bunny being down doesn't matter.
     bunnyApi.failing = true;

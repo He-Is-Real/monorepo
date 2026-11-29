@@ -580,7 +580,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       expect(await file(other)).toEqual({});
     });
 
-    it('a waiting story: Bunny’s failure sends it back at once (file_unusable), with no re-encode', async () => {
+    it('a waiting story: Bunny’s failure sends it back at once (file_unusable), with no re-encode (REQ-PRO-007)', async () => {
       const { story, video } = await videoStory();
       await submit(pat, story);
       const id = await queue(video, 'bunny_failed');
@@ -613,7 +613,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       ).toEqual([]);
     });
 
-    it('a published story leaves the site and goes back to its owner at once (G2, RE-1)', async () => {
+    it('a published story leaves the site and goes back to its owner at once (G2, RE-1) (REQ-PRO-007)', async () => {
       const { story, video } = await videoStory();
       await answer(video, ready(story));
       await submit(pat, story);

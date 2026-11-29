@@ -248,7 +248,7 @@ describe('my stories: edit and delete', () => {
     await t?.close();
   });
 
-  it('Edit takes a published story off the site at once; it changes, goes back and keeps its address, hearts and date; then Delete removes it everywhere', async () => {
+  it('Edit takes a published story off the site at once; it changes, goes back and keeps its address, hearts and date; then Delete removes it everywhere (REQ-PRO-014, REQ-PRO-016, REQ-PRO-017, REQ-PRO-020, REQ-PRO-022)', async () => {
     const id = await create('ann');
     const before = await mine('ann', id);
     expect(before).toMatchObject({ status: 'editing', submittedAt: null });
@@ -340,7 +340,7 @@ describe('my stories: edit and delete', () => {
     expect((await remove('ann', id, 1)).status).toBe(404);
   });
 
-  it('shows the owner the real status: hidden as hidden (G2), and a moderator’s note while sent back, rejected or taken down (MD-2) (REQ-ACS-009)', async () => {
+  it('shows the owner the real status: hidden as hidden (G2), and a moderator’s note while sent back, rejected or taken down (MD-2) (REQ-ACS-009, REQ-PRO-002, REQ-PRO-004)', async () => {
     const hidden = await create('ann');
     expect((await submit('ann', hidden, 1)).status).toBe(200);
     await approve(admin, hidden);
@@ -381,7 +381,7 @@ describe('my stories: edit and delete', () => {
     });
   });
 
-  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts', async () => {
+  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts (REQ-PRO-022, REQ-PRO-023)', async () => {
     const { id, videoId } = await videoDraft();
 
     expect((await remove('ann', id, 2)).status).toBe(204);
@@ -401,7 +401,7 @@ describe('my stories: edit and delete', () => {
     ).toEqual([videoId]);
   });
 
-  it('Bunny down: the owner’s Delete still succeeds, and the clean-up still has the folder and the video', async () => {
+  it('Bunny down: the owner’s Delete still succeeds, and the clean-up still has the folder and the video (REQ-PRO-023)', async () => {
     const { id, videoId } = await videoDraft();
     bunny.down = true;
     try {
@@ -424,7 +424,7 @@ describe('my stories: edit and delete', () => {
     ).toEqual([videoId]);
   });
 
-  it('Bunny stalled: the owner’s Delete answers once its wait for Bunny runs out, and the clean-up still has the files', async () => {
+  it('Bunny stalled: the owner’s Delete answers once its wait for Bunny runs out, and the clean-up still has the files (REQ-PRO-023)', async () => {
     const { id, videoId } = await videoDraft();
     bunny.stalled = true;
     try {
@@ -454,7 +454,7 @@ describe('my stories: edit and delete', () => {
     expect(bunny.folders).toContain(`stories/${id}/`);
   });
 
-  it('tells the owner when each draft, story being edited after it was sent, and rejected story will be deleted (REQ-DAT-001, REQ-DAT-004)', async () => {
+  it('tells the owner when each draft, story being edited after it was sent, and rejected story will be deleted (REQ-DAT-001, REQ-DAT-004, REQ-PRO-005)', async () => {
     const DAY = 864e5;
     const written = await create('ann');
     const video = await create('ann', 'video');
@@ -516,7 +516,7 @@ describe('my stories: edit and delete', () => {
     );
   });
 
-  it('deletes a story in every state, never someone else’s; Edit only from waiting, published or hidden', async () => {
+  it('deletes a story in every state, never someone else’s; Edit only from waiting, published or hidden (REQ-PRO-014, REQ-PRO-021)', async () => {
     const pending = await create('ann');
     expect((await submit('ann', pending, 1)).status).toBe(200);
     const approved = await create('ann');

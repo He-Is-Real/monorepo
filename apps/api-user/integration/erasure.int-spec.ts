@@ -564,7 +564,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
   });
 
   describe('Clerk’s user.deleted webhook', () => {
-    it('erases the person once, without asking Clerk to delete them again', async () => {
+    it('erases the person once, without asking Clerk to delete them again (REQ-PRO-027)', async () => {
       const { video } = await personWithStories('gus');
       const event = {
         type: 'user.deleted',

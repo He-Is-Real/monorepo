@@ -166,7 +166,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('from the account menu: every status, its feedback and what each one offers', async ({
+  test('from the account menu: every status, its feedback and what each one offers (REQ-PRO-001, REQ-PRO-002, REQ-PRO-004, REQ-PRO-005, REQ-PRO-006)', async ({
     page,
     request,
   }) => {
@@ -271,7 +271,7 @@ test.describe('behaviour', () => {
   });
 
   // Part 1a (Joel, 2026-11-10): a file that couldn't be used, and a video being fixed.
-  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed', async ({
+  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed (REQ-PRO-003, REQ-PRO-004, REQ-PRO-007, REQ-PRO-008, REQ-PRO-012)', async ({
     page,
     request,
   }) => {
@@ -393,7 +393,7 @@ test.describe('behaviour', () => {
     await expect(takenDown).not.toContainText('back by itself');
   });
 
-  test('download my data: a file of everything of mine, and nobody else’s', async ({
+  test('download my data: a file of everything of mine, and nobody else’s (REQ-PRO-028)', async ({
     page,
     request,
   }) => {
@@ -495,7 +495,7 @@ test.describe('behaviour', () => {
     expect(downloads).toBe(0);
   });
 
-  test('Edit a published story: it asks first, takes it down and opens it to edit', async ({
+  test('Edit a published story: it asks first, takes it down and opens it to edit (REQ-PRO-014)', async ({
     page,
     request,
   }) => {
@@ -531,7 +531,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('Edit a story waiting for review: it opens to edit at once', async ({
+  test('Edit a story waiting for review: it opens to edit at once (REQ-PRO-014)', async ({
     page,
     request,
   }) => {
@@ -554,7 +554,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([['w1', 'editing']]);
   });
 
-  test('delete a published story, after “This can’t be undone”', async ({
+  test('delete a published story, after “This can’t be undone” (REQ-PRO-021)', async ({
     page,
     request,
   }) => {
@@ -585,7 +585,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([]);
   });
 
-  test('delete a draft, after saying so; “Keep it” keeps it', async ({
+  test('delete a draft, after saying so; “Keep it” keeps it (REQ-PRO-021)', async ({
     page,
     request,
   }) => {
@@ -716,7 +716,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([['c1', 'editing']]);
   });
 
-  test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011)', async ({
+  test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011, REQ-PRO-024)', async ({
     page,
     request,
   }) => {
@@ -752,7 +752,7 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', STRIPE_E2E.donorPortalUrl);
   });
 
-  test('delete my account, by keyboard: it asks for the word, then the account is gone', async ({
+  test('delete my account, by keyboard: it asks for the word, then the account is gone (REQ-PRO-024)', async ({
     page,
     request,
   }) => {
