@@ -61,8 +61,10 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 - Approve the plan-only cluster check as soon as it appears on a pull request you are working on, then read
   the plan result. It never applies anything.
-- An agent may approve a dev apply after reading its plan. Production always needs a person.
-- Only the coordinator applies to dev and merges. Note any local dev apply in the handoff.
+- Builders are encouraged to plan locally and apply their branch to dev to test it, rather than wait on
+  the pipeline. Dev holds one branch at a time: tell each builder when it may use dev, and make sure main
+  is applied again after a branch is dropped. No approval is needed for dev; production always needs a person.
+- Only the coordinator merges. Note in the handoff which branch, if any, is on dev.
 
 ## Threads and hand-off
 
