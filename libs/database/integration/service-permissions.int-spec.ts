@@ -103,7 +103,7 @@ describe('service identities (D13)', () => {
   });
 
   describe('api_public_read', () => {
-    it('reads approved stories, and the four legal texts with every version', async () => {
+    it('reads approved stories, and the four legal texts with every version (REQ-ACS-004)', async () => {
       const db = svc.publicRead;
       expect(await ids(db, 'SELECT id FROM story')).toEqual(['story:bob_live']);
       for (const table of LEGAL_TABLES) {

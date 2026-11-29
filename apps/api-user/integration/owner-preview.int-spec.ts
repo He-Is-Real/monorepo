@@ -227,7 +227,7 @@ describe('my story: my own preview links', () => {
     ).toMatchObject({ status: 'pending', unusableFile: null });
   });
 
-  it('signs my own video for an hour once Bunny has processed it, in my story only', async () => {
+  it('signs my own video for an hour once Bunny has processed it, in my story only (REQ-ACS-011, REQ-ACS-018)', async () => {
     const ann = await t.person('user_ann');
     const video = randomUUID();
     await draft(ann, 'ann_clip', { primaryFormat: 'video', body: undefined });
@@ -281,7 +281,7 @@ describe('my story: my own preview links', () => {
     expect(sent.body.media[0].playbackUrl).toContain(`/embed/42/${video}?`);
   });
 
-  it('signs my audio’s thumbnail and my picture for an hour too', async () => {
+  it('signs my audio’s thumbnail and my picture for an hour too (REQ-ACS-018)', async () => {
     const ann = await t.person('user_ann');
     const audio = randomUUID();
     await draft(ann, 'ann_voice', { primaryFormat: 'audio', body: undefined });
@@ -326,7 +326,7 @@ describe('my story: my own preview links', () => {
       expectAboutAnHour(link, before);
   });
 
-  it('answers a conditional read in full, with fresh links, once the earlier ones have expired', async () => {
+  it('answers a conditional read in full, with fresh links, once the earlier ones have expired (REQ-ACS-018)', async () => {
     const ann = await t.person('user_ann');
     await draft(ann, 'ann_later', { primaryFormat: 'video', body: undefined });
     expect(

@@ -189,7 +189,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
     expect(await truth('SELECT * FROM erasedIdentity')).toEqual([]);
   });
 
-  it('opens no story or heart to housekeeping', async () => {
+  it('opens no story or heart to housekeeping (REQ-ACS-002)', async () => {
     expect(await rows(housekeeping, 'SELECT * FROM favourite')).toEqual([]);
     expect(await rows(housekeeping, 'DELETE favourite RETURN BEFORE')).toEqual(
       [],
