@@ -111,7 +111,7 @@ test.describe('staff link', () => {
     );
   });
 
-  test('an admin sees one Admin link after the public links; it opens the admin page and stays current on the staff pages (REQ-ADM-007, REQ-ADM-010, REQ-ADM-032)', async ({
+  test('an admin sees one Admin link after the public links; it opens the admin page and stays current on the staff pages (REQ-ADM-007, REQ-ADM-010)', async ({
     page,
   }) => {
     await signedInHome(page, 'admin-nav');
