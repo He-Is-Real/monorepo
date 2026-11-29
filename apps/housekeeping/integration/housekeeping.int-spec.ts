@@ -1410,7 +1410,7 @@ describe('housekeeping: queued deletions', () => {
     });
   });
 
-  it('doesn’t try a pushed-back row again before its time, and does once it’s due (REQ-DAT-026, REQ-DAT-038)', async () => {
+  it('doesn’t try a pushed-back row again before its time, and does once it’s due (REQ-DAT-026)', async () => {
     clerk.failing.clear();
     expect(await sweep()).toBe(0);
     expect(logs.at(-1)).toMatchObject({
