@@ -951,6 +951,46 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].status).toBe('pending');
   });
 
+  test('a submission refused again after the check said nothing changed asks to reload at once, with no second read (KC-24)', async ({
+    page,
+    request,
+  }) => {
+    const me = await atReview(page, request, 'twice');
+    // Both submissions are refused as stale; only a background write moved the version on.
+    await me.processed('twice');
+    let submits = 0;
+    await page.route(`${STUB_USER_URL}/v1/stories/twice/submit`, (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      submits++;
+      if (submits === 1) return route.fallback(); // stale at the old version
+      return route.fulfill({
+        status: 412,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Precondition Failed',
+          status: 412,
+          code: 'stale_version',
+        }),
+      });
+    });
+    let reads = 0;
+    await page.route(`${STUB_USER_URL}/v1/account/stories/twice`, (route) => {
+      if (route.request().method() === 'GET' && submits > 0) reads++;
+      return route.fallback();
+    });
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({
+        hasText:
+          'This story was changed in another tab or window. Reload to see the latest version.',
+      }),
+    ).toBeVisible();
+    expect(submits).toBe(2);
+    expect(reads).toBe(1);
+    expect((await me.stories())[0].status).toBe('editing');
+  });
+
   test('a submission refused because the story changed in another tab asks to reload and submits nothing (REQ-SAV-001)', async ({
     page,
     request,

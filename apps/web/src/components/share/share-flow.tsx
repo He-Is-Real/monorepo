@@ -2228,6 +2228,13 @@ export function ReviewStep({
         // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Submitted again at the
         // newer version only when nothing the person wrote, chose or saw changed, and once.
         // A 412 means this submission wasn't made, so it's settled whatever the check finds.
+        // Refused again after the check: ask to reload at once, with no second check.
+        if (again) {
+          draft.settleSubmit(draftId);
+          setKept(null);
+          draft.changedElsewhere();
+          return;
+        }
         const outcome = await draft.whenStale();
         draft.settleSubmit(draftId);
         setKept(null);
@@ -2236,11 +2243,7 @@ export function ReviewStep({
           return;
         }
         if (outcome === 'same') {
-          if (!again) {
-            await submit(true);
-            return;
-          }
-          draft.changedElsewhere();
+          await submit(true);
           return;
         }
         // Deleting a theme takes it off every draft carrying it, which moves the story's version
