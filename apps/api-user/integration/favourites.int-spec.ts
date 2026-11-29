@@ -175,7 +175,7 @@ describe('hearts: /v1/account/favourites', () => {
     expect(changed.status).toBe(200);
   });
 
-  it('a heart waits for the latest terms of use (plan 4e), and removing one never does (REQ-ACS-019)', async () => {
+  it('a heart waits for the latest terms of use (plan 4e), and removing one never does', async () => {
     await createPeople(t, { cy: 'user_cy' });
     const refused = await heart('user_cy', 'bob_three');
     expect(refused.status).toBe(403);
