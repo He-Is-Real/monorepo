@@ -147,7 +147,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the review step plays my own video once Bunny has it, and links to the preview', async ({
+  test('the review step plays my own video once Bunny has it, and links to the preview (REQ-SHR-012)', async ({
     page,
     request,
   }) => {
@@ -173,7 +173,7 @@ test.describe('behaviour', () => {
     await expect(preview(page)).toHaveAttribute('target', '_blank');
   });
 
-  test('in a new tab the video is confirmed as attached without its name, and the preview is a clear button that opens it (Joel, 2026-11-14)', async ({
+  test('in a new tab the video is confirmed as attached without its name, and the preview is a clear button that opens it (Joel, 2026-11-14; REQ-SHR-016, REQ-SHR-110, REQ-SHR-111)', async ({
     page,
     request,
   }) => {
@@ -214,7 +214,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('in a new tab a video whose upload never finished isn’t shown as attached: it says so, with the way back to the upload (Codex, PR 228)', async ({
+  test('in a new tab a video whose upload never finished isn’t shown as attached: it says so, with the way back to the upload (Codex, PR 228; REQ-SHR-112, REQ-SHR-113, REQ-SHR-114)', async ({
     page,
     request,
   }) => {
@@ -243,7 +243,7 @@ test.describe('behaviour', () => {
     await step(page, 'Upload your video');
   });
 
-  test('while Bunny still has the video: one line says it’s uploaded and its preview comes later, and the story can be sent anyway (RP-3)', async ({
+  test('while Bunny still has the video: one line says it’s uploaded and its preview comes later, and the story can be sent anyway (RP-3, REQ-SHR-013, REQ-SHR-014)', async ({
     page,
     request,
   }) => {
@@ -268,7 +268,7 @@ test.describe('behaviour', () => {
     await step(page, 'Thank you for sharing your story');
   });
 
-  test('an audio story says the same for its recording', async ({
+  test('an audio story says the same for its recording (REQ-SHR-013)', async ({
     page,
     request,
   }) => {
@@ -291,7 +291,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the preview page shows my story as others will, with no heart, share or related stories, to me only', async ({
+  test('the preview page shows my story as others will, with no heart, share or related stories, to me only (REQ-SHR-017)', async ({
     page,
     request,
   }) => {
@@ -328,7 +328,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the steps at the top go back at once, and forward only as far as the steps are complete', async ({
+  test('the steps at the top go back at once, and forward only as far as the steps are complete (REQ-SHR-005, REQ-SHR-006, REQ-SHR-007)', async ({
     page,
     request,
   }) => {
@@ -378,7 +378,7 @@ test.describe('behaviour', () => {
     await step(page, 'Prepare your story');
   });
 
-  test('Back during an upload just goes back and stops it; forward waits for the file again', async ({
+  test('Back during an upload just goes back and stops it; forward waits for the file again (REQ-SHR-053, REQ-SHR-055)', async ({
     page,
     request,
   }, info) => {
@@ -427,7 +427,7 @@ test.describe('behaviour', () => {
     const write =
       format === 'written' ? 'Write your story' : 'Upload your audio file';
     const label = format === 'written' ? /^3\. Write/ : /^3\. Upload/;
-    test(`going back and then forward past ${format === 'written' ? 'Write' : 'Upload'} stops there while the story’s picture hasn’t finished uploading`, async ({
+    test(`going back and then forward past ${format === 'written' ? 'Write' : 'Upload'} stops there while the story’s picture hasn’t finished uploading (REQ-SHR-055)`, async ({
       page,
       request,
     }) => {
@@ -557,7 +557,7 @@ test.describe('behaviour', () => {
     await step(page, 'Review and submit');
   });
 
-  test('a later step chosen while the story saves stays put if another file is chosen meanwhile (Codex #212, 1)', async ({
+  test('a later step chosen while the story saves stays put if another file is chosen meanwhile (Codex #212, 1; REQ-SHR-008)', async ({
     page,
     request,
   }, info) => {
@@ -598,7 +598,7 @@ test.describe('behaviour', () => {
     await expect(page.getByRole('progressbar')).toBeVisible();
   });
 
-  test('a later step chosen before a new story’s first save goes on once that save makes the draft (Codex #212, round 2)', async ({
+  test('a later step chosen before a new story’s first save goes on once that save makes the draft (Codex #212, round 2; REQ-SHR-008)', async ({
     page,
     request,
   }) => {
@@ -632,7 +632,7 @@ test.describe('behaviour', () => {
     await expect(alert(page, 'Choose 1–5 themes.')).toBeVisible();
   });
 
-  test('“Save Draft and Exit” after a submission whose answer was lost says it was sent, if it was (Codex #212, 2)', async ({
+  test('“Save Draft and Exit” after a submission whose answer was lost says it was sent, if it was (Codex #212, 2; REQ-SHR-015)', async ({
     page,
     request,
   }) => {
@@ -664,7 +664,7 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(/\/share/);
   });
 
-  test('“Save Draft and Exit” while a submission is still being worked on sends that submission again, and says it was sent (Codex #212, round 2)', async ({
+  test('“Save Draft and Exit” while a submission is still being worked on sends that submission again, and says it was sent (Codex #212, round 2; REQ-SHR-015)', async ({
     page,
     request,
   }) => {
@@ -713,7 +713,7 @@ test.describe('behaviour', () => {
     expect(submits[1].key).toBe(submits[0].key);
   });
 
-  test('“Save Draft and Exit” keeps an unanswered submission until the story’s status can be read (Codex #212, round 3)', async ({
+  test('“Save Draft and Exit” keeps an unanswered submission until the story’s status can be read (Codex #212, round 3; REQ-SHR-015)', async ({
     page,
     request,
   }) => {

@@ -185,7 +185,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     }
   });
 
-  it('refuses another type, too big, or the wrong shape or size', async () => {
+  it('refuses another type, too big, or the wrong shape or size (REQ-SHR-138)', async () => {
     const dan = await person('dan');
     await draft(dan, 'dan_w');
     const cases: [Partial<Parameters<typeof grantImage>[1]>, RegExp][] = [
@@ -209,7 +209,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     expect((await image('dan_w')).image).toBeUndefined();
   });
 
-  it('takes a picture of any size from 1 pixel up (Joel 2026-11-21, thumbnail crop TC-7: no smallest size)', async () => {
+  it('takes a picture of any size from 1 pixel up (Joel 2026-11-21, thumbnail crop TC-7: no smallest size; REQ-SHR-067)', async () => {
     const sam = await person('sam');
     await draft(sam, 'sam_w');
     expect(
@@ -239,7 +239,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     expect((await image('sam_w')).image).toMatchObject({ width: 1, height: 1 });
   });
 
-  it('the largest picture file is the admin’s setting: 3 MiB to start, 200 KiB to 20 MiB, for everyone (Joel, 2026-11-20)', async () => {
+  it('the largest picture file is the admin’s setting: 3 MiB to start, 200 KiB to 20 MiB, for everyone (Joel, 2026-11-20; REQ-SHR-060, REQ-SHR-061)', async () => {
     await createPeople(t, { imgadmin: 'user_imgadmin' });
     const admin = await t.service('api_admin');
     const set = (imageMaxBytes: unknown, who: Surreal = admin) =>
@@ -363,7 +363,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     expect((await image('eve_w')).image).toBeUndefined();
   });
 
-  it('a new image replaces the old one, starts processing again and counts per hour, never towards the weekly limit (Joel, 2026-10-30)', async () => {
+  it('a new image replaces the old one, starts processing again and counts per hour, never towards the weekly limit (Joel, 2026-10-30; REQ-SHR-057, REQ-SHR-139)', async () => {
     const gus = await person('gus');
     await draft(gus, 'gus_w');
     await grantImage(apiUser, {

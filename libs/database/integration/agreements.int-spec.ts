@@ -242,7 +242,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
     });
     afterAll(() => t3?.close());
 
-    it('stores no story, and no heart, before the latest terms and testimony consent (REQ-CON-017)', async () => {
+    it('stores no story, and no heart, before the latest terms and testimony consent (REQ-CON-017, REQ-SHR-129)', async () => {
       const noTerms = await outcome(
         pat,
         `CREATE story:p1 CONTENT { submitter: $auth, slug: 'p1', title: 'T', description: 'D', primaryFormat: 'written', body: 'B' }`,

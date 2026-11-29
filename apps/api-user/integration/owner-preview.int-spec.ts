@@ -227,7 +227,7 @@ describe('my story: my own preview links', () => {
     ).toMatchObject({ status: 'pending', unusableFile: null });
   });
 
-  it('signs my own video for an hour once Bunny has processed it, in my story only (REQ-ACS-011, REQ-ACS-018)', async () => {
+  it('signs my own video for an hour once Bunny has processed it, in my story only (REQ-ACS-011, REQ-ACS-018, REQ-SHR-019)', async () => {
     const ann = await t.person('user_ann');
     const video = randomUUID();
     await draft(ann, 'ann_clip', { primaryFormat: 'video', body: undefined });

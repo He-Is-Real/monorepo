@@ -63,7 +63,7 @@ describe('write scope on story fields (D41)', () => {
 
   describe('workflow', () => {
     it.each(CONTENT_WRITES)(
-      'cannot change testimony content or its files: SET %s',
+      'cannot change testimony content or its files: SET %s (REQ-SHR-130)',
       async (set) => {
         const before = await stored('bob_pending');
         await run(workflow, `UPDATE story:bob_pending SET ${set}`);
@@ -121,7 +121,7 @@ describe('write scope on story fields (D41)', () => {
 
   describe('api_admin', () => {
     it.each(CONTENT_WRITES)(
-      'cannot change testimony content or its files: SET %s',
+      'cannot change testimony content or its files: SET %s (REQ-SHR-130)',
       async (set) => {
         const before = await stored('bob_pending');
         await run(admin, `UPDATE story:bob_pending SET ${set}`);

@@ -326,7 +326,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('a written story’s picture: its file’s name is shown, and it’s uploaded as WebP without its EXIF or GPS', async ({
+  test('a written story’s picture: its file’s name is shown, and it’s uploaded as WebP without its EXIF or GPS (REQ-SHR-066, REQ-SHR-070, REQ-SHR-072, REQ-SHR-109)', async ({
     page,
     request,
   }) => {
@@ -367,7 +367,7 @@ test.describe('behaviour', () => {
     for (const marker of MARKERS) expect(sent.includes(marker)).toBe(false);
   });
 
-  test('a picture wider than 3:1 is refused with a plain message, before anything is sent', async ({
+  test('a picture wider than 3:1 is refused with a plain message, before anything is sent (REQ-SHR-138)', async ({
     page,
     request,
   }) => {
@@ -384,7 +384,7 @@ test.describe('behaviour', () => {
   });
 
   // Joel, 2026-11-20: the largest picture file is the admin's setting, checked once prepared.
-  test('a picture over the largest picture file is refused with a plain message, before anything is sent', async ({
+  test('a picture over the largest picture file is refused with a plain message, before anything is sent (REQ-SHR-063)', async ({
     page,
     request,
   }) => {
@@ -495,7 +495,7 @@ test.describe('behaviour', () => {
     r.method() === 'PATCH' &&
     'image' in ((r.postDataJSON() as object | null) ?? {});
 
-  test('a chosen picture is added with no click, and Continue waits while it uploads', async ({
+  test('a chosen picture is added with no click, and Continue waits while it uploads (REQ-SHR-070, REQ-SHR-071)', async ({
     page,
     request,
   }) => {
@@ -531,7 +531,7 @@ test.describe('behaviour', () => {
     await step(page, 'Add some details');
   });
 
-  test('the steps at the top keep a picture’s rules: forward waits while it uploads, back just goes and stops it', async ({
+  test('the steps at the top keep a picture’s rules: forward waits while it uploads, back just goes and stops it (REQ-SHR-053, REQ-SHR-055)', async ({
     page,
     request,
   }) => {
@@ -579,7 +579,7 @@ test.describe('behaviour', () => {
     await expect(page.getByText('didn’t finish uploading')).toBeVisible();
   });
 
-  test('a failed upload is tried again at the same path; a replacement not yet added can be discarded; removing a granted picture takes it off the story (Codex #140, 2 and 3)', async ({
+  test('a failed upload is tried again at the same path; a replacement not yet added can be discarded; removing a granted picture takes it off the story (Codex #140, 2 and 3; REQ-SHR-071)', async ({
     page,
     request,
   }) => {
@@ -950,7 +950,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1, TC-2)', async ({
+  test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1, TC-2; REQ-SHR-065, REQ-SHR-081, REQ-SHR-082, REQ-SHR-083, REQ-SHR-084, REQ-SHR-085, REQ-SHR-087, REQ-SHR-088, REQ-SHR-110)', async ({
     page,
     request,
   }, info) => {
@@ -1067,7 +1067,7 @@ test.describe('behaviour', () => {
     await expectAllTargets(page);
   });
 
-  test('a thumbnail can be a moment from the video, when this browser plays it (TC-1)', async ({
+  test('a thumbnail can be a moment from the video, when this browser plays it (TC-1, REQ-SHR-086)', async ({
     page,
     request,
   }, info) => {
@@ -1096,7 +1096,7 @@ test.describe('behaviour', () => {
     expect([sent.width, sent.height]).toEqual([1120, 630]);
   });
 
-  test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3, TC-9)', async ({
+  test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3, TC-9; REQ-SHR-091, REQ-SHR-092)', async ({
     page,
     request,
   }, info) => {
@@ -1145,7 +1145,7 @@ test.describe('behaviour', () => {
     expect(removals).toEqual([]);
   });
 
-  test('a video whose shape this browser can’t read waits for our video host before a thumbnail is chosen (TC-4)', async ({
+  test('a video whose shape this browser can’t read waits for our video host before a thumbnail is chosen (TC-4, REQ-SHR-090)', async ({
     page,
     request,
   }, info) => {
@@ -1161,7 +1161,7 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Choose a thumbnail')).toHaveCount(0);
   });
 
-  test('a tiny picture is taken, enlarged with hard pixel edges (TC-7)', async ({
+  test('a tiny picture is taken, enlarged with hard pixel edges (TC-7, REQ-SHR-067, REQ-SHR-068)', async ({
     page,
     request,
   }) => {
@@ -1213,7 +1213,7 @@ test.describe('behaviour', () => {
     { side: 1, fixture: 'tall.mp4', shape: '1:3', aspect: 1 / 3 },
   ] as const;
   for (const { side, fixture, shape, aspect } of tiny) {
-    test(`a tiny ${side} × ${side} thumbnail is enlarged to a ${shape} video’s shape (TC-7, TC-2)`, async ({
+    test(`a tiny ${side} × ${side} thumbnail is enlarged to a ${shape} video’s shape (TC-7, TC-2; REQ-SHR-068)`, async ({
       page,
       request,
     }, info) => {

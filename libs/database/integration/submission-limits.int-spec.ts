@@ -91,7 +91,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ]);
   });
 
-  it('refuses a fourth open draft; submitting one makes room', async () => {
+  it('refuses a fourth open draft; submitting one makes room (REQ-SHR-040)', async () => {
     const ann = await person('ann');
     for (const id of ['ann_1', 'ann_2', 'ann_3']) {
       expect(await draft(ann, id)).toHaveLength(1);
@@ -116,7 +116,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toEqual(['ann_2', 'ann_3', 'ann_4']);
   });
 
-  it('allows one submission in any rolling 7 days, whatever happens to the story since', async () => {
+  it('allows one submission in any rolling 7 days, whatever happens to the story since (REQ-SHR-041, REQ-SHR-135)', async () => {
     const bob = await person('bob');
     await draft(bob, 'bob_1');
     await draft(bob, 'bob_2');
@@ -151,7 +151,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     expect(error(await pend(bob, 'bob_2'))).toMatch(/limit_weekly_submission:/);
   });
 
-  it('lets a story sent back for changes be submitted again, without counting it twice', async () => {
+  it('lets a story sent back for changes be submitted again, without counting it twice (REQ-SHR-134)', async () => {
     const cat = await person('cat');
     await draft(cat, 'cat_1');
     await submit(cat, 'cat_1');
@@ -169,7 +169,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toHaveLength(1);
   });
 
-  it('per-person overrides replace a limit for that person only; trusted lifts both', async () => {
+  it('per-person overrides replace a limit for that person only; trusted lifts both (REQ-SHR-044)', async () => {
     const dan = await person('dan');
     const eve = await person('eve');
     await limits('dan', { openDraftsMax: 4, submissionsPer7Days: 2 });
@@ -214,7 +214,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toEqual(['user:admin']);
   });
 
-  it('an admin’s settings change the limits for everyone, naming the admin (REQ-ADM-020)', async () => {
+  it('an admin’s settings change the limits for everyone, naming the admin (REQ-ADM-020, REQ-SHR-035, REQ-SHR-042)', async () => {
     const fay = await person('fay');
     try {
       await settings({ openDraftsMax: 1, submissionsPer7Days: 2 });
@@ -238,7 +238,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     }
   });
 
-  it('the limits in force apply to every later action: a draft over a new maximum can’t be submitted until edited, and trimming is always saved (Joel, 2026-10-30)', async () => {
+  it('the limits in force apply to every later action: a draft over a new maximum can’t be submitted until edited, and trimming is always saved (Joel, 2026-10-30; REQ-SHR-042, REQ-SHR-043)', async () => {
     const gus = await person('gus');
     const long = 'x'.repeat(300);
     await run(
@@ -373,7 +373,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     expect(error(refused)).toMatch(/dev only/);
   });
 
-  it('limits only the person’s own writes: data loaded by the migrator isn’t limited', async () => {
+  it('limits only the person’s own writes: data loaded by the migrator isn’t limited (REQ-SHR-133)', async () => {
     await person('jay');
     for (const id of ['jay_1', 'jay_2', 'jay_3', 'jay_4']) {
       await run(

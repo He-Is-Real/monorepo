@@ -258,7 +258,7 @@ describe('the submit flow for written stories', () => {
     expect(await storiesOf('pub')).toEqual(['editing']);
   });
 
-  it('stores nothing before the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017)', async () => {
+  it('stores nothing before the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017, REQ-SHR-129)', async () => {
     await person('newcomer', false);
     const p = await t.person('user_newcomer');
     const noTerms = await create('newcomer', { themeIds: ['healing'] });
@@ -372,7 +372,7 @@ describe('the submit flow for written stories', () => {
     ).toEqual([]);
   });
 
-  it('applies D94’s limits with plain messages, and lifts them for a trusted submitter', async () => {
+  it('applies D94’s limits with plain messages, and lifts them for a trusted submitter (REQ-SHR-040, REQ-SHR-041, REQ-SHR-044)', async () => {
     await person('lim');
     for (let i = 0; i < 3; i++) expect((await create('lim')).status).toBe(201);
     const fourth = await create('lim');
@@ -415,7 +415,7 @@ describe('the submit flow for written stories', () => {
     expect((await submit('lim', b.id, 2)).status).toBe(200);
   });
 
-  it('tells the page the limits that apply, from the admin’s settings and the person’s override', async () => {
+  it('tells the page the limits that apply, from the admin’s settings and the person’s override (REQ-SHR-035)', async () => {
     await person('lims');
     const read = async () =>
       (await call('GET', '/v1/account/limits', 'lims')).body;
@@ -475,7 +475,7 @@ describe('the submit flow for written stories', () => {
     }
   });
 
-  it('counts a person’s own audio upload in the week’s uploads, never the picture video made of it', async () => {
+  it('counts a person’s own audio upload in the week’s uploads, never the picture video made of it (REQ-SHR-057)', async () => {
     await person('renders');
     const story = 'renders_story';
     await draft(await t.person('user_renders'), story, {
@@ -579,7 +579,7 @@ describe('the submit flow for written stories', () => {
     ]);
   });
 
-  it('checks the number of themes only at submit, from the admin’s minimum to maximum', async () => {
+  it('checks the number of themes only at submit, from the admin’s minimum to maximum (REQ-SHR-039)', async () => {
     await person('count');
     const six = ['healing', 'doubt', 'anxiety', 'common', 'hope', 'fear'];
     const { id } = (await create('count', { themeIds: [] })).body;
@@ -598,7 +598,7 @@ describe('the submit flow for written stories', () => {
     expect((await submit('count', id, 4)).status).toBe(200);
   });
 
-  it('a theme deleted while someone is choosing: “Themes have changed, please choose again” (A7)', async () => {
+  it('a theme deleted while someone is choosing: “Themes have changed, please choose again” (A7, REQ-SHR-011)', async () => {
     await person('late');
     const admin = await t.service('api_admin');
     await run(
