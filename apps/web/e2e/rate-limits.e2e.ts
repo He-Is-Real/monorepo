@@ -58,7 +58,7 @@ const SAME_HEADERS = [
   'x-robots-tag',
 ];
 
-test('a visitor over the page limit gets exactly what a crash gives', async ({
+test('a visitor over the page limit gets exactly what a crash gives (REQ-LIM-020)', async ({
   page,
   request,
 }, info) => {
@@ -118,7 +118,7 @@ test('a visitor over the page limit gets exactly what a crash gives', async ({
   expect(other.status()).toBe(200);
 });
 
-test('a visitor who goes over the limit while on a page sees the crash page on their next click', async ({
+test('a visitor who goes over the limit while on a page sees the crash page on their next click (REQ-LIM-020)', async ({
   page,
   request,
 }, info) => {

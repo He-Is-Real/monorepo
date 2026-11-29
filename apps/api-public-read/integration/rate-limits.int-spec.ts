@@ -56,7 +56,7 @@ describe('api-public-read rate limits', () => {
     }
   }
 
-  it('gives a caller over the limit only the generic error, until the window slides on', async () => {
+  it('gives a caller over the limit only the generic error, until the window slides on (REQ-LIM-019)', async () => {
     const ip = '203.0.113.10';
     await readTimes(ip, PER_ADDRESS);
     const limited = await read(ip);
@@ -88,7 +88,7 @@ describe('api-public-read rate limits', () => {
     clock += 3 * MINUTE;
   });
 
-  it("gives web's server, with the website key, one large shared allowance", async () => {
+  it("gives web's server, with the website key, one large shared allowance (REQ-LIM-017)", async () => {
     // Many visitors' reads arrive from web's one address.
     await readTimes('198.51.100.20', PER_ADDRESS * 2, {
       [WEBSITE_KEY_HEADER]: KEY,
@@ -101,7 +101,7 @@ describe('api-public-read rate limits', () => {
     clock += 3 * MINUTE;
   });
 
-  it('counts a caller with a wrong key per address, like anyone else', async () => {
+  it('counts a caller with a wrong key per address, like anyone else (REQ-LIM-017)', async () => {
     const ip = '198.51.100.30';
     await readTimes(ip, PER_ADDRESS, { [WEBSITE_KEY_HEADER]: 'not-the-key' });
     const limited = await read(ip, { [WEBSITE_KEY_HEADER]: 'not-the-key' });

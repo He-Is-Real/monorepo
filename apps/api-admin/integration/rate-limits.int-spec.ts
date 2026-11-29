@@ -107,7 +107,7 @@ describe('api-admin rate limits', () => {
     expect(await res.json()).toEqual(GENERIC);
   }
 
-  it('gives an address the generic error after 10 requests refused for sign-in, until the window slides on', async () => {
+  it('gives an address the generic error after 10 requests refused for sign-in, until the window slides on (REQ-LIM-006, REQ-LIM-007, REQ-LIM-019)', async () => {
     const ip = '203.0.113.40';
     for (let i = 0; i < LIMIT; i++) {
       expect((await send(ip)).status).toBe(401);
@@ -134,7 +134,7 @@ describe('api-admin rate limits', () => {
     ]);
   });
 
-  it('counts a signed-in person who isn’t staff, and someone the database doesn’t know', async () => {
+  it('counts a signed-in person who isn’t staff, and someone the database doesn’t know (REQ-LIM-006)', async () => {
     const ip = '203.0.113.50';
     const member = as('user_member', 'User');
     const stranger = as('user_unknown', 'Moderator');
@@ -145,7 +145,7 @@ describe('api-admin rate limits', () => {
     await expectGeneric(await send(ip, { auth: member }));
   });
 
-  it('never limits signed-in staff, however many requests, at once or in a row', async () => {
+  it('never limits signed-in staff, however many requests, at once or in a row (REQ-LIM-005, REQ-LIM-008)', async () => {
     const ip = '203.0.113.60';
     const admin = as('user_admin', 'Admin');
     const moderator = as('user_mod', 'Moderator');

@@ -81,7 +81,7 @@ describe('api-user rate limits', () => {
       body: method === 'GET' ? undefined : '{}',
     });
 
-  it('gives a caller over the limit only the generic error, until the window slides on', async () => {
+  it('gives a caller over the limit only the generic error, until the window slides on (REQ-LIM-016, REQ-LIM-019)', async () => {
     const ip = '203.0.113.40';
     for (let i = 0; i < LIMIT; i++) {
       expect((await send(ip)).status).toBe(401);
