@@ -74,7 +74,7 @@ async function expectStatus(
   expect(res.status(), url.replace(/token=[^&]+/, 'token=…')).toBe(status);
 }
 
-test('a published video’s player and thumbnail links are signed, and only signed ones load', async ({
+test('a published video’s player and thumbnail links are signed, and only signed ones load (REQ-BRW-045)', async ({
   request,
 }) => {
   const body = await publicStory(request, VIDEO.slug);
@@ -149,7 +149,7 @@ test('a published audio story’s thumbnail is the site’s default, signed, and
   expect([card.thumbnailWidth, card.thumbnailHeight]).toEqual(real);
 });
 
-test('a published image link is signed; unsigned, tampered and unpublished images are refused', async ({
+test('a published image link is signed; unsigned, tampered and unpublished images are refused (REQ-BRW-045)', async ({
   request,
 }) => {
   const body = await publicStory(request, WRITTEN.slug);
@@ -214,7 +214,7 @@ test('Bunny’s player stores nothing until the visitor changes a setting, then 
 
 // Card playback: a browse card's play button asks web's server for the player link (a server
 // action reading the story from api-public-read), signed only then, and plays it in place.
-test('a video card plays in place with a freshly signed Bunny embed link', async ({
+test('a video card plays in place with a freshly signed Bunny embed link (REQ-BRW-030)', async ({
   page,
   request,
 }) => {
@@ -252,7 +252,10 @@ test('a video card plays in place with a freshly signed Bunny embed link', async
 // The founder's video (Joel 2026-11-28): About's "The heart behind He Is Real" is set on
 // dev (`site_videos` in the gcp root). It is there, Bunny accepts its signed link, and the video
 // itself loads: after Play, its playlist answers 200 and the media element reports its metadata.
-test('the founder’s video is on About and loads', async ({ page, request }) => {
+test('the founder’s video is on About and loads (REQ-BRW-046)', async ({
+  page,
+  request,
+}) => {
   await page.goto('/about');
   const frame = page
     .getByRole('main')

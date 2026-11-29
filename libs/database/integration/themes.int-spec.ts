@@ -53,7 +53,7 @@ describe('themes and their categories', () => {
   });
   afterAll(() => t?.close());
 
-  it('Other exists from the migration, and nobody can delete or rename it', async () => {
+  it('Other exists from the migration, and nobody can delete or rename it (REQ-BRW-036)', async () => {
     expect(
       await rows(migrator, 'SELECT VALUE name FROM themeCategory:other'),
     ).toEqual(['Other']);

@@ -298,7 +298,7 @@ test.describe('behaviour', () => {
     await expect(themes.locator('[data-chip-tick]')).toHaveCount(0);
   });
 
-  test('a highlighted theme with no stories says so, and an unknown theme shows every story (A14)', async ({
+  test('a highlighted theme with no stories says so, and an unknown theme shows every story (A14, REQ-BRW-011, REQ-BRW-083)', async ({
     page,
   }) => {
     await page.goto('/stories?theme=gratitude');
@@ -308,7 +308,7 @@ test.describe('behaviour', () => {
     await expect(page.locator('main article').first()).toBeVisible();
   });
 
-  test('home: one row per category with highlighted themes, each leading to browse by it', async ({
+  test('home: one row per category with highlighted themes, each leading to browse by it (REQ-BRW-082)', async ({
     page,
   }) => {
     await page.goto('/');
@@ -325,7 +325,7 @@ test.describe('behaviour', () => {
   });
 
   // Joel, 2026-10-31: no page cap. The stub's 54 stories are 4 pages of 15.
-  test('browse loads the next page on its own whenever the end comes near, to the end', async ({
+  test('browse loads the next page on its own whenever the end comes near, to the end (REQ-BRW-028)', async ({
     page,
   }) => {
     await page.goto('/stories');
@@ -445,7 +445,7 @@ test.describe('behaviour', () => {
     await expect(share).toBeFocused();
   });
 
-  test('the masonry keeps its columns balanced and in date order', async ({
+  test('the masonry keeps its columns balanced and in date order (REQ-BRW-027)', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'desktop-1280', 'three columns');
@@ -735,7 +735,7 @@ test.describe('without JavaScript', () => {
     }
   });
 
-  test('“Show more stories” links to the next page while there is one', async ({
+  test('“Show more stories” links to the next page while there is one (REQ-BRW-029)', async ({
     page,
   }) => {
     await page.goto('/stories?pages=3');

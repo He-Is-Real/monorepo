@@ -62,7 +62,9 @@ test('at Go live, the story page’s outage message isn’t indexed', async ({
   );
 });
 
-test('at Go live, the site’s error page isn’t indexed', async ({ page }) => {
+test('at Go live, the site’s error page isn’t indexed (REQ-BRW-043)', async ({
+  page,
+}) => {
   // A page that fails to render (rate-limits.e2e.ts): the site's error page.
   await page.goto(`${WEB_LIVE_URL}/something-went-wrong`);
   await expect(

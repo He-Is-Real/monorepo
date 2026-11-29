@@ -39,7 +39,7 @@ describe('storySearch: published stories’ words, and only theirs', () => {
   });
   afterAll(() => t?.close());
 
-  it('has a row for each published story only, with its words', async () => {
+  it('has a row for each published story only, with its words (REQ-BRW-031)', async () => {
     expect(await indexed()).toEqual(['bob_live']);
     const [row] = await rows<{ searchText: string }>(
       migrator,
@@ -150,7 +150,7 @@ describe('drafts never move best-match scores', () => {
   });
   afterAll(() => t?.close());
 
-  it('keeps every published score, the order and the count across a draft’s create and delete', async () => {
+  it('keeps every published score, the order and the count across a draft’s create and delete (REQ-BRW-031)', async () => {
     const before = await scores();
     expect(before.map((s) => s.story).sort()).toEqual([
       'bob_faith',
@@ -220,7 +220,7 @@ describe('theme names in search', () => {
   });
   afterAll(() => t?.close());
 
-  it('finds a published story by its theme’s name, though the word isn’t in its text', async () => {
+  it('finds a published story by its theme’s name, though the word isn’t in its text (REQ-BRW-033)', async () => {
     expect(
       await rows(
         publicRead,
@@ -241,13 +241,13 @@ describe('theme names in search', () => {
     expect(await scores('grief')).toEqual(before);
   });
 
-  it('after a rename, the old name no longer finds it and the new one does', async () => {
+  it('after a rename, the old name no longer finds it and the new one does (REQ-BRW-034)', async () => {
     await run(admin, `UPDATE theme:grief SET name = 'Sorrow'`);
     expect(await found('grief')).toEqual([]);
     expect(await found('sorrow')).toEqual(['bob_tagged']);
   });
 
-  it('after the theme is deleted, its name no longer finds it', async () => {
+  it('after the theme is deleted, its name no longer finds it (REQ-BRW-034)', async () => {
     await run(admin, `DELETE theme:grief`);
     expect(await found('sorrow')).toEqual([]);
     // Nor does the row list it among the story's themes.

@@ -128,7 +128,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('cards under 7 days old say NEW; 7 days and older don’t', async ({
+    test('cards under 7 days old say NEW; 7 days and older don’t (REQ-BRW-005)', async ({
       page,
     }, info) => {
       const hydrationErrors: string[] = [];
@@ -196,7 +196,7 @@ test.describe('200% text', () => {
     if (project === 'phone-320') await expectNoHorizontalOverflow(page);
   };
 
-  test('the badge and the whole label stay inside the card', async ({
+  test('the badge and the whole label stay inside the card (REQ-BRW-006)', async ({
     page,
   }, info) => {
     await page.goto(LIST);

@@ -46,7 +46,7 @@ test.beforeEach(({}, info) => {
 });
 
 for (const p of PAGES) {
-  test(`${p.path}: plays its video when one is set, without autoplay`, async ({
+  test(`${p.path}: plays its video when one is set, without autoplay (REQ-BRW-046)`, async ({
     page,
   }) => {
     await page.goto(p.path);

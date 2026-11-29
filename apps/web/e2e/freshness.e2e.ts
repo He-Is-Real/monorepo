@@ -24,7 +24,7 @@ test.use({ baseURL: WEB_LIVE_URL });
 // Only this test, on one project, ever withdraws or restores the story: no hook does, because
 // the other projects' hooks run while they skip, and a restore landing mid-test made the
 // story page answer 200 (Codex review of #72, round 4).
-test('a withdrawn story is gone from every page that showed it, on the next request', async ({
+test('a withdrawn story is gone from every page that showed it, on the next request (REQ-BRW-053)', async ({
   page,
   request,
 }, info) => {

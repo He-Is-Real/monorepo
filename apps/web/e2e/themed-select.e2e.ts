@@ -355,7 +355,7 @@ test.describe('without JavaScript', () => {
     test.skip(info.project.name !== 'desktop-1280', 'one device');
   });
 
-  test('the native drop-downs still submit with the form (REQ-LOOK-002)', async ({
+  test('the native drop-downs still submit with the form (REQ-LOOK-002, REQ-BRW-024)', async ({
     page,
   }) => {
     await page.goto('/stories');

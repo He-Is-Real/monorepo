@@ -34,7 +34,7 @@ test.describe('tablets and phones: the Filters panel', () => {
     );
   });
 
-  test('opens from the button, chooses, shows chips, and gives focus back', async ({
+  test('opens from the button, chooses, shows chips, and gives focus back (REQ-BRW-022, REQ-BRW-023)', async ({
     page,
   }) => {
     await page.goto('/stories');
@@ -92,7 +92,7 @@ test.describe('tablets and phones: the Filters panel', () => {
     await expect(page.getByText('Video stories about Hope')).toBeVisible();
   });
 
-  test('a chip removes its filter, Clear all removes every one, and the address keeps them (REQ-LOOK-048)', async ({
+  test('a chip removes its filter, Clear all removes every one, and the address keeps them (REQ-LOOK-048, REQ-BRW-016)', async ({
     page,
   }) => {
     // Straight from an address: the chips are the address's filters.
@@ -128,7 +128,7 @@ test.describe('tablets and phones: the Filters panel', () => {
     await expect(page.getByLabel('Search stories')).toHaveValue('test');
   });
 
-  test('Escape closes the panel and gives focus back; Clear all works inside it', async ({
+  test('Escape closes the panel and gives focus back; Clear all works inside it (REQ-BRW-023)', async ({
     page,
   }) => {
     await page.goto('/stories?theme=hope&format=audio');
@@ -150,7 +150,7 @@ test.describe('tablets and phones: the Filters panel', () => {
     await expect(chips(page)).toHaveCount(0);
   });
 
-  test('Favourites only is in the panel and shows as a chip', async ({
+  test('Favourites only is in the panel and shows as a chip (REQ-BRW-016)', async ({
     page,
   }) => {
     await page.goto('/stories?theme=hope');
@@ -179,7 +179,7 @@ test.describe('computers: the filters column', () => {
     test.skip(info.project.name !== 'desktop-1280', 'one computer');
   });
 
-  test('every filter sits in a column beside the stories, only the search above them, no chips', async ({
+  test('every filter sits in a column beside the stories, only the search above them, no chips (REQ-BRW-007, REQ-BRW-017)', async ({
     page,
   }) => {
     await page.goto('/stories?theme=hope&format=video');
@@ -234,7 +234,7 @@ test.describe('where the column starts', () => {
     );
   });
 
-  test('a column from 1024 px, the Filters button below it, and the stories’ columns beside it', async ({
+  test('a column from 1024 px, the Filters button below it, and the stories’ columns beside it (REQ-BRW-017, REQ-BRW-018)', async ({
     page,
   }, info) => {
     const width = info.project.use.viewport?.width ?? 0;
@@ -268,7 +268,9 @@ test.describe('where the column starts', () => {
 
 // The filters column exactly at its 1024 px edge (Codex, #259): 1023 px has the Filters button, 1024 px the column
 // with 2 story columns beside it.
-test('the column starts at exactly 1024 px', async ({ page }, info) => {
+test('the column starts at exactly 1024 px (REQ-BRW-017)', async ({
+  page,
+}, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'one computer, resized');
   for (const [width, column] of [
     [1023, false],
@@ -304,7 +306,7 @@ test('the column starts at exactly 1024 px', async ({ page }, info) => {
 // up with the filters). Below that, as before: the block is the site's content, centred.
 // The thresholds are in rem, so at the browser's "Large" text (20 px, Joel's own setting) they
 // come at 1.25 times the width: the stories are centred from 2200 px (Codex review of #265).
-test('wide screens centre the stories, with the filters to their left (REQ-LOOK-038)', async ({
+test('wide screens centre the stories, with the filters to their left (REQ-LOOK-038, REQ-BRW-019, REQ-BRW-020, REQ-BRW-021)', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'one computer, resized');
@@ -373,7 +375,7 @@ test('wide screens centre the stories, with the filters to their left (REQ-LOOK-
 
 // Joel 2026-11-21: the browser's "Large" text (20 px) keeps the column on a desktop screen; from
 // "Very large" (24 px) the Filters button takes over, so the stories aren't squeezed.
-test('a desktop screen keeps the column at Large text, the Filters button from Very large', async ({
+test('a desktop screen keeps the column at Large text, the Filters button from Very large (REQ-BRW-017, REQ-BRW-021)', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'one computer, resized');
@@ -412,7 +414,7 @@ test.describe('stacked themes', () => {
       .getByRole('navigation', { name: 'Themes' })
       .getByRole('link', { name, exact: true });
 
-  test('each theme turns on and off on its own, only stories with every one show, and Clear themes clears them', async ({
+  test('each theme turns on and off on its own, only stories with every one show, and Clear themes clears them (REQ-BRW-008, REQ-BRW-009)', async ({
     page,
   }) => {
     await page.goto('/stories');
@@ -456,7 +458,7 @@ test.describe('stacked themes', () => {
     await expect(cards(page)).toHaveCount(15);
   });
 
-  test('an address with themes in any order, repeated, or the old single theme shows the same stories', async ({
+  test('an address with themes in any order, repeated, or the old single theme shows the same stories (REQ-BRW-010, REQ-BRW-011)', async ({
     page,
   }) => {
     // Hope and Faith share one story only.
@@ -480,7 +482,7 @@ test.describe('stacked themes', () => {
   });
 
   // Joel 2026-11-21: "yes display a theme limit note".
-  test('with 10 themes chosen, an 11th stays unchosen and a note says so until one is taken off', async ({
+  test('with 10 themes chosen, an 11th stays unchosen and a note says so until one is taken off (REQ-BRW-012)', async ({
     page,
   }) => {
     const ten = [
@@ -717,7 +719,7 @@ test.describe('computers: sort', () => {
 
   // Joel, 2026-11-20: "can we set sort to be radio buttons for sorting on the public search
   // instead of pills in the same way as the moderator view?"
-  test('sort is radio buttons, as the moderators’ list’s, kept in the address; arrow keys choose too (REQ-LOOK-048)', async ({
+  test('sort is radio buttons, as the moderators’ list’s, kept in the address; arrow keys choose too (REQ-LOOK-048, REQ-BRW-013)', async ({
     page,
   }) => {
     await page.goto('/stories');

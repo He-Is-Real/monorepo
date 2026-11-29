@@ -132,7 +132,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the media area plays the story in place, signed on demand; the text below opens the story', async ({
+  test('the media area plays the story in place, signed on demand; the text below opens the story (REQ-BRW-030)', async ({
     page,
   }) => {
     await page.goto(LIST);
@@ -176,7 +176,9 @@ test.describe('behaviour', () => {
     await expect(heart).toBeVisible();
   });
 
-  test('starting another card stops the one playing', async ({ page }) => {
+  test('starting another card stops the one playing (REQ-BRW-030)', async ({
+    page,
+  }) => {
     await page.goto(LIST);
     await playButton(page, VIDEO).click();
     await expect(page.locator(`iframe[title="Video: ${VIDEO}"]`)).toBeVisible();

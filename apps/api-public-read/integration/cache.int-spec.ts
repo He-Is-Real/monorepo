@@ -179,7 +179,7 @@ describe('the public answer cache (R13)', () => {
     expect(await title(b)).toBe('After');
   });
 
-  it('keeps no-store for browsers and CDNs while shared caching is off (D51), from memory too', async () => {
+  it('keeps no-store for browsers and CDNs while shared caching is off (D51), from memory too (REQ-BRW-048)', async () => {
     const { get } = await start();
     const first = await get(`/v1/stories/${FIRST}`);
     expect(first.headers.get('cache-control')).toBe('no-store');
@@ -195,7 +195,7 @@ describe('the public answer cache (R13)', () => {
     expect(conditional.headers.get('cache-control')).toBe('no-store');
   });
 
-  it('lets browsers and CDNs keep an answer only for the time it has left when turned on', async () => {
+  it('lets browsers and CDNs keep an answer only for the time it has left when turned on (REQ-BRW-048)', async () => {
     process.env['PUBLIC_RESPONSE_CACHING'] = 'on';
     const { get, passTime } = await start();
     const path = '/v1/stories?limit=5';

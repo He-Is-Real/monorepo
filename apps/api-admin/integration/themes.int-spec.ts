@@ -216,7 +216,7 @@ describe('themes (api-admin)', () => {
     expect((await save(second, null)).status).toBe(428);
   });
 
-  it('refuses duplicate names ignoring case, and a renamed or missing Other, writing nothing (REQ-ADM-025)', async () => {
+  it('refuses duplicate names ignoring case, and a renamed or missing Other, writing nothing (REQ-ADM-025, REQ-BRW-036)', async () => {
     const p = await picture();
     const cases: [string, (s: Picture) => void, string][] = [
       [
