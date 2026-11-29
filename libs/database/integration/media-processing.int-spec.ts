@@ -214,7 +214,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       });
     });
 
-    it('api-user marks only the picture a draft shows now as checked, at submit (Joel, 2026-10-30, R3 = A), and approval counts it', async () => {
+    it('api-user marks only the picture a draft shows now as checked, at submit (Joel, 2026-10-30, R3 = A), and approval counts it (REQ-SHR-080)', async () => {
       const apiUser = await t.service('api_user');
       const w = await written();
       const before = await version(w);

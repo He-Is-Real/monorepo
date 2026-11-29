@@ -93,7 +93,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('before anything is started, the page says what’s left this week and each file’s limits', async ({
+  test('before anything is started, the page says what’s left this week and each file’s limits (REQ-SHR-046)', async ({
     page,
     request,
   }) => {
@@ -127,7 +127,7 @@ test.describe('behaviour', () => {
     await expectAllTargets(page);
   });
 
-  test('with no uploads left, a video story waits kindly: its start and its file chooser are held, a written story isn’t', async ({
+  test('with no uploads left, a video story waits kindly: its start and its file chooser are held, a written story isn’t (REQ-SHR-047)', async ({
     page,
     request,
   }) => {
@@ -163,7 +163,7 @@ test.describe('behaviour', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('each upload counts at once: the number left goes down, and the last one holds the next file', async ({
+  test('each upload counts at once: the number left goes down, and the last one holds the next file (REQ-SHR-046)', async ({
     page,
     request,
   }, info) => {
@@ -313,7 +313,7 @@ test.describe('behaviour', () => {
     await expect(saved).toHaveText('Draft saved');
   });
 
-  test('with this week’s submission sent and the open drafts full, a new story and submitting wait, and say until when', async ({
+  test('with this week’s submission sent and the open drafts full, a new story and submitting wait, and say until when (REQ-SHR-047)', async ({
     page,
     request,
   }) => {

@@ -184,7 +184,7 @@ describe('submission settings (api-admin)', () => {
     expect(again.changedBy).toBe('admin');
   });
 
-  it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing (REQ-ADM-038, REQ-DAT-007)', async () => {
+  it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing (REQ-ADM-038, REQ-DAT-007, REQ-SHR-131)', async () => {
     const before = await stored();
     const cases: [Record<string, unknown>, string][] = [
       [

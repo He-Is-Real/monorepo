@@ -461,7 +461,7 @@ describe('video and audio uploads', () => {
     await t?.close();
   });
 
-  it('creates the video, puts it on the draft and signs a link for that video only', async () => {
+  it('creates the video, puts it on the draft and signs a link for that video only (REQ-SHR-048, REQ-SHR-050, REQ-SHR-119)', async () => {
     await person('ann');
     const id = await draft('ann');
     const res = await upload('ann', id, 1);
@@ -531,7 +531,7 @@ describe('video and audio uploads', () => {
     ).toEqual([{ status: 'pending', v: videoId }]);
   });
 
-  it('a new file replaces the draft’s video and deletes the old one at once; a resume re-signs the same one', async () => {
+  it('a new file replaces the draft’s video and deletes the old one at once; a resume re-signs the same one (REQ-SHR-051)', async () => {
     await person('bob');
     const id = await draft('bob');
     const first = (await upload('bob', id, 1)).body.headers.VideoId;
@@ -560,7 +560,7 @@ describe('video and audio uploads', () => {
     expect([done.status, done.body.code]).toEqual([409, 'nothing_to_resume']);
   });
 
-  it('a new video takes the thumbnail off in the same write and detaches its row; a resume keeps it (thumbnail crop TC-9)', async () => {
+  it('a new video takes the thumbnail off in the same write and detaches its row; a resume keeps it (thumbnail crop TC-9; REQ-SHR-092, REQ-SHR-093)', async () => {
     await person('tia');
     const id = await draft('tia');
     const first = (await upload('tia', id, 1)).body.headers.VideoId;
@@ -645,7 +645,7 @@ describe('video and audio uploads', () => {
     expect([resumed.status, resumed.body.version]).toEqual([200, 3]);
   });
 
-  it('checks the file and the person’s limits before creating anything at Bunny', async () => {
+  it('checks the file and the person’s limits before creating anything at Bunny (REQ-SHR-058, REQ-SHR-059, REQ-SHR-123, REQ-SHR-137)', async () => {
     await person('cat');
     const id = await draft('cat');
     const before = bunny.videos.size;
@@ -700,7 +700,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('submit checks the file against the limits in force now, and that Bunny could read it', async () => {
+  it('submit checks the file against the limits in force now, and that Bunny could read it (REQ-SHR-042)', async () => {
     await person('dan');
     const id = await draft('dan', 'audio');
     const res = await upload('dan', id, 1, {
@@ -818,7 +818,7 @@ describe('video and audio uploads', () => {
     expect(await grants('gus')).toEqual([again.body.headers.VideoId]);
   });
 
-  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived (REQ-SAV-001, REQ-SAV-003)', async () => {
+  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived (REQ-SAV-001, REQ-SAV-003, REQ-SHR-048)', async () => {
     await person('pia');
     const created = await call('POST', '/v1/stories', 'pia', {
       body: { title: 'Words', primaryFormat: 'written', body: 'x'.repeat(250) },
@@ -918,7 +918,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('submit reads the picture’s first 40 bytes: refuses one missing, incomplete, not the recorded WebP or with hidden extras, waits when the zone is down, and marks a good one checked (Joel, 2026-10-30, R3 = A; REQ-SAV-005)', async () => {
+  it('submit reads the picture’s first 40 bytes: refuses one missing, incomplete, not the recorded WebP or with hidden extras, waits when the zone is down, and marks a good one checked (Joel, 2026-10-30, R3 = A; REQ-SAV-005, REQ-SHR-075, REQ-SHR-076, REQ-SHR-077, REQ-SHR-079)', async () => {
     await person('pam');
     const created = await call('POST', '/v1/stories', 'pam', {
       body: {
@@ -1042,7 +1042,7 @@ describe('video and audio uploads', () => {
     return file;
   };
 
-  it('the largest picture file is the admin’s setting: a bigger picture is refused before anything is signed, and one added under a higher limit is refused at submit, as the zone stores it (Joel, 2026-11-20)', async () => {
+  it('the largest picture file is the admin’s setting: a bigger picture is refused before anything is signed, and one added under a higher limit is refused at submit, as the zone stores it (Joel, 2026-11-20; REQ-SHR-063, REQ-SHR-078)', async () => {
     // RequestUpload: the PUT would bind exactly the size declared, so the size is checked here.
     try {
       await settings({ imageMaxBytes: 204_800 });
@@ -1269,7 +1269,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('the picture check takes what browsers make: Chrome’s WebP with its colour profile and transparency, Firefox’s lossy one, and a lossless one', async () => {
+  it('the picture check takes what browsers make: Chrome’s WebP with its colour profile and transparency, Firefox’s lossy one, and a lossless one (REQ-SHR-076)', async () => {
     for (const [who, what, file] of [
       ['pen', 'Chrome, transparent', webp({ flags: 0x30 })],
       ['pip', 'Firefox, lossy', webp({ chunk: 'VP8 ' })],
@@ -1372,7 +1372,7 @@ describe('video and audio uploads', () => {
       signing.on = false;
     });
 
-    it('submit sets the story’s picture at Bunny and records it', async () => {
+    it('submit sets the story’s picture at Bunny and records it (REQ-SHR-094)', async () => {
       const { id, video, path, version } = await videoWithPicture('vic');
       const sent = await submit('vic', id, version);
       expect(sent.status).toBe(200);
@@ -1400,7 +1400,7 @@ describe('video and audio uploads', () => {
       expect(await statusOf('vic', id)).toBe('pending');
     });
 
-    it('Bunny not taking the picture keeps the draft and asks for the picture again', async () => {
+    it('Bunny not taking the picture keeps the draft and asks for the picture again (REQ-SHR-099)', async () => {
       const { id, video, version } = await videoWithPicture('wes');
       for (const mode of ['refuse', 'ignore'] as const) {
         bunny.thumbnailMode = mode;
@@ -1416,7 +1416,7 @@ describe('video and audio uploads', () => {
       expect((await submit('wes', id, version)).status).toBe(200);
     });
 
-    it('sending again after Edit with the same picture asks Bunny nothing while Bunny shows the recorded file; taking the picture off puts Bunny’s frame back', async () => {
+    it('sending again after Edit with the same picture asks Bunny nothing while Bunny shows the recorded file; taking the picture off puts Bunny’s frame back (REQ-SHR-094)', async () => {
       const { id, video, version } = await videoWithPicture('xan');
       expect((await submit('xan', id, version)).status).toBe(200);
       expect(calls(video)).toHaveLength(1);
@@ -1583,7 +1583,7 @@ describe('video and audio uploads', () => {
       expect(await approvalPasses(video)).toBe(true);
     });
 
-    it('accepted gap, waiting for Joel (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval', async () => {
+    it('accepted gap, waiting for Joel (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval (REQ-SHR-096)', async () => {
       const { id, video, version } = await sentWithPictureThenChanged('xom');
       // Send 1 asks for picture B; Bunny fetches it in time, then holds the save past the budget.
       const { refused, call: send1 } = await sendHeldPastBudget(

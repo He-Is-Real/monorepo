@@ -25,7 +25,7 @@ import { approve, processed, submit } from './support/world';
  * api-admin and workflow writes to it are dropped; its file comes only through an upload
  * (images.int-spec.ts), and the person may change its description or remove it.
  */
-describe('story types and shapes (D53)', () => {
+describe('story types and shapes (D53, REQ-SHR-001)', () => {
   let t: TestDatabase;
   let migrator: Surreal;
   let admin: Surreal;
@@ -140,7 +140,7 @@ describe('story types and shapes (D53)', () => {
   });
   afterAll(() => t?.close());
 
-  describe('written', () => {
+  describe('written (REQ-SHR-127)', () => {
     it.each([
       ['text only', `primaryFormat: 'written', body: 'My story'`, {}],
       [
@@ -247,7 +247,7 @@ describe('story types and shapes (D53)', () => {
       `primaryFormat: 'written', body: ${JSON.stringify(text)}`;
     const chars = (n: number) => 'a'.repeat(n);
 
-    it('stores at most 10,000 characters', async () => {
+    it('stores at most 10,000 characters (REQ-SHR-036)', async () => {
       await created(body(chars(10_000)));
       await refused(body(chars(10_001)), 'body');
       // Edits are held to the same limit.
@@ -258,7 +258,7 @@ describe('story types and shapes (D53)', () => {
       });
     });
 
-    it('saves a short draft, but submits a written story only from 200 characters (trimmed)', async () => {
+    it('saves a short draft, but submits a written story only from 200 characters (trimmed) (REQ-SHR-036)', async () => {
       const short = await created(body(`  \n${chars(199)} \n `));
       expect(await toStatus(short, 'sent')).toEqual({
         ok: false,
@@ -315,7 +315,7 @@ describe('story types and shapes (D53)', () => {
       expect(await submit(pat, id)).toHaveLength(1);
     });
 
-    it('needs no minimum for a video or audio story’s text', async () => {
+    it('needs no minimum for a video or audio story’s text (REQ-SHR-036)', async () => {
       const id = await created(`primaryFormat: 'audio', body: 'A few words'`, {
         media: AUDIO,
       });
@@ -340,7 +340,7 @@ describe('story types and shapes (D53)', () => {
     });
   });
 
-  it('every type may have a picture: a written story’s, an audio story’s picture, a video’s own thumbnail (M2 plan PR 10)', async () => {
+  it('every type may have a picture: a written story’s, an audio story’s picture, a video’s own thumbnail (M2 plan PR 10; REQ-SHR-065)', async () => {
     await created(`primaryFormat: 'video'`, { media: VIDEO, image: IMAGE });
     await created(`primaryFormat: 'audio'`, { media: AUDIO, image: IMAGE });
   });
@@ -357,7 +357,7 @@ describe('story types and shapes (D53)', () => {
       await created(`primaryFormat: '${format}', ${fields}`, files);
     });
 
-    it('refuses the other format', async () => {
+    it('refuses the other format (REQ-SHR-128)', async () => {
       await refused(
         `primaryFormat: '${format}'`,
         `a ${format} story’s media must be ${format}`,
@@ -365,7 +365,7 @@ describe('story types and shapes (D53)', () => {
       );
     });
 
-    it('can be sent only with its file, and deleted without it', async () => {
+    it('can be sent only with its file, and deleted without it (REQ-SHR-128)', async () => {
       const id = await created(`primaryFormat: '${format}'`);
       expect(await toStatus(id, 'sent')).toEqual({
         ok: false,
@@ -419,7 +419,7 @@ describe('story types and shapes (D53)', () => {
         'aspectRatio',
       ],
       ['free text', `note: 'testimony text'`, 'note'],
-    ])('refuses %s', async (_name, fields, message) => {
+    ])('refuses %s (REQ-SHR-138)', async (_name, fields, message) => {
       await refused(`primaryFormat: 'video'`, message, {
         media: `format: 'video', ${fields}`,
       });
@@ -487,7 +487,7 @@ describe('story types and shapes (D53)', () => {
     it.each([
       ['api_admin', () => admin],
       ['workflow', () => workflow],
-    ])('%s writes to it are dropped', async (_name, db) => {
+    ])('%s writes to it are dropped (REQ-SHR-130)', async (_name, db) => {
       const before = await image();
       for (const set of [
         `image = NONE`,
@@ -499,7 +499,7 @@ describe('story types and shapes (D53)', () => {
       expect(await image()).toEqual(before);
     });
 
-    it('the person never changes its file, and it has no description to store (Joel, 2026-11-14)', async () => {
+    it('the person never changes its file, and it has no description to store (Joel, 2026-11-14; REQ-SHR-072, REQ-SHR-130)', async () => {
       await update(id, `image.file = storyFile:⟨dev-seed/someone-elses.webp⟩`);
       await update(id, `image.alt = 'Sunrise over the hills'`);
       expect(await image()).toEqual({
@@ -507,7 +507,7 @@ describe('story types and shapes (D53)', () => {
       });
     });
 
-    it('is locked with the rest of the content after submit', async () => {
+    it('is locked with the rest of the content after submit (REQ-SHR-130)', async () => {
       const s = await created(`primaryFormat: 'written', ${TEXT}`, {
         image: IMAGE,
       });

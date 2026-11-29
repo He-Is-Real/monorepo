@@ -90,7 +90,7 @@ describe('themes and their categories', () => {
     ).toEqual(['Fear', 'Hope']);
   });
 
-  it('the number of themes is checked only when a story is submitted, from themesMin to themesMax (REQ-SAV-004)', async () => {
+  it('the number of themes is checked only when a story is submitted, from themesMin to themesMax (REQ-SAV-004, REQ-SHR-039)', async () => {
     try {
       await settings(2, 3);
       // A draft may hold any number up to the hard ceiling while it's being written.

@@ -121,7 +121,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
   afterAll(() => t?.close());
 
   describe('the writer moves the story to its picture video', () => {
-    it('while the story still points at the file: no new version, and the file is detached for the clean-up', async () => {
+    it('while the story still points at the file: no new version, and the file is detached for the clean-up (REQ-SHR-106)', async () => {
       const { id, audio } = await audioDraft();
       const before = await versionOf(id);
       const made = await makeRender(id, audio);
@@ -564,7 +564,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
       ]);
     });
 
-    it('putting on, replacing or taking off an audio story’s picture writes one render of its file', async () => {
+    it('putting on, replacing or taking off an audio story’s picture writes one render of its file (REQ-SHR-107)', async () => {
       const { id, audio } = await audioDraft();
       expect(await openJobs(audio)).toEqual([]);
       expect(

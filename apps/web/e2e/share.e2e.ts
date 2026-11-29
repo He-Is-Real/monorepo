@@ -277,7 +277,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the whole written flow, to “waiting for review”: Anonymous unless a name is chosen', async ({
+  test('the whole written flow, to “waiting for review”: Anonymous unless a name is chosen (REQ-SHR-002, REQ-SHR-003)', async ({
     page,
     request,
   }) => {
@@ -300,7 +300,7 @@ test.describe('behaviour', () => {
 
   // Joel, 2026-11-22: aligned answer rows, each link lined up with its label
   // (not floating in its 44 px tap area), and an empty optional answer said in words with "Add".
-  test('Review and submit lists the answers in aligned rows; an empty description says so and offers Add', async ({
+  test('Review and submit lists the answers in aligned rows; an empty description says so and offers Add (REQ-SHR-021, REQ-SHR-022, REQ-SHR-023)', async ({
     page,
     request,
   }) => {
@@ -338,7 +338,7 @@ test.describe('behaviour', () => {
     await step(page, 'Add some details');
   });
 
-  test('the story is saved as it’s written, with the first name chosen', async ({
+  test('the story is saved as it’s written, with the first name chosen (REQ-SHR-002, REQ-SHR-004, REQ-SHR-032)', async ({
     page,
     request,
   }) => {
@@ -374,7 +374,7 @@ test.describe('behaviour', () => {
   // Drafts (Joel, 2026-11-14): people needn't write their story in one go. "Save Draft and Exit"
   // shows what autosave is doing (Joel, 2026-11-22): "Saving…" and greyed while it saves, then
   // ready again. It waits for the save, then goes to My submissions, where the draft is listed.
-  test('“Save Draft and Exit” shows the save, waits for it, then My submissions lists the draft to continue (REQ-SAV-002)', async ({
+  test('“Save Draft and Exit” shows the save, waits for it, then My submissions lists the draft to continue (REQ-SAV-002, REQ-SHR-026, REQ-SHR-028)', async ({
     page,
     request,
   }) => {
@@ -435,7 +435,7 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Your story')).toHaveValue(TEXT);
   });
 
-  test('“Save Draft and Exit” before a draft can be saved stays, and says what it needs', async ({
+  test('“Save Draft and Exit” before a draft can be saved stays, and says what it needs (REQ-SHR-029)', async ({
     page,
     request,
   }) => {
@@ -454,7 +454,7 @@ test.describe('behaviour', () => {
 
   // Codex review of the share flow tidy, round 1: text brought back after a reload counts as
   // typed, so "Save Draft and Exit" never leaves it behind unsaved.
-  test('“Save Draft and Exit” on an incomplete draft brought back after a reload stays, and says what it needs', async ({
+  test('“Save Draft and Exit” on an incomplete draft brought back after a reload stays, and says what it needs (REQ-SHR-029)', async ({
     page,
     request,
   }) => {
@@ -479,7 +479,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([]);
   });
 
-  test('“Save Draft and Exit” on a complete draft brought back after a reload saves it, then My submissions lists it', async ({
+  test('“Save Draft and Exit” on a complete draft brought back after a reload saves it, then My submissions lists it (REQ-SHR-034)', async ({
     page,
     request,
   }) => {
@@ -509,7 +509,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('the 200-character minimum is explained, not just refused', async ({
+  test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,
   }) => {
@@ -532,7 +532,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].status).toBe('editing');
   });
 
-  test('the page shows and applies the admin’s limits, not numbers of its own', async ({
+  test('the page shows and applies the admin’s limits, not numbers of its own (REQ-SHR-035)', async ({
     page,
     request,
   }) => {
@@ -562,7 +562,7 @@ test.describe('behaviour', () => {
   // the rest in place, in their own category (Joel, 2026-11-01), with a search; a chosen theme
   // stays in view when folded; the count is the admin's, checked at submit; a theme deleted
   // while someone is choosing asks them to choose again.
-  test('choosing themes: highlighted first, More themes unfolds in place with a search, the admin’s count, and a deleted theme asks to choose again', async ({
+  test('choosing themes: highlighted first, More themes unfolds in place with a search, the admin’s count, and a deleted theme asks to choose again (REQ-SHR-011)', async ({
     page,
     request,
   }) => {
@@ -822,7 +822,7 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(new RegExp(`draft=${stories[0].id}`));
   });
 
-  test('api-user down: a clear message, and the text is kept until it’s back', async ({
+  test('api-user down: a clear message, and the text is kept until it’s back (REQ-SHR-027, REQ-SHR-034)', async ({
     page,
     request,
   }) => {
@@ -1359,7 +1359,7 @@ test.describe('behaviour', () => {
     await step(page, 'Thank you for sharing your story');
   });
 
-  test('a draft over a newly lowered maximum is refused at submit, says the limit, and can be trimmed and submitted (Joel, 2026-10-30)', async ({
+  test('a draft over a newly lowered maximum is refused at submit, says the limit, and can be trimmed and submitted (Joel, 2026-10-30; REQ-SHR-042, REQ-SHR-043)', async ({
     page,
     request,
   }) => {

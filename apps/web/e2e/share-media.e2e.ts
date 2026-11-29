@@ -224,7 +224,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a phone video’s location and make never leave the device (M2)', async ({
+  test('a phone video’s location and make never leave the device (M2, REQ-SHR-117)', async ({
     page,
     request,
   }) => {
@@ -253,7 +253,7 @@ test.describe('behaviour', () => {
     }
   });
 
-  test('shows the upload’s progress, and pauses and resumes it', async ({
+  test('shows the upload’s progress, and pauses and resumes it (REQ-SHR-049)', async ({
     page,
     request,
   }, info) => {
@@ -466,7 +466,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('another file replaces the first, dropped onto the page', async ({
+  test('another file replaces the first, dropped onto the page (REQ-SHR-051)', async ({
     page,
     request,
   }, info) => {
@@ -520,7 +520,7 @@ test.describe('behaviour', () => {
     expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
   });
 
-  test('after a reload, choosing the same file carries on with the same video', async ({
+  test('after a reload, choosing the same file carries on with the same video (REQ-SHR-049, REQ-SHR-054)', async ({
     page,
     request,
   }, info) => {
@@ -593,7 +593,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a replacement whose upload request’s answer is lost leaves no tick and no old name on “Review and submit” (Codex, PR 228 round 4)', async ({
+  test('a replacement whose upload request’s answer is lost leaves no tick and no old name on “Review and submit” (Codex, PR 228 round 4; REQ-SHR-112)', async ({
     page,
     request,
   }, info) => {

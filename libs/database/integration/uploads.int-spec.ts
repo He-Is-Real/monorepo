@@ -100,7 +100,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     ).toEqual([v]);
   });
 
-  it('never lets a person’s session set a video or thumbnail, not even one granted to someone else', async () => {
+  it('never lets a person’s session set a video or thumbnail, not even one granted to someone else (REQ-SHR-050)', async () => {
     const bob = await person('bob');
     const cat = await person('cat');
     await video(bob, 'bob_v');
@@ -138,7 +138,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     ).toEqual([]);
   });
 
-  it('refuses any other story’s video, whoever writes', async () => {
+  it('refuses any other story’s video, whoever writes (REQ-SHR-050)', async () => {
     const dan = await person('dan');
     const eve = await person('eve');
     await video(dan, 'dan_v');
@@ -211,7 +211,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     ]);
   });
 
-  it('refuses a stale version, a submitted story and the wrong format', async () => {
+  it('refuses a stale version, a submitted story and the wrong format (REQ-SHR-137)', async () => {
     const fay = await person('fay');
     await video(fay, 'fay_v');
     await draft(fay, 'fay_w');
@@ -271,7 +271,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     ).toEqual([1]);
   });
 
-  it('replacing the file starts processing again, detaches the old file and keeps its row for the limits', async () => {
+  it('replacing the file starts processing again, detaches the old file and keeps its row for the limits (REQ-SHR-139)', async () => {
     const gus = await person('gus');
     await video(gus, 'gus_v');
     const first = vid();
@@ -329,7 +329,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       }),
     );
 
-    it('starts from today’s values, and caps what a setting may allow', async () => {
+    it('starts from today’s values, and caps what a setting may allow (REQ-SHR-057, REQ-SHR-058, REQ-SHR-059, REQ-SHR-122, REQ-SHR-123, REQ-SHR-124)', async () => {
       expect(await rows(migrator, `RETURN fn::settings::submission()`)).toEqual(
         [
           expect.objectContaining({
@@ -359,7 +359,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       }
     });
 
-    it('refuses a file over the size or length in force, and says when the next upload is allowed', async () => {
+    it('refuses a file over the size or length in force, and says when the next upload is allowed (REQ-SHR-058)', async () => {
       const hal = await person('hal');
       await video(hal, 'hal_v');
       await settings({ videoMaxBytes: 1000, mediaMaxSeconds: 30 });
@@ -428,7 +428,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       );
     });
 
-    it('counts uploads per rolling 7 days; a trusted submitter has no weekly, size or length limit, but the hourly one', async () => {
+    it('counts uploads per rolling 7 days; a trusted submitter has no weekly, size or length limit, but the hourly one (REQ-SHR-044, REQ-SHR-057, REQ-SHR-140)', async () => {
       const ida = await person('ida');
       await video(ida, 'ida_v');
       await settings({ uploadsPer7Days: 1, videoMaxBytes: 1000 });

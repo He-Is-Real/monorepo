@@ -248,7 +248,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
       expect(stream.videos.size).toBe(0);
     });
 
-    it('a ready audio upload isn’t ready itself: the writer opens its picture video, with the check’s reasons', async () => {
+    it('a ready audio upload isn’t ready itself: the writer opens its picture video, with the check’s reasons (REQ-SHR-105)', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
       const job = await audioReady(story, audio);
@@ -286,7 +286,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
   });
 
   describe('the pass and the new video', () => {
-    it('makes a new video titled with the story’s id, and passes an hour’s upload to that one video only', async () => {
+    it('makes a new video titled with the story’s id, and passes an hour’s upload to that one video only (REQ-SHR-105, REQ-SHR-119)', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
       const job = await audioReady(story, audio);
@@ -343,7 +343,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
       expect(expires).toBeLessThanOrEqual(after + 600);
     });
 
-    it('done: the new row, the story moved to it without a new version, the audio file detached, its check opened', async () => {
+    it('done: the new row, the story moved to it without a new version, the audio file detached, its check opened (REQ-SHR-106)', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
       const path = await picture(story);
@@ -393,7 +393,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
       expect(await file(pass.renderVideoId)).toBeUndefined();
     });
 
-    it('the picture changed after the picture video: a new one is made from it, and the story moves on', async () => {
+    it('the picture changed after the picture video: a new one is made from it, and the story moves on (REQ-SHR-107)', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
       const { done } = await render(await audioReady(story, audio), audio);

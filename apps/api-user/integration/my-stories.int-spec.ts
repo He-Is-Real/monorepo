@@ -381,7 +381,7 @@ describe('my stories: edit and delete', () => {
     });
   });
 
-  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts (REQ-PRO-022, REQ-PRO-023)', async () => {
+  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts (REQ-PRO-022, REQ-PRO-023, REQ-SHR-121, REQ-SHR-139)', async () => {
     const { id, videoId } = await videoDraft();
 
     expect((await remove('ann', id, 2)).status).toBe(204);
