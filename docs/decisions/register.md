@@ -5,6 +5,12 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| KC-7 | 2026-11-29 | "At once" means in the database; public pages follow within the times in "How fresh public pages are" | REQ-BRW-090 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-7) |
+| KC-6 | 2026-11-29 | When a check on a story cannot be made, it is not sent, approved or shown; Approve anyway excepted | REQ-SAV-005 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-6) |
+| KC-5 | 2026-11-29 | Changing a setting or text never re-checks a story already sent; deletion-time changes move dates at once | REQ-SAV-004 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-5) |
+| KC-4 | 2026-11-29 | Reading, taking down, deleting and downloading your own things never needs an agreement | REQ-ACS-019 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-4) |
+| KC-3 | 2026-11-29 | A link to a file that is not public lasts one hour from the page read; Download my data excepted | REQ-ACS-018 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-3) |
+| KC-2 | 2026-11-29 | Every choice that changes what a list shows is kept in the address | REQ-LOOK-048 | in force | knowledge-system-conflicts.html (Joel 2026-11-29 KC-2) |
 | PB-2 | 2026-11-29 | Every new privacy-notice version shows the banner; nobody marks which changes matter | REQ-CON-050 | in force | no-terms-and-privacy-banner.html |
 | PB-1 | 2026-11-29 | Every visitor sees a privacy-notice banner after a new version; the browser alone remembers the newest version shown | REQ-CON-048, REQ-CON-049, REQ-CON-035 | in force | no-terms-and-privacy-banner.html |
 | NA-2 | 2026-11-29 | Nothing is built for imported stories or people until imports come; what was built for them is removed | removed | in force | no-terms-and-privacy-banner.html |
@@ -63,7 +69,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | BE-5 | 2026-11-27 | A behaviour: each person's access rules are enforced by the database itself, not only by the app's code | REQ-ACS-001 | in force | knowledge-system-behaviour-vs-engineering.html |
 | BE-2 | 2026-11-27 | The short direction list is confirmed; only a production apply needs approval; changing a line comes to the founder | REQ-DIR-001, REQ-DIR-002, REQ-DIR-003, REQ-DIR-004, REQ-DIR-005, REQ-DIR-006, REQ-DIR-007, REQ-DIR-008, REQ-DIR-010, REQ-DIR-011, REQ-DIR-012, REQ-DIR-013, REQ-DIR-014, REQ-DIR-015, REQ-DIR-016, REQ-DIR-017, REQ-DIR-018, REQ-DIR-019, REQ-DIR-020, REQ-DIR-021, REQ-DIR-022, REQ-DIR-023, REQ-DIR-024 | in force | knowledge-system-behaviour-vs-engineering.html |
 | BE-18 | 2026-11-27 | Plans run on their own; dev applies run on their own after merge; production applies need one manual approval | infra/terraform/AGENTS.md, infra/terraform/README.md, REQ-DIR-003 | in force | knowledge-system-behaviour-vs-engineering.html |
-| RQ-135 | 2026-11-28 | A limit change never re-checks a story already sent or published | REQ-SHR-136 | in force | knowledge-system-rule-questions.html |
+| RQ-135 | 2026-11-28 | A limit change never re-checks a story already sent or published | REQ-SAV-004 | replaced by KC-5 | knowledge-system-rule-questions.html |
 | RQ-89 | 2026-11-28 | Before upload, every picture becomes a WebP of at most 2048 pixels on the long side, with no location data | REQ-SHR-066 | in force | knowledge-system-rule-questions.html |
 | RQ-85 | 2026-11-28 | Video and audio uploads show progress, pause and resume, and carry on after a reload | REQ-SHR-049 | in force | knowledge-system-rule-questions.html |
 | RQ-84 | 2026-11-28 | Trusted submitters skip the open-drafts and weekly limits only; the hourly upload and size limits still apply | REQ-SHR-044 | in force | knowledge-system-rule-questions.html |
@@ -77,7 +83,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | PR-133 | 2026-10-30 | Assumptions listed for Joel in pull request 133 (video and audio uploads), accepted as approved | REQ-SHR-124 | in force | https://github.com/He-Is-Real/monorepo/pull/133, accepted by Joel 2026-11-27 |
 | PR-118 | 2026-10-30 | Assumptions listed for Joel in pull request 118 (written stories and submission limits), accepted as approved | REQ-SHR-131, REQ-SHR-132 | in force | https://github.com/He-Is-Real/monorepo/pull/118, accepted by Joel 2026-11-27 |
 | J-2026-11-22-SHR | 2026-11-22 | "Save Draft and Exit" sits right of Back on every step, greyed and reading "Saving…" while it saves | REQ-SHR-025, REQ-SHR-026 | in force | chat |
-| J-2026-11-20-SHR | 2026-11-20 | One Admin-editable largest picture file for everyone, measured after the browser shrinks it, checked again on send | REQ-SHR-060, REQ-SHR-061, REQ-SHR-062, REQ-SHR-063, REQ-SHR-064, REQ-SHR-078 | in force | chat |
+| J-2026-11-20-SHR | 2026-11-20 | One Admin-editable largest picture file for everyone, measured after the browser shrinks it, checked again on send | REQ-SHR-060, REQ-SHR-061, REQ-SHR-062, REQ-SHR-063, REQ-SHR-078 | in force | chat |
 | J-2026-11-14-SHRd | 2026-11-14 | The attached file's name shows on the upload step and "Review and submit"; its tick shows on "Review and submit" | REQ-SHR-109, REQ-SHR-110, REQ-SHR-111, REQ-SHR-112, REQ-SHR-113, REQ-SHR-114 | in force | chat |
 | J-2026-11-14-SHRc | 2026-11-14 | A picture has no description; readers see one neutral alternative text | REQ-SHR-072, REQ-SHR-073 | in force | chat |
 | J-2026-11-14-SHRb | 2026-11-14 | "See your story as others will" is an outline button opening the preview in a new tab | REQ-SHR-016 | in force | chat |
@@ -125,7 +131,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | RQ-36 | 2026-11-28 | Saving the Limits page lists the changes and asks to confirm | REQ-ADM-018 | in force | knowledge-system-rule-questions.html |
 | RQ-35 | 2026-11-28 | Gift Aid once the charity is registered, in a later milestone | REQ-DON-008 | replaced by RQ-143 | knowledge-system-rule-questions.html |
 | RQ-34 | 2026-11-28 | A story page shows related stories; a separate rule says how they are chosen | REQ-BRW-038, REQ-BRW-089 | in force | knowledge-system-rule-questions.html |
-| J-2026-11-01-DB | 2026-11-01 | Legal texts are immutable versions; people agree in their own session; the database enforces agree first | REQ-ADM-041, REQ-SHR-129, REQ-MOD-146, REQ-CON-041, REQ-CON-042, REQ-CON-043, REQ-CON-044, REQ-CON-045 | in force | privacy-consent-architecture.html |
+| J-2026-11-01-DB | 2026-11-01 | Legal texts are immutable versions; people agree in their own session; the database enforces agree first | REQ-ADM-041, REQ-SHR-129, REQ-MOD-146, REQ-CON-041, REQ-CON-042, REQ-CON-044, REQ-CON-045 | in force | privacy-consent-architecture.html |
 | J-2026-10-31-DB | 2026-10-31 | Themes, categories and the theme catalog: everyone reads, api-admin writes; Other is fixed | REQ-ADM-034 | in force | themes-rebuild-plan.html |
 | J-2026-10-28-DB | 2026-10-28 | Submission settings and story text and theme limits are admin settings with fixed ceilings | REQ-ADM-038 | in force | m2-wave-b-ok.html |
 | PR-265 | 2026-11-21 | Assumptions listed for Joel in pull request 265 (centred Stories page layout), accepted as approved | REQ-BRW-021 | in force | https://github.com/He-Is-Real/monorepo/pull/265, accepted by Joel 2026-11-27 |
@@ -228,7 +234,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | OV-4 | 2026-11-20 | After an overturn the person sees the new state and only the latest note; no email | REQ-MOD-075 | in force | overturn-decisions.html |
 | OV-5 | 2026-11-20 | A story approved again keeps its first publication date | REQ-MOD-076 | in force | overturn-decisions.html |
 | OV-6 | 2026-11-20 | Decisions can be overturned any number of times, until the story is deleted | REQ-MOD-077 | in force | overturn-decisions.html |
-| BS-1 | 2026-11-20 | Browse's filters sit in a column on the left; only the search box sits above the stories | REQ-BRW-015, REQ-BRW-016, REQ-BRW-023, REQ-BRW-024 | in force | browse-search-compact.html |
+| BS-1 | 2026-11-20 | Browse's filters sit in a column on the left; only the search box sits above the stories | REQ-BRW-016, REQ-BRW-023, REQ-BRW-024 | in force | browse-search-compact.html |
 | BS-2 | 2026-11-20 | The search box has a magnifier inside it; Enter also searches | REQ-LOOK-003 | in force | browse-search-compact.html |
 | BS-4 | 2026-11-20 | The moderators' list keeps its own layout and shares the search box and theme chips | REQ-MOD-029, REQ-MOD-030, REQ-MOD-142 | in force | browse-search-compact.html |
 | OT-1 | 2026-11-20 | Every site colour is named by its meaning in the library; one red everywhere | REQ-LOOK-020, REQ-LOOK-021 | in force | web-library-looks.html |
@@ -260,7 +266,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | RE-4   | 2026-11-17 | The link Bunny downloads a story's picture from expires after 15 seconds, before the site gives up                                     | docs/runbooks/media.md                                                       | in force           | m3-plan-and-m2-extras.html          |
 | RE-5   | 2026-11-17 | Bunny taking over 20 seconds to save a downloaded picture is an accepted known gap                                                     | docs/runbooks/media.md                                                       | in force           | m3-plan-and-m2-extras.html          |
 | SF-2 | 2026-11-17 | The upload page does not ask Bunny about an earlier upload; its message on another tab is accepted | REQ-SHR-115, REQ-SHR-116 | in force | m3-plan-and-m2-extras.html |
-| CS-1 | 2026-11-17 | Consent texts page: underlined tabs with version and date; the chosen text is in the address | REQ-CON-033, REQ-CON-034 | in force | m3-plan-and-m2-extras.html |
+| CS-1 | 2026-11-17 | Consent texts page: underlined tabs with version and date; the chosen text is in the address | REQ-CON-033 | in force | m3-plan-and-m2-extras.html |
 | J-2026-11-17-CON | 2026-11-17 | The consent editor's text box grows to its whole text from 768 px wide | REQ-CON-032 | in force | chat |
 | J-2026-11-17-ADMb | 2026-11-17 | The Limits page shows one group at a time with a save bar of unsaved changes | REQ-ADM-016, REQ-ADM-017 | in force | chat: "implement SL-C" |
 | J-2026-11-17-ADM | 2026-11-17 | One steady admin header on every admin and moderation page; pages keep room for the scrollbar | REQ-ADM-005 | in force | chat |
@@ -291,7 +297,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | G19 | 2026-11-11 | No content notes on distressing stories | REQ-MOD-134 | in force | m3-plan-and-m2-extras.html |
 | G18 | 2026-11-11 | AI-use wording is added to the current consent text, as dev has no real users | REQ-CON-006 | in force | m3-plan-and-m2-extras.html |
 | G17 | 2026-11-11 | A bad picture on an audio story sends it back with "We couldn't use your picture" | REQ-MOD-105 | in force | m3-plan-and-m2-extras.html |
-| G16 | 2026-11-11 | Download-my-data links last 7 days, a named exception to the one-hour rule | REQ-PRO-032 | in force | m3-plan-and-m2-extras.html |
+| G16 | 2026-11-11 | Download-my-data links last 7 days, a named exception to the one-hour rule | REQ-PRO-032, REQ-ACS-018 | in force | m3-plan-and-m2-extras.html |
 | G15 | 2026-11-11 | Owners edit their story's content and themes; moderators do not change themes | REQ-SHR-130, REQ-PRO-015 | in force | m3-plan-and-m2-extras.html |
 | G14    | 2026-11-11 | Decisions check the status entry and file ids, not the edit number                                                                     | docs/api-conventions.md                                                     | in force           | m3-plan-and-m2-extras.html          |
 | G11 | 2026-11-11 | Approve anyway never skips the upload-link hour | REQ-MOD-091 | in force | m3-plan-and-m2-extras.html |
@@ -307,7 +313,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | M3-7 | 2026-11-11 | The review page shows the story's status log as a timeline, with file, picture and words changes | REQ-MOD-010, REQ-MOD-011, REQ-MOD-046 | in force | m3-plan-and-m2-extras.html |
 | P1a-4 | 2026-11-11 | A fixed list of job give-up reasons; only file_unusable blames the person's file | REQ-MOD-106 | in force | m3-plan-and-m2-extras.html |
 | J-2026-11-10-MOD | 2026-11-10 | A file Bunny can't use sends its story back; an open review page is told it changed | REQ-MOD-052, REQ-MOD-053, REQ-MOD-054 | in force | m3-plan-and-m2-extras.html |
-| J-2026-11-09-MOD | 2026-11-09 | Moderation review page: the story as the public sees it, one-hour links | REQ-MOD-045, REQ-MOD-050, REQ-MOD-051 | in force | chat: "yes start m3 tasks in parallel" |
+| J-2026-11-09-MOD | 2026-11-09 | Moderation review page: the story as the public sees it, one-hour links | REQ-MOD-045, REQ-MOD-051 | in force | chat: "yes start m3 tasks in parallel" |
 | J-2026-11-09-MODb | 2026-11-09 | Refusals and errors are shown in plain words, never as codes | REQ-MOD-065 | in force | chat |
 | S-1 | 2026-11-11 | Admins add, change and remove Moderators and Admins on the Staff page; roles live in Clerk | REQ-ACC-020, REQ-ACC-024, REQ-ACC-025, REQ-ACC-026, REQ-DAT-043 | in force | m3-plan-and-m2-extras.html |
 | S-4 | 2026-11-11 | A config file lists baseline admin emails, info@ and joel@, to restore Admins if locked out | apps/api-admin/src/app/staff/baseline-admins.json | in force | m3-plan-and-m2-extras.html |
@@ -380,7 +386,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | D112   | 2026-10-28 | Submission limits are admin settings with per-account overrides; dev test accounts are marked trusted                                  | docs/db-permissions.md                                                      | in force           | m2-wave-b-ok.html                   |
 | D111 | 2026-10-28 | Run patched SurrealDB accepting Clerk session tokens until an official release includes the fix | infra/k8s/surrealdb/base/kustomization.yaml | in force | m2-open-now.html |
 | J-2026-10-28-FAV | 2026-10-28 | Signed-out hearts stay in the browser and are offered to the account after sign-in | REQ-FAV-004, REQ-FAV-005 | in force | chat |
-| F3 | 2026-10-28 | Seeing or removing your hearts never needs consent | REQ-FAV-006 | in force | m2-wave-b-ok.html |
+| F3 | 2026-10-28 | Seeing or removing your hearts never needs consent | REQ-ACS-019 | replaced by KC-4 | m2-wave-b-ok.html |
 | A5     | 2026-10-25 | Sharing uploads files only; recording in the browser is deferred beyond M2                                                             | apps/web/src/components/share/share-flow.tsx                                | in force           | m2-plan.html                        |
 | D107 | 2026-10-25 | Our social posts come down within 30 days of consent withdrawal; withdrawn by RQ-59 (taken down by hand) | removed | withdrawn | m2-open-now.html |
 | D106 | 2026-10-25 | Dependabot's PR stream is replaced by Renovate: one weekly grouped PR, a dashboard, auto-merge when green | REQ-DIR-031, .github/renovate.json5 | in force | m2-open-items.html |

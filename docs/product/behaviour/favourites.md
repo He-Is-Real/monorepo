@@ -12,7 +12,6 @@ Next id: REQ-FAV-025
 - **REQ-FAV-003** Only a public story can be hearted; a story that stops being public stays hearted but doesn't show. [J-2026-10-25-FAV]
 - **REQ-FAV-004** While a person is signed out, or before they agree to the terms of use, their hearts are kept in the browser only, with no expiry, and never sent to us. [J-2026-10-28-FAV]
 - **REQ-FAV-005** After signing in, the site offers to add the browser's hearts to the account; they are added only if the person chooses to. [J-2026-10-28-FAV]
-- **REQ-FAV-006** Seeing or removing your hearts never needs an agreement. [F3]
 - **REQ-FAV-007** A heart's time is the moment it was made; nobody can set it by hand. [R14]
 - **REQ-FAV-008** A story's owner sees how many hearts each of their stories has, never who gave them. (planned) [J-2026-10-25-FAV]
 
@@ -27,7 +26,7 @@ Next id: REQ-FAV-025
 
 ## Filters on favourites
 
-- **REQ-FAV-016** With "Favourites only" on, browse's search, sort, format and theme filters stay, mean what they mean on browse, and work on the favourites, kept in the address like browse's. [J-2026-11-14-FAV]
+- **REQ-FAV-016** With "Favourites only" on, browse's search, sort, format and theme filters stay, mean what they mean on browse, and work on the favourites. [J-2026-11-14-FAV]
 - **REQ-FAV-017** The whole favourites list is loaded and filtered in the browser. [J-2026-11-14-FAV]
   Why: people aren't expected to have more than about 100 hearts; optimising comes later.
 - **REQ-FAV-018** A theme in the address applies only if browse lists that theme, one of the favourites carries it, or the theme list couldn't be read; otherwise it filters nothing, as browse does for a missing or deleted theme. [J-2026-11-14-FAV]

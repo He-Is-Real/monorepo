@@ -48,7 +48,7 @@ Next id: REQ-PRO-039
 - **REQ-PRO-030** On their own sends, the file holds the IP address they sent from while it is still kept. [BL-4]
 - **REQ-PRO-031** On their own sends, the file holds the email they sent it with. [EM-1]
 - **REQ-PRO-032** Videos, audio and pictures come as links that last 7 days, in dev and production. [G16]
-  Why: this is a named exception to the one-hour rule for links to files that aren't public.
+  Why: this is the named exception to the one-hour rule for links to files that aren't public (REQ-ACS-018).
 - **REQ-PRO-033** Each video or audio item also has a link to download it as an MP4 file, a copy the video host makes when it encodes the video, not the original upload the video host keeps. [J-2026-11-06-PRO]
 - **REQ-PRO-034** A video encoded before MP4 copies were turned on has no MP4 copy, and the file says so. [J-2026-11-06-PRO]
 - **REQ-PRO-035** The file says what it leaves out: who moderated, the sign-in service's sessions and devices, and anyone else's data. [RQ-53]

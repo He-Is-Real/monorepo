@@ -44,7 +44,7 @@ Next id: REQ-ADM-044
 - **REQ-ADM-021** The Themes page (Admins) shows categories and themes on one page, moved by dragging on desktop and by tap or keyboard on phones, with one Save for the whole picture. [D130]
 - **REQ-ADM-034** Everyone can read the themes and their categories; only Admins change them. [J-2026-10-31-DB]
 - **REQ-ADM-022** Deleting a theme on the Themes page is confirmed by typing "delete <theme name>"; deleting a category needs no typing, only the Save summary. [RQ-127]
-- **REQ-ADM-035** When a theme is deleted, stories lose it without their owners being asked; a story left with fewer themes than the minimum is checked only when it is next sent. [A9]
+- **REQ-ADM-035** When a theme is deleted, stories lose it without their owners being asked. [A9]
 - **REQ-ADM-036** When an Admin renames a theme, every story carrying it shows the new name; when an Admin deletes a theme, it comes off every story in the same save. [D15]
 - **REQ-ADM-024** When someone else saved the themes meanwhile, the Themes page says "Someone else changed themes. Reload to see their changes", and nothing the second Admin changed is saved. [A2]
 - **REQ-ADM-025** Theme and category names are tidied (trimmed, single spaces, capital first letter), and a duplicate name is refused. [A4]

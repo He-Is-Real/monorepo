@@ -34,11 +34,9 @@ Next id: REQ-CON-051
 - **REQ-CON-018** A person can agree only to the latest version, and only to the version the page showed them; the time recorded is the server's, never the browser's. [J-2026-11-01-CON]
 - **REQ-CON-041** When a person agrees again to a version they have already agreed to, nothing changes. [J-2026-11-01-DB]
 - **REQ-CON-042** Nobody can agree or consent on another person's behalf. [J-2026-11-01-DB]
-- **REQ-CON-019** Withdrawing their own story (pressing Edit, which takes it down) or deleting it never needs a new agreement. [J-2026-11-01-CON]
 - **REQ-CON-020** Nothing is shared beyond heisreal.today until the story is public there. [J-2026-11-01-CON]
 - **REQ-CON-021** Agreeing to the testimony consent doesn't waive the person's right to object to how their story is edited or presented. [J-2026-11-01-CON]
 - **REQ-CON-022** Deleting the account withdraws everything; deleting a story withdraws consent for that story, and taking it down to edit stops its use until it is approved again. There is no other withdrawal. [J-2026-11-01-CON]
-- **REQ-CON-043** Deleting the account never needs an agreement. [J-2026-11-01-DB]
 
 ## When a text changes
 
@@ -46,7 +44,6 @@ Next id: REQ-CON-051
 - **REQ-CON-024** When the testimony consent changes, a banner after sign-in asks the person to agree again; it never shows on the share page, which asks within the flow, and "Not now" hides it for that page only. [J-2026-11-01-CON]
 - **REQ-CON-025** When an upload is refused because the person hasn't agreed to the latest text, the same agree-again screen opens, and the upload carries on once they agree. [J-2026-11-01-UPL]
 - **REQ-CON-027** When the sharing text changes while someone is submitting, the submit is refused, the draft is kept, and they see the new text and decide again. [J-2026-11-01-CON]
-- **REQ-CON-028** Published stories stay up when a text changes. [J-2026-11-01-CON]
 - **REQ-CON-048** When the privacy notice has a newer version than the one this browser last showed, every Visitor and Signed-in person sees a banner "Our privacy notice has changed" with "Read what's changed" (the privacy notice) and "OK". [PB-1]
 - **REQ-CON-049** "Read what's changed", "OK" or opening the privacy notice stops the banner in that browser; a browser that has shown no version yet shows no banner. [PB-1]
 - **REQ-CON-050** Every new version of the privacy notice shows the banner. [PB-2]
@@ -58,7 +55,6 @@ Next id: REQ-CON-051
 - **REQ-CON-031** From 1280 px wide, the editor below the page's header is twice the standard content width, so the text box and the preview side by side each get up to the standard width; narrower screens keep the standard column. [J-2026-11-14-CON]
 - **REQ-CON-032** From 768 px wide the text box grows to its whole text, so it never scrolls inside and the page scrolls instead; on phones it is a 20-line box that scrolls inside. [J-2026-11-17-CON]
 - **REQ-CON-033** The texts are picked with underlined tabs, each giving its current version and the date it came into force ("v0 · 14 Nov"): one row from 768 px, two rows of two on phones. [CS-1]
-- **REQ-CON-034** The chosen text is in the page's address (`?text=privacy-notice`), so a link opens it and Back returns to the one before. [CS-1]
 
 ## Cookies and contact
 
