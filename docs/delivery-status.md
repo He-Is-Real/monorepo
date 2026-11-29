@@ -94,7 +94,7 @@ Almost everything is built. Four steps are left.
 - ✅ Every date and time on the site is shown in UK time, for everyone
 - ⏸ Joel connects his PC to the video checker (it then renews its own sign-in while it runs; after
   more than a day switched off, Joel connects it again)
-- ⚪ Accounts that never agree to the terms are deleted after 30 days
+- 🟡 Accounts that never agree to the terms are deleted after 30 days: waiting for review
 - ⚪ A final "try it all" walk-through on dev, then M2 is closed
 
 ## M3 Moderation 🟡

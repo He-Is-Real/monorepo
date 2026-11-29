@@ -33,37 +33,42 @@ oldest first; the rest wait for the next run. One chore failing doesn't stop the
 1. **`expired-request-keys`**: deletes the "this request was already done" keys once they expire,
    24 hours after they were written. Nobody resends a request that late. Tiny rows, so it may
    delete up to 20 × `max_deletions`. Its log shows a short hash of each key, never the key.
-2. **`pending-deletions`**: retries deletions outside the database that api-user couldn't finish
-   or hasn't tried: an erased person's Bunny videos and Clerk account, and every deleted story's
+2. **`never-agreed-accounts`** (Joel 2026-11-28): erases an account that never agreed to any
+   version of the terms of use once it is 30 days old, the way "Delete my account" does: the
+   account becomes an empty stub, its sign-in can't come back, and its Clerk account is queued for
+   the next chore. No warning is sent. Someone who agreed to an older version is never erased
+   here. Its log shows user record ids only.
+3. **`pending-deletions`**: retries deletions outside the database that api-user couldn't finish
+   or hasn't tried: an erased person's Bunny videos and Clerk account (the previous chore's too), and every deleted story's
    picture folder in the images storage. A failed try waits longer each time (1 hour, doubling, at
    most a week), so a stuck row never holds up the others. A picture folder is deleted one last
    time 15 minutes after its story went, once any upload link signed before then has expired.
-3. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
+4. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
    person deletes their own draft. Only drafts (never sent).
-4. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
+5. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
    2026-11-11), files included, the way a person deletes their own story.
-5. **`abandoned-stories`**: deletes a story left in editing after it was sent at least once (sent
+6. **`abandoned-stories`**: deletes a story left in editing after it was sent at least once (sent
    back, its file unusable, or taken down to edit) once nobody has touched it for 186 days, by the
    drafts' clock. Pending, approved and hidden stories are never touched. Admins change both times
    on the Limits page (`/admin/limits`); the database holds the rule (`fn::story::deletes_at`).
-6. **`orphan-videos`**: deletes story videos at Bunny that no story shows. Only videos titled
+7. **`orphan-videos`**: deletes story videos at Bunny that no story shows. Only videos titled
    with a story id and in no collection (so site videos and dev-seed's clips are never touched),
    made more than 48 hours ago, and named by no story or recent file record.
-7. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
+8. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
    or removed), once no upload link for it can still be used (2 hours), then records it as
    removed. Already gone counts as done. Dev-seed's own pictures are only marked removed.
-8. **`old-file-rows`**: deletes file records that no longer count towards the 7-day upload limits
+9. **`old-file-rows`**: deletes file records that no longer count towards the 7-day upload limits
    and whose file is removed or whose story is gone. Their media jobs go with them. No file is
    deleted here.
-9. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file
-   of each story waiting for review, or taken off the site by the system (a `hiddenBySystem`
-   entry, Joel 2026-11-14; never one a moderator hid), whose newest media job gave
-   up on our side (never Bunny's final failure: that story went back to its owner) and has none
-   open, while the file has given up at most 3 times (`fn::media::our_problem`): a new check on
-   up to 3 nights. After that the moderators' list shows "a problem on our side" (a story off the
-   site stays off, and is never deleted automatically). It sends nothing: the 18:00 resend
-   sends the job that evening.
-10. **`old-media-jobs`**: deletes media jobs 30 days after they ended, except those
+10. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file
+    of each story waiting for review, or taken off the site by the system (a `hiddenBySystem`
+    entry, Joel 2026-11-14; never one a moderator hid), whose newest media job gave
+    up on our side (never Bunny's final failure: that story went back to its owner) and has none
+    open, while the file has given up at most 3 times (`fn::media::our_problem`): a new check on
+    up to 3 nights. After that the moderators' list shows "a problem on our side" (a story off the
+    site stays off, and is never deleted automatically). It sends nothing: the 18:00 resend
+    sends the job that evening.
+11. **`old-media-jobs`**: deletes media jobs 30 days after they ended, except those
     `fn::media::job_kept` keeps: every job of a story waiting for review or taken off the site by
     the system (Joel 2026-11-14: they go 30 days after it is decided, shown again or
     deleted, so its give-ups keep counting and its retries never start again). Open jobs are never

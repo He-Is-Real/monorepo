@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-051
+Next id: REQ-CON-052
 
 ## The four texts
 
@@ -37,6 +37,8 @@ Next id: REQ-CON-051
 - **REQ-CON-020** Nothing is shared beyond heisreal.today until the story is public there. [J-2026-11-01-CON]
 - **REQ-CON-021** Agreeing to the testimony consent doesn't waive the person's right to object to how their story is edited or presented. [J-2026-11-01-CON]
 - **REQ-CON-022** Deleting the account withdraws everything; deleting a story withdraws consent for that story, and taking it down to edit stops its use until it is approved again. There is no other withdrawal. [J-2026-11-01-CON]
+- **REQ-CON-051** When an account has not agreed to any version of the terms of use 30 days after it was made, the nightly clean-up deletes it as "Delete my account" does, without a warning. The person can sign up again with the same email (REQ-ACC-012). [RQ-58]
+  Not: an account that agreed to an older version, but not the latest, is never deleted this way.
 
 ## When a text changes
 

@@ -191,5 +191,30 @@ describe('SurrealDB gotchas the schema relies on', () => {
       expect(await run(migrator, 'RETURN fn::gotcha::secrets()')).toEqual([1]);
       expect(await run(service, 'RETURN fn::gotcha::secrets()')).toEqual([0]);
     });
+
+    it("sees every row from a query in a permission clause, and checks an update's rule on the new row too", async () => {
+      await run(
+        migrator,
+        `DEFINE TABLE gotcha_hidden SCHEMALESS PERMISSIONS NONE;
+         CREATE gotcha_hidden:1;
+         DEFINE FUNCTION fn::gotcha::hidden() { RETURN count(SELECT id FROM gotcha_hidden) };
+         DEFINE TABLE gotcha_gate SCHEMALESS PERMISSIONS FOR select FULL,
+           FOR create WHERE fn::gotcha::hidden() > 0
+             AND array::len(SELECT id FROM gotcha_hidden) > 0,
+           FOR update WHERE open = true;
+         CREATE gotcha_gate:open SET open = true;`,
+      );
+      const service = await t.service('api_user');
+      // The caller sees no hidden row, but the create rule's function and subquery do.
+      expect(await run(service, 'RETURN fn::gotcha::hidden()')).toEqual([0]);
+      expect(await rows(service, 'CREATE gotcha_gate:made')).toHaveLength(1);
+      // The old row passes the update rule and the new one doesn't: not applied.
+      expect(
+        await rows(service, 'UPDATE gotcha_gate:open SET open = false'),
+      ).toEqual([]);
+      expect(
+        await rows(migrator, 'SELECT VALUE open FROM gotcha_gate:open'),
+      ).toEqual([true]);
+    });
   });
 });

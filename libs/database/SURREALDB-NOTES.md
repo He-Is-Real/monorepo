@@ -21,9 +21,14 @@ they could change without anything failing. A note's test, in brackets, is in `i
   `$auth IN [service:…]`). Queries that only ever run in a person's session may use `$auth.id`
   (`apps/api-user/src/app/favourites/favourites.controller.ts`,
   `libs/story-cards/src/lib/story-summary.ts`). (`engine-gotchas`, `public-view`)
-- A function runs with the caller's permissions in queries and permission clauses, so it sees nothing the
-  caller can't (fail closed), but elevated inside events. (`engine-gotchas`; `schema/schema-01-system.surql`,
-  `_setting`)
+- A function runs with the caller's permissions in queries, so it sees nothing the caller can't (fail
+  closed), but elevated inside events. (`engine-gotchas`; `schema/schema-01-system.surql`, `_setting`)
+- A query in a permission clause, directly or in a function it calls, sees every row whoever asks, and
+  `$parent` there is not the row being checked: pass the row's fields to a function as arguments, and spell
+  out in the query which rows count (`fn::account::never_agreed_clerk_id`). (`engine-gotchas`)
+- An update's table rule is also checked on the row as the write leaves it: a rule that the write
+  itself makes false (an erasure making a row "not due") drops the write silently. Check the old row in an
+  event instead (`user_never_agreed_erasure`). (`engine-gotchas`)
 - Row and field rules can follow links both ways without recursing: the story's rule reads
   `currentStatus.status`, the status entry's rule reads `story.currentStatus`.
   (`public-view`; `schema/schema-04-stories.surql`)

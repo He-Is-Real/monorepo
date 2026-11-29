@@ -61,11 +61,18 @@ their fence (see "Transactions").
 - **`user`.** A person reads their own row; api-user, api-admin and workflow read all. Only
   api-user's login creates one (on first use, `provisionPerson`). Updates: api-user and api-admin
   (erasure), and the person's own session for their agreement pointers only (`user_agreements`).
+  Housekeeping (RQ-58) reads, and erases with
+  `fn::account::erase`, only a row that never agreed to any terms of use (`termsOfUse` NONE), isn't
+  erased and was created over 30 days ago (`fn::account::never_agreed_due`); a row that agreed to
+  an older version never is. Its update rule leaves out the status (the engine also checks the
+  row after the write), so `user_never_agreed_erasure` refuses any housekeeping write but the
+  erasure of a row due before it. `createdAt` is the server's, except from a system user.
   Nobody deletes. Every person has a `clerkUserId` from creation until erasure
-  (`user_clerk_required`); only api-user may change it, once, id → `NONE` at erasure
-  (`user_clerk_binding`, `user_erasure_final`, on create too). `status` is `active` or `deleted`: erasure sets it, and it never goes back. Every "is this
+  (`user_clerk_required`); only api-user may change it, once, id → `NONE` at erasure, and
+  housekeeping the same way for a due row (`user_clerk_binding`, `user_erasure_final`, on create
+  too). `status` is `active` or `deleted`: erasure sets it, and it never goes back. Every "is this
   person erased?" rule asks `status = 'deleted'`. Specs: `person-session`, `erasure`,
-  `service-permissions`.
+  `never-agreed`, `service-permissions`, housekeeping's suite.
 - **`favourite`** (hearts, private): id `favourite:<ulid>`, made within 5 s of now
   (`fn::favourite::made_now`, so none is backdated); one per person and story. Only the person
   reads, creates and deletes their own; nobody updates; no service login reads them, nor does the
@@ -78,13 +85,15 @@ their fence (see "Transactions").
   `version`), readable by the owner only: a number, never who. Specs: `favourites`, api-user's
   `favourites`.
 - **`erasedIdentity`** (the deletion safety net's tombstone): id = sha256 of the Clerk user id, nothing else. Only
-  api-user's login reads or creates it; nobody updates or deletes it. `user_not_erased_identity`
+  api-user's login reads it; api-user's creates it, and housekeeping's only for the Clerk id of a
+  row due for its erasure (`fn::account::never_agreed_fingerprint`); nobody updates or deletes it. `user_not_erased_identity`
   refuses that Clerk id on any `user` create or update. It is a retained identity fingerprint
   (pseudonymous personal data, not anonymous), kept so a deleted sign-in can't come back; the
   privacy policy must say so.
 - **`pendingDeletion`**: what must still go outside the database: `bunny_video`, `image` (a
   deleted story's folder `stories/<story id>/`) and `clerk_user`. No person link. api-user creates
-  rows (never `image`); a story's delete queues its folder (`story_picture_folder`, keyed
+  rows (never `image`), and housekeeping only a `clerk_user` row naming a row due for its erasure
+  (`fn::account::never_agreed_clerk_id`); a story's delete queues its folder (`story_picture_folder`, keyed
   `pendingDeletion:⟨image-<story id>⟩`, from the story row, whoever deletes it). api-user and
   housekeeping read, update `attempts`/`nextAttemptAt` (`fn::erasure::retry_after`: 1 h, doubling,
   at most a week) and delete rows. A folder row can't be deleted before its `finalPassAt` (15 min
