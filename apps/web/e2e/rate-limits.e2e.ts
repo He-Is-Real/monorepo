@@ -4,7 +4,6 @@ import {
   expect,
   test,
 } from '@playwright/test';
-import { RATE_LIMITS } from '@heisreal/http/rate-limits';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { WEB_LIMITED_URL } from './servers';
 
@@ -21,6 +20,11 @@ test.beforeEach(({}, info) => {
     'one phone and one desktop',
   );
 });
+
+// The numbers as the rules state them (never read from the code's own table): 600 page loads
+// and actions a minute (REQ-LIM-001), 2 sitemap requests a minute (REQ-LIM-024).
+const PAGES_A_MINUTE = 600;
+const SITEMAP_A_MINUTE = 2;
 
 /** A visitor address of this test's own (the server only reads the last forwarded entry). */
 function address(project: string, n: number): string {
@@ -64,8 +68,7 @@ test('a visitor over the page limit gets exactly what a crash gives (REQ-LIM-020
 }, info) => {
   const visitor = address(info.project.name, 1);
   const as = (ip: string) => ({ headers: { 'x-forwarded-for': ip } });
-  const { limit } = RATE_LIMITS.webPages;
-  for (let i = 0; i < limit; i++) {
+  for (let i = 0; i < PAGES_A_MINUTE; i++) {
     const res = await request.get(`${WEB_LIMITED_URL}/about`, as(visitor));
     expect(res.status()).toBe(200);
   }
@@ -124,7 +127,7 @@ test('a visitor who goes over the limit while on a page sees the crash page on t
 }, info) => {
   const visitor = address(info.project.name, 5);
   const as = { headers: { 'x-forwarded-for': visitor } };
-  for (let i = 0; i < RATE_LIMITS.webPages.limit - 1; i++) {
+  for (let i = 0; i < PAGES_A_MINUTE - 1; i++) {
     expect((await request.get(`${WEB_LIMITED_URL}/about`, as)).status()).toBe(
       200,
     );
@@ -149,9 +152,11 @@ test('a visitor who goes over the limit while on a page sees the crash page on t
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 });
 
-test('the sitemap has its own small allowance', async ({ request }, info) => {
+test('the sitemap has its own small allowance (REQ-LIM-024)', async ({
+  request,
+}, info) => {
   const as = { headers: { 'x-forwarded-for': address(info.project.name, 3) } };
-  for (let i = 0; i < RATE_LIMITS.webSitemap.limit; i++) {
+  for (let i = 0; i < SITEMAP_A_MINUTE; i++) {
     // Dev has no sitemap (indexing off): 404, still counted.
     expect(
       (await request.get(`${WEB_LIMITED_URL}/sitemap.xml`, as)).status(),
@@ -171,7 +176,7 @@ test('a page path ending like a picture is still counted', async ({
   request,
 }, info) => {
   const as = { headers: { 'x-forwarded-for': address(info.project.name, 4) } };
-  for (let i = 0; i < RATE_LIMITS.webPages.limit; i++) {
+  for (let i = 0; i < PAGES_A_MINUTE; i++) {
     expect(
       (await request.get(`${WEB_LIMITED_URL}/no-such-page.png`, as)).status(),
     ).toBe(404);

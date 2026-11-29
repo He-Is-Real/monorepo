@@ -1,11 +1,12 @@
 import type { INestApplication } from '@nestjs/common';
-import { RATE_LIMITS, WEBSITE_KEY_HEADER } from '@heisreal/http';
+import { WEBSITE_KEY_HEADER } from '@heisreal/http';
 import { TestDatabase } from '@heisreal/database/integration-testing';
 import { startPublicRead } from './app';
 
 const MINUTE = 60_000;
-const PER_ADDRESS = RATE_LIMITS.publicReads.limit;
-const WEBSITE = RATE_LIMITS.website.limit;
+// REQ-LIM-002's numbers, as the rule states them (never read from the code's own table).
+const PER_ADDRESS = 120;
+const WEBSITE = 3000;
 const KEY = 'test-website-key-0123456789abcdef';
 
 /** Our generic server error, the only thing a limited caller sees. */
@@ -56,7 +57,7 @@ describe('api-public-read rate limits', () => {
     }
   }
 
-  it('gives a caller over the limit only the generic error, until the window slides on (REQ-LIM-019)', async () => {
+  it('gives a caller over the limit only the generic error, until the window slides on (REQ-LIM-002, REQ-LIM-019)', async () => {
     const ip = '203.0.113.10';
     await readTimes(ip, PER_ADDRESS);
     const limited = await read(ip);
@@ -88,16 +89,18 @@ describe('api-public-read rate limits', () => {
     clock += 3 * MINUTE;
   });
 
-  it("gives web's server, with the website key, one large shared allowance (REQ-LIM-017)", async () => {
-    // Many visitors' reads arrive from web's one address.
+  it("gives web's server, with the website key, one large shared allowance (REQ-LIM-002, REQ-LIM-017)", async () => {
+    // Many visitors' reads arrive from web's addresses; the allowance is shared, whatever the
+    // address.
     await readTimes('198.51.100.20', PER_ADDRESS * 2, {
       [WEBSITE_KEY_HEADER]: KEY,
     });
-    // The website's allowance doesn't depend on the address.
-    expect(
-      (await read('198.51.100.21', { [WEBSITE_KEY_HEADER]: KEY })).status,
-    ).toBe(200);
-    expect(WEBSITE).toBeGreaterThan(PER_ADDRESS * 2 + 1);
+    await readTimes('198.51.100.21', WEBSITE - PER_ADDRESS * 2, {
+      [WEBSITE_KEY_HEADER]: KEY,
+    });
+    const limited = await read('198.51.100.22', { [WEBSITE_KEY_HEADER]: KEY });
+    expect(limited.status).toBe(500);
+    expect(await limited.json()).toEqual(GENERIC);
     clock += 3 * MINUTE;
   });
 

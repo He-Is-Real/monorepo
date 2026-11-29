@@ -9,7 +9,6 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ProblemFilter } from '../problem.filter';
-import { RATE_LIMITS } from './limits';
 import {
   RATE_LIMIT_CLOCK,
   RATE_LIMITS_ACTIVE,
@@ -47,7 +46,9 @@ class ProbeModule implements NestModule {
 }
 
 const MINUTE = 60_000;
-const READ_LIMIT = RATE_LIMITS.accountWrites.limit;
+// The probe's GETs count as `accountWrites`: REQ-LIM-003's 60 changes a minute, as the rule
+// states it (never read from the code's own table).
+const READ_LIMIT = 60;
 
 describe('rate limits (RL-1..RL-9, Joel 2026-11-21)', () => {
   let app: INestApplication;

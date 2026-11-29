@@ -5,6 +5,7 @@ import {
   enlargeText as enlarge,
   expectFocusedAndUncovered,
   expectNoHorizontalOverflow,
+  fontsLoaded,
 } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
@@ -80,6 +81,8 @@ for (const path of PAGES) {
     await enlarge(page);
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // Measured in the site's own font (DM Sans swaps in when it arrives).
+    await fontsLoaded(page);
     expect(
       await page.evaluate(() =>
         parseFloat(getComputedStyle(document.documentElement).fontSize),

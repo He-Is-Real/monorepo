@@ -9,16 +9,13 @@ import {
   createPeople,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
-import {
-  RATE_LIMIT_CLOCK,
-  RATE_LIMITS,
-  RATE_LIMITS_ACTIVE,
-} from '@heisreal/http';
+import { RATE_LIMIT_CLOCK, RATE_LIMITS_ACTIVE } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { AppModule } from '../src/app/app.module';
 
 const MINUTE = 60_000;
-const LIMIT = RATE_LIMITS.staffRefused.limit;
+// REQ-LIM-006's number, as the rule states it (never read from the code's own table).
+const LIMIT = 10;
 
 /** Our generic server error, the only thing a limited caller sees. */
 const GENERIC = {
