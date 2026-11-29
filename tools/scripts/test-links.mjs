@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Tests and the behaviours they prove. Run by `pnpm docs:check` with the same arguments; plain
-// Node, no dependencies. The rules are WORK-029 and WORK-030 in docs/process/working-agreements.md.
+// Node plus the workspace's TypeScript compiler (to parse test files). The rules are WORK-029 and WORK-030 in docs/process/working-agreements.md.
 //
 //   node tools/scripts/test-links.mjs [--root <dir>] [--base <git ref>] [--untested <AREA>]
 //
@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 // New behaviour lines no machine can test, each with its reason (register row TEST-LINKS). The
 // reviewer sees every addition here in the pull request.
@@ -121,122 +122,85 @@ files = files.filter(
     statSync(join(root, f)).isFile(),
 );
 
-// The source with comments, strings, templates and regular expressions blanked to spaces (their
-// delimiters kept), so calls and brackets can be found by position; `ends` maps each string's
-// opening quote to its closing one. A quote whose string would cross a line end is plain text (an
-// apostrophe in JSX), not a string. Code inside a template's ${…} is scanned for its own strings.
-const mask = (src) => {
-  const ends = new Map();
-  const comments = [];
-  // Scans code from i; inside ${…} (inner) it returns at the "}" that closes it.
-  const code = (i, inner) => {
-    let prev = ''; // the last code character before i
-    let depth = 0;
-    while (i < src.length) {
-      const c = src[i];
-      const d = src[i + 1];
-      let j = i + 1;
-      if (c === '/' && (d === '/' || d === '*')) {
-        const e = src.indexOf(d === '/' ? '\n' : '*/', i + 2);
-        j = e < 0 ? src.length : d === '/' ? e : e + 2;
-        comments.push([i, j]);
-        i = j;
-        continue;
-      }
-      if (c === "'" || c === '"') {
-        while (j < src.length && src[j] !== c && src[j] !== '\n')
-          j += src[j] === '\\' ? 2 : 1;
-        if (src[j] !== c) j = i - 1;
-      } else if (c === '`') {
-        while (j < src.length && src[j] !== '`')
-          if (src[j] === '\\') j += 2;
-          else if (src[j] === '$' && src[j + 1] === '{')
-            j = code(j + 2, true) + 1;
-          else j++;
-      } else if (
-        c === '/' &&
-        (prev === '' ||
-          '(,=:[!&|?{};+-*%<>~^'.includes(prev) ||
-          /\b(return|typeof|case)\s*$/.test(src.slice(Math.max(0, i - 8), i)))
-      ) {
-        let cls = false;
-        while (j < src.length && src[j] !== '\n' && (cls || src[j] !== '/')) {
-          if (src[j] === '\\') j++;
-          else if (src[j] === '[') cls = true;
-          else if (src[j] === ']') cls = false;
-          j++;
-        }
-      } else {
-        if (inner && c === '{') depth++;
-        if (inner && c === '}' && depth-- === 0) return i;
-        j = i - 1;
-      }
-      if (j >= i) {
-        ends.set(i, j);
-        i = j + 1;
-      } else i++;
-      if (!/\s/.test(c)) prev = c;
-    }
-    return src.length;
-  };
-  code(0, false);
-  const out = src.split('');
-  const blank = (a, b) => {
-    for (let k = a; k < b; k++) if (out[k] !== '\n') out[k] = ' ';
-  };
-  for (const [a, b] of ends) blank(a + 1, b);
-  for (const [a, b] of comments) blank(a, b);
-  return { m: out.join(''), ends };
-};
-// The index after the bracket matching the one at `i` in masked text.
-const close = (m, i) => {
-  const open = m[i];
-  const shut = { '(': ')', '[': ']', '{': '}' }[open];
-  let depth = 0;
-  for (let k = i; k < m.length; k++) {
-    if (m[k] === open) depth++;
-    else if (m[k] === shut && --depth === 0) return k + 1;
+// Test calls, found by parsing each file with the TypeScript compiler: describe/it/test with a
+// string or template name, also with .only/.skip/.fixme/.concurrent and the like, Playwright's
+// test.describe(.serial) and .each tables (it.each<[A, B]>(table)('…'), it.each`table`('…')).
+// test.step and test.skip(condition, …) are not tests. A template name keeps its ${…} as written.
+const MODIFIERS = new Set([
+  'only',
+  'skip',
+  'fixme',
+  'fail',
+  'serial',
+  'parallel',
+  'concurrent',
+  'todo',
+  'describe',
+]);
+const kindOf = (file) =>
+  file.endsWith('.tsx')
+    ? ts.ScriptKind.TSX
+    : /\.[cm]?ts$/.test(file)
+      ? ts.ScriptKind.TS
+      : file.endsWith('.jsx')
+        ? ts.ScriptKind.JSX
+        : ts.ScriptKind.JS;
+// ['test', 'describe', 'serial'] for test.describe.serial; undefined for anything else.
+const chain = (e) => {
+  const names = [];
+  while (ts.isPropertyAccessExpression(e)) {
+    names.unshift(e.name.text);
+    e = e.expression;
   }
-  return m.length;
+  return ts.isIdentifier(e) ? [e.text, ...names] : undefined;
 };
-// The value of the string literal starting at `i`: quoted strings unescaped, templates as written.
-const literal = (src, ends, i) => {
-  const raw = src.slice(i + 1, ends.get(i));
-  return src[i] === '`'
-    ? raw
-    : raw.replace(/\\(u\{[\da-f]+\}|u[\da-f]{4}|.)/gi, (_, e) =>
-        e[0] === 'u'
-          ? String.fromCodePoint(parseInt(e.replace(/[u{}]/g, ''), 16))
-          : e,
-      );
-};
-
-// test/it/describe calls whose first argument is a string: test('…'), it.each([...])('…'),
-// test.describe.serial('…'), test.skip('…'). test.step and test.skip(condition, …) are not tests.
-const CALL =
-  /(?<![\w$.])(test|it|describe)((?:\.(?:only|skip|fixme|fail|serial|parallel|concurrent|todo|describe|each))*)\s*\(/g;
 const testsIn = (file) => {
   const src = read(file);
-  const { m, ends } = mask(src);
-  const groups = []; // { name, end }
+  const sf = ts.createSourceFile(
+    file,
+    src,
+    ts.ScriptTarget.Latest,
+    true,
+    kindOf(file),
+  );
+  const groups = [];
   const found = [];
-  for (const call of m.matchAll(CALL)) {
-    let at = call.index + call[0].length - 1; // the "(" of the call
-    if (call[2].endsWith('.each')) {
-      at = close(m, at);
-      while (/\s/.test(m[at])) at++;
-      if (m[at] !== '(') continue;
+  const visit = (node) => {
+    if (!ts.isCallExpression(node)) return ts.forEachChild(node, visit);
+    let callee = node.expression;
+    let each = false;
+    if (ts.isCallExpression(callee) || ts.isTaggedTemplateExpression(callee)) {
+      callee = ts.isCallExpression(callee) ? callee.expression : callee.tag;
+      each = true;
     }
-    let s = at + 1;
-    while (/\s/.test(m[s])) s++;
-    if (!`'"\``.includes(src[s])) continue;
-    while (groups.length && groups.at(-1).end <= call.index) groups.pop();
-    const name = literal(src, ends, s);
-    const line = src.slice(0, call.index).split('\n').length;
-    if (call[1] === 'describe' || call[2].includes('.describe'))
-      groups.push({ name, end: close(m, at) });
-    else found.push({ names: [...groups.map((g) => g.name), name], line });
-  }
+    const names = chain(callee);
+    if (each && names?.at(-1) !== 'each') names?.splice(0);
+    const mods = each ? names?.slice(1, -1) : names?.slice(1);
+    const arg = node.arguments[0];
+    const name =
+      arg &&
+      (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+        ? arg.text
+        : arg && ts.isTemplateExpression(arg)
+          ? src.slice(arg.getStart(sf) + 1, arg.end - 1)
+          : undefined;
+    if (
+      name === undefined ||
+      !['test', 'it', 'describe'].includes(names?.[0]) ||
+      !mods.every((m) => MODIFIERS.has(m))
+    )
+      return ts.forEachChild(node, visit);
+    if (names[0] === 'describe' || mods.includes('describe')) {
+      groups.push(name);
+      ts.forEachChild(node, visit);
+      groups.pop();
+      return;
+    }
+    const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+    found.push({ names: [...groups, name], line });
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
   return found;
 };
 
