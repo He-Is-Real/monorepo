@@ -112,7 +112,7 @@ describe('hearts: /v1/account/favourites', () => {
     expect((await listed('user_ann')).ids).toEqual([]);
   });
 
-  it('nobody sees or removes anyone else’s hearts, not even the story’s owner', async () => {
+  it('nobody sees or removes anyone else’s hearts, not even the story’s owner (REQ-FAV-002, REQ-FAV-024)', async () => {
     await heart('user_ann', 'bob_two');
     expect((await listed('user_bob')).ids).toEqual([]);
     expect((await among('user_bob', ['bob_two'])).ids).toEqual([]);
@@ -121,7 +121,7 @@ describe('hearts: /v1/account/favourites', () => {
     await unheart('user_ann', 'bob_two');
   });
 
-  it('only a story that is public now can be hearted', async () => {
+  it('only a story that is public now can be hearted (REQ-FAV-003)', async () => {
     for (const story of ['bob_draft', 'bob_pending', 'ann_draft', 'no_such']) {
       const res = await heart('user_ann', story);
       expect(res.status, story).toBe(404);
@@ -143,7 +143,7 @@ describe('hearts: /v1/account/favourites', () => {
     expect(second).toEqual({ ids: ['bob_live'], nextCursor: null });
   });
 
-  it('answers which of a page of cards are hearted, and only public ones', async () => {
+  it('answers which of a page of cards are hearted, and only public ones (REQ-FAV-003)', async () => {
     expect(
       (await among('user_ann', ['bob_two', 'bob_draft', 'ann_draft', 'zzz']))
         .ids,
