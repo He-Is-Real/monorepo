@@ -18,10 +18,13 @@ in `README.md` beside this file.
 - Any agent may run `tools/scripts/tf.sh <root> plan` (and `plan-summary`, `location-check`) locally
   without asking the owner. A plan changes no cloud resource; it only takes the state lock while it runs
   and writes a plan file.
-- Plans run on their own, and dev applies run on their own after merge. Dev applies happen through
-  `tofu-apply.yml` (it applies exactly the plan it saved, signing in only as `heisreal-dev` identities) or
-  a developer running `tf.sh <root> apply`; read the plan first. `bootstrap` is applied locally only.
-- An apply to production needs one manual approval. Outside dev, `tf-deployer` and `tf-bunny` reach
+- Test on dev, don't wait on the pipeline. While building, run `tf.sh <root> plan` locally and apply
+  your branch to dev with `tf.sh <root> apply` (read the plan first) to see it work, instead of a
+  ten-minute pipeline round trip per try. One branch on dev at a time, rebased on main first; when you
+  drop the branch, apply main again so dev matches main. No approval is needed for dev.
+- After merge, `tofu-apply.yml` applies main to dev on its own (it applies exactly the plan it saved,
+  signing in only as `heisreal-dev` identities). `bootstrap` is applied locally only.
+- An apply to production needs one manual approval from a person (a developer). Outside dev, `tf-deployer` and `tf-bunny` reach
   `tofu-apply.yml` only in the `production` GitHub environment
   (`modules/bootstrap/production_approval.cel.tftpl`), which must require a reviewer. Never weaken that
   gate or the `cluster-plan` one; the `cluster-plan` gate keeps pull-request code from cloud credentials

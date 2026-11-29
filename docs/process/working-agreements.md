@@ -2,7 +2,7 @@
 
 Who: every developer and agent working in this repository. The rules in `AGENTS.md` are not repeated here.
 Data: none.
-Next id: WORK-028
+Next id: WORK-029
 
 ## Branches and worktrees
 
@@ -30,7 +30,8 @@ Next id: WORK-028
 
 ## Deploying to dev
 
-- **WORK-015** An agent may apply to dev from local OpenTofu, including a pull-request branch before it merges, to prove a deploy. One branch is on dev at a time, rebased on main first, and never production. [PL-MARKS]
+- **WORK-015** During development, an agent runs OpenTofu plans locally and is encouraged to apply its branch to dev and test there, not wait on the pipeline. Only production needs a person's approval. [DEV-LOCAL]
+- **WORK-028** Dev holds one branch at a time, rebased on main first; when that branch is dropped, main is applied to dev again. [DEV-LOCAL]
 - **WORK-016** After a merge, the pipeline's apply on main runs and succeeds, so dev ends exactly as main says. [PL-MARKS]
 
 ## Tests
