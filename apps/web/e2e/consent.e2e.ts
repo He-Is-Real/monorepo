@@ -384,7 +384,7 @@ test.describe('behaviour', () => {
     expect(rows).toBe((page.viewportSize()?.width ?? 0) < 768 ? 2 : 1);
   });
 
-  test('/admin/consent: another admin saved first, so nothing is saved and it asks to reload (REQ-SAV-001)', async ({
+  test('/admin/consent: another admin saved first, so nothing is saved and it asks to reload (REQ-SAV-001, REQ-ADM-041)', async ({
     page,
     request,
   }) => {

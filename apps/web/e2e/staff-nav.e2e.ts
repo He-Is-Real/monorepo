@@ -44,7 +44,7 @@ async function signedInHome(page: Page, session: string) {
   await expect(page.getByRole('button', { name: /^Account: / })).toBeVisible();
 }
 
-test('the navigation with the Admin link fits, with 44 px targets', async ({
+test('the navigation with the Admin link fits, with 44 px targets (REQ-ADM-007)', async ({
   page,
 }, info) => {
   await useSession(page, 'admin-nav-fit');
@@ -111,7 +111,7 @@ test.describe('staff link', () => {
     );
   });
 
-  test('an admin sees one Admin link after the public links; it opens the admin page and stays current on the staff pages', async ({
+  test('an admin sees one Admin link after the public links; it opens the admin page and stays current on the staff pages (REQ-ADM-007, REQ-ADM-010, REQ-ADM-032)', async ({
     page,
   }) => {
     await signedInHome(page, 'admin-nav');
@@ -167,13 +167,15 @@ test.describe('staff link', () => {
     }
   });
 
-  test('a moderator sees the Admin link too', async ({ page }) => {
+  test('a moderator sees the Admin link too (REQ-ADM-007)', async ({
+    page,
+  }) => {
     await signedInHome(page, 'moderator-nav');
     const nav = await openNav(page);
     await expect(nav.locator('[data-staff-link]')).toHaveText(['Admin']);
   });
 
-  test('an admin sees no staff link while their role is unknown', async ({
+  test('an admin sees no staff link while their role is unknown (REQ-ADM-011)', async ({
     page,
   }) => {
     // api-user's answer is held: until it comes, no staff link shows (no flash), then it does.
@@ -203,7 +205,9 @@ test.describe('staff link', () => {
     await expect(nav.locator('[data-staff-link]')).toHaveCount(1);
   });
 
-  test('a signed-in user sees no staff link', async ({ page }) => {
+  test('a signed-in user sees no staff link (REQ-ADM-011)', async ({
+    page,
+  }) => {
     await signedInHome(page, 'user-nav');
     const nav = await openNav(page);
     await expect(nav).toHaveAttribute('data-role-known', '');
@@ -211,7 +215,9 @@ test.describe('staff link', () => {
     await expect(nav.locator('[data-staff-link]')).toHaveCount(0);
   });
 
-  test('a signed-out visitor sees no staff link', async ({ page }) => {
+  test('a signed-out visitor sees no staff link (REQ-ADM-011)', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     const nav = await openNav(page);

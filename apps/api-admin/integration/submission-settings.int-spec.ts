@@ -125,7 +125,7 @@ describe('submission settings (api-admin)', () => {
     await t?.close();
   });
 
-  it('an admin reads the limits at version 1 and saves new ones at that version; the database audits it', async () => {
+  it('an admin reads the limits at version 1 and saves new ones at that version; the database audits it (REQ-ADM-020)', async () => {
     const first = await read();
     expect(first.status).toBe(200);
     expect(first.headers.get('etag')).toBe('"1"');
@@ -184,7 +184,7 @@ describe('submission settings (api-admin)', () => {
     expect(again.changedBy).toBe('admin');
   });
 
-  it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing', async () => {
+  it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing (REQ-ADM-038)', async () => {
     const before = await stored();
     const cases: [Record<string, unknown>, string][] = [
       [

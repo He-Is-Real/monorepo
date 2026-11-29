@@ -855,7 +855,7 @@ test.describe('moderation', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('an Admin also lists drafts never sent, and opens one', async ({
+  test('an Admin also lists drafts never sent, and opens one (REQ-ADM-028)', async ({
     page,
   }) => {
     await useSession(page, 'admin-drafts');

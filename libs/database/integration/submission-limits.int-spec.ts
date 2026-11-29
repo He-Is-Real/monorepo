@@ -214,7 +214,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toEqual(['user:admin']);
   });
 
-  it('an admin’s settings change the limits for everyone, naming the admin', async () => {
+  it('an admin’s settings change the limits for everyone, naming the admin (REQ-ADM-020)', async () => {
     const fay = await person('fay');
     try {
       await settings({ openDraftsMax: 1, submissionsPer7Days: 2 });
@@ -301,7 +301,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     }
   });
 
-  it('only api-admin (naming the admin) and the migrator change settings and limits', async () => {
+  it('only api-admin (naming the admin) and the migrator change settings and limits (REQ-ADM-038, REQ-ADM-040)', async () => {
     const hal = await person('hal');
     const writers = [
       hal,
@@ -343,7 +343,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toEqual([true]);
   });
 
-  it('an admin resets someone’s limits with an update naming them; only erasure deletes the row (Codex #118, 7)', async () => {
+  it('an admin resets someone’s limits with an update naming them; only erasure deletes the row (Codex #118, 7) (REQ-ADM-040)', async () => {
     await person('ned');
     await limits('ned', { trusted: true, openDraftsMax: 9 });
     // api-admin can't delete it: the reset would leave no trace.
@@ -391,7 +391,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toHaveLength(4);
   });
 
-  it('erasure deletes the person’s limits and their submission record', async () => {
+  it('erasure deletes the person’s limits and their submission record (REQ-ADM-040)', async () => {
     const kim = await person('kim');
     await limits('kim', { trusted: true });
     await draft(kim, 'kim_1');
