@@ -530,7 +530,7 @@ describe('housekeeping: media jobs', () => {
 
   // Part 1a (Joel, 2026-11-10): a waiting story whose newest media job gave up on our side gets a
   // new check each night, for up to 3 nights; then the moderation queue says it's our problem.
-  it('the nightly run opens a new check of a waiting story whose job gave up on our side, for 3 nights', async () => {
+  it('the nightly run opens a new check of a waiting story whose job gave up on our side, for 3 nights (REQ-MOD-107)', async () => {
     const openCheck = async (video: string) =>
       (
         await rows<{ id: string; reasons: string[] }>(
@@ -618,7 +618,7 @@ describe('housekeeping: media jobs', () => {
 
   // Joel, 2026-11-14: the same nightly retry for a published story the site took off itself
   // while its file isn't ready; never for one a moderator hid. After 3 nights it stays off.
-  it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid', async () => {
+  it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid (REQ-MOD-109)', async () => {
     const admin = await t.service('api_admin');
     const openCheck = async (video: string) =>
       (

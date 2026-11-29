@@ -187,7 +187,7 @@ describe('concurrent transactions are fenced per person', () => {
   });
 
   // Joel, 2026-11-11: two moderators deciding the same story; the first decision wins.
-  it('two moderators deciding the same story at once: the second conflicts, and its retry finds it decided', async () => {
+  it('two moderators deciding the same story at once: the second conflicts, and its retry finds it decided (REQ-MOD-062)', async () => {
     await draft(vic, 'vic_twice');
     await submit(vic, 'vic_twice');
     const approving = await begin(admin);

@@ -360,7 +360,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       expect(await statusOf(migrator, 'ann_submit')).toBe('pending');
     });
 
-    it('cannot change or delete an entry, even their own (append-only)', async () => {
+    it('cannot change or delete an entry, even their own (append-only) (REQ-MOD-004)', async () => {
       await run(
         ann,
         `UPDATE storyStatusLog SET status = 'approved' WHERE story = story:ann_submit`,
@@ -543,7 +543,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       ).toEqual([['Edited live', firstPublished[0]]]);
     });
 
-    it('Edit works on a story waiting for review too (ED-4), and its log records a new picture without moving it', async () => {
+    it('Edit works on a story waiting for review too (ED-4), and its log records a new picture without moving it (REQ-MOD-005, REQ-MOD-010)', async () => {
       const apiUser = await t.service('api_user');
       const version = async () =>
         (await truth<number>('SELECT VALUE version FROM story:ann_hist'))[0];
@@ -598,7 +598,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       });
     });
 
-    it('its log records changed words once per round of editing, only on a story that was sent before', async () => {
+    it('its log records changed words once per round of editing, only on a story that was sent before (REQ-MOD-011)', async () => {
       const actions = (id: string) =>
         truth<string>(
           `SELECT VALUE action FROM (SELECT action, at FROM storyStatusLog
@@ -740,7 +740,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
 
     // Joel, 2026-11-20: only a moderator overturns a rejection or a take-down,
     // and only by the moves decided; nobody else, and nothing more.
-    it('only a moderator overturns: the person can’t, and no one makes a move outside the rules', async () => {
+    it('only a moderator overturns: the person can’t, and no one makes a move outside the rules (REQ-MOD-148)', async () => {
       const entries = (id: string) =>
         truth<string>(
           `SELECT VALUE action FROM storyStatusLog WHERE story = type::record('story', $id)

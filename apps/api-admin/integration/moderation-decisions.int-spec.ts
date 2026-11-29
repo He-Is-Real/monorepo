@@ -246,7 +246,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(approved.etag).toBe(after.tag);
   });
 
-  it('send back and reject need a note of 1–2000 characters, which the person reads', async () => {
+  it('send back and reject need a note of 1–2000 characters, which the person reads (REQ-MOD-056)', async () => {
     const back = await waiting();
     const { tag } = await open(back);
     for (const body of [
@@ -294,7 +294,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await statusOf(migrator, no)).toBe('rejected');
   });
 
-  it('the first decision wins (D-1): the second moderator is told another has decided', async () => {
+  it('the first decision wins (D-1): the second moderator is told another has decided (REQ-MOD-062)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     const other = { role: 'Moderator', sub: 'user_boss' };
@@ -321,7 +321,7 @@ describe('moderation, the decisions (api-admin)', () => {
     );
   });
 
-  it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too (REQ-SAV-001)', async () => {
+  it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too (REQ-SAV-001, REQ-MOD-063)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     // Background work changing the version alone changes nothing reviewed.
@@ -346,7 +346,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect((await decide('no_such_story', 'approve', tag)).status).toBe(404);
   });
 
-  it('hide needs a reason and takes the story down until a moderator shows it again (G5)', async () => {
+  it('hide needs a reason and takes the story down until a moderator shows it again (G5) (REQ-MOD-014, REQ-MOD-015, REQ-MOD-057)', async () => {
     const id = await waiting();
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
       200,
@@ -399,7 +399,7 @@ describe('moderation, the decisions (api-admin)', () => {
     }
   });
 
-  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24, REQ-SAV-005)', async () => {
+  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24, REQ-SAV-005, REQ-MOD-091)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
     // A picture uploaded just now: its link can be used for 10 minutes.
@@ -464,7 +464,7 @@ describe('moderation, the decisions (api-admin)', () => {
     return { id, video };
   };
 
-  it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so (REQ-SAV-005)', async () => {
+  it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so (REQ-SAV-005, REQ-MOD-090, REQ-MOD-091)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     // A check of the video still open, as api-user opens one.
@@ -494,7 +494,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
   // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
-  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005)', async () => {
+  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096)', async () => {
     const PICTURE_CHANGED = {
       code: 'picture_changed_at_bunny',
       detail:
@@ -573,7 +573,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: Show again puts a story back on the site, so it gets approval's
   // picture check at Bunny too.
-  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005)', async () => {
+  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
@@ -647,7 +647,7 @@ describe('moderation, the decisions (api-admin)', () => {
       ).status,
     ).toBe(200);
 
-  it('every taken-down story, whoever took it down, can be rejected or sent back with a note (OV-2)', async () => {
+  it('every taken-down story, whoever took it down, can be rejected or sent back with a note (OV-2) (REQ-MOD-068)', async () => {
     // Taken down by a moderator, then rejected (refused before a take-down could be overturned).
     const hidByMod = await waiting();
     expect(
@@ -719,7 +719,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual(['Please leave out the surname.']);
   });
 
-  it('a rejected story can be approved again; one published before keeps its first publication date (OV-1, OV-5)', async () => {
+  it('a rejected story can be approved again; one published before keeps its first publication date (OV-1, OV-5) (REQ-MOD-071, REQ-MOD-076)', async () => {
     // Rejected while waiting: never published, so it is published now.
     const fresh = await waiting();
     await rejectNow(fresh);
@@ -761,7 +761,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ]);
   });
 
-  it('approving a rejected story runs approval’s checks: no skipping the upload-link hour', async () => {
+  it('approving a rejected story runs approval’s checks: no skipping the upload-link hour (REQ-MOD-073)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
     // A picture uploaded just now: its link can be used for 10 minutes.
@@ -785,7 +785,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await statusOf(migrator, id)).toBe('rejected');
   });
 
-  it('a rejected story can be sent back with a note, or put back in the waiting list unchanged (OV-1, OV-3)', async () => {
+  it('a rejected story can be sent back with a note, or put back in the waiting list unchanged (OV-1, OV-3) (REQ-MOD-071, REQ-MOD-072, REQ-MOD-148)', async () => {
     const id = await waiting();
     await rejectNow(id);
     const rejected = await open(id);
@@ -943,7 +943,7 @@ describe('moderation, the decisions (api-admin)', () => {
     expect((await remove(id)).status).toBe(404);
   });
 
-  it('an Admin deletes a story whose words and files changed after the page opened (DEL-3), and a draft never sent', async () => {
+  it('an Admin deletes a story whose words and files changed after the page opened (DEL-3), and a draft never sent (REQ-MOD-085)', async () => {
     const { id, video } = await videoStory();
     await open(id, ADMIN);
     // Ann presses Edit, changes the words and picks a new picture meanwhile.
@@ -1029,7 +1029,7 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual([[video, expect.anything()]]);
   });
 
-  it('a User is refused on every decision', async () => {
+  it('a User is refused on every decision (REQ-MOD-019)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     for (const what of [

@@ -294,7 +294,7 @@ describe('mediaJob: who may do what', () => {
       expect(await ours(video)).toBe(true);
     });
 
-    it('after it: the owner editing and sending the same file again opens no check', async () => {
+    it('after it: the owner editing and sending the same file again opens no check (REQ-MOD-111)', async () => {
       const { story, video } = await sent();
       await capped(video);
       await edit(pat, story);
@@ -303,7 +303,7 @@ describe('mediaJob: who may do what', () => {
       expect(await ours(video)).toBe(true);
     });
 
-    it('a new file is a fresh start: its first check opens', async () => {
+    it('a new file is a fresh start: its first check opens (REQ-MOD-114)', async () => {
       const { story, video } = await sent();
       await capped(video);
       await edit(pat, story);
