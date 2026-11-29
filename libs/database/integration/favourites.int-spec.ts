@@ -61,7 +61,7 @@ describe('favourites', () => {
   });
   afterAll(() => t?.close());
 
-  it('a person hearts a public story and sees only their own hearts', async () => {
+  it('a person hearts a public story and sees only their own hearts (REQ-FAV-002)', async () => {
     expect((await heart(ann, 'bob_live')).ok).toBe(true);
     expect(await heartsOf('ann')).toEqual(['bob_live']);
     expect(
@@ -74,7 +74,7 @@ describe('favourites', () => {
     ]);
   });
 
-  it('no service login reads anyone’s hearts', async () => {
+  it('no service login reads anyone’s hearts (REQ-FAV-002)', async () => {
     for (const name of [
       'api_public_read',
       'api_user',
@@ -88,7 +88,7 @@ describe('favourites', () => {
     }
   });
 
-  it('nobody hearts or un-hearts for someone else', async () => {
+  it('nobody hearts or un-hearts for someone else (REQ-FAV-024)', async () => {
     expect(await heart(bob, 'ann_live', 'user:ann')).toEqual({
       ok: true,
       result: [],
@@ -120,7 +120,7 @@ describe('favourites', () => {
     ],
     ['an id that isn’t a ULID', 'favourite:mine'],
     ['a random id', 'favourite'],
-  ])('refuses a heart whose id is %s', async (_, target) => {
+  ])('refuses a heart whose id is %s (REQ-FAV-007)', async (_, target) => {
     expect(
       await outcome(
         ann,
@@ -133,7 +133,7 @@ describe('favourites', () => {
     expect(await heartsOf('ann')).toEqual(['bob_live']);
   });
 
-  it('a heart’s time is its id’s', async () => {
+  it('a heart’s time is its id’s (REQ-FAV-007)', async () => {
     // Bounded by the database's own clock, read just before and after the create, in one query.
     // A ULID keeps milliseconds only, so the lower bound is rounded down to the millisecond.
     const [, , , , within] = await run(
@@ -149,7 +149,7 @@ describe('favourites', () => {
     await run(ann, 'DELETE favourite WHERE story = story:ann_live');
   });
 
-  it('refuses a story that isn’t public: a draft, pending, being edited or unknown', async () => {
+  it('refuses a story that isn’t public: a draft, pending, being edited or unknown (REQ-FAV-003)', async () => {
     for (const story of ['bob_draft', 'bob_pending', 'bob_gone', 'nope']) {
       expect(await heart(ann, story), story).toEqual({
         ok: false,
@@ -161,7 +161,7 @@ describe('favourites', () => {
     expect(await heartsOf('ann')).toEqual(['bob_live']);
   });
 
-  it('a story hidden or taken down to edit later keeps the heart, which the person can still remove', async () => {
+  it('a story hidden or taken down to edit later keeps the heart, which the person can still remove (REQ-FAV-003)', async () => {
     expect((await heart(bob, 'ann_live')).ok).toBe(true);
     await edit(ann, 'ann_live');
     expect(await heartsOf('bob')).toEqual(['ann_live']);
@@ -185,7 +185,7 @@ describe('favourites', () => {
     expect(await heartsOf('ann')).toEqual(['bob_live']);
   });
 
-  it('nothing about a heart can be changed afterwards', async () => {
+  it('nothing about a heart can be changed afterwards (REQ-FAV-024)', async () => {
     await run(ann, 'UPDATE favourite SET story = story:bob_gone');
     await run(
       await t.service('api_admin'),

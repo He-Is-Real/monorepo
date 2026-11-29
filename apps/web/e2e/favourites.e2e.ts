@@ -247,7 +247,7 @@ test.describe('hearts', () => {
     );
   });
 
-  test('a heart fills at once, stays after a reload, is on the story page and in Favourites only, and comes off there', async ({
+  test('a heart fills at once, stays after a reload, is on the story page and in Favourites only, and comes off there (REQ-FAV-001, REQ-FAV-010, REQ-FAV-011)', async ({
     page,
   }, info) => {
     const project = info.project.name;
@@ -336,7 +336,7 @@ test.describe('hearts', () => {
     await expect(page.locator('main article').nth(1)).toBeVisible();
   });
 
-  test('Favourites only turns off with the switch, back to browse with its filters', async ({
+  test('Favourites only turns off with the switch, back to browse with its filters (REQ-FAV-010)', async ({
     page,
     request,
   }, info) => {
@@ -367,7 +367,7 @@ test.describe('hearts', () => {
     await expect(page.getByRole('search', { name: 'Stories' })).toBeVisible();
   });
 
-  test('a story that stops being public leaves Favourites only', async ({
+  test('a story that stops being public leaves Favourites only (REQ-FAV-003)', async ({
     page,
     request,
   }, info) => {
@@ -394,7 +394,7 @@ test.describe('hearts', () => {
     }
   });
 
-  test('signed out, a heart is kept on this device: no account, nothing sent, and it lasts', async ({
+  test('signed out, a heart is kept on this device: no account, nothing sent, and it lasts (REQ-FAV-004, REQ-FAV-011)', async ({
     page,
   }, info) => {
     const project = info.project.name;
@@ -449,7 +449,7 @@ test.describe('hearts', () => {
     expect(sent, 'nothing reaches api-user').toEqual([]);
   });
 
-  test('the old My favourites page is gone: /favourites and /account/favourites are not found', async ({
+  test('the old My favourites page is gone: /favourites and /account/favourites are not found (REQ-FAV-009)', async ({
     request,
   }) => {
     for (const path of ['/favourites', '/account/favourites']) {
@@ -458,7 +458,7 @@ test.describe('hearts', () => {
     }
   });
 
-  test('signed out, a heart from long ago is still kept (no expiry)', async ({
+  test('signed out, a heart from long ago is still kept (no expiry) (REQ-FAV-004)', async ({
     page,
   }, info) => {
     const project = info.project.name;
@@ -470,7 +470,7 @@ test.describe('hearts', () => {
     ).toHaveAttribute('data-heart-state', 'on');
   });
 
-  test('signed in, the device’s hearts are offered to the account, and Add saves them', async ({
+  test('signed in, the device’s hearts are offered to the account, and Add saves them (REQ-FAV-005)', async ({
     page,
     request,
   }, info) => {
@@ -536,7 +536,7 @@ test.describe('hearts', () => {
     await expect(prompt).toHaveCount(0);
   });
 
-  test('“Not now” adds nothing; the prompt asks again on the next visit', async ({
+  test('“Not now” adds nothing; the prompt asks again on the next visit (REQ-FAV-005)', async ({
     page,
   }, info) => {
     await useSession(page, sessionFor(info, 'offer-later'));
@@ -563,7 +563,7 @@ test.describe('hearts', () => {
   // gone from the page: desktop-1280) or just after it (the heart's refusal then nested the terms
   // step in its own return address, and the person ended at home: phone-320).
   for (const accountCheck of ['before', 'after'] as const)
-    test(`a heart made before agreeing to changed terms stays on the device and is offered after agreeing (the account check answers ${accountCheck} the change)`, async ({
+    test(`a heart made before agreeing to changed terms stays on the device and is offered after agreeing (the account check answers ${accountCheck} the change) (REQ-FAV-004, REQ-FAV-005)`, async ({
       page,
       request,
     }, info) => {
@@ -770,7 +770,7 @@ test.describe('hearts', () => {
 // each card at its media's own clamped shape, a written story without a picture as text
 // only, and the cards stacked in staggered columns, not in even rows. Every device, as the
 // column count changes with the width. Stub: `aspect-test`'s stories (stub-api.mjs).
-test('Favourites only keeps each card at its media’s shape, in browse’s masonry', async ({
+test('Favourites only keeps each card at its media’s shape, in browse’s masonry (REQ-FAV-010)', async ({
   page,
   request,
 }, info) => {
@@ -895,7 +895,7 @@ async function filtersOverFavourites(page: Page, base: string) {
 // Joel, 2026-11-21: "Favourites only" is in the server's page for everyone, so on a
 // computer the filters column never moves once shown (it used to arrive with the session and
 // push the themes down), and it works at once, signed out with this browser's hearts.
-test('the filters column stays put from the first paint, and Favourites only works at once, signed out', async ({
+test('the filters column stays put from the first paint, and Favourites only works at once, signed out (REQ-FAV-013)', async ({
   page,
 }, info) => {
   test.skip(info.project.name !== 'desktop-1280', 'the column: one computer');
@@ -933,7 +933,7 @@ test('the filters column stays put from the first paint, and Favourites only wor
 // account-control.tsx). The switch acts at once: the address has it and the favourites' loading
 // space shows (never browse's list, never anyone's favourites); once the session is known, the
 // right person's favourites show: the account's signed in, this browser's hearts signed out.
-test.describe('Favourites only pressed before the session is known', () => {
+test.describe('Favourites only pressed before the session is known (REQ-FAV-014)', () => {
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(({}, info) => {
     test.skip(
@@ -1015,7 +1015,7 @@ test.describe('Favourites only pressed before the session is known', () => {
   });
 });
 
-test.describe('filters over favourites', () => {
+test.describe('filters over favourites (REQ-FAV-016, REQ-FAV-021)', () => {
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(({}, info) => {
     test.skip(
@@ -1050,7 +1050,7 @@ test.describe('filters over favourites', () => {
 
 // The whole list is loaded, every page of it (filtered in the browser). 52 hearts (the
 // stub's 48 browse stories and 4 others) are 2 of api-user's pages.
-test('Favourites only shows every favourite, across api-user’s pages', async ({
+test('Favourites only shows every favourite, across api-user’s pages (REQ-FAV-017)', async ({
   page,
   request,
 }, info) => {
