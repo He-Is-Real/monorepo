@@ -307,7 +307,7 @@ describe('person-linked tables (round 3 sweep)', () => {
       expect(await rows(migrator, c.landed(ctx))).toHaveLength(1);
     });
 
-    it('refuses the write after erasure, from a session opened before it', async () => {
+    it('refuses the write after erasure, from a session opened before it (REQ-DAT-044)', async () => {
       const ctx = await livePerson(`${table}_seq`);
       await c.setup?.(ctx);
       await erase(ctx.p);

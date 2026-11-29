@@ -194,7 +194,7 @@ describe('favourites', () => {
     expect(await heartsOf('ann')).toEqual(['bob_live']);
   });
 
-  it('erasure removes the person’s hearts, and a deleted story’s hearts go with it', async () => {
+  it('erasure removes the person’s hearts, and a deleted story’s hearts go with it (REQ-DAT-037)', async () => {
     await createPeople(t, { dan: 'user_dan', eve: 'user_eve' });
     const dan = await t.person('user_dan');
     const eve = await t.person('user_eve');

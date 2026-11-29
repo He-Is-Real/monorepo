@@ -281,7 +281,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     }
   });
 
-  it('refuses its delete of a draft touched in the last 6 months, or of any non-draft, and any other write', async () => {
+  it('refuses its delete of a draft touched in the last 6 months, or of any non-draft, and any other write (REQ-DAT-001)', async () => {
     await run(
       housekeeping,
       `DELETE story:young_draft; DELETE story:old_pending; DELETE story:old_editing`,
@@ -353,7 +353,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     expect(await exists('old_written_draft')).toBe(true);
   });
 
-  it('then deletes the rest, the deleted draft’s video included, and nothing it must keep', async () => {
+  it('then deletes the rest, the deleted draft’s video included, and nothing it must keep (REQ-DAT-001, REQ-DAT-011)', async () => {
     expect(await sweep()).toBe(0);
     expect(await exists('old_written_draft')).toBe(false);
     expect(library.deleted.sort()).toEqual(
@@ -382,7 +382,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     );
   });
 
-  it('queues the deleted drafts’ picture folders, and deletes them once the images zone can be used, the last time after a PUT link’s 10 minutes', async () => {
+  it('queues the deleted drafts’ picture folders, and deletes them once the images zone can be used, the last time after a PUT link’s 10 minutes (REQ-DAT-001)', async () => {
     const folders = ['stories/old_video_draft/', 'stories/old_written_draft/'];
     expect(await queued()).toEqual(
       folders.map((ref) => ({ kind: 'image', ref })),
@@ -597,7 +597,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     }
   });
 
-  it('dates each deletion by the one rule: 90 days after a rejection, 186 after the last touch while editing, never while pending', async () => {
+  it('dates each deletion by the one rule: 90 days after a rejection, 186 after the last touch while editing, never while pending (REQ-DAT-004, REQ-DAT-005, REQ-DAT-008, REQ-DAT-029)', async () => {
     const days = async (id: string) => {
       const at = await deletesAt(id);
       return at === null || at === undefined
@@ -615,7 +615,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     expect(await days('approved_rejected')).toBeNull();
   });
 
-  it('refuses its delete of a story not yet due, or of any pending story', async () => {
+  it('refuses its delete of a story not yet due, or of any pending story (REQ-DAT-008)', async () => {
     await run(
       housekeeping,
       `DELETE story:young_rejected; DELETE story:young_editing; DELETE story:old_pending;
@@ -656,7 +656,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     expect(await exists('old_sent_back')).toBe(true);
   });
 
-  it('deletes the due stories, the rejected one’s video at Bunny too, and keeps the rest', async () => {
+  it('deletes the due stories, the rejected one’s video at Bunny too, and keeps the rest (REQ-DAT-004, REQ-DAT-005, REQ-DAT-008, REQ-DAT-029)', async () => {
     expect(await sweep()).toBe(0);
     expect(last('rejected-stories', 'abandoned-stories')).toEqual([
       expect.objectContaining({ deleted: 1, ids: ['old_rejected'] }),
@@ -685,7 +685,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
     }
   });
 
-  it('uses the times an admin saved on the Limits page', async () => {
+  it('uses the times an admin saved on the Limits page (REQ-DAT-007)', async () => {
     // Rejected stories kept 80 days, stories being edited 184 days.
     await run(
       migrator,
@@ -832,7 +832,7 @@ describe('housekeeping: expired request keys', () => {
     expect(await left()).toHaveLength(5);
   });
 
-  it('deletes every expired key, a person’s, a webhook’s and an admin’s, and keeps the rest', async () => {
+  it('deletes every expired key, a person’s, a webhook’s and an admin’s, and keeps the rest (REQ-DAT-015)', async () => {
     expect(await sweep()).toBe(0);
     expect(logs.at(-1)).toMatchObject({
       task: 'expired-request-keys',
@@ -923,7 +923,7 @@ describe('housekeeping: the IP addresses stories were sent from (block list)', (
     expect(await addresses()).toHaveLength(3);
   });
 
-  it('clears the address 30 days after a story was sent, keeps the newer ones, and is safe to run again', async () => {
+  it('clears the address 30 days after a story was sent, keeps the newer ones, and is safe to run again (REQ-DAT-016)', async () => {
     expect(await sweep()).toBe(0);
     expect(logs.at(-1)).toMatchObject({
       task: 'old-sender-ips',
@@ -1019,7 +1019,7 @@ describe('housekeeping racing a resumed upload', () => {
   });
   afterAll(() => t?.close());
 
-  it('a resume that commits first keeps the draft and its video: the deletion conflicts, and its retry finds the draft touched', async () => {
+  it('a resume that commits first keeps the draft and its video: the deletion conflicts, and its retry finds the draft touched (REQ-DAT-001)', async () => {
     const video = await abandonedVideoDraft('resumed_first');
     const deleting = await housekeeping.beginTransaction();
     expect(
@@ -1241,7 +1241,7 @@ describe('housekeeping: files stories stopped showing', () => {
     expect(await rows(migrator, when, { key: OLD_VIDEO })).toEqual(first);
   });
 
-  it('deletes a row once it no longer counts towards the limits and its file is removed or its story gone, and no other', async () => {
+  it('deletes a row once it no longer counts towards the limits and its file is removed or its story gone, and no other (REQ-DAT-046)', async () => {
     const row = (key: string, story: string, extra: string) =>
       run(
         migrator,
@@ -1395,7 +1395,7 @@ describe('housekeeping: queued deletions', () => {
     });
   });
 
-  it('works through the queue, a failure pushed back', async () => {
+  it('works through the queue, a failure pushed back (REQ-DAT-026, REQ-DAT-038)', async () => {
     clerk.failing.add('user_fred');
     expect(await sweep()).toBe(1);
     expect(await erased('eva')).toBe(true);
@@ -1410,7 +1410,7 @@ describe('housekeeping: queued deletions', () => {
     });
   });
 
-  it('doesn’t try a pushed-back row again before its time, and does once it’s due', async () => {
+  it('doesn’t try a pushed-back row again before its time, and does once it’s due (REQ-DAT-026, REQ-DAT-038)', async () => {
     clerk.failing.clear();
     expect(await sweep()).toBe(0);
     expect(logs.at(-1)).toMatchObject({

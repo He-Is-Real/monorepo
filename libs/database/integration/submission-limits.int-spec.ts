@@ -391,7 +391,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     ).toHaveLength(4);
   });
 
-  it('erasure deletes the person’s limits and their submission record (REQ-ADM-040)', async () => {
+  it('erasure deletes the person’s limits and their submission record (REQ-ADM-040, REQ-DAT-014, REQ-DAT-037)', async () => {
     const kim = await person('kim');
     await limits('kim', { trusted: true });
     await draft(kim, 'kim_1');

@@ -454,7 +454,7 @@ describe('my stories: edit and delete', () => {
     expect(bunny.folders).toContain(`stories/${id}/`);
   });
 
-  it('tells the owner when each draft, story being edited after it was sent, and rejected story will be deleted', async () => {
+  it('tells the owner when each draft, story being edited after it was sent, and rejected story will be deleted (REQ-DAT-001, REQ-DAT-004)', async () => {
     const DAY = 864e5;
     const written = await create('ann');
     const video = await create('ann', 'video');

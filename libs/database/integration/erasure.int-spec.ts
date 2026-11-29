@@ -80,7 +80,7 @@ describe('erasure on api_user’s service login', () => {
     ).toHaveLength(3);
   });
 
-  it('erases the person’s stories, their status logs and idempotency keys', async () => {
+  it('erases the person’s stories, their status logs and idempotency keys (REQ-DAT-037)', async () => {
     await run(apiUser, ERASE, {
       clerkUserId: 'user_ann',
       reason: 'account_deleted',
@@ -133,7 +133,7 @@ describe('erasure on api_user’s service login', () => {
     }
   });
 
-  it('leaves a fingerprint of the Clerk id, and nothing else, that no one can remove (D82)', async () => {
+  it('leaves a fingerprint of the Clerk id, and nothing else, that no one can remove (D82) (REQ-DAT-040)', async () => {
     expect(await truth('SELECT * FROM erasedIdentity')).toEqual([
       { id: `erasedIdentity:${fingerprint('user_ann')}` },
     ]);
@@ -156,7 +156,7 @@ describe('erasure on api_user’s service login', () => {
     ).toEqual([]);
   });
 
-  it('never lets anyone rebind or un-erase the stub (D37)', async () => {
+  it('never lets anyone rebind or un-erase the stub (D37) (REQ-DAT-039)', async () => {
     expect(
       await outcome(
         apiUser,
@@ -253,7 +253,7 @@ describe('erasure on api_user’s service login', () => {
     ).toHaveLength(1);
   });
 
-  it('blocks writes from a session opened BEFORE erasure (the webhook race)', async () => {
+  it('blocks writes from a session opened BEFORE erasure (the webhook race) (REQ-DAT-044)', async () => {
     // Bob's request authenticates, then the user.deleted webhook erases him, then the request
     // writes, or agrees to newer terms. $auth is a record id, so
     // `$auth.status` reads the user row as it is now, not a sign-in snapshot.
