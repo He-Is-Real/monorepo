@@ -663,7 +663,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
   });
 
   describe('failures (the table replaces dead letters)', () => {
-    it('says "try again" twice, then gives up on the third and drops later calls', async () => {
+    it('says "try again" twice, then gives up on the third and drops later calls (REQ-ERR-033, REQ-ERR-035)', async () => {
       const { video } = await videoStory();
       const id = await queue(video);
 

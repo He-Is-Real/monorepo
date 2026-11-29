@@ -598,7 +598,7 @@ test.describe('story pages and failures the stub can stage', () => {
     );
   });
 
-  test('home and browse keep their page when api-public-read is down', async ({
+  test('home and browse keep their page when api-public-read is down (REQ-ERR-001)', async ({
     page,
   }) => {
     await page.goto(`${WEB_DOWN_URL}/`);

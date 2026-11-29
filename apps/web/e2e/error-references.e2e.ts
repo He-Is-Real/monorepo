@@ -55,7 +55,7 @@ const NO_ANSWER =
   'We couldn’t reach He Is Real. Check your internet connection and try again.';
 
 // The story page's outage and restart messages are checked on every device in responsive.e2e.ts.
-test('the site’s error page shows its reference on every device', async ({
+test('the site’s error page shows its reference on every device (REQ-ERR-008)', async ({
   page,
 }) => {
   await page.goto('/something-went-wrong');
@@ -105,14 +105,14 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('every error gets its own reference', async ({ page }) => {
+  test('every error gets its own reference (REQ-ERR-011)', async ({ page }) => {
     await page.goto('/stories/down');
     const first = await shownReference(page);
     await page.reload();
     await expect.poll(() => shownReference(page)).not.toBe(first);
   });
 
-  test('a crash in the page is reported with the reference it shows', async ({
+  test('a crash in the page is reported with the reference it shows (REQ-ERR-004, REQ-ERR-013)', async ({
     page,
   }) => {
     await crashInThePage(page);
@@ -141,7 +141,9 @@ test.describe('behaviour', () => {
       .toEqual({ reference, route: '/stories', kind: 'browser_crash' });
   });
 
-  test('Reload page after a crash loads the page again', async ({ page }) => {
+  test('Reload page after a crash loads the page again (REQ-ERR-004)', async ({
+    page,
+  }) => {
     await crashInThePage(page, true);
     await page.goto(`${WEB_SIGNED_IN_URL}/stories`);
     const crashed = page.getByRole('heading', {
@@ -155,7 +157,7 @@ test.describe('behaviour', () => {
     await expect(crashed).toHaveCount(0);
   });
 
-  test('no answer: it says so, Try again loads it, and it is reported with its reference', async ({
+  test('no answer: it says so, Try again loads it, and it is reported with its reference (REQ-ERR-005, REQ-ERR-006, REQ-ERR-013)', async ({
     page,
   }) => {
     await firstListGetsNoAnswer(page);
