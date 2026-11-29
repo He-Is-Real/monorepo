@@ -46,7 +46,9 @@ test('serves every approved story, with its media', async ({ request }) => {
   }
 });
 
-test('hides every story that isn’t approved', async ({ request }) => {
+test('hides every story that isn’t approved (REQ-ACS-003, REQ-ACS-004)', async ({
+  request,
+}) => {
   for (const story of unpublished) {
     const res = await request.get(`${API_URL}/v1/stories/${story.slug}`);
     expect(res.status(), `${story.status} ${story.id}`).toBe(404);

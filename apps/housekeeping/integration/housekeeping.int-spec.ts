@@ -262,7 +262,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
   });
   afterAll(() => t?.close());
 
-  it('lets housekeeping read ids, status, dates and media, never what a person wrote', async () => {
+  it('lets housekeeping read ids, status, dates and media, never what a person wrote (REQ-ACS-002)', async () => {
     const [s] = await rows(
       housekeeping,
       `SELECT currentStatus, updatedAt, record::id(mediaFile) AS video, title, description, body,
@@ -556,7 +556,7 @@ describe('housekeeping: old rejected and abandoned stories', () => {
   });
   afterAll(() => t?.close());
 
-  it('lets housekeeping read a status entry’s state and time, never who wrote it, what it said or what happened', async () => {
+  it('lets housekeeping read a status entry’s state and time, never who wrote it, what it said or what happened (REQ-ACS-002)', async () => {
     const [entry] = await rows(
       housekeeping,
       `SELECT status, at, comment, by, actor, action, storyVersion

@@ -140,7 +140,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
   });
 
   describe('reads', () => {
-    it('sees their own stories, drafts and pending included, and others’ approved ones', async () => {
+    it('sees their own stories, drafts and pending included, and others’ approved ones (REQ-ACS-003, REQ-ACS-005)', async () => {
       expect(await ids(ann, 'SELECT id FROM story')).toEqual([
         'story:ann_draft',
         'story:ann_pending',
@@ -148,7 +148,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       ]);
     });
 
-    it('sees someone else’s story only while it is approved, and only its published fields (R11)', async () => {
+    it('sees someone else’s story only while it is approved, and only its published fields (R11) (REQ-ACS-003, REQ-ACS-006, REQ-ACS-010)', async () => {
       expect(
         await rows(ann, 'SELECT * FROM story:bob_draft, story:bob_pending'),
       ).toEqual([]);
@@ -184,7 +184,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       ]);
     });
 
-    it('sees their own user record with their agreements, and the legal texts', async () => {
+    it('sees their own user record with their agreements, and the legal texts (REQ-ACS-013)', async () => {
       const mine = await rows<Record<string, unknown>>(
         ann,
         'SELECT * FROM user',
@@ -206,7 +206,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       }
     });
 
-    it('sees their own story’s status log, never who wrote an entry (R6, Art 15)', async () => {
+    it('sees their own story’s status log, never who wrote an entry (R6, Art 15) (REQ-ACS-007, REQ-ACS-009)', async () => {
       const bob = await t.person('user_bob');
       expect(
         (

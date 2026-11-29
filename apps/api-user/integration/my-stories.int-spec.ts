@@ -340,7 +340,7 @@ describe('my stories: edit and delete', () => {
     expect((await remove('ann', id, 1)).status).toBe(404);
   });
 
-  it('shows the owner the real status: hidden as hidden (G2), and a moderator’s note while sent back, rejected or taken down (MD-2)', async () => {
+  it('shows the owner the real status: hidden as hidden (G2), and a moderator’s note while sent back, rejected or taken down (MD-2) (REQ-ACS-009)', async () => {
     const hidden = await create('ann');
     expect((await submit('ann', hidden, 1)).status).toBe(200);
     await approve(admin, hidden);

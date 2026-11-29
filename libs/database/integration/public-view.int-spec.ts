@@ -139,7 +139,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   afterAll(() => t?.close());
 
   it.each([0, 1, 2])(
-    'reader %#: sees approved stories only, by id or by scan',
+    'reader %#: sees approved stories only, by id or by scan (REQ-ACS-001, REQ-ACS-003)',
     async (i) => {
       const [, db] = readers[i];
       expect(
@@ -160,7 +160,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   );
 
   it.each([0, 1, 2])(
-    'reader %#: never reads a private field of an approved story',
+    'reader %#: never reads a private field of an approved story (REQ-ACS-003, REQ-ACS-006)',
     async (i) => {
       const [, db] = readers[i];
       const [live] = await rows<Record<string, unknown>>(
@@ -178,7 +178,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   );
 
   it.each([0, 1, 2])(
-    'reader %#: of the status log, only each approved story’s current entry, and only its story, status and publishedAt',
+    'reader %#: of the status log, only each approved story’s current entry, and only its story, status and publishedAt (REQ-ACS-010)',
     async (i) => {
       const [, db] = readers[i];
       const entries = await rows<Record<string, unknown>>(
@@ -212,7 +212,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   );
 
   it.each([0, 1, 2])(
-    'reader %#: following links leaks nothing either way',
+    'reader %#: following links leaks nothing either way (REQ-ACS-003, REQ-ACS-010)',
     async (i) => {
       const [, db] = readers[i];
       // story -> its status entry: only the current approved one's public fields.
@@ -260,7 +260,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   // api-user's own login reads every file row, as it read the upload grants before: erasure
   // queues the person's files from them, and a resume renews one (fn::upload::renew).
   it.each([0, 1])(
-    'reader %#: of the files, only those an approved story shows now, and only their published fields',
+    'reader %#: of the files, only those an approved story shows now, and only their published fields (REQ-ACS-012)',
     async (i) => {
       const [, db] = readers[i];
       const files = await rows<Record<string, unknown>>(
@@ -327,7 +327,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
   );
 
   it.each([0, 1, 2])(
-    'reader %#: search finds only approved stories’ words',
+    'reader %#: search finds only approved stories’ words (REQ-ACS-003)',
     async (i) => {
       const [, db] = readers[i];
       expect(
@@ -410,7 +410,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     ).toEqual([]);
   });
 
-  it('the owner still sees every one of their stories, and their own log without names', async () => {
+  it('the owner still sees every one of their stories, and their own log without names (REQ-ACS-005, REQ-ACS-007, REQ-ACS-009)', async () => {
     expect(
       (await rows<string>(ann, 'SELECT VALUE id FROM story')).length,
     ).toBeGreaterThanOrEqual(HIDDEN_FROM_EVERYONE.length + 1);

@@ -698,7 +698,7 @@ describe('download my data', () => {
     }
   });
 
-  it('holds the address each of my recent stories was sent from, and never anyone else’s (block list, BL-4)', async () => {
+  it('holds the address each of my recent stories was sent from, and never anyone else’s (block list, BL-4) (REQ-ACS-008)', async () => {
     await createPeople(t, { ipa: 'user_ipa', ipz: 'user_ipz' });
     await agreeAll(await t.person('user_ipa'));
     await agreeAll(await t.person('user_ipz'));
