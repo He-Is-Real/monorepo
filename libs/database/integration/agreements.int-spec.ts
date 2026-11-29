@@ -40,7 +40,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
   afterAll(() => t?.close());
 
   describe('the version tables', () => {
-    it('the migration seeds version 0 of each, and everyone reads them', async () => {
+    it('the migration seeds version 0 of each, and everyone reads them (REQ-CON-045)', async () => {
       const ann = await t.person('user_ann');
       const publicRead = await t.service('api_public_read');
       for (const table of LEGAL_TABLES) {
@@ -57,7 +57,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       }
     });
 
-    it('only api-admin saves a version, as the next number, at the database’s time', async () => {
+    it('only api-admin saves a version, as the next number, at the database’s time (REQ-CON-044, REQ-CON-045)', async () => {
       const t2 = await TestDatabase.create();
       try {
         for (const service of [
@@ -126,7 +126,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       }
     });
 
-    it('nobody changes or deletes a saved version, the migrator included', async () => {
+    it('nobody changes or deletes a saved version, the migrator included (REQ-CON-002)', async () => {
       for (const db of [admin, migrator]) {
         for (const sql of [
           `UPDATE testimonyConsent:0 SET content = 'Changed'`,
@@ -151,7 +151,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
   });
 
   describe('the pointers', () => {
-    it('only the person’s own session agrees, to the latest version, with the database’s time', async () => {
+    it('only the person’s own session agrees, to the latest version, with the database’s time (REQ-CON-018, REQ-CON-042)', async () => {
       // No service or admin agrees on someone's behalf.
       for (const db of [admin, apiUser, await t.service('workflow')]) {
         await outcome(
@@ -194,7 +194,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(!timeAlone.ok && timeAlone.error).toContain('agreement_time');
     });
 
-    it('refuses a version that is no longer the latest (the page shows the change), and never clears one', async () => {
+    it('refuses a version that is no longer the latest (the page shows the change), and never clears one (REQ-CON-018)', async () => {
       const cat = await t.person('user_cat');
       expect((await agree(cat, 'testimonyConsent', 0)).length).toBe(1);
       const next = await publishVersion(t, 'testimonyConsent', 'Version one');
@@ -242,7 +242,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
     });
     afterAll(() => t3?.close());
 
-    it('stores no story, and no heart, before the latest terms and testimony consent', async () => {
+    it('stores no story, and no heart, before the latest terms and testimony consent (REQ-CON-017)', async () => {
       const noTerms = await outcome(
         pat,
         `CREATE story:p1 CONTENT { submitter: $auth, slug: 'p1', title: 'T', description: 'D', primaryFormat: 'written', body: 'B' }`,
@@ -260,7 +260,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(await draft(pat, 'p1')).toHaveLength(1);
     });
 
-    it('a newer testimony consent stops edits, uploads and submission until re-agreed; pressing Edit never', async () => {
+    it('a newer testimony consent stops edits, uploads and submission until re-agreed; pressing Edit never (REQ-CON-017)', async () => {
       await draft(pat, 'p2');
       await draft(pat, 'p3');
       await submit(pat, 'p3');
@@ -291,7 +291,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       );
     });
 
-    it('newer terms stop a heart until re-agreed', async () => {
+    it('newer terms stop a heart until re-agreed (REQ-CON-017)', async () => {
       const t4 = await TestDatabase.create();
       try {
         await createPeople(t4, { quin: 'user_quin', rae: 'user_rae' });
@@ -324,7 +324,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
   });
 
   describe('social media sharing (per story)', () => {
-    it('is the story owner’s own, on the latest version, recorded with the submission', async () => {
+    it('is the story owner’s own, on the latest version, recorded with the submission (REQ-CON-042)', async () => {
       const dan = await t.person('user_dan');
       await agreeAll(dan);
       await draft(dan, 'd1');
@@ -361,7 +361,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(after?.at).toBeTruthy();
     });
 
-    it('refuses a sharing version that is no longer the latest', async () => {
+    it('refuses a sharing version that is no longer the latest (REQ-CON-018)', async () => {
       const dan = await t.person('user_dan');
       await draft(dan, 'd2');
       await publishVersion(t, 'socialMediaSharingConsent', 'Sharing one');
@@ -393,7 +393,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       expect(!r.ok && r.error).toContain('testimony_consent_required');
     });
 
-    it('deleting the account is the withdrawal: the stub keeps no agreement', async () => {
+    it('deleting the account is the withdrawal: the stub keeps no agreement (REQ-CON-022)', async () => {
       const ann = await t.person('user_ann');
       await agree(ann, 'testimonyConsent');
       await run(apiUser, ERASE, {

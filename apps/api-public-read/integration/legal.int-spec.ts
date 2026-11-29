@@ -25,7 +25,7 @@ describe('GET /v1/legal/documents on SurrealDB', () => {
     await t?.close();
   });
 
-  it('serves the latest version with its words, and every version newest first', async () => {
+  it('serves the latest version with its words, and every version newest first (REQ-CON-044, REQ-CON-045, REQ-CON-047)', async () => {
     const res = await fetch(`${url}/v1/legal/documents/privacy-notice`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -47,7 +47,7 @@ describe('GET /v1/legal/documents on SurrealDB', () => {
     expect(again.status).toBe(304);
   });
 
-  it('serves an older version by its number, saying whether it is the latest', async () => {
+  it('serves an older version by its number, saying whether it is the latest (REQ-CON-045)', async () => {
     const old = await fetch(
       `${url}/v1/legal/documents/privacy-notice/versions/0`,
     );

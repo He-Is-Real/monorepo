@@ -357,7 +357,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
   });
 
-  it('deletes my account: stories, hearts, video, picture, agreements and Clerk account go; my token is refused (REQ-DAT-037, REQ-DAT-038)', async () => {
+  it('deletes my account: stories, hearts, video, picture, agreements and Clerk account go; my token is refused (REQ-DAT-037, REQ-DAT-038, REQ-CON-022)', async () => {
     const { video } = await personWithStories('ann');
     expect((await left('ann')).agreements).toBe(4);
     const folders = ['stories/ann_live/', 'stories/ann_video/'];

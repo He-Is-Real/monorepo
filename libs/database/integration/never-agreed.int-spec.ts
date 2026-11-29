@@ -91,7 +91,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
   });
   afterAll(() => t?.close());
 
-  it('shows housekeeping only the accounts that never agreed and are over 30 days old', async () => {
+  it('shows housekeeping only the accounts that never agreed and are over 30 days old (REQ-CON-051)', async () => {
     expect(await rows(housekeeping, NEVER_AGREED_DUE, { limit: 100 })).toEqual([
       'due',
     ]);
@@ -100,7 +100,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
     ).toEqual(['due']);
   });
 
-  it('is refused for an account that agreed to any version, even an out-of-date one', async () => {
+  it('is refused for an account that agreed to any version, even an out-of-date one (REQ-CON-051)', async () => {
     for (const [id, clerk] of [
       ['outdated', 'user_outdated'],
       ['current', 'user_current'],
@@ -141,7 +141,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
     ).toMatchObject({ ok: false, error: expect.stringContaining('dev only') });
   });
 
-  it('is refused for an account 29 days old', async () => {
+  it('is refused for an account 29 days old (REQ-CON-051)', async () => {
     const before = await userRow('young');
     expect(await eraseNeverAgreed('young')).toEqual([undefined, []]);
     expect(await eraseDirectly('user_young')).toEqual([undefined, []]);
@@ -226,7 +226,7 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
     expect(await userRow('due')).toEqual(before);
   });
 
-  it('erases a due account: the stub, the tombstone and its Clerk account queued', async () => {
+  it('erases a due account: the stub, the tombstone and its Clerk account queued (REQ-CON-051)', async () => {
     const [user, pending] = (await eraseNeverAgreed('due')) as [
       string,
       string[],

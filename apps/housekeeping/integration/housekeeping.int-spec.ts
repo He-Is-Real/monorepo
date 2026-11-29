@@ -1733,7 +1733,7 @@ describe('housekeeping: accounts that never agreed to the terms (RQ-58)', () => 
     );
   });
 
-  it('erases them at most maxDeletions a night: the stub, the tombstone and the Clerk account queued', async () => {
+  it('erases them at most maxDeletions a night: the stub, the tombstone and the Clerk account queued (REQ-CON-051)', async () => {
     expect(await nightly({ maxDeletions: 1 })).toBe(0);
     expect(chore()).toMatchObject({ deleted: 1, more: true, ids: ['jon'] });
     expect(await nightly()).toBe(0);

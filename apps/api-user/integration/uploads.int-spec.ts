@@ -1659,7 +1659,7 @@ describe('video and audio uploads', () => {
     ]);
   });
 
-  it('a resume or a replay signs no new link until the person agrees to the latest terms and testimony consent (plan 4e)', async () => {
+  it('a resume or a replay signs no new link until the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017)', async () => {
     await person('rex');
     const p = await t.person('user_rex');
     const id = await draft('rex');

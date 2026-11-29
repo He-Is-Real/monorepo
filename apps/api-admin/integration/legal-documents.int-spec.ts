@@ -92,7 +92,7 @@ describe('legal texts (api-admin)', () => {
     await t?.close();
   });
 
-  it('an admin reads the latest text and saves the next version, in force at once, with its audit row', async () => {
+  it('an admin reads the latest text and saves the next version, in force at once, with its audit row (REQ-CON-030, REQ-CON-045)', async () => {
     const first = await list();
     expect(first.status).toBe(200);
     expect(first.headers.get('cache-control')).toBe('private, no-store');
@@ -140,7 +140,7 @@ describe('legal texts (api-admin)', () => {
     expect(await publishedBy()).toEqual(['admin', 'superadmin']);
   });
 
-  it('refuses a number that isn’t the next one (another admin saved meanwhile) with 409, writing nothing (REQ-SAV-001, REQ-ADM-041)', async () => {
+  it('refuses a number that isn’t the next one (another admin saved meanwhile) with 409, writing nothing (REQ-SAV-001, REQ-ADM-041, REQ-CON-045)', async () => {
     for (const version of [2, 1, 4]) {
       const res = await save({ version, content: 'A stale edit.' });
       expect(res.status, String(version)).toBe(409);
@@ -149,7 +149,7 @@ describe('legal texts (api-admin)', () => {
     expect(await versions()).toEqual([0, 1, 2]);
   });
 
-  it('is for Admins only, never Moderators', async () => {
+  it('is for Admins only, never Moderators (REQ-CON-045)', async () => {
     const mod = as('user_moderator', 'Moderator');
     expect((await list(mod)).status).toBe(403);
     const res = await save({ version: 3, content: 'Not mine to save.' }, mod);

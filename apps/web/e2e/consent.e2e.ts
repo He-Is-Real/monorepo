@@ -59,7 +59,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('sign-up: one box for the terms, with the privacy notice, and nothing saved until it’s ticked', async ({
+  test('sign-up: one box for the terms, with the privacy notice, and nothing saved until it’s ticked (REQ-CON-011, REQ-CON-015, REQ-CON-016)', async ({
     page,
     request,
   }) => {
@@ -98,7 +98,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('changed terms: the redline from the version agreed, the full text, and agreeing again', async ({
+  test('changed terms: the redline from the version agreed, the full text, and agreeing again (REQ-CON-018, REQ-CON-023)', async ({
     page,
     request,
   }) => {
@@ -145,7 +145,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('changed testimony consent: a banner, the redline, and stories stay up if not now', async ({
+  test('changed testimony consent: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024)', async ({
     page,
     request,
   }) => {
@@ -199,7 +199,7 @@ test.describe('behaviour', () => {
     await expect(page.locator('[data-consent-banner]')).toHaveCount(0);
   });
 
-  test('the privacy notice and terms keep every version from 0', async ({
+  test('the privacy notice and terms keep every version from 0 (REQ-CON-045)', async ({
     page,
   }) => {
     await page.goto('/privacy');
@@ -232,7 +232,7 @@ test.describe('behaviour', () => {
     await expectNotFoundPage(page);
   });
 
-  test('/admin/consent: edit, see the redline and preview, confirm, and save the next version', async ({
+  test('/admin/consent: edit, see the redline and preview, confirm, and save the next version (REQ-CON-029, REQ-CON-030)', async ({
     page,
     request,
   }) => {
@@ -316,7 +316,7 @@ test.describe('behaviour', () => {
 
   // Joel, 2026-11-17: underlined tabs with each text's current version and date, and
   // the chosen text in the address.
-  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text', async ({
+  test('/admin/consent: tabs give each text’s version and date, and the address keeps the text (REQ-CON-033)', async ({
     page,
     request,
   }) => {
@@ -450,7 +450,7 @@ test.describe('layout', () => {
   // Joel, 2026-11-14: on desktop (1280 px and up) the edit box and the preview take twice the
   // standard content width (800 px) between them, each still within it; phones and tablets keep
   // the standard column.
-  test('admin consent: the edit box and preview take double width on desktop only', async ({
+  test('admin consent: the edit box and preview take double width on desktop only (REQ-CON-031)', async ({
     page,
     request,
   }) => {
@@ -477,7 +477,7 @@ test.describe('layout', () => {
 
   // Joel, 2026-11-17: from 768 px (tablets and desktops) the edit box is as tall as its whole
   // text, so it never scrolls inside (the page does); phones keep 20 rows and scroll inside.
-  test('admin consent: the edit box grows to its whole text on tablets and desktops only', async ({
+  test('admin consent: the edit box grows to its whole text on tablets and desktops only (REQ-CON-032)', async ({
     page,
     request,
   }) => {

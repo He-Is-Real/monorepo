@@ -1493,7 +1493,7 @@ test.describe('behaviour', () => {
   // Plan 4e: the testimony consent before the first story (one box, the privacy notice beside it,
   // nothing stored before), what changed for someone on an older version, a stale agree, and the
   // optional social media sharing box at the end of the upload.
-  test('the testimony consent comes first: one box, the privacy notice beside it, and nothing is stored before agreeing', async ({
+  test('the testimony consent comes first: one box, the privacy notice beside it, and nothing is stored before agreeing (REQ-CON-012, REQ-CON-015, REQ-CON-016)', async ({
     page,
     request,
   }) => {
@@ -1525,7 +1525,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('someone on an older testimony consent sees everything that changed since their version, then agrees to the latest', async ({
+  test('someone on an older testimony consent sees everything that changed since their version, then agrees to the latest (REQ-CON-023)', async ({
     page,
     request,
   }) => {
@@ -1561,7 +1561,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a newer version saved while reading is shown, not agreed to: the box is ticked again (stale agree)', async ({
+  test('a newer version saved while reading is shown, not agreed to: the box is ticked again (stale agree) (REQ-CON-018)', async ({
     page,
     request,
   }) => {
@@ -1586,7 +1586,7 @@ test.describe('behaviour', () => {
     expect(await me.agreed()).toHaveLength(2);
   });
 
-  test('the social media sharing box is offered unticked at the end, names every platform, and nothing is shared without it', async ({
+  test('the social media sharing box is offered unticked at the end, names every platform, and nothing is shared without it (REQ-CON-013, REQ-CON-015, REQ-CON-016)', async ({
     page,
     request,
   }) => {
@@ -1612,7 +1612,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('ticked, the sharing consent’s version goes with the submission', async ({
+  test('ticked, the sharing consent’s version goes with the submission (REQ-CON-013)', async ({
     page,
     request,
   }) => {
@@ -1632,7 +1632,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a newer sharing consent saved meanwhile keeps the draft, shows the latest and asks again, never resending the old version', async ({
+  test('a newer sharing consent saved meanwhile keeps the draft, shows the latest and asks again, never resending the old version (REQ-CON-027)', async ({
     page,
     request,
   }) => {

@@ -258,7 +258,7 @@ describe('the submit flow for written stories', () => {
     expect(await storiesOf('pub')).toEqual(['editing']);
   });
 
-  it('stores nothing before the person agrees to the latest terms and testimony consent (plan 4e)', async () => {
+  it('stores nothing before the person agrees to the latest terms and testimony consent (plan 4e) (REQ-CON-017)', async () => {
     await person('newcomer', false);
     const p = await t.person('user_newcomer');
     const noTerms = await create('newcomer', { themeIds: ['healing'] });
