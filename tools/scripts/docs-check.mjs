@@ -11,7 +11,9 @@
 //
 // --base (CI on pull requests): tagged rules and principles changed since the merge base must
 // carry a tag whose register row exists and is not withdrawn or replaced; a new tag needs its row
-// in the same change. A wording fix that keeps its tag passes.
+// in the same change. A wording fix that keeps its tag passes. Ids never go down or come back: a
+// "Next id:" is never lower than on the merge base, an id added since then is at or above the
+// merge base's "Next id:" for its prefix, and no register row on the merge base is deleted.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -358,10 +360,17 @@ const checkPrinciples = (file, lines) => {
   });
 };
 
+const NEXT_ID = /^Next id: ((REQ-[A-Z]{2,4}|WORK|PRIN)-(\d+))\s*$/;
+const nextIdOf = (lines) =>
+  lines
+    .slice(0, 10)
+    .find((l) => l.startsWith('Next id:'))
+    ?.match(NEXT_ID);
+const nextIds = new Map(); // prefix -> { next: "REQ-BRW-003", num: 3, file }
 const checkNextId = (file, lines) => {
   if (termFile(file)) return;
-  const line = lines.slice(0, 10).find((l) => l.startsWith('Next id:'));
-  const m = line?.match(/^Next id: ((REQ-[A-Z]{2,4}|WORK|PRIN)-(\d+))\s*$/);
+  const m = nextIdOf(lines);
+  if (m) nextIds.set(m[2], { next: m[1], num: Number(m[3]), file });
   if (!m)
     return fail(
       file,
@@ -509,6 +518,81 @@ if (base) {
         `${t.id} changed: its tag [${t.tag}] is ${row.status}; tag it with the decision that approved this change`,
       );
   }
+}
+
+// --- Ids since --base ------------------------------------------------------------------------
+// A removed id is never used again: "Next id:" never goes down, an id added since the merge base
+// is at or above that prefix's "Next id:" there, and a register row on the merge base stays
+// (withdrawn rows keep their row). Compared by prefix, so moving rules between files counts too.
+if (base) {
+  const git = (...a) =>
+    execFileSync('git', ['-C', root, ...a], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+  const mergeBase = git('merge-base', base, 'HEAD').trim();
+  const show = (file) => lf(git('show', `${mergeBase}:${file}`)).split('\n');
+  const baseFiles = git(
+    'ls-tree',
+    '-r',
+    '--name-only',
+    mergeBase,
+    '--',
+    'docs/product',
+    'docs/system',
+    'docs/process/working-agreements.md',
+  )
+    .split('\n')
+    .filter((f) => f.endsWith('.md') && !termFile(f));
+  const baseNext = new Map(); // prefix -> { next, num, file }
+  const baseIds = new Set();
+  const ID_AT = new RegExp(
+    String.raw`^(?:- \*\*(${RULE_ID})\*\* |## (PRIN-\d{2}) )`,
+  );
+  for (const file of baseFiles) {
+    const lines = show(file);
+    const m = nextIdOf(lines);
+    if (m) {
+      const was = baseNext.get(m[2]);
+      if (!was || Number(m[3]) > was.num)
+        baseNext.set(m[2], { next: m[1], num: Number(m[3]), file });
+    }
+    const code = fenced(lines);
+    lines.forEach((l, i) => {
+      const id = !code[i] && l.match(ID_AT);
+      if (id) baseIds.add(id[1] ?? id[2]);
+    });
+  }
+  for (const [prefix, now] of nextIds) {
+    const was = baseNext.get(prefix);
+    if (was && now.num < was.num)
+      fail(
+        now.file,
+        `"Next id: ${now.next}" is lower than "Next id: ${was.next}" on the merge base; Next id never goes down (a removed id is never used again), set it back to ${was.next} or higher`,
+      );
+  }
+  for (const [id, where] of ids) {
+    const prefix = id.replace(/-\d+$/, '');
+    const was = baseNext.get(prefix);
+    if (!was || baseIds.has(id)) continue;
+    if (Number(id.split('-').at(-1)) < was.num)
+      fail(
+        where,
+        `${id} is new since the merge base but below "Next id: ${was.next}" there, so it was used before (a removed id is never used again); take the file's "Next id:" instead`,
+      );
+  }
+  let baseRegister = [];
+  try {
+    baseRegister = parseRegister(show(REGISTER));
+  } catch {
+    /* no register on the merge base */
+  }
+  for (const r of baseRegister)
+    if (!registerIds.has(r.id))
+      fail(
+        REGISTER,
+        `register row ${r.id} is on the merge base but gone now; rows are never deleted, put it back and set its status to withdrawn or replaced by <id>`,
+      );
 }
 
 // --- AGENTS.md sizes (warnings) ----------------------------------------------------------------
