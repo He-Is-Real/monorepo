@@ -125,7 +125,7 @@ describe('GET /v1/account, the account bootstrap', () => {
     expect(await api.usersFor('user_firstvisit')).toHaveLength(1);
   });
 
-  it('a blocked email can’t create an account; someone who already has one keeps it (block list, G21)', async () => {
+  it('a blocked email can’t create an account; someone who already has one keeps it (block list, G21, REQ-ACC-031, REQ-ACC-041, REQ-ACC-042)', async () => {
     const blocked = { email: 'blocked@example.com', email_verified: true };
     // Already has an account before the block.
     expect((await api.get(api.as('user_beforeblock', blocked))).status).toBe(

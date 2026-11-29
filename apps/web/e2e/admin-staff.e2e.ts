@@ -42,7 +42,7 @@ test.describe('/admin/staff', () => {
     );
   });
 
-  test('an admin adds someone as a Moderator, makes them an Admin, then removes them (REQ-ADM-030)', async ({
+  test('an admin adds someone as a Moderator, makes them an Admin, then removes them (REQ-ADM-030, REQ-ACC-020, REQ-ACC-021, REQ-ACC-022, REQ-ACC-057, REQ-ACC-065)', async ({
     page,
   }) => {
     await useSession(page, admin());
@@ -120,7 +120,7 @@ test.describe('/admin/staff', () => {
     await expect(member(page, 'ann@heisreal.today')).toHaveCount(0);
   });
 
-  test('the last Admin can’t be removed', async ({ page }) => {
+  test('the last Admin can’t be removed (REQ-ACC-025)', async ({ page }) => {
     await useSession(page, admin());
     await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
     const remove = async (email: string) => {
@@ -139,7 +139,7 @@ test.describe('/admin/staff', () => {
     await expect(member(page, 'joel@heisreal.today')).toBeVisible();
   });
 
-  test('a Moderator sees only Moderation; themes, limits, legal texts and staff are for Admins', async ({
+  test('a Moderator sees only Moderation; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({
     page,
   }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);

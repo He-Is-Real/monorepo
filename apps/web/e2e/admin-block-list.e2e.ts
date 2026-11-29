@@ -39,7 +39,7 @@ test.describe('/admin/block-list', () => {
     );
   });
 
-  test('an admin blocks an email and an IP address, then unblocks them (REQ-ADM-031)', async ({
+  test('an admin blocks an email and an IP address, then unblocks them (REQ-ADM-031, REQ-ACC-030, REQ-ACC-033, REQ-ACC-034, REQ-ACC-036, REQ-ACC-037, REQ-ACC-038, REQ-ACC-039, REQ-ACC-067)', async ({
     page,
   }) => {
     await useSession(page, admin());
@@ -147,7 +147,7 @@ test.describe('/admin/block-list', () => {
     await expect(entry(page, '2001:db8::1')).toHaveCount(0);
   });
 
-  test('is for admins only: a moderator is refused and has no link to it (REQ-ERR-018)', async ({
+  test('is for admins only: a moderator is refused and has no link to it (REQ-ERR-018, REQ-ACC-030)', async ({
     page,
   }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);

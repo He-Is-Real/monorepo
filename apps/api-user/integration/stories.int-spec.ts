@@ -622,7 +622,7 @@ describe('the submit flow for written stories', () => {
     );
   });
 
-  it('a blocked email or IP address can’t send a story; the address it was sent from is kept for Admins (block list, G21)', async () => {
+  it('a blocked email or IP address can’t send a story; the address it was sent from is kept for Admins (block list, G21, REQ-ACC-031, REQ-ACC-043, REQ-ACC-045, REQ-ACC-047, REQ-ACC-049)', async () => {
     const admin = await t.service('api_admin');
     await run(
       admin,
@@ -677,7 +677,7 @@ describe('the submit flow for written stories', () => {
     ).toEqual(['fine@example.com']);
   });
 
-  it('a send that went through replays its success with the same Idempotency-Key, even after the sender was blocked (REQ-SAV-003)', async () => {
+  it('a send that went through replays its success with the same Idempotency-Key, even after the sender was blocked (REQ-SAV-003, REQ-ACC-044)', async () => {
     const admin = await t.service('api_admin');
     await person('blkr');
     const { id, version } = (await create('blkr', { themeIds: ['healing'] }))

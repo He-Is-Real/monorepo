@@ -322,7 +322,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     ]);
   });
 
-  it('an email blocked while api-user waits on Bunny for the file can’t send the story: 403, nothing submitted (block list, G21)', async () => {
+  it('an email blocked while api-user waits on Bunny for the file can’t send the story: 403, nothing submitted (block list, G21, REQ-ACC-044)', async () => {
     const id = await readyVideo('blkd');
     const { sessionId } = pass('blkd');
     const token = clerk.token('user_blkd', {
@@ -344,7 +344,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     expect(await statusOf(id)).toBe('editing');
   });
 
-  it('a session that has ended (signed out, revoked, blocked or deleted) stops the request: 401, nothing submitted', async () => {
+  it('a session that has ended (signed out, revoked, blocked or deleted) stops the request: 401, nothing submitted (REQ-ACC-056)', async () => {
     const id = await readyVideo('bob');
     const late = expired('bob');
     clerkApi.sessions.delete(late.sessionId);
@@ -357,7 +357,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     expect(await statusOf(id)).toBe('editing');
   });
 
-  it('Clerk not answering fails the request with a retryable 503, never carrying on with a pass too short for it', async () => {
+  it('Clerk not answering fails the request with a retryable 503, never carrying on with a pass too short for it (REQ-ACC-056)', async () => {
     const id = await readyVideo('cat');
     clerkApi.down = true;
 

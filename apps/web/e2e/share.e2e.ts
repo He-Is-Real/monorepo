@@ -853,7 +853,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
-  test('text one person left in a shared tab is never shown to the next person', async ({
+  test('text one person left in a shared tab is never shown to the next person (REQ-ACC-010)', async ({
     page,
     request,
   }) => {
