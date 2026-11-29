@@ -70,7 +70,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 
 ## M2 Accounts and sharing 🟡
 
-Almost everything is built. Four steps are left.
+Almost everything is built. One step is left: Joel connects his PC to the video checker.
 
 - ✅ Sign up and sign in with Google or email
 - ✅ Agree to the terms, consent and privacy texts, and agree again when they change
