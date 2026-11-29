@@ -549,3 +549,119 @@ test('--base: a fenced example of a rule is never the block compared', () => {
     r.stderr,
   );
 });
+
+// --base: ids never go down or come back.
+test('--base: lowering "Next id:" fails', () => {
+  const r = withBranch(
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-002'),
+  );
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      '"Next id: REQ-BRW-002" is lower than "Next id: REQ-BRW-003" on the merge base; Next id never goes down',
+    ),
+    r.stderr,
+  );
+});
+
+test('--base: a removed id used again fails', () => {
+  const r = withBranch((root) => {
+    replace(
+      BROWSE,
+      `${RULE1}\n  Why: people come back to see what is new.\n`,
+      '',
+    )(root);
+    git(root, 'commit', '-qam', 'base without REQ-BRW-001');
+    git(root, 'branch', '-f', 'main');
+    replace(
+      BROWSE,
+      '## Cards\n',
+      `## Cards\n\n${RULE1.replace('7 days', '5 days')}\n`,
+    )(root);
+  });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      'REQ-BRW-001 is new since the merge base but below "Next id: REQ-BRW-003" there',
+    ),
+    r.stderr,
+  );
+});
+
+test('--base: a new id below the base "Next id:" fails', () => {
+  const r = withBranch((root) => {
+    replace(
+      BROWSE,
+      `${RULE1}\n  Why: people come back to see what is new.\n`,
+      '',
+    )(root);
+    git(root, 'commit', '-qam', 'base without REQ-BRW-001');
+    git(root, 'branch', '-f', 'main');
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-004')(root);
+    replace(
+      BROWSE,
+      '## Cards\n',
+      `## Cards\n\n${RULE1.replace('REQ-BRW-001', 'REQ-BRW-000')}\n`,
+    )(root);
+  });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes('REQ-BRW-000 is new since the merge base but below'),
+    r.stderr,
+  );
+});
+
+test('--base: a new id from "Next id:" and a new rule file pass', () => {
+  const r = withBranch((root) => {
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-004')(root);
+    replace(
+      BROWSE,
+      '## Cards\n',
+      `## Cards\n\n${RULE1.replace('REQ-BRW-001', 'REQ-BRW-003')}\n`,
+    )(root);
+    writeFileSync(
+      join(root, 'docs/product/behaviour/look.md'),
+      `# Look\n\nWho: everyone.\nNext id: REQ-LOOK-002\n\n${RULE1.replace('REQ-BRW-001', 'REQ-LOOK-001')}\n`,
+    );
+    git(root, 'add', '-A');
+  });
+  assert.equal(r.status, 0, r.stderr);
+});
+
+test('--base: deleting a register row fails', () => {
+  const r = withBranch(
+    replace(
+      'docs/decisions/register.md',
+      '| AB-3         | 2026-01-03 | An old way of showing cards, later dropped | removed                             | withdrawn | cards.html                  |\n',
+      '',
+    ),
+  );
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      'register row AB-3 is on the merge base but gone now; rows are never deleted',
+    ),
+    r.stderr,
+  );
+});
+
+test('--base: a second file with the same prefix cannot hide a lowered "Next id:"', () => {
+  const r = withBranch((root) => {
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-100')(root);
+    git(root, 'commit', '-qam', 'base at REQ-BRW-100');
+    git(root, 'branch', '-f', 'main');
+    replace(BROWSE, 'Next id: REQ-BRW-100', 'Next id: REQ-BRW-003')(root);
+    writeFileSync(
+      join(root, 'docs/product/behaviour/z-extra.md'),
+      '# Extra\n\nWho: everyone.\nNext id: REQ-BRW-100\n',
+    );
+    git(root, 'add', '-A');
+  });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      `${BROWSE}: "Next id: REQ-BRW-003" is lower than "Next id: REQ-BRW-100" on the merge base`,
+    ),
+    r.stderr,
+  );
+});
