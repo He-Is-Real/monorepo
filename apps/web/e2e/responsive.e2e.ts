@@ -21,7 +21,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('long story: a preview with Continue reading, expanded in place', async ({
+    test('long story: a preview with Continue reading, expanded in place (REQ-BRW-039)', async ({
       page,
       request,
     }, info) => {
@@ -112,7 +112,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await shots(page, info.project.name, scheme, 'image-story');
     });
 
-    test('unknown story: the 404 page', async ({ page }, info) => {
+    test('unknown story: the 404 page (REQ-BRW-041)', async ({
+      page,
+    }, info) => {
       await page.goto('/stories/no-such-story');
       await expectNotFoundPage(page);
       await expectNoHorizontalOverflow(page);

@@ -350,7 +350,7 @@ describe('browse API over the dev dataset', () => {
     const search = async (q: string, extra = '') =>
       (await walk(`q=${encodeURIComponent(q)}${extra}`)).ids;
 
-    it('finds words in the title, description and text, by stem', async () => {
+    it('finds words in the title, description and text, by stem (REQ-BRW-033)', async () => {
       expect(await search('skeleton')).toContain('seed_w06');
       // "panoramas" stems to "panorama" (snowball, English).
       expect(await search('panoramas')).toContain('seed_w04');
@@ -368,7 +368,7 @@ describe('browse API over the dev dataset', () => {
       expect(await search('텍스트입니다')).toEqual(['seed_w04']);
     });
 
-    it('finds only published stories', async () => {
+    it('finds only published stories (REQ-BRW-031)', async () => {
       const ids = await search('test', '&limit=50');
       expect(ids.length).toBeGreaterThan(0);
       for (const s of unpublished) expect(ids).not.toContain(s.id);
@@ -384,7 +384,7 @@ describe('browse API over the dev dataset', () => {
     // draft being created or deleted moved published stories' scores, so the relevance cursor
     // (and sometimes the order) changed under a visitor. Search option A (Joel, 2026-11-06):
     // scores are computed over published stories only.
-    it('keeps best-match pages, scores and cursors the same while drafts come and go', async () => {
+    it('keeps best-match pages, scores and cursors the same while drafts come and go (REQ-BRW-031)', async () => {
       const pages = async () => {
         const out: Page[] = [];
         let cursor: string | null = null;
@@ -460,7 +460,7 @@ describe('browse API over the dev dataset', () => {
   });
 
   describe('themes (themes plan v3)', () => {
-    it('?theme= lists only the published stories that carry it; an unknown id lists them all', async () => {
+    it('?theme= lists only the published stories that carry it; an unknown id lists them all (REQ-BRW-011)', async () => {
       const { ids } = await walk(`theme=${themeId('hope')}`);
       expect(ids).toEqual(
         latestFirst.filter((id) =>
@@ -474,7 +474,7 @@ describe('browse API over the dev dataset', () => {
     });
 
     // Joel, 2026-11-21: themes stack, and a story must carry every chosen one.
-    it('?theme= repeated lists only the stories with every theme, in any order; a repeat or an unknown id changes nothing', async () => {
+    it('?theme= repeated lists only the stories with every theme, in any order; a repeat or an unknown id changes nothing (REQ-BRW-008, REQ-BRW-010, REQ-BRW-011)', async () => {
       const both = latestFirst.filter((id) => {
         const themes = approved.find((s) => s.id === id)?.themes ?? [];
         return themes.includes('hope') && themes.includes('healing');
@@ -494,7 +494,7 @@ describe('browse API over the dev dataset', () => {
         expect((await walk(query)).ids, query).toEqual(both);
     });
 
-    it('takes at most 10 different themes', async () => {
+    it('takes at most 10 different themes (REQ-BRW-012)', async () => {
       const ten = Array.from({ length: 10 }, (_, i) => `theme=t${i}`);
       expect((await get(`/v1/stories?${ten.join('&')}`)).status).toBe(200);
       // A repeat counts once.
@@ -510,7 +510,7 @@ describe('browse API over the dev dataset', () => {
       ).toEqual(['/theme']);
     });
 
-    it('lists highlighted themes always, others once a published story uses them, by category with Other last', async () => {
+    it('lists highlighted themes always, others once a published story uses them, by category with Other last (REQ-BRW-035, REQ-BRW-037, REQ-BRW-083)', async () => {
       const res = await get('/v1/themes');
       expect(res.status).toBe(200);
       const { data } = (await res.json()) as {
@@ -544,7 +544,7 @@ describe('browse API over the dev dataset', () => {
     const related = async (slug: string) =>
       (await page(`/v1/stories/${slug}/related`)).data.map((c) => c.id);
 
-    it('gives three stories, most shared themes first, then newest, never itself', async () => {
+    it('gives three stories, most shared themes first, then newest, never itself (REQ-BRW-089)', async () => {
       // seed_v03: healing, loss, faith, forgiveness, peace.
       const ids = await related('test-video-landscape-five-themes');
       expect(ids).toHaveLength(3);
@@ -562,7 +562,7 @@ describe('browse API over the dev dataset', () => {
       for (const s of unpublished) expect(ids).not.toContain(s.id);
     });
 
-    it('fills with the newest stories when none share a theme', async () => {
+    it('fills with the newest stories when none share a theme (REQ-BRW-089)', async () => {
       expect(await related('test-video-a-theme-of-its-own')).toEqual(
         latestFirst.filter((id) => id !== 'seed_v07').slice(0, 3),
       );
@@ -731,7 +731,7 @@ describe('browse API over the dev dataset', () => {
   });
 
   describe('caching (D51, R13)', () => {
-    it('drops a hidden story from every read once the answers in memory are 30 seconds old', async () => {
+    it('drops a hidden story from every read once the answers in memory are 30 seconds old (REQ-BRW-047)', async () => {
       // The newest story, on every first page; hidden as a moderator hides it (a hidden
       // status entry).
       const slug = 'test-story-walking-skeleton';

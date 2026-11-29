@@ -9,7 +9,9 @@ const story = (id: string) => {
   return s;
 };
 
-test('the home page shows the three newest stories', async ({ page }) => {
+test('the home page shows the three newest stories (REQ-BRW-002)', async ({
+  page,
+}) => {
   // Newest first, never a chosen one (Joel, 2026-10-23: no featured stories).
   const newest = DATASET.stories
     .filter((s) => s.status === 'approved')
@@ -35,7 +37,7 @@ test('a story page shows its title', async ({ page }) => {
 
 // Joel, 2026-11-21: with page caching, a page that isn't there is answered 200 with the
 // usual "not found" page and a "don't index" tag, not a 404.
-test('a story that isn’t approved shows the not-found page, kept out of search engines (REQ-ACS-004)', async ({
+test('a story that isn’t approved shows the not-found page, kept out of search engines (REQ-ACS-004, REQ-BRW-041)', async ({
   page,
 }) => {
   await page.goto(`/stories/${story('seed_w09').slug}`);
@@ -56,7 +58,7 @@ const unpublished = DATASET.stories.filter((s) => s.status !== 'approved');
 const cards = (page: import('@playwright/test').Page) =>
   page.locator('main ul.masonry > li');
 
-test('browse lists the published stories, loads the rest on its own, and nothing else', async ({
+test('browse lists the published stories, loads the rest on its own, and nothing else (REQ-BRW-028)', async ({
   page,
 }) => {
   await page.goto('/stories');
@@ -94,7 +96,7 @@ test('a video card shows its signed thumbnail', async ({ page }) => {
   expect(await img.getAttribute('src')).toMatch(/[?&]token=/);
 });
 
-test('a story page shows related stories and the share button', async ({
+test('a story page shows related stories and the share button (REQ-BRW-038)', async ({
   page,
 }) => {
   await page.goto(`/stories/${story('seed_v03').slug}`);

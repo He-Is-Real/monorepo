@@ -269,7 +269,7 @@ test.describe('first paint, before any script runs', () => {
 // desktops to 2 columns with a reader's text set to 20 px (Chrome's "Large"). Every device, at
 // the default text, at 20 px and at 200% (WCAG 1.4.4), with no sideways scroll.
 for (const text of [16, 20, 32])
-  test(`the column count follows the screen's width (${text} px text)`, async ({
+  test(`the column count follows the screen's width (${text} px text) (REQ-BRW-025)`, async ({
     page,
   }, info) => {
     if (text !== 16) await textSetting(page, text);

@@ -51,7 +51,7 @@ describe('a database restart', () => {
     await t?.close();
   });
 
-  it('answers 503 service_restarting while the database is away, and recovers when it is back (REQ-ERR-026, REQ-ERR-031, REQ-ERR-037)', async () => {
+  it('answers 503 service_restarting while the database is away, and recovers when it is back (REQ-ERR-026, REQ-ERR-031, REQ-ERR-037, REQ-BRW-057)', async () => {
     t = await TestDatabase.create();
     database = await databaseRelay(t.url);
     // The services' own connect, with their reconnect settings, through the relay.

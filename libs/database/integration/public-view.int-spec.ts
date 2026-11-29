@@ -428,7 +428,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     ).toEqual([undefined, undefined]);
   });
 
-  it('each story’s publishedAt is its own first approval’s time', async () => {
+  it('each story’s publishedAt is its own first approval’s time (REQ-BRW-088)', async () => {
     const dates = await rows<{
       story: string;
       at: string;
@@ -446,7 +446,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     expect(dates[0].publishedAt).not.toEqual(dates[1].publishedAt);
   });
 
-  it('a hidden story comes back to everyone when a moderator shows it again, with its first publishedAt', async () => {
+  it('a hidden story comes back to everyone when a moderator shows it again, with its first publishedAt (REQ-BRW-088)', async () => {
     const reader = readers[0][1];
     const [first] = await rows<string>(
       migrator,

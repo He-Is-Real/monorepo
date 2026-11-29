@@ -33,7 +33,7 @@ async function firstStory(page: Page, scope: string): Promise<string> {
 const card = (page: Page, href: string) =>
   page.getByRole('main').locator(`a[href="${href}"]`);
 
-test('within its time, home is the saved copy, still noindex', async ({
+test('within its time, home is the saved copy, still noindex (REQ-BRW-056)', async ({
   page,
 }) => {
   expect(CACHED_TIMES['/']).toBeGreaterThanOrEqual(3600);
@@ -65,7 +65,7 @@ test('after its time, Stories shows the change', async ({ page }) => {
   }
 });
 
-test('after its time, a failed refresh is "try again later", never the old copy', async ({
+test('after its time, a failed refresh is "try again later", never the old copy (REQ-BRW-054, REQ-BRW-055)', async ({
   page,
 }) => {
   await page.goto('/stories');
@@ -88,7 +88,7 @@ test('after its time, a failed refresh is "try again later", never the old copy'
   await expect(card(page, href).first()).toBeVisible();
 });
 
-test('a failed video lookup is never saved: the next visit plays the video', async ({
+test('a failed video lookup is never saved: the next visit plays the video (REQ-BRW-055)', async ({
   page,
 }) => {
   // About's first visit on this server, with api-public-read failing: the placeholder, and no
