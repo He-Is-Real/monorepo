@@ -62,6 +62,6 @@ Next id: REQ-CON-051
 
 ## Cookies and contact
 
-- **REQ-CON-035** The site uses only essential cookies and storage (sign-in, the light or dark choice, the newest privacy-notice version shown, the video player's own settings), so there is no cookie banner, only a footer note linking to the privacy notice. [RQ-49]
+- **REQ-CON-035** The site uses only essential cookies and storage (sign-in, the light or dark choice, the newest privacy-notice version shown, the video player's own settings), so there is no cookie banner, only a footer note linking to the privacy notice. [PB-1]
 - **REQ-CON-036** Anything non-essential (for example analytics or error replay) needs the Visitor's opt-in first. [RQ-50]
 - **REQ-CON-037** Contact is an email link (info@heisreal.today), not a form, until emails exist. [RQ-51]

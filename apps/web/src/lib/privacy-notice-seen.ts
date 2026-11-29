@@ -5,7 +5,7 @@
 
 export const PRIVACY_NOTICE_SEEN_KEY = 'heisreal:privacy-notice-seen';
 
-/** Where the privacy notice's latest version is shown: opening it counts as seeing it. */
+/** Where the privacy notice's latest version is shown. */
 export const PRIVACY_NOTICE_PATH = '/privacy';
 
 const VERSION = /^(0|[1-9][0-9]{0,8})$/;
@@ -46,23 +46,32 @@ export interface PrivacyNoticeStep {
 }
 
 /**
- * What the banner does on a page, from the number kept (`seen`), the latest version's number
- * (`latest`, null when it can't be read) and whether this page is the privacy notice itself.
+ * What the banner does on a page, from the number kept (`seen`) and the latest version's number
+ * as the header read it (`latest`, null when it can't be read).
  *
  * - The latest unknown: nothing (no banner, nothing kept).
  * - Nothing kept (a first visit, or cleared data): no banner; the latest is kept.
- * - An older number kept: the banner, unless this is the privacy notice, which keeps the latest.
+ * - An older number kept: the banner.
  * - The latest or newer kept: nothing.
  */
 export function privacyNoticeStep(
   seen: number | null,
   latest: number | null,
-  onPrivacyNotice: boolean,
 ): PrivacyNoticeStep {
   if (latest === null) return { show: false, remember: null };
   if (seen === null) return { show: false, remember: latest };
   if (seen >= latest) return { show: false, remember: null };
-  return onPrivacyNotice
-    ? { show: false, remember: latest }
-    : { show: true, remember: null };
+  return { show: true, remember: null };
+}
+
+/**
+ * The number to keep after the privacy notice page showed version `shown`: that version, unless a
+ * number as new or newer is kept already (null: keep what is there). Never a version the page did
+ * not show, and never lower than the kept one.
+ */
+export function seenAfterShowing(
+  seen: number | null,
+  shown: number,
+): number | null {
+  return seen === null || shown > seen ? shown : null;
 }

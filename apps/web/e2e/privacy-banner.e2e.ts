@@ -88,6 +88,31 @@ test.describe('behaviour', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
+  test('the footer link to the privacy notice (no full page load) keeps the version it shows', async ({
+    page,
+  }) => {
+    await seenOlder(page);
+    await page.goto('/faqs');
+    await expect(banner(page)).toBeVisible();
+    // Marks this document: a full page load would drop it.
+    await page.evaluate(() => {
+      (window as unknown as { e2eSamePage: boolean }).e2eSamePage = true;
+    });
+    await page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: 'Privacy notice', exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/privacy$/);
+    await expect(page.locator('[data-legal-version="1"]')).toBeVisible();
+    expect(
+      await page.evaluate(
+        () => (window as unknown as { e2eSamePage?: boolean }).e2eSamePage,
+      ),
+    ).toBe(true);
+    await expect.poll(() => kept(page)).toBe(LATEST);
+    await expect(banner(page)).toHaveCount(0);
+  });
+
   test('opening the privacy notice directly stops the banner', async ({
     page,
   }) => {

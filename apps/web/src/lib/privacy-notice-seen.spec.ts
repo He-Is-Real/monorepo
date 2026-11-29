@@ -2,53 +2,59 @@ import {
   PRIVACY_NOTICE_SEEN_KEY,
   privacyNoticeStep,
   readPrivacyNoticeSeen,
+  seenAfterShowing,
   writePrivacyNoticeSeen,
 } from './privacy-notice-seen';
 
 // The privacy-notice banner (PB-1, PB-2): one number in the browser decides whether it shows.
 describe('privacyNoticeStep', () => {
   it('a first visit (nothing kept) shows no banner and keeps the latest', () => {
-    expect(privacyNoticeStep(null, 3, false)).toEqual({
+    expect(privacyNoticeStep(null, 3)).toEqual({
       show: false,
       remember: 3,
     });
   });
 
   it('every newer version shows the banner', () => {
-    expect(privacyNoticeStep(2, 3, false)).toEqual({
+    expect(privacyNoticeStep(2, 3)).toEqual({
       show: true,
       remember: null,
     });
-    expect(privacyNoticeStep(0, 3, false).show).toBe(true);
-  });
-
-  it('opening the privacy notice keeps the latest instead of showing the banner', () => {
-    expect(privacyNoticeStep(2, 3, true)).toEqual({
-      show: false,
-      remember: 3,
-    });
+    expect(privacyNoticeStep(0, 3).show).toBe(true);
   });
 
   it('the latest already kept (or a newer number) does nothing', () => {
-    expect(privacyNoticeStep(3, 3, false)).toEqual({
+    expect(privacyNoticeStep(3, 3)).toEqual({
       show: false,
       remember: null,
     });
-    expect(privacyNoticeStep(4, 3, true)).toEqual({
+    expect(privacyNoticeStep(4, 3)).toEqual({
       show: false,
       remember: null,
     });
   });
 
   it('when the latest version is unknown, nothing shows and nothing is kept', () => {
-    expect(privacyNoticeStep(null, null, false)).toEqual({
+    expect(privacyNoticeStep(null, null)).toEqual({
       show: false,
       remember: null,
     });
-    expect(privacyNoticeStep(1, null, false)).toEqual({
+    expect(privacyNoticeStep(1, null)).toEqual({
       show: false,
       remember: null,
     });
+  });
+});
+
+describe('seenAfterShowing', () => {
+  it('keeps the version the privacy notice page showed, on a first visit too', () => {
+    expect(seenAfterShowing(1, 2)).toBe(2);
+    expect(seenAfterShowing(null, 1)).toBe(1);
+  });
+
+  it('never lowers the kept number', () => {
+    expect(seenAfterShowing(2, 1)).toBeNull();
+    expect(seenAfterShowing(2, 2)).toBeNull();
   });
 });
 

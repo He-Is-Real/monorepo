@@ -102,7 +102,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | RQ-52 | 2026-11-28 | Download my data is one structured JSON file of everything held, with full links made when it is built | REQ-PRO-028, REQ-PRO-037, REQ-PRO-038 | in force | knowledge-system-rule-questions.html |
 | RQ-51 | 2026-11-28 | Contact is an email link, not a form, until emails exist | REQ-CON-037 | in force | knowledge-system-rule-questions.html |
 | RQ-50 | 2026-11-28 | Anything non-essential, such as analytics, needs the Visitor's opt-in first | REQ-CON-036 | in force | knowledge-system-rule-questions.html |
-| RQ-49 | 2026-11-28 | Only essential cookies and storage, so no cookie banner, only a footer note | REQ-CON-035 | in force | knowledge-system-rule-questions.html |
+| RQ-49 | 2026-11-28 | Only essential cookies and storage, so no cookie banner, only a footer note | REQ-CON-035 | replaced by PB-1 | knowledge-system-rule-questions.html |
 | RQ-48 | 2026-11-28 | Re-blocking a listed entry keeps its first note, and the Block list page says it was already blocked | REQ-ACC-039, REQ-ACC-067 | in force | knowledge-system-rule-questions.html |
 | RQ-47 | 2026-11-28 | Signing out clears what the share page kept in the tab | REQ-ACC-011 | in force | knowledge-system-rule-questions.html |
 | RQ-46 | 2026-11-28 | Another person signing in on the same browser restarts an open form; nothing is saved under their name | REQ-ACC-010 | in force | knowledge-system-rule-questions.html |

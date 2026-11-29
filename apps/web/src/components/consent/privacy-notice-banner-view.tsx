@@ -1,73 +1,41 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { Button, Notice, Text } from '@heisreal/web-ui';
 import {
   PRIVACY_NOTICE_PATH,
-  PRIVACY_NOTICE_SEEN_KEY,
   privacyNoticeStep,
-  readPrivacyNoticeSeen,
-  writePrivacyNoticeSeen,
+  seenAfterShowing,
 } from '@/lib/privacy-notice-seen';
-
-// The number this browser keeps (privacy-notice-seen.ts), read once per page load and shared by
-// every render; another tab changing it (the `storage` event) is read again.
-let cached: number | null | undefined;
-const listeners = new Set<() => void>();
-const notify = () => {
-  for (const listener of listeners) listener();
-};
-const onStorage = (event: StorageEvent) => {
-  if (event.key !== null && event.key !== PRIVACY_NOTICE_SEEN_KEY) return;
-  cached = undefined;
-  notify();
-};
-const subscribe = (listener: () => void) => {
-  if (listeners.size === 0) window.addEventListener('storage', onStorage);
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) window.removeEventListener('storage', onStorage);
-  };
-};
-const getSnapshot = (): number | null => {
-  if (cached === undefined)
-    cached = readPrivacyNoticeSeen(() => window.localStorage);
-  return cached;
-};
-/** On the server and while hydrating: not read yet, so no banner. */
-const getServerSnapshot = (): undefined => undefined;
-
-function remember(version: number): void {
-  writePrivacyNoticeSeen(() => window.localStorage, version);
-  // Kept for this page load even when the storage refuses it, so the banner stops either way.
-  cached = version;
-  notify();
-}
+import {
+  keepPrivacyNoticeSeen,
+  usePrivacyNoticeSeen,
+} from '@/lib/privacy-notice-store';
 
 /**
- * "Our privacy notice has changed" (PB-1 and PB-2), for every visitor, signed in
- * or not: shown when this browser last showed an older privacy-notice version than `latest`.
- * "Read what's changed", "OK" or opening the privacy notice keeps `latest`, and it stops. A first
- * visit keeps `latest` without a banner. Nothing is sent to our servers. Looks and sits like the
- * testimony consent's banner (consent-prompts.tsx).
+ * "Our privacy notice has changed" (PB-1 and PB-2), for every visitor, signed in or not: shown
+ * when this browser last showed an older privacy-notice version than `latest`. "Read what's
+ * changed" or "OK" keeps `latest`, and it stops; so does the privacy notice page, which keeps the
+ * version it showed (PrivacyNoticeShown). A first visit keeps `latest` without a banner. Nothing is
+ * sent to our servers. Looks and sits like the testimony consent's banner (consent-prompts.tsx).
+ *
+ * `latest` is read when the page loads and stays as it was while the person moves around the
+ * site without a full load; the privacy notice page keeps the number it showed itself.
  */
 export function PrivacyNoticeBannerView({ latest }: { latest: number | null }) {
-  const pathname = usePathname();
-  const seen = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const seen = usePrivacyNoticeSeen();
   const step =
     seen === undefined
       ? { show: false, remember: null }
-      : privacyNoticeStep(seen, latest, pathname === PRIVACY_NOTICE_PATH);
+      : privacyNoticeStep(seen, latest);
 
   useEffect(() => {
-    if (step.remember !== null) remember(step.remember);
+    if (step.remember !== null) keepPrivacyNoticeSeen(step.remember);
   }, [step.remember]);
 
   if (!step.show || latest === null) return null;
-  const dismiss = () => remember(latest);
+  const dismiss = () => keepPrivacyNoticeSeen(latest);
 
   return (
     <div className="mx-auto max-w-[90rem] px-4 pt-4 sm:px-10">
@@ -97,4 +65,17 @@ export function PrivacyNoticeBannerView({ latest }: { latest: number | null }) {
       </Notice>
     </div>
   );
+}
+
+/**
+ * On the privacy notice page, once its text has rendered: keeps the version it showed, never a
+ * larger number, and never lower than the one kept (seenAfterShowing). Renders nothing.
+ */
+export function PrivacyNoticeShown({ version }: { version: number }) {
+  const seen = usePrivacyNoticeSeen();
+  const keep = seen === undefined ? null : seenAfterShowing(seen, version);
+  useEffect(() => {
+    if (keep !== null) keepPrivacyNoticeSeen(keep);
+  }, [keep]);
+  return null;
 }
