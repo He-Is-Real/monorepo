@@ -28,7 +28,7 @@ Each opinion below is a position the project holds. A behaviour line, a directio
 ## PRIN-01 No preaching, no pressure
 
 Everything the site says is warm, open, accessible and honest. It never preaches, argues or presses anyone to believe or do anything.
-Why: people arrive with questions, and they keep reading only where they feel free.
+Why: some people arrive curious, others searching for answers and on high guard. Christianity is by invitation, not by manipulation.
 Applies: page text, emails, messages to people whose story is sent back or rejected, error messages and prompts.
 
 ## PRIN-02 Built to be found

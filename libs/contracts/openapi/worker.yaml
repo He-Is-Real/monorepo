@@ -16,8 +16,9 @@ info:
       `email`, `translation`. Emails look up the address in Clerk at send time.
     - **`inference-worker`** (Python + Dapr, on-prem and GKE, no database credentials): GPU/LLM jobs:
       `transcribe`, `correct`, `summary`, `screen`.
-    - Handlers are idempotent (at-least-once delivery), keyed on `(storyId, jobType)`. A stored story is
-      processed only after a fresh consent-ledger check.
+    - Handlers are idempotent (at-least-once delivery), keyed on `(storyId, jobType)`. A story exists only
+      for a person who agreed to the testimony consent (the database refuses it otherwise), so handlers
+      make no consent check of their own.
     - Paths are under `/v1` except `/health`; errors are RFC 9457 `application/problem+json`.
 
     **Media ready (M2 plan item 13; media-worker-final.html).** Built now, ahead of the M7
