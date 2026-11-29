@@ -1314,22 +1314,42 @@ function SaveState({
   );
 }
 
-/** The story's picture from its last read (another tab or device, or before a reload). */
+/**
+ * The story's picture from its last read (another tab or device, or before a reload). A read
+ * answered at an older version than this tab knows is dropped and asked again: it was answered
+ * before a change this tab made meanwhile (a new video that took the thumbnail off, a picture
+ * added or removed), and showing it would undo that change on screen while the story at the
+ * server keeps it.
+ */
 function useEarlierPicture(
   calls: ReturnType<typeof shareApi>,
   draftId: string | null,
+  /** The draft's id and version as this tab knows them now. */
+  current: () => { draftId: string | null; version: number | null },
   uploaded = false,
   /** The draft's Reload count: the latest version's picture is read again (REQ-SAV-001). */
   reloads = 0,
 ) {
   const [story, setStory] = useState<MyStory | null>(null);
+  const known = useRef(current);
+  known.current = current;
   useEffect(() => {
     if (!draftId) return;
+    const id = draftId;
     let live = true;
-    calls
-      .story(draftId)
-      .then((s) => live && setStory(s))
-      .catch(() => undefined);
+    // A dropped read is asked again, so the picture is still shown when this tab's own saves
+    // moved the version on while it was answered; a few tries, as each save moves it again.
+    const read = async (tries: number): Promise<void> => {
+      const s = await calls.story(id);
+      if (!live) return;
+      const now = known.current();
+      if (now.draftId === id && now.version && s.version < now.version) {
+        if (tries > 1) await read(tries - 1);
+        return;
+      }
+      setStory(s);
+    };
+    read(3).catch(() => undefined);
     return () => {
       live = false;
     };
@@ -1448,7 +1468,13 @@ function WriteStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
-  const earlier = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
+  const earlier = useEarlierPicture(
+    calls,
+    draft.draftId,
+    draft.current,
+    false,
+    draft.reloads,
+  );
   // The draft exists once it has its title and text, so the picture comes after them.
   const preparePicture = async () => {
     if (!draft.fields.title.trim() || !draft.fields.body.trim()) {
@@ -1613,6 +1639,7 @@ function MediaStep({
   const story = useEarlierPicture(
     calls,
     draftId,
+    draft.current,
     file === 'uploaded',
     draft.reloads,
   );
@@ -2004,7 +2031,13 @@ export function ReviewStep({
   const f = draft.fields;
   // The story as api-user has it now: the picture (M2 plan PR 10) and the person's own video or
   // audio, signed for them once Bunny has processed it (M3 plan PR 2).
-  const own = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
+  const own = useEarlierPicture(
+    calls,
+    draft.draftId,
+    draft.current,
+    false,
+    draft.reloads,
+  );
   const picture = own?.image ?? null;
   // The attached files' names, as this tab knows them (never stored at the server).
   const pictureFile =
