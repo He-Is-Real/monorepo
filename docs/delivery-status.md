@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-11-28
+Where the build is, in plain words. **Last updated:** 2026-11-29
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -168,7 +168,6 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ The consent, terms and privacy texts are checked and published for real
 - ⚪ Video, audio and picture links expire within about an hour, and deleting an account cuts them
   off ("Download my data" keeps its 7-day links)
-- ⚪ Joel decides how the 24 storytellers' agreement is recorded
 - ⚪ The temporary database build is replaced by the official release
 - ⚪ The automatic planning account stops reading dev's logs
 

@@ -379,16 +379,16 @@ describe('consent, privacy and terms (plan 4e)', () => {
     it('approving needs the submitter’s testimony consent, whoever approves', async () => {
       await run(
         migrator,
-        `CREATE user:legacy CONTENT {};
-         CREATE story:legacy CONTENT { submitter: user:legacy, slug: 'legacy', title: 'T',
+        `CREATE user:no_consent CONTENT { clerkUserId: 'user_no_consent' };
+         CREATE story:no_consent CONTENT { submitter: user:no_consent, slug: 'no-consent', title: 'T',
            description: 'D', primaryFormat: 'written', body: $body,
            themeRefs: [theme:common] };
-         CREATE storyStatusLog CONTENT { story: story:legacy, action: 'sent', actor: 'person' };`,
+         CREATE storyStatusLog CONTENT { story: story:no_consent, action: 'sent', actor: 'person' };`,
         { body: 'x'.repeat(250) },
       );
       const r = await outcome(
         admin,
-        `CREATE storyStatusLog CONTENT { story: story:legacy, action: 'approved', by: user:moderator, staffEmail: 'moderator@heisreal.today' }`,
+        `CREATE storyStatusLog CONTENT { story: story:no_consent, action: 'approved', by: user:moderator, staffEmail: 'moderator@heisreal.today' }`,
       );
       expect(!r.ok && r.error).toContain('testimony_consent_required');
     });

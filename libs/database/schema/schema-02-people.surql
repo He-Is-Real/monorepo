@@ -4,8 +4,7 @@
 
 -- ---------------------------------------------------------------- user
 -- Only a reference to the Clerk user. Email, name and country live in Clerk;
--- roles live in Clerk. A legacy person has no Clerk account yet: NONE, linked
--- by an admin if they sign up later.
+-- roles live in Clerk.
 DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
   FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow],
   FOR create WHERE $auth = service:api_user,                       -- created on first use
@@ -14,24 +13,24 @@ DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
     -- (user_agreements: those four fields only)
     OR (id = $auth AND $auth.status != 'deleted'),
   FOR delete NONE;
--- The identity binding. Set once: by api-admin linking a legacy person (or on create by
--- api-user). Cleared once: by api-user's erasure, in the same update that sets the status to
+-- The identity binding. Every person has one from creation (api-user's first use) until
+-- erasure. Cleared once: by api-user's erasure, in the same update that sets the status to
 -- deleted, leaving a stub (internal id + status; plan 4e: no agreement survives it).
 -- Never changed otherwise, and never set again after erasure: a compromised service must not
 -- point a victim's record at its own token.
 DEFINE FIELD OVERWRITE clerkUserId   ON user TYPE option<string>
-  PERMISSIONS FOR update WHERE $auth IN [service:api_admin, service:api_user] OR $auth = NONE;
+  PERMISSIONS FOR update WHERE $auth = service:api_user OR $auth = NONE;
+DEFINE EVENT OVERWRITE user_clerk_required ON user
+  WHEN $event IN ['CREATE', 'UPDATE'] AND $after.clerkUserId = NONE AND $after.status != 'deleted'
+  THEN { THROW 'clerkUserId can only be missing after erasure' };
 DEFINE EVENT OVERWRITE user_clerk_binding ON user
   WHEN $event = 'UPDATE' AND $before.clerkUserId != $after.clerkUserId
    AND !(
-     -- link a legacy person who has no Clerk account yet (api-admin; the migrator)
-     ($before.clerkUserId = NONE AND $before.status != 'deleted' AND $after.status != 'deleted'
-       AND $auth != service:api_user)
      -- erasure: api-user clears it once, at the moment the status becomes deleted
-     OR ($after.clerkUserId = NONE AND $before.status != 'deleted' AND $after.status = 'deleted'
-       AND $auth = service:api_user)
+     $after.clerkUserId = NONE AND $before.status != 'deleted' AND $after.status = 'deleted'
+       AND $auth = service:api_user
    )
-  THEN { THROW 'clerkUserId can only be linked once, or cleared once at erasure' };
+  THEN { THROW 'clerkUserId can only be set at creation, and cleared once at erasure' };
 -- Erasure is final and always leaves a stub without a Clerk id.
 DEFINE EVENT OVERWRITE user_erasure_final ON user              -- also on CREATE/INSERT (round 4)
   WHEN ($event = 'UPDATE' AND $before.status = 'deleted' AND $after.status != 'deleted')
@@ -77,7 +76,7 @@ DEFINE EVENT OVERWRITE user_agreements ON user
   };
 -- An erased Clerk id never gets a row again, whoever writes it (erasedIdentity below). A token
 -- minted before erasure lives 60 s, and a Clerk user whose deletion failed can still sign in, so
--- api-user's first-use create (provisionPerson) and a legacy link are both refused here.
+-- api-user's first-use create (provisionPerson) is refused here.
 -- Both sides write fence:identity-<fingerprint>, so a first-use create racing the erasure of a Clerk
 -- id it can't see yet (Clerk's user.deleted for someone who never used the API) conflicts at commit;
 -- the retry then sees the tombstone, or the erasure's retry sees the row and erases it.

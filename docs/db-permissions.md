@@ -60,10 +60,10 @@ their fence (see "Transactions").
 
 - **`user`.** A person reads their own row; api-user, api-admin and workflow read all. Only
   api-user's login creates one (on first use, `provisionPerson`). Updates: api-user and api-admin
-  (erasure; api-admin's legacy link), and the person's own session for their agreement pointers
-  only (`user_agreements`). Nobody deletes. `clerkUserId` changes only `NONE` → id for a live user
-  (not by api-user) or id → `NONE` by erasure (`user_clerk_binding`, `user_erasure_final`, on create
-  too). `status` is `active` or `deleted`: erasure sets it, and it never goes back. Every "is this
+  (erasure), and the person's own session for their agreement pointers only (`user_agreements`).
+  Nobody deletes. Every person has a `clerkUserId` from creation until erasure
+  (`user_clerk_required`); only api-user may change it, once, id → `NONE` at erasure
+  (`user_clerk_binding`, `user_erasure_final`, on create too). `status` is `active` or `deleted`: erasure sets it, and it never goes back. Every "is this
   person erased?" rule asks `status = 'deleted'`. Specs: `person-session`, `erasure`,
   `service-permissions`.
 - **`favourite`** (hearts, private): id `favourite:<ulid>`, made within 5 s of now

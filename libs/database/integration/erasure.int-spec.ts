@@ -147,16 +147,9 @@ describe('erasure on api_user’s service login', () => {
     expect(await truth('SELECT VALUE id FROM erasedIdentity')).toHaveLength(1);
   });
 
-  it('never gives an erased Clerk id a row again: not api-user’s first use, nor a legacy link (#44)', async () => {
+  it('never gives an erased Clerk id a row again (#44)', async () => {
     expect(
       await outcome(apiUser, `CREATE user SET clerkUserId = 'user_ann'`),
-    ).toEqual({ ok: false, error: expect.stringContaining('identity_erased') });
-    await run(migrator, 'CREATE user:legacy_ann');
-    expect(
-      await outcome(
-        await t.service('api_admin'),
-        `UPDATE user:legacy_ann SET clerkUserId = 'user_ann'`,
-      ),
     ).toEqual({ ok: false, error: expect.stringContaining('identity_erased') });
     expect(
       await truth(`SELECT VALUE id FROM user WHERE clerkUserId = 'user_ann'`),
@@ -164,14 +157,17 @@ describe('erasure on api_user’s service login', () => {
   });
 
   it('never lets anyone rebind or un-erase the stub (D37)', async () => {
+    expect(
+      await outcome(
+        apiUser,
+        `UPDATE user:ann SET clerkUserId = 'user_attacker'`,
+      ),
+    ).toEqual({
+      ok: false,
+      error: expect.stringContaining('clerkUserId can only be'),
+    });
     for (const name of ['api_user', 'api_admin'] as const) {
       const db = await t.service(name);
-      expect(
-        await outcome(db, `UPDATE user:ann SET clerkUserId = 'user_attacker'`),
-      ).toEqual({
-        ok: false,
-        error: expect.stringContaining('clerkUserId can only be'),
-      });
       // A deleted status is final (its VALUE keeps 'deleted'): un-erasing is ignored.
       await run(db, `UPDATE user:ann SET status = 'active'`);
       await run(db, 'UPDATE user:ann SET status = NONE');
@@ -185,6 +181,11 @@ describe('erasure on api_user’s service login', () => {
         `UPDATE user:ann SET clerkUserId = 'x'`,
       ),
     ).toEqual([]);
+    // api-admin may update the row but not this field: the write is ignored.
+    await run(
+      await t.service('api_admin'),
+      `UPDATE user:ann SET clerkUserId = 'user_attacker'`,
+    );
     // Nor delete it: the stub stays, holding no Clerk id and no agreement (plan 4e: deleting
     // the account is the withdrawal; nothing suggests consent goes on).
     for (const name of ['api_user', 'api_admin'] as const) {

@@ -268,7 +268,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     await run(
       migrator,
       `CREATE user:someone_real SET clerkUserId = 'user_test_real';
-       CREATE user:seed_old;
+       CREATE user:seed_old SET clerkUserId = 'fixture_seed_old';
        CREATE story:their_draft CONTENT {
          submitter: user:someone_real, slug: 'their-draft', title: 'Theirs', description: '',
          body: 'A draft', primaryFormat: 'written'
