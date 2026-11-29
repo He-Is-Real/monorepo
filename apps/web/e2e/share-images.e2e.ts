@@ -1145,6 +1145,71 @@ test.describe('behaviour', () => {
     expect(removals).toEqual([]);
   });
 
+  test('a story read answered before the new video was accepted doesn’t put the thumbnail back (TC-3, TC-9; REQ-SHR-091, REQ-SHR-092)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'portrait.mp4', 'clip.mp4'));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await page.getByLabel('Choose a thumbnail').setInputFiles({
+      name: 'thumb.png',
+      mimeType: 'image/png',
+      buffer: await drawn(page, 1200, 1200, 'image/png'),
+    });
+    await page.getByRole('button', { name: 'Use this thumbnail' }).click();
+    await expect(page.getByText('Thumbnail added.')).toBeVisible();
+
+    // The order that went wrong: the story is read while it still has its thumbnail, the new
+    // video's upload link is granted and the thumbnail taken off, and only then does that read's
+    // answer reach the page, before the video's file is sent.
+    const takenOff = page.getByText(
+      'We’ve taken your thumbnail off because you changed your video. Choose one again if you still want it.',
+    );
+    let fetched!: () => void;
+    const readAtServer = new Promise<void>((done) => (fetched = done));
+    let delivered!: () => void;
+    const staleDelivered = new Promise<void>((done) => (delivered = done));
+    let granted = false;
+    let held = 0;
+    await page.route(`${STUB_USER_URL}/v1/account/stories/*`, async (route) => {
+      if (route.request().method() !== 'GET' || granted)
+        return route.continue();
+      held++;
+      const answer = await route.fetch();
+      fetched();
+      await takenOff.waitFor();
+      await route.fulfill({ response: answer });
+      delivered();
+    });
+    await page.route(
+      `${STUB_USER_URL}/v1/stories/*/upload-url`,
+      async (route) => {
+        await readAtServer;
+        const answer = await route.fetch();
+        granted = true;
+        await route.fulfill({ response: answer });
+      },
+    );
+    await page.route(`${STUB_USER_URL}/tusupload**`, async (route) => {
+      await staleDelivered;
+      await route.continue();
+    });
+
+    await page
+      .getByLabel('Choose another file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    expect(held).toBeGreaterThan(0);
+    await expect(takenOff).toBeVisible();
+    await expect(page.getByText('Thumbnail added.')).toHaveCount(0);
+    await expect(page.locator('[data-picture-preview]')).toHaveCount(0);
+    await expect(page.getByLabel('Choose a thumbnail')).toBeVisible();
+  });
+
   test('a video whose shape this browser can’t read waits for our video host before a thumbnail is chosen (TC-4, REQ-SHR-090)', async ({
     page,
     request,
