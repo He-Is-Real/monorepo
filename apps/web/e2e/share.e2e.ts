@@ -1036,6 +1036,60 @@ test.describe('behaviour', () => {
     );
   };
 
+  for (const [elsewhere, outcome] of [
+    ['another tab changed the story', 'asks to reload and stays'],
+    ['only a background write moved it on', 'leaves for My submissions'],
+  ] as const) {
+    test(`“Save Draft and Exit” replaying a submission refused because ${elsewhere}: it ${outcome} (KC-24, REQ-SAV-001)`, async ({
+      page,
+      request,
+    }) => {
+      const id = elsewhere.startsWith('another')
+        ? 'replay-changed'
+        : 'replay-bumped';
+      const me = await atReview(page, request, id);
+      // The submission never reaches api-user, and no answer comes back: it's kept, to replay.
+      let lost = false;
+      await page.route(`${STUB_USER_URL}/v1/stories/${id}/submit`, (route) => {
+        if (lost) return route.fallback();
+        lost = true;
+        return route.abort('connectionreset');
+      });
+      await page.getByRole('button', { name: 'Submit for review' }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(
+        'We couldn’t reach He Is Real.',
+      );
+      const [story] = await me.stories();
+      if (elsewhere.startsWith('another')) {
+        await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+      } else {
+        await me.processed(story.id);
+      }
+
+      // The kept submission is replayed at its version, and refused (412).
+      await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+      if (elsewhere.startsWith('another')) {
+        await expect(
+          page.getByRole('main').getByRole('alert').filter({
+            hasText:
+              'This story was changed in another tab or window. Reload to see the latest version.',
+          }),
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/share/);
+        expect((await me.stories())[0]).toMatchObject({
+          status: 'editing',
+          title: 'Other tab',
+        });
+      } else {
+        await expect(page).toHaveURL(/\/account/);
+        expect((await me.stories())[0]).toMatchObject({
+          status: 'editing',
+          title: 'Almost there',
+        });
+      }
+    });
+  }
+
   // People never see error codes or backend state (Joel, 2026-11-09): whatever api-user answers
   // when something goes wrong on our side, web says only "Something went wrong. Please try again
   // later.", except a restart, which is named with when to try again (the next test).

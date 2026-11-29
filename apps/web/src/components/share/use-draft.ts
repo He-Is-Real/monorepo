@@ -310,11 +310,13 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   /** The check after a 412 under way, shared by every write that was refused meanwhile. */
   const checking = useRef<Promise<StaleOutcome> | null>(null);
+  /** The last check's read failed: the next check reads again (the latch stays meanwhile). */
+  const unread = useRef(false);
   const whenStale = useCallback((): Promise<StaleOutcome> => {
     if (checking.current) return checking.current;
     const id = state.current.draftId;
-    // Already asked to reload: only Reload ends that.
-    if (!api || !id || conflict.current) {
+    // Already asked to reload: only Reload ends that (or a read that failed, tried again).
+    if (!api || !id || (conflict.current && !unread.current)) {
       if (!conflict.current) stop();
       return Promise.resolve('changed');
     }
@@ -327,11 +329,29 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       let story: MyStory;
       try {
         story = await api.story(id);
-      } catch {
-        if (alive.current) setStatus('conflict');
+      } catch (err) {
+        if (alive.current) {
+          unread.current = true;
+          // Still asked to reload, with why the story couldn't be read.
+          setError(
+            plainMessage(
+              err,
+              'The latest version couldn’t be loaded. Please try again.',
+            ),
+          );
+          setErrorReference(
+            isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
+          );
+          setNoAnswer(isNoAnswer(err));
+          setStatus('conflict');
+        }
         return 'unreadable';
       }
       if (!alive.current) return 'unreadable';
+      unread.current = false;
+      setError(null);
+      setErrorReference(null);
+      setNoAnswer(false);
       if (story.status !== 'editing') {
         removeStored(owner, id);
         try {
@@ -371,6 +391,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const saveOnce = useCallback(async (): Promise<boolean> => {
     if (!api) return false;
+    // A refused save gets one check and, if nothing changed, one more try: counted apart from
+    // the rounds below, as for every other write of the story (KC-24).
+    let retried = false;
     // A create, the save of what changed since, then "saved": the retries rule's three rounds.
     for (let round = 0; round < MAX_TRIES; round++) {
       if (!alive.current || conflict.current) return false;
@@ -446,12 +469,15 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         // Changed elsewhere: the one check (REQ-SAV-001, KC-24). Saving goes on only when nothing
         // this page wrote, chose or knew of the picture changed; never a merge.
         if (err instanceof StaleVersion) {
-          const outcome = await whenStale();
-          if (!alive.current || outcome !== 'same') return false;
-          if (round === MAX_TRIES - 1) {
+          // Refused again after the check said nothing changed: ask to reload.
+          if (retried) {
             stop();
             return false;
           }
+          const outcome = await whenStale();
+          if (!alive.current || outcome !== 'same') return false;
+          retried = true;
+          round--; // the try again doesn't use up a round
           continue;
         }
         if (err instanceof ApiUserProblem && err.code === 'story_locked') {
@@ -564,6 +590,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       if (id !== state.current.draftId) {
         generation.current++;
         conflict.current = false;
+        unread.current = false;
       } else if (conflict.current) {
         // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
         return true;
@@ -652,6 +679,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     setErrorReference(null);
     setNoAnswer(false);
     conflict.current = false;
+    unread.current = false;
     if (story.status !== 'editing') {
       // Submitted meanwhile (e.g. from the other tab): nothing is left to edit here.
       removeStored(owner, id);

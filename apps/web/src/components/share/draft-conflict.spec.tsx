@@ -314,4 +314,18 @@ describe('A draft whose version only a background write moved on', () => {
     );
     expect(edits).toHaveLength(1);
   });
+
+  it('one check per refused save: refused again after it, the page asks to reload (no third try)', async () => {
+    const { api, edits } = fakeApi(
+      [story(1, 'First.'), story(2, 'First.'), story(3, 'First.')],
+      false,
+      ['stale', 'stale', 4],
+    );
+    await refusedSave(api);
+
+    expect(edits.map((e) => e.version)).toEqual([1, 2]);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Reload to see the latest version.',
+    );
+  });
 });

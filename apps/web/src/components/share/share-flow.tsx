@@ -2087,14 +2087,20 @@ export function ReviewStep({
         (err instanceof ApiUserProblem && err.status >= 500)
       )
         throw err;
-      // Refused because the story moved on: sent another way (a retry with another key) unless
-      // it still reads as a draft. Kept until the story's status is read (Codex #212 round 3):
-      // if that read fails, the outcome is still unknown, and the next try settles it.
+      // Refused because the story moved on: the draft's one check (REQ-SAV-001, KC-24). Submitted
+      // another way (a retry with another key) if it no longer reads as a draft; else, when
+      // anything changed, the page asks to reload. Kept until the story is read (Codex #212
+      // round 3): if that read fails, the outcome is still unknown, and the next try settles it.
+      if (err instanceof StaleVersion) {
+        const outcome = await draft.whenStale();
+        if (outcome === 'unreadable') return false;
+        draft.settleSubmit(tried.draftId);
+        setKept(null);
+        return outcome === 'submitted';
+      }
       const changed =
-        err instanceof StaleVersion ||
-        (err instanceof ApiUserProblem &&
-          (err.code === 'story_not_submittable' ||
-            err.code === 'story_locked'));
+        err instanceof ApiUserProblem &&
+        (err.code === 'story_not_submittable' || err.code === 'story_locked');
       const sent = changed && !(await draft.load(tried.draftId));
       draft.settleSubmit(tried.draftId);
       setKept(null);
@@ -2124,7 +2130,10 @@ export function ReviewStep({
         router.push(MY_SUBMISSIONS);
         return;
       }
-      setProblem('Your latest changes aren’t saved yet. Please try again.');
+      // Asked to reload: that message says it all.
+      if (!draft.conflicted()) {
+        setProblem('Your latest changes aren’t saved yet. Please try again.');
+      }
     } catch (err) {
       setProblem(failure(err, 'Your story is kept on this device.'));
     }
