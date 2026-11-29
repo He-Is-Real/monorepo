@@ -461,7 +461,7 @@ describe('video and audio uploads', () => {
     await t?.close();
   });
 
-  it('creates the video, puts it on the draft and signs a link for that video only (REQ-SHR-048, REQ-SHR-050, REQ-SHR-119)', async () => {
+  it('creates the video, puts it on the draft and signs a link for that video only (REQ-SHR-050, REQ-SHR-119)', async () => {
     await person('ann');
     const id = await draft('ann');
     const res = await upload('ann', id, 1);
@@ -818,7 +818,7 @@ describe('video and audio uploads', () => {
     expect(await grants('gus')).toEqual([again.body.headers.VideoId]);
   });
 
-  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived (REQ-SAV-001, REQ-SAV-003, REQ-SHR-048)', async () => {
+  it('a picture: api-user names its path in the story’s folder, puts it on the draft and presigns a PUT binding it; a retry replays the same path; the story says once its file arrived (REQ-SAV-001, REQ-SAV-003)', async () => {
     await person('pia');
     const created = await call('POST', '/v1/stories', 'pia', {
       body: { title: 'Words', primaryFormat: 'written', body: 'x'.repeat(250) },
@@ -1583,7 +1583,7 @@ describe('video and audio uploads', () => {
       expect(await approvalPasses(video)).toBe(true);
     });
 
-    it('accepted gap, waiting for Joel (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval (REQ-SHR-096)', async () => {
+    it('accepted gap, waiting for Joel (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval', async () => {
       const { id, video, version } = await sentWithPictureThenChanged('xom');
       // Send 1 asks for picture B; Bunny fetches it in time, then holds the save past the budget.
       const { refused, call: send1 } = await sendHeldPastBudget(
