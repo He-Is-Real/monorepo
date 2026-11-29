@@ -86,6 +86,24 @@ async function person(
       );
       expect(added.status()).toBe(200);
     },
+    /** Another tab of theirs saves a change to the story (a merge patch at its version now). */
+    editElsewhere: async (story: string, patch: object) => {
+      const headers = { authorization: auth };
+      const now = await (
+        await request.get(`${STUB_USER_URL}/v1/account/stories/${story}`, {
+          headers,
+        })
+      ).json();
+      const res = await request.patch(`${STUB_USER_URL}/v1/stories/${story}`, {
+        headers: {
+          ...headers,
+          'content-type': 'application/merge-patch+json',
+          'if-match': `"${now.version}"`,
+        },
+        data: patch,
+      });
+      expect(res.status()).toBe(200);
+    },
     uploads: async () =>
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
@@ -786,6 +804,65 @@ test.describe('behaviour', () => {
       })
       .toBeCloseTo(16 / 9, 1);
     expect((await me.uploads()).images).toHaveLength(2);
+  });
+
+  test('Reload after another tab removed the picture shows none, and drops a picture chosen here but not sent (REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await written(page);
+    await choose(page, 900, 1200);
+    await expect(page.getByText('Picture added.')).toBeVisible();
+    const [first] = (await me.uploads()).images;
+
+    // Another tab takes the picture off; this tab's next save is refused.
+    await me.editElsewhere(first.story, { image: null });
+    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
+    // A picture chosen now stays on this device only.
+    await choose(page, 600, 1200);
+    await expect(alert(page, 'couldn’t be saved yet')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(alert(page, 'Reload to see the latest version')).toHaveCount(
+      0,
+    );
+    await expect(page.locator('[data-picture-preview]')).toHaveCount(0);
+    await expect(alert(page, 'couldn’t be saved yet')).toHaveCount(0);
+    expect((await me.uploads()).images).toHaveLength(1);
+  });
+
+  test('while asked to reload, Remove picture sends nothing (REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await written(page);
+    await choose(page, 900, 1200);
+    await expect(page.getByText('Picture added.')).toBeVisible();
+    const [first] = (await me.uploads()).images;
+    const patches: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH') patches.push(r.postData() ?? '');
+    });
+
+    await me.editElsewhere(first.story, { title: 'From the other tab' });
+    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
+    const before = patches.length;
+
+    await page.getByRole('button', { name: 'Remove picture' }).click();
+    await expect(
+      alert(page, 'Reload to see the latest version first'),
+    ).toBeVisible();
+    expect(patches).toHaveLength(before);
+    expect(patches.some((p) => p.includes('image'))).toBe(false);
+
+    // Reload: the other tab's title, and the picture still on the story.
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(page.locator('[data-picture-preview]')).toBeVisible();
   });
 
   test('a video’s own thumbnail is offered once the video is chosen, cut to the video’s shape: a square photo for a portrait video uploads as 9:16 (thumbnail crop TC-1, TC-2)', async ({

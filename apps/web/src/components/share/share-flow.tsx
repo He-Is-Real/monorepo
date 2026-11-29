@@ -1544,6 +1544,7 @@ function WriteStep({
             onState={picture.onState}
             maxBytes={limits.uploads.imageMaxBytes}
             reloads={draft.reloads}
+            conflicted={draft.conflicted}
           />
           {picture.problem && (
             <Text role="alert" tone="danger" className="mt-2">
@@ -1761,6 +1762,7 @@ function MediaStep({
               maxBytes={limits.uploads.imageMaxBytes}
               video={format === 'video' ? thumbnailVideo : undefined}
               reloads={draft.reloads}
+              conflicted={draft.conflicted}
             />
           </div>
         )}

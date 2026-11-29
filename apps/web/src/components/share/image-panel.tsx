@@ -323,6 +323,7 @@ export function ImagePanel({
   maxBytes,
   video,
   reloads = 0,
+  conflicted = () => false,
 }: {
   calls: ShareApi;
   owner: string;
@@ -345,6 +346,8 @@ export function ImagePanel({
    * replaces what this panel shows, and a picture chosen here but not sent is dropped.
    */
   reloads?: number;
+  /** The draft was refused as changed elsewhere and waits for Reload: nothing is written. */
+  conflicted?: () => boolean;
 }) {
   const noun = NOUN[format];
   const [phase, setPhaseState] = useState<Phase>({ at: 'idle' });
@@ -420,29 +423,35 @@ export function ImagePanel({
     ? clampAspect(video.shape.width / video.shape.height)
     : null;
 
-  // The picture the story already has (another tab, or before a reload).
+  // After the draft's Reload (REQ-SAV-001): what this panel shows of the story is dropped with
+  // the page's other unsaved changes (a picture chosen but not sent, a crop, a message), and so
+  // is the picture it last knew; the story's picture as read again then fills it below, and
+  // none stays none.
   const seenReloads = useRef(reloads);
   useEffect(() => {
-    if (!earlier) return;
-    const reloaded = seenReloads.current !== reloads;
+    if (seenReloads.current === reloads) return;
     seenReloads.current = reloads;
+    const now = phaseRef.current;
+    // A request already under way finishes as it is; the latch stops any new one.
+    if (now.at === 'sending' || now.at === 'reading') return;
+    setPending(null);
+    setProblem(null);
+    setNotice(null);
+    setAttached(null);
+    if (fileInput.current) fileInput.current.value = '';
+    if (now.at !== 'preview' || !now.granted) setPhase({ at: 'idle' });
+    // Only when the draft reloads.
+  }, [reloads]);
+
+  // The picture the story already has (another tab, or before a reload).
+  useEffect(() => {
+    if (!earlier) return;
     const shown = shownOf(earlier, (path) =>
       draftId ? pictureName(owner, draftId, path) : null,
     );
     attachedRef.current = shown;
     setAttachedState(shown);
-    const now = phaseRef.current;
-    // After a Reload, this page's unsent choice is dropped like its unsaved text.
-    const replaceable =
-      now.at === 'idle' ||
-      (reloaded &&
-        (now.at === 'done' || (now.at === 'preview' && !now.granted)));
-    if (replaceable && shown) {
-      if (reloaded) {
-        setPending(null);
-        setProblem(null);
-        setNotice(null);
-      }
+    if (phaseRef.current.at === 'idle' && shown) {
       setPhase({ at: 'done', ...shown });
     }
     // Only when the story's picture is read again (its draft and person come with it).
@@ -803,6 +812,12 @@ export function ImagePanel({
   ): Promise<string | null> {
     const { draftId: id, version } = current();
     if (!id || !version) return null;
+    if (conflicted()) {
+      setProblem(
+        'Your story was changed in another tab or window. Reload to see the latest version first.',
+      );
+      return null;
+    }
     const left = () => gone() || current().draftId !== id;
     try {
       const result = await calls.edit(id, version, patch);

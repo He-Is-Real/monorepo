@@ -29,8 +29,11 @@ const story = (version: number, body: string, status = 'editing'): MyStory => ({
 const stale = () =>
   new StaleVersion({ type: 'about:blank', title: 'Stale', status: 412 });
 
-function fakeApi(reads: (MyStory | Error)[]) {
+function fakeApi(reads: (MyStory | Error)[], hold = false) {
   const edits: { version: number; patch: Record<string, unknown> }[] = [];
+  /** With `hold`, each save waits until `release()` before it's refused. */
+  const waiting: (() => void)[] = [];
+  const release = () => waiting.splice(0).forEach((go) => go());
   const api = {
     story: jest.fn(async () => {
       const next = reads.length > 1 ? reads.shift() : reads[0];
@@ -40,12 +43,13 @@ function fakeApi(reads: (MyStory | Error)[]) {
     edit: jest.fn(
       async (_id: string, version: number, patch: Record<string, unknown>) => {
         edits.push({ version, patch });
+        if (hold) await new Promise<void>((go) => waiting.push(go));
         throw stale();
       },
     ),
     create: jest.fn(),
   } as unknown as ShareApi;
-  return { api, edits };
+  return { api, edits, release };
 }
 
 function Harness({ api }: { api: ShareApi }) {
@@ -161,5 +165,45 @@ describe('A draft changed in another tab', () => {
       'Theirs.',
     );
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a save queued while one is running stops at the refusal: one PATCH, and typing afterwards sends nothing', async () => {
+    jest.useFakeTimers();
+    try {
+      const { api, edits, release } = fakeApi(
+        [story(1, 'First.'), story(2, 'Theirs.')],
+        true,
+      );
+      render(<Harness api={api} />);
+      expect(await screen.findByDisplayValue('First.')).toBeTruthy();
+      const box = screen.getByLabelText('Your story');
+      const save = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+
+      // One save on its way, and another asked for meanwhile (it would run next).
+      fireEvent.change(box, { target: { value: 'Mine.' } });
+      await act(async () => save());
+      fireEvent.change(box, { target: { value: 'Mine, and more.' } });
+      await act(async () => save());
+      expect(edits).toHaveLength(1);
+
+      // The first is refused: the queued one never goes.
+      await act(async () => release());
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Reload to see the latest version.',
+      );
+      expect(edits).toHaveLength(1);
+
+      // Typing while asked keeps the text and schedules no save.
+      fireEvent.change(box, { target: { value: 'Mine, and even more.' } });
+      await act(async () => {
+        jest.advanceTimersByTime(5000);
+      });
+      expect(edits).toHaveLength(1);
+      expect(box).toHaveProperty('value', 'Mine, and even more.');
+      expect(screen.getByTestId('status').textContent).toBe('conflict');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
