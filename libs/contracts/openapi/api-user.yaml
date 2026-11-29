@@ -735,8 +735,7 @@ paths:
         story's address (`slug`) follows a new title only until the story is first approved; after
         that it never changes (Joel 2026-11-12). Needs
         the latest terms of use and testimony consent agreed (`403`, plan 4e). A stale `If-Match` answers `412`: the client
-        re-reads, re-applies its change when nothing it touched has changed, and asks the person only
-        on a real clash. An edit that makes the text longer beyond the settings' maximum
+        stops saving and asks the person to reload; nothing is merged or overwritten. When a fresh read shows only something else moved the version on (e.g. processing) and none of the person's fields or picture changed, the client sends the edit again at the new version. An edit that makes the text longer beyond the settings' maximum
         answers `400` (`/body`); one that trims a draft that's still over a newly lowered maximum is
         accepted, so it can be fixed (Joel, 2026-10-30). A theme that doesn't exist answers `400`
         `themes_changed` (`/themeIds`). Answers `ETag` with the new version. Also accepts

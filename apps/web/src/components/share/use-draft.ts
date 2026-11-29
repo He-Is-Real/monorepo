@@ -17,8 +17,8 @@ import {
   EMPTY_FIELDS,
   fieldsOf,
   mergePatch,
+  type MyStory,
   normalise,
-  sameField,
   type ShareApi,
   type SocialMediaSharing,
   type StoryFields,
@@ -33,10 +33,10 @@ import {
  * - The draft is created (`POST /v1/stories`, one Idempotency-Key kept across retries) once it
  *   has a title and some text: nothing is stored on the server before that.
  * - Then each pause in typing sends the changed fields as a merge patch with `If-Match`.
- * - A `412` (another tab, or a background write) re-reads the story and checks each field this
- *   tab changed: if the server's value is still what this tab last saw, or already what it has
- *   now, the change is re-applied on the new version without asking. Only when the same field
- *   changed elsewhere to something else does the person choose which to keep.
+ * - A `412` (another tab, or a background write) stops autosaving and asks the person to reload,
+ *   as the staff pages do (REQ-SAV-001, D70; Joel 2026-11-29): nothing is merged or
+ *   overwritten. The text on screen stays until they press Reload, which puts the server's
+ *   latest version on the page and drops this page's unsaved changes.
  */
 
 export type SaveStatus =
@@ -45,7 +45,7 @@ export type SaveStatus =
   | 'saving'
   | 'saved'
   | 'offline' // api-user couldn't be reached, or its answer couldn't be read; kept on this device
-  | 'conflict' // the same field changed in another tab
+  | 'conflict' // the story changed elsewhere: the save was refused; the person reloads
   | 'error' // refused (e.g. the weekly limit); `error` says why
   | 'submitted'; // it has been submitted meanwhile (e.g. a submission whose answer was lost)
 
@@ -63,14 +63,45 @@ interface Stored {
   createSent: StoryFields | null;
   /** The story's format (video and audio, M2 plan PR 7); missing = written (older tabs). */
   format?: StoryFormat;
+  /**
+   * The path of the picture this page last knew the story to have (null: none; missing: not
+   * known, as in older tabs). Part of the check after a refused write (REQ-SAV-001, KC-24).
+   */
+  picture?: string | null;
 }
 
-interface Conflict {
-  /** The server's fields and version when the clash was found. */
-  fields: StoryFields;
-  version: number;
-  /** The fields both sides changed differently: the person's choice applies to these only. */
-  clashes: (keyof StoryFields)[];
+/** What a write refused as changed elsewhere (`412`) found when the story was read again. */
+export type StaleOutcome =
+  /** Only something else moved the version on: adopted; the write may go again, once. */
+  | 'same'
+  /** Its words, themes or picture changed elsewhere: the page asks to reload. */
+  | 'changed'
+  /** Submitted meanwhile: nothing left to save here. */
+  | 'submitted'
+  /** The read failed: still asked to reload (Reload reads it again). */
+  | 'unreadable';
+
+/**
+ * KC-24: whether the story as read now has exactly what this page last saved (title, text,
+ * description, first name and themes, the themes in any order) and the picture it last knew.
+ * A yes/no answer for the whole story, never field by field.
+ */
+export function unchangedSince(
+  story: MyStory,
+  saved: StoryFields,
+  picture: string | null | undefined,
+): boolean {
+  const now = fieldsOf(story);
+  const words = (f: StoryFields) =>
+    JSON.stringify({
+      ...normalise(f),
+      themeIds: [...f.themeIds].sort(),
+    });
+  return (
+    picture !== undefined &&
+    words(now) === words(saved) &&
+    (story.image?.path ?? null) === picture
+  );
 }
 
 export interface Draft {
@@ -111,7 +142,6 @@ export interface Draft {
    * `terms_agreement_required`); the flow asks, and the draft stays on this device meanwhile.
    */
   agreementNeeded: 'testimony-consent' | 'terms-of-use' | null;
-  conflict: StoryFields | null;
   update: (change: Partial<StoryFields>) => void;
   /** Saves now; true when the server has everything on screen. */
   flush: () => Promise<boolean>;
@@ -121,7 +151,31 @@ export interface Draft {
    * answer was lost went through), and then nothing is kept for it.
    */
   load: (id: string) => Promise<boolean>;
-  resolve: (keep: 'mine' | 'theirs') => Promise<void>;
+  /**
+   * After a conflict: reads the story again and puts the server's version on the page, dropping
+   * this page's unsaved changes. If it can't be read, the conflict stays and `error` says why.
+   */
+  reload: () => Promise<void>;
+  /** Steps on each Reload, so what the page read of the story elsewhere (its picture) is read again. */
+  reloads: number;
+  /**
+   * True from the moment a save is refused as changed elsewhere until Reload: nothing may be
+   * written to the story meanwhile (autosave, or a panel's own change such as removing a picture).
+   */
+  conflicted: () => boolean;
+  /**
+   * Another write to the story (an upload request, removing a picture) was refused as changed
+   * elsewhere (412): the same as a refused save. Nothing more is written until Reload.
+   */
+  changedElsewhere: () => void;
+  /**
+   * The one check every write of the story makes after a `412` (REQ-SAV-001, KC-24): it stops
+   * every save, reads the story once, and answers `same` (version adopted, saving resumes; the
+   * caller may send its write again, once) or otherwise leaves the page asking to reload.
+   */
+  whenStale: () => Promise<StaleOutcome>;
+  /** The picture this page put on or took off, or read as the story's (its path; null: none). */
+  knowPicture: (path: string | null) => void;
   /** After submitting: forget the copy on this device. */
   forget: () => void;
   /** The story's new version after a command (submit) moved it. */
@@ -193,42 +247,6 @@ function removeStored(owner: string, id: string | null) {
   }
 }
 
-/**
- * Autosave's three-way check: `base` is what this tab last saw from the server, `local` what it has
- * now, `server` what the server has. A field only this tab changed keeps this tab's value; a
- * field only the server changed takes the server's; the same field changed on both sides to
- * different values is a clash, for the person to settle.
- */
-export function rebase(
-  base: StoryFields,
-  local: StoryFields,
-  server: StoryFields,
-): { clashes: (keyof StoryFields)[]; local: StoryFields } {
-  const mine = normalise(local);
-  const merged = { ...local };
-  const clashes: (keyof StoryFields)[] = [];
-  for (const k of Object.keys(server) as (keyof StoryFields)[]) {
-    const changedHere = !sameField(mine, base, k);
-    const changedThere = !sameField(server, base, k);
-    if (!changedHere) (merged as Record<string, unknown>)[k] = server[k];
-    else if (changedThere && !sameField(server, mine, k)) clashes.push(k);
-  }
-  return { clashes, local: merged };
-}
-
-/** The person's choice for the clashing fields only; every other field stays as merged. */
-export function settle(
-  local: StoryFields,
-  server: StoryFields,
-  clashes: (keyof StoryFields)[],
-  keep: 'mine' | 'theirs',
-): StoryFields {
-  if (keep === 'mine') return local;
-  const settled = { ...local };
-  for (const k of clashes) (settled as Record<string, unknown>)[k] = server[k];
-  return settled;
-}
-
 const dirty = (s: Stored) =>
   Object.keys(mergePatch(s.local, s.saved)).length > 0;
 /** A written story needs its title and text; a video or audio story its title. */
@@ -253,8 +271,13 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const [themesChanged, setThemesChanged] = useState(0);
   const [agreementNeeded, setAgreementNeeded] =
     useState<Draft['agreementNeeded']>(null);
-  const [conflict, setConflict] = useState<Conflict | null>(null);
+  /**
+   * Latched at once (not on the next render) when a save is refused as changed elsewhere: every
+   * write checks it, so a save already queued or running stops before its next request.
+   */
+  const conflict = useRef(false);
   const [submittedBefore, setSubmittedBefore] = useState(false);
+  const [reloads, setReloads] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
@@ -276,6 +299,86 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [owner],
   );
 
+  /** Changed elsewhere (REQ-SAV-001): stop every save until the person reloads. */
+  const stop = useCallback(() => {
+    conflict.current = true;
+    again.current = false;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setStatus('conflict');
+  }, []);
+
+  /** The check after a 412 under way, shared by every write that was refused meanwhile. */
+  const checking = useRef<Promise<StaleOutcome> | null>(null);
+  /** The last check's read failed: the next check reads again (the latch stays meanwhile). */
+  const unread = useRef(false);
+  const whenStale = useCallback((): Promise<StaleOutcome> => {
+    if (checking.current) return checking.current;
+    const id = state.current.draftId;
+    // Already asked to reload: only Reload ends that (or a read that failed, tried again).
+    if (!api || !id || (conflict.current && !unread.current)) {
+      if (!conflict.current) stop();
+      return Promise.resolve('changed');
+    }
+    // Latched before the read, so no other write goes while it's under way, or if it fails.
+    conflict.current = true;
+    again.current = false;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const run = (async (): Promise<StaleOutcome> => {
+      let story: MyStory;
+      try {
+        story = await api.story(id);
+      } catch (err) {
+        if (alive.current) {
+          unread.current = true;
+          // Still asked to reload, with why the story couldn't be read.
+          setError(
+            plainMessage(
+              err,
+              'The latest version couldn’t be loaded. Please try again.',
+            ),
+          );
+          setErrorReference(
+            isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
+          );
+          setNoAnswer(isNoAnswer(err));
+          setStatus('conflict');
+        }
+        return 'unreadable';
+      }
+      if (!alive.current) return 'unreadable';
+      unread.current = false;
+      setError(null);
+      setErrorReference(null);
+      setNoAnswer(false);
+      if (story.status !== 'editing') {
+        removeStored(owner, id);
+        try {
+          window.sessionStorage.removeItem(SUBMIT_KEY(owner, id));
+        } catch {
+          // nothing to do
+        }
+        setStatus('submitted');
+        return 'submitted';
+      }
+      const s = state.current;
+      if (s.draftId === id && unchangedSince(story, s.saved, s.picture)) {
+        // Only something else moved it on (e.g. a video finishing processing): carry on.
+        conflict.current = false;
+        commit({ ...s, version: story.version });
+        return 'same';
+      }
+      setStatus('conflict');
+      return 'changed';
+    })();
+    checking.current = run;
+    void run.finally(() => {
+      if (checking.current === run) checking.current = null;
+    });
+    return run;
+  }, [api, commit, owner, stop]);
+
   // A new draft's text from before a reload, in this tab.
   useEffect(() => {
     forgetShareStorageExcept(owner);
@@ -288,9 +391,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const saveOnce = useCallback(async (): Promise<boolean> => {
     if (!api) return false;
-    // The retries rule: three rounds of "re-read, re-apply, save" at most.
+    // A refused save gets one check and, if nothing changed, one more try: counted apart from
+    // the rounds below, as for every other write of the story (KC-24).
+    let retried = false;
+    // A create, the save of what changed since, then "saved": the retries rule's three rounds.
     for (let round = 0; round < MAX_TRIES; round++) {
-      if (!alive.current) return false;
+      if (!alive.current || conflict.current) return false;
       const s = state.current;
       if (!s.draftId) {
         if (!canCreate(s.local, s.format)) {
@@ -306,6 +412,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         const sent =
           s.createKey && s.createSent ? s.createSent : normalise(s.local);
         commit({ ...s, createKey, createSent: sent });
+        if (conflict.current) return false;
         setStatus('saving');
         let created;
         try {
@@ -331,6 +438,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           createKey: null,
           createSent: null,
           format: s.format,
+          picture: null, // a new story has none
         });
         continue;
       }
@@ -345,6 +453,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         setStatus('saved');
         return true;
       }
+      if (conflict.current) return false;
       setStatus('saving');
       try {
         const sent = normalise(s.local);
@@ -357,6 +466,20 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         commit({ ...state.current, version, saved });
       } catch (err) {
         if (!alive.current) return false;
+        // Changed elsewhere: the one check (REQ-SAV-001, KC-24). Saving goes on only when nothing
+        // this page wrote, chose or knew of the picture changed; never a merge.
+        if (err instanceof StaleVersion) {
+          // Refused again after the check said nothing changed: ask to reload.
+          if (retried) {
+            stop();
+            return false;
+          }
+          const outcome = await whenStale();
+          if (!alive.current || outcome !== 'same') return false;
+          retried = true;
+          round--; // the try again doesn't use up a round
+          continue;
+        }
         if (err instanceof ApiUserProblem && err.code === 'story_locked') {
           // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
           // there is nothing left to save here: say so (the flow shows "Thank you").
@@ -373,37 +496,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             return false;
           }
         }
-        if (!(err instanceof StaleVersion)) throw err;
-        // Still stale on the last round: stop with the usual error and its "Try saving again"
-        // (Codex review, round 1), rather than stay "Saving…" with nothing running.
-        if (round === MAX_TRIES - 1) throw err;
-        // Re-read, and re-apply only what nobody else changed.
-        const story = await api.story(s.draftId);
-        if (!alive.current) return false;
-        const server = fieldsOf(story);
-        const { clashes, local } = rebase(s.saved, state.current.local, server);
-        if (clashes.length) {
-          // Keep what merged cleanly on screen; ask only about the clashing fields.
-          commit({ ...state.current, local });
-          setConflict({ fields: server, version: story.version, clashes });
-          setStatus('conflict');
-          return false;
-        }
-        commit({
-          ...state.current,
-          local,
-          saved: server,
-          version: story.version,
-        });
+        throw err;
       }
     }
     return !dirty(state.current);
-  }, [api, commit, owner]);
+  }, [api, commit, owner, stop, whenStale]);
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (conflict) return false;
+    if (conflict.current) return false;
     if (running.current) {
       again.current = true;
       return running.current;
@@ -458,7 +560,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           }
           return false;
         }
-      } while (again.current && alive.current);
+      } while (again.current && alive.current && !conflict.current);
       return ok;
     })();
     running.current = run;
@@ -467,23 +569,32 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, conflict, saveOnce]);
+  }, [commit, saveOnce]);
 
   const update = useCallback(
     (change: Partial<StoryFields>) => {
       const s = state.current;
       commit({ ...s, local: { ...s.local, ...change } });
-      if (status !== 'conflict') setStatus(s.draftId ? 'saving' : 'unsaved');
+      // Asked to reload: the text stays on screen, and nothing is saved until then.
+      if (conflict.current) return;
+      setStatus(s.draftId ? 'saving' : 'unsaved');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
     },
-    [commit, flush, status],
+    [commit, flush],
   );
 
   const load = useCallback(
     async (id: string): Promise<boolean> => {
       if (!api) return false;
-      if (id !== state.current.draftId) generation.current++;
+      if (id !== state.current.draftId) {
+        generation.current++;
+        conflict.current = false;
+        unread.current = false;
+      } else if (conflict.current) {
+        // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
+        return true;
+      }
       const story = await api.story(id);
       if (!alive.current) return false;
       if (story.status !== 'editing') {
@@ -507,61 +618,91 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           createKey: null,
           createSent: null,
           format: story.primaryFormat,
+          picture: story.image?.path ?? null,
         });
         setStatus('saved');
         return true;
       }
-      // Text from before a reload: carry on from it, through the same check as a 412.
+      // Text from before a reload: carry on from it. If the story changed since and this tab
+      // has unsaved changes, the same check as after a 412 (KC-24): only a version moved on by
+      // something else carries on; anything changed asks to reload. With none, show the latest.
       commit({ ...stored, draftId: id, format: story.primaryFormat });
       if (stored.version !== story.version) {
-        const { clashes, local } = rebase(stored.saved, stored.local, server);
-        if (clashes.length) {
-          commit({ ...state.current, local });
-          setConflict({ fields: server, version: story.version, clashes });
-          setStatus('conflict');
-          return true;
+        if (dirty(state.current)) {
+          if (!unchangedSince(story, stored.saved, stored.picture)) {
+            stop();
+            return true;
+          }
+          commit({ ...state.current, version: story.version });
+        } else {
+          commit({
+            ...state.current,
+            local: server,
+            saved: server,
+            version: story.version,
+            picture: story.image?.path ?? null,
+          });
         }
-        commit({
-          ...state.current,
-          local,
-          saved: server,
-          version: story.version,
-        });
       }
       setStatus(dirty(state.current) ? 'saving' : 'saved');
       if (dirty(state.current)) void flush();
       return true;
     },
-    [api, commit, flush, owner],
+    [api, commit, flush, owner, stop],
   );
 
-  const resolve = useCallback(
-    async (keep: 'mine' | 'theirs') => {
-      if (!conflict) return;
-      const s = state.current;
-      // Autosave clashes, per field: the choice settles the clashing fields only. Everything else on screen
-      // (this tab's other changes, and the other tab's that merged) stays and is saved.
-      commit({
-        ...s,
-        local: settle(s.local, conflict.fields, conflict.clashes, keep),
-        saved: conflict.fields,
-        version: conflict.version,
-      });
-      setConflict(null);
-      setStatus('saving');
-      // The conflict guard in flush reads the old render's value: save directly.
+  const reload = useCallback(async () => {
+    const id = state.current.draftId;
+    if (!api || !id) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    let story;
+    try {
+      story = await api.story(id);
+    } catch (err) {
+      if (!alive.current) return;
+      // Still asked to reload: the text on screen stays, with why it couldn't load.
+      setError(
+        plainMessage(
+          err,
+          'The latest version couldn’t be loaded. Please try again.',
+        ),
+      );
+      setErrorReference(
+        isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
+      );
+      setNoAnswer(isNoAnswer(err));
+      return;
+    }
+    if (!alive.current) return;
+    setError(null);
+    setErrorReference(null);
+    setNoAnswer(false);
+    conflict.current = false;
+    unread.current = false;
+    if (story.status !== 'editing') {
+      // Submitted meanwhile (e.g. from the other tab): nothing is left to edit here.
+      removeStored(owner, id);
       try {
-        await saveOnce();
-      } catch (err) {
-        setErrorReference(
-          isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
-        );
-        setNoAnswer(isNoAnswer(err));
-        setStatus(err instanceof ApiUserUnavailable ? 'offline' : 'error');
+        window.sessionStorage.removeItem(SUBMIT_KEY(owner, id));
+      } catch {
+        // nothing to do
       }
-    },
-    [commit, conflict, saveOnce],
-  );
+      setStatus('submitted');
+      return;
+    }
+    setSubmittedBefore(!!story.submittedAt);
+    const server = fieldsOf(story);
+    commit({
+      ...state.current,
+      local: server,
+      saved: server,
+      version: story.version,
+      picture: story.image?.path ?? null,
+    });
+    setReloads((n) => n + 1);
+    setStatus('saved');
+  }, [api, commit, owner]);
 
   const forget = useCallback(() => {
     removeStored(owner, state.current.draftId);
@@ -633,6 +774,11 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [commit],
   );
 
+  const knowPicture = useCallback(
+    (path: string | null) => commit({ ...state.current, picture: path }),
+    [commit],
+  );
+
   const setVersion = useCallback(
     (version: number) => commit({ ...state.current, version }),
     [commit],
@@ -660,11 +806,15 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     noAnswer,
     themesChanged,
     agreementNeeded,
-    conflict: conflict?.fields ?? null,
     update,
     flush,
     load,
-    resolve,
+    reload,
+    reloads,
+    conflicted: () => conflict.current,
+    changedElsewhere: stop,
+    whenStale,
+    knowPicture,
     forget,
     setVersion,
     beginSubmit,

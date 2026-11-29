@@ -78,6 +78,7 @@ import {
   uploadsState,
 } from './allowance';
 import { ThemePicker } from '@/components/themes/theme-picker';
+import { DraftConflict } from './draft-conflict';
 import { canCreate, type SubmitAttempt, useDraft } from './use-draft';
 import { useRouter } from 'next/navigation';
 import {
@@ -1308,30 +1309,7 @@ function SaveState({
           Try saving again
         </button>
       )}
-      {draft.status === 'conflict' && (
-        <Notice kind="danger" role="alert">
-          <p className="mb-3">
-            This story was changed in another tab or window. Your text here is
-            kept. Which version do you want to keep?
-          </p>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              className={primary}
-              onClick={() => void draft.resolve('mine')}
-            >
-              Keep what’s here
-            </button>
-            <button
-              type="button"
-              className={secondary}
-              onClick={() => void draft.resolve('theirs')}
-            >
-              Use the other version
-            </button>
-          </div>
-        </Notice>
-      )}
+      {draft.status === 'conflict' && <DraftConflict draft={draft} />}
     </div>
   );
 }
@@ -1341,6 +1319,8 @@ function useEarlierPicture(
   calls: ReturnType<typeof shareApi>,
   draftId: string | null,
   uploaded = false,
+  /** The draft's Reload count: the latest version's picture is read again (REQ-SAV-001). */
+  reloads = 0,
 ) {
   const [story, setStory] = useState<MyStory | null>(null);
   useEffect(() => {
@@ -1353,7 +1333,7 @@ function useEarlierPicture(
     return () => {
       live = false;
     };
-  }, [calls, draftId, uploaded]);
+  }, [calls, draftId, uploaded, reloads]);
   return story;
 }
 
@@ -1468,7 +1448,7 @@ function WriteStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
-  const earlier = useEarlierPicture(calls, draft.draftId);
+  const earlier = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
   // The draft exists once it has its title and text, so the picture comes after them.
   const preparePicture = async () => {
     if (!draft.fields.title.trim() || !draft.fields.body.trim()) {
@@ -1560,9 +1540,13 @@ function WriteStep({
             prepare={preparePicture}
             setVersion={draft.setVersion}
             current={draft.current}
-            reload={draft.load}
+            changedElsewhere={draft.changedElsewhere}
+            whenStale={draft.whenStale}
             onState={picture.onState}
             maxBytes={limits.uploads.imageMaxBytes}
+            reloads={draft.reloads}
+            conflicted={draft.conflicted}
+            knowPicture={draft.knowPicture}
           />
           {picture.problem && (
             <Text role="alert" tone="danger" className="mt-2">
@@ -1626,7 +1610,12 @@ function MediaStep({
   }, [checks]);
   // Whether the story has a file (and a picture) from before (another tab or device); read again
   // once this tab's upload is done (Part 1a: whether it replaced a file that couldn't be used).
-  const story = useEarlierPicture(calls, draftId, file === 'uploaded');
+  const story = useEarlierPicture(
+    calls,
+    draftId,
+    file === 'uploaded',
+    draft.reloads,
+  );
   const earlier = (story?.media.length ?? 0) > 0;
   // The video a thumbnail is cut to (thumbnail crop, Joel 2026-11-21): this tab's file as the
   // browser read it, else (a draft carried on elsewhere) the shape our video host reports. A file
@@ -1740,7 +1729,8 @@ function MediaStep({
             hasEarlierFile={earlier}
             prepare={prepare}
             setVersion={draft.setVersion}
-            reload={draft.load}
+            changedElsewhere={draft.changedElsewhere}
+            whenStale={draft.whenStale}
             onState={setFile}
             onCounted={refreshLimits}
             onVideo={format === 'video' ? onVideo : undefined}
@@ -1770,10 +1760,14 @@ function MediaStep({
               prepare={prepare}
               setVersion={draft.setVersion}
               current={draft.current}
-              reload={draft.load}
+              changedElsewhere={draft.changedElsewhere}
+              whenStale={draft.whenStale}
               onState={picture.onState}
               maxBytes={limits.uploads.imageMaxBytes}
               video={format === 'video' ? thumbnailVideo : undefined}
+              reloads={draft.reloads}
+              conflicted={draft.conflicted}
+              knowPicture={draft.knowPicture}
             />
           </div>
         )}
@@ -2010,7 +2004,7 @@ export function ReviewStep({
   const f = draft.fields;
   // The story as api-user has it now: the picture (M2 plan PR 10) and the person's own video or
   // audio, signed for them once Bunny has processed it (M3 plan PR 2).
-  const own = useEarlierPicture(calls, draft.draftId);
+  const own = useEarlierPicture(calls, draft.draftId, false, draft.reloads);
   const picture = own?.image ?? null;
   // The attached files' names, as this tab knows them (never stored at the server).
   const pictureFile =
@@ -2044,8 +2038,9 @@ export function ReviewStep({
   const offerSharing = !!sharing && !alreadyShared;
 
   /** A chosen theme was deleted meanwhile; the person chooses again from the new list. */
-  function chooseThemesAgain(message: string) {
-    draft.update({ themeIds: [] });
+  /** `clear`: take the choice off the draft; not while it asks to reload (Reload shows the server's). */
+  function chooseThemesAgain(message: string, clear = true) {
+    if (clear) draft.update({ themeIds: [] });
     setProblem(
       <>
         {message}.{' '}
@@ -2092,14 +2087,20 @@ export function ReviewStep({
         (err instanceof ApiUserProblem && err.status >= 500)
       )
         throw err;
-      // Refused because the story moved on: sent another way (a retry with another key) unless
-      // it still reads as a draft. Kept until the story's status is read (Codex #212 round 3):
-      // if that read fails, the outcome is still unknown, and the next try settles it.
+      // Refused because the story moved on: the draft's one check (REQ-SAV-001, KC-24). Submitted
+      // another way (a retry with another key) if it no longer reads as a draft; else, when
+      // anything changed, the page asks to reload. Kept until the story is read (Codex #212
+      // round 3): if that read fails, the outcome is still unknown, and the next try settles it.
+      if (err instanceof StaleVersion) {
+        const outcome = await draft.whenStale();
+        if (outcome === 'unreadable') return false;
+        draft.settleSubmit(tried.draftId);
+        setKept(null);
+        return outcome === 'submitted';
+      }
       const changed =
-        err instanceof StaleVersion ||
-        (err instanceof ApiUserProblem &&
-          (err.code === 'story_not_submittable' ||
-            err.code === 'story_locked'));
+        err instanceof ApiUserProblem &&
+        (err.code === 'story_not_submittable' || err.code === 'story_locked');
       const sent = changed && !(await draft.load(tried.draftId));
       draft.settleSubmit(tried.draftId);
       setKept(null);
@@ -2129,14 +2130,17 @@ export function ReviewStep({
         router.push(MY_SUBMISSIONS);
         return;
       }
-      setProblem('Your latest changes aren’t saved yet. Please try again.');
+      // Asked to reload: that message says it all.
+      if (!draft.conflicted()) {
+        setProblem('Your latest changes aren’t saved yet. Please try again.');
+      }
     } catch (err) {
       setProblem(failure(err, 'Your story is kept on this device.'));
     }
     setSavingDraft(false);
   }
 
-  async function submit() {
+  async function submit(again = false) {
     if (waiting) return;
     const chosen = f.themeIds;
     setBusy(true);
@@ -2220,6 +2224,43 @@ export function ReviewStep({
             ? 'testimony-consent'
             : 'terms-of-use',
         );
+      } else if (err instanceof StaleVersion && draftId) {
+        // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Submitted again at the
+        // newer version only when nothing the person wrote, chose or saw changed, and once.
+        // A 412 means this submission wasn't made, so it's settled whatever the check finds.
+        // Refused again after the check: ask to reload at once, with no second check.
+        if (again) {
+          draft.settleSubmit(draftId);
+          setKept(null);
+          draft.changedElsewhere();
+          return;
+        }
+        const outcome = await draft.whenStale();
+        draft.settleSubmit(draftId);
+        setKept(null);
+        if (outcome === 'submitted') {
+          onDone();
+          return;
+        }
+        if (outcome === 'same') {
+          await submit(true);
+          return;
+        }
+        // Deleting a theme takes it off every draft carrying it, which moves the story's version
+        // on: if a chosen theme has left the list, that's why, not another tab.
+        const fresh =
+          outcome === 'changed' && chosen.length > 0
+            ? await refreshThemes()
+            : null;
+        if (
+          fresh &&
+          chosen.some(
+            (id) => !fresh.some((c) => c.themes.some((t) => t.id === id)),
+          )
+        ) {
+          chooseThemesAgain('Themes have changed, please choose again', false);
+        }
+        // The page asks to reload (the draft's message) either way.
       } else if (changed && draftId) {
         // Already submitted (a submission whose answer was lost, then retried with another
         // key): "Thank you", not an error. Otherwise it changed elsewhere: check it again. The
@@ -2595,6 +2636,11 @@ export function ReviewStep({
         <Text role="alert" tone="danger" className="mt-4">
           {problem}
         </Text>
+      )}
+      {draft.status === 'conflict' && (
+        <div className="mt-4">
+          <DraftConflict draft={draft} />
+        </div>
       )}
       <Actions>
         <div className="flex flex-col-reverse gap-3 sm:flex-row">

@@ -4,6 +4,7 @@ import { plainProblem, restartingProblem } from '@/components/errors/problem';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Upload } from 'tus-js-client';
 import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
+import type { StaleOutcome } from './use-draft';
 import { MAX_TRIES } from '@/lib/retries';
 import { PREFIX } from '@/lib/share-storage';
 import { stripMediaMetadata } from '@/lib/strip-media-metadata';
@@ -207,7 +208,8 @@ export function UploadPanel({
   hasEarlierFile,
   prepare,
   setVersion,
-  reload,
+  changedElsewhere,
+  whenStale,
   onState,
   onCounted,
   onVideo,
@@ -228,7 +230,10 @@ export function UploadPanel({
   prepare: () => Promise<{ draftId: string; version: number } | string>;
   setVersion: (version: number) => void;
   /** Reads the draft again after a `412` (as a save does); false once it can't be edited. */
-  reload: (draftId: string) => Promise<boolean>;
+  /** Asks to reload at once (a second `412` in a row). */
+  changedElsewhere: () => void;
+  /** The draft's one check after a `412` (REQ-SAV-001, KC-24). */
+  whenStale: () => Promise<StaleOutcome>;
   onState: (state: FileState) => void;
   /** A new upload was counted, or refused for the limits: read them again. */
   onCounted: () => void;
@@ -293,7 +298,8 @@ export function UploadPanel({
     owner,
     slot: 'upload-request',
     prepare,
-    reload,
+    whenStale,
+    changedElsewhere,
     setVersion,
     onProblem: setProblem,
     reuse: useCallback(
@@ -328,16 +334,37 @@ export function UploadPanel({
         if (Date.parse(k.target.expiresAt) - Date.now() > RENEW_MS) {
           return { target: k.target, draftId: ready.draftId };
         }
+        const resume = (at: { draftId: string; version: number }) =>
+          calls.uploadUrl(at.draftId, at.version, { ...request, resume: true });
         try {
-          const target = await calls.uploadUrl(ready.draftId, ready.version, {
-            ...request,
-            resume: true,
-          });
+          let target;
+          try {
+            target = await resume(ready);
+          } catch (err) {
+            if (!(err instanceof StaleVersion) || gone()) throw err;
+            // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24); asked once more at
+            // the newer version only when nothing the person wrote, chose or saw changed.
+            if ((await whenStale()) !== 'same' || gone()) return null;
+            const now = await prepare();
+            if (gone()) return null;
+            if (typeof now === 'string') {
+              setProblem(now);
+              return null;
+            }
+            try {
+              target = await resume(now);
+            } catch (again) {
+              if (again instanceof StaleVersion) changedElsewhere();
+              throw again;
+            }
+          }
           if (gone()) return null;
           remember(ready.draftId, { ...k, target });
           return { target, draftId: ready.draftId };
         } catch (err) {
           if (gone()) return null;
+          // Asked to reload: nothing more is asked for.
+          if (err instanceof StaleVersion) return null;
           // Nothing left to carry on (it finished, or the video was replaced elsewhere): a
           // new upload below. (A resume writes nothing, so it needs no kept key.)
           if (!(

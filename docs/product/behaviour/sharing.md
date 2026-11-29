@@ -64,7 +64,7 @@ Next id: REQ-SHR-142
 
 - **REQ-SHR-025** "Save Draft and Exit" sits right of Back on every step from writing to review, with Continue or Submit on the far right. [J-2026-11-22-SHR]
 - **REQ-SHR-026** While a save is under way, "Save Draft and Exit" reads "Saving…" and is greyed; when ready it reads "Save Draft and Exit". Screen readers hear "Saving…" and "Draft saved". [J-2026-11-22-SHR]
-- **REQ-SHR-027** Save warnings stay as text under the step: kept on this device until it can be saved, offline, a save error, or a clash with another tab. [J-2026-11-14-SHR]
+- **REQ-SHR-027** Save warnings stay as text under the step: kept on this device until it can be saved, offline, a save error, or a change made in another tab. [J-2026-11-14-SHR]
 - **REQ-SHR-028** When the person presses "Save Draft and Exit", the page waits for the save, then goes to My submissions, where the draft is listed with "Continue". [J-2026-11-14-SHR]
 - **REQ-SHR-029** Before a draft can be saved (a written story needs its title and some text, a video or audio story its title), "Save Draft and Exit" stays and says what is needed, also for text brought back after a reload. [J-2026-11-14-SHR]
 - **REQ-SHR-030** "Save Draft and Exit" leaves straight away only when nothing has been typed; if the save fails, it stays and says so. [J-2026-11-14-SHR]

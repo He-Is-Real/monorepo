@@ -69,6 +69,29 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
           )
         ).status(),
       ).toBe(204),
+    /** A background write (as processing finishing does) moves the story's version on, nothing else. */
+    processed: async (story: string) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/processed?story=${story}`,
+          )
+        ).status(),
+      ).toBe(204),
+    /** Another tab saves a change: a merge patch at the version it read. */
+    editElsewhere: async (story: string, version: number, patch: object) =>
+      expect(
+        (
+          await request.patch(`${STUB_USER_URL}/v1/stories/${story}`, {
+            headers: {
+              ...auth,
+              'content-type': 'application/merge-patch+json',
+              'if-match': `"${version}"`,
+            },
+            data: patch,
+          })
+        ).status(),
+      ).toBe(200),
     /** The person's stories as api-user has them. */
     stories: async () =>
       (
@@ -88,16 +111,6 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
         themes: { id: string }[];
         socialMediaSharingConsent: { version: number } | null;
       }[],
-    /** Another tab: a merge patch at the version it read. */
-    editElsewhere: async (id: string, version: number, patch: object) =>
-      request.patch(`${STUB_USER_URL}/v1/stories/${id}`, {
-        headers: {
-          ...auth,
-          'content-type': 'application/merge-patch+json',
-          'if-match': `"${version}"`,
-        },
-        data: patch,
-      }),
   };
 }
 
@@ -616,26 +629,32 @@ test.describe('behaviour', () => {
     await saved(page);
 
     // An admin deletes Doubt before the person submits: it comes off the draft, whose version
-    // moves on, so the submission is stale; the page says why.
+    // moves on, so the submission is stale. The story's themes changed, so the page asks to
+    // reload (REQ-SAV-001) and says why.
     await me.deleteTheme('doubt');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Review and submit');
     await page.getByRole('button', { name: 'Submit for review' }).click();
     const alert = page.getByRole('main').getByRole('alert');
-    await expect(alert).toContainText(
-      'Themes have changed, please choose again',
-    );
-    await expect(alert).not.toContainText('another tab');
+    await expect(
+      alert.filter({ hasText: 'Themes have changed, please choose again' }),
+    ).toBeVisible();
+    const reload = alert.filter({
+      hasText: 'Reload to see the latest version',
+    });
+    await expect(reload).toBeVisible();
+    await reload.getByRole('button', { name: 'Reload' }).click();
+    await expect(reload).toHaveCount(0);
     await page.getByRole('button', { name: 'Choose themes' }).click();
     await step(page, 'Add some details');
     await themes.getByRole('button', { name: 'More themes' }).click();
     await expect(themes.getByRole('checkbox', { name: 'Doubt' })).toHaveCount(
       0,
     );
-    await expect(
-      themes.getByRole('checkbox', { name: 'Hope' }),
-    ).not.toBeChecked();
-    expect((await me.stories())[0].status).toBe('editing');
+    // What the story has now, without the deleted theme.
+    const [now] = await me.stories();
+    expect(now.status).toBe('editing');
+    expect(now.themes.map((t) => t.id)).not.toContain('doubt');
   });
 
   test('a draft resumes after a reload, and the drafts list offers it', async ({
@@ -661,7 +680,7 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Title')).toHaveValue('Still writing');
   });
 
-  test('an edit in another tab: a different field is kept silently, the same field is asked about', async ({
+  test('a draft changed in another tab: the save is refused, nothing is merged or overwritten, and Reload shows the latest (REQ-SAV-001)', async ({
     page,
     request,
   }) => {
@@ -670,83 +689,68 @@ test.describe('behaviour', () => {
     await page.getByLabel('Title').fill('Mine');
     await page.getByLabel('Your story').fill(TEXT);
     await saved(page);
-    let [story] = await me.stories();
+    await expect(page).toHaveURL(/\/share\?draft=/);
 
-    // Another tab changes the title; this one changes the text: no question, both kept.
-    await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
-    await page.getByLabel('Your story').fill(`${TEXT} More.`);
-    await saved(page);
-    [story] = await me.stories();
-    expect(story).toMatchObject({ title: 'Other tab', body: `${TEXT} More.` });
+    // The same draft in a second tab (the person's session is in this browser's storage).
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await expect(
+      other.getByRole('heading', { level: 2, name: 'Write your story' }),
+    ).toBeVisible();
+    await other.getByLabel('Title').fill('Other tab');
+    await other.getByLabel('Your story').fill(`${TEXT} Theirs.`);
+    await saved(other);
 
-    // Both change the text: the person chooses, and their text is never lost.
-    await me.editElsewhere(story.id, story.version, {
+    // This tab's next save is refused: it asks to reload and keeps its text on screen.
+    await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toContainText(
+      'This story was changed in another tab or window. Reload to see the latest version.',
+    );
+    await expect(alert.getByRole('button')).toHaveText(['Reload']);
+    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
+    expect((await me.stories())[0]).toMatchObject({
+      title: 'Other tab',
       body: `${TEXT} Theirs.`,
     });
-    await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
-    await expect(page.getByRole('main').getByRole('alert')).toContainText(
-      'This story was changed in another tab or window',
-    );
-    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
-    await page.getByRole('button', { name: 'Keep what’s here' }).click();
+
+    // Reload: the other tab's version, whole; this tab's change is dropped.
+    await alert.getByRole('button', { name: 'Reload' }).click();
+    await expect(alert).toHaveCount(0);
+    await expect(page.getByLabel('Title')).toHaveValue('Other tab');
+    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Theirs.`);
+
+    // Autosave carries on from the latest version.
+    await page.getByLabel('Your story').fill(`${TEXT} After reloading.`);
     await saved(page);
-    // The choice settled the text only: the other tab's title, merged earlier, stays.
     expect((await me.stories())[0]).toMatchObject({
-      body: `${TEXT} Mine.`,
       title: 'Other tab',
+      body: `${TEXT} After reloading.`,
     });
   });
 
-  for (const [choice, button, body] of [
-    ['the other version', 'Use the other version', 'Theirs.'],
-    ['what’s here', 'Keep what’s here', 'Mine.'],
-  ] as const) {
-    test(`settling a clash with “${choice}” changes only the clashing field: both tabs’ other changes are kept (Codex #118, 2)`, async ({
-      page,
-      request,
-    }) => {
-      const me = await person(page, request, SIGNED_UP);
-      await toWrite(page);
-      await page.getByLabel('Title').fill('Mine');
-      await page.getByLabel('Your story').fill(TEXT);
-      await saved(page);
-      const [story] = await me.stories();
+  test('a version moved on only by a background write: typing saves without asking (KC-24)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await page.getByLabel('Title').fill('Mine');
+    await page.getByLabel('Your story').fill(TEXT);
+    await saved(page);
+    const [before] = await me.stories();
 
-      // Another tab changes the text and the description.
-      await me.editElsewhere(story.id, story.version, {
-        body: `${TEXT} Theirs.`,
-        description: 'From the other tab',
-      });
-      // This tab changes the title and the text, held back so both go in one save.
-      const PATCH = `${STUB_USER_URL}/v1/stories/${story.id}`;
-      await page.route(PATCH, (route) => route.abort('connectionrefused'));
-      await page.getByLabel('Title').fill('Mine, renamed');
-      await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
-      await expect(page.locator('[data-save-state]')).toHaveAttribute(
-        'data-save-state',
-        'offline',
-      );
-      await page.unroute(PATCH);
-      await page.getByRole('button', { name: 'Try saving again' }).click();
-      await expect(page.getByRole('main').getByRole('alert')).toContainText(
-        'This story was changed in another tab or window',
-      );
-      // While asked, what merged cleanly is already on screen; this tab's text is kept.
-      await expect(page.getByLabel('Title')).toHaveValue('Mine, renamed');
-      await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
-
-      await page.getByRole('button', { name: button }).click();
-      await saved(page);
-      await expect(page.getByLabel('Your story')).toHaveValue(
-        `${TEXT} ${body}`,
-      );
-      expect((await me.stories())[0]).toMatchObject({
-        body: `${TEXT} ${body}`, // the clash, as chosen
-        title: 'Mine, renamed', // this tab's other change
-        description: 'From the other tab', // the other tab's other change
-      });
-    });
-  }
+    // e.g. the video finishing processing: nothing the person wrote or chose changed.
+    await me.processed(before.id);
+    await page.getByLabel('Your story').fill(`${TEXT} More.`);
+    await saved(page);
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({ hasText: 'Reload' }),
+    ).toHaveCount(0);
+    const [after] = await me.stories();
+    expect(after.body).toBe(`${TEXT} More.`);
+    expect(after.version).toBe(before.version + 2);
+  });
 
   test('a create whose answer is lost is recovered, and later typing is saved to the same draft (Codex #118, 3)', async ({
     page,
@@ -931,36 +935,80 @@ test.describe('behaviour', () => {
     }),
   });
 
-  // Codex review of the share review polish, round 1: a save still stale after its tries (three,
-  // the retries rule) ends in the usual error and "Try saving again", not "Saving…" forever.
-  test('a save that stays stale ends in the error with “Try saving again”, and “Save Draft and Exit” is usable', async ({
+  test('a submission refused because only a background write moved the version on is sent again and goes through (KC-24)', async ({
     page,
     request,
   }) => {
-    const id = 'stale-five';
-    await atReview(page, request, id);
-    await page.getByRole('button', { name: 'Change title' }).click();
-    await step(page, 'Write your story');
-    let patches = 0;
-    await page.route(`${STUB_USER_URL}/v1/stories/${id}`, (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      patches++;
-      return route.fulfill(
-        problem(412, 'stale_version', 'The story changed since you read it'),
-      );
-    });
-    await page.getByLabel('Title').fill('Almost there, renamed');
+    const me = await atReview(page, request, 'bumped');
+    await me.processed('bumped');
+    await page.getByRole('button', { name: 'Submit for review' }).click();
     await expect(
-      page.getByRole('button', { name: 'Try saving again' }),
+      page.getByRole('heading', {
+        level: 2,
+        name: 'Thank you for sharing your story',
+      }),
     ).toBeVisible();
-    await expect(page.locator('[data-save-state]')).toHaveAttribute(
-      'data-save-state',
-      'error',
-    );
+    expect((await me.stories())[0].status).toBe('pending');
+  });
+
+  test('a submission refused again after the check said nothing changed asks to reload at once, with no second read (KC-24)', async ({
+    page,
+    request,
+  }) => {
+    const me = await atReview(page, request, 'twice');
+    // Both submissions are refused as stale; only a background write moved the version on.
+    await me.processed('twice');
+    let submits = 0;
+    await page.route(`${STUB_USER_URL}/v1/stories/twice/submit`, (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      submits++;
+      if (submits === 1) return route.fallback(); // stale at the old version
+      return route.fulfill({
+        status: 412,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Precondition Failed',
+          status: 412,
+          code: 'stale_version',
+        }),
+      });
+    });
+    let reads = 0;
+    await page.route(`${STUB_USER_URL}/v1/account/stories/twice`, (route) => {
+      if (route.request().method() === 'GET' && submits > 0) reads++;
+      return route.fallback();
+    });
+    await page.getByRole('button', { name: 'Submit for review' }).click();
     await expect(
-      page.getByRole('button', { name: 'Save Draft and Exit' }),
-    ).toBeEnabled();
-    expect(patches).toBe(3);
+      page.getByRole('main').getByRole('alert').filter({
+        hasText:
+          'This story was changed in another tab or window. Reload to see the latest version.',
+      }),
+    ).toBeVisible();
+    expect(submits).toBe(2);
+    expect(reads).toBe(1);
+    expect((await me.stories())[0].status).toBe('editing');
+  });
+
+  test('a submission refused because the story changed in another tab asks to reload and submits nothing (REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await atReview(page, request, 'changed');
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({
+        hasText:
+          'This story was changed in another tab or window. Reload to see the latest version.',
+      }),
+    ).toBeVisible();
+    expect((await me.stories())[0]).toMatchObject({
+      status: 'editing',
+      title: 'Other tab',
+    });
   });
 
   // Codex review of the share review polish, round 1: choosing themes again on Review clears
@@ -1027,6 +1075,60 @@ test.describe('behaviour', () => {
       },
     );
   };
+
+  for (const [elsewhere, outcome] of [
+    ['another tab changed the story', 'asks to reload and stays'],
+    ['only a background write moved it on', 'leaves for My submissions'],
+  ] as const) {
+    test(`“Save Draft and Exit” replaying a submission refused because ${elsewhere}: it ${outcome} (KC-24, REQ-SAV-001)`, async ({
+      page,
+      request,
+    }) => {
+      const id = elsewhere.startsWith('another')
+        ? 'replay-changed'
+        : 'replay-bumped';
+      const me = await atReview(page, request, id);
+      // The submission never reaches api-user, and no answer comes back: it's kept, to replay.
+      let lost = false;
+      await page.route(`${STUB_USER_URL}/v1/stories/${id}/submit`, (route) => {
+        if (lost) return route.fallback();
+        lost = true;
+        return route.abort('connectionreset');
+      });
+      await page.getByRole('button', { name: 'Submit for review' }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(
+        'We couldn’t reach He Is Real.',
+      );
+      const [story] = await me.stories();
+      if (elsewhere.startsWith('another')) {
+        await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+      } else {
+        await me.processed(story.id);
+      }
+
+      // The kept submission is replayed at its version, and refused (412).
+      await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+      if (elsewhere.startsWith('another')) {
+        await expect(
+          page.getByRole('main').getByRole('alert').filter({
+            hasText:
+              'This story was changed in another tab or window. Reload to see the latest version.',
+          }),
+        ).toBeVisible();
+        await expect(page).toHaveURL(/\/share/);
+        expect((await me.stories())[0]).toMatchObject({
+          status: 'editing',
+          title: 'Other tab',
+        });
+      } else {
+        await expect(page).toHaveURL(/\/account/);
+        expect((await me.stories())[0]).toMatchObject({
+          status: 'editing',
+          title: 'Almost there',
+        });
+      }
+    });
+  }
 
   // People never see error codes or backend state (Joel, 2026-11-09): whatever api-user answers
   // when something goes wrong on our side, web says only "Something went wrong. Please try again
