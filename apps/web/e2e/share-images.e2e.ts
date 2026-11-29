@@ -1265,7 +1265,7 @@ test.describe('behaviour', () => {
     );
 
   for (const again of AGAIN) {
-    test(`a picture refused with ${again.code} opens the agree-again screen, and agreeing adds it`, async ({
+    test(`a picture refused with ${again.code} opens the agree-again screen, and agreeing adds it (REQ-CON-025)`, async ({
       page,
       request,
     }) => {

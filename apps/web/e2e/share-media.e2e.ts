@@ -918,7 +918,7 @@ test.describe('behaviour', () => {
   ] as const;
 
   for (const again of AGAIN) {
-    test(`an upload refused with ${again.code} opens the agree-again screen, and agreeing carries the upload on`, async ({
+    test(`an upload refused with ${again.code} opens the agree-again screen, and agreeing carries the upload on (REQ-CON-025)`, async ({
       page,
       request,
     }, info) => {

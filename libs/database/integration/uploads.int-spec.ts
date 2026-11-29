@@ -498,7 +498,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     });
   });
 
-  it('renews a grant (a resume) only while the person has the latest terms and testimony consent, as a new grant (plan 4e)', async () => {
+  it('renews a grant (a resume) only while the person has the latest terms and testimony consent, as a new grant (plan 4e) (REQ-CON-017)', async () => {
     const rex = await person('rex');
     await video(rex, 'rex_v');
     const v = vid();

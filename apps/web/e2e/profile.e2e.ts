@@ -716,7 +716,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([['c1', 'editing']]);
   });
 
-  test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011, REQ-PRO-024)', async ({
+  test('the one account-wide withdrawal is Delete my account; each story is taken down on its own (REQ-DON-011, REQ-PRO-024, REQ-CON-022)', async ({
     page,
     request,
   }) => {

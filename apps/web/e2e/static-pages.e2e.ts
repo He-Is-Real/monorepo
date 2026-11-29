@@ -126,7 +126,7 @@ test.describe('behaviour', () => {
     ).toBeFocused();
   });
 
-  test('Contact collects nothing', async ({ page }) => {
+  test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {
     await page.goto('/contact');
     await expect(
       page.locator('main form, main input, main textarea, main select'),
@@ -161,7 +161,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the footer’s cookie notice leads to the cookie list', async ({
+  test('the footer’s cookie notice leads to the cookie list (REQ-CON-035)', async ({
     page,
   }) => {
     await page.goto('/about');
@@ -191,7 +191,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('Contact’s email button writes to the right address', async ({
+  test('Contact’s email button writes to the right address (REQ-CON-037)', async ({
     page,
   }) => {
     await page.goto('/contact');

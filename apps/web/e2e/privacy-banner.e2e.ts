@@ -38,7 +38,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('a first visit shows no banner and keeps the latest version', async ({
+  test('a first visit shows no banner and keeps the latest version (REQ-CON-049)', async ({
     page,
   }) => {
     await page.goto('/faqs');
@@ -49,7 +49,7 @@ test.describe('behaviour', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('after a newer version, OK stops the banner for good', async ({
+  test('after a newer version, OK stops the banner for good (REQ-CON-048, REQ-CON-049)', async ({
     page,
   }) => {
     await seenOlder(page);
@@ -71,7 +71,7 @@ test.describe('behaviour', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('"Read what’s changed" opens the privacy notice and stops the banner', async ({
+  test('"Read what’s changed" opens the privacy notice and stops the banner (REQ-CON-049)', async ({
     page,
   }) => {
     await seenOlder(page);
@@ -88,7 +88,7 @@ test.describe('behaviour', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('the footer link to the privacy notice (no full page load) keeps the version it shows', async ({
+  test('the footer link to the privacy notice (no full page load) keeps the version it shows (REQ-CON-049)', async ({
     page,
   }) => {
     await seenOlder(page);
@@ -113,7 +113,7 @@ test.describe('behaviour', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('opening the privacy notice directly stops the banner', async ({
+  test('opening the privacy notice directly stops the banner (REQ-CON-049)', async ({
     page,
   }) => {
     await seenOlder(page);
