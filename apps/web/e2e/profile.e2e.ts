@@ -585,7 +585,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([]);
   });
 
-  test('delete a draft, after saying so; “Keep it” keeps it (REQ-PRO-021)', async ({
+  test('delete a draft, after saying so; “Keep it” keeps it (REQ-PRO-021, REQ-LOOK-040)', async ({
     page,
     request,
   }) => {
@@ -617,7 +617,7 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toEqual([['d1', 'editing']]);
   });
 
-  test('the “Are you sure?” step takes keyboard focus to its question, never the Delete button, and Escape means no', async ({
+  test('the “Are you sure?” step takes keyboard focus to its question, never the Delete button, and Escape means no (REQ-LOOK-041)', async ({
     page,
     request,
   }) => {

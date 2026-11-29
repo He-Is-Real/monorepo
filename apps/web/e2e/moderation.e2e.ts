@@ -994,7 +994,7 @@ test.describe('moderation', () => {
   });
 
   // Take down on the story's public page, for moderators only.
-  test('a moderator takes a story down from its public page; others never see the button', async ({
+  test('a moderator takes a story down from its public page; others never see the button (REQ-LOOK-014)', async ({
     page,
   }) => {
     const story = `${WEB_SIGNED_IN_URL}/stories/test-story-walking-skeleton`;
