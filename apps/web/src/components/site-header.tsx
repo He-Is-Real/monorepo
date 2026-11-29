@@ -8,6 +8,7 @@ import {
   FixtureSignedOutAccount,
 } from '@/components/auth/account-control';
 import { ConsentPrompts } from '@/components/consent/consent-prompts';
+import { PrivacyNoticeBanner } from '@/components/consent/privacy-notice-banner';
 import { Logo } from '@/components/logo';
 import { MobileNav, NavLinks, SHARE_HREF } from '@/components/nav/site-nav';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
@@ -78,6 +79,10 @@ export function SiteHeader() {
       {/* After sign-in, in the browser: the sign-up step and the testimony banner. */}
       <Suspense fallback={null}>
         <ConsentPrompts />
+      </Suspense>
+      {/* Every visitor: the privacy notice changed since this browser last showed it. */}
+      <Suspense fallback={null}>
+        <PrivacyNoticeBanner />
       </Suspense>
     </>
   );

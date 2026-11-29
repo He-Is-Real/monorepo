@@ -5,6 +5,8 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| PB-2 | 2026-11-29 | Every new privacy-notice version shows the banner; nobody marks which changes matter | REQ-CON-050 | in force | no-terms-and-privacy-banner.html |
+| PB-1 | 2026-11-29 | Every visitor sees a privacy-notice banner after a new version; the browser alone remembers the newest version shown | REQ-CON-048, REQ-CON-049, REQ-CON-035 | in force | no-terms-and-privacy-banner.html |
 | NA-2 | 2026-11-29 | Nothing is built for imported stories or people until imports come; what was built for them is removed | removed | in force | no-terms-and-privacy-banner.html |
 | DT-3 | 2026-11-28 | Every time on the site is shown in UK time, whoever is looking | REQ-LOOK-047 | in force | dates-and-times.html |
 | DT-2 | 2026-11-28 | The moderators' "a problem on our side" flag keeps its 84-hour elapsed rule, said so in the code | libs/database/schema/schema-04-stories.surql, apps/housekeeping/src/app/media-jobs.ts | in force | dates-and-times.html |
