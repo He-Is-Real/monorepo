@@ -64,7 +64,7 @@ their fence (see "Transactions").
   Housekeeping (RQ-58) reads, and erases with
   `fn::account::erase`, only a row that never agreed to any terms of use (`termsOfUse` NONE), isn't
   erased and was created over 30 days ago (`fn::account::never_agreed_due`); a row that agreed to
-  an older version never is. Its update rule leaves out the status (the engine also checks the
+  an older version never is, nor one of dev's test accounts (`fn::account::dev_test_account`: dev-seed's `submitterLimits.devSeed` mark, refused outside dev). Its update rule leaves out the status (the engine also checks the
   row after the write), so `user_never_agreed_erasure` refuses any housekeeping write but the
   erasure of a row due before it. `createdAt` is the server's, except from a system user.
   Nobody deletes. Every person has a `clerkUserId` from creation until erasure

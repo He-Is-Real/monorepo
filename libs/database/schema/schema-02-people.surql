@@ -13,7 +13,7 @@
 -- when it is erased; the event checks the row before.
 DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
   FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow]
-    OR ($auth = service:housekeeping AND fn::account::never_agreed_due(termsOfUse, status, createdAt)),
+    OR ($auth = service:housekeeping AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)),
   FOR create WHERE $auth = service:api_user,                       -- created on first use
   FOR update WHERE $auth IN [service:api_user, service:api_admin]  -- erasure (status)
     -- plan 4e: the person's own session agrees to the terms of use and the testimony consent
@@ -29,11 +29,21 @@ DEFINE FUNCTION OVERWRITE fn::account::never_agreed_before() {
 };
 -- Whether a user row is due for that erasure, from its own fields: no terms of use ever agreed
 -- (termsOfUse is NONE; a person who agreed to an older version is never due, NA-1), not erased,
--- and created before fn::account::never_agreed_before(). Takes the fields, not the record, so the
--- user table's own rules can ask it without reading the row again.
-DEFINE FUNCTION OVERWRITE fn::account::never_agreed_due($termsOfUse: any, $status: any, $createdAt: any) {
+-- and created before fn::account::never_agreed_before(), unless it is one of dev's test accounts
+-- (fn::account::dev_test_account). Takes the fields, not the record, so the user table's own rules
+-- can ask it without reading the row again.
+DEFINE FUNCTION OVERWRITE fn::account::never_agreed_due($id: any, $termsOfUse: any, $status: any, $createdAt: any) {
   RETURN $termsOfUse = NONE AND $status != 'deleted' AND $createdAt != NONE
-    AND $createdAt < fn::account::never_agreed_before();
+    AND $createdAt < fn::account::never_agreed_before()
+    AND !fn::account::dev_test_account($id);
+};
+-- Whether `$id` is one of dev's Clerk test accounts: dev-seed marks each with submitterLimits
+-- devSeed, which submitterLimits_fence refuses anywhere but dev, so in every other environment
+-- this is always false. dev-seed's newcomer account never agrees and its tests may not run for
+-- weeks; erasing it would delete the shared Clerk test user.
+DEFINE FUNCTION OVERWRITE fn::account::dev_test_account($id: any) {
+  RETURN type::is_record($id, 'user')
+    AND (SELECT VALUE devSeed FROM ONLY type::record('submitterLimits', record::id($id))) = true;
 };
 -- Whether a user row due for that erasure has this Clerk id, or this Clerk id's fingerprint (the
 -- erasedIdentity key). For housekeeping's create rules on pendingDeletion and erasedIdentity: a
@@ -44,19 +54,19 @@ DEFINE FUNCTION OVERWRITE fn::account::never_agreed_due($termsOfUse: any, $statu
 DEFINE EVENT OVERWRITE user_never_agreed_erasure ON user
   WHEN $event = 'UPDATE' AND $auth = service:housekeeping
   THEN {
-    IF !fn::account::never_agreed_due($before.termsOfUse, $before.status, $before.createdAt)
+    IF !fn::account::never_agreed_due($before.id, $before.termsOfUse, $before.status, $before.createdAt)
        OR $after.status != 'deleted' {
       THROW 'never_agreed: housekeeping only erases an account that never agreed to the terms of use and is over 30 days old';
     };
   };
 DEFINE FUNCTION OVERWRITE fn::account::never_agreed_clerk_id($clerkUserId: any) {
   RETURN array::len(SELECT VALUE id FROM user WHERE clerkUserId = $clerkUserId
-    AND fn::account::never_agreed_due(termsOfUse, status, createdAt)) > 0;
+    AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)) > 0;
 };
 DEFINE FUNCTION OVERWRITE fn::account::never_agreed_fingerprint($fingerprint: any) {
   RETURN array::len(SELECT VALUE id FROM user WHERE clerkUserId != NONE
     AND crypto::sha256(clerkUserId) = $fingerprint
-    AND fn::account::never_agreed_due(termsOfUse, status, createdAt)) > 0;
+    AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)) > 0;
 };
 -- The identity binding. Every person has one from creation (api-user's first use) until
 -- erasure. Cleared once: by api-user's erasure, in the same update that sets the status to
@@ -77,7 +87,7 @@ DEFINE EVENT OVERWRITE user_clerk_binding ON user
        AND ($auth = service:api_user
          -- RQ-58: housekeeping erases an account that never agreed, once it is due
          OR ($auth = service:housekeeping
-           AND fn::account::never_agreed_due($before.termsOfUse, $before.status, $before.createdAt)))
+           AND fn::account::never_agreed_due($before.id, $before.termsOfUse, $before.status, $before.createdAt)))
    )
   THEN { THROW 'clerkUserId can only be set at creation, and cleared once at erasure' };
 -- Erasure is final and always leaves a stub without a Clerk id.

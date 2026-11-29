@@ -69,7 +69,16 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
        CREATE user:outdated SET clerkUserId = 'user_outdated', createdAt = time::now() - 400d,
          termsOfUse = termsOfUseAgreement:0, termsOfUseAgreedAt = time::now() - 399d;
        CREATE user:current SET clerkUserId = 'user_current', createdAt = time::now() - 400d;
-       CREATE user:gone SET status = 'deleted', createdAt = time::now() - 400d;`,
+       CREATE user:gone SET status = 'deleted', createdAt = time::now() - 400d;
+       CREATE user:dev_newcomer SET clerkUserId = 'user_dev_newcomer', createdAt = time::now() - 400d;`,
+    );
+    // One of dev's test accounts (dev-seed's newcomer): marked as dev-seed's, which the database
+    // allows on dev only.
+    await run(
+      migrator,
+      `UPSERT _setting:current SET environment = 'dev';
+       CREATE submitterLimits:dev_newcomer SET user = user:dev_newcomer, devSeed = true;
+       UPSERT _setting:current SET environment = NONE;`,
     );
     // A newer version of the terms: user:outdated agreed only to an older one.
     await publishVersion(t, 'termsOfUseAgreement', 'Terms one');
@@ -116,6 +125,20 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
         ),
       ).toEqual([]);
     }
+  });
+
+  it('is refused for one of dev’s test accounts, however old (dev-seed’s mark, dev only)', async () => {
+    const before = await userRow('dev_newcomer');
+    expect(await eraseNeverAgreed('dev_newcomer')).toEqual([undefined, []]);
+    expect(await eraseDirectly('user_dev_newcomer')).toEqual([undefined, []]);
+    expect(await userRow('dev_newcomer')).toEqual(before);
+    // The mark is refused anywhere but dev, so production never has such an account.
+    expect(
+      await outcome(
+        migrator,
+        `CREATE submitterLimits:due SET user = user:due, devSeed = true`,
+      ),
+    ).toMatchObject({ ok: false, error: expect.stringContaining('dev only') });
   });
 
   it('is refused for an account 29 days old', async () => {
