@@ -103,7 +103,7 @@ describe('rate limits (RL-1..RL-9, Joel 2026-11-21)', () => {
     }
   });
 
-  it('counts the last full window, and lets the caller back in as it slides', async () => {
+  it('counts the last full window, and lets the caller back in as it slides (REQ-LIM-013)', async () => {
     await start(true);
     const ip = '203.0.113.3';
     await use(ip, READ_LIMIT);
@@ -123,7 +123,7 @@ describe('rate limits (RL-1..RL-9, Joel 2026-11-21)', () => {
     expect((await from(ip)).status).toBe(500);
   });
 
-  it('counts each address on its own, an IPv6 network as one, and groups separately', async () => {
+  it('counts each address on its own, an IPv6 network as one, and groups separately (REQ-LIM-029)', async () => {
     await start(true);
     await use('2001:db8:1:100::1', READ_LIMIT);
     // Another address in the same /56: the same caller.
@@ -137,7 +137,7 @@ describe('rate limits (RL-1..RL-9, Joel 2026-11-21)', () => {
     );
   });
 
-  it('trusts exactly one proxy hop: what the caller adds before it changes nothing', async () => {
+  it('trusts exactly one proxy hop: what the caller adds before it changes nothing (REQ-LIM-014)', async () => {
     await start(true);
     for (let i = 0; i < READ_LIMIT; i++) {
       const res = await fetch(`${url}/probe`, {
