@@ -19,8 +19,9 @@ import type { SeedVars } from './plan';
  *
  * dev's Clerk test accounts (the dataset's testAccounts) are marked trusted submitters
  * and, like the fixture people, agree to the latest terms of use and testimony consent.
- * Its newcomer accounts (newcomerAccounts) go back to never having agreed to either, so their
- * next sign-in meets the terms step; a system user may clear a pointer, nobody else may.
+ * Its newcomer accounts (newcomerAccounts) get a new row that has agreed to neither, so their
+ * next sign-in meets the terms step, marked as dev-seed's so the nightly housekeeping never erases
+ * them as accounts that never agreed (RQ-58).
  *
  * Wiped: story (and, through its cascade, its status log), dev-seed's own storyFile rows,
  * idempotencyKey,
@@ -84,10 +85,23 @@ FOR $clerk IN $testAccounts {
   UPDATE $u SET testimonyConsent = $testimony, testimonyConsentAgreedAt = time::now()
     WHERE testimonyConsent != $testimony RETURN NONE;
 };
--- Plan 4e: dev's newcomer test accounts have agreed to nothing, on every run (data/0009's fill-in
--- recorded the ones that existed then as agreeing). A row is left for api-user to make.
-UPDATE user SET termsOfUse = NONE, testimonyConsent = NONE
-  WHERE clerkUserId IN $newcomerAccounts RETURN NONE;
+-- Plan 4e: dev's newcomer test accounts have agreed to nothing, on every run. Each reset remakes
+-- the account's row, so it is new (createdAt now) and has agreed to nothing, and marks it as
+-- dev-seed's (submitterLimits devSeed, dev only), so the nightly housekeeping never erases it as
+-- an account that never agreed (RQ-58: fn::account::never_agreed_due) however long it is until
+-- the next run. If it was erased anyway (before this rule, or by hand), its tombstone and its
+-- queued Clerk deletion go too, so the shared Clerk test user is never deleted and can always
+-- sign in again.
+FOR $clerk IN $newcomerAccounts {
+  LET $old = (SELECT VALUE id FROM user WHERE clerkUserId = $clerk);
+  DELETE submitterLimits WHERE user IN $old RETURN NONE;
+  DELETE user WHERE id IN $old RETURN NONE;
+  DELETE type::record('erasedIdentity', crypto::sha256($clerk)) RETURN NONE;
+  DELETE pendingDeletion WHERE kind = 'clerk_user' AND ref = $clerk RETURN NONE;
+  LET $u = (CREATE ONLY user CONTENT { clerkUserId: $clerk } RETURN id).id;
+  CREATE type::record('submitterLimits', record::id($u))
+    SET user = $u, devSeed = true RETURN NONE;
+};
 FOR $c IN $categories {
   CREATE type::record('themeCategory', $c.id) CONTENT { name: $c.name } RETURN NONE;
 };

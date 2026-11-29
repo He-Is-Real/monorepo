@@ -4,6 +4,7 @@ import {
   run,
   type TestDatabase,
 } from '@heisreal/database/integration-testing';
+import { ERASE_ACCOUNT } from '@heisreal/database';
 import type { Surreal } from 'surrealdb';
 import { DATASET } from '../src/app/dataset';
 import bunnyMedia from '../src/app/bunny-media.json';
@@ -330,16 +331,32 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     ]);
   });
 
-  it('puts dev’s newcomer test accounts back to never having agreed to anything (plan 4e)', async () => {
+  it('remakes dev’s newcomer test accounts, new and agreed to nothing, so housekeeping never erases them (plan 4e, RQ-58)', async () => {
     const migrator = await t.migrator();
-    // Agreed already, as data/0009's fill-in left every person who existed then.
+    // Agreed already, as data/0009's fill-in left every person who existed then, and made long
+    // ago; the second was erased for real ("Delete my account": its tombstone written and its
+    // Clerk deletion still queued, Clerk not reached yet).
     await run(
       migrator,
       `CREATE user:newcomer CONTENT {
-         clerkUserId: 'user_newcomer',
+         clerkUserId: 'user_newcomer', createdAt: time::now() - 400d,
          termsOfUse: fn::legal::latest('termsOfUseAgreement'), termsOfUseAgreedAt: time::now(),
          testimonyConsent: fn::legal::latest('testimonyConsent'), testimonyConsentAgreedAt: time::now()
-       }`,
+       };
+       CREATE user:newcomer_two SET clerkUserId = 'user_newcomer_not_signed_in';`,
+    );
+    await run(await t.service('api_user'), ERASE_ACCOUNT, {
+      clerkUserId: 'user_newcomer_not_signed_in',
+      reason: 'account_deleted',
+    });
+    expect(
+      await rows(
+        migrator,
+        `SELECT VALUE ref FROM pendingDeletion WHERE kind = 'clerk_user'`,
+      ),
+    ).toEqual(['user_newcomer_not_signed_in']);
+    expect(await rows(migrator, 'SELECT * FROM erasedIdentity')).toHaveLength(
+      1,
     );
     const withNewcomers = {
       ...vars(),
@@ -351,10 +368,25 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       await rows(
         migrator,
         `SELECT clerkUserId AS clerk, termsOfUse, termsOfUseAgreedAt, testimonyConsent,
-           testimonyConsentAgreedAt FROM user
-           WHERE clerkUserId IN ['user_newcomer', 'user_newcomer_not_signed_in']`,
+           testimonyConsentAgreedAt, createdAt > time::now() - 1h AS fresh,
+           (SELECT VALUE devSeed FROM ONLY type::record('submitterLimits', record::id($parent.id))) AS devSeed
+           FROM user
+           WHERE clerkUserId IN ['user_newcomer', 'user_newcomer_not_signed_in'] ORDER BY clerk`,
       ),
-    ).toEqual([{ clerk: 'user_newcomer' }]);
+    ).toEqual([
+      { clerk: 'user_newcomer', fresh: true, devSeed: true },
+      { clerk: 'user_newcomer_not_signed_in', fresh: true, devSeed: true },
+    ]);
+    expect(await rows(migrator, 'SELECT * FROM erasedIdentity')).toEqual([]);
+    // Nothing left to delete the shared Clerk test users.
+    expect(
+      await rows(
+        migrator,
+        `SELECT * FROM pendingDeletion WHERE kind = 'clerk_user'`,
+      ),
+    ).toEqual([]);
+    // Their age can't be backdated after the fact (createdAt is READONLY); libs/database's
+    // never-agreed suite shows such a marked account is never erased, however old.
   });
 
   it('is one transaction: a failure leaves the data as it was', async () => {

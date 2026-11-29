@@ -5,10 +5,13 @@ import { writeRetryLimit } from '@heisreal/logging/event';
 /**
  * Why an account is erased, one per caller. `account_deleted` is "Delete my account" (also
  * how a person withdraws all consent, plan 4e): the Clerk account is queued for deletion too;
+ * `terms_never_agreed` is the nightly housekeeping's erasure of an account that never agreed to
+ * the terms of use, 30 days after it was made (Joel 2026-11-28 RQ-58): queued the same way;
  * `clerk_user_deleted` is Clerk's `user.deleted` webhook: Clerk has already deleted it. Not
  * stored anywhere (an erased account is just `status = 'deleted'`).
  */
-export type ErasureReason = 'account_deleted' | 'clerk_user_deleted';
+export type ErasureReason =
+  'account_deleted' | 'clerk_user_deleted' | 'terms_never_agreed';
 
 /**
  * The fence a Clerk id's first sign-in and its erasure both write (`fence:identity-<sha256>`,
@@ -35,6 +38,34 @@ export function identityFence(clerkUserId: string): string {
 export const ERASE_ACCOUNT = `
   BEGIN TRANSACTION;
   LET $erased = fn::account::erase($clerkUserId, $reason);
+  $erased;
+  COMMIT TRANSACTION;`;
+
+/**
+ * Accounts that never agreed to any version of the terms of use and were made more than 30 days
+ * ago (Joel 2026-11-28 RQ-58, 2026-11-29 NA-1; `fn::account::never_agreed_due`), the oldest
+ * first: their user record ids, at most `$limit`. Run on housekeeping's login, whose user rule
+ * shows it no other row. Someone who agreed to an older version is never one of them.
+ */
+export const NEVER_AGREED_DUE = `
+  SELECT VALUE record::id(id) FROM user
+    WHERE termsOfUse = NONE AND status != 'deleted'
+      AND createdAt < fn::account::never_agreed_before()
+    ORDER BY createdAt ASC LIMIT $limit`;
+
+/**
+ * Erases one of those accounts (bind `$id`, a user record id) with {@link ERASE_ACCOUNT}'s
+ * `fn::account::erase`, on housekeeping's login, in one transaction: the tombstone, the Clerk
+ * account queued (`pendingDeletion` `clerk_user`, which the nightly pending-deletions chore
+ * deletes) and the stub row. The Clerk id is read inside the transaction and never leaves the
+ * database. A row no longer due (it agreed, or was erased, since it was picked) is invisible to
+ * that login, so nothing is done. Its second-to-last result is `[user, pending]`, or `[NONE, []]`.
+ */
+export const ERASE_NEVER_AGREED = `
+  BEGIN TRANSACTION;
+  LET $clerk = (SELECT VALUE clerkUserId FROM ONLY type::record('user', $id));
+  LET $erased = IF $clerk != NONE { fn::account::erase($clerk, 'terms_never_agreed') }
+    ELSE { [NONE, []] };
   $erased;
   COMMIT TRANSACTION;`;
 

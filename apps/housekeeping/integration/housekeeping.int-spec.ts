@@ -19,6 +19,7 @@ import {
   type Surreal,
   type SurrealTransaction,
 } from 'surrealdb';
+import { createHash } from 'node:crypto';
 import { CHORES } from '../src/app/chores';
 import type { ClerkUsers } from '../src/app/clerk';
 import { pendingDeletionsTask } from '../src/app/erasure';
@@ -1662,5 +1663,113 @@ describe('housekeeping startup without Clerk’s or Bunny’s key', () => {
       'clerk_user',
       'clerk_user',
     ]);
+  });
+});
+
+describe('housekeeping: accounts that never agreed to the terms (RQ-58)', () => {
+  let t: TestDatabase;
+  let migrator: Surreal;
+  let housekeeping: Surreal;
+  const logs: Record<string, unknown>[] = [];
+  const clerkDeleted: string[] = [];
+  const clerk: ClerkUsers = {
+    async delete(id: string) {
+      clerkDeleted.push(id);
+    },
+  };
+  const nightly = (over: Partial<TaskContext> = {}) =>
+    runTasks(
+      CHORES,
+      {
+        db: housekeeping,
+        stream: null,
+        clerk: null,
+        dryRun: false,
+        maxDeletions: 50,
+        now: NOW,
+        ...over,
+      },
+      (entry) => logs.push(entry),
+    );
+  const users = () =>
+    rows(
+      migrator,
+      `SELECT record::id(id) AS id, status, clerkUserId FROM user ORDER BY id`,
+    );
+  const chore = () =>
+    logs.filter((l) => l['task'] === 'never-agreed-accounts').at(-1);
+
+  beforeAll(async () => {
+    t = await TestDatabase.create();
+    migrator = await t.migrator();
+    housekeeping = await t.service('housekeeping');
+    // As a data load may (a system user sets createdAt): two accounts that never agreed, 31 days
+    // old; one 29 days old; one that agreed only to a version since replaced.
+    await run(
+      migrator,
+      `CREATE user:ida SET clerkUserId = 'user_ida', createdAt = time::now() - 31d;
+       CREATE user:jon SET clerkUserId = 'user_jon', createdAt = time::now() - 45d;
+       CREATE user:kim SET clerkUserId = 'user_kim', createdAt = time::now() - 29d;
+       CREATE user:lea SET clerkUserId = 'user_lea', createdAt = time::now() - 400d,
+         termsOfUse = termsOfUseAgreement:0, termsOfUseAgreedAt = time::now() - 399d;`,
+    );
+    await run(
+      await t.service('api_admin'),
+      `CREATE termsOfUseAgreement:1 CONTENT { content: 'Terms one', publishedBy: user:legal_admin }`,
+    );
+  });
+  afterAll(() => t?.close());
+
+  it('in a dry run, only reports the accounts it would erase, oldest first', async () => {
+    expect(await nightly({ dryRun: true })).toBe(0);
+    expect(chore()).toMatchObject({
+      dryRun: true,
+      selected: 2,
+      deleted: 0,
+      ids: ['jon', 'ida'],
+    });
+    expect((await users()).filter((u) => u['status'] === 'deleted')).toEqual(
+      [],
+    );
+  });
+
+  it('erases them at most maxDeletions a night: the stub, the tombstone and the Clerk account queued', async () => {
+    expect(await nightly({ maxDeletions: 1 })).toBe(0);
+    expect(chore()).toMatchObject({ deleted: 1, more: true, ids: ['jon'] });
+    expect(await nightly()).toBe(0);
+    expect(chore()).toMatchObject({ deleted: 1, more: false, ids: ['ida'] });
+    expect(await users()).toEqual([
+      { id: 'ida', status: 'deleted' },
+      { id: 'jon', status: 'deleted' },
+      { id: 'kim', status: 'active', clerkUserId: 'user_kim' },
+      { id: 'lea', status: 'active', clerkUserId: 'user_lea' },
+    ]);
+    expect(
+      (
+        await rows(migrator, 'SELECT VALUE record::id(id) FROM erasedIdentity')
+      ).sort(),
+    ).toEqual(
+      ['user_ida', 'user_jon']
+        .map((c) => createHash('sha256').update(c).digest('hex'))
+        .sort(),
+    );
+    expect(
+      await rows(
+        migrator,
+        'SELECT kind, ref FROM pendingDeletion ORDER BY ref',
+      ),
+    ).toEqual([
+      { kind: 'clerk_user', ref: 'user_ida' },
+      { kind: 'clerk_user', ref: 'user_jon' },
+    ]);
+    // The log names user record ids only, never a Clerk id.
+    expect(JSON.stringify(logs)).not.toMatch(/user_(ida|jon|kim|lea)/);
+  });
+
+  it('with Clerk’s key, the same night’s queued deletions remove the Clerk accounts', async () => {
+    expect(await nightly({ clerk })).toBe(0);
+    expect(clerkDeleted.sort()).toEqual(['user_ida', 'user_jon']);
+    expect(await rows(migrator, 'SELECT * FROM pendingDeletion')).toEqual([]);
+    expect(chore()).toMatchObject({ selected: 0, deleted: 0 });
   });
 });

@@ -5,21 +5,77 @@
 -- ---------------------------------------------------------------- user
 -- Only a reference to the Clerk user. Email, name and country live in Clerk;
 -- roles live in Clerk.
+-- Joel 2026-11-28 RQ-58, 2026-11-29 NA-1: the nightly housekeeping erases an account that never
+-- agreed to any terms of use once it is 30 days old (fn::account::never_agreed_due), with the
+-- same erasure as "Delete my account" (fn::account::erase). Its login sees only those rows, and
+-- erases only them (user_never_agreed_erasure): never a row that agreed to any version, however old.
+-- Its update rule leaves out the status, because the engine checks the row after the write too,
+-- when it is erased; the event checks the row before.
 DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
-  FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow],
+  FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow]
+    OR ($auth = service:housekeeping AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)),
   FOR create WHERE $auth = service:api_user,                       -- created on first use
   FOR update WHERE $auth IN [service:api_user, service:api_admin]  -- erasure (status)
     -- plan 4e: the person's own session agrees to the terms of use and the testimony consent
     -- (user_agreements: those four fields only)
-    OR (id = $auth AND $auth.status != 'deleted'),
+    OR (id = $auth AND $auth.status != 'deleted')
+    OR ($auth = service:housekeeping AND termsOfUse = NONE
+      AND createdAt < fn::account::never_agreed_before()),
   FOR delete NONE;
+-- How old an account that never agreed to the terms of use must be before the nightly clean-up
+-- erases it (Joel 2026-11-28 RQ-58: 30 days after it was created).
+DEFINE FUNCTION OVERWRITE fn::account::never_agreed_before() {
+  RETURN time::now() - 30d;
+};
+-- Whether a user row is due for that erasure, from its own fields: no terms of use ever agreed
+-- (termsOfUse is NONE; a person who agreed to an older version is never due, NA-1), not erased,
+-- and created before fn::account::never_agreed_before(), unless it is one of dev's test accounts
+-- (fn::account::dev_test_account). Takes the fields, not the record, so the user table's own rules
+-- can ask it without reading the row again.
+DEFINE FUNCTION OVERWRITE fn::account::never_agreed_due($id: any, $termsOfUse: any, $status: any, $createdAt: any) {
+  RETURN $termsOfUse = NONE AND $status != 'deleted' AND $createdAt != NONE
+    AND $createdAt < fn::account::never_agreed_before()
+    AND !fn::account::dev_test_account($id);
+};
+-- Whether `$id` is one of dev's Clerk test accounts: dev-seed marks each with submitterLimits
+-- devSeed, which submitterLimits_fence refuses anywhere but dev, so in every other environment
+-- this is always false. dev-seed's newcomer account never agrees and its tests may not run for
+-- weeks; erasing it would delete the shared Clerk test user.
+DEFINE FUNCTION OVERWRITE fn::account::dev_test_account($id: any) {
+  RETURN type::is_record($id, 'user')
+    AND (SELECT VALUE devSeed FROM ONLY type::record('submitterLimits', record::id($id))) = true;
+};
+-- Whether a user row due for that erasure has this Clerk id, or this Clerk id's fingerprint (the
+-- erasedIdentity key). For housekeeping's create rules on pendingDeletion and erasedIdentity: a
+-- query in a permission clause sees every row whoever asks (engine-gotchas), so the rule is
+-- spelled out here rather than left to housekeeping's user rule. The fingerprint has no index:
+-- it reads every user row, for the few erasures a night.
+-- Housekeeping's only write on a user row: erasing one that was due before the write.
+DEFINE EVENT OVERWRITE user_never_agreed_erasure ON user
+  WHEN $event = 'UPDATE' AND $auth = service:housekeeping
+  THEN {
+    IF !fn::account::never_agreed_due($before.id, $before.termsOfUse, $before.status, $before.createdAt)
+       OR $after.status != 'deleted' {
+      THROW 'never_agreed: housekeeping only erases an account that never agreed to the terms of use and is over 30 days old';
+    };
+  };
+DEFINE FUNCTION OVERWRITE fn::account::never_agreed_clerk_id($clerkUserId: any) {
+  RETURN array::len(SELECT VALUE id FROM user WHERE clerkUserId = $clerkUserId
+    AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)) > 0;
+};
+DEFINE FUNCTION OVERWRITE fn::account::never_agreed_fingerprint($fingerprint: any) {
+  RETURN array::len(SELECT VALUE id FROM user WHERE clerkUserId != NONE
+    AND crypto::sha256(clerkUserId) = $fingerprint
+    AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)) > 0;
+};
 -- The identity binding. Every person has one from creation (api-user's first use) until
 -- erasure. Cleared once: by api-user's erasure, in the same update that sets the status to
 -- deleted, leaving a stub (internal id + status; plan 4e: no agreement survives it).
 -- Never changed otherwise, and never set again after erasure: a compromised service must not
--- point a victim's record at its own token.
+-- point a victim's record at its own token. Housekeeping's erasure of an account that never
+-- agreed (RQ-58) clears it the same way, only on a due row (user_clerk_binding).
 DEFINE FIELD OVERWRITE clerkUserId   ON user TYPE option<string>
-  PERMISSIONS FOR update WHERE $auth = service:api_user OR $auth = NONE;
+  PERMISSIONS FOR update WHERE $auth IN [service:api_user, service:housekeeping] OR $auth = NONE;
 DEFINE EVENT OVERWRITE user_clerk_required ON user
   WHEN $event IN ['CREATE', 'UPDATE'] AND $after.clerkUserId = NONE AND $after.status != 'deleted'
   THEN { THROW 'clerkUserId can only be missing after erasure' };
@@ -28,7 +84,10 @@ DEFINE EVENT OVERWRITE user_clerk_binding ON user
    AND !(
      -- erasure: api-user clears it once, at the moment the status becomes deleted
      $after.clerkUserId = NONE AND $before.status != 'deleted' AND $after.status = 'deleted'
-       AND $auth = service:api_user
+       AND ($auth = service:api_user
+         -- RQ-58: housekeeping erases an account that never agreed, once it is due
+         OR ($auth = service:housekeeping
+           AND fn::account::never_agreed_due($before.id, $before.termsOfUse, $before.status, $before.createdAt)))
    )
   THEN { THROW 'clerkUserId can only be set at creation, and cleared once at erasure' };
 -- Erasure is final and always leaves a stub without a Clerk id.
@@ -36,7 +95,9 @@ DEFINE EVENT OVERWRITE user_erasure_final ON user              -- also on CREATE
   WHEN ($event = 'UPDATE' AND $before.status = 'deleted' AND $after.status != 'deleted')
     OR ($event IN ['CREATE', 'UPDATE'] AND $after.status = 'deleted' AND $after.clerkUserId != NONE)
   THEN { THROW 'an erased user stays erased, without a clerkUserId' };
-DEFINE FIELD OVERWRITE createdAt     ON user TYPE datetime VALUE $before OR time::now() READONLY;
+-- A system user may supply it (data loads, and tests that age an account: RQ-58's 30 days).
+DEFINE FIELD OVERWRITE createdAt     ON user TYPE datetime
+  VALUE $before OR (IF $auth = NONE AND $value != NONE { $value } ELSE { time::now() }) READONLY;
 -- Joel, 2026-11-04/05: whether the account still exists: 'active', or 'deleted' once erased
 -- (fn::account::erase), with no date and no reason. Every rule that asks "is this person
 -- erased?" asks status = 'deleted' (a row without one counts as active). Final: once deleted, a
@@ -166,9 +227,13 @@ DEFINE EVENT OVERWRITE user_erasure_favourites ON user
 -- never had a row (Clerk's user.deleted for someone who never used the API).
 -- user_not_erased_identity refuses that Clerk id for ever after, so a still-valid token can't
 -- recreate the person (#44's reproduction). Kept: dropping one would let a leftover Clerk account
--- back in. Only api-user's login reads or writes it.
+-- back in. Only api-user's login reads it. api-user's creates it, and housekeeping's (its erasure
+-- of an account that never agreed, RQ-58) only for the Clerk id of a user row due for that
+-- erasure, before the row is cleared (fn::account::never_agreed_fingerprint).
 DEFINE TABLE OVERWRITE erasedIdentity SCHEMAFULL PERMISSIONS
-  FOR select, create WHERE $auth = service:api_user,
+  FOR select WHERE $auth = service:api_user,
+  FOR create WHERE $auth = service:api_user
+    OR ($auth = service:housekeeping AND fn::account::never_agreed_fingerprint(record::id(id))),
   FOR update, delete NONE;
 DEFINE EVENT OVERWRITE erasedIdentity_fingerprint ON erasedIdentity
   WHEN $event = 'CREATE'
@@ -194,12 +259,16 @@ DEFINE EVENT OVERWRITE erasedIdentity_fingerprint ON erasedIdentity
 -- delete before it leaves the row, due again at finalPassAt (pendingDeletion_done), and only a
 -- delete from then on removes it; a repeat delete of the id moves it later (story_picture_folder),
 -- which also refuses the id to anyone but a system user while the row is queued. Only api-user and housekeeping read, delete or count tries on it;
--- only api-user's erasure writes rows itself (never an 'image' one).
+-- only api-user's erasure writes rows itself (never an 'image' one), and housekeeping's erasure of
+-- an account that never agreed (RQ-58) only a 'clerk_user' row naming the Clerk id of a user row
+-- due for that erasure, before the row is cleared (fn::account::never_agreed_clerk_id).
 DEFINE TABLE OVERWRITE pendingDeletion SCHEMAFULL PERMISSIONS
   FOR select, update WHERE $auth IN [service:api_user, service:housekeeping],
   FOR delete WHERE $auth IN [service:api_user, service:housekeeping]
     AND (finalPassAt = NONE OR finalPassAt <= time::now()),
-  FOR create WHERE $auth = service:api_user AND kind != 'image';
+  FOR create WHERE ($auth = service:api_user AND kind != 'image')
+    OR ($auth = service:housekeeping AND kind = 'clerk_user'
+      AND fn::account::never_agreed_clerk_id(ref));
 DEFINE FIELD OVERWRITE kind ON pendingDeletion TYPE string READONLY
   ASSERT $value IN ['bunny_video', 'image', 'clerk_user'];
 DEFINE FIELD OVERWRITE ref  ON pendingDeletion TYPE string READONLY
@@ -254,6 +323,10 @@ DEFINE FUNCTION OVERWRITE fn::erasure::retry_after($attempts: int) {
 -- Plan 4e: the stub keeps no agreement (the terms and testimony pointers are cleared with it), and
 -- nothing else kept (the tombstone) records consent. On a caller's own
 -- permissions (api-user's rights are exactly these); anyone else's leave nothing done.
+-- Housekeeping's login runs it too, for an account that never agreed to the terms of use and is 30
+-- days old (Joel 2026-11-28 RQ-58, 2026-11-29 NA-1; apps/housekeeping never-agreed.ts): its rules
+-- let it read and erase only such a row, write its tombstone and queue its Clerk account. Such an
+-- account has no stories, files or hearts (each needs the terms first), so nothing else opens.
 -- Accepted risk: api-user's own login can erase anyone's account. It destroys but discloses
 -- nothing, and a backup recovers the database rows in its export (not the Bunny media or the
 -- Clerk account erasure queues for deletion).
