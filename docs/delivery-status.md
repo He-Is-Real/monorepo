@@ -74,6 +74,7 @@ Almost everything is built. Four steps are left.
 
 - ✅ Sign up and sign in with Google or email
 - ✅ Agree to the terms, consent and privacy texts, and agree again when they change
+- ✅ A banner tells every visitor when the privacy notice has changed
 - ✅ Share a written, video or audio story, with a picture
 - ✅ Drafts save on their own, with "Save Draft and Exit"
 - ✅ Limits on how much and how often people can share, and how big a picture can be (admins can change them)

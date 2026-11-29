@@ -1,3 +1,4 @@
+import { PrivacyNoticeShown } from '@/components/consent/privacy-notice-banner-view';
 import { LegalMarkdown } from '@/components/legal/legal-markdown';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { NarrowColumn } from '@/components/page/page-header';
@@ -76,6 +77,10 @@ export function LegalDocumentPage({
               text={text}
               className="lg:[&_[data-legal-table]]:-mx-16"
             />
+            {/* This browser has now been shown this privacy-notice version: the banner stops. */}
+            {document === 'privacy-notice' && version.version === inForce && (
+              <PrivacyNoticeShown version={version.version} />
+            )}
           </article>
         ) : (
           <TryAgainLaterNotice data-legal-problem="unavailable" />

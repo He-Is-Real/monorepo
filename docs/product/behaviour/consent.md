@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-048
+Next id: REQ-CON-051
 
 ## The four texts
 
@@ -47,6 +47,9 @@ Next id: REQ-CON-048
 - **REQ-CON-025** When an upload is refused because the person hasn't agreed to the latest text, the same agree-again screen opens, and the upload carries on once they agree. [J-2026-11-01-UPL]
 - **REQ-CON-027** When the sharing text changes while someone is submitting, the submit is refused, the draft is kept, and they see the new text and decide again. [J-2026-11-01-CON]
 - **REQ-CON-028** Published stories stay up when a text changes. [J-2026-11-01-CON]
+- **REQ-CON-048** When the privacy notice has a newer version than the one this browser last showed, every Visitor and Signed-in person sees a banner "Our privacy notice has changed" with "Read what's changed" (the privacy notice) and "OK". [PB-1]
+- **REQ-CON-049** "Read what's changed", "OK" or opening the privacy notice stops the banner in that browser; a browser that has shown no version yet shows no banner. [PB-1]
+- **REQ-CON-050** Every new version of the privacy notice shows the banner. [PB-2]
 
 ## Consent texts page
 
@@ -59,6 +62,6 @@ Next id: REQ-CON-048
 
 ## Cookies and contact
 
-- **REQ-CON-035** The site uses only essential cookies and storage (sign-in, the light or dark choice, the video player's own settings), so there is no cookie banner, only a footer note linking to the privacy notice. [RQ-49]
+- **REQ-CON-035** The site uses only essential cookies and storage (sign-in, the light or dark choice, the newest privacy-notice version shown, the video player's own settings), so there is no cookie banner, only a footer note linking to the privacy notice. [PB-1]
 - **REQ-CON-036** Anything non-essential (for example analytics or error replay) needs the Visitor's opt-in first. [RQ-50]
 - **REQ-CON-037** Contact is an email link (info@heisreal.today), not a form, until emails exist. [RQ-51]

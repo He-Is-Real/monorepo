@@ -6,43 +6,23 @@ import {
   getLegalDocumentVersion,
   type PublicDocument,
 } from '@/lib/legal';
+import { currentLegalDocument } from '@/lib/current-legal';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
-
-const CURRENT_PATH = {
-  'privacy-notice': '/privacy',
-  'terms-of-use': '/terms',
-} as const;
-
-const VERSION_PATH = {
-  'privacy-notice': '/privacy/versions/[number]',
-  'terms-of-use': '/terms/versions/[number]',
-} as const;
 
 /** Thrown inside a saved copy's render when a text can't be read, so that render isn't kept. */
 class NotKept extends Error {}
 
 /**
- * /privacy and /terms (plan 4e): the latest version from api-public-read, per request or
- * from the page's saved copy (page-cache.config.ts), so a version an admin saves shows within
- * that time.
+ * /privacy and /terms (plan 4e): the latest version from api-public-read, through the one saved
+ * read the header's privacy-notice banner shares (current-legal.ts), so a version an admin saves
+ * shows within that row's time (page-cache.config.ts) on both.
  */
-export function CurrentDocument({ document }: { document: PublicDocument }) {
-  return cachedPage(
-    CURRENT_PATH[document],
-    (life) => savedCurrent(life, document),
-    () => renderCurrent(document, false),
-  );
-}
-
-async function savedCurrent(life: PageCacheLife, document: PublicDocument) {
-  'use cache';
-  cacheLife(life);
-  return renderCurrent(document, true);
-}
-
-async function renderCurrent(document: PublicDocument, keep: boolean) {
-  const doc = await getLegalDocument(document);
-  if (!doc && keep) throw new NotKept();
+export async function CurrentDocument({
+  document,
+}: {
+  document: PublicDocument;
+}) {
+  const doc = await currentLegalDocument(document);
   return (
     <LegalDocumentPage
       document={document}
@@ -53,6 +33,11 @@ async function renderCurrent(document: PublicDocument, keep: boolean) {
     />
   );
 }
+
+const VERSION_PATH = {
+  'privacy-notice': '/privacy/versions/[number]',
+  'terms-of-use': '/terms/versions/[number]',
+} as const;
 
 /** /privacy/versions/<n> and /terms/versions/<n> (from 0): one version, kept for ever. */
 export function DocumentVersion({
