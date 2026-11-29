@@ -10,15 +10,19 @@
 // in brackets: "… (REQ-SAV-001, REQ-SHR-029)". Fails on an unknown or removed behaviour id, on
 // two tests with one id, and with --base on a behaviour line added since the merge base that no
 // test names (unless planned or in NO_TEST below). Untested older lines are only counted.
-// Prints per-area counts; --untested <AREA> lists that area's behaviours with no test. In
-// GitHub Actions the full table goes to the run summary ($GITHUB_STEP_SUMMARY), never a file here.
+// Prints per-area counts; --untested <AREA> lists that area's behaviours with no test. With
+// TEST_LINKS_REPORT_DIR set (CI does), the full detail is written there as behaviour-coverage.md
+// and behaviour-coverage.json, which CI keeps as the run's "behaviour-coverage" artifact; the run
+// summary gets the counts only. Nothing is written into the repo.
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -307,26 +311,58 @@ if (untested) {
 }
 console.log(out.join('\n'));
 
-if (process.env.GITHUB_STEP_SUMMARY && !untested) {
+if (!untested) {
   const cell = (s) => s.replace(/\|/g, '\\|');
-  const md = [
-    '## Tests and the behaviours they prove',
-    '',
-    '```',
-    ...out,
-    '```',
-    '',
-    '| Behaviour | Line | Tests naming it |',
-    '| --- | --- | --- |',
-    ...counted.map(
-      ([id, b]) =>
-        `| ${id}${b.planned ? ' (planned)' : ''} | ${cell(b.text.slice(0, 120))} | ${
-          linked.has(id) ? linked.get(id).map(cell).join('<br>') : '**none**'
-        } |`,
-    ),
-    '',
-  ];
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n'));
+  const reportDir = process.env.TEST_LINKS_REPORT_DIR;
+  if (reportDir) {
+    mkdirSync(reportDir, { recursive: true });
+    const md = [
+      '# Tests and the behaviours they prove',
+      '',
+      '```',
+      ...out,
+      '```',
+      '',
+      '| Behaviour | Line | Tests naming it |',
+      '| --- | --- | --- |',
+      ...counted.map(
+        ([id, b]) =>
+          `| ${id}${b.planned ? ' (planned)' : ''} | ${cell(b.text.slice(0, 120))} | ${
+            linked.has(id) ? linked.get(id).map(cell).join('<br>') : '**none**'
+          } |`,
+      ),
+      '',
+    ];
+    writeFileSync(join(reportDir, 'behaviour-coverage.md'), md.join('\n'));
+    const json = {
+      commit: process.env.GITHUB_SHA ?? null,
+      behaviours: counted.map(([id, b]) => ({
+        id,
+        area: id.split('-')[1],
+        planned: Boolean(b.planned),
+        text: b.text,
+        tests: linked.get(id) ?? [],
+      })),
+    };
+    writeFileSync(
+      join(reportDir, 'behaviour-coverage.json'),
+      JSON.stringify(json, null, 2) + '\n',
+    );
+  }
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      [
+        '## Tests and the behaviours they prove',
+        '',
+        '```',
+        ...out,
+        '```',
+        '',
+        "Every behaviour and the tests naming it: the run's `behaviour-coverage` artifact.",
+        '',
+      ].join('\n'),
+    );
 }
 
 if (errors.length) {
