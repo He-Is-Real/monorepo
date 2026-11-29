@@ -63,7 +63,7 @@ async function filters(page: Page) {
   return page.getByRole('region', { name: 'Filters and sort' });
 }
 
-test('/moderation and a story under review fit, with 44 px targets', async ({
+test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)', async ({
   page,
 }) => {
   await useSession(page, 'moderator-fit');
@@ -159,7 +159,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('a moderator opens the list on waiting stories, oldest first, and reads a story with its history', async ({
+  test('a moderator opens the list on waiting stories, oldest first, and reads a story with its history (REQ-MOD-018, REQ-MOD-028, REQ-MOD-045, REQ-MOD-047)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-reads');
@@ -237,7 +237,7 @@ test.describe('moderation', () => {
   const decisions = (page: Page) => page.locator('[data-decisions]');
   const notice = (page: Page) => page.locator('[data-review-notice]');
 
-  test('approve publishes it; the page then offers to take it down', async ({
+  test('approve publishes it; the page then offers to take it down (REQ-MOD-066)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-approves'));
@@ -254,7 +254,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('send back and reject need a note, which the person will read', async ({
+  test('send back and reject need a note, which the person will read (REQ-MOD-056)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-sends-back'));
@@ -292,7 +292,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('the first decision wins (D-1): the second moderator is told and the page refreshes', async ({
+  test('the first decision wins (D-1): the second moderator is told and the page refreshes (REQ-MOD-062, REQ-MOD-064)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-second'));
@@ -310,7 +310,7 @@ test.describe('moderation', () => {
     ]);
   });
 
-  test('approval waits for the media, in plain words; only an Admin approves anyway, never in the upload-link hour (REQ-SAV-005)', async ({
+  test('approval waits for the media, in plain words; only an Admin approves anyway, never in the upload-link hour (REQ-SAV-005, REQ-MOD-065, REQ-MOD-088, REQ-MOD-090, REQ-MOD-091)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-waits'));
@@ -345,7 +345,7 @@ test.describe('moderation', () => {
     ).toHaveCount(0);
   });
 
-  test('take down a published story with a reason, and show it again (G5)', async ({
+  test('take down a published story with a reason, and show it again (G5) (REQ-MOD-057)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-takes-down'));
@@ -376,7 +376,7 @@ test.describe('moderation', () => {
     await expect(page.locator('[data-review-status]')).toHaveText('Published');
   });
 
-  test('an audio file still being processed says so, with no player', async ({
+  test('an audio file still being processed says so, with no player (REQ-MOD-051)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-processing');
@@ -408,7 +408,7 @@ test.describe('moderation', () => {
     ).toHaveCount(0);
   });
 
-  test('a story sent back automatically shows it in its history, and an open page says when it changes', async ({
+  test('a story sent back automatically shows it in its history, and an open page says when it changes (REQ-MOD-052, REQ-MOD-053, REQ-MOD-054)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-left');
@@ -509,7 +509,7 @@ test.describe('moderation', () => {
 
   // Every story that isn't public, by state; drafts for Admins only. The
   // states are tabs with counts, links in the address (Back works).
-  test('a moderator moves between the states’ tabs, each with its count', async ({
+  test('a moderator moves between the states’ tabs, each with its count (REQ-MOD-025, REQ-MOD-026, REQ-MOD-027, REQ-MOD-071)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-states');
@@ -568,7 +568,7 @@ test.describe('moderation', () => {
 
   // Joel, 2026-11-17: search, sort, formats (any) and themes (all) in the side
   // panel, every one of them in the address.
-  test('a moderator searches, sorts and filters by format and theme, and clears the filters', async ({
+  test('a moderator searches, sorts and filters by format and theme, and clears the filters (REQ-MOD-029, REQ-MOD-031, REQ-MOD-036)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-filters');
@@ -696,7 +696,7 @@ test.describe('moderation', () => {
   });
 
   // Codex round 1: two quick choices both count, even before the first has reached the address.
-  test('a format and a theme chosen quickly, before the page has caught up, both count', async ({
+  test('a format and a theme chosen quickly, before the page has caught up, both count (REQ-MOD-035)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-quick');
@@ -792,7 +792,7 @@ test.describe('moderation', () => {
   });
 
   // On Waiting for review, the time turns orange after 2 days and red after 7.
-  test('the Waiting column shows how long each story has waited, orange after 2 days and red after 7', async ({
+  test('the Waiting column shows how long each story has waited, orange after 2 days and red after 7 (REQ-MOD-040, REQ-MOD-136)', async ({
     page,
   }) => {
     await page.clock.setFixedTime(new Date('2026-11-08T10:00:00.000Z'));
@@ -825,7 +825,7 @@ test.describe('moderation', () => {
   });
 
   // Phones: the tabs scroll sideways; the panel folds into "Filters and sort (N)".
-  test('on a phone the filters fold into “Filters and sort”, counting those on', async ({
+  test('on a phone the filters fold into “Filters and sort”, counting those on (REQ-MOD-044)', async ({
     page,
   }, info) => {
     test.skip(info.project.name !== 'phone-320', 'phones only');
@@ -855,7 +855,7 @@ test.describe('moderation', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('an Admin also lists drafts never sent, and opens one (REQ-ADM-028)', async ({
+  test('an Admin also lists drafts never sent, and opens one (REQ-ADM-028, REQ-MOD-025, REQ-MOD-048)', async ({
     page,
   }) => {
     await useSession(page, 'admin-drafts');
@@ -879,7 +879,7 @@ test.describe('moderation', () => {
   });
 
   // Admins delete a story in any state, after one question; Moderators never see it.
-  test('an Admin deletes a story after “This can’t be undone”; a moderator has no Delete', async ({
+  test('an Admin deletes a story after “This can’t be undone”; a moderator has no Delete (REQ-MOD-079)', async ({
     page,
   }) => {
     await useSession(page, fresh('admin-deletes'));
@@ -918,7 +918,7 @@ test.describe('moderation', () => {
   });
 
   // Joel, 2026-11-20: a rejection or a take-down can be overturned.
-  test('a rejected story can be put back in the waiting list, then decided again', async ({
+  test('a rejected story can be put back in the waiting list, then decided again (REQ-MOD-072)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-puts-back'));
@@ -956,7 +956,7 @@ test.describe('moderation', () => {
     await expect(page.locator('[data-review-status]')).toHaveText('Published');
   });
 
-  test('any taken-down story can be shown again, sent back or rejected; a rejected one sent back', async ({
+  test('any taken-down story can be shown again, sent back or rejected; a rejected one sent back (REQ-MOD-068)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-rejects-hidden'));
@@ -994,7 +994,7 @@ test.describe('moderation', () => {
   });
 
   // Take down on the story's public page, for moderators only.
-  test('a moderator takes a story down from its public page; others never see the button (REQ-LOOK-014)', async ({
+  test('a moderator takes a story down from its public page; others never see the button (REQ-LOOK-014, REQ-MOD-060)', async ({
     page,
   }) => {
     const story = `${WEB_SIGNED_IN_URL}/stories/test-story-walking-skeleton`;
@@ -1077,7 +1077,7 @@ test.describe('moderation', () => {
     }
   });
 
-  test('an admin’s menu has Moderation beside the admin pages', async ({
+  test('an admin’s menu has Moderation beside the admin pages (REQ-MOD-018)', async ({
     page,
   }) => {
     await useSession(page, 'admin-menu');
@@ -1095,7 +1095,7 @@ test.describe('moderation', () => {
     ]);
   });
 
-  test('an admin, never a moderator, sees the email and address a story was sent with, and blocks each on the page (EM-1, EM-2)', async ({
+  test('an admin, never a moderator, sees the email and address a story was sent with, and blocks each on the page (EM-1, EM-2) (REQ-MOD-022)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-no-sender');
@@ -1155,7 +1155,7 @@ test.describe('moderation', () => {
     ).toHaveText('Blocked');
   });
 
-  test('the history names the staff member who took each action, to staff (EM-1)', async ({
+  test('the history names the staff member who took each action, to staff (EM-1) (REQ-MOD-014, REQ-MOD-015)', async ({
     page,
   }) => {
     await useSession(page, fresh('admin-approves-named'));

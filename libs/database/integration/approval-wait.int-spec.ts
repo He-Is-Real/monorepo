@@ -151,7 +151,7 @@ describe('a moderator’s approval waits for the media', () => {
   afterAll(() => t?.close());
 
   describe('the upload cooldown', () => {
-    it('refuses while the video’s upload link could still be used, saying when it can be approved', async () => {
+    it('refuses while the video’s upload link could still be used, saying when it can be approved (REQ-MOD-088)', async () => {
       const id = await waiting({ video: '30m' });
       expect(await approve(id)).toEqual({
         ok: false,
@@ -162,13 +162,13 @@ describe('a moderator’s approval waits for the media', () => {
       expect(await statusOf(id)).toBe('pending');
     });
 
-    it('approves once the video’s hour is up', async () => {
+    it('approves once the video’s hour is up (REQ-MOD-089)', async () => {
       const id = await waiting({ video: '61m' });
       expect(await approve(id)).toMatchObject({ ok: true });
       expect(await statusOf(id)).toBe('approved');
     });
 
-    it('a picture’s link lasts 10 minutes', async () => {
+    it('a picture’s link lasts 10 minutes (REQ-MOD-089)', async () => {
       const recent = await waiting({ picture: '5m' });
       expect(await approve(recent)).toMatchObject({
         ok: false,
@@ -188,7 +188,7 @@ describe('a moderator’s approval waits for the media', () => {
       });
     });
 
-    it('a resume’s new link starts the wait again', async () => {
+    it('a resume’s new link starts the wait again (REQ-MOD-089)', async () => {
       const id = `wait_${++n}`;
       await draft(pat, id, { primaryFormat: 'video', body: undefined });
       await run(
@@ -240,7 +240,7 @@ describe('a moderator’s approval waits for the media', () => {
   });
 
   describe('an open media job', () => {
-    it('refuses while a job for the story’s video is open, and approves once it ends (REQ-SAV-005)', async () => {
+    it('refuses while a job for the story’s video is open, and approves once it ends (REQ-SAV-005, REQ-MOD-090)', async () => {
       const id = await waiting({ video: '1d' });
       const job = await openJob(`${id}-media`);
       expect(await approve(id)).toEqual({
@@ -253,7 +253,7 @@ describe('a moderator’s approval waits for the media', () => {
       expect(await approve(id)).toMatchObject({ ok: true });
     });
 
-    it('an audio story whose picture video is still being made can’t be approved (REQ-SAV-005)', async () => {
+    it('an audio story whose picture video is still being made can’t be approved (REQ-SAV-005, REQ-MOD-090, REQ-MOD-155)', async () => {
       const id = await waiting({ audio: '1d', picture: '1d' });
       const job = await openJob(`${id}-media`, 'render', 'picture_changed');
       expect(await approve(id)).toMatchObject({
@@ -264,7 +264,7 @@ describe('a moderator’s approval waits for the media', () => {
       expect(await approve(id)).toMatchObject({ ok: true });
     });
 
-    it('a job for the story’s picture counts too (REQ-SAV-005)', async () => {
+    it('a job for the story’s picture counts too (REQ-SAV-005, REQ-MOD-090)', async () => {
       const id = await waiting({ picture: '1d' });
       await openJob(await fileOf(id, 'image.file'));
       expect(await approve(id)).toMatchObject({
@@ -273,7 +273,7 @@ describe('a moderator’s approval waits for the media', () => {
       });
     });
 
-    it('doesn’t stop the system hiding the story and showing it again', async () => {
+    it('doesn’t stop the system hiding the story and showing it again (REQ-MOD-093)', async () => {
       const id = await waiting({ video: '1d' });
       expect(await approve(id)).toMatchObject({ ok: true });
       const key = `${id}-media`;
@@ -317,7 +317,7 @@ describe('a moderator’s approval waits for the media', () => {
   });
 
   describe('an Admin may skip the processing, never the upload cooldown (G11)', () => {
-    it('during the cooldown approve anyway is refused too, saying when it can be approved (REQ-SAV-005)', async () => {
+    it('during the cooldown approve anyway is refused too, saying when it can be approved (REQ-SAV-005, REQ-MOD-091)', async () => {
       const id = await waiting({ video: '5m' });
       await openJob(`${id}-media`);
       expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
@@ -329,7 +329,7 @@ describe('a moderator’s approval waits for the media', () => {
       expect(await statusOf(id)).toBe('pending');
     });
 
-    it('approves with a job still open once the cooldown is over, and the entry records it for api-admin only (REQ-SAV-005)', async () => {
+    it('approves with a job still open once the cooldown is over, and the entry records it for api-admin only (REQ-SAV-005, REQ-MOD-091)', async () => {
       const id = await waiting({ video: '1d' });
       await openJob(`${id}-media`);
       expect(await approve(id)).toMatchObject({

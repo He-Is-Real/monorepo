@@ -376,7 +376,7 @@ describe('approval waits for media processing (A2, R12)', () => {
         `processing = 'failed'`,
         'the story’s image hasn’t finished processing',
       ],
-    ])('is refused for %s', async (_name, make, set, message) => {
+    ])('is refused for %s (REQ-MOD-086)', async (_name, make, set, message) => {
       await refusedApproval(await pending(make, set), message);
     });
 
@@ -384,25 +384,28 @@ describe('approval waits for media processing (A2, R12)', () => {
       ['a processed video', video],
       ['a processed audio file', audio],
       ['a written story with a checked picture', written],
-    ])('publishes %s, recording the files it reviewed', async (_name, make) => {
-      const id = await make();
-      expect(await submit(pat, id)).toHaveLength(1);
-      await answered(workflow, id);
-      await processed(workflow, id);
-      await approve(admin, id);
-      expect(await published(id)).toEqual([`story:${id}`]);
-      expect(await current(id)).toMatchObject(
-        make === written
-          ? {
-              status: 'approved',
-              reviewedImageFile: `storyFile:⟨${await fileOf(id, 'image')}⟩`,
-            }
-          : {
-              status: 'approved',
-              reviewedMediaFile: `storyFile:${await fileOf(id)}`,
-            },
-      );
-    });
+    ])(
+      'publishes %s, recording the files it reviewed (REQ-MOD-099)',
+      async (_name, make) => {
+        const id = await make();
+        expect(await submit(pat, id)).toHaveLength(1);
+        await answered(workflow, id);
+        await processed(workflow, id);
+        await approve(admin, id);
+        expect(await published(id)).toEqual([`story:${id}`]);
+        expect(await current(id)).toMatchObject(
+          make === written
+            ? {
+                status: 'approved',
+                reviewedImageFile: `storyFile:⟨${await fileOf(id, 'image')}⟩`,
+              }
+            : {
+                status: 'approved',
+                reviewedMediaFile: `storyFile:${await fileOf(id)}`,
+              },
+        );
+      },
+    );
 
     it.each(THUMBNAIL_PATH_CASES.map((c) => [c.why, c] as const))(
       'an audio thumbnail path: %s',
@@ -503,7 +506,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       ],
       ['a picture marked failed', written, `processing = 'failed'`, 'image'],
     ])(
-      'hides it on %s, and shows it again when the same file is ready',
+      'hides it on %s, and shows it again when the same file is ready (REQ-MOD-098, REQ-MOD-149, REQ-MOD-150)',
       async (_name, make, set, which) => {
         const id = await live(make);
         const publishedAt = (await current(id))?.['publishedAt'];
@@ -544,7 +547,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       ).toHaveLength(1);
     });
 
-    it('the person can’t mark it hidden or shown again; the system’s show-again needs the reviewed files, ready', async () => {
+    it('the person can’t mark it hidden or shown again; the system’s show-again needs the reviewed files, ready (REQ-MOD-099)', async () => {
       const id = await live(video);
       expect(
         await outcome(
@@ -569,7 +572,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       await expectHidden(id);
     });
 
-    it('other files stay hidden: a moderator must review them, and their approval records them', async () => {
+    it('other files stay hidden: a moderator must review them, and their approval records them (REQ-MOD-099)', async () => {
       const id = await live(video);
       await setFile(id, `processing = 'processing'`);
       await expectHidden(id);
@@ -598,7 +601,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       await expectLive(id);
     });
 
-    it('pointing a published story at another file, even a ready one, hides it (media_changed)', async () => {
+    it('pointing a published story at another file, even a ready one, hides it (media_changed) (REQ-MOD-149, REQ-MOD-150)', async () => {
       const id = await live(written);
       await run(
         migrator,
@@ -738,7 +741,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       ['a video', video],
       ['an audio file', audio],
     ])(
-      'waiting for review: %s that fails goes back to its owner, who uploads another and sends it again',
+      'waiting for review: %s that fails goes back to its owner, who uploads another and sends it again (REQ-MOD-102)',
       async (_name, make) => {
         const id = await waiting(make);
         expect(await setFile(id, `processing = 'failed'`)).toMatchObject({
@@ -766,7 +769,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       },
     );
 
-    it('published: a final failure sends it back at once, with no hide first (G2)', async () => {
+    it('published: a final failure sends it back at once, with no hide first (G2) (REQ-MOD-102)', async () => {
       const id = await live(video);
       await setFile(id, `processing = 'failed'`);
       await sentBack(id);
@@ -777,7 +780,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       ]);
     });
 
-    it('off the site while its file isn’t ready, then failed: sent back', async () => {
+    it('off the site while its file isn’t ready, then failed: sent back (REQ-MOD-102)', async () => {
       const id = await live(video);
       await setFile(id, `processing = 'processing'`);
       expect(await statusOf(id)).toBe('hidden');

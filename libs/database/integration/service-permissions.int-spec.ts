@@ -326,7 +326,7 @@ describe('service identities (D13)', () => {
       ).toEqual(before);
     });
 
-    it('moderates through the status log only, naming the moderator (R6)', async () => {
+    it('moderates through the status log only, naming the moderator (R6) (REQ-MOD-002, REQ-MOD-009)', async () => {
       await draft(await t.person('user_ann'), 'ann_mod');
       await submit(await t.person('user_ann'), 'ann_mod');
       // Every moderator entry names the moderator.

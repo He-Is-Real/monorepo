@@ -166,7 +166,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('from the account menu: every status, its feedback and what each one offers (REQ-PRO-001, REQ-PRO-002, REQ-PRO-004, REQ-PRO-005, REQ-PRO-006)', async ({
+  test('from the account menu: every status, its feedback and what each one offers (REQ-PRO-001, REQ-PRO-002, REQ-PRO-004, REQ-PRO-005, REQ-PRO-006, REQ-MOD-058)', async ({
     page,
     request,
   }) => {

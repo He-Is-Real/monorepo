@@ -271,7 +271,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
         )
       )[0] ?? null;
 
-    it('is refused while Bunny shows another picture, and allowed once it shows the story’s', async () => {
+    it('is refused while Bunny shows another picture, and allowed once it shows the story’s (REQ-MOD-155)', async () => {
       const { id, render } = await inReview();
       await run(
         workflow,
@@ -540,7 +540,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
       ]);
     });
 
-    it('on the site’s default background (no picture): the entry says recording', async () => {
+    it('on the site’s default background (no picture): the entry says recording (REQ-MOD-105)', async () => {
       const { id, audio } = await audioDraft();
       const made = await makeRender(id, audio);
       await move(id, made.render);

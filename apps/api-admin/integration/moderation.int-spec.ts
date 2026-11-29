@@ -175,7 +175,7 @@ describe('moderation, the read side (api-admin)', () => {
     await t?.close();
   });
 
-  it('the list opens on waiting stories, oldest sent first, page by page', async () => {
+  it('the list opens on waiting stories, oldest sent first, page by page (REQ-MOD-028)', async () => {
     const expected = ['ann_pending', 'ann_video', 'bob_pending', 'ann_doubt'];
     expect(await list('', 1)).toEqual(expected);
     expect(await list('state=pending')).toEqual(expected);
@@ -217,7 +217,7 @@ describe('moderation, the read side (api-admin)', () => {
     }
   });
 
-  it('moderators see each state that isn’t public, with what put it there; a theme narrows it', async () => {
+  it('moderators see each state that isn’t public, with what put it there; a theme narrows it (REQ-MOD-023)', async () => {
     const rows = async (query: string) =>
       (await get(`/v1/moderation/stories?${query}`)).body.data.map(
         (r: { id: string; state: string; action: string | null }) => [
@@ -245,7 +245,7 @@ describe('moderation, the read side (api-admin)', () => {
   });
 
   // "admins can also see never sent drafts too".
-  it('only an Admin sees drafts never sent, on the list and on their review page', async () => {
+  it('only an Admin sees drafts never sent, on the list and on their review page (REQ-MOD-025, REQ-MOD-048)', async () => {
     const refused = await get('/v1/moderation/stories?state=draft');
     expect([refused.status, refused.body.code]).toEqual([403, 'role_required']);
     expect((await get('/v1/moderation/stories/ann_draft')).status).toBe(404);
@@ -302,7 +302,7 @@ describe('moderation, the read side (api-admin)', () => {
       );
     });
 
-    it('a title search ignores capitals and spaces around it', async () => {
+    it('a title search ignores capitals and spaces around it (REQ-MOD-029)', async () => {
       expect(await ids('q=hospital')).toEqual(['ann_both']);
       expect(await ids('q=%20%20Hospital%20')).toEqual(['ann_both']);
       expect(await ids('q=STORY%20ANN')).toEqual([
@@ -313,7 +313,7 @@ describe('moderation, the read side (api-admin)', () => {
       expect(await ids('q=nothing%20like%20it')).toEqual([]);
     });
 
-    it('one format and a theme, as browse: with the search, each must pass', async () => {
+    it('one format and a theme, as browse: with the search, each must pass (REQ-MOD-029)', async () => {
       expect(await ids('format=video')).toEqual(['ann_video']);
       expect(await ids('format=written')).toEqual([
         'ann_pending',
@@ -331,7 +331,7 @@ describe('moderation, the read side (api-admin)', () => {
     });
 
     // Joel, 2026-11-21: themes stack as on browse, a story carrying every one.
-    it('stacked themes, as browse: only the stories with every chosen theme, at most 10', async () => {
+    it('stacked themes, as browse: only the stories with every chosen theme, at most 10 (REQ-MOD-033)', async () => {
       expect(await ids('theme=common')).toContain('ann_both');
       expect(await ids('theme=doubt&theme=common')).toEqual(['ann_both']);
       expect(await ids('theme=common&theme=doubt')).toEqual(['ann_both']);
@@ -348,7 +348,7 @@ describe('moderation, the read side (api-admin)', () => {
       ).toBe(400);
     });
 
-    it('sorts oldest (the default) or newest by when it entered its state, or by when it last changed', async () => {
+    it('sorts oldest (the default) or newest by when it entered its state, or by when it last changed (REQ-MOD-036)', async () => {
       const oldest = [
         'ann_pending',
         'ann_video',
@@ -392,7 +392,7 @@ describe('moderation, the read side (api-admin)', () => {
       expect(elsewhere.status).toBe(400);
     });
 
-    it('counts each state whatever the filters, and this state’s formats with the search and theme but not the format', async () => {
+    it('counts each state whatever the filters, and this state’s formats with the search and theme but not the format (REQ-MOD-027, REQ-MOD-031)', async () => {
       const counted = async (query: string, role = 'Moderator') =>
         (await get(`/v1/moderation/stories?${query}`, { role })).body.counts;
       const everyState = {
@@ -495,7 +495,7 @@ describe('moderation, the read side (api-admin)', () => {
     });
   });
 
-  it('a story under review: its words, picture and a one-hour player link, and its history with moderators’ notes', async () => {
+  it('a story under review: its words, picture and a one-hour player link, and its history with moderators’ notes (REQ-MOD-022)', async () => {
     const before = Math.floor(Date.now() / 1000);
     const { status, body } = await get('/v1/moderation/stories/ann_video');
     expect(status).toBe(200);
@@ -558,7 +558,7 @@ describe('moderation, the read side (api-admin)', () => {
     expect(JSON.stringify(revised.body)).not.toMatch(/user_|submitter|"by"/);
   });
 
-  it('every state the list shows opens, and a published story (MD-1: Take down from its page)', async () => {
+  it('every state the list shows opens, and a published story (MD-1: Take down from its page) (REQ-MOD-048)', async () => {
     for (const [id, status] of [
       ['bob_live', 'approved'],
       ['ann_editing', 'editing'],
@@ -716,7 +716,7 @@ describe('moderation, the read side (api-admin)', () => {
   });
 
   // M3 plan concern C2: the role check is the only thing between a User and these routes.
-  it('a User is refused on both routes', async () => {
+  it('a User is refused on both routes (REQ-MOD-019)', async () => {
     for (const path of [
       '/v1/moderation/stories',
       '/v1/moderation/stories/ann_video',

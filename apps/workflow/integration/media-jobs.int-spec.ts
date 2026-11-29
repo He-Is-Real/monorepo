@@ -344,7 +344,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     expect(await file(current)).not.toHaveProperty('processing');
   });
 
-  it('records still encoding, failed (RE-1: at once, no re-encode), and gone (deleted at Bunny)', async () => {
+  it('records still encoding, failed (RE-1: at once, no re-encode), and gone (deleted at Bunny) (REQ-MOD-106)', async () => {
     const encoding = await videoStory();
     const unusable = await videoStory();
     const gone = await videoStory();
@@ -383,7 +383,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
     });
   });
 
-  it('a published story hides while Bunny has lost its video and comes back when it is ready again', async () => {
+  it('a published story hides while Bunny has lost its video and comes back when it is ready again (REQ-MOD-098)', async () => {
     const { story, video } = await videoStory();
     await answer(video, ready(story));
     await submit(pat, story);
@@ -580,7 +580,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       expect(await file(other)).toEqual({});
     });
 
-    it('a waiting story: Bunny’s failure sends it back at once (file_unusable), with no re-encode (REQ-PRO-007)', async () => {
+    it('a waiting story: Bunny’s failure sends it back at once (file_unusable), with no re-encode (REQ-PRO-007, REQ-MOD-102)', async () => {
       const { story, video } = await videoStory();
       await submit(pat, story);
       const id = await queue(video, 'bunny_failed');
@@ -613,7 +613,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       ).toEqual([]);
     });
 
-    it('a published story leaves the site and goes back to its owner at once (G2, RE-1) (REQ-PRO-007)', async () => {
+    it('a published story leaves the site and goes back to its owner at once (G2, RE-1) (REQ-PRO-007, REQ-MOD-102)', async () => {
       const { story, video } = await videoStory();
       await answer(video, ready(story));
       await submit(pat, story);
