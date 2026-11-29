@@ -24,7 +24,7 @@ Next id: REQ-SHR-142
 
 ## When sharing opens
 
-- **REQ-SHR-125** Public submissions open only once confirmation emails work, so nobody shares a story without a confirmation; the site may go live first, as the 24 imported stories need no emails. [D95]
+- **REQ-SHR-125** Public submissions open only once confirmation emails work, so nobody shares a story without a confirmation. [D95]
 
 ## Story types
 

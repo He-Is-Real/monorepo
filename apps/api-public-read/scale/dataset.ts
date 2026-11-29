@@ -231,10 +231,10 @@ export async function loadDataset(
        LET $testimony = fn::legal::latest('testimonyConsent');
        FOR $i IN 0..$people {
          LET $u = type::record('user', 'sp_' + <string> $i);
-         CREATE $u CONTENT { termsOfUse: $terms, termsOfUseAgreedAt: time::now(), testimonyConsent: $testimony, testimonyConsentAgreedAt: time::now() } RETURN NONE;
+         CREATE $u CONTENT { clerkUserId: 'fixture_' + record::id($u), termsOfUse: $terms, termsOfUseAgreedAt: time::now(), testimonyConsent: $testimony, testimonyConsentAgreedAt: time::now() } RETURN NONE;
          CREATE type::record('submitterLimits', record::id($u)) SET user = $u, trusted = true RETURN NONE;
        };
-       CREATE user:sp_moderator RETURN NONE;
+       CREATE user:sp_moderator SET clerkUserId = 'fixture_sp_moderator' RETURN NONE;
        FOR $c IN 0..$categories {
          CREATE type::record('themeCategory', 'c' + <string> $c) SET name = 'Category ' + <string> $c RETURN NONE;
          FOR $k IN 0..$perCategory {

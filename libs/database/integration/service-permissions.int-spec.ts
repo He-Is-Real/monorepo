@@ -220,6 +220,14 @@ describe('service identities (D13)', () => {
         'user:bob',
         'user:moderator',
       ]);
+      // Every person has a Clerk id from creation until erasure, whoever writes the row.
+      for (const writer of [db, migrator]) {
+        expect(await outcome(writer, 'CREATE user:no_clerk')).toEqual({
+          ok: false,
+          error: expect.stringContaining('clerkUserId can only be missing'),
+        });
+      }
+      expect(await truth('SELECT * FROM user:no_clerk')).toEqual([]);
       // Rebinding is refused by the user_clerk_binding event (api_user may only clear it,
       // once, at erasure, in the same update that sets the status to deleted).
       expect(
@@ -376,21 +384,6 @@ describe('service identities (D13)', () => {
           'SELECT title, fn::story::status_of($this) AS status FROM story:ann_mod',
         ),
       ).toEqual([{ title: 'Story ann_mod', status: 'editing' }]);
-    });
-
-    it('links a legacy person to a Clerk account once; the binding never changes after', async () => {
-      const db = svc.admin;
-      await run(migrator, 'CREATE user:legacy1');
-      await run(db, `UPDATE user:legacy1 SET clerkUserId = 'user_legacy1'`);
-      expect(await truth('SELECT VALUE clerkUserId FROM user:legacy1')).toEqual(
-        ['user_legacy1'],
-      );
-      expect(
-        await outcome(db, `UPDATE user:legacy1 SET clerkUserId = 'user_other'`),
-      ).toEqual({
-        ok: false,
-        error: expect.stringContaining('clerkUserId can only be linked once'),
-      });
     });
   });
 

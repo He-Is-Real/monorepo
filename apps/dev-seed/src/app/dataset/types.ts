@@ -82,9 +82,9 @@ export interface StoryFixture {
 }
 
 export interface Dataset {
-  /** Fixture people: user:<id>, no Clerk account, so nobody can sign in as them. */
+  /** Fixture people: user:<id>, with a made-up Clerk id (`fixture_<id>`), so nobody can sign in as them. */
   people: string[];
-  /** The fixture moderator who wrote every review (no Clerk account either). */
+  /** The fixture moderator who wrote every review (a made-up Clerk id too). */
   moderator: string;
   categories: ThemeCategoryFixture[];
   themes: ThemeFixture[];

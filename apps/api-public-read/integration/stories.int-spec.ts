@@ -19,10 +19,11 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     t = await TestDatabase.create();
     // One obviously fake, published story, loaded by the migrator as system data (as the
     // walking skeleton's old seed did): its submitter agreed to the testimony consent, which
-    // publishing needs, and has no Clerk account, so nobody can sign in as them.
+    // publishing needs, and has a made-up Clerk id, so nobody can sign in as them.
     await run(
       await t.migrator(),
       `CREATE user:dev_seed CONTENT {
+         clerkUserId: 'fixture_dev_seed',
          termsOfUse: termsOfUseAgreement:0, termsOfUseAgreedAt: time::now(),
          testimonyConsent: testimonyConsent:0, testimonyConsentAgreedAt: time::now()
        };

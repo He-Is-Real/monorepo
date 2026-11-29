@@ -60,6 +60,7 @@ describe('the public answer cache (R13)', () => {
     await run(
       await t.migrator(),
       `CREATE user:cache_seed CONTENT {
+         clerkUserId: 'fixture_cache_seed',
          termsOfUse: termsOfUseAgreement:0, termsOfUseAgreedAt: time::now(),
          testimonyConsent: testimonyConsent:0, testimonyConsentAgreedAt: time::now()
        };

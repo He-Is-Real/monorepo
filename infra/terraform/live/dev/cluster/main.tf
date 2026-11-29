@@ -134,7 +134,9 @@ module "cluster" {
   # block-list-notes: block-list entries gain an optional note, which api-admin may change, and
   # version 0 of the privacy notice says we keep it (Joel 2026-11-22);
   # data/0009 changed, so wiped again, no migration.
-  dev_database_reset = "block-list-notes"
+  # no-imports: every person has a Clerk id from creation until erasure, and the legacy-person
+  # link is gone (Joel 2026-11-29, NA-2: imports deferred); wiped again, no migration.
+  dev_database_reset = "no-imports"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

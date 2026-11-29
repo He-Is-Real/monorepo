@@ -2873,7 +2873,7 @@ components:
           type: string
         clerkUserId:
           type: [string, 'null']
-          description: '`null` for a legacy person without a Clerk account.'
+          description: '`null` only for a deleted account (erasure clears it).'
         email:
           type: [string, 'null']
           format: email

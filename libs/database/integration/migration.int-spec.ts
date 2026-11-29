@@ -1443,8 +1443,7 @@ describe('data/0009 fills in the agreements of the people who exist when it runs
     await createPeople(t, { ann: 'user_ann' });
     await run(
       migrator,
-      `CREATE user:legacy CONTENT {};
-       CREATE user:gone CONTENT { status: 'deleted' };
+      `CREATE user:gone CONTENT { status: 'deleted' };
        CREATE story:waiting CONTENT { submitter: user:ann, slug: 'waiting', title: 'T',
          description: 'D', primaryFormat: 'written', body: $body,
          themeRefs: [theme:common] };
@@ -1483,11 +1482,6 @@ describe('data/0009 fills in the agreements of the people who exist when it runs
         testimonyConsent: 'testimonyConsent:0',
       }),
       { id: 'gone' },
-      expect.objectContaining({
-        id: 'legacy',
-        termsOfUse: 'termsOfUseAgreement:0',
-        testimonyConsent: 'testimonyConsent:0',
-      }),
     ]);
     for (const person of people.filter((p) => p.id !== 'gone')) {
       for (const at of [person.termsAt, person.testimonyAt]) {

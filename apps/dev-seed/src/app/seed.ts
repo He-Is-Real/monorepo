@@ -58,7 +58,9 @@ DELETE user WHERE string::starts_with(<string> record::id(id), 'seed_')
 -- Plan 4e: each fixture person has agreed to the latest terms of use and testimony consent.
 FOR $u IN $fixtures {
   LET $user = type::record('user', $u);
-  UPSERT $user RETURN NONE;
+  -- Every person has a Clerk id; a fixture's is made up ('fixture_' + its id: Clerk's ids start
+  -- user_), so nobody can sign in as them.
+  UPSERT $user SET clerkUserId = 'fixture_' + $u RETURN NONE;
   UPDATE $user SET termsOfUse = $terms, termsOfUseAgreedAt = time::now()
     WHERE termsOfUse != $terms RETURN NONE;
   UPDATE $user SET testimonyConsent = $testimony, testimonyConsentAgreedAt = time::now()
