@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
 
-// The privacy-notice banner (RQ-60, decided as PB-1 and PB-2), for every visitor: this browser
+// The privacy-notice banner (PB-1 and PB-2), for every visitor: this browser
 // keeps the newest privacy-notice version it has shown; a newer one shows "Our privacy notice has
 // changed". The stub api-public-read's privacy notice is at version 1 (legal-fixtures.mjs).
 

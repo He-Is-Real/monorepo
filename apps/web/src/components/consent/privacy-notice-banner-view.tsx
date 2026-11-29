@@ -48,7 +48,7 @@ function remember(version: number): void {
 }
 
 /**
- * "Our privacy notice has changed" (RQ-60, decided as PB-1 and PB-2), for every visitor, signed in
+ * "Our privacy notice has changed" (PB-1 and PB-2), for every visitor, signed in
  * or not: shown when this browser last showed an older privacy-notice version than `latest`.
  * "Read what's changed", "OK" or opening the privacy notice keeps `latest`, and it stops. A first
  * visit keeps `latest` without a banner. Nothing is sent to our servers. Looks and sits like the

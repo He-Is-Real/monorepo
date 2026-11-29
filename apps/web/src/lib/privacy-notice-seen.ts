@@ -1,4 +1,4 @@
-// The privacy-notice banner's memory (RQ-60, decided as PB-1 and PB-2): one number in this
+// The privacy-notice banner's memory (PB-1 and PB-2): one number in this
 // browser's local storage, the newest privacy-notice version the site has shown here. It is never
 // sent to our servers, and nobody is recorded as having read the notice. Essential storage, like
 // the light or dark choice, so it needs no consent.
