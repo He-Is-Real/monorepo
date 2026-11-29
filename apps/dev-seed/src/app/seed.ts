@@ -89,13 +89,15 @@ FOR $clerk IN $testAccounts {
 -- the account's row, so it is new (createdAt now) and has agreed to nothing, and marks it as
 -- dev-seed's (submitterLimits devSeed, dev only), so the nightly housekeeping never erases it as
 -- an account that never agreed (RQ-58: fn::account::never_agreed_due) however long it is until
--- the next run. A tombstone for its Clerk id (an erasure before this rule, or by hand) goes too, so
--- the account can always sign in again.
+-- the next run. If it was erased anyway (before this rule, or by hand), its tombstone and its
+-- queued Clerk deletion go too, so the shared Clerk test user is never deleted and can always
+-- sign in again.
 FOR $clerk IN $newcomerAccounts {
   LET $old = (SELECT VALUE id FROM user WHERE clerkUserId = $clerk);
   DELETE submitterLimits WHERE user IN $old RETURN NONE;
   DELETE user WHERE id IN $old RETURN NONE;
   DELETE type::record('erasedIdentity', crypto::sha256($clerk)) RETURN NONE;
+  DELETE pendingDeletion WHERE kind = 'clerk_user' AND ref = $clerk RETURN NONE;
   LET $u = (CREATE ONLY user CONTENT { clerkUserId: $clerk } RETURN id).id;
   CREATE type::record('submitterLimits', record::id($u))
     SET user = $u, devSeed = true RETURN NONE;
