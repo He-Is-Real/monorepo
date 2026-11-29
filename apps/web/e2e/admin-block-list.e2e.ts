@@ -147,7 +147,7 @@ test.describe('/admin/block-list', () => {
     await expect(entry(page, '2001:db8::1')).toHaveCount(0);
   });
 
-  test('is for admins only: a moderator is refused and has no link to it', async ({
+  test('is for admins only: a moderator is refused and has no link to it (REQ-ERR-018)', async ({
     page,
   }) => {
     await useSession(page, `moderator-${randomUUID().slice(0, 8)}`);

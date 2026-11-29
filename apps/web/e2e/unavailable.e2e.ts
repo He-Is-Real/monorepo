@@ -20,7 +20,7 @@ for (const js of [false, true]) {
   test.describe(js ? 'with JavaScript' : 'without JavaScript', () => {
     test.use({ javaScriptEnabled: js });
 
-    test('a story page says something went wrong, with a way back to Stories', async ({
+    test('a story page says something went wrong, with a way back to Stories (REQ-ERR-001)', async ({
       page,
     }) => {
       await page.goto('/stories/down');
@@ -38,7 +38,9 @@ for (const js of [false, true]) {
       await expect(page).toHaveURL(/\/stories$/);
     });
 
-    test('browse says only that something went wrong', async ({ page }) => {
+    test('browse says only that something went wrong (REQ-ERR-001)', async ({
+      page,
+    }) => {
       await page.goto(`${WEB_DOWN_URL}/stories`);
       await expect(
         page.getByText('Something went wrong. Please try again later.'),

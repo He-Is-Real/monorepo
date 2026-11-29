@@ -205,7 +205,7 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(/\/stories\/play-test-written$/);
   });
 
-  test('a story that has gone, or an API that is down, shows a calm message and the link still works', async ({
+  test('a story that has gone, or an API that is down, shows a calm message and the link still works (REQ-ERR-009)', async ({
     page,
   }) => {
     await page.goto(LIST);

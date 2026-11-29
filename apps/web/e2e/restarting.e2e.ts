@@ -23,7 +23,7 @@ const message = (page: import('@playwright/test').Page) =>
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('a story page says our compute is restarting, with the server’s estimate', async ({
+  test('a story page says our compute is restarting, with the server’s estimate (REQ-ERR-022)', async ({
     page,
   }) => {
     await page.goto('/stories/restarting');
@@ -39,7 +39,7 @@ test.describe('without JavaScript', () => {
   });
 });
 
-test('the countdown runs down, then says “Please try again later.”', async ({
+test('the countdown runs down, then says “Please try again later.” (REQ-ERR-021)', async ({
   page,
 }) => {
   await page.clock.install();
@@ -67,7 +67,7 @@ test('the countdown runs down, then says “Please try again later.”', async (
 // the bottom of the screen says when to try again, and goes after the next successful answer
 // (Codex review of #194), with the reference of the call that was answered so. The countdown itself is checked above, on a controlled clock; here the
 // real clock runs, so only the notice's steady wording is checked.
-test('the notice after an action goes once an answer succeeds', async ({
+test('the notice after an action goes once an answer succeeds (REQ-ERR-010, REQ-ERR-027)', async ({
   page,
 }, info) => {
   const project = info.project.name;

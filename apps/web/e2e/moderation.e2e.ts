@@ -1037,7 +1037,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('when api-admin fails, the page says only to try again later', async ({
+  test('when api-admin fails, the page says only to try again later (REQ-ERR-001, REQ-ERR-008)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-fails');
@@ -1059,7 +1059,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('only for moderators and up: a User is told so and sees no stories', async ({
+  test('only for moderators and up: a User is told so and sees no stories (REQ-ERR-018)', async ({
     page,
   }) => {
     await useSession(page, 'user-not-moderator');

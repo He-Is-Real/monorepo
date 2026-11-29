@@ -53,7 +53,7 @@ describe('sign-in while the database restarts', () => {
     await t?.close();
   });
 
-  it('ends a person lookup in flight with "restarting" when the database goes, and refuses bad tokens as before', async () => {
+  it('ends a person lookup in flight with "restarting" when the database goes, and refuses bad tokens as before (REQ-ERR-031, REQ-ERR-037)', async () => {
     const clerk = newTestClerk(t.keys, {
       namespace: t.namespace,
       database: t.database,

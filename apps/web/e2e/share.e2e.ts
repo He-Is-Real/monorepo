@@ -1170,7 +1170,7 @@ test.describe('behaviour', () => {
       },
     },
   ]) {
-    test(`${failure.name} at submit shows only the plain message, never its code or state`, async ({
+    test(`${failure.name} at submit shows only the plain message, never its code or state (REQ-ERR-001, REQ-ERR-002, REQ-ERR-003, REQ-ERR-008, REQ-ERR-017)`, async ({
       page,
       request,
     }) => {
@@ -1206,7 +1206,7 @@ test.describe('behaviour', () => {
 
   // The one error web names (Joel, 2026-11-09: "reveal when compute is restarting with a count
   // down but for any other error it should be generic"): where the submit was, and at the bottom.
-  test('the database restarting at submit is named, counted down, then “try again later”', async ({
+  test('the database restarting at submit is named, counted down, then “try again later” (REQ-ERR-008, REQ-ERR-020, REQ-ERR-021, REQ-ERR-024)', async ({
     page,
     request,
   }) => {
@@ -1274,7 +1274,7 @@ test.describe('behaviour', () => {
     }
   });
 
-  test('a refusal of what the person sent still shows its own words', async ({
+  test('a refusal of what the person sent still shows its own words (REQ-ERR-012, REQ-ERR-017)', async ({
     page,
     request,
   }) => {
