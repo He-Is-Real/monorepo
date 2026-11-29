@@ -80,7 +80,7 @@ Next id: REQ-SHR-142
 - **REQ-SHR-131** A story's text is never over 50,000 characters and it never has more than 20 themes, whatever the settings. [PR-118]
 - **REQ-SHR-132** When an Admin changes a limit, only the one save already in progress may finish under the old value; every later save uses the new one. [PR-118]
 - **REQ-SHR-036** A written story's text is 200 to 10,000 characters; a video or audio story's text has no minimum and is at most 10,000. [M1-A3]
-- **REQ-SHR-037** Invisible zero-width characters count towards the 200-character minimum. [M1O-A2]
+- **REQ-SHR-037** Spaces and invisible characters at the start and end of a written story are removed when it is sent and never count towards its minimum; every character as typed, invisible ones included, counts towards its maximum. [ZW-1]
 - **REQ-SHR-038** A story's title is at most 140 characters. [RQ-12]
 - **REQ-SHR-141** The title field shows a character counter, the same as the story text. [RQ-12]
 - **REQ-SHR-039** A story has 1 to 5 themes, counted when it is submitted. [J-2026-10-28-SHR]

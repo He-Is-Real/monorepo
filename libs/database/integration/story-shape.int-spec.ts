@@ -258,7 +258,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
       });
     });
 
-    it('saves a short draft, but submits a written story only from 200 characters (trimmed) (REQ-SHR-036)', async () => {
+    it('saves a short draft, but submits a written story only from 200 characters (trimmed) (REQ-SHR-036, REQ-SHR-037)', async () => {
       const short = await created(body(`  \n${chars(199)} \n `));
       expect(await toStatus(short, 'sent')).toEqual({
         ok: false,
@@ -290,7 +290,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
         '199 characters padded with other Unicode spaces',
         `\u3000\u2003${chars(199)}\u2028\u2029\u0085`,
       ],
-    ])('refuses to submit %s', async (_name, text) => {
+    ])('refuses to submit %s (REQ-SHR-037)', async (_name, text) => {
       const id = await created(body(text));
       expect(await toStatus(id, 'sent')).toEqual({
         ok: false,
@@ -302,17 +302,76 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
       ['only U+FEFF', '\uFEFF\uFEFF\uFEFF'],
       ['only NBSP and U+FEFF', '\u00A0\uFEFF \u3000'],
     ])(
-      'refuses a written story of %s, even as a draft',
+      'refuses a written story of %s, even as a draft (REQ-SHR-037)',
       async (_name, text) => {
         await refused(body(text), 'a written story needs its text');
       },
     );
 
-    it('submits 200 real characters with invisible padding around them', async () => {
+    it('submits 200 real characters with invisible padding around them (REQ-SHR-037)', async () => {
       const id = await created(
         body(`\uFEFF\u00A0 \n${chars(200)}\u3000\uFEFF\u2028`),
       );
       expect(await submit(pat, id)).toHaveLength(1);
+    });
+
+    const bodyOf = async (id: string) =>
+      (
+        await truth<string>(
+          `SELECT VALUE body FROM ONLY type::record('story', $id)`,
+          { id },
+        )
+      )[0];
+
+    it('keeps the spaces and invisible characters at a draft’s ends when it is saved, and removes them when it is sent (REQ-SHR-037)', async () => {
+      const words = `${chars(100)}\uFEFF \u00A0\n\u3000${chars(100)}`;
+      const edges = `\uFEFF\u00A0 \n\u3000\u2028\u0085\t`;
+      const typed = `${edges}${words} ${edges}`;
+      // Compared in the database: the client's TextDecoder drops a U+FEFF at the start of
+      // any string it reads back.
+      const stored = async (id: string, text: string) =>
+        (
+          await truth<boolean>(
+            `SELECT VALUE body = $text FROM ONLY type::record('story', $id)`,
+            { id, text },
+          )
+        )[0];
+      const id = await created(body(words));
+      expect(
+        await outcome(
+          pat,
+          `UPDATE type::record('story', $id) SET body = $typed`,
+          {
+            id,
+            typed,
+          },
+        ),
+      ).toMatchObject({ ok: true });
+      expect(await stored(id, typed)).toBe(true);
+
+      expect(await submit(pat, id)).toHaveLength(1);
+      expect(await stored(id, words)).toBe(true);
+    });
+
+    it('stores a video or audio story’s text as typed when it is sent (REQ-SHR-037)', async () => {
+      const id = await created(
+        `primaryFormat: 'audio', body: ' A few words\n'`,
+        { media: AUDIO },
+      );
+      expect(await submit(pat, id)).toHaveLength(1);
+      expect(await bodyOf(id)).toBe(' A few words\n');
+    });
+
+    it('refuses 10,000 characters with spaces after them, rather than trimming them into the maximum (REQ-SHR-037)', async () => {
+      await refused(
+        body(`${chars(10_000)}  \u3000\uFEFF`),
+        'story_text_too_long',
+      );
+      const id = await created(body(chars(10_000)));
+      expect(await update(id, `body = '${chars(10_000)}   '`)).toEqual({
+        ok: false,
+        error: expect.stringContaining('story_text_too_long'),
+      });
     });
 
     it('needs no minimum for a video or audio story’s text (REQ-SHR-036)', async () => {

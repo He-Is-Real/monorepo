@@ -221,6 +221,13 @@ DEFINE FUNCTION OVERWRITE fn::shape::allowed($width: any, $height: any) {
 DEFINE FUNCTION OVERWRITE fn::text::trimmed_length($text: option<string>) {
   RETURN string::len(string::trim(string::replace($text ?? '', '\u{FEFF}', ' ')));
 };
+-- The text with the spaces and invisible characters at its start and end removed: the same set
+-- fn::text::trimmed_length strips (Unicode White_Space, which the regex's \s is, plus U+FEFF);
+-- the characters inside are kept as typed. A written story's body when it is sent (ZW-1,
+-- storyStatusLog_step).
+DEFINE FUNCTION OVERWRITE fn::text::trimmed($text: string) {
+  RETURN string::replace($text, <regex> '^[\\s\u{FEFF}]+|[\\s\u{FEFF}]+$', '');
+};
 -- What's wrong with a story's type and shape, or NONE. Three types, each with one main part
 -- and one optional part:
 --   written: text (body, not blank), no video or audio; optional picture
@@ -568,7 +575,9 @@ DEFINE EVENT OVERWRITE story_text_limits ON story
     IF $status IN ['pending', 'approved']
        AND ($event = 'CREATE'
          OR fn::story::status_of($before) NOT IN ['pending', 'approved', 'hidden', 'rejected']) {
-      IF $len > $set.storyTextMax {
+      -- Sending trims a written story's ends in this same write (ZW-1, storyStatusLog_step), so
+      -- the text as typed is $before's: every character of it counts towards the maximum.
+      IF math::max([$len, $was_len]) > $set.storyTextMax {
         THROW 'story_text_too_long: the story’s body is longer than the setting allows';
       };
       -- Themes (plan v3): checked when the person submits (into pending) only, never again
@@ -1113,7 +1122,17 @@ DEFINE EVENT OVERWRITE storyStatusLog_step ON storyStatusLog
     IF $action = 'shownBySystem' AND !fn::story::restorable($s) {
       THROW 'story_not_restorable: a hidden story comes back only with the files that were reviewed, ready';
     };
-    IF !$history { UPDATE $s.id SET currentStatus = $after.id RETURN NONE };
+    -- Sending a written story stores its body without the spaces and invisible characters at
+    -- its ends (ZW-1), in the same write that moves the pointer: every way of sending adds this
+    -- entry, so none stores an untrimmed body, and a draft keeps them while it is edited.
+    -- story_text_limits still holds the as-typed length to the maximum.
+    IF !$history {
+      IF $action = 'sent' AND $s.primaryFormat = 'written' AND $s.body != NONE {
+        UPDATE $s.id SET currentStatus = $after.id, body = fn::text::trimmed($s.body) RETURN NONE;
+      } ELSE {
+        UPDATE $s.id SET currentStatus = $after.id RETURN NONE;
+      };
+    };
   };
 
 -- Append-only, for system users too: an entry goes only with its story (the erasure cascade).
