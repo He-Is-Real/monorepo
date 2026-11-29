@@ -38,7 +38,7 @@ Next id: WORK-031
 
 - **WORK-017** Tests run with the same stated parallelism locally and in the pipeline, with zero retries. [PL-MARKS]
 - **WORK-018** There are no visual-regression tests; test screenshots are short-lived pipeline files, never committed. [PL-MARKS]
-- **WORK-029** A test that proves a behaviour ends its name, or its group's name, with the behaviour ids in brackets: `(REQ-SAV-001, REQ-SHR-029)`. A test that proves none stays while it is useful, and no behaviour is invented for it. [TEST-LINKS]
+- **WORK-029** A test that proves a behaviour ends its name, or its group's name, with the id of every behaviour it proves, in one pair of brackets: `(REQ-SAV-001, REQ-SAV-004)`. A test that proves none stays while it is useful, and no behaviour is invented for it. [TEST-LINKS]
 - **WORK-030** A test's id is its file and full name, unique in the file. A new behaviour line comes with a test naming it, unless planned; `pnpm docs:check --untested <AREA>` lists an area's untested lines. [TEST-LINKS]
 
 ## Owner guides and design
