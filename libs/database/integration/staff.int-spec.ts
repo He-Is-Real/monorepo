@@ -32,7 +32,7 @@ describe('staffMember: the Staff page list', () => {
   afterAll(() => t?.close());
   beforeEach(() => migrator.query('DELETE staffMember'));
 
-  it('api-admin adds, lists, changes and removes staff, keeping who added them and when', async () => {
+  it('api-admin adds, lists, changes and removes staff, keeping who added them and when (REQ-ACC-057)', async () => {
     expect(
       await add(admin, 'joel@heisreal.today', 'Admin', 'info@heisreal.today'),
     ).toMatchObject({ ok: true });
@@ -64,7 +64,7 @@ describe('staffMember: the Staff page list', () => {
     ]);
   });
 
-  it('takes only lower-case @heisreal.today emails, as the record id, and only the two staff roles (G7)', async () => {
+  it('takes only lower-case @heisreal.today emails, as the record id, and only the two staff roles (G7, REQ-ACC-021)', async () => {
     for (const [email, role] of [
       ['ann@example.com', 'Admin'],
       ['ann@heisreal.today.evil.com', 'Admin'],
@@ -88,7 +88,7 @@ describe('staffMember: the Staff page list', () => {
     expect(await list()).toEqual([]);
   });
 
-  it('never removes or demotes the last Admin', async () => {
+  it('never removes or demotes the last Admin (REQ-ACC-025)', async () => {
     await add(admin, 'joel@heisreal.today', 'Admin');
     await add(admin, 'ann@heisreal.today', 'Moderator');
     for (const sql of [
@@ -119,7 +119,7 @@ describe('staffMember: the Staff page list', () => {
     ]);
   });
 
-  it('refuses the second of two overlapping removals that would leave no Admin', async () => {
+  it('refuses the second of two overlapping removals that would leave no Admin (REQ-ACC-025)', async () => {
     await add(admin, 'joel@heisreal.today', 'Admin');
     await add(admin, 'info@heisreal.today', 'Admin');
     const other = await t.service('api_admin');

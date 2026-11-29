@@ -150,7 +150,7 @@ describe('the staff list (api-admin)', () => {
     await t?.close();
   });
 
-  it('on start, makes the baseline admins Admin in Clerk and on the list', async () => {
+  it('on start, makes the baseline admins Admin in Clerk and on the list (REQ-ACC-027)', async () => {
     expect(Object.fromEntries(fake.roles)).toEqual({
       'info@heisreal.today': 'Admin',
       'joel@heisreal.today': 'Admin',
@@ -173,7 +173,7 @@ describe('the staff list (api-admin)', () => {
     ]);
   });
 
-  it('an Admin adds someone, changes their role and removes them: Clerk first, then the list', async () => {
+  it('an Admin adds someone, changes their role and removes them: Clerk first, then the list (REQ-ACC-020, REQ-ACC-024, REQ-ACC-057)', async () => {
     const added = await put('Ann@HeIsReal.today', 'Moderator');
     expect(added).toEqual({
       status: 200,
@@ -227,7 +227,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.get(eve)).toBe(null);
   });
 
-  it('fails (502) when Clerk can’t be put back as the list says after an overlap; saving again fixes it', async () => {
+  it('fails (502) when Clerk can’t be put back as the list says after an overlap; saving again fixes it (REQ-ACC-026)', async () => {
     const fay = 'fay@heisreal.today';
     await put(fay, 'Moderator');
     let reached!: () => void;
@@ -260,7 +260,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.get(fay)).toBe(null);
   });
 
-  it('fails (502) when the list keeps changing while Clerk is put back; saving again fixes it', async () => {
+  it('fails (502) when the list keeps changing while Clerk is put back; saving again fixes it (REQ-ACC-026)', async () => {
     const gus = 'gus@heisreal.today';
     await put(gus, 'Moderator');
     // From the second Clerk call on (the putting back), another change moves gus's row each time.
@@ -287,7 +287,7 @@ describe('the staff list (api-admin)', () => {
     expect((await remove(gus)).status).toBe(204);
   });
 
-  it('takes only @heisreal.today emails and the two staff roles (G7)', async () => {
+  it('takes only @heisreal.today emails and the two staff roles (G7, REQ-ACC-021)', async () => {
     for (const [email, role] of [
       ['ann@example.com', 'Moderator'],
       ['ann@heisreal.today.example.com', 'Moderator'],
@@ -301,7 +301,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.has('ann@example.com')).toBe(false);
   });
 
-  it('never removes or demotes the last Admin, and leaves Clerk as it was', async () => {
+  it('never removes or demotes the last Admin, and leaves Clerk as it was (REQ-ACC-025)', async () => {
     expect((await remove('info@heisreal.today')).status).toBe(204);
     for (const res of [
       await remove('joel@heisreal.today'),
@@ -316,7 +316,7 @@ describe('the staff list (api-admin)', () => {
     ]);
   });
 
-  it('puts a removed baseline admin back on the next start, touching nobody else', async () => {
+  it('puts a removed baseline admin back on the next start, touching nobody else (REQ-ACC-027, REQ-ACC-029)', async () => {
     await put('bob@heisreal.today', 'Moderator');
     await baseline.onApplicationBootstrap();
     await baseline.done;
@@ -351,7 +351,7 @@ describe('the staff list (api-admin)', () => {
     expect(await table()).toContainEqual({ email: info, role: 'Admin' });
   });
 
-  it('changes nothing when Clerk can’t make the change', async () => {
+  it('changes nothing when Clerk can’t make the change (REQ-ACC-026)', async () => {
     fake.failing = true;
     try {
       const res = await put('cat@heisreal.today', 'Moderator');
@@ -365,7 +365,7 @@ describe('the staff list (api-admin)', () => {
     );
   });
 
-  it('refuses to add or change someone with no account (S-7); removing them just takes them off the list', async () => {
+  it('refuses to add or change someone with no account (S-7); removing them just takes them off the list (REQ-ACC-022, REQ-ACC-023)', async () => {
     const kim = 'kim@heisreal.today';
     fake.noAccount.add(kim);
     try {
@@ -396,7 +396,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.has(kim)).toBe(false);
   });
 
-  it('lists a baseline admin with no account yet, and gives them the role on a start after they sign up', async () => {
+  it('lists a baseline admin with no account yet, and gives them the role on a start after they sign up (REQ-ACC-028)', async () => {
     const info = 'info@heisreal.today';
     expect((await remove(info)).status).toBe(204);
     fake.roles.delete(info);
@@ -415,7 +415,7 @@ describe('the staff list (api-admin)', () => {
     expect(fake.roles.get(info)).toBe('Admin');
   });
 
-  it('counts an Admin role only with a verified @heisreal.today email in the token (S-5)', async () => {
+  it('counts an Admin role only with a verified @heisreal.today email in the token (S-5, REQ-ACC-015)', async () => {
     for (const claims of [
       { email: 'joel@gmail.com', email_verified: true },
       { email: 'joel@heisreal.today', email_verified: false },
@@ -433,7 +433,7 @@ describe('the staff list (api-admin)', () => {
     expect((await call('GET', '', admin())).status).toBe(200);
   });
 
-  it('is for Admins only (G24): a Moderator or User gets 403 everywhere', async () => {
+  it('is for Admins only (G24): a Moderator or User gets 403 everywhere (REQ-ACC-020)', async () => {
     for (const who of [
       as('user_mod', 'Moderator', 'mod@heisreal.today'),
       as('user_mod', 'User'),

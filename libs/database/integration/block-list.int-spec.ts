@@ -59,7 +59,7 @@ describe('block list', () => {
   afterAll(() => t?.close());
   beforeEach(() => migrator.query('DELETE blockedEmail; DELETE blockedIp;'));
 
-  it('api-admin adds, lists and removes blocked emails and IP addresses, keeping who added each and when', async () => {
+  it('api-admin adds, lists and removes blocked emails and IP addresses, keeping who added each and when (REQ-ACC-030, REQ-ACC-033)', async () => {
     const by = 'joel@heisreal.today';
     expect(await addEmail(admin, 'spam@example.com', by)).toMatchObject({
       ok: true,
@@ -88,7 +88,7 @@ describe('block list', () => {
     expect(await allBlocks()).toEqual(['203.0.113.7']);
   });
 
-  it('takes only lower-case, valid values, as the record id, and always names the admin', async () => {
+  it('takes only lower-case, valid values, as the record id, and always names the admin (REQ-ACC-033, REQ-ACC-048)', async () => {
     const by = 'joel@heisreal.today';
     for (const email of ['Spam@example.com', 'not-an-email', '']) {
       expect(await addEmail(admin, email, by), email).toMatchObject({
@@ -112,7 +112,7 @@ describe('block list', () => {
     expect(await allBlocks()).toEqual([]);
   });
 
-  it('keeps an optional note that only api-admin reads and changes; the value, adder and date stay', async () => {
+  it('keeps an optional note that only api-admin reads and changes; the value, adder and date stay (REQ-ACC-036, REQ-ACC-061)', async () => {
     const by = 'joel@heisreal.today';
     expect(
       await outcome(
@@ -182,7 +182,7 @@ describe('block list', () => {
     ]);
   });
 
-  it('no one else reads or changes it: people, api-user (beyond one named value), workflow, housekeeping, the public', async () => {
+  it('no one else reads or changes it: people, api-user (beyond one named value), workflow, housekeeping, the public (REQ-ACC-030)', async () => {
     await addEmail(admin, 'spam@example.com', 'joel@heisreal.today');
     await addIp(admin, '203.0.113.7', 'joel@heisreal.today');
     const others: [string, Surreal][] = [
@@ -215,7 +215,7 @@ describe('block list', () => {
     );
   });
 
-  it('api-user can ask about exactly one email or address it names, and see nothing else', async () => {
+  it('api-user can ask about exactly one email or address it names, and see nothing else (REQ-ACC-062)', async () => {
     await addEmail(admin, 'spam@example.com', 'joel@heisreal.today');
     await addEmail(admin, 'other@example.com', 'joel@heisreal.today');
     await addIp(admin, '203.0.113.7', 'joel@heisreal.today');
@@ -233,7 +233,7 @@ describe('block list', () => {
     ).toEqual([]);
   });
 
-  it('stays after the person deletes their account', async () => {
+  it('stays after the person deletes their account (REQ-ACC-032)', async () => {
     await createAndErase('user_gone', 'gone');
     await addEmail(admin, 'gone@example.com', 'joel@heisreal.today');
     await createAndErase('user_gone2', 'gone2');
@@ -266,7 +266,7 @@ describe('block list', () => {
         { id },
       );
 
-    it("is kept on the person's own sent entry, and only api-admin and that person read it", async () => {
+    it("is kept on the person's own sent entry, and only api-admin and that person read it (REQ-ACC-045)", async () => {
       await draft(ann, 'ann_ip');
       expect(await sentWithIp(ann, 'ann_ip', '203.0.113.7')).toMatchObject({
         ok: true,
@@ -301,7 +301,7 @@ describe('block list', () => {
       }
     });
 
-    it("is dropped on anyone else's entry, and refused when it isn't a lower-case IP address", async () => {
+    it("is dropped on anyone else's entry, and refused when it isn't a lower-case IP address (REQ-ACC-045, REQ-ACC-048)", async () => {
       await draft(ann, 'ann_ip2');
       expect(await sentWithIp(ann, 'ann_ip2', 'not-an-ip')).toMatchObject({
         ok: false,
@@ -443,7 +443,7 @@ describe('block list', () => {
         { id },
       );
 
-    it("keeps the sender's email on the person's own sent entry; only api-admin and that person read it", async () => {
+    it("keeps the sender's email on the person's own sent entry; only api-admin and that person read it (REQ-ACC-049)", async () => {
       await draft(ann, 'ann_em');
       for (const bad of ['Ann@Example.com', 'not-an-email']) {
         expect(
@@ -490,7 +490,7 @@ describe('block list', () => {
       ]);
     });
 
-    it("is dropped on any other entry: a person's Edit and a moderator's decision", async () => {
+    it("is dropped on any other entry: a person's Edit and a moderator's decision (REQ-ACC-049)", async () => {
       await draft(ann, 'ann_em2');
       await submit(ann, 'ann_em2');
       await step(admin, 'ann_em2', 'changesRequested', {

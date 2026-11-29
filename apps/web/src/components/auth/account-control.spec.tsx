@@ -83,7 +83,7 @@ describe('what the submit flow kept in the tab, for anyone but the person signed
     expect(left()).toHaveLength(3);
   });
 
-  it('Sign out forgets them on the click, before Clerk signs out', () => {
+  it('Sign out forgets them on the click, before Clerk signs out (REQ-ACC-011)', () => {
     mockAuthUserId = 'user_b';
     mockUseUser.mockReturnValue(signedIn('user_b'));
     render(<AccountControl />);

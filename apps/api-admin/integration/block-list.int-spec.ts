@@ -119,7 +119,7 @@ describe('the block list (api-admin)', () => {
   });
   beforeEach(() => migrator.query('DELETE blockedEmail; DELETE blockedIp;'));
 
-  it('an Admin adds emails and IP addresses, sees who added each and when, and removes them', async () => {
+  it('an Admin adds emails and IP addresses, sees who added each and when, and removes them (REQ-ACC-030, REQ-ACC-033, REQ-ACC-048)', async () => {
     // New on the list: 201. Already on it: 200, the same body.
     expect(await blockEmail('Spammer@Example.com')).toEqual({
       status: 201,
@@ -187,7 +187,7 @@ describe('the block list (api-admin)', () => {
     expect(await stored()).toEqual({ emails: [], ips: [] });
   });
 
-  it('keeps an optional note: given when blocking, changed by any Admin, never over 500 characters', async () => {
+  it('keeps an optional note: given when blocking, changed by any Admin, never over 500 characters (REQ-ACC-036, REQ-ACC-038, REQ-ACC-039)', async () => {
     const email = `/emails/${encodeURIComponent('spam@example.com')}`;
     expect(
       (
@@ -247,7 +247,7 @@ describe('the block list (api-admin)', () => {
     });
   });
 
-  it('trims a note as the database does, and refuses one it would refuse with a plain 400', async () => {
+  it('trims a note as the database does, and refuses one it would refuse with a plain 400 (REQ-ACC-036)', async () => {
     const errors = vi.spyOn(Logger.prototype, 'error');
     const email = `/emails/${encodeURIComponent('spam@example.com')}`;
     // U+0085 is a space to the database (Unicode White_Space) though JavaScript's trim() keeps it.
@@ -338,7 +338,7 @@ describe('the block list (api-admin)', () => {
     expect(await note()).toBe(null);
   });
 
-  it('is for Admins only: a Moderator or a User is refused on every route, changing nothing', async () => {
+  it('is for Admins only: a Moderator or a User is refused on every route, changing nothing (REQ-ACC-030)', async () => {
     await blockEmail('spammer@example.com');
     for (const who of [as('user_mod', 'Moderator'), as('user_mod', 'User')]) {
       for (const res of [
