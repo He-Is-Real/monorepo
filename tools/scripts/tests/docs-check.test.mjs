@@ -644,3 +644,24 @@ test('--base: deleting a register row fails', () => {
     r.stderr,
   );
 });
+
+test('--base: a second file with the same prefix cannot hide a lowered "Next id:"', () => {
+  const r = withBranch((root) => {
+    replace(BROWSE, 'Next id: REQ-BRW-003', 'Next id: REQ-BRW-100')(root);
+    git(root, 'commit', '-qam', 'base at REQ-BRW-100');
+    git(root, 'branch', '-f', 'main');
+    replace(BROWSE, 'Next id: REQ-BRW-100', 'Next id: REQ-BRW-003')(root);
+    writeFileSync(
+      join(root, 'docs/product/behaviour/z-extra.md'),
+      '# Extra\n\nWho: everyone.\nNext id: REQ-BRW-100\n',
+    );
+    git(root, 'add', '-A');
+  });
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(
+    r.stderr.includes(
+      `${BROWSE}: "Next id: REQ-BRW-003" is lower than "Next id: REQ-BRW-100" on the merge base`,
+    ),
+    r.stderr,
+  );
+});

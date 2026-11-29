@@ -366,11 +366,11 @@ const nextIdOf = (lines) =>
     .slice(0, 10)
     .find((l) => l.startsWith('Next id:'))
     ?.match(NEXT_ID);
-const nextIds = new Map(); // prefix -> { next: "REQ-BRW-003", num: 3, file }
+const nextIds = []; // every file's { prefix, next: "REQ-BRW-003", num: 3, file }
 const checkNextId = (file, lines) => {
   if (termFile(file)) return;
   const m = nextIdOf(lines);
-  if (m) nextIds.set(m[2], { next: m[1], num: Number(m[3]), file });
+  if (m) nextIds.push({ prefix: m[2], next: m[1], num: Number(m[3]), file });
   if (!m)
     return fail(
       file,
@@ -563,8 +563,10 @@ if (base) {
       if (id) baseIds.add(id[1] ?? id[2]);
     });
   }
-  for (const [prefix, now] of nextIds) {
-    const was = baseNext.get(prefix);
+  // Each file's counter against the highest on the merge base for its prefix, so a second file
+  // with the same prefix cannot hide a lowered one.
+  for (const now of nextIds) {
+    const was = baseNext.get(now.prefix);
     if (was && now.num < was.num)
       fail(
         now.file,
