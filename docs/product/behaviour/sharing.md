@@ -54,7 +54,7 @@ Next id: REQ-SHR-142
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]
 - **REQ-SHR-017** The preview page shows the public story page's own parts, with a banner "Only you can see this preview", and no heart, share or related stories. Only the story's owner can open it. [J-2026-11-10-SHRb]
-- **REQ-SHR-019** The links to the person's own video, audio and picture are signed only when that one story is read (never in the list, never publicly) and last one hour; reloading gets fresh ones. [J-2026-11-10-SHRb]
+- **REQ-SHR-019** The links to the person's own video, audio and picture are signed only when that one story is read (never in the list, never publicly). [J-2026-11-10-SHRb]
 - **REQ-SHR-021** "Review and submit" shows the answers as aligned rows: label, answer and its link on one line on wider screens; on phones the label and link share the top line and the answer sits under them. [RP-1]
 - **REQ-SHR-022** Each link on "Review and submit" keeps its 44 px tap area and its full name, for example "Change title". [RP-1]
 - **REQ-SHR-023** On "Review and submit", an empty description reads "None added (optional)" in grey with an "Add" link, and no themes chosen reads "None chosen" with an "Add" link. [RP-2]
@@ -90,7 +90,6 @@ Next id: REQ-SHR-142
 - **REQ-SHR-134** Only a story's first send counts towards the weekly limit; sending it again after editing does not, and the limit applies only to what the person does themselves. [D113]
 - **REQ-SHR-135** Each first send of a story counts towards the weekly limit for 7 days, even if the story is deleted meanwhile. [D113]
 - **REQ-SHR-042** When a limit changes, it applies to everyone at once: every later action must meet the limits in force. [J-2026-10-30-SHRb]
-- **REQ-SHR-136** When a limit changes, a story already sent or published is never checked against it again. [RQ-135]
 - **REQ-SHR-043** An edit over a maximum is accepted only if it does not make it worse, so a long draft can still be trimmed; submitting needs every current minimum and maximum. [J-2026-10-30-SHRb]
 - **REQ-SHR-044** Trusted submitters have no open-drafts or weekly limits; the hourly upload limit and the size limits still apply to them. [RQ-84]
 - **REQ-SHR-140** Trusted submitters get the largest video and audio sizes and lengths an Admin could set. [BE-14]
@@ -123,7 +122,6 @@ Next id: REQ-SHR-142
 - **REQ-SHR-062** The largest picture file is measured after the browser has made the picture smaller. [J-2026-11-20-SHR]
   Example: most photos come to 200 KB to 1 MB; a 2048-pixel picture of pure noise, the worst case, is just under 3 MB.
 - **REQ-SHR-063** The browser checks the largest picture file before uploading ("This picture is too large: … Please choose a smaller one."); the server checks it again when the upload is asked for, and once more when the story is sent. [J-2026-11-20-SHR]
-- **REQ-SHR-064** Lowering the largest picture file does not touch stories already sent. [J-2026-11-20-SHR]
 
 ## Pictures
 
@@ -147,7 +145,7 @@ Next id: REQ-SHR-142
   Why: a picture our page made never has metadata or animation; Chrome adds a standard colour profile to every picture.
 - **REQ-SHR-077** When the picture fails that check, the story stays a draft and the person is told "Your picture hasn't finished uploading. Add it again, or remove it, then submit your story." [R3]
 - **REQ-SHR-078** When the picture is bigger than the largest picture file now in force, the story stays a draft and the person is told "Your picture is larger than we can take now. Add a smaller one, or remove it, then submit your story." [J-2026-11-20-SHR]
-- **REQ-SHR-079** When the picture storage cannot be reached, the story stays a draft and the person tries again later; a picture never passes unchecked. [R3]
+- **REQ-SHR-079** When the picture storage cannot be reached, the story stays a draft and the person tries again later. [R3]
 - **REQ-SHR-080** A picture that passes counts as processed, so a Moderator can approve the story. [R3]
   Why: until scanning is built, this check and the Moderator seeing every picture are what stand between an upload and the public.
 

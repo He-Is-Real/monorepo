@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-090
+Next id: REQ-BRW-091
 
 ## Contents
 
@@ -34,7 +34,6 @@ Next id: REQ-BRW-090
 - **REQ-BRW-011** A chosen theme that does not exist (deleted, or never existed) filters nothing; the other chosen themes still filter. [RQ-96]
 - **REQ-BRW-012** At most 10 themes filter at once, and the API refuses more. With 10 chosen, another stays unchosen and a note near the themes says "You can choose up to 10 themes.", read out by screen readers, until a theme is taken off. [J-2026-11-21-BRW]
 - **REQ-BRW-013** Sort is a set of radio buttons. [J-2026-11-20-BRW]
-- **REQ-BRW-015** The search, the sort and every filter stay in the address. [BS-1]
 - **REQ-BRW-016** What is chosen (each theme, the format, a sort other than the default, "Favourites only") shows under the search box as chips, each removed with one tap, plus "Clear all", which keeps the search. [BS-1]
 
 ## Browse layout
@@ -82,6 +81,7 @@ Next id: REQ-BRW-090
 
 ## How fresh public pages are
 
+- **REQ-BRW-090** "At once" in a rule means in the database; public pages follow within the times below. [KC-7]
 - **REQ-BRW-047** A story that is taken down to edit, deleted, hidden, new or edited can take up to 30 seconds to disappear or appear on a story page. [PC-2]
 - **REQ-BRW-048** Browsers and caches between us and the reader never keep a public answer past REQ-BRW-047's 30 seconds, and never keep anything personal. [PC-2]
 - **REQ-BRW-050** Pages that change only with a new release (FAQs, Greatest story, Get ready, Contact, Donate) are kept until the next release, in dev and production. [PC-1]

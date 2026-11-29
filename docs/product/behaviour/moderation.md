@@ -54,7 +54,7 @@ Next id: REQ-MOD-157
   Why: lets Admins see people who might be preparing spam or other harmful activity.
 - **REQ-MOD-026** The states are tabs across the top, in this order: Waiting for review, Being edited, Taken down, Rejected, and (Admins only) Drafts never sent. [MQ-1]
 - **REQ-MOD-027** Each tab shows how many stories its state holds, whatever the filters; a Moderator is never told how many drafts there are. [MQ-1]
-- **REQ-MOD-028** The list opens on "Waiting for review", and each tab is a link in the address (`?state=`). [MD-4]
+- **REQ-MOD-028** The list opens on the "Waiting for review" tab. [MD-4]
 - **REQ-MOD-029** The side panel holds a title search (ignoring capitals), the sort, the format and the themes; the search, format and themes together narrow the list. [MQ-1]
 - **REQ-MOD-030** The format and theme filters work exactly as browse's, with browse's own controls and one shared filter definition, so a change to how browse filters changes the moderation list too. [OQ-2]
 - **REQ-MOD-141** The sort uses browse's own radio buttons. [J-2026-11-20-BRW]
@@ -62,7 +62,7 @@ Next id: REQ-MOD-157
 - **REQ-MOD-031** The format filter takes one format at a time (All formats, Video, Audio or Written), each showing how many of this tab's stories it holds with the search and theme applied. [OQ-2]
 - **REQ-MOD-033** A chosen theme that has been deleted filters nothing. [OQ-2]
 - **REQ-MOD-034** "Clear filters" takes off the search, format and themes; the tab and the sort stay. [MQ-1]
-- **REQ-MOD-035** Every filter and the sort are in the address, so a link or Back shows the same list, and choices made quickly one after another all count. [MQ-1]
+- **REQ-MOD-035** On the moderators' list, filter and sort choices made quickly one after another all count. [MQ-1]
 - **REQ-MOD-036** The sorts are Oldest first (the default, by when the story entered its state), Newest first, and Recently changed (by when the story last changed, newest first). [MQ-1]
 - **REQ-MOD-038** Each line shows the title with a format icon (opening the review page), the state with what put it there, its themes, the time in this state, when it was sent and when it last changed; 20 at a time with "Show more". [MQ-1]
 - **REQ-MOD-039** The time column is called "Waiting" on "Waiting for review" and "In this state" on the other tabs. [OQ-2]
@@ -80,7 +80,6 @@ Next id: REQ-MOD-157
 - **REQ-MOD-047** Each timeline step shows what happened, whether the owner, a Moderator (by email) or the system made it, when, and any note a Moderator left. [EM-1]
   Example: sent, sent again, sent back with the note, taken down to edit, approved, rejected, taken down with the reason, shown again, a new file or picture, words changed, a file that can't be used.
 - **REQ-MOD-048** Any story on the list opens, and a published one; a draft never sent opens for Admins only. [MD-3]
-- **REQ-MOD-050** The player and picture links are signed for one hour from when the page loads; reloading the page gets fresh ones. [J-2026-11-09-MOD]
 - **REQ-MOD-051** Until the video host has processed a video or audio file, the page says it is still being processed instead of playing it. [J-2026-11-09-MOD]
 - **REQ-MOD-052** While a review page is open, it checks every minute, and when the tab comes back into view, whether the story changed; if so it says "This story changed while you had it open." with "Reload to see it". [J-2026-11-10-MOD]
 - **REQ-MOD-053** After that notice the decision buttons stay disabled until the Moderator reloads; the page never replaces itself, so a note being typed stays in its box. [J-2026-11-10-MOD]
@@ -120,7 +119,7 @@ Next id: REQ-MOD-157
 
 ## Media before approval
 
-- **REQ-MOD-086** A story can't be approved until every upload is processed and its size and length are known, so nothing unchecked reaches the public. [M1-A2]
+- **REQ-MOD-086** A story can't be approved until every upload is processed and its size and length are known. [M1-A2]
 - **REQ-MOD-146** A story can't be approved unless the person who sent it has agreed to a testimony consent, of any version. [J-2026-11-01-DB]
 - **REQ-MOD-152** A video story can't be approved until the picture shown for its video is the story's current picture. [J-2026-11-06-SHR]
 - **REQ-MOD-155** An audio story counts as ready, and can be approved, only once its picture video is ready and made from the story's current picture. [DEC-1B]
@@ -135,7 +134,7 @@ Next id: REQ-MOD-157
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
-- **REQ-MOD-097** If the video host can't answer the picture check within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."): it never goes on the site unchecked. [RE-2]
+- **REQ-MOD-097** If the video host can't answer the picture check within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
 - **REQ-MOD-098** When an approved story's media breaks, the system hides it, not un-approves it, and it comes back on its own when the same files work again. [D60]
 - **REQ-MOD-099** The approval records which video or audio file and which picture the Moderator reviewed; the story shows again only while it points at both, so after a new video or picture it stays hidden until a Moderator looks. [R12]
 - **REQ-MOD-150** When a published story's files stop being ready, or stop being the files that were reviewed, the site hides the story in that same moment. [J-2026-10-23-DB]

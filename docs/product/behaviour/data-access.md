@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-ACS-018
+Next id: REQ-ACS-020
 
 - **REQ-ACS-001** Each person's access rules are enforced by the database itself, not only by the app's code. [BE-5]
 - **REQ-ACS-002** No part of the system can read more personal data than its job needs. For example, the nightly clean-up never reads a story's words. [BE-6]
@@ -25,8 +25,10 @@ Next id: REQ-ACS-018
 
 - **REQ-ACS-011** A person can read the records of their own uploaded files. [R12]
 - **REQ-ACS-012** Everyone else can see a file only while a published story uses it, and then only what is needed to show it: its kind, size, length and thumbnail. [R12]
+- **REQ-ACS-018** A link to read a file that is not public is signed when its page is read and lasts one hour; reloading the page gets a fresh one. Download my data is the exception (REQ-PRO-032). [KC-3]
 
 ## A person's own records
 
 - **REQ-ACS-013** A person can read their own account record and nobody else's. [D13]
 - **REQ-ACS-014** A person can see their own record of recent sends. [D113]
+- **REQ-ACS-019** A Signed-in person never needs an agreement to read, take down, delete or download their own things: a story (pressing Edit takes it down), their hearts or the whole account. [KC-4]
