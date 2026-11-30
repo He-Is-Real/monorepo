@@ -16,6 +16,7 @@
 locals {
   health_causes_section = "1901fad7-0c0c-47ee-aec3-a4fce4cdeda4"
 
+  # The folded "Causes" section (a fixed UUID; `extra` repeats it, as extra must be literal).
   # Time per request in ms, one row per request people made: the APIs' own successful requests,
   # and the website's page spans whose page event came from a person.
   health_times = <<-APL
@@ -29,8 +30,8 @@ locals {
         | join kind=inner (
             ${local.ds}
             | where event == "request" and ['service.name'] == "web" and ${local.people}
-            | distinct trace_id = replace_regex("-", "", tostring(ref))
-          ) on trace_id)
+            | distinct page_trace = replace_regex("-", "", tostring(ref))
+          ) on $left.trace_id == $right.page_trace)
   APL
 
   health_charts = [
@@ -124,11 +125,11 @@ locals {
         | where severity == "ERROR" or (event == "request" and outcome == "error")
         | extend what = case(
             isnotempty(['http.route']), strcat(['http.method'], " ", ['http.route']),
-            isnotempty(page), strcat("page: ", page),
             isnotempty(task), strcat("chore: ", task),
-            coalesce(context, event, "other"))
+            isnotempty(event), event,
+            "error line")
         | summarize failures = count(), health_checks = countif(['rate_limit.group'] == "health"), last_seen = max(_time)
-          by service = ['service.name'], what, outcome = coalesce(outcome, "error line")
+          by service = ['service.name'], what, result = coalesce(outcome, "error")
         | top 10 by failures
       APL
     },
@@ -147,7 +148,7 @@ locals {
     {
       id       = "cold-vs-warm", type = "Table", name = "Cold starts: cold against warm time (ms)", x = 0, y = 24, w = 12, h = 5
       question = "Is a slow first request after a pause what people are feeling?"
-      extra    = { sectionId = local.health_causes_section }
+      extra    = { sectionId = "1901fad7-0c0c-47ee-aec3-a4fce4cdeda4" }
       apl      = <<-APL
         ${local.ds}
         | where event == "request" and isnotnull(['http.duration_ms']) and ['rate_limit.group'] != "health"

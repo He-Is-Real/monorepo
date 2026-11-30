@@ -40,7 +40,7 @@ locals {
       apl = <<-APL
         ${local.ds}
         | where ['service.name'] == "housekeeping" and isnotempty(task)
-        | summarize failed = countif(severity == "ERROR") by bin(_time, 1d)
+        | summarize failed_chores = countif(severity == "ERROR") by bin(_time, 1d)
       APL
     },
     {

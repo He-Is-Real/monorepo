@@ -255,11 +255,13 @@ in bursts, so 24 hours is often empty), and each answers one question in its top
 | Jobs (heisreal-dev)                 | Did last night's background work finish, and did anything fail?     | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore. Media job charts return when job events reach Axiom                                                                                                 |
 | How the site is used (heisreal-dev) | Who is using the site, on what, and are they finding stories?       | page views, signed-in people and searches (per day); people, our tests and bots; device and browser; kind of page; most active accounts (id and role); top search terms; themes searched for                                                     |
 
-**Headline numbers count people only** (`local.people` in `main.tf`): not uptime checks
-(`rate_limit.group` health), not the website's own server calls to the APIs (user agent `node`), and
-not our tests: headless Chrome (`client.device` bot), Playwright's API client (`Playwright/…`), and
-the behavioural test that poses as Chrome 141 on Linux. A new test that fakes a real browser must be
-added there. "What failed" and "Slowest requests" show all callers, tests included.
+**Headline numbers count people only** (`local.people` in `main.tf`, read from allowed fields; no
+chart reads the user agent): not uptime checks (`rate_limit.group` health), not headless Chrome or
+curl (`client.device` bot), and only events with a browser (`client.browser`), which leaves out
+Playwright's API client, the website's own server calls to the APIs and link previews. The
+behavioural test that poses as a real browser shows as Chrome 141 and is left out by name; a new
+test that fakes a real browser must be added there. "What failed" and "Slowest requests" show all
+callers, tests included.
 
 **Amber and red lines** (provisional, open with Joel): requests that failed 0.2% / 1%; p95 time 500 / 1,500
 ms; refused by a rate limit 1% / 5%; any failed housekeeping chore is red.
@@ -267,7 +269,8 @@ ms; refused by a rate limit 1% / 5%; any failed housekeeping chore is red.
 **The website's numbers:** its page events (`service.name` web) are written by its proxy and carry
 no status, time or route. Its page time and kind of page come from its spans in `heisreal-traces`
 (`GET /stories/[slug]`, by route pattern), matched to people's page events by trace id (`ref` without
-dashes). A website failure shows only as an ERROR line (`page: story` in "What failed").
+dashes). A website failure shows only as an ERROR line ("web", "error line" in "What failed"); which
+page it was is in the line's `page` field, in the logs, not on the dashboard.
 
 **From a slow request to its timeline:** copy a `trace_id` from "Slowest requests" into Query
 (`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or search

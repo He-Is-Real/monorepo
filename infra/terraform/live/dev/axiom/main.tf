@@ -98,17 +98,17 @@ locals {
   traces_ds  = "['${axiom_dataset.traces.name}']"
   traces_env = "dev"
 
-  # The condition every headline number uses for "people" (measured on dev, 30 Nov 2026): not the
-  # uptime checks (`rate_limit.group` health), not the website's own server calls to the APIs
-  # (user agent `node`: counted once, as the page view that caused them), and not our own tests.
-  # Tests reach dev as headless Chrome (`client.device` bot), as Playwright's API client
-  # (`Playwright/…`, marked desktop) and, in one behavioural test that must look like a real
-  # browser (apps/dev-seed/behavioural/clerk.behaviour.ts), as Chrome 141 on Linux.
+  # The condition every headline number uses for "people" (measured on dev, 30 Nov 2026), read from
+  # allowed fields only (the user agent is never read): not the uptime checks (`rate_limit.group`
+  # health), not headless Chrome or curl (`client.device` bot), and only events with a browser
+  # (`client.browser`), which leaves out Playwright's API client, the website's own server calls to
+  # the APIs and link previews. One behavioural test poses as Chrome 141 on Linux
+  # (apps/dev-seed/behavioural/clerk.behaviour.ts); no person on dev uses that old version.
   people = join(" and ", [
     "['rate_limit.group'] != 'health'",
-    "tostring(['client.user_agent']) != 'node'",
     "tostring(['client.device']) != 'bot'",
-    "not(tostring(['client.user_agent']) has_any ('Playwright', 'HeadlessChrome', 'Chrome/141.0.0.0'))",
+    "isnotempty(['client.browser'])",
+    "tostring(['client.browser']) != 'Chrome 141'",
   ])
   # The website's page spans (server side, one per page or client navigation), named by route
   # pattern ("GET /stories/[slug]"), never by the page's own address.

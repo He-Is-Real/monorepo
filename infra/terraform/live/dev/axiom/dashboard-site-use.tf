@@ -14,18 +14,6 @@
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
 locals {
-  # A horizontal bar per category, sorted, from a query that already counts each one.
-  site_use_bars = {
-    version = 1
-    type    = "horizontalBar"
-    settings = {
-      aggregation   = "sum"
-      categoryLimit = 12
-      yAxis         = { scale = "linear", range = "includeZero" }
-      legend        = { position = "none" }
-    }
-  }
-
   site_use_charts = [
     {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
@@ -68,7 +56,7 @@ locals {
       APL
     },
     {
-      id       = "who", type = "TimeSeries", name = "Page views: people, our tests and bots", x = 0, y = 6, w = 6, h = 6
+      id       = "who", type = "TimeSeries", name = "Page views: people, tests and bots", x = 0, y = 6, w = 6, h = 6
       question = "How much of the website's traffic is our own tests or other bots?"
       unit     = "page views"
       apl      = <<-APL
@@ -76,8 +64,8 @@ locals {
         | where event == "request" and ['service.name'] == "web" and ['rate_limit.group'] != "health"
         | extend who = case(
             ${local.people}, "people",
-            tostring(['client.user_agent']) has_any ("Playwright", "HeadlessChrome", "Chrome/141.0.0.0"), "our tests",
-            "other bots")
+            tostring(['client.device']) == "bot" or tostring(['client.browser']) == "Chrome 141", "tests and bots",
+            "no browser (previews, scripts)")
         | summarize page_views = count() by bin_auto(_time), who
       APL
     },
@@ -86,9 +74,15 @@ locals {
       question = "What do people open the site with?"
       unit     = "page views"
       extra = {
-        visualization = merge(local.site_use_bars, {
+        visualization = {
+          version  = 1
+          type     = "horizontalBar"
           bindings = { category = { name = "device_browser", type = "string" }, value = { name = "page_views", type = "integer" } }
-        })
+          settings = {
+            aggregation = "sum", categoryLimit = 12,
+            yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
+          }
+        }
       }
       apl = <<-APL
         ${local.ds}
@@ -104,9 +98,15 @@ locals {
       question = "Which kinds of page do people go to?"
       unit     = "page views"
       extra = {
-        visualization = merge(local.site_use_bars, {
+        visualization = {
+          version  = 1
+          type     = "horizontalBar"
           bindings = { category = { name = "page", type = "string" }, value = { name = "page_views", type = "integer" } }
-        })
+          settings = {
+            aggregation = "sum", categoryLimit = 12,
+            yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
+          }
+        }
       }
       apl = <<-APL
         ${local.traces_ds}
@@ -115,8 +115,8 @@ locals {
         | join kind=inner (
             ${local.ds}
             | where event == "request" and ['service.name'] == "web" and ${local.people}
-            | distinct trace_id = replace_regex("-", "", tostring(ref))
-          ) on trace_id
+            | distinct page_trace = replace_regex("-", "", tostring(ref))
+          ) on $left.trace_id == $right.page_trace
         | summarize page_views = count() by page
         | top 12 by page_views
       APL
