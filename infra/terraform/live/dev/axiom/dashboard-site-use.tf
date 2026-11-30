@@ -3,13 +3,17 @@
 # Reader: Joel, weekly. Last 7 days against the 7 days before. Every number counts people only
 # (`local.people`): none of our tests, no uptime checks.
 #
-# What it may show (LG-8, LG-14d): counts of people (dcount of the account id), pages counted by
-# kind (the route pattern, "GET /stories/[slug]" for every story page), device, browser, theme and
-# search term; never one story or address. One table, `most-active-accounts`, lists accounts: id
+# What it may show (LG-8, LG-14d): counts of people (dcount of the account id), device, browser,
+# theme and search term; never one story or address. One table, `most-active-accounts`, lists accounts: id
 # and role only, no email, staff included and marked by role (until Joel decides otherwise).
-# Not drawn (open with Joel): signed-in versus anonymous page views and new accounts; signed-in
+# Not drawn (open with Joel): signed-in versus anonymous page requests and new accounts; signed-in
 # people per day come from the APIs' request events instead. Searches that found nothing are left
 # out: `search.result_count` has never arrived.
+#
+# "Page requests", not page views: the website's proxy writes one event per GET, and nothing a
+# chart may read tells a prefetch from a page someone opened (exact views wait for Joel's answer on
+# signed-in page events). Pages by kind are not drawn: the route pattern is only in the traces,
+# which cannot tell people from our tests without a join, and dashboards do not run joins.
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
@@ -19,18 +23,18 @@ locals {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
         "**Who is using the site, on what, and are they finding stories?** People only: our tests and uptime checks are left out (the line shows how much they are).",
-        "Pages are counted by kind, never by story. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
+        "Page requests are GETs to the website, prefetches included; no chart shows a story or an address. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
       ])
     },
     {
-      id       = "page-views", type = "Statistic", name = "Page views by people", x = 0, y = 2, w = 4, h = 4
-      question = "How many pages do real visitors open each day?"
-      unit     = "page views"
-      extra    = { showChart = true, customUnits = "page views" }
+      id       = "page-requests", type = "Statistic", name = "Page requests by people", x = 0, y = 2, w = 4, h = 4
+      question = "How many pages do real visitors ask for each day?"
+      unit     = "page requests"
+      extra    = { showChart = true, customUnits = "page requests" }
       apl      = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web" and ${local.people}
-        | summarize page_views = count() by bin(_time, 1d)
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ${local.people}
+        | summarize page_requests = count() by bin(_time, 1d)
       APL
     },
     {
@@ -56,28 +60,28 @@ locals {
       APL
     },
     {
-      id       = "who", type = "TimeSeries", name = "Page views: people, tests and bots", x = 0, y = 6, w = 6, h = 6
+      id       = "who", type = "TimeSeries", name = "Page requests: people, tests and bots", x = 0, y = 6, w = 6, h = 6
       question = "How much of the website's traffic is our own tests or other bots?"
-      unit     = "page views"
+      unit     = "page requests"
       apl      = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web" and ['rate_limit.group'] != "health"
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ['rate_limit.group'] != "health"
         | extend who = case(
             ${local.people}, "people",
             tostring(['client.device']) == "bot" or tostring(['client.browser']) == "Chrome 141", "tests and bots",
             "no browser (previews, scripts)")
-        | summarize page_views = count() by bin_auto(_time), who
+        | summarize page_requests = count() by bin_auto(_time), who
       APL
     },
     {
-      id       = "devices", type = "Visualize", name = "Page views by device and browser (top 8)", x = 6, y = 6, w = 6, h = 6
+      id       = "devices", type = "Visualize", name = "Page requests by device and browser (top 8)", x = 6, y = 6, w = 6, h = 6
       question = "What do people open the site with?"
-      unit     = "page views"
+      unit     = "page requests"
       extra = {
         visualization = {
           version  = 1
           type     = "horizontalBar"
-          bindings = { category = { name = "device_browser", type = "string" }, value = { name = "page_views", type = "integer" } }
+          bindings = { category = { name = "device_browser", type = "string" }, value = { name = "page_requests", type = "integer" } }
           settings = {
             aggregation = "sum", categoryLimit = 12,
             yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
@@ -86,43 +90,15 @@ locals {
       }
       apl = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web" and ${local.people}
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ${local.people}
         | extend browser = replace_regex(@" [0-9]+$", "", tostring(['client.browser']))
-        | summarize page_views = count()
+        | summarize page_requests = count()
           by device_browser = strcat(tostring(['client.device']), " · ", iff(isempty(browser), "unknown", browser))
-        | top 8 by page_views
+        | top 8 by page_requests
       APL
     },
     {
-      id       = "page-kinds", type = "Visualize", name = "Page views by kind of page (top 12)", x = 0, y = 12, w = 6, h = 8
-      question = "Which kinds of page do people go to?"
-      unit     = "page views"
-      extra = {
-        visualization = {
-          version  = 1
-          type     = "horizontalBar"
-          bindings = { category = { name = "page", type = "string" }, value = { name = "page_views", type = "integer" } }
-          settings = {
-            aggregation = "sum", categoryLimit = 12,
-            yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
-          }
-        }
-      }
-      apl = <<-APL
-        ${local.traces_ds}
-        | where ${local.page_spans}
-        | project trace_id, page = replace_regex("^(RSC )?GET ", "", name)
-        | join kind=inner (
-            ${local.ds}
-            | where event == "request" and ['service.name'] == "web" and ${local.people}
-            | distinct page_trace = replace_regex("-", "", tostring(ref))
-          ) on $left.trace_id == $right.page_trace
-        | summarize page_views = count() by page
-        | top 12 by page_views
-      APL
-    },
-    {
-      id       = "most-active-accounts", type = "Table", name = "Most active accounts (top 20)", x = 6, y = 12, w = 6, h = 8
+      id       = "most-active-accounts", type = "Table", name = "Most active accounts (top 20)", x = 0, y = 12, w = 6, h = 7
       question = "Which accounts used the site most this week, and are they staff?"
       apl      = <<-APL
         ${local.ds}
@@ -133,7 +109,7 @@ locals {
       APL
     },
     {
-      id       = "terms", type = "Table", name = "Top search terms (top 15)", x = 0, y = 20, w = 6, h = 6
+      id       = "terms", type = "Table", name = "Top search terms (top 15)", x = 6, y = 12, w = 3, h = 7
       question = "What words are people searching for?"
       apl      = <<-APL
         ${local.ds}
@@ -145,7 +121,7 @@ locals {
       APL
     },
     {
-      id       = "themes", type = "Table", name = "Popular themes searched for (top 10)", x = 6, y = 20, w = 6, h = 6
+      id       = "themes", type = "Table", name = "Popular themes searched for (top 10)", x = 9, y = 12, w = 3, h = 7
       question = "Which themes do people filter stories by?"
       apl      = <<-APL
         ${local.ds}

@@ -7,55 +7,30 @@
 # Last 7 days against the 7 days before: dev traffic comes in bursts (10,651 events on 29 Nov, 16
 # on 26 Nov), so 24 hours is often empty.
 #
-# The website's page events carry no status or time (the proxy writes them), so the website's
-# page time comes from its spans in heisreal-traces, matched to people's page events by trace id,
-# and its failures show only as error lines in "What failed".
+# The website's page events are written by its proxy and carry no status or time, so the failure
+# share and the p95 headline are the APIs' own. The website shows as its error lines (a number
+# beside the failure share) and as its page spans in heisreal-traces, which cannot tell people
+# from our tests: those charts say "all callers". No query joins or unions datasets: Axiom's
+# dashboards do not run joins, and the definition check reads one dataset per query.
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
 locals {
+  # The folded "Causes" section (a fixed UUID; the chart's `extra` repeats it, as extra must be
+  # literal).
   health_causes_section = "1901fad7-0c0c-47ee-aec3-a4fce4cdeda4"
-
-  # The folded "Causes" section (a fixed UUID; `extra` repeats it, as extra must be literal).
-  # Time per request in ms, one row per request people made: the APIs' own successful requests,
-  # and the website's page spans whose page event came from a person.
-  health_times = <<-APL
-    union
-      (${local.ds}
-        | where event == "request" and ${local.people} and ['service.name'] != "web" and outcome == "ok"
-        | project _time, service = ['service.name'], ms = todouble(['http.duration_ms'])),
-      (${local.traces_ds}
-        | where ${local.page_spans}
-        | project _time, trace_id, service = "web", ms = duration / 1ms
-        | join kind=inner (
-            ${local.ds}
-            | where event == "request" and ['service.name'] == "web" and ${local.people}
-            | distinct page_trace = replace_regex("-", "", tostring(ref))
-          ) on $left.trace_id == $right.page_trace)
-  APL
 
   health_charts = [
     {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
-        "**Is the site answering people, and if not, which service is failing?** Headline numbers count people only: no uptime checks, none of our tests. Amber and red lines: failed 0.2% / 1%, p95 500 / 1,500 ms, refused 1% / 5%.",
+        "**Is the site answering people, and if not, which service is failing?** Headline numbers count people only (no uptime checks, none of our tests) and are the APIs' own: the website's page events record no failure or time, so its failures show as **Website error lines**. Amber and red: failed 0.2% / 1%, p95 500 / 1,500 ms, refused 1% / 5%.",
         "When a number is red, start from **What failed**, then the logs runbook (`docs/runbooks/logs.md`).",
       ])
     },
     {
-      id       = "people-requests", type = "Statistic", name = "Requests from people", x = 0, y = 2, w = 3, h = 4
-      question = "Is anyone using the site, and is that normal for this week?"
-      unit     = "requests"
-      extra    = { showChart = true, customUnits = "requests" }
-      apl      = <<-APL
-        ${local.ds}
-        | where event == "request" and ${local.people}
-        | summarize requests = count() by bin_auto(_time)
-      APL
-    },
-    {
-      id       = "failed-share", type = "Statistic", name = "Requests that failed (%)", x = 3, y = 2, w = 3, h = 4
-      question = "What share of people's requests failed on our side?"
+      id       = "failed-share", type = "Statistic", name = "API requests that failed (%)", x = 0, y = 2, w = 3, h = 4
+      question = "What share of people's API requests failed on our side?"
       unit     = "%"
       extra = {
         showChart        = true, customUnits = "%",
@@ -64,13 +39,24 @@ locals {
       }
       apl = <<-APL
         ${local.ds}
-        | where event == "request" and ${local.people}
+        | where event == "request" and ['service.name'] != "web" and ${local.people}
         | summarize failed_pct = round(100.0 * countif(outcome == "error") / count(), 2) by bin_auto(_time)
       APL
     },
     {
-      id       = "p95", type = "Statistic", name = "p95 time, all services (ms)", x = 6, y = 2, w = 3, h = 4
-      question = "How long do the slowest 5% of people's requests take, website pages included?"
+      id       = "web-errors", type = "Statistic", name = "Website error lines", x = 3, y = 2, w = 2, h = 4
+      question = "Did the website fail to show pages (its failures never reach a request event)?"
+      unit     = "error lines"
+      extra    = { showChart = true, customUnits = "error lines" }
+      apl      = <<-APL
+        ${local.ds}
+        | where ['service.name'] == "web" and severity == "ERROR"
+        | summarize error_lines = count() by bin_auto(_time)
+      APL
+    },
+    {
+      id       = "p95", type = "Statistic", name = "p95 time, API requests (ms)", x = 5, y = 2, w = 3, h = 4
+      question = "How long do the slowest 5% of people's API requests take?"
       unit     = "ms"
       extra = {
         showChart        = true, customUnits = "ms",
@@ -78,12 +64,13 @@ locals {
         errorThreshold   = "Above", errorThresholdValue = "1500",
       }
       apl = <<-APL
-        ${trimspace(local.health_times)}
-        | summarize p95_ms = round(percentile(ms, 95), 0) by bin_auto(_time)
+        ${local.ds}
+        | where event == "request" and ['service.name'] != "web" and outcome == "ok" and ${local.people}
+        | summarize p95_ms = percentile(['http.duration_ms'], 95) by bin_auto(_time)
       APL
     },
     {
-      id       = "refused-share", type = "Statistic", name = "Requests refused by a rate limit (%)", x = 9, y = 2, w = 3, h = 4
+      id       = "refused-share", type = "Statistic", name = "Requests refused by a rate limit (%)", x = 8, y = 2, w = 2, h = 4
       question = "Are our rate limits turning real people away?"
       unit     = "%"
       extra = {
@@ -98,28 +85,30 @@ locals {
       APL
     },
     {
-      id       = "failed-by-service", type = "TimeSeries", name = "Failed requests by service (%)", x = 0, y = 6, w = 6, h = 6
-      question = "Which service is failing people, and since when?"
-      unit     = "%"
+      id       = "people-requests", type = "Statistic", name = "Requests from people", x = 10, y = 2, w = 2, h = 4
+      question = "Is anyone using the site, and is that normal for this week?"
+      unit     = "requests"
+      extra    = { showChart = true, customUnits = "requests" }
       apl      = <<-APL
         ${local.ds}
         | where event == "request" and ${local.people}
-        | summarize failed_pct = round(100.0 * countif(outcome == "error") / count(), 2)
-          by bin_auto(_time), service = ['service.name']
+        | summarize requests = count() by bin_auto(_time)
       APL
     },
     {
-      id       = "p95-by-service", type = "TimeSeries", name = "p95 time by service (ms)", x = 6, y = 6, w = 6, h = 6
-      question = "Which service is slow for people, and since when?"
+      id       = "p95-by-service", type = "TimeSeries", name = "p95 time by service, all callers (ms)", x = 0, y = 6, w = 12, h = 6
+      question = "Which service is slow, website pages included, and since when?"
       unit     = "ms"
       apl      = <<-APL
-        ${trimspace(local.health_times)}
-        | summarize p95_ms = round(percentile(ms, 95), 0) by bin_auto(_time), service
+        ${local.traces_ds}
+        | where ['resource.deployment.environment.name'] == "${local.traces_env}"
+            and kind == "server" and name matches regex "^(RSC )?[A-Z]+ /"
+        | summarize p95_ms = round(percentile(duration / 1ms, 95), 0) by bin_auto(_time), service = ['service.name']
       APL
     },
     {
       id       = "what-failed", type = "Table", name = "What failed (all callers, top 10)", x = 0, y = 12, w = 12, h = 5
-      question = "Which routes, pages or chores failed most, with what outcome, and when last?"
+      question = "Which service, route or chore failed most, with what result, and since when?"
       apl      = <<-APL
         ${local.ds}
         | where severity == "ERROR" or (event == "request" and outcome == "error")
@@ -128,7 +117,8 @@ locals {
             isnotempty(task), strcat("chore: ", task),
             isnotempty(event), event,
             "error line")
-        | summarize failures = count(), health_checks = countif(['rate_limit.group'] == "health"), last_seen = max(_time)
+        | summarize failures = count(), health_checks = countif(['rate_limit.group'] == "health"),
+            first_seen = min(_time), last_seen = max(_time)
           by service = ['service.name'], what, result = coalesce(outcome, "error")
         | top 10 by failures
       APL

@@ -110,14 +110,6 @@ locals {
     "isnotempty(['client.browser'])",
     "tostring(['client.browser']) != 'Chrome 141'",
   ])
-  # The website's page spans (server side, one per page or client navigation), named by route
-  # pattern ("GET /stories/[slug]"), never by the page's own address.
-  page_spans = join(" and ", [
-    "['resource.deployment.environment.name'] == '${local.traces_env}'",
-    "['service.name'] == 'web'",
-    "kind == 'server'",
-    "name matches regex '^(RSC )?GET /'",
-  ])
 
   # Shared dashboard settings: shared with the organisation, no auto-refresh (a dashboard only
   # queries while it's open, and each refresh costs query time from the free 10 GB-hours a
