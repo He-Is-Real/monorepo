@@ -1,9 +1,10 @@
 import { cache } from 'react';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
+import { outgoingTraceparent } from './trace-context';
 import { restartingSecondsOf } from './restarting';
 
 // web reads stories from api-public-read only, server-side, with nothing from the
-// visitor's request (no cookies, no headers): every visitor gets the same page.
+// visitor's request (no cookies, no headers; only the page's own `traceparent`, LG-16 A): every visitor gets the same page.
 
 /** `MediaPlayback` in libs/contracts/openapi/components.yaml: real pixel sizes. */
 export interface MediaPlayback {
@@ -110,6 +111,8 @@ async function readPublicStory(slug: string): Promise<StoryResult> {
         accept: 'application/json',
         // web's calls share the website's allowance at api-public-read.
         [WEBSITE_KEY_HEADER]: websiteKey(),
+        // Only the page's trace, so api-public-read continues it (LG-16 A); nothing of the visitor's.
+        traceparent: outgoingTraceparent(),
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),

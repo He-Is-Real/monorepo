@@ -22,6 +22,7 @@ import {
   type MediaJob,
   type MediaJobs,
 } from '../src/app/media/bunny-webhook';
+import { apiUserWideEvents } from '../src/app/wide-events';
 
 /**
  * Bunny's webhook through api-user's real AppModule (media-worker-final.html, steps 1-3): the job
@@ -51,7 +52,11 @@ describe('Bunny webhook: the job is written, then sent', () => {
   let url: string;
   let n = 0;
 
-  async function notice(videoGuid: string, status: number) {
+  async function notice(
+    videoGuid: string,
+    status: number,
+    traceparent?: string,
+  ) {
     const body = JSON.stringify({
       VideoLibraryId: LIBRARY,
       VideoGuid: videoGuid,
@@ -68,6 +73,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
           .digest('hex'),
         'x-bunnystream-signature-version': 'v1',
         'x-bunnystream-signature-algorithm': 'hmac-sha256',
+        ...(traceparent ? { traceparent } : {}),
       },
       body,
     });
@@ -130,6 +136,8 @@ describe('Bunny webhook: the job is written, then sent', () => {
       .useValue(queue)
       .compile();
     app = moduleRef.createNestApplication({ logger: false, rawBody: true });
+    // Each request's wide event, as main.ts adds it: its trace id goes in the message (LG-11).
+    app.use(apiUserWideEvents());
     await app.listen(0);
     url = await app.getUrl();
   });
@@ -142,10 +150,13 @@ describe('Bunny webhook: the job is written, then sent', () => {
     queue.failing = false;
   });
 
-  it('"finished" writes a check job, sends it with its id in story order, then records the send', async () => {
+  it('"finished" writes a check job, sends it with its id and the request\'s trace id in story order, then records the send (LG-11)', async () => {
     const { story, video } = await videoDraft();
+    const traceId = '019ad2c4b7e07a3c9f1e2d3c4b5a6978';
 
-    expect(await notice(video, 3)).toBe(200);
+    expect(await notice(video, 3, `00-${traceId}-1a2b3c4d5e6f7a8b-01`)).toBe(
+      200,
+    );
 
     const [job] = await jobs(video);
     expect(job).toMatchObject({
@@ -161,6 +172,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
           kind: 'check',
           videoId: video,
           eventId: `evt_${n}`,
+          traceId,
         },
         orderingKey: story,
       },

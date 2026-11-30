@@ -52,7 +52,11 @@ decisions in `../project/context/research/logging.html`). Node only.
   id with dashes, the trace field the same 32 hex digits.
   `traceparentFor(traceId)` makes a `traceparent` for a call this work starts; `traceAttributes()`
   is the current event's trace as a Pub/Sub message attribute (`traceparent`), which every
-  publisher of `media-jobs` adds. The result writer (apps/workflow) uses `wideEvents('workflow',
+  publisher of `media-jobs` adds. Dapr drops attributes, so the trace also travels in the message:
+  `traceIdField()` is `{ traceId }` for a `media-jobs` message (LG-11), and the worker reads it
+  back with `traceFromId(value)` (32 lower-case hex digits, not all zero; anything else is a new
+  trace). Such a trace has no real parent span: its parent is `JOINED_PARENT_SPAN_ID`, which
+  `cleanSpan` removes, so the job's span leaves as a root of the shared trace. The result writer (apps/workflow) uses `wideEvents('workflow',
 'job')`: one `event: "job"` per call from the media worker, with the worker's trace.
 - **Job time:** every `event: "job"` carries `job.duration_ms`, the job's whole time from start to
   written (Joel 25 Nov 2026); `libs/logging` adds it, never by hand.
@@ -158,8 +162,9 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
   consumer span for jobs), `write()` ends it with the route pattern as its name (`wideEvents` sets
   `GET /v1/stories/:id`) and the plain low-variety fields as attributes; `timeDb` opens
   `db <query name>` and `timeExternal` / `timedFetch` open `<service> <method>` as children.
-  `traceAttributes()` and `event.traceparent()` pass the span on (Pub/Sub, the media worker's
-  calls to the result writer). Tracing off: none of this happens and the event is the same.
+  `traceAttributes()`, `traceIdField()` and `event.traceparent()` pass the trace on (Pub/Sub,
+  the media worker's calls to the result writer); the website's calls to api-public-read send its
+  page span's `traceparent` (LG-16, `apps/web/src/lib/trace-context.ts`). Tracing off: none of this happens and the event is the same.
 - **The Reference is the trace id:** new traces get a UUID v7 trace id (`uuidv7TraceIds`), an
   incoming `traceparent` is continued, and `ref` is the span's trace id. Everything is recorded
   and sent with the sampled flag `01`. An incoming `tracestate` is ignored and none is

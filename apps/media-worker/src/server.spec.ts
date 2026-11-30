@@ -1,5 +1,11 @@
 import type { AddressInfo } from 'node:net';
 import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
+import {
+  flushTracing,
+  resetTracing,
+  startTracing,
+  type TracingOptions,
+} from '@heisreal/logging/tracing';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { SUBSCRIPTIONS, workerServer } from './server';
 import { RenderSlot, SendBacks } from './worker';
@@ -212,4 +218,101 @@ describe('the worker under Dapr', () => {
       expect(s.writerCalls).toEqual([]);
     },
   );
+});
+
+/** The spans as they leave the process (after cleanSpan): only what a test needs of each. */
+type SentSpan = { name: string; traceId: string; parentSpanId?: string };
+
+describe('a job in the trace of the request that queued it (LG-11)', () => {
+  const sent: SentSpan[] = [];
+  const exporter: NonNullable<TracingOptions['exporter']> = {
+    export(spans, done) {
+      for (const span of spans) {
+        sent.push({
+          name: span.name,
+          traceId: span.spanContext().traceId,
+          parentSpanId: span.parentSpanContext?.spanId,
+        });
+      }
+      done({ code: 0 });
+    },
+    shutdown: async () => undefined,
+  };
+  let stop: () => Promise<void> = async () => undefined;
+
+  beforeAll(() => {
+    expect(
+      startTracing({
+        service: 'media-worker',
+        exporter,
+        scheduledDelayMillis: 1,
+      }),
+    ).toBe(true);
+  });
+  afterAll(() => resetTracing());
+  beforeEach(() => {
+    sent.length = 0;
+  });
+  afterEach(() => stop());
+
+  async function run(job: Record<string, unknown>) {
+    const s = await start(200, { outcome: 'applied' });
+    stop = s.close;
+    const res = await fetch(`${s.base}/media-jobs`, {
+      method: 'POST',
+      headers: DAPR,
+      body: JSON.stringify(delivery(job)),
+    });
+    expect(await res.json()).toEqual({ status: 'SUCCESS' });
+    await flushTracing();
+    const events = s.logs.filter((l) => l['event'] === 'job');
+    expect(events).toHaveLength(1);
+    const traceparent = (
+      s.writerCalls[0].init.headers as Record<string, string>
+    )['traceparent'];
+    return { event: events[0], traceparent };
+  }
+
+  const QUEUED_BY = '019ad2c4b7e07a3c9f1e2d3c4b5a6978';
+
+  it('carries the message traceId on its job event, its span and its call to the writer (LG-11)', async () => {
+    const { event, traceparent } = await run({
+      jobId: JOB,
+      kind: 'check',
+      videoId: VIDEO,
+      traceId: QUEUED_BY,
+    });
+    expect(event['ref']).toBe('019ad2c4-b7e0-7a3c-9f1e-2d3c4b5a6978');
+    expect(traceparent.split('-')[1]).toBe(QUEUED_BY);
+    const jobSpan = sent.find((span) => span.name === 'job media.check');
+    // The job's span is in the queuing request's trace, as a root of it: no made-up parent.
+    expect(jobSpan).toEqual({
+      name: 'job media.check',
+      traceId: QUEUED_BY,
+      parentSpanId: undefined,
+    });
+    // The writer is called as a child of the job's span.
+    expect(traceparent.split('-')[2]).not.toBe('00000000000000ff');
+  });
+
+  it.each([
+    ['without a traceId (the 18:00 resend, an older sender)', {}],
+    ['with a traceId that is not a trace id', { traceId: 'drop table; --' }],
+    ['with an all-zero traceId', { traceId: '0'.repeat(32) }],
+    ['with an upper-case traceId', { traceId: QUEUED_BY.toUpperCase() }],
+  ])('still does a job %s, in a new trace (LG-11)', async (_, extra) => {
+    const { event, traceparent } = await run({
+      jobId: JOB,
+      kind: 'check',
+      videoId: VIDEO,
+      ...extra,
+    });
+    const traceId = String(event['ref']).replace(/-/g, '');
+    expect(traceId).toMatch(/^[0-9a-f]{12}7[0-9a-f]{19}$/); // a new UUID v7
+    expect(traceId).not.toBe(QUEUED_BY);
+    expect(traceparent.split('-')[1]).toBe(traceId);
+    expect(sent.find((span) => span.name === 'job media.check')?.traceId).toBe(
+      traceId,
+    );
+  });
 });

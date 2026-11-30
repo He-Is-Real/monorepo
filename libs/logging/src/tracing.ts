@@ -81,7 +81,7 @@ import {
   severityEnabled,
   writeLog,
 } from './index';
-import { uuidv7 } from './event/trace';
+import { JOINED_PARENT_SPAN_ID, uuidv7 } from './event/trace';
 import { tokenReader } from './token';
 
 /** The span context without its trace state: trace id, span id, flags (and whether remote). */
@@ -221,7 +221,8 @@ function cleanAttributes(attributes: Attributes): Attributes {
 /**
  * The span as it may leave the process: allowed attributes only, a clean name, exceptions
  * reduced to their type (an exception's message or stack can quote a request), no attributes on
- * links, no trace state (its own, its parent's or a link's), and `resource` (this process's
+ * links, no trace state (its own, its parent's or a link's), no parent for a trace joined by its
+ * id alone (`JOINED_PARENT_SPAN_ID`: the span leaves as a root of that trace), and `resource` (this process's
  * {@link spanResource} at the time of sending) if given. Everything else (ids, flags, times,
  * status code, kind) as it was.
  */
@@ -230,7 +231,11 @@ export function cleanSpan(
   resource: Resource = span.resource,
 ): ReadableSpan {
   const own = withoutTraceState(span.spanContext());
-  const parent = span.parentSpanContext;
+  // A trace joined by its id alone (a media job's `traceId`) has no real parent span: none is sent.
+  const parent =
+    span.parentSpanContext?.spanId === JOINED_PARENT_SPAN_ID
+      ? undefined
+      : span.parentSpanContext;
   const events = span.events.map((e) => {
     const type = e.attributes?.['exception.type'];
     return {

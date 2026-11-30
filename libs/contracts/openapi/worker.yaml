@@ -26,7 +26,7 @@ info:
     `MediaJob` on Pub/Sub topic `media-jobs` (ordering key: the story's id, so a story's jobs are
     delivered in order). api-user does this for Bunny's webhook, and housekeeping sends every job
     not ended whose last send is over 12 hours old again each evening at 18:00 London time (the same
-    message, without `eventId`). The media worker (Dapr's Pub/Sub
+    message, without `eventId` or `traceId`). The media worker (Dapr's Pub/Sub
     building block only, off Google Cloud, outbound only) pulls it, asks Bunny itself and calls the
     result writer (`workflow` on Cloud Run) directly, signed in as the media-worker Google account:
     `POST /v1/media-jobs/{jobId}/answer` with what it found, or `/failed` with a short reason
@@ -467,6 +467,15 @@ components:
         eventId:
           type: string
           description: Bunny's webhook event id, for the logs.
+        traceId:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: |
+            The W3C trace id of the request that queued the job (its reference without dashes;
+            LG-11 A, Joel 2026-11-30). Dapr's Pub/Sub component drops message attributes, so the
+            trace travels here: the worker's job event and spans carry it, and its calls to the
+            result writer pass it on. Optional: without it (the 18:00 resend, an older sender), or
+            with anything that isn't a trace id, the worker starts a new trace.
     MediaAnswer:
       type: object
       description: |

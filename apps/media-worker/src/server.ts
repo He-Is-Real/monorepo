@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
+import { traceFromId } from '@heisreal/logging/event';
 import { type Delivery, handleJob, type JobDeps } from './worker';
 import { jobEvent } from './job-event';
 
@@ -47,6 +48,13 @@ export function jobFromDelivery(body: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** A message's `traceId` (worker.yaml `MediaJob`), unchecked: `traceFromId` checks it. */
+function traceIdOf(message: unknown): unknown {
+  return message && typeof message === 'object' && !Array.isArray(message)
+    ? (message as Record<string, unknown>)['traceId']
+    : undefined;
 }
 
 /** Whether the request carries Dapr's app API token (header `dapr-api-token`). */
@@ -101,10 +109,12 @@ export function workerServer(
           body = undefined;
         }
       }
-      // One `event: "job"` per delivery (job-event.ts), written once the reply has gone.
-      const job = jobEvent(deps);
+      const message = jobFromDelivery(body);
+      // One `event: "job"` per delivery (job-event.ts), written once the reply has gone, in the
+      // trace of the request that queued the job when the message names it (LG-11 A).
+      const job = jobEvent(deps, traceFromId(traceIdOf(message)));
       job
-        .run(() => handleJob(jobFromDelivery(body), job.deps))
+        .run(() => handleJob(message, job.deps))
         .then(
           (status: Delivery) => {
             reply(200, { status });

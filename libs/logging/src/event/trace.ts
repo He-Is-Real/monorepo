@@ -57,6 +57,31 @@ export function traceFromHeader(
   return { ref: dashed(traceId), traceId, parentSpanId: parentId };
 }
 
+/**
+ * The parent span id a trace joined by its id alone ({@link traceFromId}) is given, so the work's
+ * span continues that trace. It names no real span: `cleanSpan` (`@heisreal/logging/tracing`)
+ * removes it before a span is sent, so the work's span leaves as a root of the shared trace.
+ */
+export const JOINED_PARENT_SPAN_ID = '00000000000000ff';
+
+const TRACE_ID = /^[0-9a-f]{32}$/;
+
+/**
+ * The trace a bare W3C trace id carries (32 lower-case hex digits, not all zero), or undefined for
+ * anything else: then the work starts its own trace. For a `media-jobs` message's `traceId`
+ * (LG-11 A, Joel 30 Nov 2026): Dapr's Pub/Sub component drops message attributes, so the trace
+ * travels in the message itself. No parent span travels with it ({@link JOINED_PARENT_SPAN_ID}).
+ */
+export function traceFromId(value: unknown): Trace | undefined {
+  if (typeof value !== 'string' || !TRACE_ID.test(value)) return undefined;
+  if (/^0+$/.test(value)) return undefined;
+  return {
+    ref: dashed(value),
+    traceId: value,
+    parentSpanId: JOINED_PARENT_SPAN_ID,
+  };
+}
+
 /** A new trace, for work no browser started. */
 export function newTrace(now?: number): Trace {
   const ref = uuidv7(now);

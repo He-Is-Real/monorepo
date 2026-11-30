@@ -152,8 +152,30 @@ start-up work (an instance loading its route modules) is not sent, nor our own s
 (the log sink's fetch, which Next records inside a page request: any span whose host is
 `AXIOM_DOMAIN` is dropped). Spans the services
 couldn't send are counted in their `Couldn't send spans to Axiom` warning (stdout, at most once a
-minute). The media worker's job span starts its own trace (Dapr doesn't hand Pub/Sub attributes
-over, below); its calls to the result writer continue it.
+minute). The media worker's job span continues the trace of the request that queued the job
+(the message's `traceId`, below), as a root span of that trace; its calls to the result writer
+continue it. A website page's calls to api-public-read continue the page's trace too (LG-16).
+
+### Following a page visit or a video: one search
+
+One trace id now covers each of these, so one search finds every service's part:
+
+- **A page visit:** the website's `request` event, Next's render and fetch spans, and
+  api-public-read's `request` events and spans for that page all carry the page's trace id
+  (web sends api-public-read only the `traceparent` header: `docs/api-conventions.md`).
+- **A video, from the click to the finished file:** the request that queued a media job (api-user
+  for an upload or Bunny's webhook, the result writer for a picture video and its check) puts its
+  trace id in the job's message as `traceId`. The worker's `event: "job"` and span carry it as
+  their `ref`, and the result writer's events for the job carry it too. So a picture video's
+  render and its check share the trace of the check that opened them.
+
+```kusto
+['heisreal-dev'] | where ref == "019ab7c4-3df6-7f13-9030-75f14addacc4" | order by _time asc
+['heisreal-traces'] | where trace_id == "019ab7c43df67f13903075f14addacc4"
+```
+
+Not joined: the 18:00 resend (housekeeping runs outside any request), and messages sent before
+this change, start a new trace in the worker. Follow those by `job.id` (below).
 
 ### A person's visit
 
@@ -209,10 +231,11 @@ gcloud logging read 'jsonPayload.job.id="01JC00000000000000000000AB"' --project 
 gcloud logging read 'logName="projects/heisreal-dev/logs/media-worker"' --project heisreal-dev --format=json | pnpm -s logs
 ```
 
-**Not joined yet:** the request that queued a job (api-user, the writer) puts its trace id on the
-Pub/Sub message as a `traceparent` attribute, but Dapr's Google Pub/Sub component (1.19) doesn't
-hand message attributes to the worker, so the worker's `ref` is its own. Join the two by `job.id`
-or the video's id (`job.video_id`) for now.
+**Joined by the message (LG-11):** Dapr's Google Pub/Sub component (1.19) doesn't hand message
+attributes to the worker, so the request that queued a job also puts its trace id in the message
+body (`traceId`, worker.yaml `MediaJob`). The worker's `ref` is that id; without one (the 18:00
+resend, an older message) or with one that isn't a 32-hex trace id, the worker makes a new one.
+Then join by `job.id` or the video's id (`job.video_id`).
 
 More on the media pipeline: `docs/runbooks/media.md`.
 
@@ -239,8 +262,9 @@ can't make a dashboard column open a trace, so copy the `trace_id` into Query
 search the logs with the `ref`. A trace id is a random id, not a person (the stats rule allows it).
 
 A job's kind is its service and `job.name` (the media worker's `media.check`, `media.render`…), or
-the route for the result writer's events. Users and popular pages wait for Joel's choice;
-the site-use dashboard keeps a marked place for them. A chart over a field nobody has written yet
+the route for the result writer's events. Users and popular pages are decided (LG-14d: user
+counts plus one most-active-accounts table; pages counted by kind, never by story) but not built
+yet; the site-use dashboard keeps a marked place for them. A chart over a field nobody has written yet
 (`job.duration_ms`, `search.*`, `client.browser`) stays empty instead of failing: it reads the
 field through `column_ifexists()`.
 

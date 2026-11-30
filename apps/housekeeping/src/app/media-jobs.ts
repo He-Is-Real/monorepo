@@ -27,7 +27,7 @@ import type { Task, TaskContext, TaskResult } from './tasks';
 /**
  * A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`), as api-user sends it
  * (apps/api-user bunny-webhook.ts): the job's id, which the worker answers on, its kind and its
- * Bunny video.
+ * Bunny video. No `traceId`: the evening run is no request, so the worker starts a new trace.
  */
 export interface MediaJobMessage {
   jobId: string;

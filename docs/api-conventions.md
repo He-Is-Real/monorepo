@@ -18,6 +18,15 @@ brackets).
 - **`web` calls only `api-public-read`, and only on the server, to prerender** pages for crawlers,
   share cards and a fast first load. It never calls `api-user` or `api-admin`, and holds no
   database access or user tokens. Its one secret is the website key (rate limits, below).
+- **web passes nothing from the visitor to `api-public-read`, with one named exception (LG-16):**
+  the page's trace context, as the W3C `traceparent` header only (no `tracestate`), so one page
+  visit is one timeline in Axiom. web builds it from its own span's ids
+  (`apps/web/src/lib/trace-context.ts`), never by copying a request header. Cookies, the address,
+  the user agent and search words in headers are never forwarded (`trace-context.spec.ts` fails if
+  any reader sends a header beyond `accept`, `x-website-key` and `traceparent`).
+  `api-public-read` continues only a well-formed `traceparent` (version `00` to `fe`, non-zero
+  32-hex trace id and 16-hex parent): anything else starts a new trace, and the header's value is
+  never logged.
 - **The browser calls `api-user` and `api-admin` directly** with the Clerk token. Signed-in
   pages are browser-side components. Each API allows CORS from the `web` origin only.
 - **web's one client for api-user is `apps/web/src/lib/api-user.ts`, browser only**. It asks

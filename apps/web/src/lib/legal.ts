@@ -1,9 +1,10 @@
 import { writeLog } from '@heisreal/logging';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
+import { outgoingTraceparent } from './trace-context';
 import type { LegalDocumentName } from './legal-text';
 
 // Plan 4e: the four legal texts are public, so web's server reads them from api-public-read like a
-// story, with nothing from the visitor's request. The browser then agrees to exactly the
+// story, with nothing from the visitor's request (only the page's own `traceparent`). The browser then agrees to exactly the
 // version it was shown, through api-user (agreement-step.tsx).
 
 /** `LegalDocumentVersion`: one version, without its words. */
@@ -40,6 +41,8 @@ async function read(path: string): Promise<unknown> {
       accept: 'application/json',
       // web's calls share the website's allowance at api-public-read.
       [WEBSITE_KEY_HEADER]: websiteKey(),
+      // Only the page's trace, so api-public-read continues it (LG-16 A); nothing of the visitor's.
+      traceparent: outgoingTraceparent(),
     },
     // Read fresh each time: a new version is in force the moment it's saved.
     cache: 'no-store',
