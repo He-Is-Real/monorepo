@@ -50,6 +50,30 @@ The resource sends only `id`, `type`, `name`, `query`, `text` and `extra`; Axiom
 not know, so `question` and `unit` stay in the file. The dashboard's `description` is its question
 (at most 1,000 characters) and must contain a "?".
 
+## The resource
+
+The scripts check the chart list, so the resource must send exactly that list to Axiom. Write its
+`charts` as below, with `try(c.extra, {})` left out when no chart has `extra`; any other expression
+(a literal chart, another `merge` argument) is an error in both scripts. `extra` must not set `id`,
+`type`, `name`, `text` or `query`.
+
+```hcl
+resource "axiom_dashboard" "site_use" {
+  uid = "${local.dataset}-site-use"
+  dashboard = jsonencode(merge(local.dashboard_defaults, {
+    name        = "How the site is used (${local.dataset})"
+    description = "Are more people finding and sharing stories than last week?"
+    charts = [for c in local.site_use_charts : merge(
+      { id = c.id, type = c.type },
+      try({ text = c.text }, {}),
+      try({ name = c.name, query = { apl = trimspace(c.apl) } }, {}),
+      try(c.extra, {}),
+    )]
+    layout = [for c in local.site_use_charts : { i = c.id, x = c.x, y = c.y, w = c.w, h = c.h }]
+  }))
+}
+```
+
 ## Chart types
 
 Axiom's document format and every chart type's settings are in its JSON Schema,

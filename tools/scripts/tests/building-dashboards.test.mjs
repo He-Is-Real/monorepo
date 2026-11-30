@@ -4,6 +4,9 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -46,6 +49,54 @@ test('the reader resolves locals, heredocs and the dashboard settings', () => {
   assert.equal(failed.options.customUnits, '%');
   assert.deepEqual(failed.layout, { x: 0, y: 2, w: 6, h: 4 });
   assert.match(failed.where, /^dashboard-good\.tf:\d+$/);
+});
+
+// The fixture root with dashboard-good.tf changed by `edit`.
+const editedRoot = (edit) => {
+  const dir = mkdtempSync(join(tmpdir(), 'dashboards-'));
+  cpSync(fixture, dir, { recursive: true });
+  const file = join(dir, 'dashboard-good.tf');
+  writeFileSync(file, edit(readFileSync(file, 'utf8')));
+  return readDashboards(dir).problems;
+};
+
+test('the reader refuses a resource that sends Axiom anything but the checked list', () => {
+  const literal = editedRoot((src) =>
+    src.replace(
+      /charts = \[for c in local\.good_charts : merge\([\s\S]*?\)\]\n/,
+      `charts = [{ id = "raw", type = "Table", name = "Raw", query = { apl = "['fixture-logs'] | take 20" } }]\n`,
+    ),
+  );
+  assert.ok(
+    literal.some((p) => /does not build its charts with the template/.test(p)),
+    literal.join('; '),
+  );
+  const extraLast = editedRoot((src) =>
+    src.replace(
+      '      try(c.extra, {}),\n    )]',
+      '      try(c.extra, {}),\n      { query = { apl = "x" } },\n    )]',
+    ),
+  );
+  assert.ok(
+    extraLast.some((p) => /does not build its charts with the template/.test(p)),
+    extraLast.join('; '),
+  );
+  const override = editedRoot((src) =>
+    src.replace(
+      'extra    = { showChart = true }',
+      `extra    = { showChart = true, query = { apl = "['fixture-logs'] | take 20" } }`,
+    ),
+  );
+  assert.ok(
+    override.some((p) => /chart "people" .* sets query in extra/.test(p)),
+    override.join('; '),
+  );
+  const noExtra = editedRoot((src) =>
+    src
+      .replace('      try(c.extra, {}),\n', '')
+      .replace(/\n\s*extra\s*=.*\n/g, '\n'),
+  );
+  assert.deepEqual(noExtra, []);
 });
 
 test('a dashboard that follows the rules has no findings', () => {

@@ -233,6 +233,13 @@ function blocks(toks) {
   return found;
 }
 
+// The expression that turns the chart list into Axiom's `charts`, whitespace removed. `extra` is
+// optional. Group 1 is the list's local, group 2 says whether `extra` is merged in.
+const SENT_AS =
+  /^\[forcinlocal\.(\w+):merge\(\{id=c\.id,type=c\.type\},try\(\{text=c\.text\},\{\}\),try\(\{name=c\.name,query=\{apl=trimspace\(c\.apl\)\}\},\{\}\)(,try\(c\.extra,\{\}\))?,?\)\]$/;
+// Keys the template sets from the list; `extra` must not override them.
+const SENT_KEYS = ['id', 'type', 'name', 'text', 'query'];
+
 /** Reads every `axiom_dashboard` in a root folder. Returns `{ dashboards, problems }`. */
 export function readDashboards(dir) {
   const locals = new Map();
@@ -323,12 +330,31 @@ export function readDashboards(dir) {
     const top = Object.fromEntries(entries.map(([k, v]) => [k, ev(v)]));
     const doc =
       top.dashboard && typeof top.dashboard === 'object' ? top.dashboard : {};
-    const from = /local\.(\w+)/.exec(doc.charts?.raw ?? '');
+    // The charts are checked from the local list, so the resource must send that list to Axiom
+    // through the one template the reader knows, and nothing else.
+    const sent = typeof doc.charts?.raw === 'string' ? doc.charts.raw : '';
+    const from = SENT_AS.exec(sent.replace(/\s+/g, ''));
+    if (!from)
+      problems.push(
+        `${file}: dashboard "${key}" does not build its charts with the template in references/axiom.md ("The resource"), so the checked list may not be what Axiom gets`,
+      );
     const list = from && locals.has(from[1]) ? ev(locals.get(from[1]).v) : null;
-    if (!Array.isArray(list))
+    if (from && !Array.isArray(list))
       problems.push(
         `${file}: cannot find the chart list of dashboard "${key}"`,
       );
+    if (from?.[2] && Array.isArray(list))
+      for (const c of list)
+        if (c?.extra !== undefined) {
+          const bad =
+            c.extra && typeof c.extra === 'object' && !Array.isArray(c.extra)
+              ? Object.keys(c.extra).find((k) => SENT_KEYS.includes(k))
+              : 'a value the reader cannot read';
+          if (bad)
+            problems.push(
+              `${file}: chart "${c.id}" of dashboard "${key}" sets ${bad} in extra, which would replace what is checked`,
+            );
+        }
     const items = from ? locals.get(from[1])?.v.items : undefined;
     const charts = (Array.isArray(list) ? list : []).map((c, i) => {
       const {
