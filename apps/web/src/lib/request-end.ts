@@ -34,8 +34,14 @@ import { finishedRequestTraceparent } from './visitor-address';
  * 2. **The response's end** (Node's `http.server.response.finish` diagnostics channel), with the
  *    status actually sent: `http.status_code`. They differ when Next streams: the status goes out
  *    with the first bytes, before a missing story or a failed render is known, so the visitor gets
- *    200 while the page's result is 404 or 500. The status sent is the one Node writes in
- *    `writeHead`, seen per response through `http.server.request.start`; left off if none was.
+ *    200 while the page's result is 404 or 500, and Next then sets `response.statusCode` to that
+ *    result, so at the end it no longer says what was sent. Read only, never changing anything:
+ *    - a streamed page: Next sends the head (`flushHeaders`) and at once records its
+ *      `NextNodeServer.startResponse` span; when that span ends, {@link RequestEnds} reads the
+ *      response's `statusCode`, the status just sent. The response is found among the requests
+ *      in flight (Node's `http.server.request.start` channel) by the trace Next puts on it;
+ *    - any other response (one Next writes whole): its `statusCode` when it has finished;
+ *    - no head written: left off.
  *
  * - The stories page hands over the number of stories it shows ({@link recordResultCount}), kept
  *   with its saved copy, so a copy served from memory still says it. Still one search event per
@@ -54,6 +60,8 @@ export const HOLD_MAX_MS = 60_000;
 const MAX_HELD = 5_000;
 
 const NEXT_REQUEST_SPAN = 'BaseServer.handleRequest';
+/** Next records it right after sending a streamed page's head (its `pipe-readable`). */
+const NEXT_START_RESPONSE_SPAN = 'NextNodeServer.startResponse';
 
 interface Held {
   event: WideEvent;
@@ -71,17 +79,33 @@ interface Held {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** A request whose response hasn't finished, as Node's diagnostics channel handed it over. */
+interface InFlight {
+  request: IncomingMessage;
+  response: ServerResponse;
+  startedAt: number;
+  /** The status read when Next sent a streamed page's head. */
+  streamedStatus?: number;
+}
+
 interface Store {
   active: boolean;
   watching: boolean;
   held: Map<string, Held>;
+  /** Only while {@link watchSentStatus} runs; forgotten at finish, or after {@link HOLD_MAX_MS}. */
+  inFlight: Set<InFlight>;
 }
 
 const KEY = Symbol.for('heisreal.web.requestEnds');
 
 function store(): Store {
   const g = globalThis as { [KEY]?: Store };
-  return (g[KEY] ??= { active: false, watching: false, held: new Map() });
+  return (g[KEY] ??= {
+    active: false,
+    watching: false,
+    held: new Map(),
+    inFlight: new Set(),
+  });
 }
 
 /** Writes a held event and its search event with what is known. Never throws. */
@@ -182,31 +206,35 @@ export function recordResultCount(count: number | undefined): void {
   }
 }
 
+/** The trace Next has put on a request (its proxy pass's), if any. */
+function traceOf(request: IncomingMessage): string | undefined {
+  return traceFromHeader(finishedRequestTraceparent(request))?.traceId;
+}
+
 /**
- * Watches every response for the status it sends (see above), once per process. Node's own
- * diagnostics channels: the response is only observed, never changed. Never throws.
+ * Watches the requests in flight and reads each response's status sent (see above), once per
+ * process, through Node's `http.server.request.start` and `http.server.response.finish`
+ * diagnostics channels. Read only: the request and response are never changed or wrapped.
+ * Never throws.
  */
 export function watchSentStatus(): void {
   const s = store();
   if (s.watching) return;
   s.watching = true;
-  const sent = new WeakMap<object, number>();
   try {
     subscribe('http.server.request.start', (message) => {
       try {
-        const response = (message as { response?: ServerResponse }).response;
-        if (!response) return;
-        const writeHead = response.writeHead;
-        response.writeHead = function (
-          this: ServerResponse,
-          ...args: Parameters<ServerResponse['writeHead']>
-        ) {
-          // Node writes the head once; its first status is what the visitor gets.
-          if (!this.headersSent && typeof args[0] === 'number') {
-            sent.set(this, args[0]);
-          }
-          return writeHead.apply(this, args);
-        } as ServerResponse['writeHead'];
+        const { request, response } = message as {
+          request?: IncomingMessage;
+          response?: ServerResponse;
+        };
+        if (!request || !response) return;
+        const now = Date.now();
+        // An aborted request never finishes: forget it after the longest hold.
+        for (const old of s.inFlight) {
+          if (now - old.startedAt > HOLD_MAX_MS) s.inFlight.delete(old);
+        }
+        s.inFlight.add({ request, response, startedAt: now });
       } catch {
         // never throws
       }
@@ -218,17 +246,39 @@ export function watchSentStatus(): void {
           response?: ServerResponse;
         };
         if (!request || !response) return;
-        // Next puts its proxy pass's trace on the request (the trace of the held event).
-        const traceId = traceFromHeader(
-          finishedRequestTraceparent(request),
-        )?.traceId;
-        if (traceId) arrived(traceId, { sent: { status: sent.get(response) } });
+        let streamedStatus: number | undefined;
+        for (const entry of s.inFlight) {
+          if (entry.response !== response) continue;
+          streamedStatus = entry.streamedStatus;
+          s.inFlight.delete(entry);
+        }
+        const traceId = traceOf(request);
+        if (!traceId) return;
+        const status =
+          streamedStatus ??
+          (response.headersSent ? response.statusCode : undefined);
+        arrived(traceId, { sent: { status } });
       } catch {
         // never throws
       }
     });
   } catch {
     // never throws
+  }
+}
+
+/**
+ * Next has just sent a streamed page's head (its `startResponse` span, see above): reads the
+ * status that went out from that trace's response in flight.
+ */
+function streamStarted(traceId: string): void {
+  for (const entry of store().inFlight) {
+    if (entry.streamedStatus !== undefined) continue;
+    if (!entry.response.headersSent || traceOf(entry.request) !== traceId) {
+      continue;
+    }
+    entry.streamedStatus = entry.response.statusCode;
+    return;
   }
 }
 
@@ -249,6 +299,9 @@ export class RequestEnds implements SpanProcessor {
   onEnd(span: ReadableSpan): void {
     try {
       const { attributes } = span;
+      if (attributes['next.span_type'] === NEXT_START_RESPONSE_SPAN) {
+        return streamStarted(span.spanContext().traceId);
+      }
       if (attributes['next.span_type'] !== NEXT_REQUEST_SPAN) return;
       const { traceId, spanId } = span.spanContext();
       const entry = store().held.get(traceId);
