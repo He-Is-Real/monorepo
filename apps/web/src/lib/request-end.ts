@@ -39,9 +39,10 @@ import { finishedRequestTraceparent } from './visitor-address';
  *    - a streamed page: Next sends the head (`flushHeaders`) and at once records its
  *      `NextNodeServer.startResponse` span; when that span ends, {@link RequestEnds} reads the
  *      response's `statusCode`, the status just sent. The response is found among the requests
- *      in flight (Node's `http.server.request.start` channel) by the trace Next puts on it;
+ *      in flight (Node's `http.server.request.start` channel, at most {@link MAX_HELD}) by the
+ *      trace Next puts on it;
  *    - any other response (one Next writes whole): its `statusCode` when it has finished;
- *    - no head written: left off.
+ *    - no head written, or a response not watched (past the cap): left off.
  *
  * - The stories page hands over the number of stories it shows ({@link recordResultCount}), kept
  *   with its saved copy, so a copy served from memory still says it. Still one search event per
@@ -82,7 +83,6 @@ interface Held {
 /** A request whose response hasn't finished, as Node's diagnostics channel handed it over. */
 interface InFlight {
   request: IncomingMessage;
-  response: ServerResponse;
   startedAt: number;
   /** The status read when Next sent a streamed page's head. */
   streamedStatus?: number;
@@ -92,8 +92,11 @@ interface Store {
   active: boolean;
   watching: boolean;
   held: Map<string, Held>;
-  /** Only while {@link watchSentStatus} runs; forgotten at finish, or after {@link HOLD_MAX_MS}. */
-  inFlight: Set<InFlight>;
+  /**
+   * Only while {@link watchSentStatus} runs, oldest first, at most {@link MAX_HELD}: forgotten
+   * when the response finishes or closes, or after {@link HOLD_MAX_MS}.
+   */
+  inFlight: Map<ServerResponse, InFlight>;
 }
 
 const KEY = Symbol.for('heisreal.web.requestEnds');
@@ -104,7 +107,7 @@ function store(): Store {
     active: false,
     watching: false,
     held: new Map(),
-    inFlight: new Set(),
+    inFlight: new Map(),
   });
 }
 
@@ -214,8 +217,9 @@ function traceOf(request: IncomingMessage): string | undefined {
 /**
  * Watches the requests in flight and reads each response's status sent (see above), once per
  * process, through Node's `http.server.request.start` and `http.server.response.finish`
- * diagnostics channels. Read only: the request and response are never changed or wrapped.
- * Never throws.
+ * diagnostics channels, and each response's own `close` event (listened to, so an aborted request
+ * is forgotten). Read only: the request and response are never changed or wrapped. At most
+ * {@link MAX_HELD} in flight are watched. Never throws.
  */
 export function watchSentStatus(): void {
   const s = store();
@@ -230,11 +234,16 @@ export function watchSentStatus(): void {
         };
         if (!request || !response) return;
         const now = Date.now();
-        // An aborted request never finishes: forget it after the longest hold.
-        for (const old of s.inFlight) {
-          if (now - old.startedAt > HOLD_MAX_MS) s.inFlight.delete(old);
+        // Oldest first: an aborted one that never closed is forgotten after the longest hold.
+        for (const [old, entry] of s.inFlight) {
+          if (now - entry.startedAt <= HOLD_MAX_MS) break;
+          s.inFlight.delete(old);
         }
-        s.inFlight.add({ request, response, startedAt: now });
+        // Never unbounded: past the cap a response isn't watched, and its status is left off.
+        if (s.inFlight.size >= MAX_HELD) return;
+        s.inFlight.set(response, { request, startedAt: now });
+        // Node's own event, only listened to: an aborted request is forgotten at once.
+        response.once('close', () => s.inFlight.delete(response));
       } catch {
         // never throws
       }
@@ -246,17 +255,15 @@ export function watchSentStatus(): void {
           response?: ServerResponse;
         };
         if (!request || !response) return;
-        let streamedStatus: number | undefined;
-        for (const entry of s.inFlight) {
-          if (entry.response !== response) continue;
-          streamedStatus = entry.streamedStatus;
-          s.inFlight.delete(entry);
-        }
+        const entry = s.inFlight.get(response);
+        s.inFlight.delete(response);
         const traceId = traceOf(request);
         if (!traceId) return;
-        const status =
-          streamedStatus ??
-          (response.headersSent ? response.statusCode : undefined);
+        // Not watched (past the cap): whether it streamed isn't known, so neither is its status.
+        const status = !entry
+          ? undefined
+          : (entry.streamedStatus ??
+            (response.headersSent ? response.statusCode : undefined));
         arrived(traceId, { sent: { status } });
       } catch {
         // never throws
@@ -272,12 +279,12 @@ export function watchSentStatus(): void {
  * status that went out from that trace's response in flight.
  */
 function streamStarted(traceId: string): void {
-  for (const entry of store().inFlight) {
-    if (entry.streamedStatus !== undefined) continue;
-    if (!entry.response.headersSent || traceOf(entry.request) !== traceId) {
-      continue;
-    }
-    entry.streamedStatus = entry.response.statusCode;
+  // Newest first: the page that just started is among the last requests to arrive.
+  const entries = [...store().inFlight].reverse();
+  for (const [response, entry] of entries) {
+    if (entry.streamedStatus !== undefined || !response.headersSent) continue;
+    if (traceOf(entry.request) !== traceId) continue;
+    entry.streamedStatus = response.statusCode;
     return;
   }
 }
