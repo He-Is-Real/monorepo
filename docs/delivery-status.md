@@ -126,7 +126,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's slowest requests, each with its timeline id, waiting for review
 - 🟡 One timeline for a whole page visit, and for a video from upload to finished file: waiting for review
 - 🟡 Axiom's log storage is managed with the rest of our setup, and agents can read logs there: waiting for Joel to add Axiom's setup key
-- 🟡 Axiom dashboards for service health, background jobs (with each job's time) and how the site is used: second draft up for Joel's feedback; users and popular pages are chosen, not built yet
+- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; whether the accounts table shows emails, the signed-in and new-account counts, and the red lines wait for his choice
 - ✅ A video's picture is added when the story is sent, with no background picture jobs
 - ✅ "Attached" confirmation when coming back from another tab or device kept as it is
 - ✅ Every drop-down on the site uses the same styled list, in every browser

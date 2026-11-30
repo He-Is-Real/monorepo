@@ -241,33 +241,43 @@ More on the media pipeline: `docs/runbooks/media.md`.
 
 ## Dashboards
 
-Three Axiom dashboards read `heisreal-dev`. They are OpenTofu's (`infra/terraform/live/dev/axiom`,
-one `dashboard-*.tf` file each): a change made in Axiom's editor is undone at the next apply, and the
-weekly drift check reports it. Change the file instead, following the `building-dashboards` skill
-(`.agents/skills/building-dashboards/SKILL.md`). Auto-refresh is off: a dashboard only
-queries while it's open, and every query uses the free plan's 10 GB-hours a month. Like every stat
-(Axiom, last 30 days), no chart lists or groups by a person, a story or an address; the site-use dashboard also
-groups by device type, browser, theme and search term (as widened for the site-use dashboard).
+Three Axiom dashboards read `heisreal-dev` (and `heisreal-traces` for page times and kinds). They are
+OpenTofu's (`infra/terraform/live/dev/axiom`, one `dashboard-*.tf` file each): a change made in
+Axiom's editor is undone at the next apply, and the weekly drift check reports it. Change the file
+instead, following the `building-dashboards` skill (`.agents/skills/building-dashboards/SKILL.md`).
+Auto-refresh is off: a dashboard only queries while it's open, and every query uses the free plan's
+10 GB-hours a month. Each opens on the last 7 days compared with the 7 days before (dev traffic comes
+in bursts, so 24 hours is often empty), and each answers one question in its top row.
 
-| Dashboard                           | Opens on      | What it shows                                                                                                                                                                                                                             |
-| ----------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Service health (heisreal-dev)       | last 24 hours | requests, 5xx, p95 time and cold starts; requests and p95 by service; outcomes; rate-limit decisions by group; each route's volume, 4xx/5xx and time; cold vs warm time; versions running; each route's slowest request with its trace id |
-| Jobs (heisreal-dev)                 | last 7 days   | jobs per day by kind and outcome; time per job (`job.duration_ms`) p50/p95/max by kind; failures by kind, outcome and code; housekeeping chores per day                                                                                   |
-| How the site is used (heisreal-dev) | last 7 days   | the website's page requests by device type and browser, bots vs people; searches per day; searches that found nothing; popular themes searched for; top search terms                                                                      |
+| Dashboard                           | Question                                                            | Charts                                                                                                                                                                                                                                           |
+| ----------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Service health (heisreal-dev)       | Is the site answering people, and if not, which service is failing? | requests from people; requests that failed (%); p95 time, all services (ms); refused by a rate limit (%); failed (%) and p95 (ms) by service; what failed (top 10); slowest requests (top 10, trace id); folded "Causes": cold against warm time |
+| Jobs (heisreal-dev)                 | Did last night's background work finish, and did anything fail?     | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore. Media job charts return when job events reach Axiom                                                                                                 |
+| How the site is used (heisreal-dev) | Who is using the site, on what, and are they finding stories?       | page views, signed-in people and searches (per day); people, our tests and bots; device and browser; kind of page; most active accounts (id and role); top search terms; themes searched for                                                     |
 
-**From a slow request to its timeline:** Service health's "Slowest requests" table reads
-`heisreal-traces` (dev's request spans, the website's pages included): one row per route with its
-slowest request's time, `trace_id` and `ref` (the same id with dashes, as the logs write it). Axiom
-can't make a dashboard column open a trace, so copy the `trace_id` into Query
-(`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or
-search the logs with the `ref`. A trace id is a random id, not a person (the stats rule allows it).
+**Headline numbers count people only** (`local.people` in `main.tf`): not uptime checks
+(`rate_limit.group` health), not the website's own server calls to the APIs (user agent `node`), and
+not our tests: headless Chrome (`client.device` bot), Playwright's API client (`Playwright/…`), and
+the behavioural test that poses as Chrome 141 on Linux. A new test that fakes a real browser must be
+added there. "What failed" and "Slowest requests" show all callers, tests included.
 
-A job's kind is its service and `job.name` (the media worker's `media.check`, `media.render`…), or
-the route for the result writer's events. Users and popular pages are decided (LG-14d: user
-counts plus one most-active-accounts table; pages counted by kind, never by story) but not built
-yet; the site-use dashboard keeps a marked place for them. A chart over a field nobody has written yet
-(`job.duration_ms`, `search.*`, `client.browser`) stays empty instead of failing: it reads the
-field through `column_ifexists()`.
+**Amber and red lines** (provisional, open with Joel): requests that failed 0.2% / 1%; p95 time 500 / 1,500
+ms; refused by a rate limit 1% / 5%; any failed housekeeping chore is red.
+
+**The website's numbers:** its page events (`service.name` web) are written by its proxy and carry
+no status, time or route. Its page time and kind of page come from its spans in `heisreal-traces`
+(`GET /stories/[slug]`, by route pattern), matched to people's page events by trace id (`ref` without
+dashes). A website failure shows only as an ERROR line (`page: story` in "What failed").
+
+**From a slow request to its timeline:** copy a `trace_id` from "Slowest requests" into Query
+(`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or search
+the logs with the same id written with dashes as `ref`. A trace id is a random id, not a person.
+
+**What a chart may show** (LG-8, LG-14d): never one story or address; pages by kind only; people
+counted with `dcount`. One table names accounts, "Most active accounts", by Clerk id and role, no
+email, staff included and marked by role (open with Joel). Not drawn yet: signed-in versus anonymous
+page views and new accounts (open with Joel), searches that found nothing (`search.result_count` never
+arrives). Themes show as theme ids: search events carry no theme name.
 
 ## Counts (stats)
 

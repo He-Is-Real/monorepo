@@ -83,10 +83,11 @@ resource "axiom_dataset" "traces" {
   retention_days       = 30
 }
 
-# Dashboards (dashboard-*.tf), one file each. Stats group by route, service, outcome, action or
-# day only, never by person, story or address: no chart lists or groups by a user, session
-# or token hash, an IP, an email or a story. One table lists trace ids (`ref`, a random id, not a
-# person): Service health's slowest requests, to open each in Axiom's trace view. Monitors and
+# Dashboards (dashboard-*.tf), one file each, built with the building-dashboards skill
+# (.agents/skills/building-dashboards): each answers one question, and its two scripts check the
+# files and run every query. Never by story or address (LG-8): pages are counted by kind. One
+# table names accounts (id and role, LG-14d): site use's most active accounts. One table
+# lists trace ids (a random id, not a person): Service health's slowest requests. Monitors and
 # notifiers come later, once Joel has chosen what to watch and who gets told (the free plan allows
 # 3 monitors, and each one runs a query on a schedule).
 locals {
@@ -96,6 +97,27 @@ locals {
   # The traces dataset is shared by every environment; charts over it keep to this one.
   traces_ds  = "['${axiom_dataset.traces.name}']"
   traces_env = "dev"
+
+  # The condition every headline number uses for "people" (measured on dev, 30 Nov 2026): not the
+  # uptime checks (`rate_limit.group` health), not the website's own server calls to the APIs
+  # (user agent `node`: counted once, as the page view that caused them), and not our own tests.
+  # Tests reach dev as headless Chrome (`client.device` bot), as Playwright's API client
+  # (`Playwright/…`, marked desktop) and, in one behavioural test that must look like a real
+  # browser (apps/dev-seed/behavioural/clerk.behaviour.ts), as Chrome 141 on Linux.
+  people = join(" and ", [
+    "['rate_limit.group'] != 'health'",
+    "tostring(['client.user_agent']) != 'node'",
+    "tostring(['client.device']) != 'bot'",
+    "not(tostring(['client.user_agent']) has_any ('Playwright', 'HeadlessChrome', 'Chrome/141.0.0.0'))",
+  ])
+  # The website's page spans (server side, one per page or client navigation), named by route
+  # pattern ("GET /stories/[slug]"), never by the page's own address.
+  page_spans = join(" and ", [
+    "['resource.deployment.environment.name'] == '${local.traces_env}'",
+    "['service.name'] == 'web'",
+    "kind == 'server'",
+    "name matches regex '^(RSC )?GET /'",
+  ])
 
   # Shared dashboard settings: shared with the organisation, no auto-refresh (a dashboard only
   # queries while it's open, and each refresh costs query time from the free 10 GB-hours a
