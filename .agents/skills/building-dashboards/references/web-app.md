@@ -10,8 +10,10 @@ stats page adds the rest here.
 - The numbers a page shows, the route that serves them and who may open the page are behaviour and
   API changes. They need the owner's approval before they are built (`AGENTS.md`, "The owner decides
   database, API and behaviour changes").
-- Logs keep 30 days. A count that must reach further back, or must be exact (stories submitted,
-  approved, removed), comes from the database through an API, not from logs.
+- Stats come from Axiom only, over the last 30 days (LG-8 in `docs/decisions/register.md`). A page
+  shows no count older than that, and none from the database. A stats page that needs an older or
+  exact count from the database (stories submitted, approved, removed) is a question for Joel
+  (the `writing-a-decision-doc` skill); do not build it.
 - "What a chart may show" in the skill applies unchanged: no story, address, visit or token; accounts
   listed in one agreed place only. A page that staff open is still a page of stats.
 - The page is mobile-first and works from 320 px to 1920 px and wider (`apps/web/AGENTS.md`). On a
@@ -24,7 +26,7 @@ stats page adds the rest here.
 ## The same checks
 
 - Write the page's charts as data (a list of charts with `id`, `type`, `title`, `question`, `unit`,
-  `query` or the API field it reads, and `layout`), and render from that list. Then the definition
+  `query` (the Axiom query behind it), and `layout`), and render from that list. Then the definition
   check reads it: export the list as JSON in the shape below and run
   `node .agents/skills/building-dashboards/scripts/check.mjs --model <file>`.
 
@@ -43,7 +45,7 @@ stats page adds the rest here.
             "title": "Searches (per day)",
             "question": "How many searches do people make each day?",
             "unit": "per day",
-            "query": "the query or API field",
+            "query": "the Axiom query",
             "layout": { "x": 0, "y": 0, "w": 4, "h": 4 },
             "options": { "showChart": true }
           }

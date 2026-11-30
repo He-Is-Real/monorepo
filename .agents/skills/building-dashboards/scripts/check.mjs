@@ -141,8 +141,7 @@ function rawOutput(query) {
   const stages = splitTop(query, '|')
     .slice(1)
     .map((stage) => {
-      const [, op = '', rest = ''] =
-        /^\s*([\w-]+)([\s\S]*)$/.exec(stage) ?? [];
+      const [, op = '', rest = ''] = /^\s*([\w-]+)([\s\S]*)$/.exec(stage) ?? [];
       return { op, rest };
     });
   const mixed = stages.find((s) => /^(join|union|lookup)$/.test(s.op));

@@ -1,7 +1,7 @@
 // The building-dashboards skill's scripts (.agents/skills/building-dashboards/scripts): the reader
 // of our OpenTofu dashboard files, the rule checker and the judge of what a query returned.
 //
-//   node --test tools/scripts/tests/
+//   node --test tools/scripts/tests/building-dashboards.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,9 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const scripts = '../../../.agents/skills/building-dashboards/scripts/';
 const { readDashboards } = await import(at(`${scripts}read-tf.mjs`));
 const { check } = await import(at(`${scripts}check.mjs`));
-const { judge, cliWindow, readResult } = await import(at(`${scripts}run-queries.mjs`));
+const { judge, cliWindow, readResult } = await import(
+  at(`${scripts}run-queries.mjs`)
+);
 const fixture = at('fixtures/dashboards');
 
 const good = () => readDashboards(fixture).dashboards;
@@ -78,7 +80,9 @@ test('the reader refuses a resource that sends Axiom anything but the checked li
     ),
   );
   assert.ok(
-    extraLast.some((p) => /does not build its charts with the template/.test(p)),
+    extraLast.some((p) =>
+      /does not build its charts with the template/.test(p),
+    ),
     extraLast.join('; '),
   );
   const override = editedRoot((src) =>
@@ -194,12 +198,12 @@ test('a table shows aggregates or named safe fields, never raw events', () => {
     errorsOf(withChart('most-active-accounts', () => ({ query })));
   const raw = {
     'take 20': "['fixture-logs'] | take 20",
-    'where only': "['fixture-logs'] | where event == \"request\" | top 20 by _time",
+    'where only':
+      '[\'fixture-logs\'] | where event == "request" | top 20 by _time',
     wildcard:
       "['fixture-logs'] | summarize requests = count(), arg_max(_time, *) by kind | top 20 by requests",
     'project *': "['fixture-logs'] | project * | take 20",
-    'project-away':
-      "['fixture-logs'] | project-away ['story.slug'] | take 20",
+    'project-away': "['fixture-logs'] | project-away ['story.slug'] | take 20",
     'unlisted field': "['fixture-logs'] | project _time, message | take 20",
     're-named field':
       "['fixture-logs'] | extend kind = message | project _time, kind | take 20",
@@ -301,7 +305,7 @@ test('a dashboard window becomes the CLI start time', () => {
   assert.equal(cliWindow(undefined), '-24h');
 });
 
-test('the live check reports a partial or estimated result, and never prints the CLI\'s words', () => {
+test("the live check reports a partial or estimated result, and never prints the CLI's words", () => {
   const rows = '{"_time":"a","n":1}\n{"_time":"b","n":2}\n';
   assert.deepEqual(readResult({ status: 0, stdout: rows, stderr: '' }), {
     rows: [
@@ -329,4 +333,13 @@ test('the live check reports a partial or estimated result, and never prints the
   const failed = readResult({ status: 1, stdout: '', stderr: secret });
   assert.match(failed.error, /exited with status 1/);
   assert.ok(!failed.error.includes('someone@example.com'));
+});
+
+test('the stats-page notes keep stats on Axiom only (LG-8)', () => {
+  const notes = readFileSync(
+    at('../../../.agents/skills/building-dashboards/references/web-app.md'),
+    'utf8',
+  );
+  assert.match(notes, /Axiom only, over the last 30 days \(LG-8/);
+  assert.doesNotMatch(notes, /comes from the database/);
 });
