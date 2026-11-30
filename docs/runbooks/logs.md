@@ -93,7 +93,11 @@ The full list is in the decision doc, under the log event shape.
 `http.status_code` and `http.duration_ms` as the APIs', so failure share and p95 include it. The
 route is Next's route pattern (`/stories/[slug]`, `/_not-found` for a missing page), never the
 address; the address's path (without its query) is `http.path`, and `http.proxy_ms` is the proxy's
-own part. The proxy starts the event and it is written when the page has been sent
+own part. `http.status_code` is the status actually sent; `outcome` is what the page turned out
+to be. They differ when Next streams a page: its status goes out with the first bytes, so a
+missing story is sent as `200` with the "not found" page (`outcome: "not_found"`), and a page
+that fails after it started is sent as `200` (`outcome: "error"`). Count failures by `outcome`,
+and use the status for what visitors got. The proxy starts the event and it is written when the page has been sent
 (`apps/web/src/lib/request-end.ts`); one whose page never finished is written after a minute
 without those three fields. A server error while making the page also sets `outcome: "error"`
 and `error.type` on it, beside its own `event: "error"` line with the stack.
@@ -102,9 +106,11 @@ and `error.type` on it, beside its own `event: "error"` line with the stack.
 (`account.erase`, `error_report.send`, `settings.save`, `themes.save`, `legal.publish`): no
 `action` means no such request was made. `error.code` is set on refusals and failures with a code
 of ours (`service_restarting`, `story_not_found`…); a `not_found` keeps it off, and an unexpected
-error has only `error.type`. `search.result_count` is on api-public-read's search events only: the
-website's search events (every search people make) are written before the page runs, and the
-page may come from a saved copy, so they don't have it.
+error has only `error.type`. `search.result_count` is the number of stories the search showed:
+on the website's search events (every search people make, written with the request's event once
+the page is sent; the stories page keeps the number with its saved copy, so a search answered
+from memory has it too) and on api-public-read's for other callers. One event per search, never
+two. A website search whose page never finished has none.
 
 ## Reading with gcloud
 

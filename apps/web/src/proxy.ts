@@ -6,7 +6,11 @@ import {
   rateLimitsActive,
   SlidingWindowCounter,
 } from '@heisreal/http/rate-limits';
-import { type WideEvent, writeSearchEvent } from '@heisreal/logging/event';
+import {
+  type SearchEventInput,
+  type WideEvent,
+  writeSearchEvent,
+} from '@heisreal/logging/event';
 import { parseBrowseSearch } from '@/lib/browse-query';
 import { holdUntilResponse } from '@/lib/request-end';
 import { robotsNoindex, serverNow } from '@/lib/config';
@@ -46,9 +50,10 @@ import {
  *    answer is done), so the event is held until Next's span for the page ends and then written
  *    with the route pattern, status and whole time (lib/request-end.ts); a server error is also
  *    the error line `onRequestError` writes with the same `ref` (instrumentation.ts). A search (`/stories` with
- *    words or themes) also writes its own search event here, the one place that sees every
+ *    words or themes) also has its own search event, made here, the one place that sees every
  *    search with the visitor's address: who searched only as search-key hashes, and no
- *    `ref`. api-public-read writes none for web's own calls.
+ *    `ref`. It is written beside the request's event, with the number of stories the page
+ *    showed. api-public-read writes none for web's own calls.
  *
  * The request headers read (`visitorAddress` and the rest, web's second header carve-out) are the
  * visitor's address, browser, trace and whether Next is prefetching. In the self-hosted Node server
@@ -67,6 +72,7 @@ export function proxy(request: NextRequest) {
   const event = startRequestEvent(traceparent);
   const ip = visitorAddress(request);
   const userAgent = visitorUserAgent(request);
+  let search: SearchEventInput | undefined;
   try {
     event.set({
       http: { method: request.method, path: pathname },
@@ -84,7 +90,7 @@ export function proxy(request: NextRequest) {
       crash.search = '';
       return NextResponse.rewrite(crash, { headers });
     }
-    searchOf(request, ip, userAgent, event);
+    search = searchOf(request, ip, userAgent, event);
     return NextResponse.next({ headers });
   } finally {
     const ms = event.elapsedMs();
@@ -94,9 +100,13 @@ export function proxy(request: NextRequest) {
     );
     // Its span sits under Next's own request span, which names the route.
     event.spanName(`proxy ${request.method}`);
-    // Written once the page is sent, with its route, status and whole time (request-end.ts);
-    // at once where nothing would write it later.
-    if (!holdUntilResponse(event, request.method, traceparent)) event.write();
+    // Written once the page is sent, with its route, status and whole time, and the search's
+    // own event with the number of stories found (request-end.ts); at once where nothing would
+    // write them later.
+    if (!holdUntilResponse(event, request.method, traceparent, search)) {
+      event.write();
+      if (search) writeSearchEvent(search);
+    }
   }
 }
 
@@ -171,26 +181,27 @@ function rateLimited(
 /**
  * The search event for a search a visitor made: a page load of `/stories` with words or
  * themes, not Next prefetching it. The terms and filters plain; who searched only as search-key
- * hashes; no `ref`. The number of results and the page's time aren't known here
- * (`http.duration_ms` is the proxy's).
+ * hashes; no `ref`. Written with the request's event once the page is sent, with the number of
+ * stories found and the whole time (lib/request-end.ts); the times here are the proxy's, for when
+ * it is written at once.
  */
 function searchOf(
   request: NextRequest,
   ip: string | undefined,
   userAgent: string | undefined,
   event: WideEvent,
-): void {
-  if (request.method !== 'GET' || isPrefetch(request)) return;
+): SearchEventInput | undefined {
+  if (request.method !== 'GET' || isPrefetch(request)) return undefined;
   const pathname = request.nextUrl.pathname.replace(/\/+$/, '');
-  if (pathname !== '/stories') return;
+  if (pathname !== '/stories') return undefined;
   const params: Record<string, string | string[]> = {};
   for (const key of new Set(request.nextUrl.searchParams.keys())) {
     const all = request.nextUrl.searchParams.getAll(key);
     params[key] = all.length === 1 ? all[0] : all;
   }
   const { filters } = parseBrowseSearch(params);
-  if (!filters.q && !filters.themes.length) return;
-  writeSearchEvent({
+  if (!filters.q && !filters.themes.length) return undefined;
+  return {
     service: WEB_SERVICE,
     route: '/stories',
     durationMs: event.elapsedMs(),
@@ -201,7 +212,7 @@ function searchOf(
       filters: { format: filters.format ?? undefined, sort: filters.sort },
     },
     who: { ip, userAgent },
-  });
+  };
 }
 
 /** The page that fails like any crash. */

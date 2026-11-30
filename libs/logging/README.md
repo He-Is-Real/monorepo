@@ -191,7 +191,8 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
 - **Processors of our own:** `startTracing({ processors })` hands every span this process records
   to those processors first, before anything is filtered or sent; given any, spans are recorded
   even where none are sent (locally, tests), and still nothing leaves the process. The website
-  uses it to write each request's event when Next's span for its page ends
+  uses it to learn each page's route and result from Next's span for it, and writes the
+  request's event once the response has ended too, with the status actually sent
   (`apps/web/src/lib/request-end.ts`): Next gives the proxy, where the event starts, no hook for
   the response's end. `event.endSpan()` ends an event's span before its event is written (the
   proxy's part is over; the event waits for the page).

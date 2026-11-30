@@ -140,12 +140,15 @@ export function pageCacheLife(path: PageCachePath): PageCacheLife | null {
  * A render that fails inside `cached` (e.g. a story page's API is down, which it signals by
  * throwing) is never saved: the page is then rendered fresh, which shows "try again later" the
  * usual way. Next's own signals (not found, redirect) pass straight through.
+ *
+ * Usually the page itself; a page may save facts about it beside it (the stories page: how many
+ * stories it shows, for the search's log event), as long as they serialise like the page.
  */
-export async function cachedPage(
+export async function cachedPage<T = ReactNode>(
   path: PageCachePath,
-  cached: (life: PageCacheLife) => Promise<ReactNode>,
-  fresh: () => ReactNode | Promise<ReactNode>,
-): Promise<ReactNode> {
+  cached: (life: PageCacheLife) => Promise<T>,
+  fresh: () => T | Promise<T>,
+): Promise<T> {
   await connection();
   const life = pageCacheLife(path);
   if (!life) return fresh();

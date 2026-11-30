@@ -55,3 +55,9 @@ export function erroredRequestTraceparent(request: {
   const value = request.headers.traceparent;
   return Array.isArray(value) ? value[0] : value;
 }
+
+/**
+ * The `traceparent` on Node's request once its response has ended (request-end.ts): Next sets
+ * it to its proxy pass's span, so it names the request's trace.
+ */
+export const finishedRequestTraceparent = erroredRequestTraceparent;
