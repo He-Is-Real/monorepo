@@ -21,10 +21,13 @@
       "path": "../secrets/tsconfig.lib.json"
     },
     {
-      "path": "../database/tsconfig.lib.json"
+      "path": "../roles/tsconfig.lib.json"
     },
     {
-      "path": "../roles/tsconfig.lib.json"
+      "path": "../logging/tsconfig.lib.json"
+    },
+    {
+      "path": "../database/tsconfig.lib.json"
     }
   ],
   "exclude": [

@@ -2,7 +2,7 @@ import {
   clientKind,
   currentEvent,
   type EventKind,
-  type Outcome,
+  outcomeForStatus,
   runWithEvent,
   type Searcher,
   type SearchEventInput,
@@ -98,15 +98,8 @@ export function wideEvents(
   };
 }
 
-/** What a status means when nothing more specific was recorded. */
-export function outcomeForStatus(status: number): Outcome {
-  if (status < 400) return 'ok';
-  if (status === 404) return 'not_found';
-  if ([400, 413, 415, 422].includes(status)) return 'input_refused';
-  if (status === 429) return 'rate_limited';
-  if (status >= 500) return 'error';
-  return 'refused';
-}
+/** What a status means when nothing more specific was recorded (libs/logging, shared with web). */
+export { outcomeForStatus };
 
 /** The route template Express matched (`/v1/stories/:id`), never the address itself. */
 function routeOf(req: Request): string | undefined {

@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { run, TestDatabase } from '@heisreal/database/integration-testing';
+import { LOG_SINKS } from '@heisreal/logging/event';
 import { startPublicRead } from './app';
 
 /**
@@ -97,10 +98,19 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     },
   );
 
-  it('answers 503 service_restarting and a failing health check when the database is down', async () => {
+  it('answers 503 service_restarting and a failing health check when the database is down, and logs both as restarting', async () => {
     const closed = await t.service('api_public_read');
     await closed.close();
-    const down = await startPublicRead(t, undefined, closed);
+    const events: Record<string, unknown>[] = [];
+    const sinksBefore = [...LOG_SINKS];
+    LOG_SINKS.splice(0, LOG_SINKS.length, {
+      write: (_severity, entry) => {
+        if (entry['event'] === 'request') events.push(entry);
+      },
+    });
+    const down = await startPublicRead(t, undefined, closed, {
+      wideEvents: true,
+    });
     try {
       const res = await fetch(`${down.url}/v1/stories/${SLUG}`);
       expect(res.status).toBe(503);
@@ -122,7 +132,25 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
         service: 'api-public-read',
         db: 'down',
       });
+      // Both answers are the database being away, with its code, on the requests' events.
+      // Each is written when its response closes, a moment after the answer arrives.
+      await expect.poll(() => events.length).toBeGreaterThanOrEqual(2);
+      for (const route of ['/v1/stories/:slug', '/health']) {
+        expect(
+          events.find((e) => (e['http'] as { route?: string }).route === route),
+        ).toMatchObject({
+          severity: 'WARNING',
+          outcome: 'restarting',
+          http: { status_code: 503 },
+          error: {
+            type: 'DatabaseUnavailable',
+            code: 'service_restarting',
+            retriable: true,
+          },
+        });
+      }
     } finally {
+      LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
       await down.app.close();
     }
   });

@@ -48,6 +48,32 @@ describe('tracing set-up (LG-15)', () => {
     expect(event.ref).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
   });
 
+  it('not configured but given processors: records spans for them only and sends nothing', async () => {
+    const read = vi.fn(async () => 'token');
+    const ended: ReadableSpan[] = [];
+    const processor = {
+      onStart: () => undefined,
+      onEnd: (span: ReadableSpan) => void ended.push(span),
+      forceFlush: async () => undefined,
+      shutdown: async () => undefined,
+    };
+    expect(
+      startTracing({
+        service: 'web',
+        env: {},
+        read,
+        processors: [processor],
+      }),
+    ).toBe(false);
+    expect(read).not.toHaveBeenCalled();
+    const event = startEvent('request', 'web');
+    expect(event.span).toBeDefined();
+    event.write();
+    expect(ended.map((s) => s.spanContext().traceId)).toEqual([event.traceId]);
+    expect(failedSpanExports()).toBe(0);
+    await flushTracing(100);
+  });
+
   it('partly configured, or a token that can’t be read: a start-up warning, never a failed start', async () => {
     const lines: string[] = [];
     console.log = (line: string) => lines.push(line);

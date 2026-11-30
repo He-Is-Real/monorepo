@@ -23,11 +23,14 @@ import type { Instrumentation } from 'next';
  *   go to Axiom's traces dataset where OpenTofu set `AXIOM_TRACES_DATASET` with the Axiom settings
  *   above. Every span leaves through the same attribute allowlist as the APIs' spans: Next's
  *   `http.target` and `http.url` (the address with its query) are dropped, and a fetch span's name
- *   keeps only the host it called. Locally nothing is sent. Not flushed at shutdown, like the logs.
+ *   keeps only the host it called. Locally nothing is sent, but spans are still recorded for one
+ *   processor: Next's span for each page tells the request's event its route pattern, status and
+ *   whole time when the page has been sent (lib/request-end.ts). Not flushed at shutdown, like
+ *   the logs.
  * - `onRequestError`: a server error while making a page, a server action or a route. It goes on
- *   the request's wide event (started in `proxy.ts`): `outcome: "error"`, the error's type and
- *   Next's `digest`, the route file and what was being made; and the immediate error line with
- *   its stack (Error Reporting groups errors from it), with the request's `ref`. The browser is
+ *   the request's wide event (started in `proxy.ts`, waiting for its page): `outcome: "error"`
+ *   and the error's type; and the immediate error line with Next's `digest`, the route file,
+ *   what was being made and its stack (Error Reporting groups errors from it), with the request's `ref`. The browser is
  *   never told anything but the generic message and a reference of its own.
  */
 export async function register(): Promise<void> {
