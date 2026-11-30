@@ -120,7 +120,8 @@ Nx generators (`pnpm nx g ...`).
 | API contracts                              | `libs/contracts/README.md` (specs are the source of truth, changed with the code); `docs/api-conventions.md` |
 | Tests                                      | "Tests" above; the device matrix in `apps/web/e2e/devices.ts`                                                |
 | CLIs, accounts, local set-up               | `docs/tooling-and-accounts.md`                                                                               |
-| Reading logs, dashboards                   | `docs/runbooks/logs.md`                                                                                      |
+| Reading logs                               | `docs/runbooks/logs.md`                                                                                      |
+| Dashboards, charts, stats pages            | the `building-dashboards` skill                                                                              |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
 

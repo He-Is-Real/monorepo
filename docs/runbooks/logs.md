@@ -243,7 +243,8 @@ More on the media pipeline: `docs/runbooks/media.md`.
 
 Three Axiom dashboards read `heisreal-dev`. They are OpenTofu's (`infra/terraform/live/dev/axiom`,
 one `dashboard-*.tf` file each): a change made in Axiom's editor is undone at the next apply, and the
-weekly drift check reports it. Change the file instead. Auto-refresh is off: a dashboard only
+weekly drift check reports it. Change the file instead, following the `building-dashboards` skill
+(`.agents/skills/building-dashboards/SKILL.md`). Auto-refresh is off: a dashboard only
 queries while it's open, and every query uses the free plan's 10 GB-hours a month. Like every stat
 (Axiom, last 30 days), no chart lists or groups by a person, a story or an address; the site-use dashboard also
 groups by device type, browser, theme and search term (as widened for the site-use dashboard).
