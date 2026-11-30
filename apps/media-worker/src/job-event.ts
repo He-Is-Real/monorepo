@@ -2,6 +2,7 @@ import {
   type Outcome,
   runWithEvent,
   startEvent,
+  type Trace,
   type WideEvent,
   writeErrorLine,
 } from '@heisreal/logging/event';
@@ -15,8 +16,10 @@ import type { WriterReply } from './writer';
  * started when Dapr hands a delivery over, written once when the worker has answered Dapr. It
  * holds the job's ids, each step with its time and how it went (`job.steps`: Bunny's check, each
  * call to the result writer, the render), the picture video's size, where the message went
- * (`job.delivery`) and the outcome. Its `ref` is a new trace id: the worker sends it to the result
- * writer as `traceparent`, so the writer's events for the job carry the same `ref`.
+ * (`job.delivery`) and the outcome. Its `ref` is the trace id the message carries (`traceId`,
+ * LG-11 A: the request that queued the job), or a new one when it carries none (the 18:00 resend,
+ * an older sender) or one that isn't a trace id. The worker sends it on to the result writer as
+ * `traceparent`, so the writer's events for the job carry the same `ref`.
  *
  * Ids, sizes and short codes only: never a pass, a link or a key.
  */
@@ -56,13 +59,17 @@ export function jobOutcome(entry: LogEntry): Outcome {
   return 'ok';
 }
 
-export function jobEvent(deps: Omit<JobDeps, 'log'>): {
+export function jobEvent(
+  deps: Omit<JobDeps, 'log'>,
+  /** The message's trace (`traceFromId` of its `traceId`), if it carries one. */
+  trace?: Trace,
+): {
   deps: JobDeps;
   run<T>(work: () => Promise<T>): Promise<T>;
   write(): void;
   crashed(err: unknown): void;
 } {
-  const event: WideEvent = startEvent('job', 'media-worker');
+  const event: WideEvent = startEvent('job', 'media-worker', trace);
   const steps: JobStep[] = [];
   let name = 'media';
 

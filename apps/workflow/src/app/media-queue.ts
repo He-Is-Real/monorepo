@@ -1,5 +1,5 @@
 import { PubSub } from '@google-cloud/pubsub';
-import { note, traceAttributes } from '@heisreal/logging/event';
+import { note, traceAttributes, traceIdField } from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 import { withTimeout } from '@heisreal/secrets';
 import type { SurrealQueryable } from 'surrealdb';
@@ -19,6 +19,12 @@ export interface MediaJobMessage {
   jobId: string;
   kind: 'check' | 'render';
   videoId: string;
+  /**
+   * The trace id of the call that opened the job (LG-11 A, Joel 30 Nov 2026): the worker's
+   * answer, itself in the trace of the job before. So a story's check, its picture video and that
+   * video's check are one timeline.
+   */
+  traceId?: string;
 }
 
 /** fn::media::queue_job's answer, with the job's kind. */
@@ -94,7 +100,7 @@ export async function sendJobs(
     }
     try {
       await queue.publish(
-        { jobId: q.job, kind: q.kind, videoId: q.video },
+        { jobId: q.job, kind: q.kind, videoId: q.video, ...traceIdField() },
         q.story,
       );
       await retryOnConflict(

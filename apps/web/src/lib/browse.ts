@@ -5,6 +5,7 @@ import {
   WEBSITE_KEY_HEADER,
   websiteKey,
 } from './config';
+import { outgoingTraceparent } from './trace-context';
 import {
   type StoryImage,
   StoriesUnavailableError,
@@ -12,7 +13,7 @@ import {
 } from './public-stories';
 
 // web reads from api-public-read only, server-side, with nothing from the visitor's request
-// (no cookies, no headers). Anything that holds stories is fetched fresh (`no-store`): Next's
+// (no cookies, no headers; only the page's own `traceparent`, LG-16 A). Anything that holds stories is fetched fresh (`no-store`): Next's
 // `revalidate` keeps serving its last copy while a refresh fails, and a `404` never replaces it,
 // so a hidden, edited or erased story could stay on the site. Only themes are kept for a
 // minute: they hold no story data.
@@ -210,6 +211,8 @@ async function get(
             accept: 'application/json',
             // web's calls share the website's allowance at api-public-read.
             [WEBSITE_KEY_HEADER]: websiteKey(),
+            // Only the page's trace, so api-public-read continues it (LG-16 A); nothing of the visitor's.
+            traceparent: outgoingTraceparent(),
           },
           next: { revalidate: REVALIDATE_SECONDS },
           signal,
@@ -219,6 +222,8 @@ async function get(
             accept: 'application/json',
             // web's calls share the website's allowance at api-public-read.
             [WEBSITE_KEY_HEADER]: websiteKey(),
+            // Only the page's trace, so api-public-read continues it (LG-16 A); nothing of the visitor's.
+            traceparent: outgoingTraceparent(),
           },
           cache: 'no-store',
           signal,

@@ -51,7 +51,7 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
    below): the request's UUID v7, made by the browser before it sends (or by the first
    service if no browser sent one), travelling as the W3C `traceparent` trace id (the same 128 bits
    without dashes), shown to people as their error "Reference". One trace id goes browser → website
-   and APIs → Pub/Sub job (as a message attribute) → the worker's `event: "job"`, which the worker
+   and APIs → Pub/Sub job (the message's `traceId`, LG-11; Dapr drops attributes) → the worker's `event: "job"`, which the worker
    writes to Cloud Logging. Each service also writes it as `logging.googleapis.com/trace` so Google
    groups our line with Cloud Run's own request line. Timings go in the wide event (`db`,
    `external`).

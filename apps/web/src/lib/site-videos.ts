@@ -1,8 +1,9 @@
 import { writeLog } from '@heisreal/logging';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
+import { outgoingTraceparent } from './trace-context';
 
 // A site video's player link comes from api-public-read, read on the server with nothing
-// from the visitor's request, like a story's. The link is signed and expires (6–7 hours),
+// from the visitor's request (only the page's own `traceparent`), like a story's. The link is signed and expires (6–7 hours),
 // so it's read per request and never cached.
 
 /** `SiteVideoKey` in libs/contracts/openapi/components.yaml. */
@@ -27,6 +28,8 @@ export async function siteVideoLink(key: SiteVideoKey): Promise<SiteVideoLink> {
         accept: 'application/json',
         // web's calls share the website's allowance at api-public-read.
         [WEBSITE_KEY_HEADER]: websiteKey(),
+        // Only the page's trace, so api-public-read continues it (LG-16 A); nothing of the visitor's.
+        traceparent: outgoingTraceparent(),
       },
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),

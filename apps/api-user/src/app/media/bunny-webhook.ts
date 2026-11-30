@@ -18,7 +18,12 @@ import { SecretsService, withTimeout } from '@heisreal/secrets';
 import type { Request } from 'express';
 import type { Surreal } from 'surrealdb';
 import { VIDEO_ID } from '@heisreal/story-cards/bunny-stream';
-import { currentEvent, note, traceAttributes } from '@heisreal/logging/event';
+import {
+  currentEvent,
+  note,
+  traceAttributes,
+  traceIdField,
+} from '@heisreal/logging/event';
 
 /**
  * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13; media-worker-final.html):
@@ -88,7 +93,8 @@ const EVENT_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 
 /**
  * A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`): the job's id (mediaJob:<id>,
- * which the worker answers on), its kind and Bunny video, and Bunny's event id.
+ * which the worker answers on), its kind and Bunny video, Bunny's event id, and the trace id of
+ * the request that queued it.
  */
 export interface MediaJob {
   jobId: string;
@@ -96,6 +102,11 @@ export interface MediaJob {
   videoId: string;
   /** Bunny's event id, the same on every redelivery; for the logs. */
   eventId?: string;
+  /**
+   * The queuing request's trace id (its `ref` without dashes; LG-11 A, Joel 30 Nov 2026), so the
+   * worker's job event and spans join that request's timeline. Dapr drops message attributes.
+   */
+  traceId?: string;
 }
 
 /** fn::media::queue_job's answer: the job's id, and its story's (the ordering key). */
@@ -144,7 +155,7 @@ export async function sendStoryJobs(
     )[0];
     for (const j of open) {
       await jobs.publish(
-        { jobId: j.job, kind: j.kind, videoId: j.video },
+        { jobId: j.job, kind: j.kind, videoId: j.video, ...traceIdField() },
         story,
       );
       await retryOnConflict(
@@ -278,6 +289,7 @@ export class BunnyWebhookController {
         ...(typeof eventId === 'string' && EVENT_ID.test(eventId)
           ? { eventId }
           : {}),
+        ...traceIdField(),
       };
       // In order per story: the story's id is the ordering key.
       await this.jobs.publish(job, queued.story);

@@ -12,6 +12,7 @@ import {
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { SURREAL } from '@heisreal/database';
+import { wideEvents } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
@@ -445,10 +446,15 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         published.push(job);
       },
     };
+    // The worker's job's trace, which it sends the writer on every call (LG-11).
+    const JOB_TRACE = '019ad2c4b7e07a3c9f1e2d3c4b5a6978';
     const post = async (path: string, body: unknown) => {
       const res = await fetch(`${url}${path}`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          traceparent: `00-${JOB_TRACE}-1a2b3c4d5e6f7a8b-01`,
+        },
         body: JSON.stringify(body),
       });
       return { status: res.status, body: await res.json() };
@@ -474,12 +480,14 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         .useValue(queue)
         .compile();
       app = moduleRef.createNestApplication({ logger: false });
+      // Each call's wide event, as main.ts adds it: its trace id goes in the messages (LG-11).
+      app.use(wideEvents('workflow', 'job'));
       await app.listen(0);
       url = await app.getUrl();
     });
     afterAll(() => app?.close());
 
-    it('answer → render job sent; upload-pass → the pass; rendered → the new video’s check sent', async () => {
+    it('answer → render job sent; upload-pass → the pass; rendered → the new video’s check sent, each in the worker job’s trace (LG-11)', async () => {
       const story = await newStory('audio');
       const audio = await upload(story, 'audio');
       published.length = 0;
@@ -493,7 +501,12 @@ describe('result writer: picture videos and Bunny’s picture', () => {
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
       const renderJob = (await openJob(audio, 'render')).id;
       expect(published).toEqual([
-        { jobId: renderJob, kind: 'render', videoId: audio },
+        {
+          jobId: renderJob,
+          kind: 'render',
+          videoId: audio,
+          traceId: JOB_TRACE,
+        },
       ]);
 
       const pass = await post(`/v1/media-jobs/${renderJob}/upload-pass`, {
@@ -518,6 +531,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         jobId: (await openJob(made, 'check')).id,
         kind: 'check',
         videoId: made,
+        traceId: JOB_TRACE,
       });
       // Called again (the worker's retry): the job's outcome, nothing written twice.
       expect(

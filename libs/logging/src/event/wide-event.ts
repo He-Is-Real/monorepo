@@ -710,6 +710,17 @@ export function traceAttributes(): Record<string, string> {
 }
 
 /**
+ * The trace id of the current request or job as a `media-jobs` message's `traceId` field
+ * (LG-11 A, Joel 30 Nov 2026; libs/contracts worker.yaml `MediaJob`): Dapr's Pub/Sub component
+ * drops message attributes, so the worker reads the trace from the message itself
+ * (`traceFromId`). Empty outside any event: the worker then starts a new trace.
+ */
+export function traceIdField(): { traceId?: string } {
+  const event = currentEvent();
+  return event ? { traceId: event.traceId } : {};
+}
+
+/**
  * Times one SurrealDB query or function into the current event's `db` group, and as a child
  * span `db <name>` when tracing is on. `name`: the query's name (libs/database `queryName`),
  * never its variables.
