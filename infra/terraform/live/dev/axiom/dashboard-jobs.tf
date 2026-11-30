@@ -1,83 +1,58 @@
-# Dashboard "Jobs" (Joel 25 Nov 2026): background work, from the `job` events (the media
-# worker's, one per job, and the result writer's, one per call from the worker) and housekeeping's
-# chore lines. A job's kind is its service and `job.name` (media.check, media.render…), or its route
-# for the result writer. Grouped by kind, outcome, chore and day only. Last 7 days by
-# default: jobs are few, and a per-day chart needs more than one day.
+# Dashboard "Jobs" (rebuilt from scratch with the building-dashboards skill, Joel 30 Nov 2026).
+# Question: did last night's background work finish, and did anything fail? Housekeeping only for
+# now (Joel, provisional): no `job` event and no media-worker line has reached Axiom in 30
+# days. The media charts (jobs per day by outcome, jobs that failed (%), p95 time per job by kind,
+# failures by code) come back when job events arrive.
 #
-# Fields a job may not have written yet are read through column_ifexists(), so a chart over them
-# is empty instead of failing.
+# Housekeeping writes one line per chore per run (`task`), at ERROR when the chore failed or some
+# of its deletions did (apps/housekeeping/src/app/tasks.ts). Red above 0 failed chores (provisional).
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
 locals {
-  # The job's kind: "media-worker media.check", "workflow /v1/media-jobs/:job/check".
-  job_kind = <<-APL
-    | extend kind = strcat(['service.name'], " ", iff(
-        isnotempty(tostring(column_ifexists("job.name", ""))),
-        tostring(column_ifexists("job.name", "")),
-        tostring(column_ifexists("http.route", ""))))
-  APL
-
   jobs_charts = [
     {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
-        "Background jobs from the `job` events (media worker, result writer) and housekeeping's chore lines, last 7 days by default.",
-        "Grouped by kind, outcome, chore and day only, never by person, story or address (LG-8).",
-        "Managed by OpenTofu (`infra/terraform/live/dev/axiom`): edits made here are undone at the next apply.",
+        "**Did last night's background work finish, and did anything fail?** Housekeeping runs its chores once a night; any failed chore turns the number red.",
+        "Media jobs are not shown: none has reached Axiom yet. When a chore fails, read its ERROR line in the logs runbook (`docs/runbooks/logs.md`).",
       ])
     },
     {
-      id  = "jobs-per-day", type = "TimeSeries", name = "Jobs per day by kind and outcome", x = 0, y = 2, w = 12, h = 7
-      apl = <<-APL
+      id       = "chores-run", type = "Statistic", name = "Chores run (per night)", x = 0, y = 2, w = 6, h = 4
+      question = "Did housekeeping run its chores every night?"
+      unit     = "chores"
+      extra    = { showChart = true, customUnits = "chores" }
+      apl      = <<-APL
         ${local.ds}
-        | where event == "job"
-        ${trimspace(local.job_kind)}
-        | summarize jobs = count() by bin(_time, 1d), kind, outcome
+        | where ['service.name'] == "housekeeping" and isnotempty(task)
+        | summarize chores = count() by bin(_time, 1d)
       APL
     },
     {
-      id  = "durations", type = "Table", name = "Time per job by kind (ms)", x = 0, y = 9, w = 6, h = 7
+      id       = "chores-failed", type = "Statistic", name = "Chores that failed", x = 6, y = 2, w = 6, h = 4
+      question = "Did any housekeeping chore fail, in whole or in part?"
+      unit     = "chores"
+      extra = {
+        showChart      = true, customUnits = "chores",
+        errorThreshold = "Above", errorThresholdValue = "0",
+      }
       apl = <<-APL
         ${local.ds}
-        | where event == "job"
-        ${trimspace(local.job_kind)}
-        | extend ms = tolong(column_ifexists("job.duration_ms", long(null)))
-        | summarize jobs = count(), p50_ms = percentile(ms, 50), p95_ms = percentile(ms, 95), max_ms = max(ms)
-          by kind
-        | order by jobs desc
+        | where ['service.name'] == "housekeeping" and isnotempty(task)
+        | summarize failed_chores = countif(severity == "ERROR") by bin(_time, 1d)
       APL
     },
     {
-      id  = "p95-by-kind", type = "TimeSeries", name = "p95 time per job by kind (ms)", x = 6, y = 9, w = 6, h = 7
-      apl = <<-APL
+      id       = "per-chore", type = "Table", name = "Rows deleted per chore (top 15)", x = 0, y = 6, w = 12, h = 7
+      question = "What did each chore delete this week, and when did it last run?"
+      apl      = <<-APL
         ${local.ds}
-        | where event == "job"
-        ${trimspace(local.job_kind)}
-        | summarize percentile(tolong(column_ifexists("job.duration_ms", long(null))), 95) by bin(_time, 1d), kind
-      APL
-    },
-    {
-      id  = "failures", type = "Table", name = "Failures by kind", x = 0, y = 16, w = 6, h = 7
-      apl = <<-APL
-        ${local.ds}
-        | where event == "job" and outcome != "ok"
-        ${trimspace(local.job_kind)}
-        | summarize failures = count(),
-            sent_back_to_queue = countif(tobool(column_ifexists("error.retriable", false)))
-          by kind, outcome, code = tostring(column_ifexists("error.code", ""))
-        | order by failures desc
-      APL
-    },
-    {
-      id  = "housekeeping", type = "Table", name = "Housekeeping chores per day", x = 6, y = 16, w = 6, h = 7
-      apl = <<-APL
-        ${local.ds}
-        | where job == "housekeeping" and isnotempty(task)
-        | summarize runs = count(), chore_failed = countif(severity == "ERROR"),
-            deleted = sum(deleted), deletions_failed = sum(failed)
-          by day = bin(_time, 1d), task
-        | order by day desc, task asc
+        | where ['service.name'] == "housekeeping" and isnotempty(task)
+        | summarize runs = count(), failed_runs = countif(severity == "ERROR"),
+            rows_deleted = sum(tolong(deleted)), deletions_failed = sum(tolong(failed)), last_run = max(_time)
+          by chore = task
+        | top 15 by rows_deleted
       APL
     },
   ]
@@ -87,12 +62,14 @@ resource "axiom_dashboard" "jobs" {
   uid = "${local.dataset}-jobs"
   dashboard = jsonencode(merge(local.dashboard_defaults, {
     name            = "Jobs (${local.dataset})"
-    description     = "Background jobs per day by kind and outcome, time per job, failures, housekeeping chores."
+    description     = "Did last night's background work finish, and did anything fail?"
     timeWindowStart = "qr-now-7d"
+    against         = "-7d"
     charts = [for c in local.jobs_charts : merge(
       { id = c.id, type = c.type },
       try({ text = c.text }, {}),
       try({ name = c.name, query = { apl = trimspace(c.apl) } }, {}),
+      try(c.extra, {}),
     )]
     layout = [for c in local.jobs_charts : { i = c.id, x = c.x, y = c.y, w = c.w, h = c.h }]
   }))

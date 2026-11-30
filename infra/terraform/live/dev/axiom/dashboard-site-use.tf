@@ -1,13 +1,19 @@
-# Dashboard "How the site is used" (Joel 25 Nov 2026; the stats rule allows grouping by device
-# type, theme and search term): which devices and browsers ask for pages, bots vs people, popular
-# themes, top search terms, searches per day and how often a search finds nothing. Page requests
-# are the website's own `request` events (`service.name` web); searches are the `search` events.
-# Never by person, story or address: nothing here lists a user, a session, an address or a story.
-# Users and popular pages wait for a decision (counts vs a list; page kinds vs individual stories).
-# Last 7 days by default: searches are few, and a per-day chart needs more than one day.
+# Dashboard "How the site is used" (rebuilt from scratch with the building-dashboards skill,
+# Joel 30 Nov 2026). Question: who is using the site, on what, and are they finding stories?
+# Reader: Joel, weekly. Last 7 days against the 7 days before. Every number counts people only
+# (`local.people`): none of our tests, no uptime checks.
 #
-# Fields not written yet are read through column_ifexists(), so a chart over them is empty
-# instead of failing.
+# What it may show (LG-8, LG-14d): counts of people (dcount of the account id), device, browser,
+# theme and search term; never one story or address. One table, `most-active-accounts`, lists accounts: id
+# and role only, no email, staff included and marked by role (until Joel decides otherwise).
+# Not drawn (open with Joel): signed-in versus anonymous page requests and new accounts; signed-in
+# people per day come from the APIs' request events instead. Searches that found nothing are left
+# out: `search.result_count` has never arrived.
+#
+# "Page requests", not page views: the website's proxy writes one event per GET, and nothing a
+# chart may read tells a prefetch from a page someone opened (exact views wait for Joel's answer on
+# signed-in page events). Pages by kind are not drawn: the route pattern is only in the traces,
+# which cannot tell people from our tests without a join, and dashboards do not run joins.
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
@@ -16,87 +22,116 @@ locals {
     {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
-        "How the site is used, last 7 days by default: the website's page requests and the search events.",
-        "Grouped by device type, browser, theme, search term and day only, never by person, story or address (LG-8).",
-        "Managed by OpenTofu (`infra/terraform/live/dev/axiom`): edits made here are undone at the next apply.",
+        "**Who is using the site, on what, and are they finding stories?** People only: our tests and uptime checks are left out (the line shows how much they are).",
+        "Page requests are GETs to the website, prefetches included; no chart shows a story or an address. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
       ])
     },
     {
-      id  = "bots-vs-people", type = "TimeSeries", name = "Page requests: bots vs people", x = 0, y = 2, w = 6, h = 6
-      apl = <<-APL
+      id       = "page-requests", type = "Statistic", name = "Page requests by people", x = 0, y = 2, w = 4, h = 4
+      question = "How many pages do real visitors ask for each day?"
+      unit     = "page requests"
+      extra    = { showChart = true, customUnits = "page requests" }
+      apl      = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web"
-        | extend who = iff(tostring(column_ifexists("client.device", "")) == "bot", "bots", "people")
-        | summarize count() by bin_auto(_time), who
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ${local.people}
+        | summarize page_requests = count() by bin(_time, 1d)
       APL
     },
     {
-      id  = "devices", type = "Pie", name = "Page requests by device type", x = 6, y = 2, w = 3, h = 6
-      apl = <<-APL
+      id       = "signed-in", type = "Statistic", name = "Signed-in people", x = 4, y = 2, w = 4, h = 4
+      question = "How many different accounts used the site each day?"
+      unit     = "people"
+      extra    = { showChart = true, customUnits = "people" }
+      apl      = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web"
-        | summarize count() by device = tostring(column_ifexists("client.device", "unknown"))
+        | where event == "request" and isnotempty(['user.id']) and ${local.people}
+        | summarize people = dcount(['user.id']) by bin(_time, 1d)
       APL
     },
     {
-      id  = "browsers", type = "Pie", name = "Page requests by browser", x = 9, y = 2, w = 3, h = 6
-      apl = <<-APL
+      id       = "searches", type = "Statistic", name = "Searches by people", x = 8, y = 2, w = 4, h = 4
+      question = "How much do people search for stories?"
+      unit     = "searches"
+      extra    = { showChart = true, customUnits = "searches" }
+      apl      = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] == "web"
-        | extend browser = replace_regex(@" [0-9]+$", "", tostring(column_ifexists("client.browser", "")))
-        | summarize count() by browser = iff(isempty(browser), "unknown", browser)
-      APL
-    },
-    {
-      id  = "searches-per-day", type = "TimeSeries", name = "Searches per day", x = 0, y = 8, w = 6, h = 6
-      apl = <<-APL
-        ${local.ds}
-        | where event == "search"
+        | where event == "search" and ${local.people}
         | summarize searches = count() by bin(_time, 1d)
       APL
     },
     {
-      id  = "found-nothing", type = "Table", name = "Searches that found nothing, per day", x = 6, y = 8, w = 6, h = 6
-      apl = <<-APL
+      id       = "who", type = "TimeSeries", name = "Page requests: people, tests and bots", x = 0, y = 6, w = 6, h = 6
+      question = "How much of the website's traffic is our own tests or other bots?"
+      unit     = "page requests"
+      apl      = <<-APL
         ${local.ds}
-        | where event == "search"
-        | extend results = tolong(column_ifexists("search.result_count", long(null)))
-        | summarize searches = count(), with_a_count = countif(isnotnull(results)),
-            found_nothing = countif(results == 0)
-          by day = bin(_time, 1d)
-        | extend found_nothing_pct = iff(with_a_count > 0, round(100.0 * found_nothing / with_a_count, 1), real(null))
-        | order by day desc
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ['rate_limit.group'] != "health"
+        | extend who = case(
+            ${local.people}, "people",
+            tostring(['client.device']) == "bot" or tostring(['client.browser']) == "Chrome 141", "tests and bots",
+            "no browser (previews, scripts)")
+        | summarize page_requests = count() by bin_auto(_time), who
       APL
     },
     {
-      id  = "themes", type = "Table", name = "Popular themes (searched for)", x = 0, y = 14, w = 6, h = 8
+      id       = "devices", type = "Visualize", name = "Page requests by device and browser (top 8)", x = 6, y = 6, w = 6, h = 6
+      question = "What do people open the site with?"
+      unit     = "page requests"
+      extra = {
+        visualization = {
+          version  = 1
+          type     = "horizontalBar"
+          bindings = { category = { name = "device_browser", type = "string" }, value = { name = "page_requests", type = "integer" } }
+          settings = {
+            aggregation = "sum", categoryLimit = 12,
+            yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
+          }
+        }
+      }
       apl = <<-APL
         ${local.ds}
-        | where event == "search"
-        | extend tags = column_ifexists("search.tags", dynamic([]))
-        | mv-expand tags
-        | where isnotempty(tags)
-        | summarize searches = count() by theme = tostring(tags)
-        | top 20 by searches
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ${local.people}
+        | extend browser = replace_regex(@" [0-9]+$", "", tostring(['client.browser']))
+        | summarize page_requests = count()
+          by device_browser = strcat(tostring(['client.device']), " · ", iff(isempty(browser), "unknown", browser))
+        | top 8 by page_requests
       APL
     },
     {
-      id  = "terms", type = "Table", name = "Top search terms", x = 6, y = 14, w = 6, h = 8
-      apl = <<-APL
+      id       = "most-active-accounts", type = "Table", name = "Most active accounts (top 20)", x = 0, y = 12, w = 6, h = 7
+      question = "Which accounts used the site most this week, and are they staff?"
+      apl      = <<-APL
         ${local.ds}
-        | where event == "search"
-        | extend term = tolower(trim_space(tostring(column_ifexists("search.q", ""))))
+        | where event == "request" and isnotempty(['user.id']) and ${local.people}
+        | summarize requests = count(), days_active = dcount(bin(_time, 1d)), last_seen = max(_time)
+          by account = ['user.id'], role = tostring(['user.role'])
+        | top 20 by requests
+      APL
+    },
+    {
+      id       = "terms", type = "Table", name = "Top search terms (top 15)", x = 6, y = 12, w = 3, h = 7
+      question = "What words are people searching for?"
+      apl      = <<-APL
+        ${local.ds}
+        | where event == "search" and ${local.people}
+        | extend term = tolower(trim_space(tostring(['search.q'])))
         | where isnotempty(term)
         | summarize searches = count() by term
-        | top 25 by searches
+        | top 15 by searches
       APL
     },
     {
-      id = "waiting", type = "Note", x = 0, y = 22, w = 12, h = 2
-      text = join(" ", [
-        "**Waiting for Joel (LG-14d): users and popular pages.**",
-        "Whether users are shown as counts only, and whether popular pages are page kinds or individual stories, is still open; nothing here lists a person or a story until it is decided.",
-      ])
+      id       = "themes", type = "Table", name = "Popular themes searched for (top 10)", x = 9, y = 12, w = 3, h = 7
+      question = "Which themes do people filter stories by?"
+      apl      = <<-APL
+        ${local.ds}
+        | where event == "search" and ${local.people}
+        | extend theme = ['search.tags']
+        | mv-expand theme
+        | where isnotempty(theme)
+        | summarize searches = count() by theme_id = tostring(theme)
+        | top 10 by searches
+      APL
     },
   ]
 }
@@ -105,12 +140,14 @@ resource "axiom_dashboard" "site_use" {
   uid = "${local.dataset}-site-use"
   dashboard = jsonencode(merge(local.dashboard_defaults, {
     name            = "How the site is used (${local.dataset})"
-    description     = "Devices, browsers, bots vs people, popular themes, top search terms, searches per day, searches that found nothing."
+    description     = "Who is using the site, on what, and are they finding stories?"
     timeWindowStart = "qr-now-7d"
+    against         = "-7d"
     charts = [for c in local.site_use_charts : merge(
       { id = c.id, type = c.type },
       try({ text = c.text }, {}),
       try({ name = c.name, query = { apl = trimspace(c.apl) } }, {}),
+      try(c.extra, {}),
     )]
     layout = [for c in local.site_use_charts : { i = c.id, x = c.x, y = c.y, w = c.w, h = c.h }]
   }))
