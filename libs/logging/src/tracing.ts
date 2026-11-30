@@ -466,13 +466,22 @@ export class CleanExporter implements SpanExporter {
   }
 }
 
+/** For a processor given to {@link startTracing} (`processors`), without its own dependency. */
+export type { ReadableSpan, Span, SpanProcessor };
+
 const DOMAIN =
   /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 const DATASET = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SEND_TIMEOUT_MS = 10_000;
 
 const STARTED = Symbol.for('heisreal.logging.tracing');
-type Started = { provider: TracerProvider; exporter: CleanExporter };
+type Started = {
+  provider: TracerProvider;
+  /** Undefined when spans are recorded only for `processors` (nothing is sent). */
+  exporter?: CleanExporter;
+  /** Whether spans are sent (what `startTracing` returned). */
+  sending: boolean;
+};
 const started = globalThis as { [STARTED]?: Started };
 
 export interface TracingOptions {
@@ -481,6 +490,12 @@ export interface TracingOptions {
   /** Reads a Secret Manager secret by name (libs/secrets). */
   read?: (secretName: string) => Promise<string>;
   env?: Record<string, string | undefined>;
+  /**
+   * Processors that see every span this process records, before anything is filtered or sent
+   * (the website's request ends, apps/web `request-end.ts`). Given, spans are recorded even where
+   * they aren't sent (locally, tests), so these still run; nothing more leaves the process.
+   */
+  processors?: SpanProcessor[];
   /** Tests: spans go here instead (no settings needed, nothing cleaned away from the test's view
    * except what {@link cleanSpan} removes). */
   exporter?: SpanExporter;
@@ -499,7 +514,7 @@ export interface TracingOptions {
 /**
  * Starts tracing if this process is configured for it, before anything else in `main.ts` (or the
  * website's `register`). Synchronous: the tracer is registered at once; the token is read with
- * the first batch. Returns whether spans are recorded. Never throws; a second call does nothing.
+ * the first batch. Returns whether spans are sent. Never throws; a second call does nothing.
  */
 export function startTracing({
   service,
@@ -509,8 +524,15 @@ export function startTracing({
   scheduledDelayMillis,
   tokenRetryMs,
   otlp = (config) => new OTLPTraceExporter(config),
+  processors = [],
 }: TracingOptions): boolean {
-  if (started[STARTED]) return true;
+  const already = started[STARTED];
+  if (already) return already.sending;
+  // Not sending: spans are still recorded, for `processors` only, when there are any.
+  const recordOnly = (): false => {
+    if (processors.length) register(service, processors);
+    return false;
+  };
   try {
     let target: () => Promise<SpanExporter | undefined>;
     if (testExporter) {
@@ -519,12 +541,12 @@ export function startTracing({
       const dataset = env['AXIOM_TRACES_DATASET']?.trim();
       const domain = env['AXIOM_DOMAIN']?.trim();
       const secret = env['AXIOM_TOKEN_SECRET']?.trim();
-      if (!dataset && !domain && !secret) return false;
+      if (!dataset && !domain && !secret) return recordOnly();
       const warn = (reason: string) => {
         writeLog('WARNING', `Spans are not sent to Axiom: ${reason}`, {
           event: 'startup',
         });
-        return false;
+        return recordOnly();
       };
       if (!dataset || !domain || !secret || !read) {
         return warn(
@@ -559,11 +581,10 @@ export function startTracing({
       };
     }
     const exporter = new CleanExporter(target, () => spanResource(service));
-    const provider = new TracerProvider({
-      sampler: new AlwaysOnSampler(),
-      idGenerator: uuidv7TraceIds,
-      resource: spanResource(service),
-      spanProcessors: [
+    register(
+      service,
+      [
+        ...processors,
         new RequestsAndJobsOnly(
           new WithoutOwnTelemetry(
             new BatchSpanProcessor({
@@ -577,16 +598,35 @@ export function startTracing({
           ),
         ),
       ],
+      exporter,
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Registers the provider, context manager and propagator; `exporter` when spans are sent. */
+function register(
+  service: string,
+  spanProcessors: SpanProcessor[],
+  exporter?: CleanExporter,
+): void {
+  try {
+    const provider = new TracerProvider({
+      sampler: new AlwaysOnSampler(),
+      idGenerator: uuidv7TraceIds,
+      resource: spanResource(service),
+      spanProcessors,
     });
     context.setGlobalContextManager(
       new AsyncLocalStorageContextManager().enable(),
     );
     propagation.setGlobalPropagator(new TraceparentOnly());
     trace.setGlobalTracerProvider(provider);
-    started[STARTED] = { provider, exporter };
-    return true;
+    started[STARTED] = { provider, exporter, sending: !!exporter };
   } catch {
-    return false;
+    // Tracing never stops the service.
   }
 }
 
@@ -609,7 +649,7 @@ export async function flushTracing(timeoutMs = 3000): Promise<void> {
 
 /** Spans that couldn't be sent. */
 export function failedSpanExports(): number {
-  return started[STARTED]?.exporter.failed() ?? 0;
+  return started[STARTED]?.exporter?.failed() ?? 0;
 }
 
 /** Stops tracing and forgets the provider (tests). */

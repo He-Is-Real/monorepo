@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { cacheLife } from 'next/cache';
 import {
   BrowseChoices,
@@ -20,6 +21,7 @@ import { logStoriesUnavailable, whenUnavailable } from '@/lib/log';
 import { StoriesUnavailableError } from '@/lib/public-stories';
 import { RestartingMessage } from '@/components/restarting/restarting-message';
 import { cachedPage, type PageCacheLife } from '@/lib/page-cache';
+import { recordResultCount } from '@/lib/request-end';
 import { pageMetadata } from '@/lib/seo';
 import { Heading, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
@@ -94,11 +96,15 @@ async function loadPages(filters: Filters, pages: number, keep: boolean) {
 export default async function BrowsePage({ searchParams }: Props) {
   // Read here, outside the saved copy: each address's filters have their own copy.
   const { filters, pages } = parseBrowseSearch(await searchParams);
-  return cachedPage(
+  const { page, resultCount } = await cachedPage(
     '/stories',
     (life) => savedPage(life, filters, pages),
     () => Browse({ filters, pages, keep: false }),
   );
+  // For the search's log event (lib/request-end.ts): the number of stories shown, kept with the
+  // saved copy, so a copy served from memory says it too. Ignored when this was no search.
+  recordResultCount(resultCount);
+  return page;
 }
 
 /** A saved copy of one address's list (page-cache.config.ts), never one missing its stories. */
@@ -108,6 +114,7 @@ async function savedPage(life: PageCacheLife, filters: Filters, pages: number) {
   return Browse({ filters, pages, keep: true });
 }
 
+/** The page, and how many stories it shows (none known when the stories couldn't be loaded). */
 async function Browse({
   filters,
   pages,
@@ -116,7 +123,7 @@ async function Browse({
   filters: Filters;
   pages: number;
   keep: boolean;
-}) {
+}): Promise<{ page: ReactNode; resultCount: number | undefined }> {
   const [themes, result] = await Promise.all([
     keep ? listThemes() : listThemes().catch(whenUnavailable('browse', null)),
     loadPages(filters, pages, keep),
@@ -134,7 +141,7 @@ async function Browse({
   );
   const filtered = summary !== null;
 
-  return (
+  const page = (
     <main
       id="main"
       // The screen's full width (Joel 2026-11-21): BrowseView caps and centres the
@@ -233,4 +240,11 @@ async function Browse({
       </BrowseChoices>
     </main>
   );
+  return {
+    page,
+    resultCount:
+      result instanceof StoriesUnavailableError
+        ? undefined
+        : result.cards.length,
+  };
 }

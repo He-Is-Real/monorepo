@@ -73,7 +73,7 @@ fields it has seen; the full list is `libs/logging/src/fields.ts`), so check the
 
 | `event`        | One per                                      | Has `ref`                     |
 | -------------- | -------------------------------------------- | ----------------------------- |
-| `request`      | API request (and website request, later)     | yes                           |
+| `request`      | API or website request                       | yes                           |
 | `job`          | media job at the worker; call to the writer  | yes                           |
 | `search`       | search (terms plain, who searched hashed)    | **no**, nothing joins it      |
 | `error`        | unexpected error, the moment it happens      | yes, with `stack_trace`       |
@@ -88,6 +88,31 @@ Main fields: `ref`, `service.name`, `http.route`, `http.status_code`, `http.dura
 long it had been up), and on api-public-read `cache.hit`, `cache.stale`, `cache.age_ms`,
 `cache.not_modified`.
 The full list is in the decision doc, under the log event shape.
+
+**The website's `request` events** (`service.name == "web"`) have the same `http.route`,
+`outcome` and `http.duration_ms` as the APIs', so failure share and p95 include it. The route is
+Next's route pattern (`/stories/[slug]`, `/_not-found` for a missing page), never the address; the
+address's path (without its query) is `http.path`, and `http.proxy_ms` is the proxy's own part.
+They have **no `http.status_code`**: Next streams every page, sending its status with the first
+bytes, and only then learns the page's result (a missing story is sent as `200` with the "not
+found" page), so the status sent isn't known. `outcome` is the page's result (`not_found`,
+`error`); count failures by it. The proxy starts the event and it is written when the page has
+been sent (`apps/web/src/lib/request-end.ts`). Written without route, time and the page's result,
+as the proxy knew it: one whose page never finished (after a minute), and requests that shared a
+trace id with another in flight (a visitor can send the same `traceparent` twice; neither is
+matched to the other's page). A server error while making the page also sets `outcome: "error"`
+and `error.type` on it, beside its own `event: "error"` line with the stack.
+
+**Fields that only some events have.** `action` is set only by routes that change something
+(`account.erase`, `error_report.send`, `settings.save`, `themes.save`, `legal.publish`): no
+`action` means no such request was made. `error.code` is set on refusals and failures with a code
+of ours (`service_restarting`, `story_not_found`…); a `not_found` keeps it off, and an unexpected
+error has only `error.type`. `search.result_count` is the number of stories the search showed:
+on the website's search events (every search people make, written with the request's event once
+the page is sent; the stories page keeps the number with its saved copy, so a search answered
+from memory has it too) and on api-public-read's for other callers. A website search written
+without its page (above) has none. One event per search, never
+two. A website search whose page never finished has none.
 
 ## Reading with gcloud
 
@@ -236,6 +261,20 @@ attributes to the worker, so the request that queued a job also puts its trace i
 body (`traceId`, worker.yaml `MediaJob`). The worker's `ref` is that id; without one (the 18:00
 resend, an older message) or with one that isn't a 32-hex trace id, the worker makes a new one.
 Then join by `job.id` or the video's id (`job.video_id`).
+
+**No `job` events at all?** Jobs exist only while the media worker runs (on Joel's machine,
+`docs/runbooks/media.md`, "Running the media worker") and someone uploads a video or audio story.
+Check in this order:
+
+1. Were any jobs queued? Without uploads there are none: Pub/Sub's `media-jobs` topic has no
+   messages and `media-worker-media-jobs` has none waiting (Cloud Console → Pub/Sub, or Monitoring's
+   `subscription/num_undelivered_messages`).
+2. Is the worker running? Its start-up line (`started`) is in Google's `media-worker` log and in
+   Axiom: `['heisreal-dev'] | where ['service.name'] == "media-worker" | sort by _time desc | take 5`.
+   None: start it with `tools/scripts/media-worker.sh`.
+3. In Google but not Axiom? The worker writes `Logs go to stdout only, not to Axiom` at start-up
+   when the Axiom settings are missing (the script sets them), or a token warning when it can't read
+   `axiom-ingest-token` as `media-worker` (OpenTofu grants it).
 
 More on the media pipeline: `docs/runbooks/media.md`.
 

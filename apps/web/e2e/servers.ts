@@ -62,6 +62,14 @@ export const WEB_LIMITED_URL = `http://localhost:${WEB_LIMITED_PORT}`;
  * playwright.config.ts, because it must not start.
  */
 export const WEB_NO_KEYS_PORT = base + 7;
+/** Its request events read from stdout (request-events.e2e.ts): started by the test itself. */
+export const WEB_EVENTS_PORT = base + 8;
+/**
+ * Its own stub api-public-read (request-events.e2e.ts), started by the test: ports base + 16 to
+ * base + 20, so holding a site video there never touches another test's stub. The server reads
+ * its slow port (base + 20).
+ */
+export const STUB_EVENTS_BASE = base + 16;
 /** 40 characters: long names must truncate before anything in the header wraps. */
 export const SIGNED_IN_NAME = 'Bartholomew Montgomery-Fitzwilliam Smith';
 

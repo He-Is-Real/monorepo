@@ -188,6 +188,13 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
   no status message, no trace state. That also covers Next's built-in spans on the website (its `http.target` and
   `http.url` hold the query and are dropped; a fetch span keeps only the host it called). A new
   attribute needs Joel's decision.
+- **Processors of our own:** `startTracing({ processors })` hands every span this process records
+  to those processors first, before anything is filtered or sent; given any, spans are recorded
+  even where none are sent (locally, tests), and still nothing leaves the process. The website
+  uses it to write each request's event when Next's span for its page ends, with the page's
+  route and result (`apps/web/src/lib/request-end.ts`): Next gives the proxy, where the event
+  starts, no hook for the page's end. `event.endSpan()` ends an event's span before its event is written (the
+  proxy's part is over; the event waits for the page).
 - **Never in the way:** span calls never throw into the work; the batch processor sends in the
   background; a failed send is dropped (`failedSpanExports()`) with one stdout warning a minute,
   `Couldn't send spans to Axiom`.

@@ -672,6 +672,9 @@ importers:
       '@heisreal/database':
         specifier: workspace:*
         version: link:../database
+      '@heisreal/logging':
+        specifier: workspace:*
+        version: link:../logging
       '@heisreal/roles':
         specifier: workspace:*
         version: link:../roles

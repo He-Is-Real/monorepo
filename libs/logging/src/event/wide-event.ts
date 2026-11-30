@@ -133,6 +133,16 @@ export type Outcome =
   | 'refused'
   | 'error';
 
+/** What an HTTP status means when nothing more specific was recorded. */
+export function outcomeForStatus(status: number): Outcome {
+  if (status < 400) return 'ok';
+  if (status === 404) return 'not_found';
+  if ([400, 413, 415, 422].includes(status)) return 'input_refused';
+  if (status === 429) return 'rate_limited';
+  if (status >= 500) return 'error';
+  return 'refused';
+}
+
 /** Outcomes whose long text is written in full. */
 const PLAIN_LONG_TEXT: ReadonlySet<Outcome> = new Set([
   'error',
@@ -288,6 +298,7 @@ export class WideEvent {
   /** Set by {@link write}: whether this is the first event the process writes. */
   private coldStart?: boolean;
   private finished = false;
+  private spanEnded = false;
   private messageText?: string;
 
   constructor(
@@ -494,11 +505,14 @@ export class WideEvent {
   /**
    * Ends the span with the plain, low-variety fields only (the logs' data classes): the
    * method, route pattern, status, outcome, error type and code, job name, and the cold start
-   * and uptime.
+   * and uptime. {@link write} ends it; call this first only when the span's part of the work ends
+   * before the event is written (the website's proxy, whose event waits for the page). Only the
+   * first call counts; never throws.
    */
-  private endSpan(): void {
+  endSpan(): void {
     const span = this.span;
-    if (!span) return;
+    if (!span || this.spanEnded) return;
+    this.spanEnded = true;
     try {
       const outcome = this.outcome ?? 'ok';
       const jobName = this.get('job.name');

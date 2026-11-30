@@ -258,6 +258,19 @@ Its log is one JSON line per job, ids and short codes only (`answered` with the 
 writer's outcome, e.g. `ready:applied`; or `failed` with the code), plus `identity_renewed` or
 `identity_renewal_failed` for its certificate. **Stop:** Ctrl+C (either part stopping stops both).
 
+**Its logs in Axiom:** the script also gives the worker the Axiom settings, so every line goes to
+Google's `media-worker` log and to Axiom's `heisreal-dev`. Each job is one `event: "job"` with
+`job.duration_ms`, and the result writer adds its own for each call. While the worker isn't running,
+or nobody uploads a video or audio story, there are no job events at all: the Jobs dashboard is
+empty, not broken. To check it end to end:
+
+1. Start the worker (`tools/scripts/media-worker.sh`) and leave it running.
+2. In Axiom: `['heisreal-dev'] | where ['service.name'] == "media-worker" | sort by _time desc | take 5`
+   shows its `started` line within a minute. None, but Google has it: read the worker's start-up
+   lines for `Logs go to stdout only, not to Axiom` or a token warning.
+3. Share a video or audio story on dev. A minute or two later:
+   `['heisreal-dev'] | where event == "job" | project _time, ['service.name'], ['job.name'], outcome, ['job.duration_ms']`.
+
 How it signs in: with the machine's own certificate (Joel, 2026-11-08). The identity
 directory holds Google's standard `external_account` credential configuration for a certificate;
 the script points `GOOGLE_APPLICATION_CREDENTIALS` at it, so Dapr's GCP component and the worker

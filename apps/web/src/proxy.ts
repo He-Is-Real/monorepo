@@ -6,8 +6,13 @@ import {
   rateLimitsActive,
   SlidingWindowCounter,
 } from '@heisreal/http/rate-limits';
-import { type WideEvent, writeSearchEvent } from '@heisreal/logging/event';
+import {
+  type SearchEventInput,
+  type WideEvent,
+  writeSearchEvent,
+} from '@heisreal/logging/event';
 import { parseBrowseSearch } from '@/lib/browse-query';
+import { holdUntilResponse } from '@/lib/request-end';
 import { robotsNoindex, serverNow } from '@/lib/config';
 import {
   cacheFields,
@@ -38,16 +43,17 @@ import {
  *    that says it was a limit. Only
  *    the log says so, naming the group, never the address.
  *
- * 3. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), written
- *    here once the proxy has decided: the path (never the query), the visitor's address and
- *    browser (plain), the page's cache policy, the rate-limit decision and the proxy's own
- *    time. Next runs the proxy before the page and gives it no end-of-response hook (its `after`
- *    runs when the proxy's own answer is done), so the page's status and full time are on Cloud
- *    Run's request line, which shares the `ref`'s trace; a server error is the error line
- *    `onRequestError` writes with the same `ref` (instrumentation.ts). A search (`/stories` with
- *    words or themes) also writes its own search event here, the one place that sees every
+ * 3. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), started here: the
+ *    path (never the query), the visitor's address and browser (plain), the page's cache policy,
+ *    the rate-limit decision and the proxy's own time (`http.proxy_ms`). Next runs the proxy
+ *    before the page and gives it no end-of-response hook (its `after` runs when the proxy's own
+ *    answer is done), so the event is held until Next's span for the page ends and then written
+ *    with the route pattern, the page's result and whole time (lib/request-end.ts); a server error is also
+ *    the error line `onRequestError` writes with the same `ref` (instrumentation.ts). A search (`/stories` with
+ *    words or themes) also has its own search event, made here, the one place that sees every
  *    search with the visitor's address: who searched only as search-key hashes, and no
- *    `ref`. api-public-read writes none for web's own calls.
+ *    `ref`. It is written beside the request's event, with the number of stories the page
+ *    showed. api-public-read writes none for web's own calls.
  *
  * The request headers read (`visitorAddress` and the rest, web's second header carve-out) are the
  * visitor's address, browser, trace and whether Next is prefetching. In the self-hosted Node server
@@ -62,9 +68,11 @@ export function proxy(request: NextRequest) {
   // Next's build output and our public files: no event (Cloud Run's request line has them).
   if (isStaticFile(pathname))
     return NextResponse.next({ headers: robotsHeaders() });
-  const event = startRequestEvent(requestTraceparent(request));
+  const traceparent = requestTraceparent(request);
+  const event = startRequestEvent(traceparent);
   const ip = visitorAddress(request);
   const userAgent = visitorUserAgent(request);
+  let search: SearchEventInput | undefined;
   try {
     event.set({
       http: { method: request.method, path: pathname },
@@ -82,7 +90,7 @@ export function proxy(request: NextRequest) {
       crash.search = '';
       return NextResponse.rewrite(crash, { headers });
     }
-    searchOf(request, ip, userAgent, event);
+    search = searchOf(request, ip, userAgent, event);
     return NextResponse.next({ headers });
   } finally {
     const ms = event.elapsedMs();
@@ -92,7 +100,13 @@ export function proxy(request: NextRequest) {
     );
     // Its span sits under Next's own request span, which names the route.
     event.spanName(`proxy ${request.method}`);
-    event.write();
+    // Written once the page is sent, with its route, result and whole time, and the search's
+    // own event with the number of stories found (request-end.ts); at once where nothing would
+    // write them later.
+    if (!holdUntilResponse(event, request.method, traceparent, search)) {
+      event.write();
+      if (search) writeSearchEvent(search);
+    }
   }
 }
 
@@ -167,26 +181,27 @@ function rateLimited(
 /**
  * The search event for a search a visitor made: a page load of `/stories` with words or
  * themes, not Next prefetching it. The terms and filters plain; who searched only as search-key
- * hashes; no `ref`. The number of results and the page's time aren't known here
- * (`http.duration_ms` is the proxy's).
+ * hashes; no `ref`. Written with the request's event once the page is sent, with the number of
+ * stories found and the whole time (lib/request-end.ts); the times here are the proxy's, for when
+ * it is written at once.
  */
 function searchOf(
   request: NextRequest,
   ip: string | undefined,
   userAgent: string | undefined,
   event: WideEvent,
-): void {
-  if (request.method !== 'GET' || isPrefetch(request)) return;
+): SearchEventInput | undefined {
+  if (request.method !== 'GET' || isPrefetch(request)) return undefined;
   const pathname = request.nextUrl.pathname.replace(/\/+$/, '');
-  if (pathname !== '/stories') return;
+  if (pathname !== '/stories') return undefined;
   const params: Record<string, string | string[]> = {};
   for (const key of new Set(request.nextUrl.searchParams.keys())) {
     const all = request.nextUrl.searchParams.getAll(key);
     params[key] = all.length === 1 ? all[0] : all;
   }
   const { filters } = parseBrowseSearch(params);
-  if (!filters.q && !filters.themes.length) return;
-  writeSearchEvent({
+  if (!filters.q && !filters.themes.length) return undefined;
+  return {
     service: WEB_SERVICE,
     route: '/stories',
     durationMs: event.elapsedMs(),
@@ -197,7 +212,7 @@ function searchOf(
       filters: { format: filters.format ?? undefined, sort: filters.sort },
     },
     who: { ip, userAgent },
-  });
+  };
 }
 
 /** The page that fails like any crash. */
