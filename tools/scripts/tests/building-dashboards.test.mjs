@@ -138,6 +138,63 @@ test('a story, an address, a visit or a token is refused everywhere, the account
   }
 });
 
+test('a table shows aggregates or named safe fields, never raw events', () => {
+  const table = (query) =>
+    errorsOf(withChart('most-active-accounts', () => ({ query })));
+  const raw = {
+    'take 20': "['fixture-logs'] | take 20",
+    'where only': "['fixture-logs'] | where event == \"request\" | top 20 by _time",
+    wildcard:
+      "['fixture-logs'] | summarize requests = count(), arg_max(_time, *) by kind | top 20 by requests",
+    'project *': "['fixture-logs'] | project * | take 20",
+    'project-away':
+      "['fixture-logs'] | project-away ['story.slug'] | take 20",
+    'unlisted field': "['fixture-logs'] | project _time, message | take 20",
+    're-named field':
+      "['fixture-logs'] | extend kind = message | project _time, kind | take 20",
+    join: "['fixture-logs'] | summarize n = count() by kind | join (['other']) on kind | take 20",
+  };
+  for (const [name, query] of Object.entries(raw))
+    assert.ok(
+      table(query).some((m) =>
+        /raw events|wildcard|name each column|keeps fields|shows message|redefines|columns cannot be checked/.test(
+          m,
+        ),
+      ),
+      `${name}: ${table(query).join('; ')}`,
+    );
+  const named =
+    "['fixture-logs'] | where outcome == \"error\" | project _time, ['service.name'], route = ['http.route'], trace_id | top 20 by _time";
+  assert.deepEqual(table(named), []);
+  const [d] = good();
+  const stream = [
+    {
+      ...d,
+      charts: d.charts.map((c) =>
+        c.id === 'failed'
+          ? { ...c, type: 'LogStream', query: "['fixture-logs'] | take 20" }
+          : c,
+      ),
+    },
+  ];
+  assert.ok(errorsOf(stream).some((m) => /returns raw events/.test(m)));
+});
+
+test('the search-only hashes of a person are refused everywhere, the accounts table too', () => {
+  for (const field of ['user.id_hash', 'user.email_hash']) {
+    const bad = withChart('most-active-accounts', (c) => ({
+      query: c.query.replace(
+        "by account = ['user.id']",
+        `by account = ['user.id'], searcher = ['${field}']`,
+      ),
+    }));
+    assert.ok(
+      errorsOf(bad).some((m) => m.startsWith(`reads ${field};`)),
+      field,
+    );
+  }
+});
+
 test('layout: outside the grid and overlaps are errors, an empty stretch is a warning', () => {
   const outside = withChart('people', () => ({
     layout: { x: 8, y: 2, w: 6, h: 4 },

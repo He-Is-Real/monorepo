@@ -128,8 +128,12 @@ kind of page. These rules are checked by the definition check.
 - A chart may count people (`dcount` of the account id) without showing them.
 - One table, with the id `most-active-accounts`, on the site-use dashboard, may list accounts. No
   other chart lists or groups by an account id or email.
-- Who searched is never shown: search events carry only hashes of the searcher, and no chart reads
-  them.
+- Who searched is never shown: search events carry only keyed hashes of the searcher
+  (`user.id_hash`, `user.email_hash`), and no chart reads them, the accounts table included.
+- A table or log stream never shows raw events: they carry story ids, addresses and hashes. It
+  aggregates (`summarize`), or projects named fields from the short list in `scripts/check.mjs`
+  (`PROJECTABLE`: time, trace, kind of request or job, outcome, duration). No `*`, `project-away`,
+  `project-keep`, `join`, `union` or `lookup`.
 - A trace id or request reference is a random id, not a person; a table may list it so a reader can
   open one request.
 

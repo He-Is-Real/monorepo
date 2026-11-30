@@ -13,14 +13,17 @@ import { readDashboards } from './read-tf.mjs';
 
 export const LIMITS = { charts: 9, notes: 2, tableRows: 25, titleChars: 60 };
 
-// Fields that say which person. Counting them is fine; listing or grouping by them is allowed in
-// one table only (the logging decision on the site-use dashboard, LG-14d).
-const PERSON = ['user.id', 'user.email', 'user.id_hash', 'user.email_hash'];
+// The plain account fields. Counting them is fine; listing or grouping by them is allowed in one
+// table only (the logging decision on the site-use dashboard, LG-14d).
+const PERSON = ['user.id', 'user.email'];
 export const ACCOUNTS_TABLE = 'most-active-accounts';
-// Fields no chart may read: one story, one address (IP or full page address), one visit or token.
+// Fields no chart may read, the accounts table included: one story, one address (IP or full page
+// address), one visit or token, and the keyed hashes of a searcher (search events only).
 const NEVER = [
   'client.ip',
   'client.ip_hash',
+  'user.id_hash',
+  'user.email_hash',
   'story.id',
   'story.slug',
   'story.title',
@@ -29,6 +32,32 @@ const NEVER = [
   'url.full',
   'user.session_hash',
   'user.token_hash',
+  'story.body_hash',
+  'request.body_hash',
+];
+// Fields a table may show one event's value of (a `project` with no `summarize` before it): what
+// kind of request or job it was, how it went and how long it took, and the trace that opens it.
+export const PROJECTABLE = [
+  '_time',
+  'trace_id',
+  'span_id',
+  'name',
+  'kind',
+  'duration',
+  'event',
+  'outcome',
+  'severity',
+  'job',
+  'task',
+  'service.name',
+  'service.version',
+  'http.method',
+  'http.route',
+  'http.status_code',
+  'http.duration_ms',
+  'error.code',
+  'rate_limit.group',
+  'rate_limit.decision',
 ];
 
 const mentions = (query, field) =>
@@ -61,6 +90,90 @@ function aggregations(query) {
     if (part.trim()) out.push(part.trim());
   }
   return out;
+}
+
+// Splits text at a separator that is outside strings, brackets and parentheses.
+function splitTop(text, sep) {
+  const out = [];
+  let depth = 0;
+  let quote = null;
+  let part = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === '\\') part += text[i++];
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) depth--;
+    else if (ch === sep && depth === 0) {
+      out.push(part);
+      part = '';
+      continue;
+    }
+    part += ch;
+  }
+  out.push(part);
+  return out;
+}
+
+// The fields an expression reads: `['a.b']`, `["a.b"]` and bare names that are not functions.
+function fieldsRead(expr) {
+  const fields = [];
+  const rest = expr
+    .replace(/\[\s*(['"])(.*?)\1\s*\]/g, (_, _q, f) => {
+      fields.push(f);
+      return ' ';
+    })
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, ' ');
+  for (const m of rest.matchAll(/(?<![\w.])([A-Za-z_][\w.]*)(?![\w.]|\s*\()/g))
+    if (!/^(and|or|not|true|false|null|asc|desc|by|with)$/.test(m[1]))
+      fields.push(m[1]);
+  return fields;
+}
+
+// Why a table's (or log stream's) columns cannot be shown as permitted, or null when they can. A
+// table must aggregate (`summarize`) or project named fields from PROJECTABLE; raw events carry
+// story ids, addresses and hashes.
+function rawOutput(query) {
+  if (/[(,]\s*\*\s*[,)]/.test(query))
+    return 'returns every field of an event (a `*` wildcard); name each column';
+  const stages = splitTop(query, '|')
+    .slice(1)
+    .map((stage) => {
+      const [, op = '', rest = ''] =
+        /^\s*([\w-]+)([\s\S]*)$/.exec(stage) ?? [];
+      return { op, rest };
+    });
+  const mixed = stages.find((s) => /^(join|union|lookup)$/.test(s.op));
+  if (mixed) return `uses ${mixed.op}, so its columns cannot be checked`;
+  const at = stages.findIndex((s) => /^(summarize|project)/.test(s.op));
+  if (at === -1)
+    return 'returns raw events; summarize, or project named fields (raw events carry story ids, addresses and hashes)';
+  const { op, rest } = stages[at];
+  if (op === 'summarize') return null;
+  if (op !== 'project')
+    return `uses ${op}, which keeps fields it does not name; summarize, or project named fields`;
+  // Rows are single events: only `where`, sorting, limits and new columns may come before.
+  for (const s of stages.slice(0, at)) {
+    if (s.op === 'extend') {
+      const renamed = splitTop(s.rest, ',')
+        .map((item) => /^\s*([\w.]+)\s*=(?!=)/.exec(item)?.[1])
+        .find((name) => PROJECTABLE.includes(name));
+      if (renamed)
+        return `redefines ${renamed} before showing single events; give the new column its own name`;
+    } else if (!/^(where|order|sort|top|take|limit)$/.test(s.op))
+      return `uses ${s.op || 'an operator'} before project, so its columns cannot be checked`;
+  }
+  for (const item of splitTop(rest, ',')) {
+    const expr = item.replace(/^\s*[\w.]+\s*=(?!=)/, '');
+    if (!expr.trim() || expr.includes('*'))
+      return `projects "${item.trim()}"; name each column`;
+    const bad = fieldsRead(expr).find((f) => !PROJECTABLE.includes(f));
+    if (bad)
+      return `shows ${bad} from single events; a table without summarize may show only ${PROJECTABLE.join(', ')}`;
+  }
+  return null;
 }
 
 function layoutProblems(d, add) {
@@ -206,6 +319,10 @@ export function check(dashboards) {
         add('error', c, 'answers the same question as another chart');
       questions.add(c.question);
 
+      if (c.type === 'Table' || c.type === 'LogStream') {
+        const raw = rawOutput(q);
+        if (raw) add('error', c, raw);
+      }
       if (c.type === 'Table') {
         const unnamed = aggregations(q).filter(
           (a) => !/^[\w.[\]']+\s*=/.test(a),
@@ -273,7 +390,7 @@ export function check(dashboards) {
           add(
             'error',
             c,
-            `reads ${f}; no chart may show one story, address, visit or token`,
+            `reads ${f}; no chart may show one story, address, visit or token, or who searched`,
           );
       const isAccounts = c.id === ACCOUNTS_TABLE;
       if (isAccounts) {
