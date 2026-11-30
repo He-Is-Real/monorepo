@@ -42,7 +42,7 @@ read these files themselves and do not understand `for`, conditions or functions
 | `question`         | the question the chart answers; read by the check, not sent to Axiom                       |
 | `unit`             | the unit of the chart's value; read by the check, not sent to Axiom; a table leaves it out |
 | `x`, `y`, `w`, `h` | the place on a 12-column grid: `x` 0 to 11, `x + w` at most 12; `h` may end in .5          |
-| `extra`            | the chart type's own settings, sent to Axiom as written                                    |
+| `extra`            | the chart type's own settings, sent to Axiom as written; literals only (below)             |
 | `apl`              | the query                                                                                  |
 | `text`             | a note's words (Markdown); a note has no `name`, `question`, `unit` or `apl`               |
 
@@ -55,7 +55,10 @@ not know, so `question` and `unit` stay in the file. The dashboard's `descriptio
 The scripts check the chart list, so the resource must send exactly that list to Axiom. Write its
 `charts` as below, with `try(c.extra, {})` left out when no chart has `extra`; any other expression
 (a literal chart, another `merge` argument) is an error in both scripts. `extra` must not set `id`,
-`type`, `name`, `text` or `query`.
+`type`, `name`, `text` or `query`, and it is a plain literal object: strings, numbers, `true`,
+`false`, `null`, and lists and objects of those. A function call (`merge`, `jsondecode`, `try`), a
+condition, a reference or a `${…}` anywhere in it is an error, and so is any value in a chart the
+scripts cannot resolve.
 
 ```hcl
 resource "axiom_dashboard" "site_use" {

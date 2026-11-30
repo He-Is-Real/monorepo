@@ -121,13 +121,19 @@ Choose by what the reader compares. One default each; the last column is when to
 Stats group by route, service, outcome, action, day, device type, browser, theme, search term and
 kind of page. These rules are checked by the definition check.
 
+- A query reads only fields on the allowed list in `scripts/check.mjs` (`ALLOWED`: the grouping
+  fields above, plus time, durations, sizes, counts and the trace id), or columns it made itself.
+  This holds in every operator: `where`, `extend`, `summarize … by`, `project`, `top`, `order`,
+  `arg_max` and the rest. A column the query makes never takes the name of a field (`extend kind =
+…` is refused; name it `job_kind`). Any other field is an error, even in a `where`.
 - No chart reads a field that points at one story, one address (an IP, or a full page address that
-  holds a story's slug), one visit or one token. Count pages by kind (home, browse, a story page), by
-  the route pattern. The reason: testimonies are sensitive personal data, and a "most read" list sits
-  next to the engagement numbers the site promises not to have.
+  holds a story's slug), one visit or one token, a text field (a body, title, transcript or
+  message) or a keyed hash. Count pages by kind (home, browse, a story page), by the route pattern.
+  The reason: testimonies are sensitive personal data, and a "most read" list sits next to the
+  engagement numbers the site promises not to have.
 - A chart may count people (`dcount` of the account id) without showing them.
-- One table, with the id `most-active-accounts`, on the site-use dashboard, may list accounts. No
-  other chart lists or groups by an account id or email.
+- One table, with the id `most-active-accounts`, on the site-use dashboard, may list accounts
+  (`user.id`, `user.email`, `user.role`). No other chart lists, groups or filters by them.
 - Who searched is never shown: search events carry only keyed hashes of the searcher
   (`user.id_hash`, `user.email_hash`), and no chart reads them, the accounts table included.
 - A table or log stream never shows raw events: they carry story ids, addresses and hashes. It
@@ -137,7 +143,7 @@ kind of page. These rules are checked by the definition check.
 - A trace id or request reference is a random id, not a person; a table may list it so a reader can
   open one request.
 
-A new kind of grouping not in the first sentence needs the owner's answer first.
+A new field, or a new kind of grouping not in the first sentence, needs the owner's answer first.
 
 ## Tool notes
 

@@ -2,7 +2,9 @@
 // locals) into the plain dashboard model that check.mjs and run-queries.mjs work on. It understands
 // only the HCL our dashboard files use: `locals` blocks, strings and heredocs with `${…}`, lists,
 // objects, `join`, `trimspace`, `merge`, `jsonencode`, and references to `local.*` and to a dataset's
-// name. Anything else becomes "unresolved" and check.mjs reports it, so write charts as plain objects.
+// name. Anything else becomes "unresolved", and an unresolved value anywhere in a chart is a
+// problem, never dropped. A chart's `extra` must be a plain literal object (no call, condition,
+// reference or `${…}` anywhere in it), so write charts as plain objects.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -240,6 +242,65 @@ const SENT_AS =
 // Keys the template sets from the list; `extra` must not override them.
 const SENT_KEYS = ['id', 'type', 'name', 'text', 'query'];
 
+const isPlainObject = (x) =>
+  x !== null &&
+  typeof x === 'object' &&
+  !Array.isArray(x) &&
+  Object.getPrototypeOf(x) === Object.prototype &&
+  !('raw' in x && Object.keys(x).length === 1);
+
+// Why a parsed `extra` is not a plain literal object (`{ key = "text", n = 1, on = true }`, lists
+// and objects of literals allowed), or null when it is. A function call, condition, reference or
+// `${…}` could hide a key that replaces what is checked.
+function notLiteral(node, at = 'extra') {
+  switch (node.t) {
+    case 'num':
+    case 'bool':
+    case 'null':
+      return null;
+    case 'str':
+      return node.v.includes('${') ? `${at} holds a \${…}` : null;
+    case 'list':
+      for (const [i, item] of node.items.entries()) {
+        const why = notLiteral(item, `${at}[${i}]`);
+        if (why) return why;
+      }
+      return null;
+    case 'obj':
+      for (const [k, v] of node.entries) {
+        const why = notLiteral(v, `${at}.${k}`);
+        if (why) return why;
+      }
+      return null;
+    case 'call':
+      return `${at} calls ${node.name}()`;
+    case 'ref':
+      return `${at} refers to ${node.path}`;
+    default:
+      return `${at} is an expression the reader does not read as a literal`;
+  }
+}
+
+// The path of the first value in an evaluated chart that the reader could not resolve, or null.
+function unresolvedAt(v, at) {
+  if (v === UNRESOLVED) return at;
+  if (Array.isArray(v)) {
+    for (const [i, x] of v.entries()) {
+      const got = unresolvedAt(x, `${at}[${i}]`);
+      if (got) return got;
+    }
+    return null;
+  }
+  if (v && typeof v === 'object') {
+    if (!isPlainObject(v)) return at;
+    for (const [k, x] of Object.entries(v)) {
+      const got = unresolvedAt(x, `${at}.${k}`);
+      if (got) return got;
+    }
+  }
+  return null;
+}
+
 /** Reads every `axiom_dashboard` in a root folder. Returns `{ dashboards, problems }`. */
 export function readDashboards(dir) {
   const locals = new Map();
@@ -315,10 +376,7 @@ export function readDashboards(dir) {
         if (node.name === 'join' && Array.isArray(a[1])) return a[1].join(a[0]);
         if (node.name === 'jsonencode') return a[0];
         if (node.name === 'merge')
-          return Object.assign(
-            {},
-            ...a.filter((x) => x && typeof x === 'object'),
-          );
+          return a.every(isPlainObject) ? Object.assign({}, ...a) : UNRESOLVED;
         return UNRESOLVED;
       }
       default:
@@ -343,18 +401,46 @@ export function readDashboards(dir) {
       problems.push(
         `${file}: cannot find the chart list of dashboard "${key}"`,
       );
-    if (from?.[2] && Array.isArray(list))
-      for (const c of list)
-        if (c?.extra !== undefined) {
-          const bad =
-            c.extra && typeof c.extra === 'object' && !Array.isArray(c.extra)
-              ? Object.keys(c.extra).find((k) => SENT_KEYS.includes(k))
-              : 'a value the reader cannot read';
+    // Every chart is a plain object in a plain list, `extra` is a literal, and every value in a
+    // chart resolves: anything else could send Axiom what is not checked.
+    const node = from ? locals.get(from[1])?.v : undefined;
+    if (node && node.t !== 'list')
+      problems.push(
+        `${file}: the chart list of dashboard "${key}" is not a plain list ([ { … }, … ])`,
+      );
+    for (const [i, item] of (node?.t === 'list' ? node.items : []).entries()) {
+      const label = `${file}: chart ${i + 1} of dashboard "${key}"`;
+      if (item.t !== 'obj') {
+        problems.push(`${label} is not a plain object ({ id = …, … })`);
+        continue;
+      }
+      const extra = item.entries.find(([k]) => k === 'extra')?.[1];
+      if (!extra) continue;
+      const why =
+        extra.t === 'obj'
+          ? notLiteral(extra)
+          : (notLiteral(extra) ?? 'extra is not an object');
+      if (why)
+        problems.push(
+          `${label} has an extra that is not a plain literal object (${why})`,
+        );
+    }
+    if (Array.isArray(list))
+      for (const [i, c] of list.entries()) {
+        const id = isPlainObject(c) && typeof c.id === 'string' ? c.id : i + 1;
+        const where = unresolvedAt(c, 'chart');
+        if (where)
+          problems.push(
+            `${file}: chart "${id}" of dashboard "${key}" has a value the reader cannot resolve (${where}); write it as a literal`,
+          );
+        if (from?.[2] && isPlainObject(c?.extra)) {
+          const bad = Object.keys(c.extra).find((k) => SENT_KEYS.includes(k));
           if (bad)
             problems.push(
-              `${file}: chart "${c.id}" of dashboard "${key}" sets ${bad} in extra, which would replace what is checked`,
+              `${file}: chart "${id}" of dashboard "${key}" sets ${bad} in extra, which would replace what is checked`,
             );
         }
+      }
     const items = from ? locals.get(from[1])?.v.items : undefined;
     const charts = (Array.isArray(list) ? list : []).map((c, i) => {
       const {
@@ -371,7 +457,7 @@ export function readDashboards(dir) {
         h,
         extra,
         ...rest
-      } = c;
+      } = isPlainObject(c) ? c : {};
       return {
         id,
         type,
@@ -382,7 +468,7 @@ export function readDashboards(dir) {
         query: typeof apl === 'string' ? apl.trim() : undefined,
         layout: { x, y, w, h },
         options: {
-          ...(extra && typeof extra === 'object' ? extra : {}),
+          ...(isPlainObject(extra) ? extra : {}),
           ...rest,
         },
         where: `${file}:${items?.[i]?.entries?.[0]?.[2] ?? '?'}`,

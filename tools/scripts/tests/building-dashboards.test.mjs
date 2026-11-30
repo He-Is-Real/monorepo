@@ -103,6 +103,50 @@ test('the reader refuses a resource that sends Axiom anything but the checked li
   assert.deepEqual(noExtra, []);
 });
 
+test('extra must be a plain literal object; anything the reader cannot resolve is an error', () => {
+  const withExtra = (extra) =>
+    editedRoot((src) =>
+      src.replace('extra    = { showChart = true }', `extra    = ${extra}`),
+    );
+  const cases = {
+    // Codex round 2: jsondecode hid a query override, and merge dropped it without a word.
+    'merge with jsondecode': `merge({ showChart = true }, jsondecode("{\\"query\\":{\\"apl\\":\\"x\\"}}"))`,
+    conditional: '{ showChart = true } == null ? {} : { showChart = true }',
+    'nested call': '{ showChart = true, colours = { scheme = lower("BLUE") } }',
+    reference: '{ showChart = local.ds }',
+    interpolation: '{ customUnits = "${local.ds}" }',
+  };
+  for (const [name, extra] of Object.entries(cases)) {
+    const problems = withExtra(extra);
+    assert.ok(
+      problems.some((p) =>
+        /chart 3 of dashboard "good" has an extra that is not a plain literal object/.test(
+          p,
+        ),
+      ),
+      `${name}: ${problems.join('; ')}`,
+    );
+  }
+  assert.deepEqual(
+    withExtra('{ showChart = true, colours = ["Blue", "Red"], n = 2 }'),
+    [],
+  );
+  const unresolved = editedRoot((src) =>
+    src.replace(
+      'question = "How many different signed-in people used the site?"',
+      'question = upper("How many different signed-in people used the site?")',
+    ),
+  );
+  assert.ok(
+    unresolved.some((p) =>
+      /chart "people" of dashboard "good" has a value the reader cannot resolve \(chart\.question\)/.test(
+        p,
+      ),
+    ),
+    unresolved.join('; '),
+  );
+});
+
 test('a dashboard that follows the rules has no findings', () => {
   assert.deepEqual(check(good()), []);
 });
@@ -233,6 +277,91 @@ test('a table shows aggregates or named safe fields, never raw events', () => {
     },
   ];
   assert.ok(errorsOf(stream).some((m) => /returns raw events/.test(m)));
+});
+
+test('a query reads only allowed fields, in every operator and spelling', () => {
+  const chart = (id, query) => errorsOf(withChart(id, () => ({ query })));
+  const refused = {
+    // Codex round 2: a summarize hid its group-by fields from the check.
+    'summarize by a body': [
+      "['fixture-logs'] | summarize requests = count() by ['request.body'] | top 20 by requests",
+      /^reads request\.body;/,
+    ],
+    // Codex round 2: a quoted name redefined an allowed field.
+    'extend over an allowed name': [
+      "['fixture-logs'] | extend ['http.route'] = ['request.body'] | project ['http.route'] | take 20",
+      /^redefines http\.route;/,
+    ],
+    'summarize by an unlisted field': [
+      "['fixture-logs'] | summarize requests = count() by ['client.os'] | top 20 by requests",
+      /^reads client\.os, which is not on the allowed list/,
+    ],
+    'top by a forbidden field': [
+      "['fixture-logs'] | summarize requests = count() by ['http.route'], ['story.title'] | top 20 by ['story.title']",
+      /^reads story\.title;/,
+    ],
+    'where on a forbidden field': [
+      "['fixture-logs'] | where ['story.body'] contains \"x\" | summarize requests = count() by ['http.route'] | top 20 by requests",
+      /^reads story\.body;/,
+    ],
+    'where on an unlisted field': [
+      "['fixture-logs'] | where message == \"x\" | summarize requests = count() by ['http.route'] | top 20 by requests",
+      /^reads message;/,
+    ],
+    'bare dotted name': [
+      "['fixture-logs'] | summarize requests = count() by request.body | top 20 by requests",
+      /^reads request\.body;/,
+    ],
+    'indexed name': [
+      "['fixture-logs'] | summarize requests = count() by tostring(request['body']) | top 20 by requests",
+      /^reads request\.body;/,
+    ],
+    column_ifexists: [
+      '[\'fixture-logs\'] | summarize requests = count() by t = tostring(column_ifexists("story.title", "")) | top 20 by requests',
+      /^reads story\.title;/,
+    ],
+    'arg_max of a hash': [
+      "['fixture-logs'] | summarize requests = count(), arg_max(_time, ['story.body_hash']) by ['http.route'] | top 20 by requests",
+      /^reads story\.body_hash;/,
+    ],
+    'an alias read again': [
+      "['fixture-logs'] | extend r = ['request.body'] | summarize requests = count() by r | top 20 by requests",
+      /^reads request\.body;/,
+    ],
+    'an operator the check cannot read': [
+      "['fixture-logs'] | parse message with * 'id=' id | summarize requests = count() by id | top 20 by requests",
+      /^uses parse;/,
+    ],
+  };
+  for (const [name, [query, want]] of Object.entries(refused)) {
+    const got = chart('most-active-accounts', query);
+    assert.ok(
+      got.some((m) => want.test(m)),
+      `${name}: ${got.join('; ')}`,
+    );
+  }
+  // Counting people is allowed anywhere; a predicate on the id is not.
+  assert.deepEqual(
+    chart(
+      'people',
+      "['fixture-logs'] | summarize dcount(tostring(['user.id'])) by bin_auto(_time)",
+    ),
+    [],
+  );
+  assert.ok(
+    chart(
+      'people',
+      `['fixture-logs'] | summarize dcountif(['user.id'], ['user.id'] == "u1") by bin_auto(_time)`,
+    ).some((m) => /^reads user\.id; only the/.test(m)),
+  );
+  // Columns a query makes from allowed fields can be read again under their new name.
+  assert.deepEqual(
+    chart(
+      'most-active-accounts',
+      "['fixture-logs'] | where event == \"request\" | extend route_kind = strcat(['service.name'], \" \", ['http.route']) | summarize requests = count(), p95_ms = percentile(['http.duration_ms'], 95) by route_kind | top 20 by requests desc",
+    ),
+    [],
+  );
 });
 
 test('the search-only hashes of a person are refused everywhere, the accounts table too', () => {
