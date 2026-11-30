@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { type ClientRequest, request as httpRequest } from 'node:http';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { E2E_NOW, STUB_EVENTS_BASE, WEB_EVENTS_PORT } from './servers';
@@ -9,8 +10,7 @@ import { E2E_NOW, STUB_EVENTS_BASE, WEB_EVENTS_PORT } from './servers';
 // the website in failure share and p95 and show searches that found nothing. The proxy starts
 // both and they are written once the page is sent (src/lib/request-end.ts). The built server runs
 // here with its stdout read, as on Cloud Run, with the stories page kept as a saved copy
-// (E2E_PAGE_CACHE), as in production, against a stub of its own whose site videos wait until
-// the test releases them (stub-api.mjs, its slow port).
+// (E2E_PAGE_CACHE), as in production, against a stub of its own (stub-api.mjs).
 // Not about the screen: one device, chosen before the servers start.
 
 const DEVICE = 'desktop-1280';
@@ -25,10 +25,11 @@ type Entry = Record<string, unknown> & {
 };
 
 const url = `http://127.0.0.1:${WEB_EVENTS_PORT}`;
-const stubSlowUrl = `http://127.0.0.1:${STUB_EVENTS_BASE + 4}`;
 let stub: ChildProcess | undefined;
 let server: ChildProcess | undefined;
 let output = '';
+/** Requests the shared-trace test holds open, closed in afterAll if it fails. */
+const openRequests = new Set<ClientRequest>();
 
 // eslint-disable-next-line no-empty-pattern
 test.beforeAll(async ({}, info) => {
@@ -53,7 +54,7 @@ test.beforeAll(async ({}, info) => {
         ...process.env,
         PORT: String(WEB_EVENTS_PORT),
         HOSTNAME: '127.0.0.1',
-        API_PUBLIC_READ_URL: stubSlowUrl,
+        API_PUBLIC_READ_URL: `http://127.0.0.1:${STUB_EVENTS_BASE}`,
         SITE_URL: `http://localhost:${WEB_EVENTS_PORT}`,
         SITE_ENVIRONMENT: 'dev',
         E2E_FIXTURES: 'true',
@@ -83,8 +84,9 @@ async function stop(child: ChildProcess | undefined): Promise<void> {
 }
 
 test.afterAll(async () => {
-  await stop(server);
-  await stop(stub);
+  // Requests a failed test left open would keep the server from stopping.
+  for (const req of openRequests) req.destroy();
+  await Promise.all([stop(server), stop(stub)]);
 });
 
 const entries = (): Entry[] =>
@@ -155,37 +157,76 @@ test('a missing story streamed with 200 is logged as not found, with no status (
   );
 });
 
-test('two requests in flight with one visitor-sent trace are never matched to each other’s page (LG-2)', async () => {
-  // A visitor can send the same traceparent on several requests. About waits for its video
-  // link (the stub holds it until released), so its request is still open when the missing
-  // page's request, with the same traceparent, comes and goes.
-  const traceparent = '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01';
-  const about = await fetch(`${url}/about`, { headers: { traceparent } });
-  expect(about.status).toBe(200);
-  const missing = await fetch(`${url}/no-such-page-shared-trace`, {
-    headers: { traceparent },
+/**
+ * A POST to `path` whose body is left unfinished: Next waits for the whole body before the page
+ * runs, so the request stays open (no timeout of ours applies; Node's own is 5 minutes) until
+ * `end()`, which resolves with the status sent.
+ */
+function openRequest(
+  path: string,
+  traceparent: string,
+): { end: () => Promise<number> } {
+  let req: ClientRequest;
+  const status = new Promise<number>((done, fail) => {
+    req = httpRequest(`${url}${path}`, {
+      method: 'POST',
+      headers: {
+        traceparent,
+        'content-type': 'text/plain',
+        'transfer-encoding': 'chunked',
+      },
+    });
+    req.on('response', (res) => {
+      res.resume();
+      res.on('end', () => done(res.statusCode ?? 0));
+    });
+    req.on('error', fail);
+    req.on('close', () => openRequests.delete(req));
+    openRequests.add(req);
+    req.write('x');
   });
-  expect(missing.status).toBe(404);
-  await missing.text();
-  await fetch(`${stubSlowUrl}/__test/release-site-video/founder-intro`, {
-    method: 'POST',
-  });
-  await about.text();
+  return {
+    end: () => {
+      req.end();
+      return status;
+    },
+  };
+}
 
-  // Both written, each as the proxy knew it: neither has a route, a time or a result from a page.
-  // Found by their paths and the shared trace's ref, so other tests' requests never count here.
+test('two requests in flight with one visitor-sent trace are never matched to each other’s page (LG-2)', async () => {
+  // A visitor can send the same traceparent on several requests. Both requests here stay open
+  // until the test ends their bodies, so neither page can end first, whatever the load.
+  const traceparent = '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01';
   const ref = '01234567-89ab-cdef-0123-456789abcdef';
   const shared = (path: string) =>
     eventsFor(path).filter((e) => e['ref'] === ref);
-  await expect.poll(() => shared('/about').length).toBe(1);
+  const donate = openRequest('/donate', traceparent);
+  const missing = openRequest('/no-such-page-shared-trace', traceparent);
+
+  // The server confirms both arrived together: the second's proxy finds the first held, and both
+  // are written at once, as the proxy knew them, while both are still open.
+  await expect.poll(() => shared('/donate').length).toBe(1);
   await expect.poll(() => shared('/no-such-page-shared-trace').length).toBe(1);
-  const [aboutEvent] = shared('/about');
-  const [missingEvent] = shared('/no-such-page-shared-trace');
-  for (const event of [aboutEvent, missingEvent]) {
-    expect(event?.http).not.toHaveProperty('route');
-    expect(event?.http).not.toHaveProperty('status_code');
-    expect(event?.http).not.toHaveProperty('duration_ms');
-    expect(event?.['outcome']).not.toBe('not_found');
+
+  // The pages end with their own results (a page takes no POST; a missing page), and neither
+  // event is written again or given a route, a time or a result from a page.
+  expect(await missing.end()).toBe(404);
+  expect(await donate.end()).toBe(405);
+  // Any write after the pages end would come with the response; a request after them is
+  // written after it (one server, one stdout).
+  expect((await load('/get-ready')).status).toBe(200);
+  await expect.poll(() => eventsFor('/get-ready').length).toBe(1);
+  expect(shared('/donate')).toHaveLength(1);
+  expect(shared('/no-such-page-shared-trace')).toHaveLength(1);
+  for (const event of [
+    ...shared('/donate'),
+    ...shared('/no-such-page-shared-trace'),
+  ]) {
+    expect(event.http).toMatchObject({ method: 'POST' });
+    expect(event.http).not.toHaveProperty('route');
+    expect(event.http).not.toHaveProperty('status_code');
+    expect(event.http).not.toHaveProperty('duration_ms');
+    expect(event['outcome']).toBe('ok');
   }
 });
 
