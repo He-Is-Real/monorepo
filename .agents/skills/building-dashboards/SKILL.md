@@ -145,6 +145,10 @@ kind of page. These rules are checked by the definition check.
 
 A new field, or a new kind of grouping not in the first sentence, needs the owner's answer first.
 
+The definition check catches honest mistakes, not a determined author: a query can be written to
+slip past it. Review is still the privacy gate, so every new query pattern (a new operator, join,
+union or way of reading a field) needs a reviewer's look, not only a passing check.
+
 ## Tool notes
 
 - Axiom dashboards in OpenTofu (`infra/terraform/live/<env>/axiom/dashboard-*.tf`): read
