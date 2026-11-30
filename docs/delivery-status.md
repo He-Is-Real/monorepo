@@ -124,7 +124,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ Logs also go to Axiom, ready to read and count there
 - 🟡 Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged: waiting for review
 - 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's slowest requests, each with its timeline id, waiting for review
-- 🟡 One timeline for a whole page visit, and for a video from upload to finished file: waiting for review
+- ✅ One timeline for a whole page visit, and for a video from upload to finished file
 - 🟡 Axiom's log storage is managed with the rest of our setup, and agents can read logs there: waiting for Joel to add Axiom's setup key
 - 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; whether the accounts table shows emails, the signed-in and new-account counts, and the red lines wait for his choice
 - ✅ A video's picture is added when the story is sent, with no background picture jobs
