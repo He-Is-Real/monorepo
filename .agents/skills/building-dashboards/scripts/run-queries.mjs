@@ -86,24 +86,40 @@ export function judge(chart, rows) {
 export const cliWindow = (w) =>
   /^qr-now(-\d+[smhdw])$/.exec(w ?? '')?.[1] ?? '-24h';
 
-function runQuery(apl, start) {
-  const r = spawnSync(
-    'axiom',
-    ['query', apl, '--start-time', start, '-f', 'json'],
-    {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
+// What the CLI says on stderr when it answered from part of the data (a limit was hit, the
+// result was cut or estimated). Its words are not printed: they may hold query text or values.
+const INCOMPLETE =
+  /\b(partial|incomplete|truncat\w*|estimat\w*|sampled|limit (was )?(reached|exceeded|hit)|too many (rows|results|matches))\b/i;
+
+/** Turns the axiom CLI's exit (spawnSync's result) into `{ rows }`, `{ error }` or `{ rows, warning }`. */
+export function readResult(r) {
   if (r.error) return { error: `cannot run the axiom CLI (${r.error.code})` };
   if (r.status !== 0)
     return {
-      error: (r.stderr || r.stdout).trim().split('\n')[0].slice(0, 200),
+      error: `the axiom CLI exited with status ${r.status}; run this chart's query by hand to see why`,
     };
   const rows = [];
-  for (const line of r.stdout.split('\n'))
+  const said = [r.stderr ?? ''];
+  for (const line of (r.stdout ?? '').split('\n'))
     if (line.trim().startsWith('{')) rows.push(JSON.parse(line));
+    else said.push(line);
+  // The CLI 0.23 prints "Results are estimated" when Axiom did not read all the data.
+  if (said.some((text) => INCOMPLETE.test(text)))
+    return {
+      rows,
+      warning:
+        'Axiom says the result is incomplete or estimated; what is judged here may not be what the chart shows. Run it with a shorter --window',
+    };
   return { rows };
+}
+
+function runQuery(apl, start) {
+  return readResult(
+    spawnSync('axiom', ['query', apl, '--start-time', start, '-f', 'json'], {
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+    }),
+  );
 }
 
 function main(argv) {
@@ -127,10 +143,13 @@ function main(argv) {
     console.log(`\n${d.name} (window ${start})`);
     for (const c of d.charts.filter((x) => x.query)) {
       ran++;
-      const { rows, error } = runQuery(c.query, start);
+      const { rows, error, warning } = runQuery(c.query, start);
       const found = error
         ? [{ level: 'error', message: `query fails: ${error}` }]
-        : judge(c, rows);
+        : [
+            ...(warning ? [{ level: 'warning', message: warning }] : []),
+            ...judge(c, rows),
+          ];
       if (!found.length)
         console.log(`  ok      ${c.id}: ${rows.length} row(s)`);
       for (const f of found) {

@@ -14,7 +14,7 @@ const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const scripts = '../../../.agents/skills/building-dashboards/scripts/';
 const { readDashboards } = await import(at(`${scripts}read-tf.mjs`));
 const { check } = await import(at(`${scripts}check.mjs`));
-const { judge, cliWindow } = await import(at(`${scripts}run-queries.mjs`));
+const { judge, cliWindow, readResult } = await import(at(`${scripts}run-queries.mjs`));
 const fixture = at('fixtures/dashboards');
 
 const good = () => readDashboards(fixture).dashboards;
@@ -299,4 +299,34 @@ test('judge: empty, dead columns, one point and too many rows', () => {
 test('a dashboard window becomes the CLI start time', () => {
   assert.equal(cliWindow('qr-now-7d'), '-7d');
   assert.equal(cliWindow(undefined), '-24h');
+});
+
+test('the live check reports a partial or estimated result, and never prints the CLI\'s words', () => {
+  const rows = '{"_time":"a","n":1}\n{"_time":"b","n":2}\n';
+  assert.deepEqual(readResult({ status: 0, stdout: rows, stderr: '' }), {
+    rows: [
+      { _time: 'a', n: 1 },
+      { _time: 'b', n: 2 },
+    ],
+  });
+  for (const stderr of [
+    'Warning: query returned partial results',
+    'warning: results are estimated',
+    'Result truncated: row limit reached',
+    '! Results are estimated',
+  ]) {
+    const got = readResult({ status: 0, stdout: rows, stderr });
+    assert.equal(got.rows.length, 2);
+    assert.match(got.warning ?? '', /incomplete or estimated/, stderr);
+  }
+  const onStdout = readResult({
+    status: 0,
+    stdout: `${rows}! Results are estimated\n`,
+    stderr: '',
+  });
+  assert.match(onStdout.warning ?? '', /incomplete or estimated/);
+  const secret = 'error: unknown field user.email = someone@example.com';
+  const failed = readResult({ status: 1, stdout: '', stderr: secret });
+  assert.match(failed.error, /exited with status 1/);
+  assert.ok(!failed.error.includes('someone@example.com'));
 });
