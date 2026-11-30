@@ -147,6 +147,66 @@ test('extra must be a plain literal object; anything the reader cannot resolve i
   );
 });
 
+test('an object key in a chart is a plain name, checked by its decoded spelling', () => {
+  const withExtra = (extra) =>
+    editedRoot((src) =>
+      src.replace('extra    = { showChart = true }', `extra    = ${extra}`),
+    );
+  // Codex round 3: an interpolated key became `query` in OpenTofu and replaced the checked query.
+  const templated = {
+    interpolated: '{ showChart = true, "${local.k}" = { apl = "x" } }',
+    directive:
+      '{ showChart = true, "%{if true}query%{endif}" = { apl = "x" } }',
+    nested: '{ showChart = true, colours = { "${local.k}" = "x" } }',
+    'a dotted key': '{ showChart = true, local.k = "x" }',
+  };
+  for (const [name, extra] of Object.entries(templated)) {
+    const problems = withExtra(extra);
+    assert.ok(
+      problems.some((p) =>
+        /chart 3 of dashboard "good" has an object key that is not a plain name/.test(
+          p,
+        ),
+      ),
+      `${name}: ${problems.join('; ')}`,
+    );
+  }
+  const escaped = withExtra(
+    '{ showChart = true, "\\u0071uery" = { apl = "x" } }',
+  );
+  assert.ok(
+    escaped.some((p) =>
+      /sets query in extra, which would replace what is checked/.test(p),
+    ),
+    escaped.join('; '),
+  );
+  const outsideExtra = editedRoot((src) =>
+    src.replace(
+      'unit     = "people"',
+      'unit     = "people"\n      "${local.k}" = "x"',
+    ),
+  );
+  assert.ok(
+    outsideExtra.some((p) =>
+      /chart 3 of dashboard "good" has an object key that is not a plain name/.test(
+        p,
+      ),
+    ),
+    outsideExtra.join('; '),
+  );
+  const parenthesised = withExtra('{ showChart = true, (local.k) = "x" }');
+  assert.ok(
+    parenthesised.some((p) =>
+      /has an extra that is not a plain literal object/.test(p),
+    ),
+    parenthesised.join('; '),
+  );
+  assert.deepEqual(
+    withExtra('{ showChart = true, "customUnits" = "people" }'),
+    [],
+  );
+});
+
 test('a dashboard that follows the rules has no findings', () => {
   assert.deepEqual(check(good()), []);
 });
@@ -327,6 +387,19 @@ test('a query reads only allowed fields, in every operator and spelling', () => 
     'an alias read again': [
       "['fixture-logs'] | extend r = ['request.body'] | summarize requests = count() by r | top 20 by requests",
       /^reads request\.body;/,
+    ],
+    // Codex round 3: an aggregate named like a field hid the same field read in the group.
+    'an aggregate alias before its group': [
+      "['fixture-logs'] | summarize ['client.os'] = count() by os = tostring(['client.os']) | top 20 by os",
+      /^reads client\.os, which is not on the allowed list/,
+    ],
+    'a group alias read in the same summarize': [
+      "['fixture-logs'] | summarize requests = countif(isnotempty(r)) by r = ['request.body'] | top 20 by requests",
+      /^reads request\.body;/,
+    ],
+    'an extend alias read in the same extend': [
+      "['fixture-logs'] | extend ['story.title'] = 1, t = ['story.title'] | summarize requests = count() by t | top 20 by requests",
+      /^reads story\.title;/,
     ],
     'an operator the check cannot read': [
       "['fixture-logs'] | parse message with * 'id=' id | summarize requests = count() by id | top 20 by requests",

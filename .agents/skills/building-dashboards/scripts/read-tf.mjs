@@ -62,8 +62,22 @@ function tokenize(src) {
       while (src[i] !== '"') {
         if (i >= src.length) throw new Error('string never ends');
         if (src[i] === '\\') {
+          // HCL's escapes, decoded as OpenTofu does, so a key is checked by its real spelling.
           const e = src[i + 1];
-          s += e === 'n' ? '\n' : e === 't' ? '\t' : e;
+          const hex = e === 'u' ? 4 : e === 'U' ? 8 : 0;
+          if (hex) {
+            const code = src.slice(i + 2, i + 2 + hex);
+            if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(code))
+              throw new Error(`bad \\${e} escape`);
+            s += String.fromCodePoint(parseInt(code, 16));
+            i += 2 + hex;
+          } else {
+            s += { n: '\n', t: '\t', r: '\r' }[e] ?? e;
+            i += 2;
+          }
+        } else if (src.startsWith('%{', i)) {
+          // A template directive: keep it, so a value or key holding one is not taken as literal.
+          s += '%{';
           i += 2;
         } else if (src.startsWith('${', i)) {
           let depth = 0;
@@ -198,7 +212,7 @@ function parser(src, toks) {
       p++;
       if (is('=') || is(':')) p++;
       else throw new Error(`line ${key.line}: expected = after ${key.v}`);
-      entries.push([key.v, entryValue(), key.line]);
+      entries.push([key.v, entryValue(), key.line, key.t]);
       skipNl();
       if (is(',')) p++;
       skipNl();
@@ -279,6 +293,34 @@ function notLiteral(node, at = 'extra') {
     default:
       return `${at} is an expression the reader does not read as a literal`;
   }
+}
+
+// The path of the first object key in a chart that is not a plain name, or null. A quoted key
+// holding `${…}` or `%{…}` is a template, and a dotted key (`local.k = …`) is an expression; either
+// can become `query` or `apl` in OpenTofu after this reader has checked something else.
+function templatedKeyAt(node, at = 'chart') {
+  if (node.t === 'list') {
+    for (const [i, item] of node.items.entries()) {
+      const got = templatedKeyAt(item, `${at}[${i}]`);
+      if (got) return got;
+    }
+  }
+  if (node.t === 'obj')
+    for (const [k, v, , kind] of node.entries) {
+      if (
+        (kind === 'str' && /\$\{|%\{/.test(k)) ||
+        (kind === 'id' && k.includes('.'))
+      )
+        return `${at} has the key ${JSON.stringify(k)}`;
+      const got = templatedKeyAt(v, `${at}.${k}`);
+      if (got) return got;
+    }
+  if (node.t === 'call')
+    for (const [i, arg] of node.args.entries()) {
+      const got = templatedKeyAt(arg, `${at}(${i})`);
+      if (got) return got;
+    }
+  return null;
 }
 
 // The path of the first value in an evaluated chart that the reader could not resolve, or null.
@@ -414,6 +456,11 @@ export function readDashboards(dir) {
         problems.push(`${label} is not a plain object ({ id = …, … })`);
         continue;
       }
+      const keyAt = templatedKeyAt(item);
+      if (keyAt)
+        problems.push(
+          `${label} has an object key that is not a plain name (${keyAt}); write every key as a plain name`,
+        );
       const extra = item.entries.find(([k]) => k === 'extra')?.[1];
       if (!extra) continue;
       const why =
