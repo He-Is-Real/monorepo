@@ -334,7 +334,11 @@ export function queryFields(query) {
     exprReads(part, got, errors);
     for (const r of got) if (!made.includes(r.field)) reads.push(r);
   };
-  const make = (name) => made.push(name);
+  // Column scope: an operator's expressions are read against the columns that existed before it
+  // (its input), and the columns it makes join the scope only once all of them are read. So
+  // `summarize ['client.os'] = count() by os = tostring(['client.os'])` still reads client.os.
+  const outputs = [];
+  const make = (name) => outputs.push(name);
   // `expr [asc|desc] [nulls first|last]`
   const sortKey = (item) => {
     let end = item.length;
@@ -349,6 +353,7 @@ export function queryFields(query) {
     return item.slice(0, end);
   };
   for (const stage of ops) {
+    made.push(...outputs.splice(0));
     const [, op = '', text = ''] =
       /^\s*([A-Za-z][\w-]*)([\s\S]*)$/.exec(stage) ?? [];
     const rest = lexApl(text);
@@ -419,6 +424,7 @@ export function queryFields(query) {
         );
     }
   }
+  made.push(...outputs.splice(0));
   return { reads, made, errors };
 }
 
