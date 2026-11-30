@@ -15,7 +15,8 @@ import { E2E_NOW, STUB_EVENTS_BASE, WEB_EVENTS_PORT } from './servers';
 
 const DEVICE = 'desktop-1280';
 
-// One server on one port for every test here: they run in one worker, in order.
+// One server on one port for this file's tests in a shard: one worker runs them, in order. Shards
+// can split them, so each test uses paths of its own and never counts another's events.
 test.describe.configure({ mode: 'serial' });
 
 type Entry = Record<string, unknown> & {
@@ -161,7 +162,7 @@ test('two requests in flight with one visitor-sent trace are never matched to ea
   const traceparent = '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01';
   const about = await fetch(`${url}/about`, { headers: { traceparent } });
   expect(about.status).toBe(200);
-  const missing = await fetch(`${url}/no-such-page`, {
+  const missing = await fetch(`${url}/no-such-page-shared-trace`, {
     headers: { traceparent },
   });
   expect(missing.status).toBe(404);
@@ -172,13 +173,14 @@ test('two requests in flight with one visitor-sent trace are never matched to ea
   await about.text();
 
   // Both written, each as the proxy knew it: neither has a route, a time or a result from a page.
-  await expect.poll(() => eventsFor('/about').length).toBe(1);
-  await expect.poll(() => eventsFor('/no-such-page').length).toBe(2);
-  const [aboutEvent] = eventsFor('/about');
-  const missingEvent = eventsFor('/no-such-page').find(
-    (e) => e['ref'] === aboutEvent['ref'],
-  );
-  expect(aboutEvent['ref']).toBe('01234567-89ab-cdef-0123-456789abcdef');
+  // Found by their paths and the shared trace's ref, so other tests' requests never count here.
+  const ref = '01234567-89ab-cdef-0123-456789abcdef';
+  const shared = (path: string) =>
+    eventsFor(path).filter((e) => e['ref'] === ref);
+  await expect.poll(() => shared('/about').length).toBe(1);
+  await expect.poll(() => shared('/no-such-page-shared-trace').length).toBe(1);
+  const [aboutEvent] = shared('/about');
+  const [missingEvent] = shared('/no-such-page-shared-trace');
   for (const event of [aboutEvent, missingEvent]) {
     expect(event?.http).not.toHaveProperty('route');
     expect(event?.http).not.toHaveProperty('status_code');
