@@ -24,10 +24,11 @@ export function recordRequestError(
 ): void {
   try {
     if (CRASH_ROUTE.test(context.routePath)) return;
-    const trace = traceFromHeader(erroredRequestTraceparent(request));
+    const traceparent = erroredRequestTraceparent(request);
+    const trace = traceFromHeader(traceparent);
     const type = err instanceof Error ? err.name : 'Error';
-    // On the request's event too, while it waits for its page (request-end.ts).
-    if (trace) heldRequestEvent(trace.traceId)?.fail({ type });
+    // On this request's own event too, while it waits for its page (request-end.ts).
+    heldRequestEvent(traceparent)?.fail({ type });
     const digest =
       typeof err === 'object' && err !== null && 'digest' in err
         ? String((err as { digest: unknown }).digest)

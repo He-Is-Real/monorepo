@@ -48,7 +48,7 @@ import {
  *    the rate-limit decision and the proxy's own time (`http.proxy_ms`). Next runs the proxy
  *    before the page and gives it no end-of-response hook (its `after` runs when the proxy's own
  *    answer is done), so the event is held until Next's span for the page ends and then written
- *    with the route pattern, status and whole time (lib/request-end.ts); a server error is also
+ *    with the route pattern, the page's result and whole time (lib/request-end.ts); a server error is also
  *    the error line `onRequestError` writes with the same `ref` (instrumentation.ts). A search (`/stories` with
  *    words or themes) also has its own search event, made here, the one place that sees every
  *    search with the visitor's address: who searched only as search-key hashes, and no
@@ -100,7 +100,7 @@ export function proxy(request: NextRequest) {
     );
     // Its span sits under Next's own request span, which names the route.
     event.spanName(`proxy ${request.method}`);
-    // Written once the page is sent, with its route, status and whole time, and the search's
+    // Written once the page is sent, with its route, result and whole time, and the search's
     // own event with the number of stories found (request-end.ts); at once where nothing would
     // write them later.
     if (!holdUntilResponse(event, request.method, traceparent, search)) {

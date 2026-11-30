@@ -24,7 +24,7 @@ import type { Instrumentation } from 'next';
  *   above. Every span leaves through the same attribute allowlist as the APIs' spans: Next's
  *   `http.target` and `http.url` (the address with its query) are dropped, and a fetch span's name
  *   keeps only the host it called. Locally nothing is sent, but spans are still recorded for one
- *   processor: Next's span for each page tells the request's event its route pattern, status and
+ *   processor: Next's span for each page tells the request's event its route pattern, result and
  *   whole time when the page has been sent (lib/request-end.ts). Not flushed at shutdown, like
  *   the logs.
  * - `onRequestError`: a server error while making a page, a server action or a route. It goes on
