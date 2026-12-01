@@ -35,11 +35,12 @@ command -v ffmpeg >/dev/null || die "ffmpeg isn't installed: install your system
 ffmpeg_major="$(ffmpeg -hide_banner -version | sed -n '1s/^ffmpeg version n\{0,1\}\([0-9]\{1,\}\).*/\1/p')"
 [[ "$ffmpeg_major" =~ ^[0-9]+$ ]] && [ "$ffmpeg_major" -ge 6 ] ||
   die "ffmpeg 6 or later is needed (found: $(ffmpeg -hide_banner -version | head -n 1))"
-ffmpeg -hide_banner -encoders 2>/dev/null | grep -q ' libx264 ' ||
-  die "your ffmpeg has no libx264 encoder"
+# Read each list in full first: under pipefail, `ffmpeg | grep -q` fails when grep stops early (SIGPIPE).
+ffmpeg_encoders="$(ffmpeg -hide_banner -encoders 2>/dev/null)"
+ffmpeg_decoders="$(ffmpeg -hide_banner -decoders 2>/dev/null)"
+grep -q ' libx264 ' <<<"$ffmpeg_encoders" || die "your ffmpeg has no libx264 encoder"
 for decoder in webp mjpeg; do
-  ffmpeg -hide_banner -decoders 2>/dev/null | grep -q " $decoder " ||
-    die "your ffmpeg can't read $decoder pictures"
+  grep -q " $decoder " <<<"$ffmpeg_decoders" || die "your ffmpeg can't read $decoder pictures"
 done
 [ -x "$daprd" ] || die "Dapr's runtime isn't installed: run 'mise install', then 'dapr init --slim --runtime-version 1.19.1'"
 # A picture video's files go in memory, never on disk: no fallback to /tmp.
