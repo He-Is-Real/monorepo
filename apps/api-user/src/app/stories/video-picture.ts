@@ -10,7 +10,7 @@ import type {
   BunnyStream,
   StreamVideo,
 } from '@heisreal/story-cards/bunny-stream';
-import { StaleVersionException } from './story-store';
+import { StaleVersionException } from './story-problems';
 import { currentEvent } from '@heisreal/logging/event';
 
 /**

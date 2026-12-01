@@ -64,14 +64,17 @@ import {
   parseSubmit,
 } from './story-input';
 import {
-  type CommandResult,
-  IfMatchRequiredException,
-  StaleVersionException,
   type StoryMine,
   StoryStore,
   type SubmissionLimits,
-} from './story-store';
-import { parseUploadRequest, type UploadTarget, Uploads } from './uploads';
+} from './stories.store';
+import { type CommandResult, StoryCommands } from './story-commands.store';
+import {
+  IfMatchRequiredException,
+  StaleVersionException,
+} from './story-problems';
+import { type UploadTarget, Uploads } from './uploads';
+import { parseUploadRequest } from './upload-request';
 import {
   BunnyWebhookModule,
   MEDIA_JOBS,
@@ -302,7 +305,7 @@ export class StoriesController {
     const input = parseCreate(body);
     const result = await this.people
       .run(req, ({ session, user }) =>
-        new StoryStore(session).create(input, {
+        new StoryCommands(session).create(input, {
           scope: { service: 'api-user', owner: user, key: idempotencyKey },
           requestHash: requestHash(['POST', 'stories', input]),
         }),
@@ -328,7 +331,7 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const patch = parsePatch(body);
     const result = await this.people.run(req, ({ session }) =>
-      new StoryStore(session).edit(sid, version, patch),
+      new StoryCommands(session).edit(sid, version, patch),
     );
     // A removed picture: an audio story's new picture video.
     if (patch.image === null) {
@@ -374,7 +377,7 @@ export class StoriesController {
       .run(
         req,
         ({ session, user, deadline }) =>
-          new StoryStore(session).submit(
+          new StoryCommands(session).submit(
             sid,
             version,
             {
@@ -420,7 +423,7 @@ export class StoriesController {
     const sid = storyId(id);
     const version = ifMatchOf(ifMatch);
     const result = await this.people.run(req, ({ session }) =>
-      new StoryStore(session).startEditing(sid, version),
+      new StoryCommands(session).startEditing(sid, version),
     );
     res.status(HttpStatus.OK);
     res.setHeader('ETag', `"${result.version}"`);
@@ -437,7 +440,7 @@ export class StoriesController {
     const sid = storyId(id);
     const version = ifMatchOf(ifMatch);
     const { videos } = await this.people.run(req, ({ session }) =>
-      new StoryStore(session).delete(sid, version),
+      new StoryCommands(session).delete(sid, version),
     );
     // Only once the delete has committed: its videos and picture folder at Bunny, at once, under
     // one time budget, never failing the Delete (docs/runbooks/media.md).

@@ -4,7 +4,7 @@ import type { MediaUrls } from '@heisreal/story-cards';
 import type { SurrealQueryable } from 'surrealdb';
 import { agreementOf } from '../account/agreements';
 import type { ClerkProfile } from '../erasure/clerk-backend';
-import { OWNER_STATUS_FIELDS } from '../stories/story-store';
+import { OWNER_STATUS_FIELDS } from '../stories/stories.store';
 
 /** How long the file's media links work: 7 days, time to save every file (Joel, 2026-11-06, B). */
 export const LINK_SECONDS = 7 * 24 * 60 * 60;
