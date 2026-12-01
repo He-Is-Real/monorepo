@@ -20,7 +20,7 @@ Lint enforces these rules, locally and in the pipeline:
 
 - Database queries live in a store file inside the feature folder, for example `moderation.store.ts`
   beside `moderation.controller.ts`. A controller handles the request and calls the store; it holds no
-  SurrealDB query. Good examples today: `apps/api-user/src/app/stories/story-store.ts` and
+  SurrealDB query. Good examples today: `apps/api-user/src/app/stories/stories.store.ts` and
   `apps/api-admin/src/app/moderation/moderation.store.ts`.
 - A production file holds at most 500 lines of code, and a function has a complexity of at most 15. Tests
   are exempt.

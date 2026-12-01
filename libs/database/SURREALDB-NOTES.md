@@ -40,7 +40,7 @@ they could change without anything failing. A note's test, in brackets, is in `i
   `$before` the old one. (`engine-gotchas`)
 - Inside a subquery, `$parent` is the outer query's record: a computed field uses its own record's fields
   directly, never `$parent`. (The services' queries use `$parent` in a subquery as intended, e.g.
-  `apps/api-user/src/app/stories/story-store.ts`.) (`engine-gotchas`)
+  `apps/api-user/src/app/stories/stories.store.ts`.) (`engine-gotchas`)
 - `array<object>` items store keys the schema doesn't define (nested objects refuse them), and
   `REMOVE FIELD` keeps the stored values: check such items' keys explicitly in the schema, and clean up a
   removed field's stored values separately. (`engine-gotchas`)
@@ -52,7 +52,7 @@ they could change without anything failing. A note's test, in brackets, is in `i
   `libs/story-filters`)
 - A correlated subquery with `ORDER BY … LIMIT 1` returned wrong rows on the in-memory engine (a minimal
   case gives the right rows on RocksDB): use `array::last(… ORDER BY … ASC)` or `array::min`.
-  (`apps/api-user/src/app/stories/story-store.ts`, `schema/schema-04-stories.surql`
+  (`apps/api-user/src/app/stories/stories.store.ts`, `schema/schema-04-stories.surql`
   `storyStatusLog.publishedAt`)
 - Left to itself the planner may pick the wrong index, so queries on a story's status entries name
   `WITH INDEX storyStatusLog_story` (`schema/schema-04-stories.surql`). Check a query's plan with `EXPLAIN`
