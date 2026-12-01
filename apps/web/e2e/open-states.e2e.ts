@@ -28,22 +28,21 @@ test('the phone menu, open, fits with full-size targets', async ({
   await expectAllTargets(page);
 });
 
-test('a failed load’s Try again fits with a full-size target', async ({
+test('a failed load’s message and Try again fit, with a full-size target (REQ-ERR-043)', async ({
   page,
+  context,
 }) => {
   await page.goto('/stories');
   await expect(cards(page)).toHaveCount(15);
-  // Server actions are POSTs to the page: fail them all.
-  await page.route('**/stories*', (route) =>
-    route.request().method() === 'POST'
-      ? route.abort('internetdisconnected')
-      : route.continue(),
-  );
+  // Offline: the longest message a failed load shows.
+  await context.setOffline(true);
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight),
   );
   await expect(
-    page.getByText('Something went wrong. Please try again later.'),
+    page.getByText(
+      'We couldn’t reach He Is Real. Check your internet connection and try again.',
+    ),
   ).toBeVisible();
   await expectTarget(page, page.getByRole('button', { name: 'Try again' }));
   await expectNoHorizontalOverflow(page);
