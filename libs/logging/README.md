@@ -55,8 +55,10 @@ decisions in `../project/context/research/logging.html`). Node only.
   publisher of `media-jobs` adds. Dapr drops attributes, so the trace also travels in the message:
   `traceIdField()` is `{ traceId }` for a `media-jobs` message (LG-11), and the worker reads it
   back with `traceFromId(value)` (32 lower-case hex digits, not all zero; anything else is a new
-  trace). Such a trace has no real parent span: its parent is `JOINED_PARENT_SPAN_ID`, which
-  `cleanSpan` removes, so the job's span leaves as a root of the shared trace. The result writer (apps/workflow) uses `wideEvents('workflow',
+  trace). Such a trace has no real parent span: its parent is `JOINED_PARENT_SPAN_ID` and its span
+  carries the private mark `JOINED_BY_ID_ATTRIBUTE`; `cleanSpan` removes that parent from marked
+  spans only (and the mark from every span), so the job's span leaves as a root of the shared trace
+  while a real caller whose span id happens to be the same keeps its parent. The result writer (apps/workflow) uses `wideEvents('workflow',
 'job')`: one `event: "job"` per call from the media worker, with the worker's trace.
 - **Job time:** every `event: "job"` carries `job.duration_ms`, the job's whole time from start to
   written (Joel 25 Nov 2026); `libs/logging` adds it, never by hand.

@@ -26,6 +26,7 @@ import { logHash, searchHash } from './keys';
 import {
   cloudTrace,
   dashed,
+  JOINED_BY_ID_ATTRIBUTE,
   newTrace,
   type Trace,
   TRACE_FIELD,
@@ -70,7 +71,13 @@ function openSpan(
       : context.active();
     const span = tracer().startSpan(
       kind,
-      { kind: kind === 'job' ? SpanKind.CONSUMER : SpanKind.SERVER },
+      {
+        kind: kind === 'job' ? SpanKind.CONSUMER : SpanKind.SERVER,
+        // Marks a placeholder parent for `cleanSpan` to drop; the mark itself never leaves.
+        ...(incoming?.joinedById
+          ? { attributes: { [JOINED_BY_ID_ATTRIBUTE]: true } }
+          : {}),
+      },
       parent,
     );
     if (span.isRecording()) return span;

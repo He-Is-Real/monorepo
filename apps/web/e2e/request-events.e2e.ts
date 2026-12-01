@@ -260,3 +260,80 @@ test('a search’s event says how many stories it found, also from the saved pag
   await expect.poll(() => eventsFor('/stories').length).toBe(3);
   expect(searchesFor('walking')).toHaveLength(2);
 });
+
+/** A GET of `path` sent with `traceparent`; resolves with its status once read to its end. */
+function getWithTrace(path: string, traceparent: string): Promise<number> {
+  return new Promise<number>((done, fail) => {
+    const req = httpRequest(`${url}${path}`, { headers: { traceparent } });
+    req.on('response', (res) => {
+      res.resume();
+      res.on('end', () => done(res.statusCode ?? 0));
+    });
+    req.on('error', fail);
+    req.on('close', () => openRequests.delete(req));
+    openRequests.add(req);
+    req.end();
+  });
+}
+
+const stubUrl = `http://127.0.0.1:${STUB_EVENTS_BASE}`;
+
+/** The keys of the searches the stub holds (stub-api.mjs, "held"). */
+const heldSearches = async (): Promise<string[]> =>
+  (
+    (await (await fetch(`${stubUrl}/__test/held-searches`)).json()) as {
+      keys: string[];
+    }
+  ).keys;
+
+/** Lets the stub answer the held search `key`: its stories, or a 503 when `fail`. */
+const releaseSearch = async (key: string, fail = false) => {
+  const res = await fetch(
+    `${stubUrl}/__test/release-search/${key}${fail ? '?fail' : ''}`,
+    { method: 'POST' },
+  );
+  expect(res.status).toBe(204);
+};
+
+test('two searches in flight with one visitor-sent trace never carry each other’s story count (LG-2g)', async () => {
+  // The stub holds each search's stories until the test releases them, so both pages are
+  // rendering at once, whatever the load: the first one's proxy has run and its page is waiting
+  // when the second arrives with the same traceparent.
+  const traceparent = '00-0fedcba98765432100fedcba98765432-0fedcba987654321-01';
+  const ref = '0fedcba9-8765-4321-00fe-dcba98765432';
+  // One story has these words, and none has the others.
+  const found = 'walking held-sharedone';
+  const none = 'nothing-matches-this held-sharedtwo';
+  const first = getWithTrace(
+    `/stories?q=${encodeURIComponent(found)}`,
+    traceparent,
+  );
+  await expect.poll(heldSearches).toContain('sharedone');
+  const second = getWithTrace(
+    `/stories?q=${encodeURIComponent(none)}`,
+    traceparent,
+  );
+  await expect.poll(heldSearches).toContain('sharedtwo');
+
+  // The second page shows its stories (none) while the first still waits. Then the first one's
+  // stories fail, so its page never counts any: a count on its search event could only be the
+  // second's (a page's own count, set last, would hide that).
+  await releaseSearch('sharedtwo');
+  expect(await second).toBe(200);
+  await releaseSearch('sharedone', true);
+  await first;
+  // Any write after the pages end would come with the response; a request after them is
+  // written after it (one server, one stdout).
+  expect((await load('/about')).status).toBe(200);
+  await expect.poll(() => eventsFor('/about').length).toBe(1);
+
+  // One search event each, with its own count or none: never the other's.
+  expect(searchesFor(found)).toHaveLength(1);
+  expect(searchesFor(none)).toHaveLength(1);
+  expect(searchesFor(found)[0].search).not.toHaveProperty('result_count');
+  expect([undefined, 0]).toContain(
+    searchesFor(none)[0].search?.['result_count'],
+  );
+  // And one request event each, in the visitor's trace.
+  expect(eventsFor('/stories').filter((e) => e['ref'] === ref)).toHaveLength(2);
+});
