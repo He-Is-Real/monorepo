@@ -324,27 +324,30 @@ export interface ApiUser {
 const TIMEOUT_MS = 30_000;
 
 /**
- * A request to our servers that isn't an api-user call (a server action), judged like one: when
- * it gets no answer ({@link NoAnswer}: the browser's request itself failed, which `fetch` reports
- * as a `TypeError`, or nothing came back within TIMEOUT_MS) it throws `NoAnswer`. Any other
- * failure (an answer that was an error) is thrown as it was.
+ * `fetch` to one of our servers, with the "no answer" rule every browser call follows: when the
+ * request gets no answer (offline, the connection dropped, nothing back within TIMEOUT_MS) it
+ * throws {@link NoAnswer}, carrying `reference`. On a timeout the request is cancelled, so
+ * trying again sends a new one. Any answer, an error status included, is returned.
  */
-export async function answered<T>(request: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new NoAnswer('no answer in time')),
-      TIMEOUT_MS,
-    );
-  });
+export async function fetchAnswered(
+  url: string,
+  init: RequestInit,
+  reference?: string,
+): Promise<Response> {
+  // A timer rather than AbortSignal.timeout, so a test can move the page's clock past it. Like
+  // that signal it is never cleared: it also cancels reading an answer that stops halfway.
+  const timeout = new AbortController();
+  setTimeout(
+    () => timeout.abort(new DOMException('no answer in time', 'TimeoutError')),
+    TIMEOUT_MS,
+  );
   try {
-    return await Promise.race([request, late]);
+    return await fetch(url, { ...init, signal: timeout.signal });
   } catch (err) {
-    if (err instanceof TypeError)
-      throw new NoAnswer(`the request could not be sent: ${err.name}`);
-    throw err;
-  } finally {
-    clearTimeout(timer);
+    throw new NoAnswer(
+      `no answer: ${err instanceof Error ? err.name : 'error'}`,
+      reference,
+    );
   }
 }
 
@@ -371,23 +374,23 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
     set(headers);
     let res: Response;
     try {
-      res = await fetch(`${base}${path}`, {
-        method,
-        headers,
-        body,
-        // No cookies: api-user takes the token in Authorization only.
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      res = await fetchAnswered(
+        `${base}${path}`,
+        {
+          method,
+          headers,
+          body,
+          // No cookies: api-user takes the token in Authorization only.
+          credentials: 'omit',
+          cache: 'no-store',
+        },
+        reference,
+      );
     } catch (err) {
       // No answer (offline, a timeout): nothing on our side saw it, so the page reports it
       // once it can reach us again.
       reportNoAnswer(reference);
-      throw new NoAnswer(
-        `api-user could not be reached: ${err instanceof Error ? err.name : 'error'}`,
-        reference,
-      );
+      throw err;
     }
     // Answered: any "no answer" reports waiting can go now.
     void flushErrorReports();

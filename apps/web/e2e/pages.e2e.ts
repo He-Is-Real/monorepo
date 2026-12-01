@@ -359,11 +359,10 @@ test.describe('behaviour', () => {
   test('Back from a story shows the same loaded list', async ({ page }) => {
     // Loads past the second page wait, so the list stops at 30: where 30 cards still end near
     // the screen's bottom, it would otherwise load a third page at once, sometimes before the
-    // count is seen. Loading more is a server action, a POST to the page.
+    // count is seen. Loading more is a GET to /more-stories.
     let loads = 0;
     const held: Route[] = [];
-    await page.route('**/stories*', (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
+    await page.route('**/more-stories*', (route) => {
       loads += 1;
       if (loads === 1) return route.continue();
       held.push(route);
@@ -379,8 +378,8 @@ test.describe('behaviour', () => {
         lis.map((li) => li.querySelector('a')?.getAttribute('href')),
       );
     const loaded = (await links()).slice(0, 30);
-    // Let the held loads go before leaving: the page's router waits for its server actions.
-    await page.unroute('**/stories*');
+    // Let the held loads go before leaving.
+    await page.unroute('**/more-stories*');
     for (const route of held) await route.continue();
     await cards(page).nth(20).getByRole('link').click();
     await expect(page).toHaveURL(/\/stories\/[a-z0-9-]+$/);
@@ -539,12 +538,11 @@ test.describe('behaviour', () => {
   }) => {
     await page.goto('/stories');
     await expect(cards(page)).toHaveCount(15);
-    // Server actions are POSTs to the page: the first one gets an answer, an error.
-    let posts = 0;
-    await page.route('**/stories*', (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
-      posts += 1;
-      return posts === 1
+    // The first load gets an answer, an error.
+    let loads = 0;
+    await page.route('**/more-stories*', (route) => {
+      loads += 1;
+      return loads === 1
         ? route.fulfill({ status: 500, contentType: 'text/plain', body: '' })
         : route.continue();
     });
@@ -562,7 +560,7 @@ test.describe('behaviour', () => {
     await expect(
       page.getByText('Something went wrong. Please try again later.'),
     ).toBeVisible();
-    expect(posts).toBe(1);
+    expect(loads).toBe(1);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect.poll(() => cards(page).count()).toBeGreaterThanOrEqual(30);
     // Keyboard and screen-reader users carry on from the first new story.
@@ -592,6 +590,41 @@ test.describe('behaviour', () => {
     await context.setOffline(false);
     await tryAgain.click();
     await expect.poll(() => cards(page).count()).toBeGreaterThanOrEqual(30);
+    await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
+  });
+
+  test('a load with no answer in time is cancelled, says the site couldn’t be reached, and Try again sends a new one (REQ-ERR-005, REQ-ERR-043)', async ({
+    page,
+  }) => {
+    // The page's clock, so the time allowed can pass at once.
+    await page.clock.install();
+    await page.goto('/stories');
+    await expect(cards(page)).toHaveCount(15);
+    // The first load never gets an answer; later ones go through.
+    let loads = 0;
+    let cancelled = false;
+    page.on('requestfailed', (req) => {
+      if (req.url().includes('/more-stories')) cancelled = true;
+    });
+    await page.route('**/more-stories*', (route) => {
+      loads += 1;
+      return loads === 1 ? undefined : route.continue();
+    });
+    await scrollToEnd(page);
+    await expect(page.getByText('Loading more stories…')).toBeVisible();
+    expect(loads).toBe(1);
+    await page.clock.fastForward('00:31');
+    await expect(
+      page.getByText(
+        'We couldn’t reach He Is Real. Check your internet connection and try again.',
+      ),
+    ).toBeVisible();
+    // The browser gave up on that request rather than leaving it to finish later.
+    await expect.poll(() => cancelled).toBe(true);
+    await expect(cards(page)).toHaveCount(15);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => cards(page).count()).toBeGreaterThanOrEqual(30);
+    expect(loads).toBeGreaterThanOrEqual(2);
     await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
   });
 

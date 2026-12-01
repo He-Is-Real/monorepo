@@ -2,7 +2,6 @@
 
 import { ErrorReference } from '@/components/errors/error-reference';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadMoreStories } from '@/app/stories/actions';
 import {
   continueLayout,
   StoryMasonry,
@@ -17,7 +16,7 @@ import {
   parseBrowseSearch,
 } from '@/lib/browse-query';
 import { type CardLayout, type ColumnHeights, layoutFor } from '@/lib/masonry';
-import { answered, isNoAnswer } from '@/lib/api-user';
+import { loadMoreStories } from '@/lib/more-stories';
 import { problemText } from '@/lib/try-again-later';
 
 interface Loaded {
@@ -31,7 +30,7 @@ interface Loaded {
 /**
  * Browse's cards in a balanced masonry, and loading more. The cards the server rendered
  * come with the layout for every column count; this island then measures the real cards and
- * loads further pages through a server action (web's server calls the API). The next page
+ * loads further pages from web's own `/more-stories` (web's server calls the API). The next page
  * loads on its own whenever the reader nears the end, to the end of the list (Joel, 2026-10-31:
  * no page cap; `useNearEnd`). The number of pages is kept in the URL, so Back and reloads show
  * the same list.
@@ -93,21 +92,12 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       setStatus('loading');
       // Emptied while a page loads, so each page's "loaded" is a change screen readers announce.
       setAnnouncement('');
-      let result:
-        | Awaited<ReturnType<typeof loadMoreStories>>
-        | { ok: false; noAnswer: boolean };
-      try {
-        result = await answered(loadMoreStories(filters, cursor));
-      } catch (err) {
-        result = { ok: false, noAnswer: isNoAnswer(err) };
-      } finally {
-        busy.current = false;
-      }
+      // Never throws: a failure is `{ ok: false }`.
+      const result = await loadMoreStories(filters, cursor);
+      busy.current = false;
       if (!alive.current) return false;
       if (!result.ok) {
-        setStatus(
-          'noAnswer' in result && result.noAnswer ? 'noAnswer' : 'error',
-        );
+        setStatus(result.noAnswer ? 'noAnswer' : 'error');
         return false;
       }
       const prev = current.current;

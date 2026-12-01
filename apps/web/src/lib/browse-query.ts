@@ -39,13 +39,11 @@ type SearchParams = Record<string, string | string[] | undefined>;
 const one = (v: unknown): string | undefined =>
   typeof v === 'string' ? v : undefined;
 
-/** Filters from untrusted input (the URL, or what the browser sends the server action). */
+/** Filters from untrusted input (the URL, or /more-stories' query). */
 export function sanitizeFilters(input: {
   q?: unknown;
-  /** From the URL: `theme` once or repeated. */
+  /** `theme` once or repeated. */
   theme?: unknown;
-  /** From the browser (the server action): BrowseFilters' list. */
-  themes?: unknown;
   format?: unknown;
   sort?: unknown;
 }): BrowseFilters {
@@ -55,7 +53,7 @@ export function sanitizeFilters(input: {
     q,
     // The theme and format filter every story list shares (libs/story-filters).
     ...sanitizeStoryFilters({
-      theme: input.themes ?? input.theme,
+      theme: input.theme,
       format: input.format,
     }),
     sort:
