@@ -33,6 +33,12 @@ export interface Trace {
   traceId: string;
   /** The caller's span (a `traceparent`'s parent id): our span continues it. */
   parentSpanId?: string;
+  /**
+   * Joined by the trace id alone ({@link traceFromId}): `parentSpanId` is the placeholder
+   * {@link JOINED_PARENT_SPAN_ID}, not a real span. Set only by `traceFromId`, never read from a
+   * header, so a real caller whose span id equals the placeholder keeps its parent.
+   */
+  joinedById?: true;
 }
 
 const TRACEPARENT =
@@ -59,10 +65,18 @@ export function traceFromHeader(
 
 /**
  * The parent span id a trace joined by its id alone ({@link traceFromId}) is given, so the work's
- * span continues that trace. It names no real span: `cleanSpan` (`@heisreal/logging/tracing`)
- * removes it before a span is sent, so the work's span leaves as a root of the shared trace.
+ * span continues that trace. It names no real span: the work's span is marked with
+ * {@link JOINED_BY_ID_ATTRIBUTE}, and `cleanSpan` (`@heisreal/logging/tracing`) removes the parent
+ * of a marked span only, so it leaves as a root of the shared trace. A real `traceparent` may carry
+ * the same id; its span is not marked and keeps its parent.
  */
 export const JOINED_PARENT_SPAN_ID = '00000000000000ff';
+
+/**
+ * The private span attribute marking a span whose trace was joined by its id alone. Not in
+ * `SPAN_ATTRIBUTES`, so it never leaves the process: `cleanSpan` reads it, then drops it.
+ */
+export const JOINED_BY_ID_ATTRIBUTE = 'heisreal.joined_by_id';
 
 const TRACE_ID = /^[0-9a-f]{32}$/;
 
@@ -79,6 +93,7 @@ export function traceFromId(value: unknown): Trace | undefined {
     ref: dashed(value),
     traceId: value,
     parentSpanId: JOINED_PARENT_SPAN_ID,
+    joinedById: true,
   };
 }
 

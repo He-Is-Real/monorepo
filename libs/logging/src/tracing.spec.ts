@@ -11,6 +11,8 @@ import {
   serviceFields,
   startEvent,
   timeDb,
+  traceFromHeader,
+  traceFromId,
 } from './event';
 import {
   failedSpanExports,
@@ -500,6 +502,57 @@ describe('tracing set-up (LG-15)', () => {
       'process.cold_start': expect.any(Boolean),
       'process.uptime_ms': expect.any(Number),
     });
+  });
+
+  it('drops the made-up parent of a trace joined by its id alone, and only that one (LG-11)', async () => {
+    const sent: ReadableSpan[] = [];
+    startTracing({
+      service: 'media-worker',
+      exporter: {
+        export: (spans, done) => {
+          sent.push(...spans);
+          done({ code: ExportResultCode.SUCCESS });
+        },
+        shutdown: async () => undefined,
+      },
+    });
+    const caller = '01a204cc3df67f13903075f14addacc4';
+    // A real caller whose span id happens to equal the placeholder keeps it as its parent.
+    const real = startEvent(
+      'request',
+      'api-user',
+      traceFromHeader(`00-${caller}-00000000000000ff-01`),
+    );
+    real.write();
+    // A media job joined by its trace id alone leaves as a root of that trace.
+    const job = startEvent('job', 'media-worker', traceFromId(caller));
+    job.write();
+    await flushTracing(1000);
+    expect(
+      sent.map((s) => ({
+        name: s.name,
+        traceId: s.spanContext().traceId,
+        parent: s.parentSpanContext?.spanId,
+        attributes: Object.keys(s.attributes),
+      })),
+    ).toEqual([
+      {
+        name: 'request',
+        traceId: caller,
+        parent: '00000000000000ff',
+        attributes: expect.not.arrayContaining([
+          expect.stringMatching(/joined/),
+        ]),
+      },
+      {
+        name: 'job',
+        traceId: caller,
+        parent: undefined,
+        attributes: expect.not.arrayContaining([
+          expect.stringMatching(/joined/),
+        ]),
+      },
+    ]);
   });
 
   it('every span carries the service, its environment, and the Cloud Run region and instance once known', async () => {
