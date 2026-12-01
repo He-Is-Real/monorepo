@@ -1,14 +1,22 @@
 import nx from '@nx/eslint-plugin';
 import baseConfig from '../../eslint.config.mjs';
 import webUi from './eslint/index.mjs';
+import {
+  serverEntryPointPaths,
+  serverEntryPointSelectors,
+} from '../../tools/eslint/server-entry-points.mjs';
 
 export default [
   ...nx.configs['flat/react'],
   ...baseConfig,
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
-    // Override or add rules here
-    rules: {},
+    // The website's library never loads server-only entry points of shared libraries, nor
+    // re-exports them (tools/eslint/server-entry-points.mjs).
+    rules: {
+      'no-restricted-imports': ['error', { paths: serverEntryPointPaths }],
+      'no-restricted-syntax': ['error', ...serverEntryPointSelectors],
+    },
   },
   {
     ignores: ['**/out-tsc'],

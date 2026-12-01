@@ -21,7 +21,7 @@
     "name": "auth",
     "tags": [
       "type:lib",
-      "scope:shared"
+      "scope:server"
     ],
     "targets": {
       "test-integration": {

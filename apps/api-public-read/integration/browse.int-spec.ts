@@ -5,6 +5,8 @@ import {
   type TestDatabase,
 } from '@heisreal/database/integration-testing';
 // The dev dataset and its loader, reused (test-only; never in the image: a devDependency).
+// The one allowed import of an app: this test needs the real dev data set, which lives in
+// dev-seed. Moving it to a library is a code move, not done here.
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import {
   DATASET,

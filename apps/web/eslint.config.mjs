@@ -2,6 +2,12 @@ import nextEslintPluginNext from '@next/eslint-plugin-next';
 import nx from '@nx/eslint-plugin';
 import webUi from '@heisreal/web-ui/eslint';
 import baseConfig from '../../eslint.config.mjs';
+import {
+  aliasEscapePatterns,
+  aliasEscapeSelectors,
+  serverEntryPointPaths,
+  serverEntryPointSelectors,
+} from '../../tools/eslint/server-entry-points.mjs';
 
 // Clerk runs in the browser only. Its session cookie reaches web's server incidentally
 // (same origin), but web never reads, logs, stores or forwards it, or any request header that
@@ -121,18 +127,23 @@ export default [
               message: `${tokenBoundary}: use @clerk/react in client components.`,
             },
             { name: '@clerk/backend', message: tokenBoundary },
+            // Server-only entry points of shared libraries (tools/eslint/server-entry-points.mjs).
+            ...serverEntryPointPaths,
           ],
           patterns: [
             {
               group: ['@clerk/nextjs/*', '@clerk/backend/*'],
               message: tokenBoundary,
             },
+            ...aliasEscapePatterns,
           ],
         },
       ],
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         ...TOKEN_SELECTORS,
       ],
     },
@@ -143,6 +154,8 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         {
           selector: 'MemberExpression[property.name=/^cookies?$/]',
           message: `${tokenBoundary}: no .cookies access.`,
@@ -156,6 +169,8 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         FORWARDED_FOR_ONLY,
         ...TOKEN_SELECTORS.slice(1),
       ],

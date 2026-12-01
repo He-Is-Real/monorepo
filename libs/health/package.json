@@ -16,7 +16,7 @@
     "name": "health",
     "tags": [
       "type:lib",
-      "scope:shared"
+      "scope:server"
     ]
   },
   "dependencies": {
