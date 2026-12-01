@@ -5,6 +5,7 @@
 # nobody's gcloud login, never a Google key file. The worker renews the certificate itself.
 #
 #   tools/scripts/media-worker.sh
+#   tools/scripts/media-worker.sh --check-ffmpeg   # only check node and ffmpeg, then stop
 #
 # Needs: this machine enrolled once (`tools/scripts/worker-identity.sh enrol <machine>`, again
 # only after it was off longer than the certificate lifetime), Dapr's runtime (`mise install`,
@@ -42,6 +43,11 @@ grep -q ' libx264 ' <<<"$ffmpeg_encoders" || die "your ffmpeg has no libx264 enc
 for decoder in webp mjpeg; do
   grep -q " $decoder " <<<"$ffmpeg_decoders" || die "your ffmpeg can't read $decoder pictures"
 done
+# Nothing past here runs for the check alone (tools/scripts/tests/media-worker.test.mjs).
+if [ "${1:-}" = --check-ffmpeg ]; then
+  echo "media-worker: ffmpeg is fine" >&2
+  exit 0
+fi
 [ -x "$daprd" ] || die "Dapr's runtime isn't installed: run 'mise install', then 'dapr init --slim --runtime-version 1.19.1'"
 # A picture video's files go in memory, never on disk: no fallback to /tmp.
 [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ] ||
