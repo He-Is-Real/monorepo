@@ -1,4 +1,4 @@
-import { PubSub } from '@google-cloud/pubsub';
+import { PubSub, type Topic } from '@google-cloud/pubsub';
 import { londonEvening, MAX_TRIES } from '@heisreal/logging';
 import { traceAttributes, writeRetryLimit } from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
@@ -46,31 +46,52 @@ export interface MediaJobs {
 
 const PUBLISH_TIMEOUT_MS = 10_000;
 
+/**
+ * Pub/Sub's London endpoint, with its port: without one the client dials
+ * `europe-west2-pubsub.googleapis.com:undefined`, which gRPC can't resolve, so every publish
+ * waited until our time cap (until 2026-12-01).
+ */
+export const LONDON_PUBSUB = 'europe-west2-pubsub.googleapis.com:443';
+
+/** The part of an ordered Pub/Sub topic {@link publishInOrder} uses. */
+export type OrderedTopic = Pick<Topic, 'publishMessage' | 'resumePublishing'>;
+
+/**
+ * Publishes `job` under `orderingKey`, failing after `ms`. A failed publish pauses its key in the
+ * client, so the key is resumed when it fails or times out. A publish we stopped waiting for that
+ * fails later resumes nothing: by then the key's queue may be a newer publish's, and resuming
+ * that one would let the story's next job go out beside it, out of order.
+ */
+export async function publishInOrder(
+  topic: OrderedTopic,
+  job: MediaJobMessage,
+  orderingKey: string,
+  ms: number,
+): Promise<void> {
+  const sent = topic.publishMessage({
+    json: job,
+    orderingKey,
+    // The request's trace id, so the job can be followed.
+    attributes: traceAttributes(),
+  });
+  try {
+    await withTimeout(sent, ms, 'Publishing to Pub/Sub');
+  } catch (err) {
+    // The next evening sends it again.
+    topic.resumePublishing(orderingKey);
+    throw err;
+  }
+}
+
 /** `topic` on Pub/Sub's London endpoint (UK data: the message never leaves London). */
 export function pubsubMediaJobs(project: string, topic: string): MediaJobs {
   const publisher = new PubSub({
     projectId: project,
-    apiEndpoint: 'europe-west2-pubsub.googleapis.com',
+    apiEndpoint: LONDON_PUBSUB,
   }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
   return {
-    async publish(job, orderingKey) {
-      try {
-        await withTimeout(
-          publisher.publishMessage({
-            json: job,
-            orderingKey,
-            // The request's trace id, so the job can be followed.
-            attributes: traceAttributes(),
-          }),
-          PUBLISH_TIMEOUT_MS,
-          'Publishing to Pub/Sub',
-        );
-      } catch (err) {
-        // A failed publish pauses its key in the client; the next evening sends it again.
-        publisher.resumePublishing(orderingKey);
-        throw err;
-      }
-    },
+    publish: (job, orderingKey) =>
+      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
   };
 }
 

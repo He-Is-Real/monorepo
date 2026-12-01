@@ -1,4 +1,4 @@
-import { PubSub } from '@google-cloud/pubsub';
+import { PubSub, type Topic } from '@google-cloud/pubsub';
 import { note, traceAttributes, traceIdField } from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 import { withTimeout } from '@heisreal/secrets';
@@ -43,6 +43,43 @@ export interface MediaQueue {
 const NAME = /^[A-Za-z0-9_-]{1,255}$/;
 const PUBLISH_TIMEOUT_MS = 10_000;
 
+/**
+ * Pub/Sub's London endpoint, with its port: without one the client dials
+ * `europe-west2-pubsub.googleapis.com:undefined`, which gRPC can't resolve, so every publish
+ * waited until our time cap (until 2026-12-01).
+ */
+export const LONDON_PUBSUB = 'europe-west2-pubsub.googleapis.com:443';
+
+/** The part of an ordered Pub/Sub topic {@link publishInOrder} uses. */
+export type OrderedTopic = Pick<Topic, 'publishMessage' | 'resumePublishing'>;
+
+/**
+ * Publishes `job` under `orderingKey`, failing after `ms`. A failed publish pauses its key in the
+ * client, so the key is resumed when it fails or times out. A publish we stopped waiting for that
+ * fails later resumes nothing: by then the key's queue may be a newer publish's, and resuming
+ * that one would let the story's next job go out beside it, out of order.
+ */
+export async function publishInOrder(
+  topic: OrderedTopic,
+  job: MediaJobMessage,
+  orderingKey: string,
+  ms: number,
+): Promise<void> {
+  const sent = topic.publishMessage({
+    json: job,
+    orderingKey,
+    // The request's trace id, so the job can be followed.
+    attributes: traceAttributes(),
+  });
+  try {
+    await withTimeout(sent, ms, 'Publishing to Pub/Sub');
+  } catch (err) {
+    // The 18:00 resend sends the job.
+    topic.resumePublishing(orderingKey);
+    throw err;
+  }
+}
+
 /** `media-jobs` on Pub/Sub's London endpoint, or null without MEDIA_JOBS_TOPIC (sending off). */
 export function mediaQueueFromEnv(
   env: Record<string, string | undefined> = process.env,
@@ -54,27 +91,11 @@ export function mediaQueueFromEnv(
   // UK data: the London endpoint, so the message never leaves London.
   const publisher = new PubSub({
     projectId: project,
-    apiEndpoint: 'europe-west2-pubsub.googleapis.com',
+    apiEndpoint: LONDON_PUBSUB,
   }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
   return {
-    async publish(job, orderingKey) {
-      try {
-        await withTimeout(
-          publisher.publishMessage({
-            json: job,
-            orderingKey,
-            // The request's trace id, so the job can be followed.
-            attributes: traceAttributes(),
-          }),
-          PUBLISH_TIMEOUT_MS,
-          'Publishing to Pub/Sub',
-        );
-      } catch (err) {
-        // A failed publish pauses its key in the client; the 18:00 resend sends the job.
-        publisher.resumePublishing(orderingKey);
-        throw err;
-      }
-    },
+    publish: (job, orderingKey) =>
+      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
   };
 }
 

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { PubSub } from '@google-cloud/pubsub';
+import { PubSub, type Topic } from '@google-cloud/pubsub';
 import {
   Controller,
   Headers,
@@ -145,7 +145,8 @@ export async function sendStoryJobs(
     const open = (
       (await runQuery(
         db,
-        `SELECT <string> record::id(id) AS job, kind, <string> record::id(file) AS video
+        // queuedAt is selected because SurrealDB 3 orders only by a selected field.
+        `SELECT <string> record::id(id) AS job, kind, <string> record::id(file) AS video, queuedAt
            FROM mediaJob
           WHERE doneAt = NONE AND sentAt = NONE
             AND file IN (SELECT VALUE id FROM storyFile WHERE story = type::record('story', $story))
@@ -338,6 +339,43 @@ export function bunnyWebhookConfig(
   };
 }
 
+/**
+ * Pub/Sub's London endpoint, with its port: without one the client dials
+ * `europe-west2-pubsub.googleapis.com:undefined`, which gRPC can't resolve, so every publish
+ * waited until our time cap (every Bunny "finished" answered 503 until 2026-12-01).
+ */
+export const LONDON_PUBSUB = 'europe-west2-pubsub.googleapis.com:443';
+
+/** The part of an ordered Pub/Sub topic {@link publishInOrder} uses. */
+export type OrderedTopic = Pick<Topic, 'publishMessage' | 'resumePublishing'>;
+
+/**
+ * Publishes `job` under `orderingKey`, failing after `ms`. A failed publish pauses its key in the
+ * client, so the key is resumed when it fails or times out. A publish we stopped waiting for that
+ * fails later resumes nothing: by then the key's queue may be a newer publish's, and resuming
+ * that one would let the story's next job go out beside it, out of order.
+ */
+export async function publishInOrder(
+  topic: OrderedTopic,
+  job: MediaJob,
+  orderingKey: string,
+  ms: number,
+): Promise<void> {
+  const sent = topic.publishMessage({
+    json: job,
+    orderingKey,
+    // The request's trace id, so the job can be followed.
+    attributes: traceAttributes(),
+  });
+  try {
+    await withTimeout(sent, ms, 'Publishing to Pub/Sub');
+  } catch (err) {
+    // Bunny's retry publishes it again.
+    topic.resumePublishing(orderingKey);
+    throw err;
+  }
+}
+
 /** `media-jobs` on Pub/Sub's London endpoint, or null without MEDIA_JOBS_TOPIC (webhook off). */
 export function mediaJobsFromEnv(env: Env = process.env): MediaJobs | null {
   const topic = env['MEDIA_JOBS_TOPIC'];
@@ -348,27 +386,11 @@ export function mediaJobsFromEnv(env: Env = process.env): MediaJobs | null {
   // policy enforces it in transit too).
   const publisher = new PubSub({
     projectId: project,
-    apiEndpoint: 'europe-west2-pubsub.googleapis.com',
+    apiEndpoint: LONDON_PUBSUB,
   }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
   return {
-    async publish(job, orderingKey) {
-      try {
-        await withTimeout(
-          publisher.publishMessage({
-            json: job,
-            orderingKey,
-            // The request's trace id, so the job can be followed.
-            attributes: traceAttributes(),
-          }),
-          PUBLISH_TIMEOUT_MS,
-          'Publishing to Pub/Sub',
-        );
-      } catch (err) {
-        // A failed publish pauses its key in the client; Bunny's retry publishes it again.
-        publisher.resumePublishing(orderingKey);
-        throw err;
-      }
-    },
+    publish: (job, orderingKey) =>
+      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
   };
 }
 

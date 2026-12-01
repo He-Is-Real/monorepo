@@ -396,7 +396,11 @@ A story's video stays "not processed yet" (no `processing`) or `processing`.
 webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the library's current
      read-only key, which the bunny root writes):
      `gcloud logging read 'resource.labels.service_name="api-user" AND jsonPayload.message:"Bunny"' --limit 20`.
-   - **Open, `sentAt` empty:** the send failed (`Couldn't queue a media job` in api-user's log).
+   - **Open, `sentAt` empty:** the send failed. In api-user's log: the webhook's request line
+     answers 503 with `error.type: MediaQueueUnavailable` (`error.code` says why: `TimeoutError`
+     means Pub/Sub never answered within 10 seconds), or, after a submit or a picture change,
+     `Couldn't send a story's media jobs` (`media_job.send_failed`). The resend's failure is
+     `media-resend: some deletions failed` (`failedIds`) in the housekeeping Job's log.
      Bunny retries for about 4 hours; the 18:00 resend (below) sends it after that.
    - **Open and sent:** it waits for the worker. The worker is off (Joel's machine) or its login
      lapsed, so jobs wait in the queue up to 31 days, and in the table for good; start it

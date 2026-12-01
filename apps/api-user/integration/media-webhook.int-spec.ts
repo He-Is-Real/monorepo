@@ -21,6 +21,7 @@ import {
   MEDIA_JOBS,
   type MediaJob,
   type MediaJobs,
+  sendStoryJobs,
 } from '../src/app/media/bunny-webhook';
 import { apiUserWideEvents } from '../src/app/wide-events';
 
@@ -222,5 +223,29 @@ describe('Bunny webhook: the job is written, then sent', () => {
     expect(await jobs(stranger)).toEqual([]);
     expect(await jobs(video)).toEqual([]);
     expect(queue.sent).toEqual([]);
+  });
+
+  // SurrealDB 3 refuses ORDER BY a field the query doesn't select, so a submit's send failed
+  // (media_job.send_failed: ValidationError, dev, 30 Nov 2026) and the job waited.
+  it('a story’s open jobs not yet sent are sent in order on its submit, and recorded (REQ-SHR-012)', async () => {
+    const { story, video } = await videoDraft();
+    queue.failing = true;
+    expect(await notice(video, 3)).toBe(503);
+    queue.failing = false;
+
+    await sendStoryJobs(apiUser, queue, story);
+
+    const [job] = await jobs(video);
+    expect(job).toMatchObject({ sends: 1, sent: true });
+    expect(queue.sent).toEqual([
+      {
+        job: expect.objectContaining({
+          jobId: job['id'],
+          kind: 'check',
+          videoId: video,
+        }),
+        orderingKey: story,
+      },
+    ]);
   });
 });
