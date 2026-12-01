@@ -5,6 +5,7 @@ import type { TestDatabase } from '@heisreal/database/integration-testing';
 import {
   RATE_LIMIT_CLOCK,
   RATE_LIMITS_ACTIVE,
+  useSecurityHeaders,
   WEBSITE_KEY,
   wideEvents,
 } from '@heisreal/http';
@@ -46,6 +47,7 @@ export async function startPublicRead(
     cacheCapacity,
     rateLimits,
     wideEvents: withWideEvents = false,
+    securityHeaders = false,
   }: {
     siteVideos?: SiteVideos;
     now?: () => number;
@@ -53,6 +55,8 @@ export async function startPublicRead(
     rateLimits?: { now: () => number; websiteKey?: string };
     /** Each request's wide event, as main.ts adds it (written to `LOG_SINKS`). */
     wideEvents?: boolean;
+    /** The security headers, as main.ts adds them (libs/http). */
+    securityHeaders?: boolean;
   } = {},
 ): Promise<{
   app: INestApplication;
@@ -85,6 +89,7 @@ export async function startPublicRead(
   const app = moduleRef.createNestApplication({ logger: false });
   checkResponsesAgainstContract(app);
   if (withWideEvents) app.use(wideEvents('api-public-read'));
+  if (securityHeaders) useSecurityHeaders(app);
   await app.listen(0, '127.0.0.1');
   return {
     app,

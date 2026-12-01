@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin.
 Data: none.
-Next id: REQ-LOOK-049
+Next id: REQ-LOOK-050
 
 ## Every page
 
@@ -13,6 +13,7 @@ Next id: REQ-LOOK-049
 - **REQ-LOOK-047** Every date and time the site shows is in UK time, whoever is looking and wherever they are. [DT-3]
 - **REQ-LOOK-048** Every choice that changes what a list shows (search, sort, filter, tab) is kept in the page's address, so a link, Back and a reload show the same list. [KC-2]
   Not: which group of limits is open on the Limits page; that is a section of a form, not a list.
+- **REQ-LOOK-049** When another website tries to show one of the site's pages inside a frame, the browser shows nothing of it; the same holds for every API answer. [HDR-1]
 
 ## Pieces
 
