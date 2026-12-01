@@ -28,14 +28,17 @@ import {
 } from '@/lib/visitor-address';
 
 /**
- * Two jobs, on every page and asset, including /health:
+ * Four jobs, on every page and asset, including /health:
  *
  * 1. Dev is public but not a real site yet: unless indexing is explicitly allowed (INDEXING=allow
  *    and a site URL; OpenTofu refuses it in dev), every response tells search engines not to
  *    index or follow it (Next's own trailing-slash redirects run before the proxy; they point at
  *    pages that carry it). The layout's robots meta tag says the same for pages.
  *
- * 2. Rate limits (Joel 2026-11-21): page loads and server actions (which arrive as POSTs
+ * 2. The security headers (`SECURITY_HEADERS` below), on every answer the proxy sees, errors
+ *    and not-found pages included.
+ *
+ * 3. Rate limits (Joel 2026-11-21): page loads and server actions (which arrive as POSTs
  *    to a page) are counted per visitor address, in this copy's memory, in a sliding window
  *    (groups and numbers: libs/http limits.ts). Static files aren't counted. A visitor over a
  *    limit gets exactly what a crash gives: the request is rewritten to a page that fails to
@@ -43,7 +46,7 @@ import {
  *    that says it was a limit. Only
  *    the log says so, naming the group, never the address.
  *
- * 3. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), started here: the
+ * 4. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), started here: the
  *    path (never the query), the visitor's address and browser (plain), the page's cache policy,
  *    the rate-limit decision and the proxy's own time (`http.proxy_ms`). Next runs the proxy
  *    before the page and gives it no end-of-response hook (its `after` runs when the proxy's own
@@ -67,7 +70,7 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // Next's build output and our public files: no event (Cloud Run's request line has them).
   if (isStaticFile(pathname))
-    return NextResponse.next({ headers: robotsHeaders() });
+    return NextResponse.next({ headers: responseHeaders() });
   const traceparent = requestTraceparent(request);
   const event = startRequestEvent(traceparent);
   const ip = visitorAddress(request);
@@ -80,7 +83,7 @@ export function proxy(request: NextRequest) {
       cache: cacheFields(pathname),
     });
     const limited = rateLimited(request, ip, event);
-    const headers = robotsHeaders();
+    const headers = responseHeaders();
     if (limited) {
       // Rendered by Next as a real crash, at the same URL (something-went-wrong/). Server
       // actions (the only POSTs our pages take) go to a route handler, which never runs one.
@@ -145,9 +148,45 @@ const PUBLIC_FILES = new Set([
 const isStaticFile = (pathname: string) =>
   STATIC_PREFIX.test(pathname) || PUBLIC_FILES.has(pathname);
 
-/** Tells search engines not to index dev (see above). */
-const robotsHeaders = (): Record<string, string> =>
-  robotsNoindex() ? { 'X-Robots-Tag': 'noindex, nofollow' } : {};
+/**
+ * The website's security headers (Joel, HDR-1 and HDR-2, 1 Dec 2026). No site may show our pages
+ * in a frame (REQ-LOOK-049): `frame-ancestors` for current browsers, X-Frame-Options for old
+ * ones. The policy carries that one directive only; the full page policy is still to be decided.
+ * Links to other sites carry only our site name (Bunny's allowed-site lists need it, so not
+ * `no-referrer`). A pop-up a page opens (a Stripe or Clerk window) keeps its link back to it.
+ * The Permissions-Policy switches off device features no page uses. Full screen, picture in
+ * picture, encrypted media and autoplay are left out on purpose: their default lets the Bunny
+ * player frames have them through their `allow` attribute, and clipboard writes (Copy link) are
+ * left at their default too. No HSTS until Joel decides it; X-Powered-By is off in next.config.js.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'Permissions-Policy': [
+    'accelerometer',
+    'camera',
+    'display-capture',
+    'geolocation',
+    'gyroscope',
+    'hid',
+    'magnetometer',
+    'microphone',
+    'midi',
+    'serial',
+    'usb',
+  ]
+    .map((feature) => `${feature}=()`)
+    .join(', '),
+};
+
+/** The security headers, and the note telling search engines not to index dev (see above). */
+const responseHeaders = (): Record<string, string> => ({
+  ...SECURITY_HEADERS,
+  ...(robotsNoindex() ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}),
+});
 
 function groupOf(pathname: string): RateLimitGroup | undefined {
   if (isStaticFile(pathname)) return undefined;

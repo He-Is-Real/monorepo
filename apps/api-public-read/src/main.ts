@@ -5,7 +5,7 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { failedToStart, START_UP_OPTIONS } from '@heisreal/database';
-import { corsOptions, wideEvents } from '@heisreal/http';
+import { corsOptions, useSecurityHeaders, wideEvents } from '@heisreal/http';
 import { AppModule } from './app/app.module';
 import { startTracing } from '@heisreal/logging/tracing';
 import { readSecret } from '@heisreal/secrets/read';
@@ -24,6 +24,8 @@ async function bootstrap() {
   app.flushLogs();
   // One wide event per request, started before anything else can refuse it (libs/http).
   app.use(wideEvents('api-public-read'));
+  // Security headers on every answer, errors and /health included (libs/http).
+  useSecurityHeaders(app);
   app.enableShutdownHooks();
   const port = process.env.PORT ?? 3001;
   await app.listen(port);

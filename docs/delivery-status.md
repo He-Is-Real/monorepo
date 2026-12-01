@@ -172,6 +172,7 @@ Bring in the 24 existing testimonies. Before that:
   off ("Download my data" keeps its 7-day links)
 - ⚪ The temporary database build is replaced by the official release
 - ⚪ The automatic planning account stops reading dev's logs
+- ✅ Other websites can't show our pages inside a frame, and every answer carries the basic browser safety settings
 
 ## Go live ⚪
 

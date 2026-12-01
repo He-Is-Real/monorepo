@@ -35,7 +35,8 @@
     "@heisreal/secrets": "workspace:*",
     "@nestjs/common": "^12.3.2",
     "@nestjs/core": "^12.3.2",
-    "express-rate-limit": "^8.7.5"
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0"
   },
   "devDependencies": {
     "@opentelemetry/api": "^1.10.0",

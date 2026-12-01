@@ -2,7 +2,7 @@
 
 Who: anyone building the site and the services behind it.
 Data: none.
-Next id: REQ-DIR-032
+Next id: REQ-DIR-033
 
 These lines say what we build with today. None is a promise to users; the behaviour files hold those. Engineering may change anything not written here, as long as every behaviour still holds. Changing a line on this page comes to the founder with the reason, the cost and the benefit.
 
@@ -37,6 +37,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 - **REQ-DIR-012** TypeScript throughout: Next.js for the website, NestJS for the APIs, one repository run through Nx. [BE-2]
 - **REQ-DIR-013** The API contract files (OpenAPI) are the source of truth for every API. [BE-2]
 - **REQ-DIR-014** No framework workarounds: use the standard way or drop the feature. [BE-2]
+- **REQ-DIR-032** Every answer from the website and the three APIs carries a basic set of security headers, set in one place for the APIs (Helmet, in the shared HTTP library) and one for the website (its request proxy). [HDR-2]
 
 ## Outside services
 
