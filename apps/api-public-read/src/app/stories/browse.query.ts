@@ -97,39 +97,55 @@ export function refuseQueryParameters(query: Record<string, unknown>): void {
     );
 }
 
-/** Validates the query string Express parsed (strings, or arrays of strings when repeated). */
-export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
-  const errors: FieldError[] = [];
-  const fail = (name: string, code: string, message: string) =>
-    errors.push({ pointer: `/${name}`, code, message });
-  for (const name of Object.keys(query))
-    if (!KNOWN.has(name))
-      errors.push({
-        pointer: `/${pointerName(name)}`,
-        code: 'unknown_parameter',
-        message: 'Unknown parameter.',
-      });
+/**
+ * The query string as Express parsed it (strings, or arrays of strings when repeated), read one
+ * parameter at a time; each problem is kept, so the `400` lists them all.
+ */
+class QueryReader {
+  readonly errors: FieldError[] = [];
+
+  constructor(readonly query: Record<string, unknown>) {
+    for (const name of Object.keys(query))
+      if (!KNOWN.has(name))
+        this.errors.push({
+          pointer: `/${pointerName(name)}`,
+          code: 'unknown_parameter',
+          message: 'Unknown parameter.',
+        });
+  }
+
+  fail(name: string, code: string, message: string): void {
+    this.errors.push({ pointer: `/${name}`, code, message });
+  }
 
   /** One value: a repeat or a nested object is an error. */
-  const single = (name: string): string | undefined => {
-    const v = query[name];
+  single(name: string): string | undefined {
+    const v = this.query[name];
     if (v === undefined) return undefined;
     if (typeof v !== 'string') {
-      fail(name, 'not_single', 'Give this parameter once.');
+      this.fail(name, 'not_single', 'Give this parameter once.');
       return undefined;
     }
     return v;
-  };
-
-  let q: string | null = single('q')?.trim() || null;
-  if (q !== null && [...q].length > Q_MAX_CHARS) {
-    fail('q', 'too_long', `At most ${Q_MAX_CHARS} characters.`);
-    q = null;
   }
+}
 
-  // The theme and format: the filter every story list shares (libs/story-filters).
-  // `theme` repeats, one value per theme.
-  const rawThemes = query['theme'];
+/** The search words, trimmed; null for none. */
+function readSearch(r: QueryReader): string | null {
+  const q = r.single('q')?.trim() || null;
+  if (q !== null && [...q].length > Q_MAX_CHARS) {
+    r.fail('q', 'too_long', `At most ${Q_MAX_CHARS} characters.`);
+    return null;
+  }
+  return q;
+}
+
+/**
+ * The theme and format: the filter every story list shares (libs/story-filters).
+ * `theme` repeats, one value per theme.
+ */
+function readFilters(r: QueryReader) {
+  const rawThemes = r.query['theme'];
   let themes: string[] = [];
   if (
     rawThemes !== undefined &&
@@ -139,59 +155,74 @@ export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
   )
     themes = typeof rawThemes === 'string' ? [rawThemes] : rawThemes;
   else if (rawThemes !== undefined)
-    fail('theme', 'invalid', 'A theme id: letters, digits and underscores.');
-  const { filters, errors: filterErrors } = checkStoryFilters({
+    r.fail('theme', 'invalid', 'A theme id: letters, digits and underscores.');
+  const { filters, errors } = checkStoryFilters({
     themes,
-    format: single('format'),
+    format: r.single('format'),
   });
-  errors.push(...filterErrors);
-  const { format } = filters;
+  r.errors.push(...errors);
+  return filters;
+}
 
-  const sort = single('sort') ?? (q ? 'relevance' : 'latest');
+/** The sort: by relevance with a search, newest first without one. */
+function readSort(r: QueryReader, q: string | null): Sort {
+  const sort = r.single('sort') ?? (q ? 'relevance' : 'latest');
   if (!SORTS.includes(sort as Sort))
-    fail('sort', 'invalid', `One of ${SORTS.join(', ')}.`);
+    r.fail('sort', 'invalid', `One of ${SORTS.join(', ')}.`);
   else if (sort === 'relevance' && !q)
-    fail('sort', 'needs_q', 'Sorting by relevance needs a search (q).');
+    r.fail('sort', 'needs_q', 'Sorting by relevance needs a search (q).');
+  return sort as Sort;
+}
 
-  const rawLimit = single('limit');
-  let limit: number = LIMIT.default;
-  if (rawLimit !== undefined) {
-    limit = /^\d{1,3}$/.test(rawLimit) ? Number(rawLimit) : NaN;
-    if (!(limit >= 1 && limit <= LIMIT.max))
-      fail('limit', 'out_of_range', `A whole number from 1 to ${LIMIT.max}.`);
-  }
+function readLimit(r: QueryReader): number {
+  const rawLimit = r.single('limit');
+  if (rawLimit === undefined) return LIMIT.default;
+  const limit = /^\d{1,3}$/.test(rawLimit) ? Number(rawLimit) : NaN;
+  if (!(limit >= 1 && limit <= LIMIT.max))
+    r.fail('limit', 'out_of_range', `A whole number from 1 to ${LIMIT.max}.`);
+  return limit;
+}
 
-  const cursor = single('cursor');
+/** Cards by id, for hearts kept on a device: on their own, never with filters or paging. */
+function readIds(r: QueryReader): string[] | null {
+  const rawIds = r.query['id'];
+  if (rawIds === undefined) return null;
+  const list = typeof rawIds === 'string' ? [rawIds] : rawIds;
+  if (
+    !Array.isArray(list) ||
+    list.length < 1 ||
+    list.length > IDS_MAX ||
+    !list.every((id) => typeof id === 'string' && ID.test(id))
+  )
+    r.fail('id', 'invalid', `From 1 to ${IDS_MAX} story ids.`);
+  else if (Object.keys(r.query).some((name) => name !== 'id'))
+    r.fail(
+      'id',
+      'alone',
+      'Give story ids on their own, without other parameters.',
+    );
+  else return [...new Set(list as string[])];
+  return null;
+}
+
+/** Validates the query string Express parsed (strings, or arrays of strings when repeated). */
+export function parseBrowseQuery(query: Record<string, unknown>): BrowseQuery {
+  const r = new QueryReader(query);
+  const q = readSearch(r);
+  const filters = readFilters(r);
+  const sort = readSort(r, q);
+  const limit = readLimit(r);
+  const cursor = r.single('cursor');
   if (cursor !== undefined && cursor.length > CURSOR_MAX_CHARS)
-    fail('cursor', 'too_long', 'Not a cursor from this API.');
+    r.fail('cursor', 'too_long', 'Not a cursor from this API.');
+  const ids = readIds(r);
 
-  // Cards by id, for hearts kept on a device: on their own, never with filters or paging.
-  let ids: string[] | null = null;
-  const rawIds = query['id'];
-  if (rawIds !== undefined) {
-    const list = typeof rawIds === 'string' ? [rawIds] : rawIds;
-    if (
-      !Array.isArray(list) ||
-      list.length < 1 ||
-      list.length > IDS_MAX ||
-      !list.every((id) => typeof id === 'string' && ID.test(id))
-    )
-      fail('id', 'invalid', `From 1 to ${IDS_MAX} story ids.`);
-    else if (Object.keys(query).some((name) => name !== 'id'))
-      fail(
-        'id',
-        'alone',
-        'Give story ids on their own, without other parameters.',
-      );
-    else ids = [...new Set(list as string[])];
-  }
-
-  if (errors.length > 0) throw invalid(errors);
+  if (r.errors.length > 0) throw invalid(r.errors);
   const parsed: BrowseQuery = {
     q,
     themes: filters.themes,
-    format,
-    sort: sort as Sort,
+    format: filters.format,
+    sort,
     limit,
     after: null,
     ids,
@@ -215,6 +246,27 @@ export function encodeCursor(query: BrowseQuery, last: CursorKey): string {
 }
 
 function decodeCursor(query: BrowseQuery, cursor: string): CursorKey {
+  const [key, id] = cursorFields(query, cursor);
+  // BM25 scores are small fractions. Above 2^53 every number is a whole one that surrealdb.js's
+  // CBOR encoder refuses ("Number too big"), so a score is at most MAX_SAFE_INTEGER.
+  const keyOk =
+    query.sort === 'relevance'
+      ? typeof key === 'number' && key >= 0 && key <= Number.MAX_SAFE_INTEGER
+      : typeof key === 'string' && isDateTime(key);
+  if (!keyOk || typeof id !== 'string' || !ID.test(id)) throw invalidCursor();
+  const after = { key: key as string | number, id };
+  // The position is bound as a query parameter. Anything the database driver can't send would be
+  // a 500 there, so check it with the driver's own encoder here (defence in depth).
+  try {
+    CborCodec.DEFAULT.encode(after);
+  } catch {
+    throw invalidCursor();
+  }
+  return after;
+}
+
+/** The cursor's sort key and id, unchecked, once its envelope fits this list. */
+function cursorFields(query: BrowseQuery, cursor: string): unknown[] {
   if (!/^[A-Za-z0-9_-]+$/.test(cursor)) throw invalidCursor();
   let decoded: unknown;
   try {
@@ -228,32 +280,11 @@ function decodeCursor(query: BrowseQuery, cursor: string): CursorKey {
     c.v !== 1 ||
     c.f !== fingerprint(query) ||
     !Array.isArray(c.k) ||
-    c.k.length !== 2
+    c.k.length !== 2 ||
+    Object.keys(c).length !== 3
   )
     throw invalidCursor();
-  const [key, id] = c.k as unknown[];
-  // BM25 scores are small fractions. Above 2^53 every number is a whole one that surrealdb.js's
-  // CBOR encoder refuses ("Number too big"), so a score is at most MAX_SAFE_INTEGER.
-  const keyOk =
-    query.sort === 'relevance'
-      ? typeof key === 'number' && key >= 0 && key <= Number.MAX_SAFE_INTEGER
-      : typeof key === 'string' && isDateTime(key);
-  if (
-    Object.keys(c).length !== 3 ||
-    !keyOk ||
-    typeof id !== 'string' ||
-    !ID.test(id)
-  )
-    throw invalidCursor();
-  const after = { key: key as string | number, id };
-  // The position is bound as a query parameter. Anything the database driver can't send would be
-  // a 500 there, so check it with the driver's own encoder here (defence in depth).
-  try {
-    CborCodec.DEFAULT.encode(after);
-  } catch {
-    throw invalidCursor();
-  }
-  return after;
+  return c.k as unknown[];
 }
 
 /**

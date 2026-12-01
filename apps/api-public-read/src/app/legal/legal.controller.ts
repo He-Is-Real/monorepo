@@ -2,36 +2,18 @@ import {
   Controller,
   Get,
   HttpStatus,
-  Inject,
   Module,
   Param,
   Query,
   Res,
 } from '@nestjs/common';
-import { runQuery, SURREAL } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 import type { Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { collectionETag, representationETag, withETag } from '../caching';
-
-/** Plan 4e: the four legal texts (`LegalDocumentName`) and the table each one's versions live in. */
-const DOCUMENTS = {
-  'terms-of-use': 'termsOfUseAgreement',
-  'testimony-consent': 'testimonyConsent',
-  'social-media-sharing-consent': 'socialMediaSharingConsent',
-  'privacy-notice': 'privacyNotice',
-} as const;
-type DocumentName = keyof typeof DOCUMENTS;
-const isDocument = (d: string): d is DocumentName =>
-  Object.hasOwn(DOCUMENTS, d);
+import { isDocument, LegalStore, type VersionRow } from './legal.store';
 
 /** A version number in the path: 0, 1, 2... */
 const VERSION = /^(0|[1-9][0-9]{0,8})$/;
-
-interface VersionRow {
-  version: number;
-  release_date: string;
-}
 
 /** `LegalDocumentVersion`. */
 const versionOf = (r: VersionRow) => ({
@@ -74,7 +56,7 @@ const notFound = (what: string) =>
  */
 @Controller('v1/legal')
 export class LegalController {
-  constructor(@Inject(SURREAL) private readonly db: Surreal) {}
+  constructor(private readonly legal: LegalStore) {}
 
   /**
    * One legal text: its latest version with its words, and every version, newest first, without
@@ -88,18 +70,7 @@ export class LegalController {
   ) {
     noQuery(query);
     if (!isDocument(document)) throw notFound('That legal text');
-    const results = await runQuery(
-      this.db,
-      `SELECT record::id(id) AS version, release_date FROM type::table($table)
-         ORDER BY version DESC;
-       LET $l = fn::legal::latest($table);
-       RETURN IF $l = NONE { NONE }
-         ELSE { (SELECT record::id(id) AS version, release_date, content FROM ONLY $l) };`,
-      { table: DOCUMENTS[document] },
-    );
-    const versions = results[0] as VersionRow[];
-    const latest = results[results.length - 1] as
-      (VersionRow & { content: string }) | null | undefined;
+    const { versions, latest } = await this.legal.document(document);
     // Every environment has version 0 of each text (data/0009); fail closed without one.
     if (!latest) throw notFound('That legal text');
     const body = {
@@ -125,24 +96,17 @@ export class LegalController {
     if (!isDocument(document) || !VERSION.test(version)) {
       throw notFound('That version');
     }
-    const results = await runQuery(
-      this.db,
-      `SELECT record::id(id) AS version, release_date, content
-         FROM type::record($table, $version);
-       RETURN record::id(fn::legal::latest($table));`,
-      { table: DOCUMENTS[document], version: Number(version) },
-    );
-    const [row] = results[0] as (VersionRow & { content: string })[];
+    const { row, latest } = await this.legal.version(document, Number(version));
     if (!row) throw notFound('That version');
     const body = {
       document,
       ...versionOf(row),
       content: row.content,
-      latest: results[results.length - 1] === row.version,
+      latest: latest === row.version,
     };
     return withETag(res, body, representationETag(body));
   }
 }
 
-@Module({ controllers: [LegalController] })
+@Module({ controllers: [LegalController], providers: [LegalStore] })
 export class LegalModule {}
