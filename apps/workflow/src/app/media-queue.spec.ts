@@ -1,9 +1,5 @@
 import { PubSub } from '@google-cloud/pubsub';
-import {
-  LONDON_PUBSUB,
-  type OrderedTopic,
-  publishInOrder,
-} from './media-queue';
+import { LONDON_PUBSUB, publishInOrder } from './media-queue';
 
 describe('the media-jobs publisher', () => {
   // A host with no port made the client dial "host:undefined": every publish hung (2026-12-01).
@@ -16,31 +12,53 @@ describe('the media-jobs publisher', () => {
     expect(config.port).toBe(443);
   });
 
-  it('resumes the story’s key when a publish it stopped waiting for fails later (REQ-SHR-105)', async () => {
-    vi.useFakeTimers();
+  it('a publish abandoned at the cap that fails later never lets the story’s next two overtake each other (REQ-SHR-105)', async () => {
+    // The real client's ordered queue; only the network call is replaced.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      let fail: (err: Error) => void = () => undefined;
-      const topic = {
-        publishMessage: vi.fn(
-          () => new Promise<string>((_, reject) => (fail = reject)),
-        ),
-        resumePublishing: vi.fn(),
-      };
-      const job = { jobId: 'j1', kind: 'check' as const, videoId: 'v1' };
-      const published = publishInOrder(
-        topic as unknown as OrderedTopic,
-        job,
-        'story1',
-        10_000,
-      );
-      const outcome = expect(published).rejects.toThrow('timed out');
+      const topic = new PubSub({ projectId: 'heisreal-test' }).topic('t', {
+        batching: { maxMessages: 1 },
+        messageOrdering: true,
+      });
+      const calls: { job: string; answer: (err: Error | null) => void }[] = [];
+      Object.assign(topic, {
+        request: (
+          config: { reqOpts: { messages: { data: Buffer }[] } },
+          callback: (err: Error | null, resp?: object) => void,
+        ) =>
+          calls.push({
+            job: JSON.parse(config.reqOpts.messages[0].data.toString()).jobId,
+            answer: (err) =>
+              callback(err, err ? undefined : { messageIds: ['m'] }),
+          }),
+      });
+      const job = (jobId: string) => ({
+        jobId,
+        kind: 'check' as const,
+        videoId: 'v1',
+      });
+      const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+      const a = publishInOrder(topic, job('A'), 'story1', 10_000);
+      const aTimedOut = expect(a).rejects.toThrow('timed out');
       await vi.advanceTimersByTimeAsync(10_000);
-      await outcome;
-      topic.resumePublishing.mockClear();
-      // The client pauses the key only now, when the publish itself fails.
-      fail(new Error('DEADLINE_EXCEEDED'));
-      await vi.runAllTimersAsync();
-      expect(topic.resumePublishing).toHaveBeenCalledWith('story1');
+      await aTimedOut;
+      const b = publishInOrder(topic, job('B'), 'story1', 10_000);
+      await settle();
+      calls[0].answer(new Error('DEADLINE_EXCEEDED')); // A fails late
+      await settle();
+      const c = publishInOrder(topic, job('C'), 'story1', 10_000);
+      await settle();
+
+      // C waits for B: one call at a time per story.
+      expect(calls.map((call) => call.job)).toEqual(['A', 'B']);
+      calls[1].answer(null);
+      await b;
+      // The client starts the key's next batch on its 10 ms batching timer.
+      await vi.advanceTimersByTimeAsync(10);
+      expect(calls.map((call) => call.job)).toEqual(['A', 'B', 'C']);
+      calls[2].answer(null);
+      await c;
     } finally {
       vi.useRealTimers();
     }

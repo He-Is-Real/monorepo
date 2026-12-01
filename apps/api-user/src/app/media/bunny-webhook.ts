@@ -351,8 +351,9 @@ export type OrderedTopic = Pick<Topic, 'publishMessage' | 'resumePublishing'>;
 
 /**
  * Publishes `job` under `orderingKey`, failing after `ms`. A failed publish pauses its key in the
- * client, so the key is resumed when it fails, and again if the publish we stopped waiting for
- * fails later: otherwise every later publish for that story is refused on this instance.
+ * client, so the key is resumed when it fails or times out. A publish we stopped waiting for that
+ * fails later resumes nothing: by then the key's queue may be a newer publish's, and resuming
+ * that one would let the story's next job go out beside it, out of order.
  */
 export async function publishInOrder(
   topic: OrderedTopic,
@@ -366,7 +367,6 @@ export async function publishInOrder(
     // The request's trace id, so the job can be followed.
     attributes: traceAttributes(),
   });
-  sent.catch(() => topic.resumePublishing(orderingKey));
   try {
     await withTimeout(sent, ms, 'Publishing to Pub/Sub');
   } catch (err) {
