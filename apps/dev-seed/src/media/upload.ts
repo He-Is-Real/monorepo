@@ -96,63 +96,16 @@ async function main(): Promise<void> {
     ClipId,
     (typeof CLIPS)[ClipId],
   ][]) {
-    const title = clipTitle(id);
-    const found = await bunny.findVideo(title);
-    if (found.length > 1)
-      throw new Error(
-        `${title}: ${found.length} videos with this title; delete the extras`,
-      );
-    let guid = found[0]?.guid;
-    if (!guid) {
-      if (dryRun) {
-        console.log(`${title}: missing, would upload ${clipFile(id, spec)}`);
-        continue;
-      }
-      guid = await bunny.uploadVideo(
-        title,
-        readFileSync(join(MEDIA_DIR, clipFile(id, spec))),
-      );
-      console.log(
-        `${title}: uploaded as ${guid}, waiting for Bunny to encode it`,
-      );
-    } else if (found[0].status !== VIDEO_STATUS.finished) {
-      console.log(
-        `${title}: found ${guid} (status ${found[0].status}), waiting`,
-      );
-    }
-    if (dryRun && found[0]?.status !== VIDEO_STATUS.finished) continue;
-    let video = await bunny.waitForVideo(guid);
-    if (spec.kind === 'audio' && !customThumbnail(video)) {
-      if (dryRun) {
-        console.log(`${title}: would set the default audio thumbnail`);
-      } else {
-        await bunny.setThumbnail(guid, readFileSync(DEFAULT_AUDIO_THUMBNAIL));
-        video = await bunny.getVideo(guid);
-        console.log(`${title}: default audio thumbnail set`);
-      }
-    }
-    media.clips[id] = recordClip(id, spec, video);
-    console.log(`${title}: ${JSON.stringify(media.clips[id])}`);
+    const clip = await uploadClip(bunny, id, spec, dryRun);
+    if (clip) media.clips[id] = clip;
   }
 
   for (const [id, spec] of Object.entries(IMAGES) as [
     ImageId,
     (typeof IMAGES)[ImageId],
   ][]) {
-    const path = imagePath(id);
-    const bytes = readFileSync(join(MEDIA_DIR, imageFile(id)));
-    const size = await bunny.storedSize(path);
-    if (size === null) {
-      if (dryRun) {
-        console.log(`${path}: missing, would upload ${bytes.length} bytes`);
-        continue;
-      }
-      await bunny.putFile(path, bytes);
-      console.log(`${path}: uploaded, ${bytes.length} bytes`);
-    } else {
-      console.log(`${path}: already there (${size} bytes)`);
-    }
-    media.images[id] = recordImage(path, spec);
+    const image = await uploadImage(bunny, id, spec, dryRun);
+    if (image) media.images[id] = image;
   }
 
   if (dryRun) {
@@ -161,6 +114,78 @@ async function main(): Promise<void> {
   }
   writeFileSync(RECORD, serialise(media));
   console.log(`Wrote ${RECORD}. Commit it; the dev-seed Job reads it.`);
+}
+
+/**
+ * One clip: found by its title or uploaded, waited for until Bunny has encoded it, and given the
+ * default thumbnail when it is audio. Returns what bunny-media.json records for it, or undefined
+ * on a dry run that would have to upload or wait.
+ */
+async function uploadClip(
+  bunny: Bunny,
+  id: ClipId,
+  spec: (typeof CLIPS)[ClipId],
+  dryRun: boolean,
+): Promise<BunnyMedia['clips'][ClipId] | undefined> {
+  const title = clipTitle(id);
+  const found = await bunny.findVideo(title);
+  if (found.length > 1)
+    throw new Error(
+      `${title}: ${found.length} videos with this title; delete the extras`,
+    );
+  let guid = found[0]?.guid;
+  if (!guid) {
+    if (dryRun) {
+      console.log(`${title}: missing, would upload ${clipFile(id, spec)}`);
+      return undefined;
+    }
+    guid = await bunny.uploadVideo(
+      title,
+      readFileSync(join(MEDIA_DIR, clipFile(id, spec))),
+    );
+    console.log(
+      `${title}: uploaded as ${guid}, waiting for Bunny to encode it`,
+    );
+  } else if (found[0].status !== VIDEO_STATUS.finished) {
+    console.log(`${title}: found ${guid} (status ${found[0].status}), waiting`);
+  }
+  if (dryRun && found[0]?.status !== VIDEO_STATUS.finished) return undefined;
+  let video = await bunny.waitForVideo(guid);
+  if (spec.kind === 'audio' && !customThumbnail(video)) {
+    if (dryRun) {
+      console.log(`${title}: would set the default audio thumbnail`);
+    } else {
+      await bunny.setThumbnail(guid, readFileSync(DEFAULT_AUDIO_THUMBNAIL));
+      video = await bunny.getVideo(guid);
+      console.log(`${title}: default audio thumbnail set`);
+    }
+  }
+  const clip = recordClip(id, spec, video);
+  console.log(`${title}: ${JSON.stringify(clip)}`);
+  return clip;
+}
+
+/** One image: uploaded unless already stored. Its record, or undefined on a dry run that would upload. */
+async function uploadImage(
+  bunny: Bunny,
+  id: ImageId,
+  spec: (typeof IMAGES)[ImageId],
+  dryRun: boolean,
+): Promise<BunnyMedia['images'][ImageId] | undefined> {
+  const path = imagePath(id);
+  const bytes = readFileSync(join(MEDIA_DIR, imageFile(id)));
+  const size = await bunny.storedSize(path);
+  if (size === null) {
+    if (dryRun) {
+      console.log(`${path}: missing, would upload ${bytes.length} bytes`);
+      return undefined;
+    }
+    await bunny.putFile(path, bytes);
+    console.log(`${path}: uploaded, ${bytes.length} bytes`);
+  } else {
+    console.log(`${path}: already there (${size} bytes)`);
+  }
+  return recordImage(path, spec);
 }
 
 main().catch((err) => {

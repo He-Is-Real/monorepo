@@ -1,6 +1,8 @@
 import {
+  DatabaseQueryError,
   IS_DRAFT,
   OWNER_FILE_FIELDS,
+  retryOnConflict,
   runQuery,
   STORY_STATUS,
   SUBMISSION_SETTINGS_SQL,
@@ -17,6 +19,7 @@ import {
   type ThemeRow,
 } from '@heisreal/story-cards';
 import { type Agreement, agreementOf } from '../account/agreements';
+import { StaleVersionException } from './story-problems';
 
 /** The contract's `StoryMine` (components.yaml). */
 export interface StoryMine {
@@ -412,5 +415,65 @@ export class StoryStore {
       deletesAt: iso(r.deletesAt),
       socialMediaSharingConsent: agreementOf(r.sharingVersion, r.sharingAt),
     }));
+  }
+}
+
+// A video story's picture at Bunny (video-picture.ts): what api-user's own login recorded, and its write.
+
+/** The picture recorded as the video's (`thumbnailOf`), and the thumbnail file Bunny showed then. */
+export async function readVideoPicture(
+  service: SurrealQueryable,
+  videoId: string,
+): Promise<{ picture?: string | null; path?: string | null } | undefined> {
+  const [recorded] = (await runQuery(
+    service,
+    `SELECT IF thumbnailOf != NONE { record::id(thumbnailOf) } AS picture, thumbnailPath AS path
+       FROM ONLY type::record('storyFile', $video)`,
+    { video: videoId },
+  )) as [{ picture?: string | null; path?: string | null } | undefined];
+  return recorded;
+}
+
+/**
+ * api-user's one write to the video's row: its `thumbnailPath`, and its `thumbnailOf`
+ * when `picture` is given (null: Bunny's own frame). Only a path that changes is written.
+ */
+export async function recordVideoPicture(
+  service: SurrealQueryable,
+  videoId: string,
+  {
+    picture,
+    thumbnailPath,
+  }: { picture?: string | null; thumbnailPath: string },
+): Promise<void> {
+  try {
+    await retryOnConflict(
+      () =>
+        runQuery(
+          service,
+          `UPDATE type::record('storyFile', $video)
+           SET thumbnailOf = IF !$setPicture { thumbnailOf }
+               ELSE IF $picture = NONE { NONE } ELSE { type::record('storyFile', $picture) },
+             thumbnailPath = $thumbnailPath
+           WHERE thumbnailPath != $thumbnailPath OR $setPicture
+           RETURN NONE`,
+          {
+            video: videoId,
+            setPicture: picture !== undefined,
+            picture: picture ?? undefined,
+            thumbnailPath,
+          },
+        ),
+      { record: `storyFile:${videoId}` },
+    );
+  } catch (err) {
+    // The story moved on meanwhile (another tab changed its picture or sent it).
+    if (
+      err instanceof DatabaseQueryError &&
+      err.message.includes('picture_set:')
+    ) {
+      throw new StaleVersionException();
+    }
+    throw err;
   }
 }

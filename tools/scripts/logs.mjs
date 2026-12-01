@@ -48,9 +48,8 @@ function fromGoogle(entry) {
   };
 }
 
-/** One line of ours, short: time, severity, service, event, message, then ref and outcome. */
-export function formatLine(raw, { verbose: all = false } = {}) {
-  const line = fromGoogle(raw);
+/** The summary's lead: time, severity, service, event and message. */
+function heading(line) {
   const severity = String(line.severity ?? 'DEFAULT');
   const time =
     typeof line.timestamp === 'string'
@@ -64,14 +63,27 @@ export function formatLine(raw, { verbose: all = false } = {}) {
   if (service) parts.push(paint('35', String(service)));
   if (line.event) parts.push(paint('1', String(line.event)));
   parts.push(String(line.message ?? ''));
-  const facts = [];
-  if (line.outcome) facts.push(`outcome=${line.outcome}`);
-  if (line.http?.status_code) facts.push(`status=${line.http.status_code}`);
+  return parts;
+}
+
+/** The short facts after the message: outcome, status, duration, error code and ref. */
+function facts(line) {
+  const out = [];
+  if (line.outcome) out.push(`outcome=${line.outcome}`);
+  if (line.http?.status_code) out.push(`status=${line.http.status_code}`);
   if (line.http?.duration_ms !== undefined)
-    facts.push(`${line.http.duration_ms}ms`);
-  if (line.error?.code) facts.push(`error=${line.error.code}`);
-  if (line.ref) facts.push(`ref=${line.ref}`);
-  if (facts.length) parts.push(paint('90', facts.join(' ')));
+    out.push(`${line.http.duration_ms}ms`);
+  if (line.error?.code) out.push(`error=${line.error.code}`);
+  if (line.ref) out.push(`ref=${line.ref}`);
+  return out;
+}
+
+/** One line of ours, short: time, severity, service, event, message, then ref and outcome. */
+export function formatLine(raw, { verbose: all = false } = {}) {
+  const line = fromGoogle(raw);
+  const parts = heading(line);
+  const known = facts(line);
+  if (known.length) parts.push(paint('90', known.join(' ')));
   let out = parts.join(' ');
   if (all) {
     const rest = Object.fromEntries(

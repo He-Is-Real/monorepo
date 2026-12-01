@@ -19,8 +19,21 @@
 // --untested <AREA> lists one area's behaviours with no test).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkSinceBase } from './docs-check/since-base.mjs';
+import {
+  REGISTER,
+  RULE_ID,
+  fenced,
+  lf,
+  nextIdOf,
+  parseRegister,
+  plain,
+  sentences,
+  termFile,
+  words,
+} from './docs-check/text.mjs';
 
 // Old decision ids outside the register fail the check; cite the words or the rule id instead.
 const OLD_IDS_ENFORCED = true;
@@ -37,12 +50,6 @@ const LIMITS = {
   folder: 300,
   decided: 20,
 };
-const REGISTER = 'docs/decisions/register.md';
-const RULE_ID = String.raw`(?:REQ-[A-Z]{2,4}-\d{3}|WORK-\d{3})`;
-const ANY_ID = new RegExp(
-  String.raw`\b(?:REQ-[A-Z]{2,4}-\d{3}|WORK-\d{3}|PRIN-\d{2})\b`,
-  'g',
-);
 const RULE_LINE = new RegExp(
   String.raw`^- \*\*(${RULE_ID})\*\* (.+?)( \(planned\))?(?: \[([A-Za-z0-9.-]+)\])?$`,
 );
@@ -100,45 +107,10 @@ const base = opt('--base');
 const errors = [];
 const warnings = [];
 const fail = (where, msg) => errors.push(`${where}: ${msg}`);
-const lf = (text) => text.replace(/\r\n?/g, '\n');
 const read = (rel) =>
   lf(readFileSync(join(root, rel), 'utf8'))
     .replace(/\n$/, '')
     .split('\n');
-const words = (s) => s.trim().split(/\s+/).filter(Boolean).length;
-// Text outside "quotes" and code spans (any number of backticks), where the banned words apply.
-const plain = (s) =>
-  s
-    .replace(/(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g, '``')
-    .replace(/"[^"]*"|“[^”]*”/g, '""');
-const sentences = (s) =>
-  Math.max(
-    1,
-    (
-      plain(s)
-        .replace(/\b(e\.g|i\.e|etc)\./g, '$1')
-        .match(/[.!?](?=\s|$)/g) ?? []
-    ).length,
-  );
-
-// For each line, whether it is inside a fenced code block (the fence lines included). A fence
-// opens on three or more backticks or tildes plus an info string without backticks (so ```x``` is
-// inline code), and closes on a line that is only a fence of the same character, at least as long.
-const fenced = (lines) => {
-  let fence = null;
-  return lines.map((l) => {
-    if (fence) {
-      const c = l.match(/^\s*(`{3,}|~{3,}) *$/);
-      if (c && c[1][0] === fence[0] && c[1].length >= fence.length)
-        fence = null;
-      return true;
-    }
-    const o = l.match(/^\s*(`{3,}|~{3,})[^`]*$/);
-    if (o) fence = o[1];
-    return Boolean(o);
-  });
-};
-
 const walk = (rel) => {
   const abs = join(root, rel);
   if (!existsSync(abs)) return [];
@@ -158,23 +130,7 @@ const referenceFiles = [
   'docs/process',
   'docs/runbooks',
 ].flatMap(walk);
-const termFile = (f) =>
-  f === 'docs/product/glossary.md' || f === 'docs/product/actors.md';
-
 // --- Register -------------------------------------------------------------------------------
-const parseRegister = (lines) => {
-  const rows = [];
-  lines.forEach((line, i) => {
-    if (!line.startsWith('|')) return;
-    const cells = line
-      .split('|')
-      .slice(1, -1)
-      .map((c) => c.trim());
-    if (cells[0] === 'Id' || /^:?-+:?$/.test(cells[0])) return;
-    rows.push({ line: i + 1, cells, id: cells[0], status: cells[4] });
-  });
-  return rows;
-};
 const register = existsSync(join(root, REGISTER))
   ? parseRegister(read(REGISTER))
   : [];
@@ -185,7 +141,7 @@ const ids = new Map(); // id -> "file:line"
 const tagged = []; // { id, tag, file, from, to } for rules and principles
 
 const checkBanned = (file, n, line) => {
-  let text = plain(line).replace(/ \[[A-Za-z0-9.-]+\]$/, '');
+  const text = plain(line).replace(/ \[[A-Za-z0-9.-]+\]$/, '');
   if (/^\[[A-Za-z0-9.-]+\]$/.test(text.trim())) return;
   const notPart = termFile(file) ? text.indexOf(' Not: ') : -1;
   for (const [re, why, kind] of BANNED) {
@@ -247,45 +203,95 @@ const checkRules = (file, lines) => {
     }
     const [, id, text, , tag] = m;
     addId(id, `${file}:${n}`);
-    // A [tag]-shaped bracket that is no link: not [text](url), nor either half of [text][ref].
-    if (/(?<!\])\[[A-Za-z0-9.-]+\](?![([])/.test(plain(text)))
-      fail(
-        `${file}:${n}`,
-        `${id}: a rule has exactly one [tag], the last thing on the line; remove the others`,
-      );
-    if (words(text) > LIMITS.rule)
-      fail(
-        `${file}:${n}`,
-        `${id}: ${words(text)} words, limit ${LIMITS.rule}; split it`,
-      );
-    if (sentences(text) > LIMITS.sentences)
-      fail(
-        `${file}:${n}`,
-        `${id}: ${sentences(text)} sentences, limit ${LIMITS.sentences}; split it`,
-      );
-    const seen = new Set();
-    let j = i + 1;
-    for (; j < lines.length && /^\s+\S/.test(lines[j]); j++) {
-      checkBanned(file, j + 1, lines[j]);
-      const f = lines[j].match(/^ {2}(Why|Example|Not): \S/);
-      if (!f || seen.has(f[1])) {
-        fail(
-          `${file}:${j + 1}`,
-          `${id}: a rule is one physical line, followed only by one Why:, Example: and Not: line each; join the line or drop the extra`,
-        );
-        continue;
-      }
-      seen.add(f[1]);
-      const w = words(lines[j]) - 1;
-      if (f[1] === 'Why' && w > LIMITS.why)
-        fail(
-          `${file}:${j + 1}`,
-          `${id}: Why: is ${w} words, limit ${LIMITS.why}; keep one short reason`,
-        );
-    }
+    checkRuleText(file, n, id, text);
+    const j = checkRuleFollowers(file, id, lines, i + 1);
     if (tag) tagged.push({ id, tag, file, from: n });
     i = j - 1;
   }
+};
+
+// The rule's own text: one [tag], and the word and sentence limits.
+const checkRuleText = (file, n, id, text) => {
+  // A [tag]-shaped bracket that is no link: not [text](url), nor either half of [text][ref].
+  if (/(?<!\])\[[A-Za-z0-9.-]+\](?![([])/.test(plain(text)))
+    fail(
+      `${file}:${n}`,
+      `${id}: a rule has exactly one [tag], the last thing on the line; remove the others`,
+    );
+  if (words(text) > LIMITS.rule)
+    fail(
+      `${file}:${n}`,
+      `${id}: ${words(text)} words, limit ${LIMITS.rule}; split it`,
+    );
+  if (sentences(text) > LIMITS.sentences)
+    fail(
+      `${file}:${n}`,
+      `${id}: ${sentences(text)} sentences, limit ${LIMITS.sentences}; split it`,
+    );
+};
+
+// The indented lines after a rule: one Why:, Example: and Not: each. Returns the first line after them.
+const checkRuleFollowers = (file, id, lines, start) => {
+  const seen = new Set();
+  let j = start;
+  for (; j < lines.length && /^\s+\S/.test(lines[j]); j++) {
+    checkBanned(file, j + 1, lines[j]);
+    const f = lines[j].match(/^ {2}(Why|Example|Not): \S/);
+    if (!f || seen.has(f[1])) {
+      fail(
+        `${file}:${j + 1}`,
+        `${id}: a rule is one physical line, followed only by one Why:, Example: and Not: line each; join the line or drop the extra`,
+      );
+      continue;
+    }
+    seen.add(f[1]);
+    const w = words(lines[j]) - 1;
+    if (f[1] === 'Why' && w > LIMITS.why)
+      fail(
+        `${file}:${j + 1}`,
+        `${id}: Why: is ${w} words, limit ${LIMITS.why}; keep one short reason`,
+      );
+  }
+  return j;
+};
+
+// A principle's field lines and its closing [tag].
+const FIELD = /^(Why|Applies|Except): \S/;
+const TAG = /^\[([A-Za-z0-9.-]+)\]$/;
+
+// A principle's position and the order of its lines. Returns its fields, name -> [line, number].
+const checkPrincipleBody = (file, i, id, body) => {
+  // The position is every line before the first field; then each field once, then the tag.
+  let k = 0;
+  while (k < body.length && !FIELD.test(body[k][0]) && !TAG.test(body[k][0]))
+    k++;
+  const position = body
+    .slice(0, k)
+    .map(([l]) => l)
+    .join(' ');
+  if (!position)
+    fail(`${file}:${i + 1}`, `${id}: first line must be the position`);
+  else if (words(position) > LIMITS.position)
+    fail(
+      `${file}:${i + 1}`,
+      `${id}: position is ${words(position)} words, limit ${LIMITS.position}; shorten it`,
+    );
+  const fields = new Map();
+  body.slice(k).forEach(([l, n], x, rest) => {
+    const f = l.match(FIELD);
+    if (f && !fields.has(f[1])) fields.set(f[1], [l, n]);
+    else if (f)
+      fail(
+        `${file}:${n}`,
+        `${id}: a second ${f[1]}: line; keep one ${f[1]}: line`,
+      );
+    else if (!TAG.test(l) || x !== rest.length - 1)
+      fail(
+        `${file}:${n}`,
+        `${id}: a principle is a position, then Why:, Applies:, an optional Except: and the [tag] last; remove or move this line`,
+      );
+  });
+  return fields;
 };
 
 const checkPrinciples = (file, lines) => {
@@ -305,38 +311,7 @@ const checkPrinciples = (file, lines) => {
       .slice(i + 1, end)
       .map((l, k) => [l.trim(), i + 2 + k])
       .filter(([l]) => l);
-    // The position is every line before the first field; then each field once, then the tag.
-    const FIELD = /^(Why|Applies|Except): \S/;
-    const TAG = /^\[([A-Za-z0-9.-]+)\]$/;
-    let k = 0;
-    while (k < body.length && !FIELD.test(body[k][0]) && !TAG.test(body[k][0]))
-      k++;
-    const position = body
-      .slice(0, k)
-      .map(([l]) => l)
-      .join(' ');
-    if (!position)
-      fail(`${file}:${i + 1}`, `${id}: first line must be the position`);
-    else if (words(position) > LIMITS.position)
-      fail(
-        `${file}:${i + 1}`,
-        `${id}: position is ${words(position)} words, limit ${LIMITS.position}; shorten it`,
-      );
-    const fields = new Map();
-    body.slice(k).forEach(([l, n], x, rest) => {
-      const f = l.match(FIELD);
-      if (f && !fields.has(f[1])) fields.set(f[1], [l, n]);
-      else if (f)
-        fail(
-          `${file}:${n}`,
-          `${id}: a second ${f[1]}: line; keep one ${f[1]}: line`,
-        );
-      else if (!TAG.test(l) || x !== rest.length - 1)
-        fail(
-          `${file}:${n}`,
-          `${id}: a principle is a position, then Why:, Applies:, an optional Except: and the [tag] last; remove or move this line`,
-        );
-    });
+    const fields = checkPrincipleBody(file, i, id, body);
     const why = fields.get('Why');
     if (!why)
       fail(
@@ -363,12 +338,6 @@ const checkPrinciples = (file, lines) => {
   });
 };
 
-const NEXT_ID = /^Next id: ((REQ-[A-Z]{2,4}|WORK|PRIN)-(\d+))\s*$/;
-const nextIdOf = (lines) =>
-  lines
-    .slice(0, 10)
-    .find((l) => l.startsWith('Next id:'))
-    ?.match(NEXT_ID);
 const nextIds = []; // every file's { prefix, next: "REQ-BRW-003", num: 3, file }
 const checkNextId = (file, lines) => {
   if (termFile(file)) return;
@@ -466,139 +435,17 @@ for (const r of register) {
   }
 }
 
-// --- Changes since --base ---------------------------------------------------------------------
-if (base) {
-  const git = (...a) =>
-    execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' });
-  const mergeBase = git('merge-base', base, 'HEAD').trim();
-  // A rule or principle has changed when its full text differs from the base version's (an
-  // added, edited or deleted line all count).
-  // Lines in fenced code blocks are examples, never the rule itself.
-  const block = (lines, id) => {
-    const code = fenced(lines);
-    const i = lines.findIndex(
-      (l, k) =>
-        !code[k] && (l.startsWith(`- **${id}** `) || l.startsWith(`## ${id} `)),
-    );
-    if (i < 0) return undefined;
-    const more = lines[i].startsWith('## ')
-      ? (l, k) => code[k] || !l.startsWith('## ')
-      : (l) => /^\s+\S/.test(l);
-    let j = i + 1;
-    while (j < lines.length && more(lines[j], j)) j++;
-    return lines.slice(i, j).join('\n').trimEnd();
-  };
-  const baseLines = new Map();
-  const before = (file) => {
-    if (!baseLines.has(file)) {
-      let text = '';
-      try {
-        text = lf(
-          execFileSync('git', ['-C', root, 'show', `${mergeBase}:${file}`], {
-            encoding: 'utf8',
-            stdio: ['ignore', 'pipe', 'ignore'],
-          }),
-        );
-      } catch {
-        /* a new file */
-      }
-      baseLines.set(file, text.split('\n'));
-    }
-    return baseLines.get(file);
-  };
-  for (const t of tagged) {
-    if (block(read(t.file), t.id) === block(before(t.file), t.id)) continue;
-    const row = registerIds.get(t.tag);
-    // A new tag's row exists only if this change added it.
-    if (!row)
-      fail(
-        `${t.file}:${t.from}`,
-        `${t.id} changed: its tag [${t.tag}] has no register row; add the row in this change`,
-      );
-    else if (/^(withdrawn|replaced by)/.test(row.status))
-      fail(
-        `${t.file}:${t.from}`,
-        `${t.id} changed: its tag [${t.tag}] is ${row.status}; tag it with the decision that approved this change`,
-      );
-  }
-}
-
-// --- Ids since --base ------------------------------------------------------------------------
-// A removed id is never used again: "Next id:" never goes down, an id added since the merge base
-// is at or above that prefix's "Next id:" there, and a register row on the merge base stays
-// (withdrawn rows keep their row). Compared by prefix, so moving rules between files counts too.
-if (base) {
-  const git = (...a) =>
-    execFileSync('git', ['-C', root, ...a], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  const mergeBase = git('merge-base', base, 'HEAD').trim();
-  const show = (file) => lf(git('show', `${mergeBase}:${file}`)).split('\n');
-  const baseFiles = git(
-    'ls-tree',
-    '-r',
-    '--name-only',
-    mergeBase,
-    '--',
-    'docs/product',
-    'docs/system',
-    'docs/process/working-agreements.md',
-  )
-    .split('\n')
-    .filter((f) => f.endsWith('.md') && !termFile(f));
-  const baseNext = new Map(); // prefix -> { next, num, file }
-  const baseIds = new Set();
-  const ID_AT = new RegExp(
-    String.raw`^(?:- \*\*(${RULE_ID})\*\* |## (PRIN-\d{2}) )`,
-  );
-  for (const file of baseFiles) {
-    const lines = show(file);
-    const m = nextIdOf(lines);
-    if (m) {
-      const was = baseNext.get(m[2]);
-      if (!was || Number(m[3]) > was.num)
-        baseNext.set(m[2], { next: m[1], num: Number(m[3]), file });
-    }
-    const code = fenced(lines);
-    lines.forEach((l, i) => {
-      const id = !code[i] && l.match(ID_AT);
-      if (id) baseIds.add(id[1] ?? id[2]);
-    });
-  }
-  // Each file's counter against the highest on the merge base for its prefix, so a second file
-  // with the same prefix cannot hide a lowered one.
-  for (const now of nextIds) {
-    const was = baseNext.get(now.prefix);
-    if (was && now.num < was.num)
-      fail(
-        now.file,
-        `"Next id: ${now.next}" is lower than "Next id: ${was.next}" on the merge base; Next id never goes down (a removed id is never used again), set it back to ${was.next} or higher`,
-      );
-  }
-  for (const [id, where] of ids) {
-    const prefix = id.replace(/-\d+$/, '');
-    const was = baseNext.get(prefix);
-    if (!was || baseIds.has(id)) continue;
-    if (Number(id.split('-').at(-1)) < was.num)
-      fail(
-        where,
-        `${id} is new since the merge base but below "Next id: ${was.next}" there, so it was used before (a removed id is never used again); take the file's "Next id:" instead`,
-      );
-  }
-  let baseRegister = [];
-  try {
-    baseRegister = parseRegister(show(REGISTER));
-  } catch {
-    /* no register on the merge base */
-  }
-  for (const r of baseRegister)
-    if (!registerIds.has(r.id))
-      fail(
-        REGISTER,
-        `register row ${r.id} is on the merge base but gone now; rows are never deleted, put it back and set its status to withdrawn or replaced by <id>`,
-      );
-}
+if (base)
+  checkSinceBase({
+    root,
+    base,
+    read,
+    fail,
+    tagged,
+    ids,
+    nextIds,
+    registerIds,
+  });
 
 // --- AGENTS.md sizes (warnings) ----------------------------------------------------------------
 // The root file and each folder file, found by walking the tree (build output and dot folders

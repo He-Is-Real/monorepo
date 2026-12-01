@@ -121,16 +121,37 @@ export function stepsFor(story: StoryFixture, end: Date): Step[] {
 
 /** Everything wrong with the dataset (and the uploads it needs), or an empty list. */
 export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
-  const problems: string[] = [];
+  const problems = [...peopleProblems(data), ...taxonomyProblems(data)];
   const themeKeys = new Set(data.themes.map((t) => t.key));
-  const categoryKeys = new Set(['other', ...data.categories.map((c) => c.key)]);
   const people = new Set(data.people);
   const ids = new Set<string>();
   const slugs = new Set<string>();
   /** Each storyFile row's story: a clip's or picture's upload, or a placeholder id. */
   const files = new Map<string, string>();
 
-  if (people.has(data.moderator))
+  for (const s of data.stories) {
+    const found: string[] = [];
+    if (!/^seed_[a-z0-9_]+$/.test(s.id)) found.push('ids start with seed_');
+    if (ids.has(s.id)) found.push('duplicate id');
+    if (slugs.has(s.slug)) found.push('duplicate slug');
+    ids.add(s.id);
+    slugs.add(s.slug);
+    found.push(
+      ...storyFieldProblems(s, people, themeKeys),
+      ...storyTextProblems(s),
+      ...storyPublishingProblems(s),
+      ...storyReviewProblems(s),
+      ...storyUploadProblems(s, media, files),
+    );
+    for (const m of found) problems.push(`${s.id}: ${m}`);
+  }
+  return problems;
+}
+
+/** The moderator, the submitters and the test accounts. */
+function peopleProblems(data: Dataset): string[] {
+  const problems: string[] = [];
+  if (new Set(data.people).has(data.moderator))
     problems.push('the moderator is also a submitter');
   for (const id of [...data.people, data.moderator]) {
     if (!/^seed_[a-z0-9_]+$/.test(id))
@@ -140,6 +161,13 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
     if (data.testAccounts.includes(clerk))
       problems.push(`${clerk}: a newcomer account can't also have agreed`);
   }
+  return problems;
+}
+
+/** The categories and themes: ULID ids, name lengths and each theme's category. */
+function taxonomyProblems(data: Dataset): string[] {
+  const problems: string[] = [];
+  const categoryKeys = new Set(['other', ...data.categories.map((c) => c.key)]);
   const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
   for (const t of [...data.categories, ...data.themes]) {
     if (!ULID.test(t.id)) problems.push(`${t.key}: its id isn't a ULID`);
@@ -151,106 +179,136 @@ export function datasetProblems(data: Dataset, media: BunnyMedia): string[] {
     if (!categoryKeys.has(t.category))
       problems.push(`${t.key}: unknown category ${t.category}`);
   }
+  return problems;
+}
 
-  for (const s of data.stories) {
-    const p = (m: string) => problems.push(`${s.id}: ${m}`);
-    if (!/^seed_[a-z0-9_]+$/.test(s.id)) p('ids start with seed_');
-    if (ids.has(s.id)) p('duplicate id');
-    if (slugs.has(s.slug)) p('duplicate slug');
-    ids.add(s.id);
-    slugs.add(s.slug);
-    if (!people.has(s.submitter)) p(`unknown submitter ${s.submitter}`);
-    if (s.title.length === 0 || s.title.length > LIMITS.titleMax)
-      p('title length');
-    if (s.description.length > LIMITS.descriptionMax) p('description too long');
-    if (s.themes.length > LIMITS.themesMax) p('more than 5 themes');
-    if (s.status !== 'draft' && s.themes.length === 0)
-      p('a submitted story needs a theme (themesMin)');
-    for (const t of s.themes) if (!themeKeys.has(t)) p(`unknown theme ${t}`);
-    if (new Set(s.themes).size !== s.themes.length) p('a theme twice');
+/** A story's submitter, title, description and themes against the schema's limits. */
+function storyFieldProblems(
+  s: StoryFixture,
+  people: Set<string>,
+  themeKeys: Set<string>,
+): string[] {
+  const found: string[] = [];
+  if (!people.has(s.submitter)) found.push(`unknown submitter ${s.submitter}`);
+  if (s.title.length === 0 || s.title.length > LIMITS.titleMax)
+    found.push('title length');
+  if (s.description.length > LIMITS.descriptionMax)
+    found.push('description too long');
+  if (s.themes.length > LIMITS.themesMax) found.push('more than 5 themes');
+  if (s.status !== 'draft' && s.themes.length === 0)
+    found.push('a submitted story needs a theme (themesMin)');
+  for (const t of s.themes)
+    if (!themeKeys.has(t)) found.push(`unknown theme ${t}`);
+  if (new Set(s.themes).size !== s.themes.length) found.push('a theme twice');
+  return found;
+}
 
-    const body = s.body?.trim() ?? '';
-    if ((s.body?.length ?? 0) > LIMITS.bodyMax)
-      p('body over 10,000 characters');
-    if (s.format === 'written') {
-      if (body.length === 0) p('a written story needs its text');
-      if (
-        SUBMITTED.includes(s.status) &&
-        body.length < LIMITS.bodyMinSubmitted
-      ) {
-        p('a submitted written story needs at least 200 characters');
-      }
-      if (s.media) p('a written story has no video or audio');
-    } else {
-      if (!s.media && s.status !== 'draft')
-        p(`a ${s.format} story needs its ${s.format} once submitted`);
-      if (s.media && CLIPS[s.media.clip].kind !== s.format)
-        p(`${s.media.clip} isn't ${s.format}`);
+/** A story's text, or its video or audio, for its format and status. */
+function storyTextProblems(s: StoryFixture): string[] {
+  const found: string[] = [];
+  const body = s.body?.trim() ?? '';
+  if ((s.body?.length ?? 0) > LIMITS.bodyMax)
+    found.push('body over 10,000 characters');
+  if (s.format === 'written') {
+    if (body.length === 0) found.push('a written story needs its text');
+    if (SUBMITTED.includes(s.status) && body.length < LIMITS.bodyMinSubmitted) {
+      found.push('a submitted written story needs at least 200 characters');
     }
+    if (s.media) found.push('a written story has no video or audio');
+  } else {
+    if (!s.media && s.status !== 'draft')
+      found.push(`a ${s.format} story needs its ${s.format} once submitted`);
+    if (s.media && CLIPS[s.media.clip].kind !== s.format)
+      found.push(`${s.media.clip} isn't ${s.format}`);
+  }
+  return found;
+}
 
-    // Approval needs every upload processed.
-    if (s.status === 'approved') {
-      if (s.media && s.media.processing !== 'ready')
-        p("approved, but its media isn't ready");
-      if (s.image && s.image.processing !== 'ready')
-        p("approved, but its image isn't ready");
-      if (s.publishedDaysAgo === undefined || s.publishedDaysAgo < 0)
-        p('approved needs publishedDaysAgo');
-    } else if (s.publishedDaysAgo !== undefined) {
-      p('only approved stories are published');
-    }
+/** Publishing: only approved stories, with every upload processed and a publish date. */
+function storyPublishingProblems(s: StoryFixture): string[] {
+  const found: string[] = [];
+  // Approval needs every upload processed.
+  if (s.status === 'approved') {
+    if (s.media && s.media.processing !== 'ready')
+      found.push("approved, but its media isn't ready");
+    if (s.image && s.image.processing !== 'ready')
+      found.push("approved, but its image isn't ready");
+    if (s.publishedDaysAgo === undefined || s.publishedDaysAgo < 0)
+      found.push('approved needs publishedDaysAgo');
+  } else if (s.publishedDaysAgo !== undefined) {
+    found.push('only approved stories are published');
+  }
+  return found;
+}
 
-    const reviews = s.reviews ?? [];
-    const last = reviews[reviews.length - 1]?.decision;
-    const expected: Partial<Record<StoryStatus, string | undefined>> = {
-      approved: 'approve',
-      rejected: 'reject',
-      sent_back: 'request_changes',
-    };
-    if (s.status in expected && last !== expected[s.status]) {
-      p(`a ${s.status} story's last review is ${expected[s.status]}`);
-    }
-    if (['draft', 'pending'].includes(s.status) && reviews.length > 0) {
-      p(`a ${s.status} story has no reviews here`);
-    }
-    // Edit is pressed on a story waiting for review or published.
-    if (s.status === 'editing' && last !== undefined && last !== 'approve') {
-      p('an editing story was taken down while pending or published');
-    }
-    if (reviews.slice(0, -1).some((r) => r.decision !== 'request_changes')) {
-      p('only a request for changes comes before the last review');
-    }
-    for (const r of reviews) {
-      if (
-        (r.decision === 'reject' || r.decision === 'request_changes') &&
-        !r.feedback
-      ) {
-        p(`${r.decision} needs pastoral feedback`);
-      }
-    }
-
-    // Every upload a story uses (past its draft) must have been uploaded once (upload.ts).
-    if (s.media && !media.clips[s.media.clip])
-      p(`${s.media.clip} hasn't been uploaded (bunny-media.json)`);
-    if (s.image && !media.images[s.image.file])
-      p(`${s.image.file} hasn't been uploaded (bunny-media.json)`);
-
-    // A story points only at its own storyFile rows, so each upload belongs to one story;
-    // another story with the same clip uses a placeholder of its own, and is never public.
-    const placeholder = s.media?.placeholder;
-    if (placeholder !== undefined) {
-      if (!PLACEHOLDER.test(placeholder))
-        p(`placeholder ${placeholder} isn't 00000000-0000-0000-0000-<12 hex>`);
-      if (s.status === 'approved') p('a placeholder file is never public');
-    }
-    const key = placeholder ?? (s.media && `clip ${s.media.clip}`);
-    for (const k of [key, s.image && `image ${s.image.file}`]) {
-      if (!k) continue;
-      if (files.has(k)) p(`${k} is already ${files.get(k)}'s`);
-      else files.set(k, s.id);
+/** The moderators' reviews, against the story's final status. */
+function storyReviewProblems(s: StoryFixture): string[] {
+  const found: string[] = [];
+  const reviews = s.reviews ?? [];
+  const last = reviews[reviews.length - 1]?.decision;
+  const expected: Partial<Record<StoryStatus, string | undefined>> = {
+    approved: 'approve',
+    rejected: 'reject',
+    sent_back: 'request_changes',
+  };
+  if (s.status in expected && last !== expected[s.status]) {
+    found.push(`a ${s.status} story's last review is ${expected[s.status]}`);
+  }
+  if (['draft', 'pending'].includes(s.status) && reviews.length > 0) {
+    found.push(`a ${s.status} story has no reviews here`);
+  }
+  // Edit is pressed on a story waiting for review or published.
+  if (s.status === 'editing' && last !== undefined && last !== 'approve') {
+    found.push('an editing story was taken down while pending or published');
+  }
+  if (reviews.slice(0, -1).some((r) => r.decision !== 'request_changes')) {
+    found.push('only a request for changes comes before the last review');
+  }
+  for (const r of reviews) {
+    if (
+      (r.decision === 'reject' || r.decision === 'request_changes') &&
+      !r.feedback
+    ) {
+      found.push(`${r.decision} needs pastoral feedback`);
     }
   }
-  return problems;
+  return found;
+}
+
+/**
+ * A story's uploads: uploaded once (upload.ts), and each storyFile row belonging to one story.
+ * `files` collects every row's owner across the stories checked so far.
+ */
+function storyUploadProblems(
+  s: StoryFixture,
+  media: BunnyMedia,
+  files: Map<string, string>,
+): string[] {
+  const found: string[] = [];
+  // Every upload a story uses (past its draft) must have been uploaded once (upload.ts).
+  if (s.media && !media.clips[s.media.clip])
+    found.push(`${s.media.clip} hasn't been uploaded (bunny-media.json)`);
+  if (s.image && !media.images[s.image.file])
+    found.push(`${s.image.file} hasn't been uploaded (bunny-media.json)`);
+
+  // A story points only at its own storyFile rows, so each upload belongs to one story;
+  // another story with the same clip uses a placeholder of its own, and is never public.
+  const placeholder = s.media?.placeholder;
+  if (placeholder !== undefined) {
+    if (!PLACEHOLDER.test(placeholder))
+      found.push(
+        `placeholder ${placeholder} isn't 00000000-0000-0000-0000-<12 hex>`,
+      );
+    if (s.status === 'approved')
+      found.push('a placeholder file is never public');
+  }
+  const key = placeholder ?? (s.media && `clip ${s.media.clip}`);
+  for (const k of [key, s.image && `image ${s.image.file}`]) {
+    if (!k) continue;
+    if (files.has(k)) found.push(`${k} is already ${files.get(k)}'s`);
+    else files.set(k, s.id);
+  }
+  return found;
 }
 
 /** The variables for the seed script. Throws if the dataset or its uploads have a problem. */
