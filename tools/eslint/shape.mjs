@@ -1,4 +1,4 @@
-// The code-shape rules (Joel, 1 Dec 2026, SHP-1 and SHP-2; the shaping-code skill). Every project's
+// The code-shape rules (Joel, 1 Dec 2026; the shaping-code skill). Every project's
 // eslint.config.mjs spreads the root config, which spreads `shapeConfigs`.
 //
 // - A production file holds at most 500 lines of code (blank lines and comments not counted), and a
@@ -77,12 +77,12 @@ const noQueryInController = {
     type: 'problem',
     docs: {
       description:
-        'A controller runs no SurrealDB query and holds no SurrealQL: its feature store does (SHP-1).',
+        'A controller runs no SurrealDB query and holds no SurrealQL: its feature store does.',
     },
     schema: [],
     messages: {
-      call: "SHP-1: a controller runs no SurrealDB query ({{name}}); call the feature's store (<feature>.store.ts).",
-      text: "SHP-1: SurrealQL in a controller; it belongs in the feature's store (<feature>.store.ts).",
+      call: "A controller runs no SurrealDB query ({{name}}); call the feature's store (<feature>.store.ts).",
+      text: "SurrealQL in a controller; it belongs in the feature's store (<feature>.store.ts).",
     },
   },
   create(context) {

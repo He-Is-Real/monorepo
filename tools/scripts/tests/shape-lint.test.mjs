@@ -1,4 +1,4 @@
-// tools/eslint/shape.mjs: the code-shape lint rules (SHP-1, SHP-2), through the root
+// tools/eslint/shape.mjs: the code-shape lint rules (the shaping-code skill), through the root
 // eslint.config.mjs as every project loads it.
 //
 //   node --test tools/scripts/tests/
@@ -20,7 +20,7 @@ const CONTROLLER = 'apps/api-user/src/app/probe/probe.controller.ts';
 const STORE = 'apps/api-user/src/app/probe/probe.store.ts';
 const QUERY = 'heisreal/no-query-in-controller';
 
-describe('no SurrealDB query in a controller (SHP-1)', () => {
+describe('no SurrealDB query in a controller', () => {
   const refused = [
     ['runQuery', `export const f = (db: unknown) => runQuery(db, 'RETURN 1');`],
     ['db.query', `export const f = (db: any) => db.query('RETURN 1');`],
@@ -80,7 +80,7 @@ describe('no SurrealDB query in a controller (SHP-1)', () => {
   });
 });
 
-describe('file size and complexity (SHP-2)', () => {
+describe('file size and complexity', () => {
   const branches = Array.from(
     { length: 16 },
     (_, i) => `if (x === ${i}) return ${i};`,

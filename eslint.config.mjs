@@ -41,7 +41,7 @@ export default [
       ],
     },
   },
-  // File size, function complexity and no queries in controllers (SHP-1, SHP-2; the shaping-code
+  // File size, function complexity and no queries in controllers (Joel, 1 Dec 2026; the shaping-code
   // skill): tools/eslint/shape.mjs.
   ...shapeConfigs,
 ];
