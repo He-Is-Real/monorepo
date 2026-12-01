@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import {
+  Chip,
+  ChipTick,
+  Field,
+  FieldHint,
+  FieldLabel,
+  Input,
+  Text,
+  Textarea,
+} from '@heisreal/web-ui';
+import { ThemePicker } from '@/components/themes/theme-picker';
+import type { ThemeCategory } from './share-api';
+import { type HeadingRef, themeRule, useLimits } from './share-steps';
+import { detailsProblem } from './step-checks';
+import { StepHeading } from './step-layout';
+import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
+import type { Draft } from './use-draft';
+
+/** The optional first name and description, and the story's themes. */
+export function DetailsStep({
+  heading,
+  draft,
+  themes,
+  checks,
+  onNext,
+  onBack,
+}: {
+  heading: HeadingRef;
+  draft: Draft;
+  themes: ThemeCategory[];
+  /** Changes when the steps at the top stopped here: show what's missing. */
+  checks: number;
+  onNext: () => void;
+  onBack: () => void;
+}) {
+  const limits = useLimits();
+  const [problem, setProblem] = useState<string | null>(null);
+  const chosen = draft.fields.themeIds;
+  const { min, max } = limits.themes;
+  /** The step's Continue check, shown; true if nothing is missing. */
+  const check = () => {
+    const p = detailsProblem(chosen, limits.themes);
+    setProblem(p);
+    return !p;
+  };
+  useEffect(() => {
+    if (checks > 0) check();
+    // Only when the steps at the top ask (`checks` changes), with the values of that moment.
+  }, [checks]);
+  const exit = useSaveAndExit(draft);
+  return (
+    <form
+      noValidate
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!check()) return;
+        if (await draft.flush()) onNext();
+      }}
+    >
+      <StepHeading heading={heading}>Add some details</StepHeading>
+      <div className="flex flex-col gap-6">
+        <Field id="story-name" hint>
+          <div>
+            <FieldLabel>
+              Your first name{' '}
+              <Text as="span" size="inherit" tone="quiet" weight="regular">
+                (optional)
+              </Text>
+            </FieldLabel>
+            {/* "Anonymous" is the name it shows when left empty, so it reads as text, not a faint example. */}
+            <Input
+              size="standard"
+              // eslint-disable-next-line @heisreal/web-ui/no-text-look -- "Anonymous" reads as the name it will show, not a faint example (placeholder colour, no piece)
+              className="placeholder:text-secondary-text focus:placeholder:text-transparent"
+              placeholder="Anonymous"
+              maxLength={80}
+              autoComplete="given-name"
+              value={draft.fields.bylineName}
+              onChange={(e) => draft.update({ bylineName: e.target.value })}
+            />
+            <FieldHint className="mt-1">
+              Shown with your story. Leave it empty to share as Anonymous.
+            </FieldHint>
+          </div>
+        </Field>
+        <Field id="story-description" hint>
+          <div>
+            <FieldLabel>
+              Brief description{' '}
+              <Text as="span" size="inherit" tone="quiet" weight="regular">
+                (optional)
+              </Text>
+            </FieldLabel>
+            <Textarea
+              className="min-h-24"
+              maxLength={5000}
+              value={draft.fields.description}
+              onChange={(e) => draft.update({ description: e.target.value })}
+            />
+            <FieldHint className="mt-1">
+              In a sentence or two, what is your story about?
+            </FieldHint>
+          </div>
+        </Field>
+        <fieldset aria-describedby="story-themes-hint">
+          <Text as="legend" weight="bold" className="mb-1.5">
+            Which themes fit your story?
+          </Text>
+          <Text
+            id="story-themes-hint"
+            size="small"
+            tone="quiet"
+            className="mb-3"
+          >
+            {chosen.length > 0
+              ? `${chosen.length} of ${max} chosen. `
+              : `${themeRule(min, max)}. `}
+            They help people find it.
+          </Text>
+          <ThemePicker
+            categories={themes}
+            chosen={chosen}
+            renderTheme={(t) => {
+              const on = chosen.includes(t.id);
+              return (
+                <Chip asChild chosen={on}>
+                  <label className="cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={on}
+                      disabled={!on && chosen.length >= max}
+                      onChange={() =>
+                        draft.update({
+                          themeIds: on
+                            ? chosen.filter((id) => id !== t.id)
+                            : [...chosen, t.id],
+                        })
+                      }
+                    />
+                    {on && <ChipTick />}
+                    {t.name}
+                  </label>
+                </Chip>
+              );
+            }}
+          />
+          {problem && (
+            <Text role="alert" size="small" tone="danger" className="mt-2">
+              {problem}
+            </Text>
+          )}
+        </fieldset>
+      </div>
+      <SaveState draft={draft} exit={exit} />
+      <StepActions draft={draft} exit={exit} onBack={onBack} />
+    </form>
+  );
+}
