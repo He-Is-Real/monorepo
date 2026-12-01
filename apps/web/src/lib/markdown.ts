@@ -38,6 +38,160 @@ export interface RenderOptions {
   topLevel?: number;
 }
 
+/** Heading levels from the page's, ids ("## Cookies {#cookies}" names its anchor; else a slug of
+ * its words, each id once), and each table's caption from the heading above it. */
+function shapeHeadings(tokens: Token[], topLevel: number) {
+  const top = Math.min(
+    ...tokens
+      .filter((t) => t.type === 'heading_open')
+      .map((t) => Number(t.tag.slice(1))),
+  );
+  const used = new Set<string>();
+  let lastHeading = '';
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.type === 'heading_open' || t.type === 'heading_close') {
+      const level = Math.min(Number(t.tag.slice(1)) - top + topLevel, 6);
+      t.tag = `h${level}`;
+    }
+    if (t.type === 'heading_open') {
+      lastHeading = shapeHeading(t, tokens[i + 1], used);
+    }
+    if (t.type === 'table_open') t.meta = { caption: lastHeading };
+  }
+}
+
+/** One heading's id and classes; returns its words. */
+function shapeHeading(t: Token, inline: Token, used: Set<string>): string {
+  const last = inline.children?.at(-1);
+  let id = '';
+  const named =
+    last?.type === 'text' && /\s*\{#([\w-]+)\}\s*$/.exec(last.content);
+  if (named && last) {
+    id = named[1];
+    last.content = last.content.slice(0, named.index);
+  }
+  const words = plain(inline).trim();
+  id ||= slug(words);
+  if (id && !used.has(id)) {
+    used.add(id);
+    t.attrSet('id', id);
+  }
+  t.attrSet('class', CLASS[t.tag as 'h2' | 'h3'] ?? CLASS.h4);
+  if (Number(t.tag.slice(1)) >= 2) t.attrJoin('class', 'scroll-mt-6');
+  return words;
+}
+
+/** Tables: each body cell names its column (data-label), and a row's first cell is its header. */
+function shapeTables(tokens: Token[]) {
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== 'table_open') continue;
+    const table: TableState = { labels: [], body: false, row: -1, cell: 0 };
+    for (
+      let j = i + 1;
+      j < tokens.length && tokens[j].type !== 'table_close';
+      j++
+    ) {
+      shapeTableToken(tokens[j], tokens[j + 1], table);
+    }
+  }
+}
+
+/** Where a table's walk has got to. */
+interface TableState {
+  /** The column names, from the header row. */
+  labels: string[];
+  /** In the body (past the header). */
+  body: boolean;
+  /** The body row (from 0). */
+  row: number;
+  /** The next cell in the row (from 0). */
+  cell: number;
+}
+
+function shapeTableToken(t: Token, next: Token, table: TableState) {
+  if (t.type === 'th_open') table.labels.push(plain(next).trim());
+  switch (t.type) {
+    case 'thead_open':
+      t.attrSet('role', 'rowgroup');
+      t.attrSet('class', CLASS.thead);
+      break;
+    case 'tbody_open':
+      table.body = true;
+      t.attrSet('role', 'rowgroup');
+      t.attrSet('class', CLASS.tbody);
+      break;
+    case 'tr_open':
+      shapeRow(t, table);
+      break;
+    case 'th_open':
+      if (!table.body) {
+        t.attrs = [];
+        t.attrSet('role', 'columnheader');
+        t.attrSet('scope', 'col');
+        t.attrSet('class', CLASS.th);
+      }
+      break;
+    case 'td_open':
+      if (table.body) shapeBodyCell(t, table);
+      break;
+    case 'td_close':
+      if (table.body && table.cell === 1) t.tag = 'th';
+      break;
+  }
+}
+
+function shapeRow(t: Token, table: TableState) {
+  table.cell = 0;
+  t.attrSet('role', 'row');
+  if (!table.body) return;
+  table.row++;
+  t.attrSet(
+    'class',
+    `${CLASS.tr} ${table.row ? CLASS.trBorder : CLASS.trFirst}`,
+  );
+}
+
+function shapeBodyCell(t: Token, table: TableState) {
+  t.attrs = [];
+  if (table.cell === 0) {
+    t.tag = 'th';
+    t.attrSet('role', 'rowheader');
+    t.attrSet('scope', 'row');
+    t.attrSet('class', CLASS.rowheader);
+  } else {
+    t.attrSet('role', 'cell');
+    t.attrSet('data-label', table.labels[table.cell] ?? '');
+    t.attrSet('class', CLASS.cell);
+  }
+  table.cell++;
+}
+
+/** The class each list, list item and note takes. */
+const BLOCK_CLASS: Partial<Record<string, string>> = {
+  bullet_list_open: CLASS.ul,
+  ordered_list_open: CLASS.ol,
+  list_item_open: CLASS.li,
+  blockquote_open: CLASS.blockquote,
+};
+
+/** Lists, notes, bold, code and links in the site's looks; https: links get rel="noreferrer". */
+function shapeBlocksAndMarks(tokens: Token[]) {
+  for (const t of tokens) {
+    const cls = BLOCK_CLASS[t.type];
+    if (cls) t.attrSet('class', cls);
+    for (const c of t.children ?? []) {
+      if (c.type === 'strong_open') c.attrSet('class', CLASS.strong);
+      if (c.type === 'code_inline') c.attrSet('class', CLASS.code);
+      if (c.type === 'link_open') {
+        c.attrSet('class', CLASS.a);
+        if (/^https:/i.test(c.attrGet('href') ?? ''))
+          c.attrSet('rel', 'noreferrer');
+      }
+    }
+  }
+}
+
 function create(): MarkdownIt {
   const md = new MarkdownIt('default', {
     html: false,
@@ -47,124 +201,10 @@ function create(): MarkdownIt {
   md.disable(['image']);
   md.validateLink = (url) => SAFE_LINK.test(url.trim());
 
-  // Ids for headings ("## Cookies {#cookies}" names its anchor; else a slug of its words),
-  // levels from the page's, and each table's caption from the heading above it.
   md.core.ruler.push('legal_structure', (state) => {
-    const tokens = state.tokens;
-    const top = Math.min(
-      ...tokens
-        .filter((t) => t.type === 'heading_open')
-        .map((t) => Number(t.tag.slice(1))),
-    );
-    const topLevel = (state.env as RenderOptions).topLevel ?? 2;
-    const used = new Set<string>();
-    let lastHeading = '';
-    for (let i = 0; i < tokens.length; i++) {
-      const t = tokens[i];
-      if (t.type === 'heading_open' || t.type === 'heading_close') {
-        const level = Math.min(Number(t.tag.slice(1)) - top + topLevel, 6);
-        t.tag = `h${level}`;
-      }
-      if (t.type === 'heading_open') {
-        const inline = tokens[i + 1];
-        const last = inline.children?.at(-1);
-        let id = '';
-        const named =
-          last?.type === 'text' && /\s*\{#([\w-]+)\}\s*$/.exec(last.content);
-        if (named && last) {
-          id = named[1];
-          last.content = last.content.slice(0, named.index);
-        }
-        lastHeading = plain(inline).trim();
-        id ||= slug(lastHeading);
-        if (id && !used.has(id)) {
-          used.add(id);
-          t.attrSet('id', id);
-        }
-        t.attrSet('class', CLASS[t.tag as 'h2' | 'h3'] ?? CLASS.h4);
-        if (Number(t.tag.slice(1)) >= 2) t.attrJoin('class', 'scroll-mt-6');
-      }
-      if (t.type === 'table_open') t.meta = { caption: lastHeading };
-    }
-    // Tables: each body cell names its column (data-label), and a row's first cell is its header.
-    for (let i = 0; i < tokens.length; i++) {
-      if (tokens[i].type !== 'table_open') continue;
-      const labels: string[] = [];
-      let body = false;
-      let row = -1;
-      let cell = 0;
-      for (
-        let j = i + 1;
-        j < tokens.length && tokens[j].type !== 'table_close';
-        j++
-      ) {
-        const t = tokens[j];
-        if (t.type === 'th_open') labels.push(plain(tokens[j + 1]).trim());
-        if (t.type === 'tbody_open') body = true;
-        if (t.type === 'tr_open') {
-          cell = 0;
-          if (body) row++;
-          t.attrSet('role', 'row');
-          if (body) {
-            t.attrSet(
-              'class',
-              `${CLASS.tr} ${row ? CLASS.trBorder : CLASS.trFirst}`,
-            );
-          }
-        }
-        if (t.type === 'thead_open') {
-          t.attrSet('role', 'rowgroup');
-          t.attrSet('class', CLASS.thead);
-        }
-        if (t.type === 'tbody_open') {
-          t.attrSet('role', 'rowgroup');
-          t.attrSet('class', CLASS.tbody);
-        }
-        if (t.type === 'th_open' && !body) {
-          t.attrs = [];
-          t.attrSet('role', 'columnheader');
-          t.attrSet('scope', 'col');
-          t.attrSet('class', CLASS.th);
-        }
-        if (t.type === 'td_open' && body) {
-          t.attrs = [];
-          if (cell === 0) {
-            t.tag = 'th';
-            t.attrSet('role', 'rowheader');
-            t.attrSet('scope', 'row');
-            t.attrSet('class', CLASS.rowheader);
-          } else {
-            t.attrSet('role', 'cell');
-            t.attrSet('data-label', labels[cell] ?? '');
-            t.attrSet('class', CLASS.cell);
-          }
-          cell++;
-        }
-        if (t.type === 'td_close' && body && cell === 1) t.tag = 'th';
-      }
-    }
-    for (const t of tokens) {
-      const cls =
-        t.type === 'bullet_list_open'
-          ? CLASS.ul
-          : t.type === 'ordered_list_open'
-            ? CLASS.ol
-            : t.type === 'list_item_open'
-              ? CLASS.li
-              : t.type === 'blockquote_open'
-                ? CLASS.blockquote
-                : null;
-      if (cls) t.attrSet('class', cls);
-      for (const c of t.children ?? []) {
-        if (c.type === 'strong_open') c.attrSet('class', CLASS.strong);
-        if (c.type === 'code_inline') c.attrSet('class', CLASS.code);
-        if (c.type === 'link_open') {
-          c.attrSet('class', CLASS.a);
-          if (/^https:/i.test(c.attrGet('href') ?? ''))
-            c.attrSet('rel', 'noreferrer');
-        }
-      }
-    }
+    shapeHeadings(state.tokens, (state.env as RenderOptions).topLevel ?? 2);
+    shapeTables(state.tokens);
+    shapeBlocksAndMarks(state.tokens);
   });
 
   const escape = md.utils.escapeHtml;
@@ -212,72 +252,93 @@ export interface TextBlock {
  */
 export function legalTextBlocks(markdown: string): TextBlock[] {
   instance ??= create();
-  const tokens = instance.parse(markdown, {});
-  const blocks: TextBlock[] = [];
-  const words = (t: Token) =>
-    (t.children ?? [])
-      .map((c) =>
-        c.type === 'text' || c.type === 'code_inline'
-          ? c.content
-          : c.type === 'softbreak' || c.type === 'hardbreak'
-            ? ' '
-            : '',
-      )
-      .join('')
-      .replace(/\s+/g, ' ')
-      .trim();
-  let heading = false;
+  const reader = new BlockReader();
+  for (const t of instance.parse(markdown, {})) reader.read(t);
+  return reader.blocks;
+}
+
+/** An inline token's words, without marks; line breaks as spaces. */
+const words = (t: Token) =>
+  (t.children ?? [])
+    .map((c) =>
+      c.type === 'text' || c.type === 'code_inline'
+        ? c.content
+        : c.type === 'softbreak' || c.type === 'hardbreak'
+          ? ' '
+          : '',
+    )
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/** Reads a legal text's tokens, in order, into plain blocks. */
+class BlockReader {
+  readonly blocks: TextBlock[] = [];
+  private heading = false;
   /** Open lists: the next item's number (null for bullets). */
-  const lists: (number | null)[] = [];
-  let bullet = '';
-  let row: string[] | null = null;
-  for (const t of tokens) {
+  private readonly lists: (number | null)[] = [];
+  /** The next text's bullet or number (a list item's first paragraph). */
+  private bullet = '';
+  /** The open table row's cells. */
+  private row: string[] | null = null;
+
+  read(t: Token) {
     switch (t.type) {
       case 'heading_open':
-        heading = true;
-        break;
       case 'heading_close':
-        heading = false;
+        this.heading = t.type === 'heading_open';
         break;
       case 'bullet_list_open':
-        lists.push(null);
-        break;
       case 'ordered_list_open':
-        lists.push(Number(t.attrGet('start') ?? 1));
-        break;
       case 'bullet_list_close':
       case 'ordered_list_close':
-        lists.pop();
+      case 'list_item_open':
+        this.list(t);
         break;
-      case 'list_item_open': {
-        const n = lists.at(-1);
-        bullet = n == null ? '• ' : `${n}. `;
-        if (n != null) lists[lists.length - 1] = n + 1;
-        break;
-      }
       case 'tr_open':
-        row = [];
-        break;
       case 'tr_close':
-        if (row?.some(Boolean))
-          blocks.push({ heading: false, text: row.join(' · ') });
-        row = null;
+        this.tableRow(t);
         break;
-      case 'inline': {
-        const text = words(t);
-        if (row) row.push(text);
-        else if (text) {
-          blocks.push({ heading, text: `${bullet}${text}` });
-          bullet = '';
-        }
+      case 'inline':
+        this.text(words(t));
         break;
-      }
       case 'fence':
       case 'code_block':
         if (t.content.trim())
-          blocks.push({ heading: false, text: t.content.trim() });
+          this.blocks.push({ heading: false, text: t.content.trim() });
         break;
     }
   }
-  return blocks;
+
+  private list(t: Token) {
+    if (t.type === 'bullet_list_open') this.lists.push(null);
+    else if (t.type === 'ordered_list_open')
+      this.lists.push(Number(t.attrGet('start') ?? 1));
+    else if (t.type === 'list_item_open') {
+      const n = this.lists.at(-1);
+      this.bullet = n == null ? '• ' : `${n}. `;
+      if (n != null) this.lists[this.lists.length - 1] = n + 1;
+    } else this.lists.pop();
+  }
+
+  private tableRow(t: Token) {
+    if (t.type === 'tr_open') {
+      this.row = [];
+      return;
+    }
+    if (this.row?.some(Boolean))
+      this.blocks.push({ heading: false, text: this.row.join(' · ') });
+    this.row = null;
+  }
+
+  private text(text: string) {
+    if (this.row) this.row.push(text);
+    else if (text) {
+      this.blocks.push({
+        heading: this.heading,
+        text: `${this.bullet}${text}`,
+      });
+      this.bullet = '';
+    }
+  }
 }

@@ -260,6 +260,19 @@ function isCategory(value: unknown): value is ThemeCategory {
   );
 }
 
+/** A summary's format and media: its length, thumbnail size and image (or null). */
+function hasMedia(s: Partial<ApiSummary>): boolean {
+  return (
+    typeof s.primaryFormat === 'string' &&
+    nullableNumber(s.durationSeconds) &&
+    nullableNumber(s.thumbnailWidth) &&
+    nullableNumber(s.thumbnailHeight) &&
+    (s.image === null ||
+      (typeof s.image?.width === 'number' &&
+        typeof s.image?.height === 'number'))
+  );
+}
+
 function isSummary(value: unknown): value is ApiSummary {
   const s = value as Partial<ApiSummary> | null;
   return (
@@ -267,13 +280,7 @@ function isSummary(value: unknown): value is ApiSummary {
     typeof s.slug === 'string' &&
     typeof s.title === 'string' &&
     typeof s.excerpt === 'string' &&
-    typeof s.primaryFormat === 'string' &&
-    nullableNumber(s.durationSeconds) &&
-    nullableNumber(s.thumbnailWidth) &&
-    nullableNumber(s.thumbnailHeight) &&
-    (s.image === null ||
-      (typeof s.image?.width === 'number' &&
-        typeof s.image?.height === 'number')) &&
+    hasMedia(s) &&
     typeof s.textLength === 'number' &&
     Array.isArray(s.themes) &&
     s.themes.every(isThemeRef) &&

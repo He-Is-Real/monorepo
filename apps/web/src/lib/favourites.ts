@@ -197,40 +197,45 @@ async function setHeart(
         sent = slot.want;
       }
     } catch (err) {
-      if (generation !== mine) return 'failed'; // someone else's page now: not theirs to change
-      if (
-        err instanceof ApiUserProblem &&
-        err.code === 'terms_agreement_required'
-      ) {
-        // What the person wants now (Codex, #117 round 3): taken off meanwhile, it stays off and
-        // nothing is kept or asked. Only from a press, never replayed on load, so the terms step
-        // can't loop.
-        const stillWanted = slot.want;
-        hearts.set(storyId, confirmed ?? false);
-        changed();
-        if (stillWanted) toTermsAgreement(storyId);
-        return 'failed';
-      }
-      if (err instanceof ApiUserProblem && err.status === 404) {
-        // The story isn't public any more: nothing to heart.
-        hearts.set(storyId, false);
-        changed();
-        return 'gone';
-      } else if (err instanceof NotSignedIn) {
-        hearts.set(storyId, confirmed ?? false);
-      } else {
-        if (confirmed === undefined) hearts.delete(storyId);
-        else hearts.set(storyId, confirmed);
-        failed = storyId;
-      }
-      changed();
-      return 'failed';
+      return failure(err);
     } finally {
       if (queue.get(storyId) === slot) {
         queue.delete(storyId);
         changed(); // no longer busy
       }
     }
+  }
+
+  /** A failed command's outcome: the heart goes back to what the server last confirmed (off when the story has gone). */
+  function failure(err: unknown): Outcome {
+    if (generation !== mine) return 'failed'; // someone else's page now: not theirs to change
+    if (
+      err instanceof ApiUserProblem &&
+      err.code === 'terms_agreement_required'
+    ) {
+      // What the person wants now (Codex, #117 round 3): taken off meanwhile, it stays off and
+      // nothing is kept or asked. Only from a press, never replayed on load, so the terms step
+      // can't loop.
+      const stillWanted = slot.want;
+      hearts.set(storyId, confirmed ?? false);
+      changed();
+      if (stillWanted) toTermsAgreement(storyId);
+      return 'failed';
+    }
+    if (err instanceof ApiUserProblem && err.status === 404) {
+      // The story isn't public any more: nothing to heart.
+      hearts.set(storyId, false);
+      changed();
+      return 'gone';
+    } else if (err instanceof NotSignedIn) {
+      hearts.set(storyId, confirmed ?? false);
+    } else {
+      if (confirmed === undefined) hearts.delete(storyId);
+      else hearts.set(storyId, confirmed);
+      failed = storyId;
+    }
+    changed();
+    return 'failed';
   }
 }
 

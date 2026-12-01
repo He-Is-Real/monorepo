@@ -37,6 +37,11 @@ const KEY: Record<AgreementName, 'termsOfUse' | 'testimonyConsent'> = {
 
 type Ready = Extract<AgreementTexts, { ok: true }>;
 
+const NAME: Record<AgreementName, string> = {
+  'terms-of-use': 'terms of use',
+  'testimony-consent': 'testimony consent',
+};
+
 /**
  * One step where a person agrees to the latest version of the terms of use or the testimony
  * consent on their account (plan 4e; 8b mockups): the sign-up terms step, "Our terms of use have
@@ -144,15 +149,8 @@ export function AgreementStep({
   }
 
   const latest = texts.latest.version;
-  const name =
-    document === 'terms-of-use' ? 'terms of use' : 'testimony consent';
+  const name = NAME[document];
   const reAgree = agreed !== null && agreed.version < latest;
-  const label =
-    document === 'terms-of-use' && !reAgree
-      ? 'I am 18 or over and agree to the terms of use.'
-      : reAgree
-        ? `I agree to version ${latest} of the ${name}.`
-        : `I agree to the ${name}.`;
 
   async function agree(event: React.FormEvent) {
     event.preventDefault();
@@ -202,19 +200,11 @@ export function AgreementStep({
         data-agreement={document}
         data-agreement-version={latest}
       >
-        {reAgree ? (
-          <Text size="intro" tone="quiet" className="mb-4">
-            You agreed to version {agreed.version} on{' '}
-            <time dateTime={agreed.agreedAt}>{shortDate(agreed.agreedAt)}</time>
-            . Here’s what’s different in version {latest}.
-          </Text>
-        ) : (
-          <Text size="intro" tone="quiet" className="mb-4">
-            {document === 'terms-of-use'
-              ? 'Please read our terms of use. You must be 18 or over to have an account.'
-              : 'Please read our testimony consent. It covers every story you submit.'}
-          </Text>
-        )}
+        <Intro
+          document={document}
+          agreed={reAgree ? agreed : null}
+          latest={latest}
+        />
 
         {problem && (
           <Notice
@@ -238,30 +228,11 @@ export function AgreementStep({
             <FullText version={latest} html={texts.latest.html} />
           </>
         ) : (
-          <>
-            {changedFrom !== null && texts.redline && (
-              <Redline
-                items={texts.redline}
-                label={`What changed in the ${name}`}
-                className="mb-4"
-              />
-            )}
-            <section
-              aria-label={`The ${name}, version ${latest}`}
-              data-legal-document={document}
-              tabIndex={0}
-              className="max-h-[50svh] overflow-y-auto rounded-xl border border-border bg-card px-4 py-4 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:px-5"
-            >
-              <LegalHtml html={texts.latest.html} />
-            </section>
-            {document === 'terms-of-use' && (
-              <p className="mt-2">
-                <TextLink kind="standalone" href={documentHref('terms-of-use')}>
-                  Read the full terms
-                </TextLink>
-              </p>
-            )}
-          </>
+          <WholeText
+            document={document}
+            texts={texts}
+            changed={changedFrom !== null}
+          />
         )}
 
         <div className="mt-6">
@@ -281,7 +252,7 @@ export function AgreementStep({
             )}
             labelClassName={textVariants({ size: 'inherit', weight: 'bold' })}
           >
-            {label}
+            {boxLabel(document, reAgree ? latest : null)}
           </Checkbox>
           {missing && (
             <Text
@@ -320,6 +291,84 @@ function title(
   return changed
     ? 'Our testimony consent has changed'
     : 'Your story and your data';
+}
+
+/** The words above the text: what the person agreed to before, or what to read. */
+function Intro({
+  document,
+  agreed,
+  latest,
+}: {
+  document: AgreementName;
+  /** The older version the person agreed to; null the first time. */
+  agreed: Agreement | null;
+  latest: number;
+}) {
+  return agreed ? (
+    <Text size="intro" tone="quiet" className="mb-4">
+      You agreed to version {agreed.version} on{' '}
+      <time dateTime={agreed.agreedAt}>{shortDate(agreed.agreedAt)}</time>.
+      Here’s what’s different in version {latest}.
+    </Text>
+  ) : (
+    <Text size="intro" tone="quiet" className="mb-4">
+      {document === 'terms-of-use'
+        ? 'Please read our terms of use. You must be 18 or over to have an account.'
+        : 'Please read our testimony consent. It covers every story you submit.'}
+    </Text>
+  );
+}
+
+/**
+ * The first time: the whole latest text, scrollable (after what changed, when a newer version
+ * was saved while the person read), and for the terms a link to their own page.
+ */
+function WholeText({
+  document,
+  texts,
+  changed,
+}: {
+  document: AgreementName;
+  texts: Ready;
+  /** A newer version was saved while the person read. */
+  changed: boolean;
+}) {
+  const name = NAME[document];
+  return (
+    <>
+      {changed && texts.redline && (
+        <Redline
+          items={texts.redline}
+          label={`What changed in the ${name}`}
+          className="mb-4"
+        />
+      )}
+      <section
+        aria-label={`The ${name}, version ${texts.latest.version}`}
+        data-legal-document={document}
+        tabIndex={0}
+        className="max-h-[50svh] overflow-y-auto rounded-xl border border-border bg-card px-4 py-4 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:px-5"
+      >
+        <LegalHtml html={texts.latest.html} />
+      </section>
+      {document === 'terms-of-use' && (
+        <p className="mt-2">
+          <TextLink kind="standalone" href={documentHref('terms-of-use')}>
+            Read the full terms
+          </TextLink>
+        </p>
+      )}
+    </>
+  );
+}
+
+/** The box's words: agreeing to `version` when re-agreeing (null the first time). */
+function boxLabel(document: AgreementName, version: number | null): string {
+  if (version !== null)
+    return `I agree to version ${version} of the ${NAME[document]}.`;
+  return document === 'terms-of-use'
+    ? 'I am 18 or over and agree to the terms of use.'
+    : `I agree to the ${NAME[document]}.`;
 }
 
 /** The latest version in full, folded away under the redline ("Read the full version N"). */
