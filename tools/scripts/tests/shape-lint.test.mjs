@@ -1,0 +1,161 @@
+// tools/eslint/shape.mjs: the code-shape lint rules (SHP-1, SHP-2), through the root
+// eslint.config.mjs as every project loads it.
+//
+//   node --test tools/scripts/tests/
+import assert from 'node:assert/strict';
+import { dirname, join } from 'node:path';
+import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { ESLint } from 'eslint';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const eslint = new ESLint({ cwd: ROOT });
+
+async function rules(code, filePath) {
+  const [result] = await eslint.lintText(code, { filePath });
+  return result.messages.map((m) => m.ruleId);
+}
+
+const CONTROLLER = 'apps/api-user/src/app/probe/probe.controller.ts';
+const STORE = 'apps/api-user/src/app/probe/probe.store.ts';
+const QUERY = 'heisreal/no-query-in-controller';
+
+describe('no SurrealDB query in a controller (SHP-1)', () => {
+  const refused = [
+    ['runQuery', `export const f = (db: unknown) => runQuery(db, 'RETURN 1');`],
+    ['db.query', `export const f = (db: any) => db.query('RETURN 1');`],
+    [
+      'this.db.query',
+      `export class C { db: any; f() { return this.db.query(X); } }`,
+    ],
+    [
+      'a transaction',
+      `export const f = async (s: any) => s.beginTransaction();`,
+    ],
+    ['db.select', `export const f = (db: any) => db.select('story');`],
+    ['tx.delete', `export const f = (tx: any) => tx.delete(id);`],
+    ['surql tag', 'export const q = surql`RETURN 1`;'],
+    ['SELECT … FROM', `export const Q = 'SELECT id FROM story WHERE x = $x';`],
+    ['UPDATE … SET', 'export const Q = `UPDATE story:x SET title = $t`;'],
+    ['DELETE', `export const Q = 'DELETE favourite WHERE in = $auth';`],
+    ['a function', 'export const Q = `RETURN fn::submit_story($id)`;'],
+    ['INSERT INTO', `export const Q = "INSERT INTO log $rows";`],
+    ['RELATE', `export const Q = 'RELATE $p->favourite->$s';`],
+    ['type:: cast', 'export const Q = `RETURN type::thing("story", $id)`;'],
+  ];
+  for (const [name, code] of refused) {
+    it(`refuses ${name}`, async () => {
+      assert.ok((await rules(code, CONTROLLER)).includes(QUERY));
+    });
+  }
+
+  const allowed = [
+    [
+      'a doc comment naming a route',
+      `/** \`PUT\`/\`DELETE /v1/account/favourites/{storyId}\`: SELECT * FROM story */\nexport const x = 1;`,
+    ],
+    ['a line comment', `// UPDATE story SET title = $t\nexport const x = 1;`],
+    ['HttpStatus.CREATED', `export const s = (H: any) => H.CREATED;`],
+    ['a route string', `export const r = 'DELETE /v1/account';`],
+    ['req.query', `export const f = (req: any) => req.query.q;`],
+    [
+      'Map#delete',
+      `export const f = (m: Map<string, number>) => m.delete('a');`,
+    ],
+    [
+      'passing the database to the store',
+      `export const f = (db: unknown) => readStory(db, 'x');`,
+    ],
+    ['English text', `export const m = 'Select a theme from the list';`],
+  ];
+  for (const [name, code] of allowed) {
+    it(`allows ${name}`, async () => {
+      assert.ok(!(await rules(code, CONTROLLER)).includes(QUERY));
+    });
+  }
+
+  it('allows queries in the store', async () => {
+    const code = `export const f = (db: any) => runQuery(db, 'SELECT id FROM story');`;
+    assert.ok(!(await rules(code, STORE)).includes(QUERY));
+  });
+});
+
+describe('file size and complexity (SHP-2)', () => {
+  const branches = Array.from(
+    { length: 16 },
+    (_, i) => `if (x === ${i}) return ${i};`,
+  );
+  const complex = `export function f(x: number) { ${branches.join(' ')} return -1; }\n`;
+  const long =
+    Array.from({ length: 501 }, (_, i) => `export const a${i} = ${i};`).join(
+      '\n',
+    ) + '\n';
+  const longWithBlanksAndComments =
+    Array.from(
+      { length: 500 },
+      (_, i) => `export const a${i} = ${i};\n\n// note`,
+    ).join('\n') + '\n';
+
+  const production = [
+    'apps/api-user/src/app/probe/probe.store.ts',
+    'apps/web/src/app/probe/page.tsx',
+    'libs/database/src/lib/probe.ts',
+    'tools/scripts/probe.mjs',
+    'tools/eslint/probe.mjs',
+  ];
+  for (const file of production) {
+    it(`refuses a complexity of 16 and 501 lines of code in ${file}`, async () => {
+      const code = file.endsWith('.mjs')
+        ? complex.replace(': number', '')
+        : complex;
+      assert.ok((await rules(code, file)).includes('complexity'));
+      assert.ok((await rules(long, file)).includes('max-lines'));
+    });
+  }
+
+  it('counts neither blank lines nor comments', async () => {
+    const file = 'libs/database/src/lib/probe.ts';
+    assert.ok(
+      !(await rules(longWithBlanksAndComments, file)).includes('max-lines'),
+    );
+  });
+
+  const exempt = [
+    'apps/api-user/src/app/probe/probe.spec.ts',
+    'apps/web/src/app/probe/page.test.tsx',
+    'apps/api-user/src/app/probe/probe.int-spec.ts',
+    'apps/api-public-read/scale/probe.scale-spec.ts',
+    'apps/media-worker/compat/probe.compat-spec.ts',
+    'apps/web/e2e/probe.ts',
+    'apps/api-public-read/integration/probe.ts',
+    'libs/database/integration/support/probe.ts',
+    'apps/dev-seed/testing/index.ts',
+    'libs/auth/src/testing.ts',
+    'tools/scripts/tests/probe.test.mjs',
+    'tools/scripts/tests/fixtures/probe.mjs',
+  ];
+  for (const file of exempt) {
+    it(`exempts ${file}`, async () => {
+      const code = file.endsWith('.mjs')
+        ? complex.replace(': number', '')
+        : complex;
+      const found = [
+        ...(await rules(code, file)),
+        ...(await rules(long, file)),
+      ];
+      assert.ok(
+        !found.includes('complexity') && !found.includes('max-lines'),
+        found.join(),
+      );
+    });
+  }
+
+  it('ignores generated output', async () => {
+    for (const file of [
+      'apps/web/.next/server/probe.js',
+      'apps/api-user/dist/main.js',
+    ]) {
+      assert.equal(await eslint.isPathIgnored(join(ROOT, file)), true, file);
+    }
+  });
+});

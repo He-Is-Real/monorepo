@@ -1,11 +1,17 @@
 import nx from '@nx/eslint-plugin';
+import { shapeConfigs } from './tools/eslint/shape.mjs';
 
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
   ...nx.configs['flat/javascript'],
   {
-    ignores: ['**/dist', '**/out-tsc', '**/vitest.config.*.timestamp*'],
+    ignores: [
+      '**/dist',
+      '**/.next',
+      '**/out-tsc',
+      '**/vitest.config.*.timestamp*',
+    ],
   },
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
@@ -35,4 +41,7 @@ export default [
       ],
     },
   },
+  // File size, function complexity and no queries in controllers (SHP-1, SHP-2; the shaping-code
+  // skill): tools/eslint/shape.mjs.
+  ...shapeConfigs,
 ];
