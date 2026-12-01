@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type APIRequestContext, expect, test } from '@playwright/test';
+import { type APIRequestContext, expect, test } from './policy-watch';
 import { Contract } from '@heisreal/contracts/testing';
 import { fixtureToken, STUB_URL, STUB_USER_URL } from './servers';
 

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from './policy-watch';
 import { expectNoHorizontalOverflow } from './helpers';
 
 // An audio story's shape is its thumbnail's (Joel, 2026-10-24): the person's own picture, or

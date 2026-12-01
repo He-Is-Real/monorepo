@@ -14,6 +14,7 @@ import {
 import { parseBrowseSearch } from '@/lib/browse-query';
 import { holdUntilResponse } from '@/lib/request-end';
 import { robotsNoindex, serverNow } from '@/lib/config';
+import { pagePolicy } from '@/lib/content-security-policy';
 import {
   cacheFields,
   clientFields,
@@ -35,7 +36,7 @@ import {
  *    index or follow it (Next's own trailing-slash redirects run before the proxy; they point at
  *    pages that carry it). The layout's robots meta tag says the same for pages.
  *
- * 2. The security headers (`SECURITY_HEADERS` below), on every answer the proxy sees, errors
+ * 2. The security headers (`SECURITY_HEADERS` below) and the page policy, on every answer the proxy sees, errors
  *    and not-found pages included.
  *
  * 3. Rate limits (Joel 2026-11-21): page loads and server actions (which arrive as POSTs
@@ -151,7 +152,8 @@ const isStaticFile = (pathname: string) =>
 /**
  * The website's security headers (Joel, HDR-1 and HDR-2, 1 Dec 2026). No site may show our pages
  * in a frame (REQ-LOOK-049): `frame-ancestors` for current browsers, X-Frame-Options for old
- * ones. The policy carries that one directive only; the full page policy is still to be decided.
+ * ones. The enforced policy carries that one directive only; the full page policy (HDR-3) is
+ * report-only for now and added in `responseHeaders` (lib/content-security-policy.ts).
  * Links to other sites carry only our site name (Bunny's allowed-site lists need it, so not
  * `no-referrer`). A pop-up a page opens (a Stripe or Clerk window) keeps its link back to it.
  * The Permissions-Policy switches off device features no page uses. Full screen, picture in
@@ -182,9 +184,13 @@ const SECURITY_HEADERS: Record<string, string> = {
     .join(', '),
 };
 
-/** The security headers, and the note telling search engines not to index dev (see above). */
+/**
+ * The security headers, the page policy (report-only, built from this copy's environment) and
+ * the note telling search engines not to index dev (see above).
+ */
 const responseHeaders = (): Record<string, string> => ({
   ...SECURITY_HEADERS,
+  'Content-Security-Policy-Report-Only': pagePolicy(),
   ...(robotsNoindex() ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}),
 });
 

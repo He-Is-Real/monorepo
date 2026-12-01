@@ -148,6 +148,27 @@ export default [
       ],
     },
   },
+  // e2e tests take `test` from e2e/policy-watch.ts, which fails a test when the browser reports that the
+  // page policy would refuse a load (HDR-3).
+  {
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/policy-watch.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message:
+                "Import test from './policy-watch', which fails on page policy refusals.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: [API_USER_CLIENT],
     rules: {

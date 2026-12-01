@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { enlargeText, expectNoHorizontalOverflow } from './helpers';
 import { STUB_USER_URL, WEB_DOWN_URL, WEB_SIGNED_IN_URL } from './servers';

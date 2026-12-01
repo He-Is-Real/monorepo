@@ -4,7 +4,7 @@ import {
   type Page,
   type Route,
   test,
-} from '@playwright/test';
+} from './policy-watch';
 import { randomUUID } from 'node:crypto';
 import {
   browseFilters,

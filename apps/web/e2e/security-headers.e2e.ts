@@ -1,4 +1,5 @@
-import { type APIResponse, expect, test } from '@playwright/test';
+import { type APIResponse, expect, test } from './policy-watch';
+import { STUB_PORT, STUB_USER_URL, WEB_SIGNED_IN_PORT } from './servers';
 
 // The website's security headers (Joel, HDR-1 and HDR-2, 1 Dec 2026), set by proxy.ts on every
 // answer: pages, the not-found page, a crash, /health and build files. One device: none of this
@@ -30,6 +31,13 @@ function expectSecurityHeaders(res: APIResponse, path: string) {
     'autoplay',
   ])
     expect(permissions, where).not.toContain(kept);
+  // The full page policy (HDR-3) only reports for now; framing stays refused by the line above.
+  expect(h['content-security-policy-report-only'], where).toMatch(
+    /^default-src 'self'; script-src 'self' 'unsafe-inline' /,
+  );
+  expect(h['content-security-policy-report-only'], where).not.toContain(
+    'frame-ancestors',
+  );
   expect(h['x-powered-by'], where).toBeUndefined();
   expect(h['strict-transport-security'], where).toBeUndefined();
 }
@@ -59,18 +67,87 @@ test('every answer carries the security headers, errors, /health and build files
   expect((await request.get('/no-such-page')).status()).toBe(404);
 });
 
-test('another website cannot show a page inside a frame (REQ-LOOK-049)', async ({
-  page,
-  baseURL,
+/** The page policy's directives, by name, from its header. */
+function policy(res: APIResponse): Record<string, string[]> {
+  const header = res.headers()['content-security-policy-report-only'] ?? '';
+  return Object.fromEntries(
+    header.split('; ').map((d) => {
+      const [name, ...sources] = d.split(' ');
+      return [name, sources];
+    }),
+  );
+}
+
+test('the page policy names only the sites the pages use, with this environment’s addresses (REQ-DIR-033)', async ({
+  request,
 }) => {
-  // A page from another site (about:blank stands for it) frames the About page.
-  const framed = `${baseURL}/about`;
-  await page.setContent(`<iframe src="${framed}" title="framed"></iframe>`);
-  const frame = page.frameLocator('iframe[title="framed"]');
-  // The browser refuses to show it: none of the page's content appears in the frame.
-  await page.waitForLoadState('load');
-  await expect(frame.getByRole('heading', { level: 1 })).toHaveCount(0);
-  // The same page loads normally on its own.
-  await page.goto('/about');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  // The signed-in server: its browser calls api-user and api-admin (both the stub api-user).
+  const res = await request.get(
+    `http://localhost:${WEB_SIGNED_IN_PORT}/donate`,
+  );
+  expect(res.status()).toBe(200);
+  const media = `http://127.0.0.1:${STUB_PORT}`;
+  expect(policy(res)).toEqual({
+    'default-src': ["'self'"],
+    'script-src': [
+      "'self'",
+      "'unsafe-inline'",
+      'https://challenges.cloudflare.com',
+      'https://js.stripe.com',
+      'https://*.js.stripe.com',
+    ],
+    'style-src': ["'self'", "'unsafe-inline'"],
+    'img-src': [
+      "'self'",
+      'blob:',
+      'https://img.clerk.com',
+      media,
+      STUB_USER_URL,
+    ],
+    'media-src': ["'self'", 'blob:'],
+    'font-src': ["'self'"],
+    'connect-src': [
+      "'self'",
+      STUB_USER_URL,
+      'https://*.protect.clerk.com:*',
+      'https://api.stripe.com',
+      'https://video.bunnycdn.com',
+    ],
+    'frame-src': [
+      media,
+      'https://challenges.cloudflare.com',
+      'https://js.stripe.com',
+      'https://*.js.stripe.com',
+      'https://hooks.stripe.com',
+    ],
+    'worker-src': ["'self'", 'blob:'],
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+  });
+  // No report address: nothing collects reports (REQ-DIR-033).
+  expect(res.headers()['content-security-policy-report-only']).not.toMatch(
+    /report-(uri|to)/,
+  );
+});
+
+test.describe('framed', () => {
+  // The browser's refusal to frame the page is this test's point, not a page policy gap.
+  test.use({ expectedRefusals: [/directive: "frame-ancestors 'none'"/] });
+
+  test('another website cannot show a page inside a frame (REQ-LOOK-049)', async ({
+    page,
+    baseURL,
+  }) => {
+    // A page from another site (about:blank stands for it) frames the About page.
+    const framed = `${baseURL}/about`;
+    await page.setContent(`<iframe src="${framed}" title="framed"></iframe>`);
+    const frame = page.frameLocator('iframe[title="framed"]');
+    // The browser refuses to show it: none of the page's content appears in the frame.
+    await page.waitForLoadState('load');
+    await expect(frame.getByRole('heading', { level: 1 })).toHaveCount(0);
+    // The same page loads normally on its own.
+    await page.goto('/about');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  });
 });

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
   STUB_SLOW_URL,

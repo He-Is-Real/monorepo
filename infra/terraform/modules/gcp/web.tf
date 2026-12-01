@@ -13,6 +13,18 @@ resource "google_service_account" "web" {
   display_name = "Cloud Run: web"
 }
 
+locals {
+  web_bunny_env = merge(
+    var.api_public_read_media == null ? {} : {
+      BUNNY_STREAM_CDN_URL = "https://${var.api_public_read_media.stream_cdn_hostname}"
+      BUNNY_IMAGES_CDN_URL = "https://${var.api_public_read_media.images_cdn_hostname}"
+    },
+    var.api_user_image_uploads == null ? {} : {
+      BUNNY_STORAGE_URL = "https://${var.api_user_image_uploads.s3_host}"
+    },
+  )
+}
+
 resource "google_cloud_run_v2_service" "web" {
   project             = var.project_id
   name                = "web"
@@ -130,6 +142,17 @@ resource "google_cloud_run_v2_service" "web" {
             secret  = google_secret_manager_secret.website_key.secret_id
             version = google_secret_manager_secret_version.website_key.version
           }
+        }
+      }
+
+      # The page policy's Bunny addresses (HDR-3, apps/web/src/lib/content-security-policy.ts):
+      # the two picture hosts and the images zone's upload host, as origins. Left out while
+      # media signing or image uploads are off: the policy then names no host for them.
+      dynamic "env" {
+        for_each = local.web_bunny_env
+        content {
+          name  = env.key
+          value = env.value
         }
       }
 

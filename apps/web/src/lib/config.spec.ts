@@ -1,4 +1,5 @@
 import {
+  clerkFrontendHost,
   e2eFixtures,
   e2eSignedInName,
   clerkPublishableKey,
@@ -105,5 +106,23 @@ describe('e2eSignedInName (the e2e signed-in fixture)', () => {
     expect(e2eSignedInName()).toBeUndefined();
     process.env['E2E_FIXTURES'] = 'true';
     expect(e2eSignedInName()).toBe('Ann Example');
+  });
+});
+
+describe('clerkFrontendHost', () => {
+  withEnv(['CLERK_PUBLISHABLE_KEY']);
+
+  it('reads the Clerk instance address from the publishable key, for the page policy (REQ-DIR-033)', () => {
+    // dev's key (apps/web/.env).
+    process.env['CLERK_PUBLISHABLE_KEY'] =
+      'pk_test_c3VwZXJiLW1pbmstODk2Ny5jbGVyay5hY2NvdW50cy5kZXYk';
+    expect(clerkFrontendHost()).toBe('superb-mink-8967.clerk.accounts.dev');
+  });
+
+  it('leaves Clerk out when the key holds no address', () => {
+    process.env['CLERK_PUBLISHABLE_KEY'] = 'pk_live_abc123';
+    expect(clerkFrontendHost()).toBeUndefined();
+    delete process.env['CLERK_PUBLISHABLE_KEY'];
+    expect(clerkFrontendHost()).toBeUndefined();
   });
 });

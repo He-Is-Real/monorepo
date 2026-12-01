@@ -113,15 +113,7 @@ export function indexingAllowed(): boolean {
  * `apiUserUrl()`: https, or http for localhost only; otherwise undefined.
  */
 export function apiAdminUrl(): string | undefined {
-  const raw = process.env['API_ADMIN_URL']?.trim().replace(/\/+$/, '');
-  if (!raw) return undefined;
-  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(raw);
-  if (validOrigin(raw) && (raw.startsWith('https://') || local)) return raw;
-  writeLog(
-    'ERROR',
-    'API_ADMIN_URL is not an https origin without a path (http only for localhost); ignoring it',
-  );
-  return undefined;
+  return browserOrigin('API_ADMIN_URL');
 }
 
 /**
@@ -132,15 +124,79 @@ export function apiAdminUrl(): string | undefined {
  * api-user stay empty, and nothing else changes.
  */
 export function apiUserUrl(): string | undefined {
-  const raw = process.env['API_USER_URL']?.trim().replace(/\/+$/, '');
+  return browserOrigin('API_USER_URL');
+}
+
+/**
+ * An origin the browser itself talks to, from the variable `name`: https, or http for localhost
+ * only (local runs and e2e). Unset = undefined; malformed = logged and undefined.
+ */
+function browserOrigin(name: string): string | undefined {
+  const raw = process.env[name]?.trim().replace(/\/+$/, '');
   if (!raw) return undefined;
   const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(raw);
   if (validOrigin(raw) && (raw.startsWith('https://') || local)) return raw;
   writeLog(
     'ERROR',
-    'API_USER_URL is not an https origin without a path (http only for localhost); ignoring it',
+    `${name} is not an https origin without a path (http only for localhost); ignoring it`,
   );
   return undefined;
+}
+
+/**
+ * The Clerk instance's own address (its Frontend API host, which serves Clerk's browser script
+ * and answers its calls), read from the publishable key: the part after `pk_test_`/`pk_live_`
+ * is that host and a `$`, in base64. Undefined when no key is set or it holds no host.
+ */
+export function clerkFrontendHost(): string | undefined {
+  const key = clerkPublishableKey();
+  if (!key) return undefined;
+  let decoded: string;
+  try {
+    decoded = atob(key.replace(/^pk_(test|live)_/, ''));
+  } catch {
+    decoded = '';
+  }
+  const host = decoded.replace(/\$$/, '');
+  if (decoded.endsWith('$') && DNS_NAME.test(host)) return host;
+  writeLog(
+    'ERROR',
+    'CLERK_PUBLISHABLE_KEY holds no Clerk address; the page policy leaves Clerk out',
+  );
+  return undefined;
+}
+
+/** Bunny's player, where every story and site video plays (its frames). */
+const BUNNY_PLAYER = 'https://player.mediadelivery.net';
+
+export interface BunnyOrigins {
+  /** The player's frames. */
+  player: string;
+  /** The two picture hosts (Stream's and our images zone), where set. */
+  pictures: string[];
+  /** The images storage zone's S3 host, where the share page uploads pictures, if set. */
+  storage: string | undefined;
+}
+
+/**
+ * The Bunny addresses the browser loads from, for the page policy (proxy.ts), set by OpenTofu
+ * per environment: `BUNNY_STREAM_CDN_URL` and `BUNNY_IMAGES_CDN_URL` (pictures) and
+ * `BUNNY_STORAGE_URL` (picture uploads). Each is an origin as for `apiUserUrl()`. e2e only
+ * (`E2E_FIXTURES=true`): `E2E_BUNNY_PLAYER_URL` puts the stub's player in place of Bunny's.
+ */
+export function bunnyOrigins(): BunnyOrigins {
+  const pictures = [
+    browserOrigin('BUNNY_STREAM_CDN_URL'),
+    browserOrigin('BUNNY_IMAGES_CDN_URL'),
+  ].filter((o): o is string => !!o);
+  const stubPlayer = e2eFixtures()
+    ? browserOrigin('E2E_BUNNY_PLAYER_URL')
+    : undefined;
+  return {
+    player: stubPlayer ?? BUNNY_PLAYER,
+    pictures,
+    storage: browserOrigin('BUNNY_STORAGE_URL'),
+  };
 }
 
 /**

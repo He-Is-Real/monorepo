@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from './policy-watch';
 import { GLYPH_SOURCE } from '../src/lib/card-glyphs';
 import {
   expectNoHorizontalOverflow,

@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './policy-watch';
 import { STUB_PORT, WEB_NO_KEYS_PORT } from './servers';
 
 // The website refuses to start when deployed without its log keys (writing-logs skill; like

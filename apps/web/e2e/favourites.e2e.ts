@@ -6,7 +6,7 @@ import {
   type Request,
   test,
   type TestInfo,
-} from '@playwright/test';
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
 import {
   browseFilters,

@@ -173,6 +173,7 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ The temporary database build is replaced by the official release
 - ⚪ The automatic planning account stops reading dev's logs
 - ✅ Other websites can't show our pages inside a frame, and every answer carries the basic browser safety settings
+- 🟡 The website's list of allowed outside sites only reports for now; it starts blocking once the tests on dev run clean
 
 ## Go live ⚪
 

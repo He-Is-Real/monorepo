@@ -2,7 +2,7 @@
 
 Who: anyone building the site and the services behind it.
 Data: none.
-Next id: REQ-DIR-033
+Next id: REQ-DIR-034
 
 These lines say what we build with today. None is a promise to users; the behaviour files hold those. Engineering may change anything not written here, as long as every behaviour still holds. Changing a line on this page comes to the founder with the reason, the cost and the benefit.
 
@@ -38,6 +38,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 - **REQ-DIR-013** The API contract files (OpenAPI) are the source of truth for every API. [BE-2]
 - **REQ-DIR-014** No framework workarounds: use the standard way or drop the feature. [BE-2]
 - **REQ-DIR-032** Every website page and API answer carries a basic set of security headers, set by Helmet in the shared HTTP library for the APIs and by the request proxy for the website. Framework redirects before the proxy hold no page and are left as they are. [HDR-2]
+- **REQ-DIR-033** Every website page carries a content security policy naming only the sites its pages use, built from each environment's settings when the server runs. It only reports until the browser tests and the dev behaviour suite run clean, and nothing collects its reports. [HDR-3]
 
 ## Outside services
 
