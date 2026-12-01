@@ -321,58 +321,69 @@ export function decisionRefusal(
     };
   }
   if (err instanceof ApiUserProblem) {
-    const p = err.problem as { code?: string; availableAt?: string };
-    switch (p.code) {
-      case 'already_decided':
-        return {
-          message: 'Another moderator has already decided this story.',
-          refresh: true,
-        };
-      case 'wrong_status':
-        return {
-          message:
-            'This story changed since you opened it. Here it is as it is now.',
-          refresh: true,
-        };
-      case 'media_recently_uploaded':
-        return {
-          message: p.availableAt
-            ? `The ${what} is still being processed. You can ${verb} from ${fromTime(p.availableAt)}.`
-            : `The ${what} is still being processed. Try again in a few minutes.`,
-        };
-      case 'media_still_processing':
-        return {
-          message: `The ${what} is still being processed. Try again in a few minutes.`,
-          anyway: true,
-        };
-      case 'media_not_ready':
-        return {
-          message: `The ${what} hasn’t finished processing, so you can’t ${verb} yet.`,
-        };
-      case 'picture_changed_at_bunny':
-        // Joel, 2026-11-17: approve anyway can't fix it; sending it back can.
-        return {
-          message:
-            'The picture changed at Bunny. Send it back so the person sends again.',
-        };
-      case 'testimony_consent_required':
-        return {
-          message:
-            'This story can’t go on the site: the person hasn’t agreed to the testimony consent.',
-        };
-      case 'validation_failed':
-        return {
-          message: err.problem.errors?.[0]?.message ?? 'Check your note.',
-        };
-    }
-    if (err.status === 404) {
-      return {
-        message: 'This story is no longer here. It may have been deleted.',
-        refresh: true,
-      };
-    }
+    const refusal = problemRefusal(err, what, verb);
+    if (refusal) return refusal;
   }
   return { message: moderationProblem(err) };
+}
+
+/** api-admin's refusal codes (and a story gone), in words; null for any other problem. */
+function problemRefusal(
+  err: ApiUserProblem,
+  what: string,
+  verb: string,
+): Refusal | null {
+  const p = err.problem as { code?: string; availableAt?: string };
+  switch (p.code) {
+    case 'already_decided':
+      return {
+        message: 'Another moderator has already decided this story.',
+        refresh: true,
+      };
+    case 'wrong_status':
+      return {
+        message:
+          'This story changed since you opened it. Here it is as it is now.',
+        refresh: true,
+      };
+    case 'media_recently_uploaded':
+      return {
+        message: p.availableAt
+          ? `The ${what} is still being processed. You can ${verb} from ${fromTime(p.availableAt)}.`
+          : `The ${what} is still being processed. Try again in a few minutes.`,
+      };
+    case 'media_still_processing':
+      return {
+        message: `The ${what} is still being processed. Try again in a few minutes.`,
+        anyway: true,
+      };
+    case 'media_not_ready':
+      return {
+        message: `The ${what} hasn’t finished processing, so you can’t ${verb} yet.`,
+      };
+    case 'picture_changed_at_bunny':
+      // Joel, 2026-11-17: approve anyway can't fix it; sending it back can.
+      return {
+        message:
+          'The picture changed at Bunny. Send it back so the person sends again.',
+      };
+    case 'testimony_consent_required':
+      return {
+        message:
+          'This story can’t go on the site: the person hasn’t agreed to the testimony consent.',
+      };
+    case 'validation_failed':
+      return {
+        message: err.problem.errors?.[0]?.message ?? 'Check your note.',
+      };
+  }
+  if (err.status === 404) {
+    return {
+      message: 'This story is no longer here. It may have been deleted.',
+      refresh: true,
+    };
+  }
+  return null;
 }
 
 /**
