@@ -2,7 +2,6 @@
 
 import { ErrorReference } from '@/components/errors/error-reference';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { loadMoreStories } from '@/app/stories/actions';
 import {
   continueLayout,
   StoryMasonry,
@@ -17,7 +16,8 @@ import {
   parseBrowseSearch,
 } from '@/lib/browse-query';
 import { type CardLayout, type ColumnHeights, layoutFor } from '@/lib/masonry';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
+import { loadMoreStories } from '@/lib/more-stories';
+import { problemText } from '@/lib/try-again-later';
 
 interface Loaded {
   cards: StorySummary[];
@@ -30,7 +30,7 @@ interface Loaded {
 /**
  * Browse's cards in a balanced masonry, and loading more. The cards the server rendered
  * come with the layout for every column count; this island then measures the real cards and
- * loads further pages through a server action (web's server calls the API). The next page
+ * loads further pages from web's own `/more-stories` (web's server calls the API). The next page
  * loads on its own whenever the reader nears the end, to the end of the list (Joel, 2026-10-31:
  * no page cap; `useNearEnd`). The number of pages is kept in the URL, so Back and reloads show
  * the same list.
@@ -63,7 +63,11 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       pages: pagesLoaded,
     };
   });
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  // 'noAnswer': the last load got no answer (offline, too slow), so the message says the site
+  // couldn't be reached; 'error': any other failure, the generic message.
+  const [status, setStatus] = useState<
+    'idle' | 'loading' | 'error' | 'noAnswer'
+  >('idle');
   const [announcement, setAnnouncement] = useState('');
   const list = useRef<HTMLUListElement>(null);
   const busy = useRef(false);
@@ -88,17 +92,12 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       setStatus('loading');
       // Emptied while a page loads, so each page's "loaded" is a change screen readers announce.
       setAnnouncement('');
-      let result: Awaited<ReturnType<typeof loadMoreStories>>;
-      try {
-        result = await loadMoreStories(filters, cursor);
-      } catch {
-        result = { ok: false }; // the request itself failed (offline, server unreachable)
-      } finally {
-        busy.current = false;
-      }
+      // Never throws: a failure is `{ ok: false }`.
+      const result = await loadMoreStories(filters, cursor);
+      busy.current = false;
       if (!alive.current) return false;
       if (!result.ok) {
-        setStatus('error');
+        setStatus(result.noAnswer ? 'noAnswer' : 'error');
         return false;
       }
       const prev = current.current;
@@ -197,10 +196,10 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
             Loading more stories…
           </Text>
         )}
-        {status === 'error' && (
+        {(status === 'error' || status === 'noAnswer') && (
           <>
             <Text role="alert" size="inherit" tone="quiet">
-              {TRY_AGAIN_LATER}
+              {problemText(status === 'noAnswer')}
             </Text>
             <ErrorReference />
             <Button

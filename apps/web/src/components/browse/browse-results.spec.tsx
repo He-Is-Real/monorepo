@@ -2,10 +2,10 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import type { StorySummary } from '@/lib/browse';
 import type { BrowseFilters } from '@/lib/browse-query';
-import { loadMoreStories } from '@/app/stories/actions';
+import { loadMoreStories } from '@/lib/more-stories';
 import { BrowseResults } from './browse-results';
 
-jest.mock('@/app/stories/actions', () => ({ loadMoreStories: jest.fn() }));
+jest.mock('@/lib/more-stories', () => ({ loadMoreStories: jest.fn() }));
 const loadMore = loadMoreStories as jest.Mock;
 
 const filters: BrowseFilters = {

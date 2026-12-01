@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| LG-13d | 2026-12-01 | Show more says the connection message with Try again when the site can't be reached; other failures stay generic | REQ-ERR-043 | in force | logging.html |
 | DASH-5 | 2026-12-01 | Amber and red lines agreed; a table of every API endpoint with cold, warm and cache-read p95 replaces slowest requests | docs/runbooks/logs.md, .agents/skills/building-dashboards/SKILL.md | in force | building-dashboards.html |
 | DASH-4 | 2026-12-01 | The Jobs dashboard keeps its media job charts while they are empty | docs/runbooks/logs.md | in force | building-dashboards.html |
 | DASH-3 | 2026-12-01 | The request that makes an account logs account.create; website page events get a yes/no signed-in flag | libs/auth/src/lib/clerk-authenticator.ts, docs/runbooks/logs.md | approved, not built | building-dashboards.html |

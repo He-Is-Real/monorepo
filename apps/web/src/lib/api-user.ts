@@ -323,6 +323,34 @@ export interface ApiUser {
 /** A call that doesn’t answer in this time counts as unavailable (Cloud Run cold starts included). */
 const TIMEOUT_MS = 30_000;
 
+/**
+ * `fetch` to one of our servers, with the "no answer" rule every browser call follows: when the
+ * request gets no answer (offline, the connection dropped, nothing back within TIMEOUT_MS) it
+ * throws {@link NoAnswer}, carrying `reference`. On a timeout the request is cancelled, so
+ * trying again sends a new one. Any answer, an error status included, is returned.
+ */
+export async function fetchAnswered(
+  url: string,
+  init: RequestInit,
+  reference?: string,
+): Promise<Response> {
+  // A timer rather than AbortSignal.timeout, so a test can move the page's clock past it. Like
+  // that signal it is never cleared: it also cancels reading an answer that stops halfway.
+  const timeout = new AbortController();
+  setTimeout(
+    () => timeout.abort(new DOMException('no answer in time', 'TimeoutError')),
+    TIMEOUT_MS,
+  );
+  try {
+    return await fetch(url, { ...init, signal: timeout.signal });
+  } catch (err) {
+    throw new NoAnswer(
+      `no answer: ${err instanceof Error ? err.name : 'error'}`,
+      reference,
+    );
+  }
+}
+
 /** The client for api-user at `baseUrl` (from `API_USER_URL`), with Clerk's `getToken`. */
 export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
   if (typeof window === 'undefined') {
@@ -346,23 +374,23 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
     set(headers);
     let res: Response;
     try {
-      res = await fetch(`${base}${path}`, {
-        method,
-        headers,
-        body,
-        // No cookies: api-user takes the token in Authorization only.
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
+      res = await fetchAnswered(
+        `${base}${path}`,
+        {
+          method,
+          headers,
+          body,
+          // No cookies: api-user takes the token in Authorization only.
+          credentials: 'omit',
+          cache: 'no-store',
+        },
+        reference,
+      );
     } catch (err) {
       // No answer (offline, a timeout): nothing on our side saw it, so the page reports it
       // once it can reach us again.
       reportNoAnswer(reference);
-      throw new NoAnswer(
-        `api-user could not be reached: ${err instanceof Error ? err.name : 'error'}`,
-        reference,
-      );
+      throw err;
     }
     // Answered: any "no answer" reports waiting can go now.
     void flushErrorReports();
