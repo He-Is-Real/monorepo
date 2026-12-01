@@ -146,14 +146,17 @@ function browserOrigin(name: string): string | undefined {
 /**
  * The Clerk instance's own address (its Frontend API host, which serves Clerk's browser script
  * and answers its calls), read from the publishable key: the part after `pk_test_`/`pk_live_`
- * is that host and a `$`, in base64. Undefined when no key is set or it holds no host.
+ * is that host and a `$`, in base64. Undefined when no key is set. Never throws: the page
+ * policy is on every answer (/health included), so a malformed key or one holding no host is
+ * logged once and leaves Clerk out of the policy, as when no key is set.
  */
 export function clerkFrontendHost(): string | undefined {
-  const key = clerkPublishableKey();
-  if (!key) return undefined;
-  let decoded: string;
+  const raw = process.env['CLERK_PUBLISHABLE_KEY']?.trim();
+  if (!raw) return undefined;
+  const key = /^pk_(test|live)_([A-Za-z0-9+/=]+)$/.exec(raw);
+  let decoded = '';
   try {
-    decoded = atob(key.replace(/^pk_(test|live)_/, ''));
+    if (key) decoded = atob(key[2]);
   } catch {
     decoded = '';
   }
@@ -161,7 +164,7 @@ export function clerkFrontendHost(): string | undefined {
   if (decoded.endsWith('$') && DNS_NAME.test(host)) return host;
   writeLog(
     'ERROR',
-    'CLERK_PUBLISHABLE_KEY holds no Clerk address; the page policy leaves Clerk out',
+    'CLERK_PUBLISHABLE_KEY is not a Clerk publishable key holding its address; the page policy leaves Clerk out',
   );
   return undefined;
 }

@@ -92,6 +92,7 @@ test('the page policy names only the sites the pages use, with this environmentâ
     'script-src': [
       "'self'",
       "'unsafe-inline'",
+      'https://*.protect.clerk.com',
       'https://challenges.cloudflare.com',
       'https://js.stripe.com',
       'https://*.js.stripe.com',

@@ -23,7 +23,8 @@ export interface PolicySources {
  * load it would refuse only shows in the browser's console; the Playwright tests fail on any
  * such line (e2e/policy-watch.ts). No report address: nothing collects reports (REQ-DIR-033).
  *
- * - Clerk: its instance address and `*.protect.clerk.com` (any port) for its script and calls,
+ * - Clerk: its instance address and `*.protect.clerk.com` (its abuse-protection script, and its
+ *   calls on any port) for its scripts and calls,
  *   Cloudflare's bot check (script and frame), its pictures, workers from `'self' blob:`, and
  *   `'unsafe-inline'` styles, which it writes at run time.
  * - Stripe's Buy Button on /donate: its script and frames, `hooks.stripe.com` frames and
@@ -50,6 +51,7 @@ export function buildPolicy(s: PolicySources): string {
       "'unsafe-inline'",
       ...(s.development ? ["'unsafe-eval'"] : []),
       ...clerk,
+      'https://*.protect.clerk.com',
       cloudflare,
       ...stripeScripts,
     ],

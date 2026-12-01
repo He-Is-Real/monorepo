@@ -119,8 +119,11 @@ describe('clerkFrontendHost', () => {
     expect(clerkFrontendHost()).toBe('superb-mink-8967.clerk.accounts.dev');
   });
 
-  it('leaves Clerk out when the key holds no address', () => {
+  it('leaves Clerk out, without throwing, when the key is malformed or holds no address', () => {
     process.env['CLERK_PUBLISHABLE_KEY'] = 'pk_live_abc123';
+    expect(clerkFrontendHost()).toBeUndefined();
+    // A secret key in its place: clerkPublishableKey() throws for it, this never does.
+    process.env['CLERK_PUBLISHABLE_KEY'] = 'sk_test_abc123';
     expect(clerkFrontendHost()).toBeUndefined();
     delete process.env['CLERK_PUBLISHABLE_KEY'];
     expect(clerkFrontendHost()).toBeUndefined();
