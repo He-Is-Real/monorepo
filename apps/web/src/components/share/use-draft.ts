@@ -7,16 +7,25 @@ import {
   ApiUserUnavailable,
   isNoAnswer,
   isSystemError,
-  newIdempotencyKey,
   plainMessage,
-  StaleVersion,
 } from '@/lib/api-user';
-import { MAX_TRIES } from '@/lib/retries';
-import { forgetShareStorageExcept, PREFIX } from '@/lib/share-storage';
+import { forgetShareStorageExcept } from '@/lib/share-storage';
+import { canCreate, saveDraft, saveFailure } from './draft-save';
+import {
+  beginSubmit as beginStoredSubmit,
+  dirty,
+  forgetSubmitted,
+  keptSubmit as keptStoredSubmit,
+  readStored,
+  removeStored,
+  settleSubmit as settleStoredSubmit,
+  type Stored,
+  type SubmitAttempt,
+  writeStored,
+} from './draft-storage';
 import {
   EMPTY_FIELDS,
   fieldsOf,
-  mergePatch,
   type MyStory,
   normalise,
   type ShareApi,
@@ -39,6 +48,9 @@ import {
  *   latest version on the page and drops this page's unsaved changes.
  */
 
+export type { SubmitAttempt } from './draft-storage';
+export { canCreate } from './draft-save';
+
 export type SaveStatus =
   | 'idle' // nothing typed yet
   | 'unsaved' // kept on this device; no draft on the server yet (needs a title and text)
@@ -48,27 +60,6 @@ export type SaveStatus =
   | 'conflict' // the story changed elsewhere: the save was refused; the person reloads
   | 'error' // refused (e.g. the weekly limit); `error` says why
   | 'submitted'; // it has been submitted meanwhile (e.g. a submission whose answer was lost)
-
-interface Stored {
-  draftId: string | null;
-  version: number | null;
-  saved: StoryFields;
-  local: StoryFields;
-  createKey: string | null;
-  /**
-   * What the create with `createKey` sent, exactly. If its answer is lost, the retry sends the
-   * same key and the same body, so api-user replays it and the draft's id is recovered;
-   * what changed since then goes in a PATCH afterwards. Cleared once it's answered.
-   */
-  createSent: StoryFields | null;
-  /** The story's format (video and audio, M2 plan PR 7); missing = written (older tabs). */
-  format?: StoryFormat;
-  /**
-   * The path of the picture this page last knew the story to have (null: none; missing: not
-   * known, as in older tabs). Part of the check after a refused write (REQ-SAV-001, KC-24).
-   */
-  picture?: string | null;
-}
 
 /** What a write refused as changed elsewhere (`412`) found when the story was read again. */
 export type StaleOutcome =
@@ -199,59 +190,7 @@ export interface Draft {
   settleSubmit: (draftId: string) => void;
 }
 
-/**
- * A submission being tried: its Idempotency-Key, the story version it was sent at and its body
- * (plan 4e: the social media sharing consent's version, if ticked), all sent again as they were.
- */
-export interface SubmitAttempt {
-  key: string;
-  draftId: string;
-  version: number;
-  share?: SocialMediaSharing;
-}
-
-/**
- * Keys are per signed-in person (their Clerk user id), so text one person left in a shared tab
- * is never shown to, or saved as, the next person who signs in there; starting the flow also
- * deletes anyone else's (forgetShareStorageExcept).
- */
-const KEY = (owner: string, id: string | null) =>
-  `${PREFIX}${owner}:${id ?? 'new'}`;
-const SUBMIT_KEY = (owner: string, draftId: string) =>
-  `${PREFIX}${owner}:submit:${draftId}`;
-
 const DEBOUNCE_MS = 1200;
-
-function readStored(owner: string, id: string | null): Stored | null {
-  try {
-    const raw = window.sessionStorage.getItem(KEY(owner, id));
-    return raw ? (JSON.parse(raw) as Stored) : null;
-  } catch {
-    return null; // storage blocked or garbled: nothing to restore
-  }
-}
-
-function writeStored(owner: string, s: Stored) {
-  try {
-    window.sessionStorage.setItem(KEY(owner, s.draftId), JSON.stringify(s));
-  } catch {
-    // Storage blocked: the text still lives on screen and goes to the server.
-  }
-}
-
-function removeStored(owner: string, id: string | null) {
-  try {
-    window.sessionStorage.removeItem(KEY(owner, id));
-  } catch {
-    // nothing to do
-  }
-}
-
-const dirty = (s: Stored) =>
-  Object.keys(mergePatch(s.local, s.saved)).length > 0;
-/** A written story needs its title and text; a video or audio story its title. */
-export const canCreate = (f: StoryFields, format: StoryFormat = 'written') =>
-  !!f.title.trim() && (format !== 'written' || !!f.body.trim());
 
 /** `owner`: the signed-in person's Clerk user id. */
 export function useDraft(api: ShareApi | null, owner: string): Draft {
@@ -353,12 +292,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       setErrorReference(null);
       setNoAnswer(false);
       if (story.status !== 'editing') {
-        removeStored(owner, id);
-        try {
-          window.sessionStorage.removeItem(SUBMIT_KEY(owner, id));
-        } catch {
-          // nothing to do
-        }
+        forgetSubmitted(owner, id);
         setStatus('submitted');
         return 'submitted';
       }
@@ -389,118 +323,23 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     }
   }, [commit, owner]);
 
-  const saveOnce = useCallback(async (): Promise<boolean> => {
-    if (!api) return false;
-    // A refused save gets one check and, if nothing changed, one more try: counted apart from
-    // the rounds below, as for every other write of the story (KC-24).
-    let retried = false;
-    // A create, the save of what changed since, then "saved": the retries rule's three rounds.
-    for (let round = 0; round < MAX_TRIES; round++) {
-      if (!alive.current || conflict.current) return false;
-      const s = state.current;
-      if (!s.draftId) {
-        if (!canCreate(s.local, s.format)) {
-          setStatus(
-            s.local.title || s.local.body || s.local.description
-              ? 'unsaved'
-              : 'idle',
-          );
-          return false;
-        }
-        // One create per key, with exactly the body first sent under it.
-        const createKey = s.createKey ?? newIdempotencyKey();
-        const sent =
-          s.createKey && s.createSent ? s.createSent : normalise(s.local);
-        commit({ ...s, createKey, createSent: sent });
-        if (conflict.current) return false;
-        setStatus('saving');
-        let created;
-        try {
-          created = await api.create(sent, createKey, s.format ?? 'written');
-        } catch (err) {
-          if (!alive.current) return false;
-          // A definite refusal (e.g. the draft limit): the next try is a new create, with
-          // whatever is on screen then. No answer, or a server error: keep both, to replay.
-          if (err instanceof ApiUserProblem && err.status < 500) {
-            commit({ ...state.current, createKey: null, createSent: null });
-          }
-          throw err;
-        }
-        // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
-        // visit by this person replays the create and recovers the draft.
-        if (!alive.current) return false;
-        removeStored(owner, null);
-        commit({
-          draftId: created.id,
-          version: created.version,
-          saved: sent,
-          local: state.current.local,
-          createKey: null,
-          createSent: null,
-          format: s.format,
-          picture: null, // a new story has none
-        });
-        continue;
-      }
-      // A draft's title or text can't be empty: while the person is clearing one to rewrite
-      // it, keep it on this device rather than send a save the server would refuse.
-      if (!canCreate(s.local, s.format)) {
-        setStatus('unsaved');
-        return false;
-      }
-      const patch = mergePatch(s.local, s.saved);
-      if (!Object.keys(patch).length) {
-        setStatus('saved');
-        return true;
-      }
-      if (conflict.current) return false;
-      setStatus('saving');
-      try {
-        const sent = normalise(s.local);
-        const { version } = await api.edit(s.draftId, s.version ?? 0, patch);
-        if (!alive.current) return false;
-        const saved = { ...state.current.saved };
-        for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
-          (saved as Record<string, unknown>)[k] = sent[k];
-        }
-        commit({ ...state.current, version, saved });
-      } catch (err) {
-        if (!alive.current) return false;
-        // Changed elsewhere: the one check (REQ-SAV-001, KC-24). Saving goes on only when nothing
-        // this page wrote, chose or knew of the picture changed; never a merge.
-        if (err instanceof StaleVersion) {
-          // Refused again after the check said nothing changed: ask to reload.
-          if (retried) {
-            stop();
-            return false;
-          }
-          const outcome = await whenStale();
-          if (!alive.current || outcome !== 'same') return false;
-          retried = true;
-          round--; // the try again doesn't use up a round
-          continue;
-        }
-        if (err instanceof ApiUserProblem && err.code === 'story_locked') {
-          // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
-          // there is nothing left to save here: say so (the flow shows "Thank you").
-          const story = await api.story(s.draftId);
-          if (!alive.current) return false;
-          if (story.status !== 'editing') {
-            removeStored(owner, s.draftId);
-            try {
-              window.sessionStorage.removeItem(SUBMIT_KEY(owner, s.draftId));
-            } catch {
-              // nothing to do
-            }
-            setStatus('submitted');
-            return false;
-          }
-        }
-        throw err;
-      }
-    }
-    return !dirty(state.current);
-  }, [api, commit, owner, stop, whenStale]);
+  const saveOnce = useCallback(
+    async (): Promise<boolean> =>
+      api
+        ? saveDraft({
+            api,
+            owner,
+            state,
+            alive,
+            conflict,
+            commit,
+            setStatus,
+            stop,
+            whenStale,
+          })
+        : false,
+    [api, commit, owner, stop, whenStale],
+  );
 
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
@@ -529,34 +368,15 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             });
             setThemesChanged((n) => n + 1);
           }
-          const needs =
-            err instanceof ApiUserProblem
-              ? err.code === 'testimony_consent_required'
-                ? 'testimony-consent'
-                : err.code === 'terms_agreement_required'
-                  ? 'terms-of-use'
-                  : null
-              : null;
-          setAgreementNeeded(needs);
-          setErrorReference(
-            !needs && isSystemError(err)
-              ? (referenceOf(err) ?? newReference())
-              : null,
-          );
+          const failed = saveFailure(err);
+          setAgreementNeeded(failed.needs);
+          setErrorReference(failed.reference);
           setNoAnswer(isNoAnswer(err));
           if (err instanceof ApiUserUnavailable) {
             setStatus('offline');
           } else {
             setStatus('error');
-            setError(
-              needs
-                ? 'Your story is kept on this device. Please agree to the latest version to save it.'
-                : plainMessage(
-                    err,
-                    'Your story couldn’t be saved. It’s kept on this device; try again.',
-                    'Your story is kept on this device.',
-                  ),
-            );
+            setError(failed.message);
           }
           return false;
         }
@@ -584,6 +404,35 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [commit, flush],
   );
 
+  /**
+   * Text kept from before a reload, when the story moved on since: with unsaved changes, the same
+   * check as after a 412 (KC-24), which answers false when it asks to reload; with none, the
+   * latest is shown.
+   */
+  const catchUp = useCallback(
+    (story: MyStory, stored: Stored): boolean => {
+      if (stored.version === story.version) return true;
+      if (!dirty(state.current)) {
+        const server = fieldsOf(story);
+        commit({
+          ...state.current,
+          local: server,
+          saved: server,
+          version: story.version,
+          picture: story.image?.path ?? null,
+        });
+        return true;
+      }
+      if (!unchangedSince(story, stored.saved, stored.picture)) {
+        stop();
+        return false;
+      }
+      commit({ ...state.current, version: story.version });
+      return true;
+    },
+    [commit, stop],
+  );
+
   const load = useCallback(
     async (id: string): Promise<boolean> => {
       if (!api) return false;
@@ -598,12 +447,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       const story = await api.story(id);
       if (!alive.current) return false;
       if (story.status !== 'editing') {
-        removeStored(owner, id);
-        try {
-          window.sessionStorage.removeItem(SUBMIT_KEY(owner, id));
-        } catch {
-          // nothing to do
-        }
+        forgetSubmitted(owner, id);
         return false;
       }
       setSubmittedBefore(!!story.submittedAt);
@@ -627,28 +471,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       // has unsaved changes, the same check as after a 412 (KC-24): only a version moved on by
       // something else carries on; anything changed asks to reload. With none, show the latest.
       commit({ ...stored, draftId: id, format: story.primaryFormat });
-      if (stored.version !== story.version) {
-        if (dirty(state.current)) {
-          if (!unchangedSince(story, stored.saved, stored.picture)) {
-            stop();
-            return true;
-          }
-          commit({ ...state.current, version: story.version });
-        } else {
-          commit({
-            ...state.current,
-            local: server,
-            saved: server,
-            version: story.version,
-            picture: story.image?.path ?? null,
-          });
-        }
-      }
+      if (!catchUp(story, stored)) return true;
       setStatus(dirty(state.current) ? 'saving' : 'saved');
       if (dirty(state.current)) void flush();
       return true;
     },
-    [api, commit, flush, owner, stop],
+    [api, catchUp, commit, flush, owner],
   );
 
   const reload = useCallback(async () => {
@@ -682,12 +510,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     unread.current = false;
     if (story.status !== 'editing') {
       // Submitted meanwhile (e.g. from the other tab): nothing is left to edit here.
-      removeStored(owner, id);
-      try {
-        window.sessionStorage.removeItem(SUBMIT_KEY(owner, id));
-      } catch {
-        // nothing to do
-      }
+      forgetSubmitted(owner, id);
       setStatus('submitted');
       return;
     }
@@ -710,60 +533,17 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   }, [owner]);
 
   const keptSubmit = useCallback(
-    (draftId: string, version: number): SubmitAttempt | null => {
-      try {
-        const kept = JSON.parse(
-          window.sessionStorage.getItem(SUBMIT_KEY(owner, draftId)) ?? 'null',
-        ) as SubmitAttempt | null;
-        // The same draft at the same version: the same submission. A changed draft means the
-        // earlier one can't have gone through (a submitted story can't be saved).
-        return kept &&
-          kept.draftId === draftId &&
-          kept.version === version &&
-          (kept.share === undefined || Number.isInteger(kept.share.version))
-          ? kept
-          : null;
-      } catch {
-        return null; // unreadable: none
-      }
-    },
+    (draftId: string, version: number) =>
+      keptStoredSubmit(owner, draftId, version),
     [owner],
   );
-
   const beginSubmit = useCallback(
-    (
-      draftId: string,
-      version: number,
-      share?: SocialMediaSharing,
-    ): SubmitAttempt => {
-      const key = SUBMIT_KEY(owner, draftId);
-      // A submission whose outcome is unknown is sent again exactly as it was.
-      const kept = keptSubmit(draftId, version);
-      if (kept) return kept;
-      const attempt: SubmitAttempt = {
-        key: newIdempotencyKey(),
-        draftId,
-        version,
-        ...(share ? { share } : {}),
-      };
-      try {
-        window.sessionStorage.setItem(key, JSON.stringify(attempt));
-      } catch {
-        // storage blocked: kept for this call only
-      }
-      return attempt;
-    },
-    [owner, keptSubmit],
+    (draftId: string, version: number, share?: SocialMediaSharing) =>
+      beginStoredSubmit(owner, draftId, version, share),
+    [owner],
   );
-
   const settleSubmit = useCallback(
-    (draftId: string) => {
-      try {
-        window.sessionStorage.removeItem(SUBMIT_KEY(owner, draftId));
-      } catch {
-        // nothing to do
-      }
-    },
+    (draftId: string) => settleStoredSubmit(owner, draftId),
     [owner],
   );
 

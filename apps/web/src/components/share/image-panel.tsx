@@ -1,28 +1,51 @@
 'use client';
 
-import { ourSideProblem } from '@/components/errors/problem';
-import { plainProblem, restartingProblem } from '@/components/errors/problem';
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
 import type { StaleOutcome } from './use-draft';
-import { PREFIX } from '@/lib/share-storage';
-import { DropZone } from './drop-zone';
-import type { ShareApi, StoryFormat, StoryPicture } from './share-api';
-import { formatBytes } from './upload-panel';
+import { clampAspect, encodeWebp } from './picture-encode';
 import {
-  AGREE_ASKS,
+  decode,
+  factsOf,
+  type Photo,
+  prepare,
+  type Prepared,
+  ready,
+  release,
+} from './picture-file';
+import {
+  keepPictureName,
+  type Phase,
+  pictureName,
+  pictureOf,
+  type PictureState,
+  shownOf,
+  usePictureState,
+} from './picture-state';
+import {
+  PictureButtons,
+  PictureChooser,
+  PictureShown,
+  PictureStatus,
+  ThumbnailFrom,
+  ThumbnailWaiting,
+} from './picture-view';
+import {
+  addPicture,
+  type PictureWrites,
+  removePicture,
+} from './picture-writes';
+import type { ShareApi, StoryFormat, StoryPicture } from './share-api';
+import {
   AgreeAgain,
-  agreeFirstMessage,
-  agreementFirst,
   type Attempt,
   forgetAttempt,
-  outcomeUnknown,
   useRuns,
   useUploadRequest,
 } from './upload-request';
-import { buttonVariants, Tabs, tabId, Text } from '@heisreal/web-ui';
-import { clampAspect, encodeWebp, type Encoded } from './picture-encode';
-import { ThumbnailCropper, VideoMoment } from './thumbnail-crop';
+import { ThumbnailCropper } from './thumbnail-crop';
+
+// What the share flow reads of the panel's picture.
+export { pictureName, type PictureState } from './picture-state';
 
 /**
  * A story's picture (M2 plan PR 10): a written story's image, an audio story's
@@ -67,19 +90,6 @@ import { ThumbnailCropper, VideoMoment } from './thumbnail-crop';
  * for again, and if they go back it stays to add, with the reason.
  */
 
-/** What the person reads when their prepared picture is over the largest picture file. */
-const tooLarge = (size: number | null, maxBytes: number | null) =>
-  size !== null && maxBytes !== null
-    ? `This picture is too large: ${formatBytes(size)} once prepared, and the most we can take is ${formatBytes(maxBytes)}. Please choose a smaller one.`
-    : 'This picture is too large. Please choose a smaller one.';
-
-/**
- * `uploading`: being prepared or sent now; `unfinished`: chosen or on the story, its file not
- * there; `cropping`: a video's thumbnail being cut, not yet used (nothing uploaded).
- */
-export type PictureState =
-  'none' | 'uploading' | 'unfinished' | 'cropping' | 'done';
-
 /** The video a thumbnail is cut for (thumbnail crop; Joel 2026-11-21). */
 export interface ThumbnailVideo {
   /** Its shape as shown, or null until it's known (then the chooser waits). */
@@ -92,180 +102,11 @@ export interface ThumbnailVideo {
   replaced: number;
 }
 
-/** A photo chosen for a video's thumbnail, the right way up, kept in this tab only. */
-interface Photo {
-  /** A blob: link to the chosen file, for the cropper. */
-  url: string;
-  bitmap: ImageBitmap;
-  file: { name: string; size: number; lastModified: number };
-}
-const release = (photo: Photo) => {
-  photo.bitmap.close();
-  URL.revokeObjectURL(photo.url);
-};
-
-interface Prepared {
-  blob: Blob;
-  url: string;
-  width: number;
-  height: number;
-  /** The chosen file, as upload-request.ts knows it again. */
-  file: { name: string; size: number; lastModified: number };
-  /** The photo it was cut from (a video's thumbnail): "Change how it's cropped". */
-  photo?: Photo;
-}
-
-/** A picture on the story: its link (none until it can be read back), size and path, and whether its file arrived. */
-interface Shown {
-  url: string | null;
-  width: number;
-  height: number;
-  /** Its path at the server: what tells two pictures apart. */
-  path: string;
-  /** Whether its file is there (its PUT succeeded, or the story says so). */
-  arrived: boolean;
-  /** The chosen file's name, when this tab chose it (pictureName); null otherwise. */
-  name: string | null;
-}
-
-/**
- * The chosen picture's file name, kept in this tab's storage per person and draft with the path it
- * was added as (Joel, 2026-11-14: show what was attached). Never sent to the server: after a
- * reload in another tab or on another device, no name is shown.
- */
-const nameKey = (owner: string, draftId: string) =>
-  `${PREFIX}${owner}:picture-name:${draftId}`;
-export function pictureName(
-  owner: string,
-  draftId: string,
-  path: string,
-): string | null {
-  try {
-    const kept = JSON.parse(
-      window.sessionStorage.getItem(nameKey(owner, draftId)) ?? 'null',
-    ) as { path: string; name: string } | null;
-    return kept?.path === path ? kept.name : null;
-  } catch {
-    return null;
-  }
-}
-function keepPictureName(
-  owner: string,
-  draftId: string,
-  kept: { path: string; name: string } | null,
-) {
-  try {
-    if (kept)
-      window.sessionStorage.setItem(
-        nameKey(owner, draftId),
-        JSON.stringify(kept),
-      );
-    else window.sessionStorage.removeItem(nameKey(owner, draftId));
-  } catch {
-    // storage blocked: the name is shown while the panel is on the page only
-  }
-}
-
-/** What the step is told about a phase. */
-const stateOf = (phase: Phase): PictureState =>
-  phase.at === 'done' && phase.arrived
-    ? 'done'
-    : phase.at === 'idle'
-      ? 'none'
-      : phase.at === 'cropping'
-        ? 'cropping'
-        : phase.at === 'reading' || phase.at === 'sending'
-          ? 'uploading'
-          : 'unfinished';
-
-const shownOf = (
-  p: StoryPicture | null,
-  name: (path: string) => string | null,
-): Shown | null =>
-  p
-    ? {
-        url: p.url,
-        width: p.width,
-        height: p.height,
-        path: p.path,
-        // null: api-user can't check (image uploads off), so nothing could be uploaded anyway.
-        arrived: p.uploaded !== false,
-        name: name(p.path),
-      }
-    : null;
-
-type Phase =
-  | { at: 'idle' }
-  | { at: 'reading' }
-  /** `granted`: its grant went through (or may have), so it's on the draft. */
-  | { at: 'preview'; picture: Prepared; granted: boolean }
-  | { at: 'sending'; picture: Prepared }
-  /** A video's thumbnail being cut; `before` is what Cancel goes back to. */
-  | { at: 'cropping'; photo: Photo; before: Phase }
-  | ({ at: 'done' } & Shown);
-
 const NOUN: Record<StoryFormat, string> = {
   written: 'picture',
   audio: 'picture',
   video: 'thumbnail',
 };
-
-// The library's button looks, on plain buttons and links; their words wrap at large
-// text sizes rather than widening the page.
-const primary = buttonVariants({ wrap: true });
-const secondary = buttonVariants({ variant: 'outline', wrap: true });
-
-/** The chosen photo the right way up, or a plain reason it can't be read. */
-async function decode(file: File): Promise<ImageBitmap | string> {
-  try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    return 'We can’t read that file as a picture. Choose a JPEG, PNG or WebP photo.';
-  }
-}
-
-/** The encoded picture, ready to add, or a plain reason (over the largest picture file). */
-function ready(
-  encoded: Encoded | string,
-  file: Prepared['file'],
-  maxBytes: number,
-): Prepared | string {
-  if (typeof encoded === 'string') return encoded;
-  if (encoded.blob.size > maxBytes)
-    return tooLarge(encoded.blob.size, maxBytes);
-  return {
-    blob: encoded.blob,
-    url: URL.createObjectURL(encoded.blob),
-    width: encoded.width,
-    height: encoded.height,
-    file,
-  };
-}
-
-/** Re-encodes the whole photo to WebP (no metadata), or answers a plain reason it can't be used. */
-async function prepare(
-  file: File,
-  maxBytes: number,
-): Promise<Prepared | string> {
-  const bitmap = await decode(file);
-  if (typeof bitmap === 'string') return bitmap;
-  const { width, height } = bitmap;
-  if (width > height * 3) {
-    bitmap.close();
-    return 'That picture is too wide. Choose one no more than 3 times as wide as it is tall, or crop it first.';
-  }
-  if (height > width * 3) {
-    bitmap.close();
-    return 'That picture is too tall. Choose one no more than 3 times as tall as it is wide, or crop it first.';
-  }
-  const encoded = await encodeWebp(bitmap, { x: 0, y: 0, width, height });
-  bitmap.close();
-  return ready(
-    encoded,
-    { name: file.name, size: file.size, lastModified: file.lastModified },
-    maxBytes,
-  );
-}
 
 /** The video's shape in words. */
 const shapeName = (aspect: number) =>
@@ -275,39 +116,38 @@ const shapeName = (aspect: number) =>
 const TAKEN_OFF =
   'We’ve taken your thumbnail off because you changed your video. Choose one again if you still want it.';
 
-/** The picture at its real shape, never wider than the panel or taller than most of the screen. */
-function Picture({
-  src,
-  width,
-  height,
-  alt,
-}: {
-  src: string | null;
-  width: number;
-  height: number;
-  alt: string;
-}) {
-  return (
-    <div
-      data-picture-preview=""
-      className="overflow-hidden rounded-lg bg-surface"
-      style={{
-        aspectRatio: `${width} / ${height}`,
-        width: `min(100%, calc(50svh * ${width} / ${height}))`,
-      }}
-    >
-      {src && (
-        // A blob: or signed link the optimiser can't fetch, at a size already known.
-        <img
-          src={src}
-          alt={alt}
-          width={width}
-          height={height}
-          className="block h-full w-full object-cover"
-        />
-      )}
-    </div>
-  );
+/** The photo the thumbnail shown was cut from here, if it was: "Change how it's cropped". */
+const recropFrom = (
+  phase: Phase,
+  cutFrom: { photo: Photo; path: string } | null,
+) => (phase.at === 'done' && cutFrom?.path === phase.path ? cutFrom : null);
+
+/** What the panel shows now, from where the picture stands. */
+function viewOf(
+  phase: Phase,
+  format: StoryFormat,
+  aspect: number | null,
+  video: ThumbnailVideo | undefined,
+  cutFrom: { photo: Photo; path: string } | null,
+  pending: Prepared | null,
+) {
+  const shown = pictureOf(phase);
+  const cropping = phase.at === 'cropping' ? phase : null;
+  /** A video's thumbnail waits until the video's shape is known. */
+  const waiting = format === 'video' && !aspect;
+  return {
+    shown,
+    cropping,
+    waiting,
+    busy: phase.at === 'reading' || phase.at === 'sending',
+    /** "A moment from your video" only when this browser can play this tab's video. */
+    moment:
+      (format === 'video' && !waiting && !cropping && video?.playable) || null,
+    recrop: !pending && !waiting ? recropFrom(phase, cutFrom) : null,
+    /** A picture is shown or being cut: a chosen one would replace it. */
+    another: !!(shown || cropping),
+    hint: !shown && !cropping && phase.at === 'idle',
+  };
 }
 
 export function ImagePanel({
@@ -358,67 +198,21 @@ export function ImagePanel({
   conflicted?: () => boolean;
 }) {
   const noun = NOUN[format];
-  const [phase, setPhaseState] = useState<Phase>({ at: 'idle' });
-  const phaseRef = useRef<Phase>(phase);
-  const onStateRef = useRef(onState);
-  onStateRef.current = onState;
-  const tell = () => onStateRef.current?.(stateOf(phaseRef.current));
-  /** The step hears of each phase as it's set, not a render later: its Continue checks it after waiting. */
-  const setPhase = (next: Phase) => {
-    phaseRef.current = next;
-    setPhaseState(next);
-    tell();
-  };
-  /** The picture on the draft at the server, as last known: what a removal takes off. */
-  const [attached, setAttachedState] = useState<Shown | null>(null);
-  const attachedRef = useRef<Shown | null>(null);
-  const setAttached = (shown: Shown | null) => {
-    attachedRef.current = shown;
-    setAttachedState(shown);
-  };
-  /**
-   * A picture granted (or maybe granted: no answer) whose file isn't there yet, and its path when
-   * known: what "Try again" uploads again if the story still has it after a replacement is discarded.
-   */
-  const held = useRef<{ picture: Prepared; path: string | null } | null>(null);
-  /** The picture the person chose, kept while another tab's picture is shown (replace it?). */
-  const [pending, setPending] = useState<Prepared | null>(null);
-  /** Whether the panel is still on the page (the step, the person and the draft it was made for). */
-  const alive = useRef(true);
-  /** Stops the picture's file on its way up when the panel leaves the page. */
-  const sending = useRef<AbortController | null>(null);
+  const s = usePictureState(onState);
+  const { phase, phaseRef, setPhase, attached, pending, problem, notice } = s;
+  const { setProblem, setNotice, setPending, setAttached } = s;
+  const { held, blobs, fileInput, photos, cutFrom, cutFromRef, tidy } = s;
   useEffect(() => {
-    alive.current = true;
+    s.alive.current = true;
     // A panel mounted afresh tells the step where it starts: an earlier panel's state isn't its own (Codex #211).
-    tell();
+    s.tell();
     return () => {
-      alive.current = false;
-      sending.current?.abort();
+      s.alive.current = false;
+      s.sending.current?.abort();
     };
   }, []);
-  const [problem, setProblem] = useState<React.ReactNode>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const { begin } = useRuns();
   const agreeAgain = useContext(AgreeAgain);
-  /** The blob: links this panel made, freed once nothing shows them and the draft hasn't them. */
-  const blobs = useRef(new Set<string>());
-  const fileInput = useRef<HTMLInputElement>(null);
-  /** The photos this tab has for the thumbnail (never uploaded), freed once unused. */
-  const photos = useRef(new Set<Photo>());
-  /** The thumbnail on the story that was cut here, and from what: "Change how it's cropped". */
-  const [cutFrom, setCutFrom] = useState<{ photo: Photo; path: string } | null>(
-    null,
-  );
-  const cutFromRef = useRef(cutFrom);
-  cutFromRef.current = cutFrom;
-  /** Frees the photos nothing uses any more (the one being cut, or the one the thumbnail came from). */
-  const tidy = (keep: (Photo | undefined)[]) => {
-    for (const p of photos.current) {
-      if (keep.includes(p)) continue;
-      photos.current.delete(p);
-      release(p);
-    }
-  };
   useEffect(() => {
     const made = photos.current;
     return () => {
@@ -461,8 +255,7 @@ export function ImagePanel({
     const shown = shownOf(earlier, (path) =>
       draftId ? pictureName(owner, draftId, path) : null,
     );
-    attachedRef.current = shown;
-    setAttachedState(shown);
+    setAttached(shown);
     knowPicture(earlier.path);
     if (phaseRef.current.at === 'idle' && shown) {
       setPhase({ at: 'done', ...shown });
@@ -474,11 +267,7 @@ export function ImagePanel({
   // discarded replacement goes back to).
   useEffect(() => {
     const inUse = [
-      phase.at === 'preview' || phase.at === 'sending'
-        ? phase.picture.url
-        : phase.at === 'done'
-          ? phase.url
-          : null,
+      pictureOf(phase)?.src,
       attached?.url,
       pending?.url,
       held.current?.picture.url,
@@ -518,25 +307,41 @@ export function ImagePanel({
     keep: true,
   });
 
-  /** The story's picture at the server now (and its version, kept if it moved on). */
-  async function read(id: string): Promise<Shown | null> {
-    const story = await calls.story(id);
-    const { version } = current();
-    if (current().draftId === id && (!version || story.version > version)) {
-      setVersion(story.version);
-    }
-    return shownOf(story.image, (path) => pictureName(owner, id, path));
-  }
+  const writes: PictureWrites = {
+    s,
+    calls,
+    owner,
+    format,
+    noun,
+    prepareDraft,
+    request,
+    current,
+    setVersion,
+    knowPicture,
+    whenStale,
+    changedElsewhere,
+    conflicted,
+    begin,
+    agreeAgain,
+  };
+  const add = (picture: Prepared, granted: boolean) =>
+    addPicture(writes, picture, granted);
+
+  /** Clears what the panel said, and starts preparing: answers the run's `gone()`. */
+  const startReading = () => {
+    setProblem(null);
+    setNotice(null);
+    setPending(null);
+    const gone = begin();
+    setPhase({ at: 'reading' });
+    return gone;
+  };
 
   async function choose(file: File | undefined) {
     if (!file) return;
     if (format === 'video') return cut(file);
-    setProblem(null);
-    setNotice(null);
-    setPending(null);
     // Uploading from the moment it's chosen, so a Continue already waiting won't move on without it.
-    setPhase({ at: 'reading' });
-    const gone = begin();
+    const gone = startReading();
     const prepared = await prepare(file, maxBytes);
     if (gone()) return;
     if (typeof prepared === 'string') {
@@ -552,13 +357,9 @@ export function ImagePanel({
   /** A video's thumbnail: the photo opens in the cropper, at the video's shape (nothing sent). */
   async function cut(file: File) {
     if (!aspect) return;
-    setProblem(null);
-    setNotice(null);
-    setPending(null);
     const now = phaseRef.current;
     const before = now.at === 'cropping' ? now.before : now;
-    setPhase({ at: 'reading' });
-    const gone = begin();
+    const gone = startReading();
     const bitmap = await decode(file);
     if (gone()) {
       if (typeof bitmap !== 'string') bitmap.close();
@@ -572,11 +373,7 @@ export function ImagePanel({
     const photo: Photo = {
       url: URL.createObjectURL(file),
       bitmap,
-      file: {
-        name: file.name,
-        size: file.size,
-        lastModified: file.lastModified,
-      },
+      file: factsOf(file),
     };
     photos.current.add(photo);
     tidy([photo, cutFromRef.current?.photo]);
@@ -613,12 +410,8 @@ export function ImagePanel({
     rect: { x: number; y: number; width: number; height: number },
     name: string,
   ) {
-    setProblem(null);
-    setNotice(null);
-    setPending(null);
     const before = phaseRef.current;
-    const gone = begin();
-    setPhase({ at: 'reading' });
+    const gone = startReading();
     const encoded = await encodeWebp(frame, rect);
     const prepared = ready(
       encoded,
@@ -648,9 +441,9 @@ export function ImagePanel({
     if (replaced === seenReplaced.current) return;
     seenReplaced.current = replaced;
     const was = phaseRef.current;
-    const showed = attachedRef.current !== null || was.at !== 'idle';
+    const showed = s.attachedRef.current !== null || was.at !== 'idle';
     begin();
-    setCutFrom(null);
+    s.setCutFrom(null);
     tidy([]);
     setProblem(null);
     setPending(null);
@@ -668,357 +461,28 @@ export function ImagePanel({
     // Only when the step says the video was replaced.
   }, [replaced]);
 
-  async function add(
-    picture: Prepared,
-    granted: boolean,
-    asked = 0,
-  ): Promise<void> {
-    setProblem(null);
-    setNotice(null);
-    setPending(null);
-    const gone = begin();
-    setPhase({ at: 'sending', picture });
-    /** The story's picture as this panel showed it when the person chose to add theirs. */
-    const knew = attachedRef.current;
-    const back = (onDraft: boolean, reason: React.ReactNode) => {
-      setPhase({ at: 'preview', picture, granted: onDraft });
-      setProblem(reason);
-    };
-    // Left behind: signed out, another person, or (once it has one) another draft (Codex #140).
-    let left = gone;
-    try {
-      const ready = await prepareDraft();
-      if (gone()) return;
-      if (typeof ready === 'string') return back(granted, ready);
-      left = () => gone() || current().draftId !== ready.draftId;
-      const target = await request(
-        picture.file,
-        ready,
-        {
-          format: 'image',
-          contentType: 'image/webp',
-          fileSizeBytes: picture.blob.size,
-          width: picture.width,
-          height: picture.height,
-          expectedImage: knew?.path ?? null,
-        },
-        gone,
-      );
-      if (left()) return;
-      // No target: `prepare`'s reason is already shown (onProblem).
-      if (!target) {
-        setPhase({ at: 'preview', picture, granted });
-        return;
-      }
-      // Granted: the picture is on the draft now, whether or not its file arrives.
-      const shown: Shown = {
-        url: picture.url,
-        width: picture.width,
-        height: picture.height,
-        path: target.path ?? '',
-        arrived: false,
-        name: picture.file.name,
-      };
-      if (shown.path) {
-        keepPictureName(owner, ready.draftId, {
-          path: shown.path,
-          name: picture.file.name,
-        });
-      }
-      setAttached(shown);
-      knowPicture(shown.path || null);
-      held.current = { picture, path: shown.path };
-      const controller = new AbortController();
-      sending.current = controller;
-      const res = await fetch(target.uploadUrl, {
-        method: target.method,
-        signal: controller.signal,
-        // Exactly the two headers the link was signed for (the browser sets the length).
-        headers: {
-          'Content-Type': target.signed['Content-Type'] ?? '',
-          'If-None-Match': target.signed['If-None-Match'] ?? '',
-        },
-        body: picture.blob,
-      })
-        .catch(() => null)
-        .finally(() => {
-          if (sending.current === controller) sending.current = null;
-        });
-      if (left()) return;
-      // 412: this very file is there already (a replay of a request whose PUT went through).
-      // Otherwise the request stays kept, so trying again replays it for the same path.
-      if (!res || (!res.ok && res.status !== 412)) {
-        return back(true, ourSideProblem(undefined, 'Your story is saved.'));
-      }
-      forgetAttempt(owner, 'image-request', ready.draftId);
-      held.current = null;
-      const arrived = { ...shown, arrived: true };
-      setAttached(arrived);
-      setCutFrom(
-        picture.photo ? { photo: picture.photo, path: shown.path } : null,
-      );
-      if (picture.photo) tidy([picture.photo]);
-      setPhase({ at: 'done', ...arrived });
-    } catch (err) {
-      if (left()) return;
-      if (
-        err instanceof ApiUserProblem &&
-        err.problem.code === 'image_changed'
-      ) {
-        return changed(picture, current().draftId);
-      }
-      const which = agreementFirst(err);
-      if (which) {
-        // Once they agree, the picture is asked for again: its kept request is replayed, so a
-        // grant made before the refusal is finished rather than made (and counted) again.
-        if (asked < AGREE_ASKS && (await agreeAgain(which))) {
-          if (left()) return;
-          return add(picture, granted, asked + 1);
-        }
-        if (left()) return;
-        return back(granted, agreeFirstMessage(which, `add your ${noun}`));
-      }
-      // No answer: it may have gone through, so it counts as on the draft (its path unknown).
-      if (outcomeUnknown(err)) held.current = { picture, path: null };
-      back(granted || outcomeUnknown(err), refusal(err, noun));
-    }
-  }
-
-  /**
-   * api-user refused the picture: the story has another one than the person saw (another tab or
-   * window, or an earlier try whose answer was lost). Show the story's picture now; replacing it
-   * is the person's choice, asked for with this picture in view.
-   */
-  async function changed(picture: Prepared, id: string | null) {
-    const gone = begin();
-    const left = () => gone() || current().draftId !== id;
-    let now: Shown | null;
-    try {
-      if (!id) throw new Error('no draft');
-      now = await read(id);
-    } catch (err) {
-      if (left()) return;
-      setPhase({ at: 'preview', picture, granted: false });
-      setProblem(ourSideProblem(err));
-      return;
-    }
-    if (left()) return;
-    setAttached(now);
-    knowPicture(now?.path ?? null);
-    if (now) {
-      setPending(picture);
-      setPhase({ at: 'done', ...now });
-      setProblem(
-        `Your story’s ${noun} was changed in another tab or window. This is the ${noun} it has now. To use the one you chose instead, choose “Replace with my ${noun}”.`,
-      );
-    } else {
-      setPhase({ at: 'preview', picture, granted: false });
-      setProblem(
-        `Your story’s ${noun} was removed in another tab or window. Add yours again if you still want it.`,
-      );
-    }
-  }
-
-  /**
-   * EditStory on the picture: removed. Its answer is used only by this run and for this draft: after sign-out, another person or another draft, nothing is
-   * kept (no version written to the tab, no draft read again) and nothing shown (Codex #140).
-   */
-  async function edit(
-    patch: { image: null },
-    gone: () => boolean,
-    again = false,
-  ): Promise<string | null> {
-    const { draftId: id, version } = current();
-    if (!id || !version) return null;
-    if (conflicted()) {
-      setProblem(
-        'Your story was changed in another tab or window. Reload to see the latest version first.',
-      );
-      return null;
-    }
-    const left = () => gone() || current().draftId !== id;
-    try {
-      const result = await calls.edit(id, version, patch);
-      if (left()) return null;
-      setVersion(result.version);
-      return id;
-    } catch (err) {
-      if (left()) return null;
-      if (err instanceof StaleVersion) {
-        // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Sent again at the newer
-        // version only when nothing the person wrote, chose or saw changed, and once.
-        if (again) {
-          changedElsewhere();
-          return null;
-        }
-        if ((await whenStale()) !== 'same' || left()) return null;
-        return edit(patch, gone, true);
-      }
-      setProblem(
-        plainProblem(
-          err,
-          `Your ${noun} couldn’t be changed. Your story is saved; please try again.`,
-          'Your story is saved.',
-        ),
-      );
-      return null;
-    }
-  }
-
-  async function remove() {
-    const gone = begin();
-    setProblem(null);
-    setNotice(null);
-    setPending(null);
-    if (fileInput.current) fileInput.current.value = '';
-    const cleared = (notice: string) => {
-      setPhase({ at: 'idle' });
-      setNotice(notice);
-    };
-    const removed =
-      format === 'video'
-        ? 'Thumbnail removed. Your video shows the thumbnail our video host picks.'
-        : `${noun[0].toUpperCase()}${noun.slice(1)} removed.`;
-    const id = current().draftId;
-    // As the panel is now, after the wait: a save before it may have changed what it shows.
-    const was = phaseRef.current;
-    // A replacement not granted is only on this device: the story keeps the picture it has. Which
-    // one that is, and whether its file arrived, is read from the story, never assumed.
-    if (was.at === 'preview' && !was.granted) {
-      if (!id) return cleared(removed);
-      const knew = attachedRef.current;
-      let now: Shown | null;
-      try {
-        now = await read(id);
-      } catch (err) {
-        if (gone() || current().draftId !== id) return;
-        setProblem(ourSideProblem(err));
-        return;
-      }
-      if (gone() || current().draftId !== id) return;
-      setAttached(now);
-      knowPicture(now?.path ?? null);
-      if (!now) {
-        forgetAttempt(owner, 'image-request', id);
-        keepPictureName(owner, id, null);
-        held.current = null;
-        return cleared(knew ? `Your story has no ${noun}.` : removed);
-      }
-      const unfinished = held.current;
-      if (!now.arrived && unfinished && unfinished.path === now.path) {
-        // This tab's own picture whose upload didn't finish: "Try again" uploads it (same path).
-        setPhase({ at: 'preview', picture: unfinished.picture, granted: true });
-        setProblem(
-          `Your earlier ${noun} didn’t finish uploading. Try again to finish, or remove it.`,
-        );
-        return;
-      }
-      setPhase({ at: 'done', ...now });
-      if (now.arrived && knew?.path !== now.path) {
-        setNotice(
-          `Your story still has the ${noun} you added before. Remove it too if you don’t want it.`,
-        );
-      }
-      return;
-    }
-    // On the draft (added, or granted with its file still to arrive): taken off at the server
-    // first, at the draft's version.
-    if (was.at === 'done' || was.at === 'preview') {
-      const edited = await edit({ image: null }, gone);
-      if (!edited) return;
-      forgetAttempt(owner, 'image-request', edited);
-      keepPictureName(owner, edited, null);
-      held.current = null;
-      setAttached(null);
-      knowPicture(null);
-      setCutFrom(null);
-    }
-    cleared(removed);
-  }
-
-  const shown =
-    phase.at === 'preview' || phase.at === 'sending'
-      ? {
-          src: phase.picture.url,
-          width: phase.picture.width,
-          height: phase.picture.height,
-          name: phase.picture.file.name,
-        }
-      : phase.at === 'done'
-        ? {
-            src: phase.url,
-            width: phase.width,
-            height: phase.height,
-            name: phase.name,
-          }
-        : null;
-  const busy = phase.at === 'reading' || phase.at === 'sending';
-  /** A video's thumbnail waits until the video's shape is known. */
-  const waiting = format === 'video' && !aspect;
-  const cropping = phase.at === 'cropping' ? phase : null;
-  /** "A moment from your video" only when this browser can play this tab's video. */
-  const moment = format === 'video' && !waiting && !cropping && video?.playable;
-  const chosenTab = moment ? tab : 'picture';
-  const recrop =
-    phase.at === 'done' && cutFrom?.path === phase.path ? cutFrom : null;
+  const { shown, busy, waiting, cropping, moment, recrop, another, hint } =
+    viewOf(phase, format, aspect, video, cutFrom, pending);
 
   const chooser = (
-    <DropZone
-      // Like the chooser, which is off while a picture is prepared or sent.
-      onFile={(file) => {
-        if (!busy) void choose(file);
-      }}
-    >
-      <Text tone="quiet">
-        {shown || cropping
-          ? `Want to use a different ${noun}? Drag it here, or`
-          : 'Drag it here, or'}
-      </Text>
-      <label
-        className={`${shown || cropping ? secondary : primary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${busy ? 'pointer-events-none opacity-60' : ''}`}
-      >
-        {shown || cropping ? `Choose another ${noun}` : `Choose a ${noun}`}
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-          className="sr-only"
-          disabled={busy}
-          onChange={(e) => {
-            const chosen = e.target.files?.[0];
-            e.target.value = '';
-            void choose(chosen);
-          }}
-        />
-      </label>
-      {!shown && !cropping && phase.at === 'idle' && (
-        <Text size="small" tone="quiet">
-          {format === 'video'
-            ? 'A JPEG, PNG or WebP photo. We cut it to your video’s shape, and remove the photo’s hidden details, such as where it was taken, before it leaves your device.'
-            : 'A JPEG, PNG or WebP photo, no more than 3 times as wide as it is tall (or as tall as it is wide). We remove the photo’s hidden details, such as where it was taken, before it leaves your device.'}
-        </Text>
-      )}
-    </DropZone>
+    <PictureChooser
+      format={format}
+      noun={noun}
+      another={another}
+      hint={hint}
+      busy={busy}
+      fileInput={fileInput}
+      onFile={(file) => void choose(file)}
+    />
   );
 
   return (
     <div data-picture-phase={phase.at} className="flex flex-col gap-3">
-      {shown && (
-        <Picture
-          src={shown.src}
-          width={shown.width}
-          height={shown.height}
-          alt={`Your ${noun}`}
-        />
-      )}
-      {(shown?.name || cropping) && (
-        <p data-attached-name="" className="[overflow-wrap:anywhere]">
-          <Text as="span" size="inherit" weight="bold">
-            {cropping ? 'Chosen:' : 'Attached:'}
-          </Text>{' '}
-          {cropping ? cropping.photo.file.name : shown?.name}
-        </p>
-      )}
+      <PictureShown
+        shown={shown}
+        cropping={cropping?.photo ?? null}
+        noun={noun}
+      />
       {cropping && aspect && (
         <ThumbnailCropper
           // A new photo or shape starts centred again.
@@ -1037,169 +501,44 @@ export function ImagePanel({
         />
       )}
       {waiting ? (
-        <Text tone="quiet" data-thumbnail-waiting="">
-          {video?.inTab
-            ? 'We can’t read your video’s shape in this browser, so we’ll ask for your thumbnail once our video host has it ready (usually a few minutes). You can carry on with your story and come back to this step.'
-            : 'We’ll ask for your thumbnail once our video host has your video ready (usually a few minutes), so it can be cut to your video’s shape. You can carry on with your story and come back to this step.'}
-        </Text>
+        <ThumbnailWaiting inTab={!!video?.inTab} />
       ) : moment ? (
-        <div>
-          <Tabs
-            label="Thumbnail from"
-            idBase="thumbnail"
-            panelId="thumbnail-panel"
-            value={chosenTab}
-            onValueChange={setTab}
-            items={[
-              { value: 'picture', label: 'A picture' },
-              { value: 'moment', label: 'A moment from your video' },
-            ]}
-          />
-          <div
-            id="thumbnail-panel"
-            role="tabpanel"
-            aria-labelledby={tabId('thumbnail', chosenTab)}
-            className="pt-4"
-          >
-            {chosenTab === 'moment' ? (
-              <VideoMoment
-                file={moment}
-                busy={busy}
-                onUse={(frame, rect, name) =>
-                  void applyMoment(frame, rect, name)
-                }
-              />
-            ) : (
-              chooser
-            )}
-          </div>
-        </div>
+        <ThumbnailFrom
+          tab={tab}
+          setTab={setTab}
+          video={moment}
+          busy={busy}
+          onMoment={(frame, rect, name) => void applyMoment(frame, rect, name)}
+          chooser={chooser}
+        />
       ) : (
         chooser
       )}
       {shown && (
-        <div className="flex flex-wrap gap-3">
-          {phase.at === 'preview' && (
-            <button
-              type="button"
-              className={primary}
-              onClick={() => void add(phase.picture, phase.granted)}
-            >
-              Try again
-            </button>
-          )}
-          {phase.at === 'done' && pending && (
-            <button
-              type="button"
-              className={primary}
-              onClick={() => void add(pending, false)}
-            >
-              Replace with my {noun}
-            </button>
-          )}
-          {recrop && !pending && !waiting && (
-            <button
-              type="button"
-              className={secondary}
-              disabled={busy}
-              onClick={() => {
-                setProblem(null);
-                setNotice(null);
-                setPhase({
-                  at: 'cropping',
-                  photo: recrop.photo,
-                  before: phase,
-                });
-              }}
-            >
-              Change how it’s cropped
-            </button>
-          )}
-          <button
-            type="button"
-            className={secondary}
-            disabled={busy}
-            onClick={() => void remove()}
-          >
-            {phase.at === 'preview' && !phase.granted && attached
-              ? `Keep the earlier ${noun}`
-              : `Remove ${noun}`}
-          </button>
-        </div>
+        <PictureButtons
+          phase={phase}
+          pending={pending}
+          recrop={!!recrop}
+          attached={attached}
+          busy={busy}
+          noun={noun}
+          onAdd={(picture, granted) => void add(picture, granted)}
+          onRecrop={() => {
+            if (!recrop) return;
+            setProblem(null);
+            setNotice(null);
+            setPhase({ at: 'cropping', photo: recrop.photo, before: phase });
+          }}
+          onRemove={() => void removePicture(writes)}
+        />
       )}
-      {phase.at === 'reading' && (
-        <Text size="small" tone="quiet" role="status">
-          Preparing your {noun}…
-        </Text>
-      )}
-      {phase.at === 'sending' && (
-        <Text size="small" tone="quiet" role="status">
-          Uploading your {noun}…
-        </Text>
-      )}
-      {phase.at === 'done' && !pending && phase.arrived && (
-        <Text size="small" weight="bold" role="status">
-          <span aria-hidden="true">✓ </span>
-          {noun[0].toUpperCase()}
-          {noun.slice(1)} added. You can continue.
-        </Text>
-      )}
-      {phase.at === 'done' && !pending && !phase.arrived && (
-        <Text size="small" weight="bold" role="status">
-          Your story has this {noun}, but it didn’t finish uploading. Choose it
-          again, or remove it.
-        </Text>
-      )}
-      {notice && (
-        <Text size="small" tone="quiet" role="status">
-          {notice}
-        </Text>
-      )}
-      {problem && (
-        <Text role="alert" tone="danger">
-          {problem}
-        </Text>
-      )}
+      <PictureStatus
+        phase={phase}
+        pending={pending}
+        notice={notice}
+        problem={problem}
+        noun={noun}
+      />
     </div>
-  );
-}
-
-/** api-user's refusal of the picture, in plain words. */
-function refusal(err: unknown, noun: string): React.ReactNode {
-  const restarting = restartWait(err);
-  if (restarting !== undefined) {
-    // The database restarting: named, with when to try again (Joel, 2026-11-09).
-    return restartingProblem(err, restarting, 'Your story is saved.');
-  }
-  if (err instanceof StaleVersion) {
-    return `Your story was changed in another tab or window. Please add your ${noun} again.`;
-  }
-  if (err instanceof ApiUserProblem) {
-    const p = err.problem as ApiUserProblem['problem'] & {
-      availableAt?: string;
-    };
-    if (p.code === 'upload_limit_reached' && p.availableAt) {
-      const when = new Intl.DateTimeFormat('en-GB', {
-        weekday: 'long',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: 'Europe/London',
-      }).format(new Date(p.availableAt));
-      return `You’ve started as many uploads as you can for now. Your story is saved: you can add your ${noun} from ${when}.`;
-    }
-    // An admin lowered the largest picture file since this page read the limits.
-    const errors = (p as { errors?: { pointer?: string }[] }).errors;
-    if (
-      p.code === 'validation_failed' &&
-      errors?.some((e) => e.pointer === '/fileSizeBytes')
-    ) {
-      return tooLarge(null, null);
-    }
-  }
-  // On our side: only the plain message (Joel, 2026-11-09); else the refusal's own words.
-  return plainProblem(
-    err,
-    `Your ${noun} couldn’t be added. Your story is saved; please try again.`,
-    'Your story is saved.',
   );
 }

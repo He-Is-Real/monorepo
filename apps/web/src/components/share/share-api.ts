@@ -248,6 +248,46 @@ const BUNNY_HEADERS: Record<UploadTarget['provider'], string[]> = {
 };
 const METHODS = { bunny_tus: 'POST', bunny_s3: 'PUT' } as const;
 
+type TargetFields = Partial<Omit<UploadTarget, 'signed'>>;
+
+/** The answer names the story, its version, and a link of a known kind with when it expires. */
+function usableLink(
+  d: TargetFields,
+): d is TargetFields &
+  Pick<UploadTarget, 'id' | 'provider' | 'method' | 'expiresAt'> {
+  const link = (u: unknown) => {
+    try {
+      return typeof u === 'string' && !!new URL(u);
+    } catch {
+      return false;
+    }
+  };
+  return (
+    typeof d.id === 'string' &&
+    !!d.id &&
+    Number.isInteger(d.version) &&
+    (d.provider === 'bunny_tus' || d.provider === 'bunny_s3') &&
+    link(d.uploadUrl) &&
+    d.method === METHODS[d.provider] &&
+    typeof d.expiresAt === 'string' &&
+    !Number.isNaN(Date.parse(d.expiresAt))
+  );
+}
+
+/** Every header the provider needs is there, every header is text, and a storage upload has its path. */
+function usableHeaders(
+  d: Pick<UploadTarget, 'provider'> & TargetFields,
+  signed: Record<string, unknown>,
+): boolean {
+  return (
+    BUNNY_HEADERS[d.provider].every(
+      (h) => typeof signed[h] === 'string' && !!signed[h],
+    ) &&
+    Object.values(signed).every((v) => typeof v === 'string') &&
+    (d.provider !== 'bunny_s3' || (typeof d.path === 'string' && !!d.path))
+  );
+}
+
 /**
  * RequestUpload's whole `UploadTarget`. A success without a usable link (an empty body, `{}`, a
  * field missing) may still have made the grant, so like {@link commandResult} it counts as no
@@ -256,32 +296,9 @@ const METHODS = { bunny_tus: 'POST', bunny_s3: 'PUT' } as const;
 function uploadTarget(data: unknown): UploadTarget {
   const { headers, ...d } = (
     data && typeof data === 'object' ? data : {}
-  ) as Partial<
-    Omit<UploadTarget, 'signed'> & { headers: Record<string, unknown> }
-  >;
+  ) as TargetFields & { headers?: Record<string, unknown> };
   const signed = headers && typeof headers === 'object' ? headers : {};
-  const link = (u: unknown) => {
-    try {
-      return typeof u === 'string' && !!new URL(u);
-    } catch {
-      return false;
-    }
-  };
-  if (
-    typeof d.id !== 'string' ||
-    !d.id ||
-    !Number.isInteger(d.version) ||
-    (d.provider !== 'bunny_tus' && d.provider !== 'bunny_s3') ||
-    !link(d.uploadUrl) ||
-    d.method !== METHODS[d.provider] ||
-    typeof d.expiresAt !== 'string' ||
-    Number.isNaN(Date.parse(d.expiresAt)) ||
-    !BUNNY_HEADERS[d.provider].every(
-      (h) => typeof signed[h] === 'string' && !!signed[h],
-    ) ||
-    !Object.values(signed).every((v) => typeof v === 'string') ||
-    (d.provider === 'bunny_s3' && (typeof d.path !== 'string' || !d.path))
-  ) {
+  if (!usableLink(d) || !usableHeaders(d, signed)) {
     throw new ApiUserUnavailable('api-user answered without the upload link');
   }
   return {
