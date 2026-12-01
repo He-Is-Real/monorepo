@@ -112,7 +112,7 @@ GKE Autopilot Spot Pods, about £3–5/month.
   browser are kept between runs in the Actions cache. Both api-public-read's integration tests and web's e2e stub are checked against
   `libs/contracts/openapi/api-public-read.yaml`, and api-user's integration tests and the stub's api-user half against
   `api-user.yaml`, so the stubs can't drift from the APIs.
-  The `crap-report` job, also beside them, scores every function in the services (apps but web, libs but web-ui) by CRAP from unit and integration coverage (`tools/scripts/crap-report.mjs`) into the run summary and a 90-day `crap-report` artifact; it is a report, not a gate, and `main` does not wait for it.
+- **`crap-report.yml`** (every PR and push to `main`, its own workflow): scores every function in the services (apps but web, libs but web-ui) by CRAP from unit and integration coverage (`tools/scripts/crap-report.mjs`) into the run summary and a 90-day `crap-report` artifact. A report, not a gate: neither CI nor the deploy waits for it.
 - **`images.yml`** ("Release Images", every push to `main`; it skips the build when no service
   changed) and **`snapshot-images.yml`** (manual, any branch): build the services whose code
   changed, side by side in one job, and push them to `apps` / `apps-scratch`. Which build each
