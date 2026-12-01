@@ -22,7 +22,8 @@ decides database, API and behaviour changes". Follow it; this skill does not rep
 2. Work in your own worktree, on a branch off `origin/main`. Never change the machine-wide git settings.
 3. Use these skills in order: brainstorming (short, on your own: record assumptions instead of asking),
    writing-plans, test-driven-development at the behaviour level, systematic-debugging when something
-   fails, verification-before-completion before any claim that it works.
+   fails, verification-before-completion before any claim that it works. Shape the design and the plan
+   with the shaping-code skill.
 4. Build the change and its tests.
 5. Before pushing, run locally what the pipeline runs for the affected projects:
    `pnpm nx affected -t lint typecheck test build`, plus any end-to-end or integration suite the change

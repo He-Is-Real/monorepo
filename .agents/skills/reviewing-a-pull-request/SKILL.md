@@ -54,7 +54,8 @@ Read every changed file in full, not only the changed lines, and search for call
 2. Check the stated rules, and quote each rule you cite.
 3. Scan for real bugs.
 4. Read the history of the changed code.
-5. Check comments against the code.
+5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
+   problem under "Design concerns".
 6. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
    protection on every sibling path; inputs a checker and its consumer read differently; error paths that
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
