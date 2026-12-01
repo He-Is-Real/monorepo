@@ -18,6 +18,7 @@ import {
   type StaffClerk,
   type StaffRole,
 } from '../src/app/staff/staff-clerk';
+import { addLogSink, unlistedLogFields } from '@heisreal/logging';
 import { StaffBaseline } from '../src/app/staff/staff.controller';
 
 /**
@@ -401,6 +402,9 @@ describe('the staff list (api-admin)', () => {
     expect((await remove(info)).status).toBe(204);
     fake.roles.delete(info);
     fake.noAccount.add(info);
+    const entries: Record<string, unknown>[] = [];
+    const removeSink = addLogSink({ write: (_, e) => void entries.push(e) });
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     try {
       await baseline.onApplicationBootstrap();
       await baseline.done;
@@ -408,7 +412,17 @@ describe('the staff list (api-admin)', () => {
       expect(fake.roles.has(info)).toBe(false);
     } finally {
       fake.noAccount.delete(info);
+      removeSink();
+      vi.restoreAllMocks();
     }
+    // The start-up line counts them and never names anyone: no email, in its message or a field.
+    const line = entries.find((e) => e['baseline']);
+    expect(line).toMatchObject({
+      severity: 'INFO',
+      baseline: { admin_count: 2, added_count: 1, no_account_count: 1 },
+    });
+    expect(JSON.stringify(line)).not.toContain('@');
+    expect(unlistedLogFields(entries)).toEqual([]);
     // They sign up; the next start sets their Clerk role.
     await baseline.onApplicationBootstrap();
     await baseline.done;

@@ -11,10 +11,15 @@ export const LOG_FIELDS: readonly string[] = [
   '@type',
   'account',
   'action',
+  'baseline.added_count',
+  'baseline.admin_count',
+  'baseline.no_account_count',
   'cache.age_ms',
   'cache.hit',
   'cache.not_modified',
+  'cache.policy',
   'cache.stale',
+  'cache.ttl_seconds',
   'clerk',
   'client.browser',
   'client.device',
@@ -60,6 +65,10 @@ export const LOG_FIELDS: readonly string[] = [
   'group',
   'http.duration_ms',
   'http.method',
+  // The website's request path (never its query). Listed because it arrives today; whether to
+  // keep logging it is an open question for the owner (logging-gaps.html, the path policy).
+  'http.path',
+  'http.proxy_ms',
   'http.request_bytes',
   'http.response_bytes',
   'http.route',
@@ -113,9 +122,15 @@ export const LOG_FIELDS: readonly string[] = [
   'reason',
   'ref',
   'refused',
+  'report.kind',
+  'report.route',
   'request.body',
   'request.body_hash',
   'request.body_length',
+  'retry.id',
+  'retry.then',
+  'retry.tries',
+  'retry.what',
   'retryInSeconds',
   'run',
   'search.filters.format',
@@ -166,3 +181,26 @@ export const LOG_FIELDS: readonly string[] = [
   'user.token_hash',
   'username',
 ];
+
+/** `{ a: { b: 1 } }` → `a.b`; an array is one field (as Axiom stores it). */
+function flatten(value: Record<string, unknown>, prefix = ''): string[] {
+  return Object.entries(value).flatMap(([key, v]) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? flatten(v as Record<string, unknown>, `${prefix}${key}.`)
+      : [`${prefix}${key}`],
+  );
+}
+
+/**
+ * The flattened field names in `entries` that {@link LOG_FIELDS} doesn't list, each once, sorted.
+ * For tests: a test that captures a writer's log entries expects this to be `[]`, so a field
+ * written but not listed fails it.
+ */
+export function unlistedLogFields(
+  entries: readonly Record<string, unknown>[],
+): string[] {
+  const unlisted = entries
+    .flatMap((e) => flatten(e))
+    .filter((f) => !LOG_FIELDS.includes(f));
+  return [...new Set(unlisted)].sort();
+}

@@ -35,7 +35,7 @@ import {
   type StaffClerk,
   type StaffRole,
 } from './staff-clerk';
-import { MAX_TRIES } from '@heisreal/logging';
+import { MAX_TRIES, writeLog } from '@heisreal/logging';
 import { note, writeRetryLimit } from '@heisreal/logging/event';
 
 const STAFF_ROLES: readonly StaffRole[] = ['Moderator', 'Admin'];
@@ -401,7 +401,9 @@ export class StaffBaseline implements OnApplicationBootstrap {
   private async run(): Promise<void> {
     for (let attempt = 1; attempt <= BASELINE_ATTEMPTS; attempt++) {
       try {
-        const done: string[] = [];
+        // Counts only: the admins' emails are on the staff list, and a message never holds data
+        // (writing-logs skill).
+        const counts = { admin_count: 0, added_count: 0, no_account_count: 0 };
         for (const email of BASELINE_ADMINS) {
           const { change, accounts } = await this.staff.set(
             email,
@@ -409,12 +411,15 @@ export class StaffBaseline implements OnApplicationBootstrap {
             null,
             { anyAccount: true },
           );
-          done.push(
-            `${email} ${change === 'unchanged' ? 'already Admin' : change === 'added' ? 'added as Admin' : 'made Admin again'}${accounts === 0 ? ' (no Clerk account with this email yet: the next start gives it the role once they sign up)' : ''}`,
-          );
+          counts.admin_count++;
+          if (change !== 'unchanged') counts.added_count++;
+          // No Clerk account with this email yet: the next start gives it the role once they sign up.
+          if (accounts === 0) counts.no_account_count++;
         }
-        this.logger.log(
-          `Baseline admins in place on the staff list, and in Clerk where they have an account: ${done.join('; ')}`,
+        writeLog(
+          'INFO',
+          'Baseline admins in place on the staff list, and in Clerk where they have an account',
+          { context: StaffBaseline.name, baseline: counts },
         );
         return;
       } catch (err) {

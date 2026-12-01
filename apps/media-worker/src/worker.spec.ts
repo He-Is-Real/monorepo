@@ -1,4 +1,6 @@
+import { addLogSink, unlistedLogFields } from '@heisreal/logging';
 import type { CheckResult } from './bunny';
+import { jobEvent } from './job-event';
 import type { RenderPass, RenderResult } from './render';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -175,39 +177,41 @@ describe('other messages', () => {
   });
 });
 
-describe('a render job', () => {
-  const RENDER = '6c84fb90-12c4-41f5-9e4c-1b2a3c4d5e6f';
-  const render = { jobId: JOB, kind: 'render', videoId: VIDEO };
-  const PASS = {
-    outcome: 'render',
-    renderVideoId: RENDER,
-    title: '01JC0000000000000000000000',
-    upload: {
-      uploadUrl: 'https://video.bunnycdn.com/tusupload',
-      headers: {
-        AuthorizationSignature: 'abc',
-        AuthorizationExpire: '1762600000',
-        VideoId: RENDER,
-        LibraryId: '424242',
-      },
-      expiresAt: '2025-11-08T11:06:40.000Z',
+/** A render job's answers from the writer (its pass, the sound's link). */
+const RENDER = '6c84fb90-12c4-41f5-9e4c-1b2a3c4d5e6f';
+const RENDER_PASS = {
+  outcome: 'render',
+  renderVideoId: RENDER,
+  title: '01JC0000000000000000000000',
+  upload: {
+    uploadUrl: 'https://video.bunnycdn.com/tusupload',
+    headers: {
+      AuthorizationSignature: 'abc',
+      AuthorizationExpire: '1762600000',
+      VideoId: RENDER,
+      LibraryId: '424242',
     },
-    picture:
-      'stories/01JC0000000000000000000000/0123456789abcdef0123456789abcdef.webp',
-    pictureUrl:
-      'https://images.example.b-cdn.net/stories/x.webp?token=t&expires=1',
-  };
+    expiresAt: '2025-11-08T11:06:40.000Z',
+  },
+  picture:
+    'stories/01JC0000000000000000000000/0123456789abcdef0123456789abcdef.webp',
+  pictureUrl:
+    'https://images.example.b-cdn.net/stories/x.webp?token=t&expires=1',
+};
 
-  const SOUND = {
-    outcome: 'sound',
-    url: `https://sound.example.b-cdn.net/${VIDEO}/play_720p.mp4?token=t&expires=1`,
-    expiresAt: '2025-11-08T10:08:40.000Z',
-  };
+const RENDER_SOUND = {
+  outcome: 'sound',
+  url: `https://sound.example.b-cdn.net/${VIDEO}/play_720p.mp4?token=t&expires=1`,
+  expiresAt: '2025-11-08T10:08:40.000Z',
+};
+
+describe('a render job', () => {
+  const render = { jobId: JOB, kind: 'render', videoId: VIDEO };
 
   it('gets the pass, then the sound’s link just before downloading it, makes and uploads the picture video, then tells the writer: taken', async () => {
     const { d, calls, renders } = deps(READY, {
-      'upload-pass': ok(PASS),
-      'sound-link': ok(SOUND),
+      'upload-pass': ok(RENDER_PASS),
+      'sound-link': ok(RENDER_SOUND),
       rendered: ok({ outcome: 'applied' }),
     });
     await expect(handleJob(render, d)).resolves.toBe('SUCCESS');
@@ -227,7 +231,7 @@ describe('a render job', () => {
         body: {
           videoId: VIDEO,
           renderVideoId: RENDER,
-          picture: PASS.picture,
+          picture: RENDER_PASS.picture,
           sizeBytes: 207_000,
         },
       },
@@ -257,14 +261,19 @@ describe('a render job', () => {
   it.each([
     [
       'for another upload address',
-      { upload: { ...PASS.upload, uploadUrl: 'https://evil.example/tus' } },
+      {
+        upload: {
+          ...RENDER_PASS.upload,
+          uploadUrl: 'https://evil.example/tus',
+        },
+      },
     ],
     [
       'for another video than its own',
       {
         upload: {
-          ...PASS.upload,
-          headers: { ...PASS.upload.headers, VideoId: VIDEO },
+          ...RENDER_PASS.upload,
+          headers: { ...RENDER_PASS.upload.headers, VideoId: VIDEO },
         },
       },
     ],
@@ -273,7 +282,7 @@ describe('a render job', () => {
     'refuses a pass %s as pass_malformed, making nothing',
     async (_, change) => {
       const { d, calls, renders } = deps(READY, {
-        'upload-pass': ok({ ...PASS, ...change }),
+        'upload-pass': ok({ ...RENDER_PASS, ...change }),
         failed: ok({ retry: true }),
       });
       await expect(handleJob(render, d)).resolves.toBe('RETRY');
@@ -292,13 +301,13 @@ describe('a render job', () => {
     ['the writer is off (503)', { status: 503, body: {} }, 'RETRY', []],
     [
       'a link to another file (sound_malformed)',
-      ok({ ...SOUND, url: SOUND.url.replace('720p', '1080p') }),
+      ok({ ...RENDER_SOUND, url: RENDER_SOUND.url.replace('720p', '1080p') }),
       'RETRY',
       ['failed'],
     ],
     [
       'a link that isn’t https (sound_malformed)',
-      ok({ ...SOUND, url: SOUND.url.replace('https:', 'http:') }),
+      ok({ ...RENDER_SOUND, url: RENDER_SOUND.url.replace('https:', 'http:') }),
       'RETRY',
       ['failed'],
     ],
@@ -306,7 +315,7 @@ describe('a render job', () => {
     'when the sound’s link answers that %s: %s, and nothing is made',
     async (_, reply, delivery, after) => {
       const { d, calls, renders } = deps(READY, {
-        'upload-pass': ok(PASS),
+        'upload-pass': ok(RENDER_PASS),
         'sound-link': reply,
         failed: ok({ retry: true }),
       });
@@ -324,8 +333,8 @@ describe('a render job', () => {
     const { d, calls } = deps(
       READY,
       {
-        'upload-pass': ok(PASS),
-        'sound-link': ok(SOUND),
+        'upload-pass': ok(RENDER_PASS),
+        'sound-link': ok(RENDER_SOUND),
         failed: ok({ retry: true }),
       },
       { failure: 'source_not_ready' },
@@ -344,8 +353,8 @@ describe('a render job', () => {
     const { d, calls } = deps(
       READY,
       {
-        'upload-pass': ok(PASS),
-        'sound-link': ok(SOUND),
+        'upload-pass': ok(RENDER_PASS),
+        'sound-link': ok(RENDER_SOUND),
         rendered: ok({ outcome: 'applied' }),
         answer: ok({ outcome: 'applied' }),
       },
@@ -380,8 +389,8 @@ describe('a render job', () => {
 
   it('leaves the job in the queue if "done" can’t be saved; the retry gets the same video', async () => {
     const { d } = deps(READY, {
-      'upload-pass': ok(PASS),
-      'sound-link': ok(SOUND),
+      'upload-pass': ok(RENDER_PASS),
+      'sound-link': ok(RENDER_SOUND),
       rendered: { status: 500, body: {} },
     });
     await expect(handleJob(render, d)).resolves.toBe('RETRY');
@@ -526,5 +535,43 @@ describe('a job sent back to the queue (the retries rule, RT-9)', () => {
     for (let i = 0; i < 5; i++) {
       await expect(handleJob(check, d)).resolves.toBe('RETRY');
     }
+  });
+});
+
+describe("the job event's fields (Axiom's field budget, libs/logging fields.ts)", () => {
+  it('writes only fields the list names: a check job, a render job, a failed one and a crash', async () => {
+    const entries: Record<string, unknown>[] = [];
+    const remove = addLogSink({ write: (_, e) => void entries.push(e) });
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const run = async (message: unknown, d: JobDeps) => {
+      const job = jobEvent(d);
+      await job.run(() => handleJob(message, job.deps));
+      job.write();
+    };
+    try {
+      await run(
+        { jobId: JOB, kind: 'check', videoId: VIDEO },
+        deps(READY, { answer: ok({ outcome: 'applied' }) }).d,
+      );
+      await run(
+        { jobId: OTHER_JOB, kind: 'check', videoId: VIDEO },
+        deps(READY, { answer: { status: 503, body: {} } }).d,
+      );
+      await run(
+        { jobId: JOB, kind: 'render', videoId: VIDEO },
+        deps(READY, {
+          'upload-pass': ok(RENDER_PASS),
+          'sound-link': ok(RENDER_SOUND),
+          rendered: ok({ outcome: 'applied' }),
+        }).d,
+      );
+      jobEvent(deps(READY, {}).d).crashed(new Error('boom'));
+    } finally {
+      remove();
+      vi.restoreAllMocks();
+    }
+    expect(entries.filter((e) => e['event'] === 'job')).toHaveLength(4);
+    expect(unlistedLogFields(entries)).toEqual([]);
   });
 });
