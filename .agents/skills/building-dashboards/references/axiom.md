@@ -120,11 +120,12 @@ setting not listed here.
 - A query that names a field Axiom has never received fails with "invalid field". Do not hide that
   with `column_ifexists()`: the chart then draws nothing and nobody learns why. Leave the chart out
   until the field arrives.
-- Website request events (`['service.name'] == "web"`) are written by the website's proxy. They carry
-  `http.proxy_ms` and `http.path`, and no `http.route`, `http.status_code`, `http.duration_ms` or
-  `user.id`. A percentile of `http.duration_ms` therefore leaves the website out without saying so.
-  The website's page times and route patterns are in `heisreal-traces`: server spans named
-  `RSC GET /stories`. Do not group by `http.path`: it holds each story's own address.
+- Website request events (`['service.name'] == "web"`) carry `http.route` (Next's pattern, such as
+  `/stories/[slug]`), `outcome`, `error.type` and `http.duration_ms` from 1 Dec 2026, and never
+  `http.status_code`. Older ones, and the few written before their page ended, have no route or
+  time and say `ok` without knowing: a share of failures keeps website events only when they have
+  a route or a result other than `ok`. Count pages by `http.route`; never group by `http.path`: it
+  holds each story's own address.
 - Our own test runs reach dev as `['client.device'] == "bot"` with a `HeadlessChrome` user agent, and
   uptime checks as `['rate_limit.group'] == "health"`. Leave both out of headline numbers.
 - A share: `round(100.0 * countif(<bad>) / count(), 2)`. A percentile: `percentile(['http.duration_ms'], 95)`

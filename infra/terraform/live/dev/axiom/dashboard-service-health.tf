@@ -7,11 +7,15 @@
 # Last 7 days against the 7 days before: dev traffic comes in bursts (10,651 events on 29 Nov, 16
 # on 26 Nov), so 24 hours is often empty.
 #
-# The website's page events are written by its proxy and carry no status or time, so the failure
-# share and the p95 headline are the APIs' own. The website shows as its error lines (a number
-# beside the failure share) and as its page spans in heisreal-traces, which cannot tell people
-# from our tests: those charts say "all callers". No query joins or unions datasets: Axiom's
-# dashboards do not run joins, and the definition check reads one dataset per query.
+# The website's page events carry Next's route pattern, the page's result (`outcome`) and its time
+# (`http.duration_ms`) from 1 Dec 2026 (#370), but no `http.status_code`. So the failure share and
+# both p95 charts read the website and the APIs from the same request events. Website events
+# written before that, or before their page ended, say "ok" without knowing the page's result: the
+# failure share leaves them out (a website event counts only with a route or a result other than
+# ok), and they have no time, so a percentile skips them. "Website error lines" is gone: a
+# website failure now sets `outcome` "error" on its page event, and "What failed" lists every
+# ERROR line by service. No query joins or unions datasets: Axiom's dashboards do not run joins,
+# and the definition check reads one dataset per query.
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
@@ -24,13 +28,13 @@ locals {
     {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
-        "**Is the site answering people, and if not, which service is failing?** Headline numbers count people only (no uptime checks, none of our tests) and are the APIs' own: the website's page events record no failure or time, so its failures show as **Website error lines**. Amber and red: failed 0.2% / 1%, p95 500 / 1,500 ms, refused 1% / 5%.",
+        "**Is the site answering people, and if not, which service is failing?** Headline numbers count people only (no uptime checks, none of our tests) and cover website pages and the APIs together. Amber and red: failed 0.2% / 1%, p95 500 / 1,500 ms, refused 1% / 5%.",
         "When a number is red, start from **What failed**, then the logs runbook (`docs/runbooks/logs.md`).",
       ])
     },
     {
-      id       = "failed-share", type = "Statistic", name = "API requests that failed (%)", x = 0, y = 2, w = 3, h = 4
-      question = "What share of people's API requests failed on our side?"
+      id       = "failed-share", type = "Statistic", name = "Requests that failed, pages and APIs (%)", x = 0, y = 2, w = 3, h = 4
+      question = "What share of people's requests, website pages and APIs, failed on our side?"
       unit     = "%"
       extra = {
         showChart        = true, customUnits = "%",
@@ -39,24 +43,14 @@ locals {
       }
       apl = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] != "web" and ${local.people}
+        | where event == "request" and ${local.people}
+            and (['service.name'] != "web" or isnotempty(['http.route']) or outcome != "ok")
         | summarize failed_pct = round(100.0 * countif(outcome == "error") / count(), 2) by bin_auto(_time)
       APL
     },
     {
-      id       = "web-errors", type = "Statistic", name = "Website error lines", x = 3, y = 2, w = 2, h = 4
-      question = "Did the website fail to show pages (its failures never reach a request event)?"
-      unit     = "error lines"
-      extra    = { showChart = true, customUnits = "error lines" }
-      apl      = <<-APL
-        ${local.ds}
-        | where ['service.name'] == "web" and severity == "ERROR"
-        | summarize error_lines = count() by bin_auto(_time)
-      APL
-    },
-    {
-      id       = "p95", type = "Statistic", name = "p95 time, API requests (ms)", x = 5, y = 2, w = 3, h = 4
-      question = "How long do the slowest 5% of people's API requests take?"
+      id       = "p95", type = "Statistic", name = "p95 time, pages and APIs (ms)", x = 3, y = 2, w = 3, h = 4
+      question = "How long do the slowest 5% of people's successful requests, website pages and APIs, take?"
       unit     = "ms"
       extra = {
         showChart        = true, customUnits = "ms",
@@ -65,12 +59,12 @@ locals {
       }
       apl = <<-APL
         ${local.ds}
-        | where event == "request" and ['service.name'] != "web" and outcome == "ok" and ${local.people}
+        | where event == "request" and outcome == "ok" and isnotnull(['http.duration_ms']) and ${local.people}
         | summarize p95_ms = percentile(['http.duration_ms'], 95) by bin_auto(_time)
       APL
     },
     {
-      id       = "refused-share", type = "Statistic", name = "Requests refused by a rate limit (%)", x = 8, y = 2, w = 2, h = 4
+      id       = "refused-share", type = "Statistic", name = "Requests refused by a rate limit (%)", x = 6, y = 2, w = 3, h = 4
       question = "Are our rate limits turning real people away?"
       unit     = "%"
       extra = {
@@ -85,7 +79,7 @@ locals {
       APL
     },
     {
-      id       = "people-requests", type = "Statistic", name = "Requests from people", x = 10, y = 2, w = 2, h = 4
+      id       = "people-requests", type = "Statistic", name = "Requests from people", x = 9, y = 2, w = 3, h = 4
       question = "Is anyone using the site, and is that normal for this week?"
       unit     = "requests"
       extra    = { showChart = true, customUnits = "requests" }
@@ -96,14 +90,14 @@ locals {
       APL
     },
     {
-      id       = "p95-by-service", type = "TimeSeries", name = "p95 time by service, all callers (ms)", x = 0, y = 6, w = 12, h = 6
-      question = "Which service is slow, website pages included, and since when?"
+      id       = "p95-by-service", type = "TimeSeries", name = "p95 time by service, successful, all callers (ms)", x = 0, y = 6, w = 12, h = 6
+      question = "Which service is slow, the website's pages included, and since when?"
       unit     = "ms"
       apl      = <<-APL
-        ${local.traces_ds}
-        | where ['resource.deployment.environment.name'] == "${local.traces_env}"
-            and kind == "server" and name matches regex "^(RSC )?[A-Z]+ /"
-        | summarize p95_ms = round(percentile(duration / 1ms, 95), 0) by bin_auto(_time), service = ['service.name']
+        ${local.ds}
+        | where event == "request" and outcome == "ok" and isnotnull(['http.duration_ms'])
+            and ['rate_limit.group'] != "health"
+        | summarize p95_ms = round(percentile(['http.duration_ms'], 95), 0) by bin_auto(_time), service = ['service.name']
       APL
     },
     {
