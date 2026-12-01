@@ -123,6 +123,11 @@ export function toAnswer(video: BunnyVideo | null): CheckResult {
     return { answer: { outcome: 'failed' } };
   }
   if (status !== FINISHED) return { failure: 'bunny_unknown_status' };
+  return readyAnswer(video);
+}
+
+/** A finished video's ready answer, or a failure when Bunny left out a fact it needs. */
+function readyAnswer(video: BunnyVideo): CheckResult {
   const { title, width, height, length, thumbnailFileName } = video;
   if (
     typeof title !== 'string' ||

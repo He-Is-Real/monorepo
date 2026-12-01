@@ -281,7 +281,7 @@ export interface FfmpegRendererConfig {
 }
 
 export class FfmpegRenderer implements Renderer {
-  // One render at a time: the worker's render slot (worker.ts RenderSlot) sees to it.
+  // One render at a time: the worker's render slot (render-job.ts RenderSlot) sees to it.
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly config: FfmpegRendererConfig) {

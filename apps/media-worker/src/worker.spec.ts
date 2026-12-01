@@ -5,13 +5,9 @@ import type { RenderPass, RenderResult } from './render';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  handleJob,
-  type JobDeps,
-  RenderSlot,
-  SendBacks,
-  sendBacksFile,
-} from './worker';
+import { RenderSlot } from './render-job';
+import { SendBacks, sendBacksFile } from './send-backs';
+import { handleJob, type JobDeps } from './worker';
 import type { WriterCall, WriterReply } from './writer';
 
 /**

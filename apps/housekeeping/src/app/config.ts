@@ -43,59 +43,13 @@ export function housekeepingConfig(
     if (!value) throw new RefusedError(`Missing environment variable ${name}`);
     return value;
   };
-  const dryRun = env['HOUSEKEEPING_DRY_RUN']?.trim() ?? 'true';
-  if (dryRun !== 'true' && dryRun !== 'false') {
-    throw new RefusedError('HOUSEKEEPING_DRY_RUN must be true or false');
-  }
-  const max = Number(env['HOUSEKEEPING_MAX_DELETIONS']?.trim() ?? '50');
-  if (!Number.isInteger(max) || max < 1 || max > 500) {
-    throw new RefusedError(
-      'HOUSEKEEPING_MAX_DELETIONS must be a whole number from 1 to 500',
-    );
-  }
-  const libraryId = need('BUNNY_STREAM_LIBRARY_ID');
-  const keySecret = need('BUNNY_STREAM_API_KEY_SECRET');
-  if (!LIBRARY.test(libraryId) || !SECRET.test(keySecret)) {
-    throw new RefusedError(
-      'BUNNY_STREAM_LIBRARY_ID must be numeric and BUNNY_STREAM_API_KEY_SECRET a secret name',
-    );
-  }
-  const clerkKeySecret = env['CLERK_SECRET_KEY_SECRET']?.trim() || null;
-  if (clerkKeySecret !== null && !SECRET.test(clerkKeySecret)) {
-    throw new RefusedError('CLERK_SECRET_KEY_SECRET must be a secret name');
-  }
-  const zone = env['BUNNY_STORAGE_ZONE']?.trim() || null;
-  const s3Host = env['BUNNY_STORAGE_S3_HOST']?.trim() || null;
-  const passwordSecret = env['BUNNY_STORAGE_PASSWORD_SECRET']?.trim() || null;
-  const anyImages = zone !== null || s3Host !== null || passwordSecret !== null;
-  if (
-    anyImages &&
-    !(
-      zone !== null &&
-      ZONE.test(zone) &&
-      s3Host !== null &&
-      S3_HOST.test(s3Host) &&
-      passwordSecret !== null &&
-      SECRET.test(passwordSecret)
-    )
-  ) {
-    throw new RefusedError(
-      'BUNNY_STORAGE_ZONE, BUNNY_STORAGE_S3_HOST (a Bunny S3 host) and BUNNY_STORAGE_PASSWORD_SECRET (a secret name) go together',
-    );
-  }
-  const run = env['HOUSEKEEPING_CHORES']?.trim() || 'nightly';
-  if (!Object.hasOwn(RUNS, run)) {
-    throw new RefusedError(
-      `HOUSEKEEPING_CHORES must be one of: ${Object.keys(RUNS).join(', ')}`,
-    );
-  }
-  const mediaJobsTopic = env['MEDIA_JOBS_TOPIC']?.trim() || null;
-  if (mediaJobsTopic !== null && !TOPIC.test(mediaJobsTopic)) {
-    throw new RefusedError('MEDIA_JOBS_TOPIC must be a topic name');
-  }
-  if (run === 'media-resend' && mediaJobsTopic === null) {
-    throw new RefusedError('The media resend needs MEDIA_JOBS_TOPIC');
-  }
+  // Read in this order, so a run with several bad settings is refused for the same one each time.
+  const dryRun = readDryRun(env);
+  const maxDeletions = readMaxDeletions(env);
+  const stream = readStream(need);
+  const clerkKeySecret = readClerkKeySecret(env);
+  const images = readImages(env);
+  const { run, mediaJobsTopic } = readRun(env);
   return {
     project: need('GCP_PROJECT'),
     database: {
@@ -105,15 +59,96 @@ export function housekeepingConfig(
       username: need('SURREAL_USER'),
       passwordSecret: need('SURREAL_PASSWORD_SECRET'),
     },
-    stream: { libraryId, keySecret },
+    stream,
     clerkKeySecret,
-    images:
-      zone && s3Host && passwordSecret
-        ? { zone, s3Host, passwordSecret }
-        : null,
-    dryRun: dryRun === 'true',
-    maxDeletions: max,
-    run: run as RunName,
+    images,
+    dryRun,
+    maxDeletions,
+    run,
     mediaJobsTopic,
   };
+}
+
+/** The setting, trimmed, or null when unset or blank. */
+const optional = (env: NodeJS.ProcessEnv, name: string): string | null =>
+  env[name]?.trim() || null;
+
+function readDryRun(env: NodeJS.ProcessEnv): boolean {
+  const dryRun = env['HOUSEKEEPING_DRY_RUN']?.trim() ?? 'true';
+  if (dryRun !== 'true' && dryRun !== 'false') {
+    throw new RefusedError('HOUSEKEEPING_DRY_RUN must be true or false');
+  }
+  return dryRun === 'true';
+}
+
+function readMaxDeletions(env: NodeJS.ProcessEnv): number {
+  const max = Number(env['HOUSEKEEPING_MAX_DELETIONS']?.trim() ?? '50');
+  if (!Number.isInteger(max) || max < 1 || max > 500) {
+    throw new RefusedError(
+      'HOUSEKEEPING_MAX_DELETIONS must be a whole number from 1 to 500',
+    );
+  }
+  return max;
+}
+
+function readStream(
+  need: (name: string) => string,
+): HousekeepingConfig['stream'] {
+  const libraryId = need('BUNNY_STREAM_LIBRARY_ID');
+  const keySecret = need('BUNNY_STREAM_API_KEY_SECRET');
+  if (!LIBRARY.test(libraryId) || !SECRET.test(keySecret)) {
+    throw new RefusedError(
+      'BUNNY_STREAM_LIBRARY_ID must be numeric and BUNNY_STREAM_API_KEY_SECRET a secret name',
+    );
+  }
+  return { libraryId, keySecret };
+}
+
+function readClerkKeySecret(env: NodeJS.ProcessEnv): string | null {
+  const clerkKeySecret = optional(env, 'CLERK_SECRET_KEY_SECRET');
+  if (clerkKeySecret !== null && !SECRET.test(clerkKeySecret)) {
+    throw new RefusedError('CLERK_SECRET_KEY_SECRET must be a secret name');
+  }
+  return clerkKeySecret;
+}
+
+/** The images storage zone's three settings: all of them, or none. */
+function readImages(env: NodeJS.ProcessEnv): HousekeepingConfig['images'] {
+  const zone = optional(env, 'BUNNY_STORAGE_ZONE');
+  const s3Host = optional(env, 'BUNNY_STORAGE_S3_HOST');
+  const passwordSecret = optional(env, 'BUNNY_STORAGE_PASSWORD_SECRET');
+  if (zone === null && s3Host === null && passwordSecret === null) return null;
+  if (
+    zone !== null &&
+    ZONE.test(zone) &&
+    s3Host !== null &&
+    S3_HOST.test(s3Host) &&
+    passwordSecret !== null &&
+    SECRET.test(passwordSecret)
+  ) {
+    return { zone, s3Host, passwordSecret };
+  }
+  throw new RefusedError(
+    'BUNNY_STORAGE_ZONE, BUNNY_STORAGE_S3_HOST (a Bunny S3 host) and BUNNY_STORAGE_PASSWORD_SECRET (a secret name) go together',
+  );
+}
+
+/** Which chores run, and the media-jobs topic the media resend needs. */
+function readRun(
+  env: NodeJS.ProcessEnv,
+): Pick<HousekeepingConfig, 'run' | 'mediaJobsTopic'> {
+  const run = optional(env, 'HOUSEKEEPING_CHORES') ?? 'nightly';
+  if (!Object.hasOwn(RUNS, run)) {
+    throw new RefusedError(
+      `HOUSEKEEPING_CHORES must be one of: ${Object.keys(RUNS).join(', ')}`,
+    );
+  }
+  const mediaJobsTopic = optional(env, 'MEDIA_JOBS_TOPIC');
+  if (mediaJobsTopic !== null && !TOPIC.test(mediaJobsTopic)) {
+    throw new RefusedError('MEDIA_JOBS_TOPIC must be a topic name');
+  }
+  if (run === 'media-resend' && mediaJobsTopic === null) {
+    throw new RefusedError('The media resend needs MEDIA_JOBS_TOPIC');
+  }
+  return { run: run as RunName, mediaJobsTopic };
 }

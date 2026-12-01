@@ -8,7 +8,8 @@ import {
 } from '@heisreal/logging/tracing';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { SUBSCRIPTIONS, workerServer } from './server';
-import { RenderSlot, SendBacks } from './worker';
+import { RenderSlot } from './render-job';
+import { SendBacks } from './send-backs';
 import { httpWriter } from './writer';
 
 /**

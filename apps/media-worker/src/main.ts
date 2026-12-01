@@ -30,7 +30,8 @@ import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
 import { FfmpegRenderer, isPicture } from './render';
 import { workerServer } from './server';
-import { RenderSlot, SendBacks, sendBacksFile } from './worker';
+import { RenderSlot } from './render-job';
+import { SendBacks, sendBacksFile } from './send-backs';
 import { httpWriter } from './writer';
 
 /** How long the read-only key is used before it is read again (a rotated key arrives). */
@@ -86,7 +87,7 @@ const log = (fields: Record<string, unknown>) =>
   });
 
 /**
- * Where the count of each job's send-backs is kept across a restart (worker.ts SendBacks): beside
+ * Where the count of each job's send-backs is kept across a restart (send-backs.ts SendBacks): beside
  * the machine's identity, under $XDG_STATE_HOME (~/.local/state). Job ids and numbers only.
  */
 function sendBacksPath(): string {

@@ -160,6 +160,11 @@ export function parseMediaAnswer(input: unknown): MediaAnswer {
       ? { outcome }
       : { outcome: outcome as 'encoding' | 'gone' };
   }
+  return parseReadyAnswer(m);
+}
+
+/** A ready answer's facts, each checked; throws {@link InvalidMediaJobCall} otherwise. */
+function parseReadyAnswer(m: Record<string, unknown>): MediaAnswer {
   const { title, width, height, lengthSeconds, thumbnailFileName } = m;
   if (typeof title !== 'string' || title.length === 0 || title.length > 200) {
     throw new InvalidMediaJobCall('a ready answer needs the video’s title');
