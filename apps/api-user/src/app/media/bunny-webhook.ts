@@ -12,7 +12,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { retryOnConflict, runQuery, SURREAL } from '@heisreal/database';
+import { SURREAL } from '@heisreal/database';
 import { NoRoleRequired } from '@heisreal/roles';
 import { SecretsService, withTimeout } from '@heisreal/secrets';
 import type { Request } from 'express';
@@ -24,6 +24,7 @@ import {
   traceAttributes,
   traceIdField,
 } from '@heisreal/logging/event';
+import { markJobSent, queueCheckJob, unsentStoryJobs } from './media.store';
 
 /**
  * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13; media-worker-final.html):
@@ -109,13 +110,6 @@ export interface MediaJob {
   traceId?: string;
 }
 
-/** fn::media::queue_job's answer: the job's id, and its story's (the ordering key). */
-interface QueuedJob {
-  job: string;
-  story: string;
-  video: string;
-}
-
 /**
  * Puts a job on `media-jobs`; resolves once Pub/Sub has it. `orderingKey`: the story's id, so a
  * story's jobs reach the worker in the order they were queued (the later "publish" jobs share the
@@ -142,32 +136,12 @@ export async function sendStoryJobs(
 ): Promise<void> {
   if (!jobs) return;
   try {
-    const open = (
-      (await runQuery(
-        db,
-        // queuedAt is selected because SurrealDB 3 orders only by a selected field.
-        `SELECT <string> record::id(id) AS job, kind, <string> record::id(file) AS video, queuedAt
-           FROM mediaJob
-          WHERE doneAt = NONE AND sentAt = NONE
-            AND file IN (SELECT VALUE id FROM storyFile WHERE story = type::record('story', $story))
-          ORDER BY queuedAt`,
-        { story },
-      )) as [{ job: string; kind: 'check' | 'render'; video: string }[]]
-    )[0];
-    for (const j of open) {
+    for (const j of await unsentStoryJobs(db, story)) {
       await jobs.publish(
         { jobId: j.job, kind: j.kind, videoId: j.video, ...traceIdField() },
         story,
       );
-      await retryOnConflict(
-        () =>
-          runQuery(
-            db,
-            `UPDATE type::record('mediaJob', $job) SET sentAt = time::now(), sends += 1 RETURN NONE`,
-            { job: j.job },
-          ),
-        { record: `mediaJob:${j.job}` },
-      );
+      await markJobSent(db, j.job);
     }
   } catch (err) {
     // The 18:00 resend sends them.
@@ -214,10 +188,21 @@ export class BunnyWebhookController {
     }
     if (!req.rawBody)
       throw new Error('The raw body is missing (rawBody: true)');
-    let key: string;
+    const key = await this.readonlyKey(this.config);
+    verified(key, { signature, version, algorithm }, req.rawBody);
+    const notice = noticeOf(
+      req.body as Record<string, unknown> | null,
+      this.config.libraryId,
+    );
+    if (notice) await this.queueCheck(this.jobs, notice);
+  }
+
+  /** The library's read-only key; 503 (Bunny retries) while it can't be read. */
+  private async readonlyKey(config: BunnyWebhookConfig): Promise<string> {
     try {
-      key = (await this.config.readonlyKey()).trim();
+      const key = (await config.readonlyKey()).trim();
       if (key.length < 16) throw new Error('EmptyKey');
+      return key;
     } catch (err) {
       // No version yet, or Secret Manager unreachable: Bunny retries for about 4 hours.
       currentEvent()?.set({
@@ -231,48 +216,20 @@ export class BunnyWebhookController {
       });
       throw new ServiceUnavailableException('Bunny webhooks are off');
     }
-    try {
-      verifyBunnySignature(key, { signature, version, algorithm }, req.rawBody);
-    } catch (err) {
-      if (!(err instanceof BunnyWebhookVerificationError)) throw err;
-      currentEvent()?.set({
-        error: { type: 'WebhookRefused', message: err.message },
-      });
-      throw new UnauthorizedException({
-        code: 'invalid_signature',
-        message: 'The webhook signature was refused',
-      });
-    }
-    const event = req.body as Record<string, unknown> | null;
-    // Signed by our library's key, so it is our library's; checked anyway, and anything we don't
-    // act on (other statuses, live streams, a body we can't read) is acknowledged and dropped.
-    const reason = event ? REASONS.get(event['Status']) : undefined;
-    if (
-      !event ||
-      !reason ||
-      event['IsLiveStreamWebhook'] === true ||
-      event['VideoLibraryId'] !== this.config.libraryId ||
-      typeof event['VideoGuid'] !== 'string' ||
-      !VIDEO_ID.test(event['VideoGuid'])
-    ) {
-      return;
-    }
-    const videoId = event['VideoGuid'];
-    const eventId = event['EventId'];
+  }
+
+  /**
+   * Writes the check job down, sends it and records the send; 503 (Bunny retries) when the
+   * database or Pub/Sub can't take it.
+   */
+  private async queueCheck(
+    jobs: MediaJobs,
+    { videoId, eventId, reason }: BunnyNotice,
+  ): Promise<void> {
     try {
       // Written down first, on api-user's own login: the check job for the file this video
       // is (storyFile:<video id>), or the reason added to its open one.
-      const queued = await retryOnConflict(
-        async () =>
-          (
-            (await runQuery(
-              this.db,
-              `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', $reason)`,
-              { video: videoId, reason },
-            )) as [QueuedJob | undefined]
-          )[0],
-        { record: `storyFile:${videoId}` },
-      );
+      const queued = await queueCheckJob(this.db, videoId, reason);
       if (!queued) {
         // No file row names this video (another upload, or one long gone), or its waiting story's
         // file has used its nightly retries (Part 1a: the database opens no new job, so
@@ -287,22 +244,12 @@ export class BunnyWebhookController {
         jobId: queued.job,
         kind: 'check',
         videoId,
-        ...(typeof eventId === 'string' && EVENT_ID.test(eventId)
-          ? { eventId }
-          : {}),
+        ...(eventId !== undefined ? { eventId } : {}),
         ...traceIdField(),
       };
       // In order per story: the story's id is the ordering key.
-      await this.jobs.publish(job, queued.story);
-      await retryOnConflict(
-        () =>
-          runQuery(
-            this.db,
-            `UPDATE type::record('mediaJob', $job) SET sentAt = time::now(), sends += 1 RETURN NONE`,
-            { job: queued.job },
-          ),
-        { record: `mediaJob:${queued.job}` },
-      );
+      await jobs.publish(job, queued.story);
+      await markJobSent(this.db, queued.job);
     } catch (err) {
       currentEvent()?.set({
         upload: { video_id: videoId },
@@ -311,6 +258,65 @@ export class BunnyWebhookController {
       throw new ServiceUnavailableException('The media queue is unavailable');
     }
   }
+}
+
+/** Checks Bunny's signature; a refused one is a 401, which Bunny doesn't retry. */
+function verified(
+  key: string,
+  headers: BunnySignatureHeaders,
+  body: Buffer,
+): void {
+  try {
+    verifyBunnySignature(key, headers, body);
+  } catch (err) {
+    if (!(err instanceof BunnyWebhookVerificationError)) throw err;
+    currentEvent()?.set({
+      error: { type: 'WebhookRefused', message: err.message },
+    });
+    throw new UnauthorizedException({
+      code: 'invalid_signature',
+      message: 'The webhook signature was refused',
+    });
+  }
+}
+
+/** A notice we act on: a status we have a reason for, about one of our library's videos. */
+interface BunnyNotice {
+  videoId: string;
+  /** Bunny's event id, when it is one we can log. */
+  eventId: string | undefined;
+  reason: string;
+}
+
+/**
+ * The notice in a signed body, or undefined for anything we don't act on (other statuses, live
+ * streams, a body we can't read), which is acknowledged and dropped. Signed by our library's
+ * key, so it is our library's; checked anyway.
+ */
+function noticeOf(
+  event: Record<string, unknown> | null,
+  libraryId: number,
+): BunnyNotice | undefined {
+  const reason = event ? REASONS.get(event['Status']) : undefined;
+  if (
+    !event ||
+    !reason ||
+    event['IsLiveStreamWebhook'] === true ||
+    event['VideoLibraryId'] !== libraryId ||
+    typeof event['VideoGuid'] !== 'string' ||
+    !VIDEO_ID.test(event['VideoGuid'])
+  ) {
+    return undefined;
+  }
+  const eventId = event['EventId'];
+  return {
+    videoId: event['VideoGuid'],
+    eventId:
+      typeof eventId === 'string' && EVENT_ID.test(eventId)
+        ? eventId
+        : undefined,
+    reason,
+  };
 }
 
 type Env = Record<string, string | undefined>;

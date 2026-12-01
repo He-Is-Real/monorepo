@@ -132,12 +132,7 @@ export async function setVideoPicture({
   before,
   budgetMs = PICTURE_BUDGET_MS,
 }: VideoPicture): Promise<void> {
-  const [recorded] = (await runQuery(
-    service,
-    `SELECT IF thumbnailOf != NONE { record::id(thumbnailOf) } AS picture, thumbnailPath AS path
-       FROM ONLY type::record('storyFile', $video)`,
-    { video: videoId },
-  )) as [{ picture?: string | null; path?: string | null } | undefined];
+  const recorded = await recordedPicture(service, videoId);
   const wanted = picture ?? null;
   const shownBefore = before.thumbnailFileName
     ? `${videoId}/${before.thumbnailFileName}`
@@ -161,7 +156,46 @@ export async function setVideoPicture({
       return;
     }
   }
-  let shown: string;
+  const shown = await putAtBunny(
+    bunny,
+    urls,
+    videoId,
+    wanted,
+    before,
+    budgetMs,
+  );
+  await record(service, videoId, {
+    picture: wanted,
+    thumbnailPath: `${videoId}/${shown}`,
+  });
+}
+
+/** The picture recorded as the video's (`thumbnailOf`), and the thumbnail file Bunny showed then. */
+async function recordedPicture(
+  service: SurrealQueryable,
+  videoId: string,
+): Promise<{ picture?: string | null; path?: string | null } | undefined> {
+  const [recorded] = (await runQuery(
+    service,
+    `SELECT IF thumbnailOf != NONE { record::id(thumbnailOf) } AS picture, thumbnailPath AS path
+       FROM ONLY type::record('storyFile', $video)`,
+    { video: videoId },
+  )) as [{ picture?: string | null; path?: string | null } | undefined];
+  return recorded;
+}
+
+/**
+ * Tells Bunny to show `wanted` (null: its own frame) and reads the video back: the new thumbnail
+ * file's name. Anything short of a new name is `400 image_not_uploaded`.
+ */
+async function putAtBunny(
+  bunny: BunnyStream,
+  urls: MediaUrls | null,
+  videoId: string,
+  wanted: string | null,
+  before: StreamVideo,
+  budgetMs: number,
+): Promise<string> {
   try {
     if (wanted !== null && !urls?.imageUrl(wanted)) {
       throw new PictureNotTaken('picture links are off');
@@ -180,7 +214,7 @@ export async function setVideoPicture({
     if (name === null || name === before.thumbnailFileName) {
       throw new PictureNotTaken('Bunny shows no new thumbnail file');
     }
-    shown = name;
+    return name;
   } catch (err) {
     currentEvent()?.set({
       upload: { video_id: videoId },
@@ -191,10 +225,6 @@ export async function setVideoPicture({
     });
     throw pictureFailed();
   }
-  await record(service, videoId, {
-    picture: wanted,
-    thumbnailPath: `${videoId}/${shown}`,
-  });
 }
 
 /**

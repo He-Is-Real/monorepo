@@ -63,32 +63,7 @@ export function parseFavouritesQuery(
       })),
     );
 
-  if (query['storyId'] !== undefined) {
-    if (query['limit'] !== undefined || query['cursor'] !== undefined)
-      throw invalid([
-        {
-          pointer: '/storyId',
-          code: 'not_with_paging',
-          message:
-            'Ask about some stories, or page through the list: not both.',
-        },
-      ]);
-    const raw = query['storyId'];
-    const ids = Array.isArray(raw) ? raw : [raw];
-    if (
-      ids.length < 1 ||
-      ids.length > MAX_STORY_IDS ||
-      !ids.every((id) => typeof id === 'string' && RECORD_ID.test(id))
-    )
-      throw invalid([
-        {
-          pointer: '/storyId',
-          code: 'invalid',
-          message: `From 1 to ${MAX_STORY_IDS} story ids.`,
-        },
-      ]);
-    return { kind: 'among', storyIds: [...new Set(ids as string[])] };
-  }
+  if (query['storyId'] !== undefined) return parseAmong(query);
 
   let limit: number = LIMIT.default;
   const rawLimit = query['limit'];
@@ -110,6 +85,33 @@ export function parseFavouritesQuery(
   if (cursor === undefined) return { kind: 'page', limit, after: null };
   if (typeof cursor !== 'string') throw invalidCursor();
   return { kind: 'page', limit, after: decodeCursor(cursor) };
+}
+
+/** "Which of these are my favourites?": `storyId`, repeated, never with paging. */
+function parseAmong(query: Record<string, unknown>): FavouritesQuery {
+  if (query['limit'] !== undefined || query['cursor'] !== undefined)
+    throw invalid([
+      {
+        pointer: '/storyId',
+        code: 'not_with_paging',
+        message: 'Ask about some stories, or page through the list: not both.',
+      },
+    ]);
+  const raw = query['storyId'];
+  const ids = Array.isArray(raw) ? raw : [raw];
+  if (
+    ids.length < 1 ||
+    ids.length > MAX_STORY_IDS ||
+    !ids.every((id) => typeof id === 'string' && RECORD_ID.test(id))
+  )
+    throw invalid([
+      {
+        pointer: '/storyId',
+        code: 'invalid',
+        message: `From 1 to ${MAX_STORY_IDS} story ids.`,
+      },
+    ]);
+  return { kind: 'among', storyIds: [...new Set(ids as string[])] };
 }
 
 /**

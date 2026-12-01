@@ -1,33 +1,9 @@
-import { Controller, Get, Inject, Module, Query, Res } from '@nestjs/common';
-import { isPublished, runQuery, SURREAL } from '@heisreal/database';
-import {
-  groupThemes,
-  type ThemeCategory,
-  THEMES_SQL,
-  type ThemeRow,
-} from '@heisreal/story-cards';
+import { Controller, Get, Module, Query, Res } from '@nestjs/common';
+import type { ThemeCategory } from '@heisreal/story-cards';
 import type { Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { collectionETag, withETag } from '../caching';
 import { refuseQueryParameters } from '../stories/browse.query';
-
-/**
- * One probe per theme for whether a published story uses it, each a top-level statement
- * with the id bound ($t0, $t1, ...), at most one match through `story_theme_ids`. Only top
- * level: inside a closure 3.2.4 iterates the whole table instead (Codex, #67).
- */
-export function themeProbes(ids: string[]): {
-  statements: string[];
-  vars: Record<string, string>;
-} {
-  return {
-    statements: ids.map(
-      (_, i) =>
-        `SELECT VALUE id FROM story WHERE themeIds CONTAINS $t${i} AND ${isPublished()} LIMIT 1`,
-    ),
-    vars: Object.fromEntries(ids.map((id, i) => [`t${i}`, id])),
-  };
-}
+import { ThemesStore } from './themes.store';
 
 /**
  * api-public-read.yaml, tag Themes: listThemes (themes plan v3). Reference data, a few
@@ -37,7 +13,7 @@ export function themeProbes(ids: string[]): {
  */
 @Controller('v1/themes')
 export class ThemesController {
-  constructor(@Inject(SURREAL) private readonly db: Surreal) {}
+  constructor(private readonly themes: ThemesStore) {}
 
   @Get()
   async listThemes(
@@ -45,27 +21,10 @@ export class ThemesController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ data: ThemeCategory[] } | undefined> {
     refuseQueryParameters(query);
-    const [categories, themes] = (await runQuery(this.db, THEMES_SQL)) as [
-      { id: string; name: string }[],
-      ThemeRow[],
-    ];
-    // Only the themes that aren't highlighted need a probe.
-    const others = themes.filter((t) => !t.highlighted).map((t) => t.id);
-    const { statements, vars } = themeProbes(others);
-    const found = statements.length
-      ? ((await runQuery(this.db, statements.join(';\n'), vars)) as unknown[][])
-      : [];
-    const used = new Set(others.filter((_, i) => found[i].length > 0));
-    const body = {
-      data: groupThemes(
-        categories,
-        themes,
-        (t) => t.highlighted || used.has(t.id),
-      ),
-    };
+    const body = { data: await this.themes.shown() };
     return withETag(res, body, collectionETag(body));
   }
 }
 
-@Module({ controllers: [ThemesController] })
+@Module({ controllers: [ThemesController], providers: [ThemesStore] })
 export class ThemesModule {}

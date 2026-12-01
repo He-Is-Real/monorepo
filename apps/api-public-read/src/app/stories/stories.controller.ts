@@ -1,17 +1,10 @@
 import { Controller, Get, Inject, Module, Param, Res } from '@nestjs/common';
-import { isPublished, runQuery, SURREAL } from '@heisreal/database';
-import {
-  clipPicture,
-  FILE_FIELDS,
-  MediaUrls,
-  type StoredImage,
-  type StoredMedia,
-} from '@heisreal/story-cards';
+import { clipPicture, MediaUrls } from '@heisreal/story-cards';
 import type { Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { representationETag, withETag } from '../caching';
 import { BrowseController } from './browse.controller';
 import { isSlug, notFound } from './slug';
+import { StoriesStore, type StoryRow } from './stories.store';
 
 /** `components.yaml#/components/schemas/StoryPublic`. */
 export interface StoryPublic {
@@ -47,25 +40,7 @@ export interface StoryImage {
   height: number;
 }
 
-// Approved stories only (isPublished), and only the published fields (its files: playback
-// fields, never `processing`).
-const BY_SLUG = `
-  SELECT record::id(id) AS id, slug, title, description, body, bylineName, primaryFormat,
-    ${FILE_FIELDS},
-    currentStatus.publishedAt AS publishedAt, updatedAt, version,
-    (SELECT record::id(id) AS id, name FROM theme
-      WHERE id IN $parent.themeRefs ORDER BY name) AS themes
-  FROM story WHERE slug = $slug AND ${isPublished()} LIMIT 1;`;
-
-type Row = Omit<StoryPublic, 'body' | 'bylineName' | 'media' | 'image'> & {
-  body?: string;
-  bylineName?: string;
-  media?: StoredMedia[];
-  image?: StoredImage;
-  durationSeconds?: number;
-};
-
-function toPublic(row: Row, urls: MediaUrls): StoryPublic {
+function toPublic(row: StoryRow, urls: MediaUrls): StoryPublic {
   return {
     id: row.id,
     slug: row.slug,
@@ -110,7 +85,7 @@ function toPublic(row: Row, urls: MediaUrls): StoryPublic {
 @Controller('v1/stories')
 export class StoriesController {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly stories: StoriesStore,
     @Inject(MediaUrls) private readonly urls: MediaUrls,
   ) {}
 
@@ -120,8 +95,7 @@ export class StoriesController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<StoryPublic | undefined> {
     if (!isSlug(slug)) throw notFound();
-    const [current] = (await runQuery(this.db, BY_SLUG, { slug })) as [Row[]];
-    const row = current[0];
+    const row = await this.stories.bySlug(slug);
     if (!row) throw notFound();
     const story = toPublic(row, this.urls);
     return withETag(res, story, representationETag(story));
@@ -129,5 +103,8 @@ export class StoriesController {
 }
 
 // BrowseController first: `GET /v1/stories` and `…/{slug}/related` before `…/{slug}`.
-@Module({ controllers: [BrowseController, StoriesController] })
+@Module({
+  controllers: [BrowseController, StoriesController],
+  providers: [StoriesStore],
+})
 export class StoriesModule {}

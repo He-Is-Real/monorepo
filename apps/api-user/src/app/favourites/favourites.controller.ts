@@ -13,35 +13,17 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import {
-  DatabaseQueryError,
-  retryOnConflict,
-  runQuery,
-  WriteNotAppliedError,
-} from '@heisreal/database';
-import { ifNoneMatches, ProblemException, weakETag } from '@heisreal/http';
+import { retryOnConflict } from '@heisreal/database';
+import { ifNoneMatches, weakETag } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
-import {
-  FAVOURITES_SQL,
-  MediaUrls,
-  type StorySummary,
-  type SummaryRow,
-  toSummary,
-} from '@heisreal/story-cards';
+import { MediaUrls } from '@heisreal/story-cards';
 import type { Request, Response } from 'express';
+import { parseFavouritesQuery, RECORD_ID } from './favourites.query';
 import {
-  encodeCursor,
-  type FavouritesQuery,
-  parseFavouritesQuery,
-  RECORD_ID,
-} from './favourites.query';
-import { agreementRefusalOf } from '../account/agreements';
-
-/** The contract's page of `StorySummary` cards. */
-export interface FavouritesPage {
-  data: StorySummary[];
-  nextCursor: string | null;
-}
+  type FavouritesPage,
+  FavouritesStore,
+  notPublic,
+} from './favourites.store';
 
 /**
  * The person's hearts (M2): `PUT`/`DELETE /v1/account/favourites/{storyId}` and
@@ -68,7 +50,7 @@ export class FavouritesController {
   ): Promise<FavouritesPage | undefined> {
     const parsed = parseFavouritesQuery(query);
     const page = await this.people.run(req, ({ session }) =>
-      this.read(session, parsed),
+      new FavouritesStore(session, this.urls).read(parsed),
     );
     const etag = weakETag(page);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -90,31 +72,9 @@ export class FavouritesController {
     if (!RECORD_ID.test(storyId)) throw notPublic();
     await retryOnConflict(
       () =>
-        this.people.run(req, async ({ session }) => {
-          try {
-            // Idempotent: a heart already there is left as it is.
-            const results = await runQuery(
-              session,
-              `LET $s = type::record('story', $id);
-             IF (SELECT VALUE id FROM favourite WHERE person = $auth.id AND story = $s) = [] {
-               CREATE favourite:ulid() SET person = $auth.id, story = $s RETURN NONE;
-             };
-             SELECT VALUE id FROM favourite WHERE person = $auth.id AND story = $s;`,
-              { id: storyId },
-            );
-            // A create the permissions refused is an empty result, not an error (a quirk of the service logins' permissions).
-            if ((results.at(-1) as unknown[]).length !== 1)
-              throw new WriteNotAppliedError('favourite');
-          } catch (err) {
-            // Two requests hearting the same story at once: the other one made it.
-            if (
-              err instanceof DatabaseQueryError &&
-              err.message.includes('favourite_unique')
-            )
-              return;
-            throw this.problemOf(err);
-          }
-        }),
+        this.people.run(req, ({ session }) =>
+          new FavouritesStore(session, this.urls).add(storyId),
+        ),
       { record: `story:${storyId}` },
     );
   }
@@ -130,68 +90,12 @@ export class FavouritesController {
     await retryOnConflict(
       () =>
         this.people.run(req, ({ session }) =>
-          runQuery(
-            session,
-            `DELETE favourite WHERE person = $auth.id AND story = type::record('story', $id)`,
-            { id: storyId },
-          ),
+          new FavouritesStore(session, this.urls).remove(storyId),
         ),
       { record: `story:${storyId}` },
     );
   }
-
-  /** The hearts asked for, newest first, with their public cards in the same order. */
-  private async read(
-    session: Parameters<typeof runQuery>[0],
-    query: FavouritesQuery,
-  ): Promise<FavouritesPage> {
-    const among = query.kind === 'among' ? query.storyIds : null;
-    const after = query.kind === 'page' ? query.after : null;
-    const take = query.kind === 'page' ? query.limit + 1 : among!.length;
-    const results = await runQuery(session, FAVOURITES_SQL, {
-      ids: among ?? undefined,
-      after: after ?? undefined,
-      take,
-      show: query.kind === 'page' ? query.limit : take,
-    });
-    const { hearts, cards } = results.at(-1) as {
-      hearts: { id: string; story: string }[];
-      cards: SummaryRow[];
-    };
-    const byId = new Map(cards.map((c) => [c.id, c]));
-    const shown = query.kind === 'page' ? hearts.slice(0, query.limit) : hearts;
-    const data = shown.flatMap((h) => {
-      const card = byId.get(h.story);
-      return card ? [toSummary(card, this.urls)] : [];
-    });
-    const last = shown.at(-1);
-    return {
-      data,
-      nextCursor:
-        query.kind === 'page' && hearts.length > query.limit && last
-          ? encodeCursor(last.id)
-          : null,
-    };
-  }
-
-  /** The database's refusals as the contract's problems; anything else stays a 500. */
-  private problemOf(err: unknown): unknown {
-    if (!(err instanceof DatabaseQueryError)) return err;
-    // Plan 4e: a heart needs the latest terms of use (403 terms_agreement_required).
-    const refusal = agreementRefusalOf(err);
-    if (refusal) return refusal;
-    if (err.message.includes('favourite_not_published')) return notPublic();
-    return err;
-  }
 }
-
-const notPublic = () =>
-  new ProblemException(
-    HttpStatus.NOT_FOUND,
-    'story_not_found',
-    'Not found',
-    'Only a story that is public now can be hearted.',
-  );
 
 @Module({ controllers: [FavouritesController] })
 export class FavouritesModule {}
