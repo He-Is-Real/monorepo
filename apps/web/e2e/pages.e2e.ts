@@ -534,24 +534,25 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Search stories')).toHaveValue('');
   });
 
-  test('a failed load (network) offers Try again, never retries on its own, and Try again works', async ({
+  test('a failed load offers Try again, never retries on its own, and Try again works (REQ-ERR-001)', async ({
     page,
   }) => {
     await page.goto('/stories');
     await expect(cards(page)).toHaveCount(15);
-    // Server actions are POSTs to the page: fail the first one.
+    // Server actions are POSTs to the page: the first one gets an answer, an error.
     let posts = 0;
     await page.route('**/stories*', (route) => {
       if (route.request().method() !== 'POST') return route.continue();
       posts += 1;
       return posts === 1
-        ? route.abort('internetdisconnected')
+        ? route.fulfill({ status: 500, contentType: 'text/plain', body: '' })
         : route.continue();
     });
     await scrollToEnd(page);
     await expect(
       page.getByText('Something went wrong. Please try again later.'),
     ).toBeVisible();
+    await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
     await expect(page.getByText('Loading more stories…')).toHaveCount(0);
     // At the end of the list again, nothing is asked for until the reader says so.
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -566,6 +567,32 @@ test.describe('behaviour', () => {
     await expect.poll(() => cards(page).count()).toBeGreaterThanOrEqual(30);
     // Keyboard and screen-reader users carry on from the first new story.
     await expect(cards(page).nth(15).getByRole('link')).toBeFocused();
+  });
+
+  test('loading more while offline says the site couldn’t be reached, keeps the stories, and Try again works once back (REQ-ERR-005, REQ-ERR-043)', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/stories');
+    await expect(cards(page)).toHaveCount(15);
+    await context.setOffline(true);
+    await scrollToEnd(page);
+    await expect(
+      page.getByText(
+        'We couldn’t reach He Is Real. Check your internet connection and try again.',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Something went wrong. Please try again later.'),
+    ).toHaveCount(0);
+    const tryAgain = page.getByRole('button', { name: 'Try again' });
+    await expect(tryAgain).toBeVisible();
+    // The stories already shown stay.
+    await expect(cards(page)).toHaveCount(15);
+    await context.setOffline(false);
+    await tryAgain.click();
+    await expect.poll(() => cards(page).count()).toBeGreaterThanOrEqual(30);
+    await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
   });
 
   test('keyboard focus stays in the open phone menu', async ({

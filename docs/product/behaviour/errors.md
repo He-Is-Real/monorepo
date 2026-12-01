@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-043
+Next id: REQ-ERR-044
 
 ## When something goes wrong on our side
 
@@ -15,6 +15,7 @@ Next id: REQ-ERR-043
   Not: a page that fails while the server builds it, which shows the generic message.
 - **REQ-ERR-005** When a call from the browser to our APIs gets no answer (offline, or none within the time allowed), it says "We couldn't reach He Is Real. Check your internet connection and try again." [LG-13c]
 - **REQ-ERR-006** For REQ-ERR-005, a screen that did not load has a "Try again" button; after a button press (Save, Send, Delete) that button is how the person tries again, followed by what of theirs is safe ("Your story is kept on this device."). [LG-13c]
+- **REQ-ERR-043** When loading more stories on a story list gets no answer (offline, or none within the time allowed), the list keeps the stories shown and says the REQ-ERR-005 message with a "Try again" button that loads more again; any other failure there says the REQ-ERR-001 message. [LG-13d]
 - **REQ-ERR-008** Every error message from REQ-ERR-001 to REQ-ERR-006, and the restart countdown, shows a reference under it: a small quiet line "Reference: 0193…" with a Copy button. [LG-1]
 - **REQ-ERR-009** The message on a card's player has a reference but no Copy button, because it sits over the picture and takes no presses; the reference can still be selected. [LG-1]
 - **REQ-ERR-010** The reference means nothing to the person; it is made before each call to our APIs and is also on our log line for that call. [LG-1b]

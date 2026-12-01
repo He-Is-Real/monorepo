@@ -17,7 +17,8 @@ import {
   parseBrowseSearch,
 } from '@/lib/browse-query';
 import { type CardLayout, type ColumnHeights, layoutFor } from '@/lib/masonry';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
+import { answered, isNoAnswer } from '@/lib/api-user';
+import { problemText } from '@/lib/try-again-later';
 
 interface Loaded {
   cards: StorySummary[];
@@ -63,7 +64,11 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       pages: pagesLoaded,
     };
   });
-  const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
+  // 'noAnswer': the last load got no answer (offline, too slow), so the message says the site
+  // couldn't be reached; 'error': any other failure, the generic message.
+  const [status, setStatus] = useState<
+    'idle' | 'loading' | 'error' | 'noAnswer'
+  >('idle');
   const [announcement, setAnnouncement] = useState('');
   const list = useRef<HTMLUListElement>(null);
   const busy = useRef(false);
@@ -88,17 +93,21 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       setStatus('loading');
       // Emptied while a page loads, so each page's "loaded" is a change screen readers announce.
       setAnnouncement('');
-      let result: Awaited<ReturnType<typeof loadMoreStories>>;
+      let result:
+        | Awaited<ReturnType<typeof loadMoreStories>>
+        | { ok: false; noAnswer: boolean };
       try {
-        result = await loadMoreStories(filters, cursor);
-      } catch {
-        result = { ok: false }; // the request itself failed (offline, server unreachable)
+        result = await answered(loadMoreStories(filters, cursor));
+      } catch (err) {
+        result = { ok: false, noAnswer: isNoAnswer(err) };
       } finally {
         busy.current = false;
       }
       if (!alive.current) return false;
       if (!result.ok) {
-        setStatus('error');
+        setStatus(
+          'noAnswer' in result && result.noAnswer ? 'noAnswer' : 'error',
+        );
         return false;
       }
       const prev = current.current;
@@ -197,10 +206,10 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
             Loading more stories…
           </Text>
         )}
-        {status === 'error' && (
+        {(status === 'error' || status === 'noAnswer') && (
           <>
             <Text role="alert" size="inherit" tone="quiet">
-              {TRY_AGAIN_LATER}
+              {problemText(status === 'noAnswer')}
             </Text>
             <ErrorReference />
             <Button

@@ -323,6 +323,31 @@ export interface ApiUser {
 /** A call that doesn’t answer in this time counts as unavailable (Cloud Run cold starts included). */
 const TIMEOUT_MS = 30_000;
 
+/**
+ * A request to our servers that isn't an api-user call (a server action), judged like one: when
+ * it gets no answer ({@link NoAnswer}: the browser's request itself failed, which `fetch` reports
+ * as a `TypeError`, or nothing came back within TIMEOUT_MS) it throws `NoAnswer`. Any other
+ * failure (an answer that was an error) is thrown as it was.
+ */
+export async function answered<T>(request: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new NoAnswer('no answer in time')),
+      TIMEOUT_MS,
+    );
+  });
+  try {
+    return await Promise.race([request, late]);
+  } catch (err) {
+    if (err instanceof TypeError)
+      throw new NoAnswer(`the request could not be sent: ${err.name}`);
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The client for api-user at `baseUrl` (from `API_USER_URL`), with Clerk's `getToken`. */
 export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
   if (typeof window === 'undefined') {
