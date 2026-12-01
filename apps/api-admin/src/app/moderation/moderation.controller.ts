@@ -18,7 +18,6 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import { runQuery, SURREAL } from '@heisreal/database';
 import {
   ifNoneMatches,
   isStoryId,
@@ -28,252 +27,35 @@ import {
 } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import { MediaUrls } from '@heisreal/story-cards';
-import {
-  checkStoryFilters,
-  STORY_FILTERS_LET,
-  STORY_FORMATS,
-  storyFiltersWhere,
-} from '@heisreal/story-filters';
+import { checkStoryFilters, STORY_FORMATS } from '@heisreal/story-filters';
 import type { Request, Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { isCursorTime } from '../cursor-time';
 import {
   type Decision,
   type Reviewed,
-  decide,
-  deleteStory,
   parseAnyway,
   parseNote,
   parseReviewTag,
   requireAdminForAnyway,
   reviewTag,
 } from './decisions';
+import {
+  LIST_STATES,
+  type ListRow,
+  type ListState,
+  ModerationStore,
+  type Opt,
+  type Sort,
+  SORTS,
+  type StoryRow,
+} from './moderation.store';
 import { StoryMedia, StoryMediaModule } from './story-media';
 
 /** Moderators' links last one hour (M3 plan concern C6), counted from each answer. */
 export const MODERATION_LINK_SECONDS = 60 * 60;
 
-/**
- * The moderators' list (Joel 2026-11-14): every story that is not public, one state
- * at a time. Moderators see waiting for review (`pending`), being edited (`editing` after it was
- * sent: sent back, or its owner pressed Edit), taken down (`hidden`, by a moderator or by the
- * site) and rejected; Admins also see drafts never sent (`draft`: `editing` with no status entry),
- * "visibility of users who might be preparing spam or other malicious activities".
- */
-const LIST_STATES = [
-  'pending',
-  'editing',
-  'hidden',
-  'rejected',
-  'draft',
-] as const;
-type ListState = (typeof LIST_STATES)[number];
-
 /** A title search is 1–100 characters once trimmed. */
 const MAX_SEARCH = 100;
-/**
- * The list's orders. `oldest` (the default, the old queue's) and `newest` by when the
- * story entered its state; `changed` by when the story last changed, newest first. Each breaks
- * ties by the row's id, the same way round, so paging never repeats or skips a row.
- */
-const SORTS = ['oldest', 'newest', 'changed'] as const;
-type Sort = (typeof SORTS)[number];
-
-/** What each row shows of the story: no words beyond the title, no files, no submitter. */
-const LIST_FIELDS = (
-  s: string,
-) => `${s}.title AS title, ${s}.primaryFormat AS primaryFormat,
-    ${s}.updatedAt AS updatedAt,
-    ${s}.themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes`;
-
-/**
- * The filters a row of state `$state` must pass (Joel 2026-11-19): browse's own
- * theme and format filter (libs/story-filters: stacked themes and one format, `$themes` and `$format`, after
- * `STORY_FILTERS_LET`), and the title containing `$q`, ignoring capitals. `s` names the story;
- * `format` false leaves the format filter out (the format counts).
- */
-const FILTERS = (s: string, format = true) => `
-    AND ${storyFiltersWhere(s, { format })}
-    AND ($q = NONE OR string::lowercase(${s}title) CONTAINS string::lowercase($q))`;
-
-/** A logged state's rows: the status entries the stories point at (their current state). */
-const LOGGED_WHERE = `status = $state AND story.currentStatus = id`;
-
-/**
- * Where the page starts after the cursor, and the order, by sort: `t` is the sort's time, `id`
- * the row's own id (the tiebreak).
- */
-function paging(sort: Sort, t: string) {
-  const [cmp, dir] = sort === 'oldest' ? ['>', 'ASC'] : ['<', 'DESC'];
-  return {
-    after: `AND ($c = NONE OR ${t} ${cmp} $c OR (${t} = $c AND id ${cmp} $cid))`,
-    order: `ORDER BY ${sort === 'changed' ? 'updatedAt' : 'since'} ${dir}, key ${dir}`,
-  };
-}
-
-/**
- * A logged state: the status entries the story points at (its current state), on the status
- * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
- * entry of a story that has moved on is skipped. Bind `$state`, the filters, `$after` = [time,
- * entry id] or NONE, `$take`.
- * `ours` (Part 1a): a story waiting for review or taken off the site by the system
- * whose file's check gave up on our side and the nightly retries are used up, or whose job went
- * unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
- */
-function listLoggedSql(sort: Sort): string {
-  const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');
-  return `
-  ${STORY_FILTERS_LET}
-  LET $c = IF $after != NONE { <datetime> $after[0] };
-  LET $cid = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
-  SELECT record::id(id) AS key, record::id(story) AS id, action, at AS since,
-    ${LIST_FIELDS('story')},
-    array::max(SELECT VALUE at FROM storyStatusLog WHERE story = $parent.story AND action = 'sent')
-      AS sentAt,
-    IF fn::story::keeps_media_jobs(story) {
-      LET $p = fn::media::our_problem(story.mediaFile);
-      $p.ours OR $p.unanswered
-    } AS ours
-  FROM storyStatusLog WITH INDEX storyStatusLog_queue
-  WHERE ${LOGGED_WHERE} ${FILTERS('story.')}
-    ${p.after}
-  ${p.order} LIMIT $take;`;
-}
-
-/** Drafts never sent (Admins only): no status entry; by when they were started. */
-function listDraftsSql(sort: Sort): string {
-  const p = paging(sort, sort === 'changed' ? 'updatedAt' : 'createdAt');
-  return `
-  ${STORY_FILTERS_LET}
-  LET $c = IF $after != NONE { <datetime> $after[0] };
-  LET $cid = IF $after != NONE { type::record('story', $after[1]) };
-  SELECT record::id(id) AS key, record::id(id) AS id, createdAt AS since, ${LIST_FIELDS('$this')}
-  FROM story
-  WHERE currentStatus = NONE ${FILTERS('')}
-    ${p.after}
-  ${p.order} LIMIT $take;`;
-}
-
-/**
- * How many stories each state holds, whatever the filters (drafts only when `$drafts`,
- * for an Admin), and how many of the asked state's stories are in each format, with the search
- * and theme applied but not the format filter.
- */
-const STATE_COUNTS_SQL = `
-  RETURN {
-    pending: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
-      WHERE status = 'pending' AND story.currentStatus = id),
-    editing: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
-      WHERE status = 'editing' AND story.currentStatus = id),
-    hidden: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
-      WHERE status = 'hidden' AND story.currentStatus = id),
-    rejected: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
-      WHERE status = 'rejected' AND story.currentStatus = id),
-    draft: IF $drafts { array::len(SELECT VALUE id FROM story WHERE currentStatus = NONE) }
-  };`;
-
-/** The asked state's stories by format, filtered but for the format. */
-function formatCountsSql(state: ListState): string {
-  return state === 'draft'
-    ? `SELECT primaryFormat AS format, count() AS n FROM story
-         WHERE currentStatus = NONE ${FILTERS('', false)} GROUP BY format;`
-    : `SELECT story.primaryFormat AS format, count() AS n
-         FROM storyStatusLog WITH INDEX storyStatusLog_queue
-         WHERE ${LOGGED_WHERE} ${FILTERS('story.', false)} GROUP BY format;`;
-}
-
-/**
- * One story under review (task 3.2): what the public would see, its files' processing state, and
- * its status log with moderators' notes and, on a moderator's entry, the staff member's email
- * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
- * only what an Admin gets: the email and IP address it was sent with (block list).
- */
-const STORY_SQL = `
-  LET $s = type::record('story', $id);
-  SELECT record::id(id) AS id, version, fn::story::status_of($this) AS status, title,
-    description, body, bylineName, primaryFormat,
-    IF currentStatus != NONE { record::id(currentStatus) } AS entry,
-    IF mediaFile != NONE { record::id(mediaFile) } AS mediaKey,
-    IF image != NONE { record::id(image.file) } AS imageKey,
-    themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes,
-    IF mediaFile != NONE {
-      [object::extend(mediaFile.{ format, thumbnailPath, width, height, processing },
-        { videoId: record::id(mediaFile), durationSeconds: mediaFile.lengthSeconds })]
-    } ELSE { [] } AS media,
-    IF image != NONE {
-      object::extend(image.file.{ width, height, processing },
-        { path: record::id(image.file) })
-    } AS image
-  FROM $s;
-  SELECT id, action, status, actor, comment, staffEmail, at,
-    IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
-  FROM storyStatusLog WITH INDEX storyStatusLog_story
-    WHERE story = $s ORDER BY at ASC, id ASC;`;
-
-/** Whether the sender's email and IP address are on the block list (Admins only). */
-const BLOCKED_SQL = `RETURN {
-  email: IF $email != NONE { record::exists(type::record('blockedEmail', $email)) } ELSE { false },
-  ip: IF $ip != NONE { record::exists(type::record('blockedIp', $ip)) } ELSE { false }
-};`;
-
-type Opt<T> = T | null | undefined;
-
-interface ListRow {
-  key: string;
-  id: string;
-  action?: Opt<string>;
-  since: string;
-  sentAt?: Opt<string>;
-  updatedAt: string;
-  title: string;
-  primaryFormat: string;
-  themes: { id: string; name?: Opt<string> }[];
-  ours?: boolean | null;
-}
-
-interface StoryRow {
-  id: string;
-  version: number;
-  status: string;
-  entry?: Opt<string>;
-  mediaKey?: Opt<string>;
-  imageKey?: Opt<string>;
-  title: string;
-  description: string;
-  body?: Opt<string>;
-  bylineName?: Opt<string>;
-  primaryFormat: string;
-  themes: { id: string; name?: Opt<string> }[];
-  media: {
-    format: 'video' | 'audio';
-    videoId: string;
-    thumbnailPath?: Opt<string>;
-    width?: Opt<number>;
-    height?: Opt<number>;
-    durationSeconds?: Opt<number>;
-    processing?: Opt<string>;
-  }[];
-  image?: Opt<{
-    path: string;
-    width: number;
-    height: number;
-    processing?: Opt<string>;
-  }>;
-}
-
-interface EntryRow {
-  action: string;
-  status: string;
-  actor: string;
-  comment?: Opt<string>;
-  /** On a moderator's entry: the Moderator's or Admin's email. */
-  staffEmail?: Opt<string>;
-  at: string;
-  /** The sent entry's sender IP address, if it is under 30 days old (block list). */
-  senderIp?: Opt<string>;
-  /** The sent entry's sender email (kept as long as the story). */
-  senderEmail?: Opt<string>;
-}
 
 const or = <T>(v: Opt<T>): T | null => v ?? null;
 const iso = (d: string) => new Date(d).toISOString();
@@ -436,14 +218,14 @@ function conditional<T>(
 @Controller('v1/moderation')
 export class ModerationController {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly store: ModerationStore,
     @Inject(MediaUrls) private readonly links: MediaUrls,
     private readonly people: PersonSessions,
     private readonly media: StoryMedia,
   ) {}
 
   /**
-   * One decision (decisions.ts): checked against what the moderator reviewed (`If-Match`),
+   * One decision (moderation.store.ts, decide): checked against what the moderator reviewed (`If-Match`),
    * written as the moderator (their own user record, `by`), answering the story's version and, in
    * `ETag`, what the next decision names.
    */
@@ -466,7 +248,7 @@ export class ModerationController {
     if (action === 'approved' || action === 'shownByModerator') {
       await this.confirmVideoPicture(id);
     }
-    const done = await decide(this.db, {
+    const done = await this.store.decide({
       id,
       reviewed,
       action,
@@ -486,14 +268,7 @@ export class ModerationController {
    * the site unchecked.
    */
   private async confirmVideoPicture(id: string): Promise<void> {
-    const [video] = (await runQuery(
-      this.db,
-      `SELECT VALUE IF mediaFile != NONE AND mediaFile.format = 'video'
-           AND mediaFile.renderOf = NONE {
-         { id: <string> record::id(mediaFile), thumbnailPath: mediaFile.thumbnailPath }
-       } FROM ONLY type::record('story', $id)`,
-      { id },
-    )) as [{ id: string; thumbnailPath?: string } | null | undefined];
+    const video = await this.store.recordedVideo(id);
     if (video) await this.media.confirmPicture(video);
   }
 
@@ -591,7 +366,7 @@ export class ModerationController {
 
   /**
    * An Admin's Delete (Joel 2026-11-14): the story in any state an Admin can open, gone as
-   * its owner's Delete takes it (decisions.ts, deleteStory), whatever changed since the page was
+   * its owner's Delete takes it (moderation.store.ts, deleteStory), whatever changed since the page was
    * opened (no If-Match). Then its videos and picture folder go at Bunny at once (Joel 2026-11-14,
    * StoryMedia). Moderators are refused (403). No Admin's account id is sent or stored:
    * the status log goes with the story, so the database keeps no record of who deleted it.
@@ -601,7 +376,7 @@ export class ModerationController {
   @RequiresRole('Admin')
   async deleteModerationStory(@Param('id') id: string): Promise<void> {
     if (!isStoryId(id)) throw new NotFoundException();
-    const { videos } = await deleteStory(this.db, id);
+    const { videos } = await this.store.deleteStory(id);
     await this.media.discardDeleted(id, videos);
   }
 
@@ -626,12 +401,13 @@ export class ModerationController {
     const { role } = await this.people.authenticate(req);
     if (state === 'draft') requireAdmin(role);
     const drafts = role === 'Admin';
-    const sql =
-      (state === 'draft' ? listDraftsSql(sort) : listLoggedSql(sort)) +
-      STATE_COUNTS_SQL +
-      formatCountsSql(state);
-    const results = await runQuery(this.db, sql, {
+    const {
+      rows,
+      states,
+      formats: inFormats,
+    } = await this.store.list({
       state,
+      sort,
       themes,
       format: format ?? undefined,
       q,
@@ -639,11 +415,6 @@ export class ModerationController {
       take: take + 1,
       drafts,
     });
-    const [rows, states, inFormats] = results.slice(-3) as [
-      ListRow[],
-      Record<ListState, number | null>,
-      { format: string; n: number }[],
-    ];
     const page = rows.slice(0, take);
     const last = page.at(-1);
     const { draft, ...logged } = states;
@@ -691,10 +462,9 @@ export class ModerationController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
     if (!isStoryId(id)) throw new NotFoundException();
-    const results = await runQuery(this.db, STORY_SQL, { id });
-    const [rows, log] = results.slice(-2) as [StoryRow[], EntryRow[]];
-    const s = rows[0];
-    if (!s) throw new NotFoundException();
+    const found = await this.store.story(id);
+    if (!found) throw new NotFoundException();
+    const { story: s, log } = found;
     const { role } = await this.people.authenticate(req);
     // A draft never sent (no status entry) opens for Admins only; to a Moderator it isn't
     // there, as it isn't on their list.
@@ -706,54 +476,11 @@ export class ModerationController {
     const admin = role === 'Admin';
     const senderIp = admin && sent ? or(sent.senderIp) : null;
     const senderEmail = admin && sent ? or(sent.senderEmail) : null;
-    const blocked =
-      senderIp || senderEmail
-        ? ((
-            await runQuery(this.db, BLOCKED_SQL, {
-              email: senderEmail ?? undefined,
-              ip: senderIp ?? undefined,
-            })
-          ).at(-1) as { email: boolean; ip: boolean })
-        : { email: false, ip: false };
-    const urls = this.links.expiringIn(MODERATION_LINK_SECONDS);
+    const blocked = await this.store.senderBlocked(senderEmail, senderIp);
     return conditional(
       res,
       {
-        id: recordKey(s.id),
-        version: s.version,
-        status: s.status,
-        title: s.title,
-        description: s.description,
-        body: or(s.body),
-        bylineName: or(s.bylineName),
-        primaryFormat: s.primaryFormat,
-        media: s.media.map((m) => {
-          // Signed only once Bunny has processed it: before that there is nothing to play.
-          const ready = m.processing === 'ready';
-          return {
-            format: m.format,
-            playbackUrl: ready ? urls.playbackUrl(m.videoId) : null,
-            thumbnailUrl: ready
-              ? urls.thumbnailUrl(m.videoId, m.thumbnailPath)
-              : null,
-            width: or(m.width),
-            height: or(m.height),
-            captionsUrl: null,
-            durationSeconds: or(m.durationSeconds),
-            processing: or(m.processing),
-          };
-        }),
-        image: s.image
-          ? {
-              url: urls.imageUrl(s.image.path),
-              width: s.image.width,
-              height: s.image.height,
-              processing: or(s.image.processing),
-            }
-          : null,
-        themes: s.themes.flatMap((t) =>
-          t.name ? [{ id: t.id, name: t.name }] : [],
-        ),
+        ...this.storyView(s),
         submittedAt: sent ? iso(sent.at) : null,
         senderIp,
         senderIpBlocked: senderIp ? blocked.ip : null,
@@ -776,10 +503,53 @@ export class ModerationController {
       ifNoneMatch,
     );
   }
+
+  /** What the public would see of the story, its files signed for {@link MODERATION_LINK_SECONDS}. */
+  private storyView(s: StoryRow) {
+    const urls = this.links.expiringIn(MODERATION_LINK_SECONDS);
+    return {
+      id: recordKey(s.id),
+      version: s.version,
+      status: s.status,
+      title: s.title,
+      description: s.description,
+      body: or(s.body),
+      bylineName: or(s.bylineName),
+      primaryFormat: s.primaryFormat,
+      media: s.media.map((m) => {
+        // Signed only once Bunny has processed it: before that there is nothing to play.
+        const ready = m.processing === 'ready';
+        return {
+          format: m.format,
+          playbackUrl: ready ? urls.playbackUrl(m.videoId) : null,
+          thumbnailUrl: ready
+            ? urls.thumbnailUrl(m.videoId, m.thumbnailPath)
+            : null,
+          width: or(m.width),
+          height: or(m.height),
+          captionsUrl: null,
+          durationSeconds: or(m.durationSeconds),
+          processing: or(m.processing),
+        };
+      }),
+      image: s.image
+        ? {
+            url: urls.imageUrl(s.image.path),
+            width: s.image.width,
+            height: s.image.height,
+            processing: or(s.image.processing),
+          }
+        : null,
+      themes: s.themes.flatMap((t) =>
+        t.name ? [{ id: t.id, name: t.name }] : [],
+      ),
+    };
+  }
 }
 
 @Module({
   imports: [StoryMediaModule],
   controllers: [ModerationController],
+  providers: [ModerationStore],
 })
 export class ModerationModule {}

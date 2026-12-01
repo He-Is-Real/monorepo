@@ -9,12 +9,9 @@ import {
 import {
   isMediaNotReadyError,
   isTransactionConflict,
-  retryOnConflict,
-  runQuery,
   trimmedTextLength,
 } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
-import type { RecordId, Surreal } from 'surrealdb';
 
 /**
  * The moderators' decisions (M3 plan PR 6; Joel, 2026-11-11: M3 basics; the first
@@ -82,47 +79,6 @@ export function parseReviewTag(
     // fall through
   }
   return 'invalid';
-}
-
-/**
- * One decision, in one transaction: refused unless the story still points at the status entry and
- * the files the moderator reviewed, then the entry, which the database checks and which
- * moves the story. Two moderators at once write the same fence (the story's owner's), so the second
- * conflicts at commit; its retry finds the story's entry changed: "already decided". Answers
- * the story's version and what the next decision names. The table's permissions let api-admin
- * create only the six moderator actions; a refused create writes nothing and answers empty (no
- * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
- * (it only ever sends those six), so a plain 500, never one of the moderator's refusals.
- */
-const DECIDE_SQL = `BEGIN TRANSACTION;
-  LET $story = type::record('story', $id);
-  LET $s = (SELECT currentStatus, currentStatus.actor AS actor, mediaFile,
-    image.file AS imageFile FROM ONLY $story);
-  IF $s = NONE { THROW 'moderation_cmd:not_found' };
-  IF $s.currentStatus != type::record('storyStatusLog', $entry) {
-    IF $s.actor = 'moderator' { THROW 'moderation_cmd:decided' };
-    THROW 'moderation_cmd:changed';
-  };
-  IF $s.mediaFile != (IF $media != NONE { type::record('storyFile', $media) })
-    OR $s.imageFile != (IF $image != NONE { type::record('storyFile', $image) }) {
-    THROW 'moderation_cmd:changed';
-  };
-  LET $e = (CREATE ONLY type::record('storyStatusLog', rand::ulid()) CONTENT {
-    story: $story, action: $action, by: $by, staffEmail: $staffEmail, comment: $comment,
-    skippedMediaWait: $skip
-  } RETURN id);
-  IF $e = NONE { THROW 'moderation_cmd:not_written' };
-  SELECT version, record::id(currentStatus) AS entry,
-    IF mediaFile != NONE { record::id(mediaFile) } AS media,
-    IF image != NONE { record::id(image.file) } AS image
-  FROM ONLY $story;
-  COMMIT TRANSACTION;`;
-
-interface Decided {
-  version: number;
-  entry: string;
-  media?: string | null;
-  image?: string | null;
 }
 
 const invalid = (pointer: string, message: string) =>
@@ -243,97 +199,5 @@ export function requireAdminForAnyway(anyway: boolean, role?: string): void {
       message: 'Only an Admin can approve anyway',
       requiredRole: 'Admin',
     });
-  }
-}
-
-/** Runs one decision; answers the story's version and the tag the next decision names. */
-export async function decide(
-  db: Surreal,
-  input: {
-    id: string;
-    reviewed: Reviewed;
-    action: Decision;
-    by: RecordId;
-    /** The Moderator's or Admin's verified email; the database requires it. */
-    staffEmail?: string;
-    comment?: string;
-    anyway?: boolean;
-  },
-): Promise<{ version: number; tag: string }> {
-  const run = (skip: boolean) =>
-    retryOnConflict(
-      () =>
-        runQuery(db, DECIDE_SQL, {
-          id: input.id,
-          entry: input.reviewed.entry,
-          media: input.reviewed.media ?? undefined,
-          image: input.reviewed.image ?? undefined,
-          action: input.action,
-          by: input.by,
-          staffEmail: input.staffEmail,
-          comment: input.comment,
-          skip: skip ? true : undefined,
-        }),
-      { record: `story:${input.id}` },
-    );
-  let results: unknown[];
-  try {
-    try {
-      results = await run(input.anyway === true);
-    } catch (err) {
-      // Approve anyway when the wait has just ended: nothing to skip, so an ordinary approval.
-      const message = err instanceof Error ? err.message : String(err);
-      if (!input.anyway || !message.includes('status_step: skippedMediaWait')) {
-        throw err;
-      }
-      results = await run(false);
-    }
-  } catch (err) {
-    throw decisionProblem(err);
-  }
-  const row = results.at(-2) as Decided;
-  return {
-    version: row.version,
-    tag: reviewTag({
-      entry: row.entry,
-      media: row.media ?? null,
-      image: row.image ?? null,
-    }),
-  };
-}
-
-/**
- * An Admin's Delete (Joel 2026-11-14), in one transaction: the story goes exactly as its
- * owner's Delete takes it, whatever changed since the Admin opened it (an Admin's
- * Delete names no review tag; the decisions still name what was reviewed): its status log and others' hearts with it
- * (story_erasure_cascade), its search row (story_search), and its picture folder is queued
- * (story_picture_folder) for housekeeping's final pass. Its storyFile rows stay (the upload limits
- * count them for 7 days). Answers the ids of its current videos at Bunny (as the owner's
- * Delete reads them), which api-admin then deletes at once. api-admin's login may delete
- * stories (erasure's permission) and read storyFile rows.
- */
-const DELETE_SQL = `BEGIN TRANSACTION;
-  LET $story = type::record('story', $id);
-  IF !record::exists($story) { THROW 'moderation_cmd:not_found' };
-  LET $videos = (SELECT VALUE record::id(id) FROM storyFile
-    WHERE story = $story AND format != 'image' AND removedAt = NONE);
-  LET $gone = (DELETE $story RETURN BEFORE);
-  IF array::len($gone) = 0 { THROW 'moderation_cmd:not_written' };
-  $videos;
-  COMMIT TRANSACTION;`;
-
-/** Deletes the story (see DELETE_SQL); answers its videos' ids at Bunny. */
-export async function deleteStory(
-  db: Surreal,
-  id: string,
-): Promise<{ videos: string[] }> {
-  try {
-    const results = await retryOnConflict(
-      () => runQuery(db, DELETE_SQL, { id }),
-      { record: `story:${id}` },
-    );
-    return { videos: (results.at(-2) ?? []) as string[] };
-  } catch (err) {
-    throw decisionProblem(err);
   }
 }

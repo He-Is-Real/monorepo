@@ -20,14 +20,11 @@ import {
   DatabaseQueryError,
   isTransactionConflict,
   retryOnConflict,
-  runQuery,
-  SURREAL,
 } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import { SecretsService } from '@heisreal/secrets';
 import type { Request, Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import baseline from './baseline-admins.json';
 import {
   createStaffClerk,
@@ -35,6 +32,7 @@ import {
   type StaffClerk,
   type StaffRole,
 } from './staff-clerk';
+import { StaffStore } from './staff.store';
 import { MAX_TRIES, writeLog } from '@heisreal/logging';
 import { note, writeRetryLimit } from '@heisreal/logging/event';
 
@@ -59,13 +57,6 @@ export type StaffChange = 'added' | 'changed' | 'removed' | 'unchanged';
 export interface StaffOutcome {
   change: StaffChange;
   accounts: number;
-}
-
-interface StaffRow {
-  email: string;
-  role: StaffRole;
-  addedBy: string | null;
-  addedAt: string;
 }
 
 const invalid = (pointer: string, code: string, message: string) =>
@@ -142,6 +133,15 @@ function staffRole(body: unknown): StaffRole {
   return b['role'] as StaffRole;
 }
 
+/** What a change from `before` to `role` did to the list. */
+function changeOf(
+  before: StaffRole | null,
+  role: StaffRole | null,
+): StaffChange {
+  if (before === null) return 'added';
+  return role === null ? 'removed' : 'changed';
+}
+
 const isLastAdmin = (err: unknown) =>
   err instanceof DatabaseQueryError && err.message.includes('staff:last_admin');
 
@@ -153,33 +153,12 @@ const isLastAdmin = (err: unknown) =>
 @Injectable()
 export class Staff {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly store: StaffStore,
     @Inject(STAFF_CLERK) private readonly clerk: StaffClerk,
   ) {}
 
-  async list(): Promise<StaffRow[]> {
-    const [rows] = (await runQuery(
-      this.db,
-      `SELECT email, role, addedBy ?? NULL AS addedBy, addedAt FROM staffMember ORDER BY email;`,
-    )) as [StaffRow[]];
-    return rows;
-  }
-
-  private async current(email: string): Promise<StaffRole | null> {
-    const [role] = (await runQuery(
-      this.db,
-      `SELECT VALUE role FROM ONLY type::record('staffMember', $email);`,
-      { email },
-    )) as [StaffRole | null];
-    return role ?? null;
-  }
-
-  private async admins(): Promise<number> {
-    const [n] = (await runQuery(
-      this.db,
-      `count(SELECT VALUE id FROM staffMember WHERE role = 'Admin');`,
-    )) as [number];
-    return n;
+  list() {
+    return this.store.list();
   }
 
   /**
@@ -195,18 +174,13 @@ export class Staff {
     addedBy: string | null,
     { anyAccount = false }: { anyAccount?: boolean } = {},
   ): Promise<StaffOutcome> {
-    const before = await this.current(email);
-    if (before === role) {
-      // Nothing to change here; Clerk is still made to agree (it is the source of truth).
-      const accounts = await this.toClerkAsTable(email);
-      // Saving a listed role again still needs an account (S-7), or the page would say they're
-      // staff when no account has the role. Removal (null) and the baseline step are exempt.
-      if (role !== null && accounts === 0 && !anyAccount) throw noAccount();
-      return { change: 'unchanged', accounts };
-    }
+    const before = await this.store.role(email);
+    if (before === role) return this.unchanged(email, role, anyAccount);
     // Checked before Clerk is touched, so the usual refusal changes nothing anywhere. The
     // database checks it again, in the write's own transaction.
-    if (before === 'Admin' && (await this.admins()) <= 1) throw lastAdmin();
+    if (before === 'Admin' && (await this.store.admins()) <= 1) {
+      throw lastAdmin();
+    }
 
     let accounts: number;
     try {
@@ -218,8 +192,36 @@ export class Staff {
     }
     // No account had the email, so Clerk changed nothing: refuse before the list does.
     if (role !== null && accounts === 0 && !anyAccount) throw noAccount();
+    await this.write(email, role, addedBy);
+    // Another change to the same person may have reached Clerk and the table in between, in
+    // either order; Clerk is set again to exactly what the table now says, so whichever change
+    // finishes last leaves the two agreeing. If that can't be confirmed the request fails (502)
+    // even though the table changed: saving the person again makes Clerk agree.
+    accounts = await this.toClerkAsTable(email);
+    return { change: changeOf(before, role), accounts };
+  }
+
+  /** Nothing to change on the list; Clerk is still made to agree (it is the source of truth). */
+  private async unchanged(
+    email: string,
+    role: StaffRole | null,
+    anyAccount: boolean,
+  ): Promise<StaffOutcome> {
+    const accounts = await this.toClerkAsTable(email);
+    // Saving a listed role again still needs an account (S-7), or the page would say they're
+    // staff when no account has the role. Removal (null) and the baseline step are exempt.
+    if (role !== null && accounts === 0 && !anyAccount) throw noAccount();
+    return { change: 'unchanged', accounts };
+  }
+
+  /** Writes the row; if the database refuses, puts Clerk back as the table still says. */
+  private async write(
+    email: string,
+    role: StaffRole | null,
+    addedBy: string | null,
+  ): Promise<void> {
     try {
-      await retryOnConflict(() => this.write(email, role, addedBy), {
+      await retryOnConflict(() => this.store.write(email, role, addedBy), {
         record: `staffMember:${email}`,
       });
     } catch (err) {
@@ -228,15 +230,6 @@ export class Staff {
       if (isLastAdmin(err) || isTransactionConflict(err)) throw lastAdmin();
       throw err;
     }
-    // Another change to the same person may have reached Clerk and the table in between, in
-    // either order; Clerk is set again to exactly what the table now says, so whichever change
-    // finishes last leaves the two agreeing. If that can't be confirmed the request fails (502)
-    // even though the table changed: saving the person again makes Clerk agree.
-    accounts = await this.toClerkAsTable(email);
-    return {
-      change: before === null ? 'added' : role === null ? 'removed' : 'changed',
-      accounts,
-    };
   }
 
   /**
@@ -247,7 +240,7 @@ export class Staff {
    * still moving after the last round.
    */
   private async toClerkAsTable(email: string): Promise<number> {
-    let role = await this.current(email);
+    let role = await this.store.role(email);
     for (let round = 0; round < 3; round++) {
       let accounts: number;
       try {
@@ -257,7 +250,7 @@ export class Staff {
         clerkMismatch('clerk_call_failed');
         throw err;
       }
-      const now = await this.current(email);
+      const now = await this.store.role(email);
       if (now === role) return accounts;
       role = now;
     }
@@ -272,25 +265,6 @@ export class Staff {
       // Clerk's answer (its status, or a timeout) is on the event: external.clerk.
       throw clerkUnavailable();
     }
-  }
-
-  private async write(
-    email: string,
-    role: StaffRole | null,
-    addedBy: string | null,
-  ) {
-    await runQuery(
-      this.db,
-      role === null
-        ? `DELETE type::record('staffMember', $email);`
-        : `IF (SELECT VALUE id FROM ONLY type::record('staffMember', $email)) = NONE {
-             CREATE type::record('staffMember', $email)
-               CONTENT { email: $email, role: $role, addedBy: $addedBy } RETURN NONE;
-           } ELSE {
-             UPDATE type::record('staffMember', $email) SET role = $role RETURN NONE;
-           };`,
-      { email, role, addedBy: addedBy ?? undefined },
-    );
   }
 }
 
@@ -448,6 +422,7 @@ export class StaffBaseline implements OnApplicationBootstrap {
       inject: [SecretsService],
       useFactory: (secrets: SecretsService) => createStaffClerk(secrets),
     },
+    StaffStore,
     Staff,
     StaffBaseline,
   ],

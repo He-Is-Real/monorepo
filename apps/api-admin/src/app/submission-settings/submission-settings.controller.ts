@@ -4,24 +4,17 @@ import {
   Get,
   Headers,
   HttpStatus,
-  Inject,
   Module,
   Put,
   Req,
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import {
-  isTransactionConflict,
-  requireWritten,
-  runQuery,
-  SURREAL,
-} from '@heisreal/database';
 import { ifNoneMatches, ProblemException } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { currentEvent } from '@heisreal/logging/event';
+import { SubmissionSettingsStore } from './submission-settings.store';
 
 const MIB = 1_048_576;
 
@@ -148,7 +141,7 @@ const missing = () =>
 @Controller('v1/admin/submission-settings')
 export class SubmissionSettingsController {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly store: SubmissionSettingsStore,
     private readonly people: PersonSessions,
   ) {}
 
@@ -158,13 +151,7 @@ export class SubmissionSettingsController {
     @Res({ passthrough: true }) res: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
-    // The values in force come from fn::settings::submission, so a field the record predates
-    // (a setting added later) reads as its default, as everywhere else.
-    const [row, values] = (await runQuery(
-      this.db,
-      `SELECT version, updatedAt, changedBy FROM ONLY submissionSettings:current;
-       RETURN fn::settings::submission();`,
-    )) as [Record<string, unknown> | null, Record<string, unknown>];
+    const { row, values } = await this.store.read();
     if (!row) throw missing();
     const etag = `"${Number(row['version'])}"`;
     res.setHeader('Cache-Control', 'private, no-store');
@@ -213,35 +200,9 @@ export class SubmissionSettingsController {
     const { role } = await this.people.authenticate(req);
     // Who changes them: the admin's own user record, from their own database session.
     const user = await this.people.run(req, async ({ user }) => user);
-    let results: unknown[];
-    try {
-      results = (await runQuery(
-        this.db,
-        `BEGIN TRANSACTION;
-         LET $v = (SELECT VALUE version FROM ONLY submissionSettings:current);
-         IF $v = NONE { THROW 'settings_cmd:not_found' };
-         IF $v != $version { THROW 'settings_cmd:stale_version' };
-         UPDATE ONLY submissionSettings:current
-           MERGE object::extend($settings, { changedBy: $user, changedByRole: $role })
-           RETURN version;
-         COMMIT TRANSACTION;`,
-        { settings, version, user, role },
-      )) as unknown[];
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (message.includes('settings_cmd:not_found')) throw missing();
-      if (
-        message.includes('settings_cmd:stale_version') ||
-        isTransactionConflict(err)
-      ) {
-        throw stale();
-      }
-      throw err;
-    }
-    const row = requireWritten<{ version: number }>(
-      results[results.length - 2], // the UPDATE's; COMMIT is last
-      'submission settings',
-    );
+    const row = await this.store.save({ settings, version, user, role });
+    if (row === 'missing') throw missing();
+    if (row === 'stale') throw stale();
     currentEvent()?.set({
       action: 'settings.save',
       settings: { version: row.version },
@@ -251,5 +212,8 @@ export class SubmissionSettingsController {
   }
 }
 
-@Module({ controllers: [SubmissionSettingsController] })
+@Module({
+  controllers: [SubmissionSettingsController],
+  providers: [SubmissionSettingsStore],
+})
 export class SubmissionSettingsModule {}

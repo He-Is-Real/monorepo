@@ -1,0 +1,455 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { retryOnConflict, runQuery, SURREAL } from '@heisreal/database';
+import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
+import type { RecordId, Surreal } from 'surrealdb';
+import {
+  type Decision,
+  decisionProblem,
+  type Reviewed,
+  reviewTag,
+} from './decisions';
+import type { RecordedVideo } from './story-media';
+
+/**
+ * The moderators' list (Joel 2026-11-14): every story that is not public, one state
+ * at a time. Moderators see waiting for review (`pending`), being edited (`editing` after it was
+ * sent: sent back, or its owner pressed Edit), taken down (`hidden`, by a moderator or by the
+ * site) and rejected; Admins also see drafts never sent (`draft`: `editing` with no status entry),
+ * "visibility of users who might be preparing spam or other malicious activities".
+ */
+export const LIST_STATES = [
+  'pending',
+  'editing',
+  'hidden',
+  'rejected',
+  'draft',
+] as const;
+export type ListState = (typeof LIST_STATES)[number];
+
+/**
+ * The list's orders. `oldest` (the default, the old queue's) and `newest` by when the
+ * story entered its state; `changed` by when the story last changed, newest first. Each breaks
+ * ties by the row's id, the same way round, so paging never repeats or skips a row.
+ */
+export const SORTS = ['oldest', 'newest', 'changed'] as const;
+export type Sort = (typeof SORTS)[number];
+
+/** What each row shows of the story: no words beyond the title, no files, no submitter. */
+const LIST_FIELDS = (
+  s: string,
+) => `${s}.title AS title, ${s}.primaryFormat AS primaryFormat,
+    ${s}.updatedAt AS updatedAt,
+    ${s}.themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes`;
+
+/**
+ * The filters a row of state `$state` must pass (Joel 2026-11-19): browse's own
+ * theme and format filter (libs/story-filters: stacked themes and one format, `$themes` and `$format`, after
+ * `STORY_FILTERS_LET`), and the title containing `$q`, ignoring capitals. `s` names the story;
+ * `format` false leaves the format filter out (the format counts).
+ */
+const FILTERS = (s: string, format = true) => `
+    AND ${storyFiltersWhere(s, { format })}
+    AND ($q = NONE OR string::lowercase(${s}title) CONTAINS string::lowercase($q))`;
+
+/** A logged state's rows: the status entries the stories point at (their current state). */
+const LOGGED_WHERE = `status = $state AND story.currentStatus = id`;
+
+/**
+ * Where the page starts after the cursor, and the order, by sort: `t` is the sort's time, `id`
+ * the row's own id (the tiebreak).
+ */
+function paging(sort: Sort, t: string) {
+  const [cmp, dir] = sort === 'oldest' ? ['>', 'ASC'] : ['<', 'DESC'];
+  return {
+    after: `AND ($c = NONE OR ${t} ${cmp} $c OR (${t} = $c AND id ${cmp} $cid))`,
+    order: `ORDER BY ${sort === 'changed' ? 'updatedAt' : 'since'} ${dir}, key ${dir}`,
+  };
+}
+
+/**
+ * A logged state: the status entries the story points at (its current state), on the status
+ * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
+ * entry of a story that has moved on is skipped. Bind `$state`, the filters, `$after` = [time,
+ * entry id] or NONE, `$take`.
+ * `ours` (Part 1a): a story waiting for review or taken off the site by the system
+ * whose file's check gave up on our side and the nightly retries are used up, or whose job went
+ * unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
+ */
+function listLoggedSql(sort: Sort): string {
+  const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');
+  return `
+  ${STORY_FILTERS_LET}
+  LET $c = IF $after != NONE { <datetime> $after[0] };
+  LET $cid = IF $after != NONE { type::record('storyStatusLog', $after[1]) };
+  SELECT record::id(id) AS key, record::id(story) AS id, action, at AS since,
+    ${LIST_FIELDS('story')},
+    array::max(SELECT VALUE at FROM storyStatusLog WHERE story = $parent.story AND action = 'sent')
+      AS sentAt,
+    IF fn::story::keeps_media_jobs(story) {
+      LET $p = fn::media::our_problem(story.mediaFile);
+      $p.ours OR $p.unanswered
+    } AS ours
+  FROM storyStatusLog WITH INDEX storyStatusLog_queue
+  WHERE ${LOGGED_WHERE} ${FILTERS('story.')}
+    ${p.after}
+  ${p.order} LIMIT $take;`;
+}
+
+/** Drafts never sent (Admins only): no status entry; by when they were started. */
+function listDraftsSql(sort: Sort): string {
+  const p = paging(sort, sort === 'changed' ? 'updatedAt' : 'createdAt');
+  return `
+  ${STORY_FILTERS_LET}
+  LET $c = IF $after != NONE { <datetime> $after[0] };
+  LET $cid = IF $after != NONE { type::record('story', $after[1]) };
+  SELECT record::id(id) AS key, record::id(id) AS id, createdAt AS since, ${LIST_FIELDS('$this')}
+  FROM story
+  WHERE currentStatus = NONE ${FILTERS('')}
+    ${p.after}
+  ${p.order} LIMIT $take;`;
+}
+
+/**
+ * How many stories each state holds, whatever the filters (drafts only when `$drafts`,
+ * for an Admin), and how many of the asked state's stories are in each format, with the search
+ * and theme applied but not the format filter.
+ */
+const STATE_COUNTS_SQL = `
+  RETURN {
+    pending: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
+      WHERE status = 'pending' AND story.currentStatus = id),
+    editing: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
+      WHERE status = 'editing' AND story.currentStatus = id),
+    hidden: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
+      WHERE status = 'hidden' AND story.currentStatus = id),
+    rejected: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
+      WHERE status = 'rejected' AND story.currentStatus = id),
+    draft: IF $drafts { array::len(SELECT VALUE id FROM story WHERE currentStatus = NONE) }
+  };`;
+
+/** The asked state's stories by format, filtered but for the format. */
+function formatCountsSql(state: ListState): string {
+  return state === 'draft'
+    ? `SELECT primaryFormat AS format, count() AS n FROM story
+         WHERE currentStatus = NONE ${FILTERS('', false)} GROUP BY format;`
+    : `SELECT story.primaryFormat AS format, count() AS n
+         FROM storyStatusLog WITH INDEX storyStatusLog_queue
+         WHERE ${LOGGED_WHERE} ${FILTERS('story.', false)} GROUP BY format;`;
+}
+
+/**
+ * One story under review (task 3.2): what the public would see, its files' processing state, and
+ * its status log with moderators' notes and, on a moderator's entry, the staff member's email
+ * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
+ * only what an Admin gets: the email and IP address it was sent with (block list).
+ */
+const STORY_SQL = `
+  LET $s = type::record('story', $id);
+  SELECT record::id(id) AS id, version, fn::story::status_of($this) AS status, title,
+    description, body, bylineName, primaryFormat,
+    IF currentStatus != NONE { record::id(currentStatus) } AS entry,
+    IF mediaFile != NONE { record::id(mediaFile) } AS mediaKey,
+    IF image != NONE { record::id(image.file) } AS imageKey,
+    themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes,
+    IF mediaFile != NONE {
+      [object::extend(mediaFile.{ format, thumbnailPath, width, height, processing },
+        { videoId: record::id(mediaFile), durationSeconds: mediaFile.lengthSeconds })]
+    } ELSE { [] } AS media,
+    IF image != NONE {
+      object::extend(image.file.{ width, height, processing },
+        { path: record::id(image.file) })
+    } AS image
+  FROM $s;
+  SELECT id, action, status, actor, comment, staffEmail, at,
+    IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
+  FROM storyStatusLog WITH INDEX storyStatusLog_story
+    WHERE story = $s ORDER BY at ASC, id ASC;`;
+
+/** Whether the sender's email and IP address are on the block list (Admins only). */
+const BLOCKED_SQL = `RETURN {
+  email: IF $email != NONE { record::exists(type::record('blockedEmail', $email)) } ELSE { false },
+  ip: IF $ip != NONE { record::exists(type::record('blockedIp', $ip)) } ELSE { false }
+};`;
+
+export type Opt<T> = T | null | undefined;
+
+export interface ListRow {
+  key: string;
+  id: string;
+  action?: Opt<string>;
+  since: string;
+  sentAt?: Opt<string>;
+  updatedAt: string;
+  title: string;
+  primaryFormat: string;
+  themes: { id: string; name?: Opt<string> }[];
+  ours?: boolean | null;
+}
+
+export interface StoryRow {
+  id: string;
+  version: number;
+  status: string;
+  entry?: Opt<string>;
+  mediaKey?: Opt<string>;
+  imageKey?: Opt<string>;
+  title: string;
+  description: string;
+  body?: Opt<string>;
+  bylineName?: Opt<string>;
+  primaryFormat: string;
+  themes: { id: string; name?: Opt<string> }[];
+  media: {
+    format: 'video' | 'audio';
+    videoId: string;
+    thumbnailPath?: Opt<string>;
+    width?: Opt<number>;
+    height?: Opt<number>;
+    durationSeconds?: Opt<number>;
+    processing?: Opt<string>;
+  }[];
+  image?: Opt<{
+    path: string;
+    width: number;
+    height: number;
+    processing?: Opt<string>;
+  }>;
+}
+
+export interface EntryRow {
+  action: string;
+  status: string;
+  actor: string;
+  comment?: Opt<string>;
+  /** On a moderator's entry: the Moderator's or Admin's email. */
+  staffEmail?: Opt<string>;
+  at: string;
+  /** The sent entry's sender IP address, if it is under 30 days old (block list). */
+  senderIp?: Opt<string>;
+  /** The sent entry's sender email (kept as long as the story). */
+  senderEmail?: Opt<string>;
+}
+
+/**
+ * One decision, in one transaction: refused unless the story still points at the status entry and
+ * the files the moderator reviewed, then the entry, which the database checks and which
+ * moves the story. Two moderators at once write the same fence (the story's owner's), so the second
+ * conflicts at commit; its retry finds the story's entry changed: "already decided". Answers
+ * the story's version and what the next decision names. The table's permissions let api-admin
+ * create only the six moderator actions; a refused create writes nothing and answers empty (no
+ * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
+ * (it only ever sends those six), so a plain 500, never one of the moderator's refusals.
+ */
+const DECIDE_SQL = `BEGIN TRANSACTION;
+  LET $story = type::record('story', $id);
+  LET $s = (SELECT currentStatus, currentStatus.actor AS actor, mediaFile,
+    image.file AS imageFile FROM ONLY $story);
+  IF $s = NONE { THROW 'moderation_cmd:not_found' };
+  IF $s.currentStatus != type::record('storyStatusLog', $entry) {
+    IF $s.actor = 'moderator' { THROW 'moderation_cmd:decided' };
+    THROW 'moderation_cmd:changed';
+  };
+  IF $s.mediaFile != (IF $media != NONE { type::record('storyFile', $media) })
+    OR $s.imageFile != (IF $image != NONE { type::record('storyFile', $image) }) {
+    THROW 'moderation_cmd:changed';
+  };
+  LET $e = (CREATE ONLY type::record('storyStatusLog', rand::ulid()) CONTENT {
+    story: $story, action: $action, by: $by, staffEmail: $staffEmail, comment: $comment,
+    skippedMediaWait: $skip
+  } RETURN id);
+  IF $e = NONE { THROW 'moderation_cmd:not_written' };
+  SELECT version, record::id(currentStatus) AS entry,
+    IF mediaFile != NONE { record::id(mediaFile) } AS media,
+    IF image != NONE { record::id(image.file) } AS image
+  FROM ONLY $story;
+  COMMIT TRANSACTION;`;
+
+interface Decided {
+  version: number;
+  entry: string;
+  media?: string | null;
+  image?: string | null;
+}
+
+/**
+ * An Admin's Delete (Joel 2026-11-14), in one transaction: the story goes exactly as its
+ * owner's Delete takes it, whatever changed since the Admin opened it (an Admin's
+ * Delete names no review tag; the decisions still name what was reviewed): its status log and others' hearts with it
+ * (story_erasure_cascade), its search row (story_search), and its picture folder is queued
+ * (story_picture_folder) for housekeeping's final pass. Its storyFile rows stay (the upload limits
+ * count them for 7 days). Answers the ids of its current videos at Bunny (as the owner's
+ * Delete reads them), which api-admin then deletes at once. api-admin's login may delete
+ * stories (erasure's permission) and read storyFile rows.
+ */
+const DELETE_SQL = `BEGIN TRANSACTION;
+  LET $story = type::record('story', $id);
+  IF !record::exists($story) { THROW 'moderation_cmd:not_found' };
+  LET $videos = (SELECT VALUE record::id(id) FROM storyFile
+    WHERE story = $story AND format != 'image' AND removedAt = NONE);
+  LET $gone = (DELETE $story RETURN BEFORE);
+  IF array::len($gone) = 0 { THROW 'moderation_cmd:not_written' };
+  $videos;
+  COMMIT TRANSACTION;`;
+
+/** What the list asks for: its state, order and filters, and the page. */
+export interface ListQuery {
+  state: ListState;
+  sort: Sort;
+  themes: string[];
+  format: string | undefined;
+  q: string | undefined;
+  /** The last row's [sort time, id] on the page before; undefined for the first page. */
+  after: [string, string] | undefined;
+  take: number;
+  /** Count drafts never sent too (Admins only). */
+  drafts: boolean;
+}
+
+/**
+ * The moderators' queries: the list and its counts, one story under review, and the decisions on
+ * it. The database itself checks each decision (storyStatusLog_step); its refusals are thrown
+ * as the API's problems (decisions.ts, decisionProblem).
+ */
+@Injectable()
+export class ModerationStore {
+  constructor(@Inject(SURREAL) private readonly db: Surreal) {}
+
+  /**
+   * One page of the list (up to `take` rows), how many stories each state holds, and how many of
+   * the asked state's stories are in each format.
+   */
+  async list(query: ListQuery): Promise<{
+    rows: ListRow[];
+    states: Record<ListState, number | null>;
+    formats: { format: string; n: number }[];
+  }> {
+    const { state, sort } = query;
+    const sql =
+      (state === 'draft' ? listDraftsSql(sort) : listLoggedSql(sort)) +
+      STATE_COUNTS_SQL +
+      formatCountsSql(state);
+    const results = await runQuery(this.db, sql, {
+      state,
+      themes: query.themes,
+      format: query.format,
+      q: query.q,
+      after: query.after,
+      take: query.take,
+      drafts: query.drafts,
+    });
+    const [rows, states, formats] = results.slice(-3) as [
+      ListRow[],
+      Record<ListState, number | null>,
+      { format: string; n: number }[],
+    ];
+    return { rows, states, formats };
+  }
+
+  /** The story and its status log (see STORY_SQL); undefined when there is no such story. */
+  async story(
+    id: string,
+  ): Promise<{ story: StoryRow; log: EntryRow[] } | undefined> {
+    const results = await runQuery(this.db, STORY_SQL, { id });
+    const [rows, log] = results.slice(-2) as [StoryRow[], EntryRow[]];
+    return rows[0] ? { story: rows[0], log } : undefined;
+  }
+
+  /** Whether the sender's email and IP address are on the block list; neither given: false. */
+  async senderBlocked(
+    email: string | null,
+    ip: string | null,
+  ): Promise<{ email: boolean; ip: boolean }> {
+    if (!email && !ip) return { email: false, ip: false };
+    return (
+      await runQuery(this.db, BLOCKED_SQL, {
+        email: email ?? undefined,
+        ip: ip ?? undefined,
+      })
+    ).at(-1) as { email: boolean; ip: boolean };
+  }
+
+  /**
+   * A person's video (not an audio story's picture video), with the thumbnail path api-user
+   * recorded at send; undefined when the story has none.
+   */
+  async recordedVideo(id: string): Promise<RecordedVideo | undefined> {
+    const [video] = (await runQuery(
+      this.db,
+      `SELECT VALUE IF mediaFile != NONE AND mediaFile.format = 'video'
+           AND mediaFile.renderOf = NONE {
+         { id: <string> record::id(mediaFile), thumbnailPath: mediaFile.thumbnailPath }
+       } FROM ONLY type::record('story', $id)`,
+      { id },
+    )) as [{ id: string; thumbnailPath?: string } | null | undefined];
+    return video ?? undefined;
+  }
+
+  /** Runs one decision; answers the story's version and the tag the next decision names. */
+  async decide(input: {
+    id: string;
+    reviewed: Reviewed;
+    action: Decision;
+    by: RecordId;
+    /** The Moderator's or Admin's verified email; the database requires it. */
+    staffEmail?: string;
+    comment?: string;
+    anyway?: boolean;
+  }): Promise<{ version: number; tag: string }> {
+    const run = (skip: boolean) =>
+      retryOnConflict(
+        () =>
+          runQuery(this.db, DECIDE_SQL, {
+            id: input.id,
+            entry: input.reviewed.entry,
+            media: input.reviewed.media ?? undefined,
+            image: input.reviewed.image ?? undefined,
+            action: input.action,
+            by: input.by,
+            staffEmail: input.staffEmail,
+            comment: input.comment,
+            skip: skip ? true : undefined,
+          }),
+        { record: `story:${input.id}` },
+      );
+    let results: unknown[];
+    try {
+      try {
+        results = await run(input.anyway === true);
+      } catch (err) {
+        // Approve anyway when the wait has just ended: nothing to skip, so an ordinary approval.
+        const message = err instanceof Error ? err.message : String(err);
+        if (
+          !input.anyway ||
+          !message.includes('status_step: skippedMediaWait')
+        ) {
+          throw err;
+        }
+        results = await run(false);
+      }
+    } catch (err) {
+      throw decisionProblem(err);
+    }
+    const row = results.at(-2) as Decided;
+    return {
+      version: row.version,
+      tag: reviewTag({
+        entry: row.entry,
+        media: row.media ?? null,
+        image: row.image ?? null,
+      }),
+    };
+  }
+
+  /** Deletes the story (see DELETE_SQL); answers its videos' ids at Bunny. */
+  async deleteStory(id: string): Promise<{ videos: string[] }> {
+    try {
+      const results = await retryOnConflict(
+        () => runQuery(this.db, DELETE_SQL, { id }),
+        { record: `story:${id}` },
+      );
+      return { videos: (results.at(-2) ?? []) as string[] };
+    } catch (err) {
+      throw decisionProblem(err);
+    }
+  }
+}
