@@ -81,3 +81,15 @@ export function httpWriter(
     return { status: res.status, body };
   };
 }
+
+/** Whether the writer answered with `status`. */
+export function isStatus(
+  reply: WriterReply,
+  status: number,
+): reply is { status: number; body: unknown } {
+  return typeof reply === 'object' && reply.status === status;
+}
+
+/** The reply's status for the log, or why there was none. */
+export const statusOf = (reply: WriterReply) =>
+  typeof reply === 'object' ? reply.status : reply;

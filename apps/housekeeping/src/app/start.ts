@@ -43,59 +43,52 @@ export async function startHousekeeping({
   images: imageZone = (zone) => new BunnyImageZone(zone),
   mediaJobs: mediaJobsTopic = pubsubMediaJobs,
 }: Startup): Promise<number> {
-  let library: StreamLibrary | null = null;
-  let keyFailed = false;
-  try {
-    const key = (await secrets.get(config.stream.keySecret)).trim();
-    if (key === '')
-      throw new Error(`Secret ${config.stream.keySecret} is empty`);
-    library = stream(config.stream.libraryId, key);
-  } catch (err) {
-    keyFailed = true;
-    // Cloud Logging reads `severity` from a JSON line: this one shows as an error.
-    log({
-      severity: 'ERROR',
-      message: "Bunny Stream's key can't be used",
-      error: `Bunny Stream's key (secret ${config.stream.keySecret}) can't be used, so video deletions wait: ${(err as Error).message}`,
-    });
-  }
-  let clerk: ClerkUsers | null = null;
-  if (config.clerkKeySecret) {
-    try {
-      const clerkKey = (await secrets.get(config.clerkKeySecret)).trim();
-      if (!CLERK_SECRET_KEY.test(clerkKey)) {
-        throw new Error(
-          `Secret ${config.clerkKeySecret} isn't a Clerk secret key`,
-        );
-      }
-      clerk = clerkUsers(clerkKey);
-    } catch (err) {
-      keyFailed = true;
-      // Cloud Logging reads `severity` from a JSON line: this one shows as an error.
-      log({
-        severity: 'ERROR',
-        message: "Clerk's key can't be used",
-        error: `Clerk's key (secret ${config.clerkKeySecret}) can't be used, so Clerk deletions wait: ${(err as Error).message}`,
-      });
-    }
-  }
-  let images: ImageZone | null = null;
-  if (config.images) {
-    const { zone, s3Host, passwordSecret } = config.images;
-    try {
-      const password = (await secrets.get(passwordSecret)).trim();
-      if (password === '') throw new Error(`Secret ${passwordSecret} is empty`);
-      images = imageZone({ name: zone, host: s3Host, password });
-    } catch (err) {
-      keyFailed = true;
-      // Cloud Logging reads `severity` from a JSON line: this one shows as an error.
-      log({
-        severity: 'ERROR',
-        message: "The images zone's password can't be used",
-        error: `The images zone's password (secret ${passwordSecret}) can't be used, so picture deletions wait: ${(err as Error).message}`,
-      });
-    }
-  }
+  const { stream: streamKey, clerkKeySecret, images: imagesConfig } = config;
+  const library = await openWithKey(
+    async () => {
+      const key = (await secrets.get(streamKey.keySecret)).trim();
+      if (key === '') throw new Error(`Secret ${streamKey.keySecret} is empty`);
+      return stream(streamKey.libraryId, key);
+    },
+    log,
+    "Bunny Stream's key can't be used",
+    (why) =>
+      `Bunny Stream's key (secret ${streamKey.keySecret}) can't be used, so video deletions wait: ${why}`,
+  );
+  const clerk = clerkKeySecret
+    ? await openWithKey(
+        async () => {
+          const clerkKey = (await secrets.get(clerkKeySecret)).trim();
+          if (!CLERK_SECRET_KEY.test(clerkKey)) {
+            throw new Error(
+              `Secret ${clerkKeySecret} isn't a Clerk secret key`,
+            );
+          }
+          return clerkUsers(clerkKey);
+        },
+        log,
+        "Clerk's key can't be used",
+        (why) =>
+          `Clerk's key (secret ${clerkKeySecret}) can't be used, so Clerk deletions wait: ${why}`,
+      )
+    : NOT_SET;
+  const images = imagesConfig
+    ? await openWithKey(
+        async () => {
+          const { zone, s3Host, passwordSecret } = imagesConfig;
+          const password = (await secrets.get(passwordSecret)).trim();
+          if (password === '') {
+            throw new Error(`Secret ${passwordSecret} is empty`);
+          }
+          return imageZone({ name: zone, host: s3Host, password });
+        },
+        log,
+        "The images zone's password can't be used",
+        (why) =>
+          `The images zone's password (secret ${imagesConfig.passwordSecret}) can't be used, so picture deletions wait: ${why}`,
+      )
+    : NOT_SET;
+  const keyFailed = library.failed || clerk.failed || images.failed;
   // Pub/Sub needs no key: the Job's own identity may publish to media-jobs (housekeeping.tf).
   const mediaJobs = config.mediaJobsTopic
     ? mediaJobsTopic(config.project, config.mediaJobsTopic)
@@ -108,17 +101,17 @@ export async function startHousekeeping({
       start: chores.map((c) => c.name),
       dryRun: config.dryRun,
       maxDeletions: config.maxDeletions,
-      stream: library !== null,
-      clerk: clerk !== null,
-      images: images !== null,
+      stream: library.client !== null,
+      clerk: clerk.client !== null,
+      images: images.client !== null,
     });
     const code = await runTasks(
       chores,
       {
         db,
-        stream: library,
-        clerk,
-        images,
+        stream: library.client,
+        clerk: clerk.client,
+        images: images.client,
         mediaJobs,
         dryRun: config.dryRun,
         maxDeletions: config.maxDeletions,
@@ -129,5 +122,32 @@ export async function startHousekeeping({
     return keyFailed ? 1 : code;
   } finally {
     await db.close().catch(() => undefined);
+  }
+}
+
+/** A client a key opens, or null when its work waits (no key set, or it can't be used). */
+interface Opened<T> {
+  client: T | null;
+  failed: boolean;
+}
+
+const NOT_SET: Opened<never> = { client: null, failed: false };
+
+/**
+ * Opens a client with its key; a key that can't be used is logged as an error, and that client's
+ * work waits (`failed`, so the run answers 1).
+ */
+async function openWithKey<T>(
+  open: () => Promise<T>,
+  log: Log,
+  message: string,
+  error: (why: string) => string,
+): Promise<Opened<T>> {
+  try {
+    return { client: await open(), failed: false };
+  } catch (err) {
+    // Cloud Logging reads `severity` from a JSON line: this one shows as an error.
+    log({ severity: 'ERROR', message, error: error((err as Error).message) });
+    return { client: null, failed: true };
   }
 }
