@@ -39,8 +39,10 @@ import type {
  *   page's result from Next's status (`not_found`, `error`).
  * - **Story count.** The stories page hands over the number of stories it shows
  *   ({@link recordResultCount}), kept with its saved copy, so a copy served from memory still
- *   says it. It finds the held request by its trace, which is unambiguous while the request is
- *   held (see Identity). Still one search event per search: written here once.
+ *   says it. It is taken only from inside the held request's own page: the spans started under
+ *   its proxy pass after it was held ({@link RequestEnds} `onStart`). A page that outlived its
+ *   hold can still be running when a later request with the same trace is held: its count is
+ *   dropped, never given to that request. Still one search event per search: written here once.
  * - Spans are recorded for this even where they aren't sent (locally, e2e): nothing more leaves
  *   the process.
  * - A held event whose page never ends is written after {@link HOLD_MAX_MS}, with what the
@@ -54,6 +56,8 @@ import type {
 export const HOLD_MAX_MS = 60_000;
 /** Held (and shared traces remembered) at most at once; never unbounded memory. */
 const MAX_HELD = 5_000;
+/** A held request's page spans remembered at most; past that, its count is dropped. */
+const MAX_PAGE_SPANS = 1_000;
 
 const NEXT_REQUEST_SPAN = 'BaseServer.handleRequest';
 
@@ -62,6 +66,8 @@ interface Held {
   method: string;
   /** The proxy pass's span: this request's identity. */
   proxyPassSpanId: string;
+  /** The spans of this request's page: started under its proxy pass while it is held. */
+  pageSpans: Set<string>;
   /** The search this request made, written beside the event. */
   search?: SearchEventInput;
   /** The stories the page showed for that search. */
@@ -175,6 +181,7 @@ export function holdUntilResponse(
     event,
     method,
     proxyPassSpanId,
+    pageSpans: new Set(),
     search,
     timer,
   });
@@ -199,21 +206,30 @@ export function heldRequestEvent(
 
 /**
  * The number of stories the stories page shows for this request (its first render, or the saved
- * copy's), for the search event the proxy holds for it. Ignored when the request made no search
- * or isn't held (its trace shared). Never throws.
+ * copy's), for the search event the proxy holds for it. Ignored when the request made no search,
+ * isn't held (its trace shared), or the page calling isn't the held request's own (see Story
+ * count). Never throws.
  */
 export function recordResultCount(count: number | undefined): void {
   try {
-    const traceId = trace.getSpanContext(context.active())?.traceId;
-    const entry = traceId ? store().held.get(traceId) : undefined;
-    if (entry?.search && count !== undefined) entry.resultCount = count;
+    const span = trace.getSpanContext(context.active());
+    const entry = span ? store().held.get(span.traceId) : undefined;
+    if (
+      span &&
+      entry?.search &&
+      entry.pageSpans.has(span.spanId) &&
+      count !== undefined
+    ) {
+      entry.resultCount = count;
+    }
   } catch {
     // never throws
   }
 }
 
 /**
- * Writes each held request event when its own render pass's span ends: a
+ * Remembers the spans of each held request's page (for {@link recordResultCount}), and writes
+ * each held request event when its own render pass's span ends: a
  * `BaseServer.handleRequest` span whose parent is that request's proxy pass (see above). Given to
  * `startTracing` as a processor, so it sees Next's spans before anything is filtered or sent.
  * Never throws.
@@ -223,8 +239,20 @@ export class RequestEnds implements SpanProcessor {
     store().active = true;
   }
 
-  onStart(_span: Span, _parentContext: Context): void {
-    // Only ends matter.
+  /** Remembers the spans of a held request's page: under its proxy pass, started once held. */
+  onStart(span: Span, _parentContext: Context): void {
+    try {
+      const parent = span.parentSpanContext?.spanId;
+      if (!parent) return;
+      const { traceId, spanId } = span.spanContext();
+      const entry = store().held.get(traceId);
+      if (!entry || entry.pageSpans.size >= MAX_PAGE_SPANS) return;
+      if (parent === entry.proxyPassSpanId || entry.pageSpans.has(parent)) {
+        entry.pageSpans.add(spanId);
+      }
+    } catch {
+      // never throws
+    }
   }
 
   onEnd(span: ReadableSpan): void {

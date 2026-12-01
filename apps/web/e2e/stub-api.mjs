@@ -14,6 +14,11 @@
 // - STUB_SLOW_PORT: dev, but each site video's answer waits until the test releases its key
 //   (`POST /__test/release-site-video/{key}`; site-videos.e2e.ts: the page doesn't wait for it).
 //
+// On every port, a story search whose words end in ` held-{key}` waits until the test releases
+// the key (`POST /__test/release-search/{key}`; `GET /__test/held-searches` lists the keys
+// waiting), then answers for the words without that ending, or 503 when released with `?fail`
+// (request-events.e2e.ts: two searches kept in flight together).
+//
 // The legal routes (plan 4e) serve the four texts' versions from legal-fixtures.mjs (version 0 is
 // the database's seed, with a few later versions so redlines and "Previous versions" show), on
 // every port that answers: `/v1/legal/documents/{document}` and `…/versions/{version}`.
@@ -660,7 +665,7 @@ function listStories(mode, url, res) {
       nextCursor: null,
     });
   }
-  const q = p.get('q')?.toLowerCase() ?? '';
+  const q = (p.get('q')?.toLowerCase() ?? '').replace(HELD_SEARCH, '');
   // Themes stack: a story must carry every one; at most 10, order and repeats don't
   // matter. An id that isn't a theme filters nothing.
   const asked = [...new Set(p.getAll('theme'))].sort();
@@ -784,7 +789,31 @@ function siteVideo(mode, key, res) {
   });
 }
 
+/** A search's held ending: ` held-{key}` (see the top of this file). */
+const HELD_SEARCH = /\s*\bheld-([a-z0-9]+)$/;
+/** Searches waiting for their key's release: key → their answers. */
+const heldSearches = new Map();
+
+/** The test hooks for held searches; true when `req` was one. */
+function heldSearchHook(req, res) {
+  if (req.method === 'GET' && req.url === '/__test/held-searches') {
+    json(res, 200, { keys: [...heldSearches.keys()] });
+    return true;
+  }
+  const release = /^\/__test\/release-search\/([a-z0-9]+)(\?fail)?$/.exec(
+    req.url ?? '',
+  );
+  if (!release || req.method !== 'POST') return false;
+  const waiting = heldSearches.get(release[1]) ?? [];
+  heldSearches.delete(release[1]);
+  for (const go of waiting) go(Boolean(release[2]));
+  res.writeHead(204);
+  res.end();
+  return true;
+}
+
 const handler = (mode) => (req, res) => {
+  if (heldSearchHook(req, res)) return;
   if (mode === 'down') return problem(res, 503, 'unavailable');
   const failHook = /^\/__test\/(fail|recover)$/.exec(req.url ?? '');
   if (failHook && req.method === 'POST') {
@@ -862,7 +891,16 @@ const handler = (mode) => (req, res) => {
   if (url.pathname.startsWith('/v1/legal/')) return legal(url, res);
   const site = /^\/v1\/site-videos\/([^/]+)$/.exec(url.pathname);
   if (site) return siteVideo(mode, site[1], res);
-  if (url.pathname === '/v1/stories') return listStories(mode, url, res);
+  if (url.pathname === '/v1/stories') {
+    const key = HELD_SEARCH.exec(
+      url.searchParams.get('q')?.toLowerCase() ?? '',
+    )?.[1];
+    if (!key) return listStories(mode, url, res);
+    const go = (fail) =>
+      fail ? problem(res, 503, 'unavailable') : listStories(mode, url, res);
+    heldSearches.set(key, [...(heldSearches.get(key) ?? []), go]);
+    return;
+  }
   if (url.pathname === '/v1/themes') return listThemes(mode, res);
   const rel = /^\/v1\/stories\/([^/]+)\/related$/.exec(url.pathname);
   if (rel) return related(mode, rel[1], res);
