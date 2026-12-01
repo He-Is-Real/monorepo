@@ -149,7 +149,6 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 - ✅ Donate page with one-off and monthly giving (Stripe test mode)
 - ✅ My profile links monthly donors to Stripe to change or stop their gift
-- ⚪ Recording donors in our database
 
 ## M5 Admin dashboard ⚪
 
