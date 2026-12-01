@@ -150,6 +150,34 @@ export function useRuns() {
 }
 
 /**
+ * The request to send for the file at the draft's version, kept before it goes: the kept one when
+ * `reuse` accepts it for this file (sent again as it was), else a new one with a new key.
+ */
+function attemptFor(
+  owner: string,
+  slot: Slot,
+  ready: { draftId: string; version: number },
+  file: FileId,
+  request: UploadRequest,
+  reuse: (kept: Attempt, request: UploadRequest) => boolean,
+): Attempt {
+  const kept = readAttempt(owner, slot, ready.draftId);
+  const attempt: Attempt =
+    kept && sameFile(kept, file) && reuse(kept, request)
+      ? kept
+      : {
+          key: newIdempotencyKey(),
+          version: ready.version,
+          request,
+          name: file.name,
+          size: file.size,
+          lastModified: file.lastModified,
+        };
+  writeAttempt(owner, slot, ready.draftId, attempt);
+  return attempt;
+}
+
+/**
  * A new upload for the file, once per request: a kept one for this file that `reuse` accepts and
  * that never got a settled answer is sent again as it was (its key, version and body), else a new
  * one. After a `412` the draft's one check decides (REQ-SAV-001, KC-24): asked once more at the
@@ -193,23 +221,30 @@ export function useUploadRequest({
       request: UploadRequest,
       gone: () => boolean,
     ): Promise<(UploadTarget & { sent: UploadRequest }) | null> => {
+      /**
+       * Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Asked again at the newer
+       * version only when nothing the person wrote, chose or saw changed, and once: answers that
+       * version, or null when nothing more is asked.
+       */
+      const afterStale = async (again: boolean, gone: () => boolean) => {
+        if (again) {
+          changedElsewhere();
+          return null;
+        }
+        if ((await whenStale()) !== 'same' || gone()) return null;
+        const now = await prepare();
+        if (gone()) return null;
+        if (typeof now === 'string') {
+          onProblem(now);
+          return null;
+        }
+        return now;
+      };
       // Left behind (Back, another account, a newer run): ask for nothing, keep nothing.
       if (gone()) return null;
       let ready = first;
       for (let again = false; ; again = true) {
-        const kept = readAttempt(owner, slot, ready.draftId);
-        const attempt: Attempt =
-          kept && sameFile(kept, file) && reuse(kept, request)
-            ? kept
-            : {
-                key: newIdempotencyKey(),
-                version: ready.version,
-                request,
-                name: file.name,
-                size: file.size,
-                lastModified: file.lastModified,
-              };
-        writeAttempt(owner, slot, ready.draftId, attempt);
+        const attempt = attemptFor(owner, slot, ready, file, request, reuse);
         try {
           const target = await calls.uploadUrl(
             ready.draftId,
@@ -229,19 +264,8 @@ export function useUploadRequest({
           if (agreementFirst(err)) throw err;
           writeAttempt(owner, slot, ready.draftId, null);
           if (!(err instanceof StaleVersion)) throw err;
-          // Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Asked again at the
-          // newer version only when nothing the person wrote, chose or saw changed, and once.
-          if (again) {
-            changedElsewhere();
-            return null;
-          }
-          if ((await whenStale()) !== 'same' || gone()) return null;
-          const now = await prepare();
-          if (gone()) return null;
-          if (typeof now === 'string') {
-            onProblem(now);
-            return null;
-          }
+          const now = await afterStale(again, gone);
+          if (!now) return null;
           ready = now;
         }
       }
