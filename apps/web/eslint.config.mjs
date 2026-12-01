@@ -4,6 +4,7 @@ import webUi from '@heisreal/web-ui/eslint';
 import baseConfig from '../../eslint.config.mjs';
 import {
   aliasEscapePatterns,
+  aliasEscapeSelectors,
   serverEntryPointPaths,
   serverEntryPointSelectors,
 } from '../../tools/eslint/server-entry-points.mjs';
@@ -142,6 +143,7 @@ export default [
         'error',
         ...MODULE_SELECTORS,
         ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         ...TOKEN_SELECTORS,
       ],
     },
@@ -153,6 +155,7 @@ export default [
         'error',
         ...MODULE_SELECTORS,
         ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         {
           selector: 'MemberExpression[property.name=/^cookies?$/]',
           message: `${tokenBoundary}: no .cookies access.`,
@@ -167,6 +170,7 @@ export default [
         'error',
         ...MODULE_SELECTORS,
         ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
         FORWARDED_FOR_ONLY,
         ...TOKEN_SELECTORS.slice(1),
       ],

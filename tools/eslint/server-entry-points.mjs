@@ -35,11 +35,27 @@ export const aliasEscapePatterns = [
   },
 ];
 
-/** For `no-restricted-syntax`: `import('…')` and `require('…')` of the same entry points. */
-export const serverEntryPointSelectors = [
-  { selector: `ImportExpression[source.value=${SOURCES}]`, message: MESSAGE },
-  {
-    selector: `CallExpression[callee.name="require"][arguments.0.value=${SOURCES}]`,
-    message: MESSAGE,
-  },
-];
+/**
+ * `import(…)` and `require(…)` whose path matches `source` (an esquery regex), as a string or a
+ * template literal without substitutions.
+ */
+const loads = (source, message) =>
+  [
+    ['ImportExpression', 'source'],
+    ['CallExpression[callee.name="require"]', 'arguments.0'],
+  ].flatMap(([call, path]) => [
+    { selector: `${call}[${path}.value=${source}]`, message },
+    {
+      selector: `${call}[${path}.expressions.length=0][${path}.quasis.0.value.cooked=${source}]`,
+      message,
+    },
+  ]);
+
+/** For `no-restricted-syntax`: `import(…)` and `require(…)` of the same entry points. */
+export const serverEntryPointSelectors = loads(SOURCES, MESSAGE);
+
+/** For `no-restricted-syntax` in apps/web: the `@/` escape above, in `import(…)` and `require(…)`. */
+export const aliasEscapeSelectors = loads(
+  '/^@\\u002F(.*\\u002F)?\\.\\.(\\u002F|$)/',
+  aliasEscapePatterns[0].message,
+);
