@@ -12,7 +12,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { PERSON_PASS_ISSUER } from '@heisreal/auth';
-import { runQuery, SURREAL } from '@heisreal/database';
+import { SURREAL } from '@heisreal/database';
 import { NoRoleRequired } from '@heisreal/roles';
 import { SecretsService } from '@heisreal/secrets';
 import type { Request } from 'express';
@@ -25,6 +25,7 @@ import {
 } from './clerk-backend';
 import { BUNNY_STORAGE } from '../stories/bunny-storage';
 import { Erasure, IMAGE_DELETER } from './erasure';
+import { rememberSvix, svixSeen } from './erasure.store';
 import { SvixVerificationError, verifySvix } from './svix';
 import { currentEvent } from '@heisreal/logging/event';
 
@@ -84,27 +85,9 @@ export class ClerkWebhookController {
     if (typeof clerkUserId !== 'string' || !CLERK_USER_ID.test(clerkUserId)) {
       throw new BadRequestException({ code: 'validation_failed' });
     }
-    if (await this.seen(id as string)) return;
+    if (await svixSeen(this.db, id as string)) return;
     await this.erasure.erase(clerkUserId, 'clerk_user_deleted');
-    await this.remember(id as string);
-  }
-
-  private async seen(svixId: string): Promise<boolean> {
-    const [found] = (await runQuery(
-      this.db,
-      `SELECT VALUE id FROM type::record('idempotencyKey', ['api-user', 'svix', $svixId])`,
-      { svixId },
-    )) as [unknown[]];
-    return found.length > 0;
-  }
-
-  private async remember(svixId: string): Promise<void> {
-    await runQuery(
-      this.db,
-      `UPSERT type::record('idempotencyKey', ['api-user', 'svix', $svixId])
-         SET requestHash = 'clerk.user.deleted', status = 204 RETURN NONE`,
-      { svixId },
-    );
+    await rememberSvix(this.db, id as string);
   }
 }
 

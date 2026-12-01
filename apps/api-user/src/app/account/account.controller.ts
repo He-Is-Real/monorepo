@@ -17,8 +17,8 @@ import { ifNoneMatches, ProblemException, weakETag } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
 import { Erasure } from '../erasure/erasure';
-import { type Account, readAccount } from './account.store';
-import { agree, type AgreementState, isAgreementName } from './agreements';
+import { agree, type Account, readAccount } from './account.store';
+import { type AgreementState, isAgreementName } from './agreements';
 
 const invalid = (pointer: string, message: string) =>
   new ProblemException(

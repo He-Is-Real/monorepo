@@ -1,16 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import {
-  DatabaseQueryError,
-  retryOnConflict,
-  runQuery,
-} from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import type { MediaUrls } from '@heisreal/story-cards';
 import type {
   BunnyStream,
   StreamVideo,
 } from '@heisreal/story-cards/bunny-stream';
-import { StaleVersionException } from './story-problems';
+import { readVideoPicture, recordVideoPicture } from './stories.store';
 import { currentEvent } from '@heisreal/logging/event';
 
 /**
@@ -132,7 +127,7 @@ export async function setVideoPicture({
   before,
   budgetMs = PICTURE_BUDGET_MS,
 }: VideoPicture): Promise<void> {
-  const recorded = await recordedPicture(service, videoId);
+  const recorded = await readVideoPicture(service, videoId);
   const wanted = picture ?? null;
   const shownBefore = before.thumbnailFileName
     ? `${videoId}/${before.thumbnailFileName}`
@@ -152,7 +147,9 @@ export async function setVideoPicture({
       before.thumbnailFileName === BUNNY_UNTOUCHED &&
       shownBefore !== null
     ) {
-      await record(service, videoId, { thumbnailPath: shownBefore });
+      await recordVideoPicture(service, videoId, {
+        thumbnailPath: shownBefore,
+      });
       return;
     }
   }
@@ -164,24 +161,10 @@ export async function setVideoPicture({
     before,
     budgetMs,
   );
-  await record(service, videoId, {
+  await recordVideoPicture(service, videoId, {
     picture: wanted,
     thumbnailPath: `${videoId}/${shown}`,
   });
-}
-
-/** The picture recorded as the video's (`thumbnailOf`), and the thumbnail file Bunny showed then. */
-async function recordedPicture(
-  service: SurrealQueryable,
-  videoId: string,
-): Promise<{ picture?: string | null; path?: string | null } | undefined> {
-  const [recorded] = (await runQuery(
-    service,
-    `SELECT IF thumbnailOf != NONE { record::id(thumbnailOf) } AS picture, thumbnailPath AS path
-       FROM ONLY type::record('storyFile', $video)`,
-    { video: videoId },
-  )) as [{ picture?: string | null; path?: string | null } | undefined];
-  return recorded;
 }
 
 /**
@@ -224,49 +207,5 @@ async function putAtBunny(
       },
     });
     throw pictureFailed();
-  }
-}
-
-/**
- * api-user's one write to the video's row: its `thumbnailPath`, and its `thumbnailOf`
- * when `picture` is given (null: Bunny's own frame). Only a path that changes is written.
- */
-async function record(
-  service: SurrealQueryable,
-  videoId: string,
-  {
-    picture,
-    thumbnailPath,
-  }: { picture?: string | null; thumbnailPath: string },
-): Promise<void> {
-  try {
-    await retryOnConflict(
-      () =>
-        runQuery(
-          service,
-          `UPDATE type::record('storyFile', $video)
-           SET thumbnailOf = IF !$setPicture { thumbnailOf }
-               ELSE IF $picture = NONE { NONE } ELSE { type::record('storyFile', $picture) },
-             thumbnailPath = $thumbnailPath
-           WHERE thumbnailPath != $thumbnailPath OR $setPicture
-           RETURN NONE`,
-          {
-            video: videoId,
-            setPicture: picture !== undefined,
-            picture: picture ?? undefined,
-            thumbnailPath,
-          },
-        ),
-      { record: `storyFile:${videoId}` },
-    );
-  } catch (err) {
-    // The story moved on meanwhile (another tab changed its picture or sent it).
-    if (
-      err instanceof DatabaseQueryError &&
-      err.message.includes('picture_set:')
-    ) {
-      throw new StaleVersionException();
-    }
-    throw err;
   }
 }

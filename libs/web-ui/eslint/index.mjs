@@ -359,6 +359,15 @@ const CLASS_HELPER = /^(?:cn|cva|cx|clsx|classNames|twMerge|twJoin|tv)$/;
 /** Attribute and object keys whose value is a class list. */
 const CLASS_KEY = /^(?:className|class)$/;
 
+/** Expressions a class list passes through on its way to the attribute, key or helper call. */
+const PASS_THROUGH = new Set([
+  'ConditionalExpression',
+  'LogicalExpression',
+  'ArrayExpression',
+  'TemplateLiteral',
+  'JSXExpressionContainer',
+]);
+
 /**
  * Whether a string is (part of) a class list: a `className` attribute or key, or an argument of
  * a class helper, through conditionals, `&&`, arrays and template literals.
@@ -367,33 +376,29 @@ function inClasses(node) {
   const key = keyOf(node);
   if (key !== undefined) return CLASS_KEY.test(key);
   let n = node.type === 'TemplateElement' ? node.parent : node;
-  for (;;) {
-    const p = n.parent;
-    if (!p) return false;
-    if (
-      p.type === 'ConditionalExpression' ||
-      p.type === 'LogicalExpression' ||
-      p.type === 'ArrayExpression' ||
-      p.type === 'TemplateLiteral' ||
-      p.type === 'JSXExpressionContainer'
-    ) {
-      if (p.type === 'ConditionalExpression' && p.test === n) return false;
-      n = p;
-      continue;
-    }
-    if (p.type === 'JSXAttribute')
-      return p.name.type === 'JSXIdentifier' && CLASS_KEY.test(p.name.name);
-    if (p.type === 'Property' && p.value === n && !p.computed)
-      return (
-        (p.key.type === 'Identifier' && CLASS_KEY.test(p.key.name)) ||
-        (p.key.type === 'Literal' && CLASS_KEY.test(String(p.key.value)))
-      );
-    if (p.type === 'CallExpression' && p.arguments.includes(n)) {
-      const callee = p.callee;
-      return callee.type === 'Identifier' && CLASS_HELPER.test(callee.name);
-    }
-    return false;
+  while (n.parent && PASS_THROUGH.has(n.parent.type)) {
+    // A conditional's test is a condition, not one of its classes.
+    if (n.parent.type === 'ConditionalExpression' && n.parent.test === n)
+      return false;
+    n = n.parent;
   }
+  return n.parent ? takesClasses(n.parent, n) : false;
+}
+
+/** Whether `p` takes its child `n` as a class list: a class attribute, a class key or a class helper's argument. */
+function takesClasses(p, n) {
+  if (p.type === 'JSXAttribute')
+    return p.name.type === 'JSXIdentifier' && CLASS_KEY.test(p.name.name);
+  if (p.type === 'Property' && p.value === n && !p.computed)
+    return (
+      (p.key.type === 'Identifier' && CLASS_KEY.test(p.key.name)) ||
+      (p.key.type === 'Literal' && CLASS_KEY.test(String(p.key.value)))
+    );
+  if (p.type === 'CallExpression' && p.arguments.includes(n)) {
+    const callee = p.callee;
+    return callee.type === 'Identifier' && CLASS_HELPER.test(callee.name);
+  }
+  return false;
 }
 
 /** The attribute or object key a string is the value of (`href="…"`, `{ color: '…' }`). */

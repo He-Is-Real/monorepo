@@ -21,7 +21,8 @@ import {
   BUNNY_STREAM,
   type BunnyStream,
 } from '@heisreal/story-cards/bunny-stream';
-import { heldVideoIds, LINK_SECONDS, readHeld, toExport } from './my-data';
+import { readHeld } from './export.store';
+import { heldVideoIds, LINK_SECONDS, toExport } from './my-data';
 import { currentEvent } from '@heisreal/logging/event';
 
 /** The site's public origin for story-page links (web_site_url, as `SITE_URL`). */
