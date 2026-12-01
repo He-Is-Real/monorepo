@@ -541,52 +541,18 @@ export function startTracing({
     return false;
   };
   try {
-    let target: () => Promise<SpanExporter | undefined>;
-    if (testExporter) {
-      target = () => Promise.resolve(testExporter);
-    } else {
-      const dataset = env['AXIOM_TRACES_DATASET']?.trim();
-      const domain = env['AXIOM_DOMAIN']?.trim();
-      const secret = env['AXIOM_TOKEN_SECRET']?.trim();
-      if (!dataset && !domain && !secret) return recordOnly();
-      const warn = (reason: string) => {
-        writeLog('WARNING', `Spans are not sent to Axiom: ${reason}`, {
+    const sending = testExporter
+      ? { target: () => Promise.resolve(testExporter) }
+      : axiomTarget({ env, read, tokenRetryMs, otlp });
+    if (!('target' in sending)) {
+      if (sending.reason) {
+        writeLog('WARNING', `Spans are not sent to Axiom: ${sending.reason}`, {
           event: 'startup',
         });
-        return recordOnly();
-      };
-      if (!dataset || !domain || !secret || !read) {
-        return warn(
-          'AXIOM_TRACES_DATASET, AXIOM_DOMAIN and AXIOM_TOKEN_SECRET must all be set',
-        );
       }
-      if (!DOMAIN.test(domain)) return warn('AXIOM_DOMAIN is malformed');
-      if (!DATASET.test(dataset)) {
-        return warn('AXIOM_TRACES_DATASET is malformed');
-      }
-      // Read now, in the background (a starting instance has full CPU; between requests Cloud Run
-      // gives it almost none), and again, at most once a minute, by a batch while it can't be read.
-      const token = tokenReader({
-        secret,
-        read,
-        warning: 'Spans are not sent to Axiom',
-        ...(tokenRetryMs !== undefined ? { retryMs: tokenRetryMs } : {}),
-      });
-      void token();
-      let sender: SpanExporter | undefined;
-      target = async () => {
-        const value = await token();
-        if (value === undefined) return undefined;
-        return (sender ??= otlp({
-          url: `https://${domain}/v1/traces`,
-          headers: {
-            Authorization: `Bearer ${value}`,
-            'X-Axiom-Dataset': dataset,
-          },
-          timeoutMillis: SEND_TIMEOUT_MS,
-        }));
-      };
+      return recordOnly();
     }
+    const { target } = sending;
     const exporter = new CleanExporter(target, () => spanResource(service));
     register(
       service,
@@ -611,6 +577,59 @@ export function startTracing({
   } catch {
     return false;
   }
+}
+
+/**
+ * Where spans go from the Axiom settings: the exporter for `AXIOM_TRACES_DATASET` at
+ * `AXIOM_DOMAIN` with the token `AXIOM_TOKEN_SECRET` names, or, when spans can't be sent, why not
+ * (no reason when none of the settings is set: nothing to warn about).
+ */
+function axiomTarget({
+  env,
+  read,
+  tokenRetryMs,
+  otlp,
+}: Required<Pick<TracingOptions, 'env' | 'otlp'>> &
+  Pick<TracingOptions, 'read' | 'tokenRetryMs'>):
+  { target: () => Promise<SpanExporter | undefined> } | { reason?: string } {
+  const dataset = env['AXIOM_TRACES_DATASET']?.trim();
+  const domain = env['AXIOM_DOMAIN']?.trim();
+  const secret = env['AXIOM_TOKEN_SECRET']?.trim();
+  if (!dataset && !domain && !secret) return {};
+  if (!dataset || !domain || !secret || !read) {
+    return {
+      reason:
+        'AXIOM_TRACES_DATASET, AXIOM_DOMAIN and AXIOM_TOKEN_SECRET must all be set',
+    };
+  }
+  if (!DOMAIN.test(domain)) return { reason: 'AXIOM_DOMAIN is malformed' };
+  if (!DATASET.test(dataset)) {
+    return { reason: 'AXIOM_TRACES_DATASET is malformed' };
+  }
+  // Read now, in the background (a starting instance has full CPU; between requests Cloud Run
+  // gives it almost none), and again, at most once a minute, by a batch while it can't be read.
+  const token = tokenReader({
+    secret,
+    read,
+    warning: 'Spans are not sent to Axiom',
+    ...(tokenRetryMs !== undefined ? { retryMs: tokenRetryMs } : {}),
+  });
+  void token();
+  let sender: SpanExporter | undefined;
+  return {
+    target: async () => {
+      const value = await token();
+      if (value === undefined) return undefined;
+      return (sender ??= otlp({
+        url: `https://${domain}/v1/traces`,
+        headers: {
+          Authorization: `Bearer ${value}`,
+          'X-Axiom-Dataset': dataset,
+        },
+        timeoutMillis: SEND_TIMEOUT_MS,
+      }));
+    },
+  };
 }
 
 /** Registers the provider, context manager and propagator; `exporter` when spans are sent. */

@@ -8,6 +8,9 @@ const ZONE = /^[a-z0-9-]{1,64}$/;
 const HOST = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const REGION = /^[a-z0-9-]{1,32}$/;
 
+/** A setting, trimmed; empty when unset. */
+const setting = (env: Env, key: string): string => env[key]?.trim() ?? '';
+
 /**
  * The images storage zone (M2 plan PR 10) for api-user (picture uploads, deleted
  * stories' folders) and api-admin (an Admin's Delete removes the story's folder at once,
@@ -21,11 +24,11 @@ export async function loadImagesZone(
   secrets: Pick<SecretsService, 'get'>,
   env: Env = process.env,
 ): Promise<StorageZone | null> {
-  const secret = env['BUNNY_STORAGE_PASSWORD_SECRET']?.trim() ?? '';
+  const secret = setting(env, 'BUNNY_STORAGE_PASSWORD_SECRET');
   if (secret === '') return null;
-  const name = env['BUNNY_STORAGE_ZONE']?.trim() ?? '';
-  const host = env['BUNNY_STORAGE_S3_HOST']?.trim() ?? '';
-  const region = env['BUNNY_STORAGE_S3_REGION']?.trim() ?? '';
+  const name = setting(env, 'BUNNY_STORAGE_ZONE');
+  const host = setting(env, 'BUNNY_STORAGE_S3_HOST');
+  const region = setting(env, 'BUNNY_STORAGE_S3_REGION');
   if (
     !SECRET.test(secret) ||
     !ZONE.test(name) ||

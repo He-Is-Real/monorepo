@@ -76,55 +76,79 @@ export class ProblemFilter implements ExceptionFilter {
     const event = currentEvent();
     let problem: Problem;
     if (this.database?.noticeFailure(exception)) {
-      event?.fail(
-        {
-          type: 'DatabaseUnavailable',
-          code: 'service_restarting',
-          retriable: true,
-        },
-        'restarting',
-      );
-      const restarting = this.database.restarting();
-      problem = {
-        type: 'about:blank',
-        title: 'Service restarting',
-        status: HttpStatus.SERVICE_UNAVAILABLE,
-        code: 'service_restarting',
-        detail:
-          'Our compute is currently restarting. Please try again in a few minutes.',
-        ...restarting,
-      };
-      response.setHeader('Retry-After', String(restarting.retryAfterSeconds));
+      problem = restartingProblem(this.database, event);
+      response.setHeader('Retry-After', String(problem.retryAfterSeconds));
     } else if (exception instanceof HttpException) {
-      const status = exception.getStatus();
-      const body = exception.getResponse();
-      const title =
-        HttpStatus[status]?.replace(/_/g, ' ').toLowerCase() ?? 'error';
-      problem =
-        typeof body === 'object' && body && 'type' in body && 'title' in body
-          ? (body as Problem)
-          : (coded(body, status, title) ?? {
-              type: 'about:blank',
-              title,
-              status,
-            });
-      problem = { ...problem, title: titleCase(problem.title) };
-      if (event) recordHttpException(event, exception, problem);
+      problem = httpProblem(exception, event);
     } else {
-      // The immediate error line (Error Reporting reads its stack), then the event's fields.
-      writeErrorLine(exception, { ref: event?.ref, traceId: event?.traceId });
-      event?.fail({
-        type: exception instanceof Error ? exception.name : 'Error',
-        retriable: false,
-      });
-      problem = {
-        type: 'about:blank',
-        title: 'Internal server error',
-        status: 500,
-      };
+      problem = unexpectedProblem(exception, event);
     }
     sendProblem(response, { ...problem });
   }
+}
+
+/** The database is unreachable (restarting): `503 service_restarting`, recorded on the event. */
+function restartingProblem(
+  database: DatabaseAvailability,
+  event: WideEvent | undefined,
+): Problem & { retryAfterSeconds: number } {
+  event?.fail(
+    {
+      type: 'DatabaseUnavailable',
+      code: 'service_restarting',
+      retriable: true,
+    },
+    'restarting',
+  );
+  const restarting = database.restarting();
+  return {
+    type: 'about:blank',
+    title: 'Service restarting',
+    status: HttpStatus.SERVICE_UNAVAILABLE,
+    code: 'service_restarting',
+    detail:
+      'Our compute is currently restarting. Please try again in a few minutes.',
+    ...restarting,
+  };
+}
+
+/** A Nest exception (ours or Nest's own) as a problem, recorded on the event. */
+function httpProblem(
+  exception: HttpException,
+  event: WideEvent | undefined,
+): Problem {
+  const status = exception.getStatus();
+  const body = exception.getResponse();
+  const title = HttpStatus[status]?.replace(/_/g, ' ').toLowerCase() ?? 'error';
+  let problem: Problem =
+    typeof body === 'object' && body && 'type' in body && 'title' in body
+      ? (body as Problem)
+      : (coded(body, status, title) ?? {
+          type: 'about:blank',
+          title,
+          status,
+        });
+  problem = { ...problem, title: titleCase(problem.title) };
+  if (event) recordHttpException(event, exception, problem);
+  return problem;
+}
+
+/** Anything else: the immediate error line, then a bare 500 with no detail. */
+function unexpectedProblem(
+  exception: unknown,
+  event: WideEvent | undefined,
+): Problem {
+  // The immediate error line (Error Reporting reads its stack), then the event's fields.
+  writeErrorLine(exception, { ref: event?.ref, traceId: event?.traceId });
+  event?.fail({
+    type: exception instanceof Error ? exception.name : 'Error',
+    retriable: false,
+  });
+  return {
+    type: 'about:blank',
+    title: 'Internal server error',
+    status: 500,
+  };
 }
 
 /**

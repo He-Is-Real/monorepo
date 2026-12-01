@@ -126,31 +126,13 @@ export async function runIdempotent(
     }
     const command = await prepare();
     try {
-      const results = await runQuery(
-        db,
-        `BEGIN TRANSACTION;
-         ${command.statements}
-         CREATE ${KEY} CONTENT {
-           requestHash: $idem_hash, status: $idem_status,
-           response: { id: $result.id, version: $result.version }
-         } RETURN requestHash, status, response;
-         COMMIT TRANSACTION;`,
-        {
-          ...command.vars,
-          ...vars,
-          idem_hash: hash,
-          idem_status: command.status,
-        },
-      );
-      const row = requireWritten<StoredRow>(
-        results[results.length - 2],
-        'idempotency key',
-      );
+      const row = await commitWithKey(db, command, {
+        ...vars,
+        idem_hash: hash,
+      });
       return { replayed: false, response: toResponse(row) };
     } catch (err) {
-      const retryable =
-        isTransactionConflict(err) ||
-        (err instanceof DatabaseQueryError && KEY_TAKEN.test(err.message));
+      const retryable = isRetryable(err);
       const wait = backoffMs * attempt;
       if (!retryable) throw err;
       // The saves fought over the person's own records (their fence).
@@ -168,6 +150,41 @@ export async function runIdempotent(
       }
     }
   }
+}
+
+/** Writes the command and its key record in one transaction; answers the stored key row. */
+async function commitWithKey(
+  db: SurrealQueryable,
+  command: PreparedCommand,
+  vars: Record<string, unknown>,
+): Promise<StoredRow> {
+  const results = await runQuery(
+    db,
+    `BEGIN TRANSACTION;
+         ${command.statements}
+         CREATE ${KEY} CONTENT {
+           requestHash: $idem_hash, status: $idem_status,
+           response: { id: $result.id, version: $result.version }
+         } RETURN requestHash, status, response;
+         COMMIT TRANSACTION;`,
+    {
+      ...command.vars,
+      ...vars,
+      idem_status: command.status,
+    },
+  );
+  return requireWritten<StoredRow>(
+    results[results.length - 2],
+    'idempotency key',
+  );
+}
+
+/** A conflicting save, or a racing request that took the key first: worth another attempt. */
+function isRetryable(err: unknown): boolean {
+  return (
+    isTransactionConflict(err) ||
+    (err instanceof DatabaseQueryError && KEY_TAKEN.test(err.message))
+  );
 }
 
 function toResponse(row: StoredRow): IdempotentResponse {

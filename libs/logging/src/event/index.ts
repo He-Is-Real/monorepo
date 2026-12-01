@@ -4,6 +4,11 @@
  * Node only (async_hooks, crypto); the dependency-free line writer stays `@heisreal/logging`.
  */
 export * from './keys';
+export * from './lines';
+export * from './search-event';
+export * from './secrets';
+export { failedLogWrites, LOG_SINKS, type LogSink } from './sinks';
+export * from './timing';
 export * from './trace';
 export * from './user-agent';
 export * from './wide-event';

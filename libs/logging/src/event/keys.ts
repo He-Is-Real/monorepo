@@ -67,16 +67,7 @@ export async function loadLogKeys({
   read?: (secretName: string) => Promise<string>;
   env?: Record<string, string | undefined>;
 }): Promise<{ warning?: string }> {
-  const general = env['LOG_HMAC_SECRET']?.trim();
-  const search = env['LOG_SEARCH_HMAC_SECRET']?.trim();
-  if (deployed && (!general || !search)) {
-    throw new Error(
-      'Log keys not set: a deployed service needs LOG_HMAC_SECRET and LOG_SEARCH_HMAC_SECRET (their Secret Manager names)',
-    );
-  }
-  if ((general || search) && !read) {
-    throw new Error('LOG_HMAC_SECRET needs a Secret Manager reader');
-  }
+  const { general, search } = keySecretNames(env, deployed, Boolean(read));
   const get = async (name: string | undefined) =>
     name && read ? (await read(name)).trim() : undefined;
   const [generalKey, searchKey] = await Promise.all([
@@ -93,6 +84,28 @@ export async function loadLogKeys({
         warning:
           'Log keys not set (LOG_HMAC_SECRET, LOG_SEARCH_HMAC_SECRET): hashes use the development keys (local only; a deployed service won’t start)',
       };
+}
+
+/**
+ * The two keys' Secret Manager names from `env`, before anything is read. Throws when a deployed
+ * service lacks either name, or when a name is set with no reader to read it.
+ */
+function keySecretNames(
+  env: Record<string, string | undefined>,
+  deployed: boolean,
+  canRead: boolean,
+): { general?: string; search?: string } {
+  const general = env['LOG_HMAC_SECRET']?.trim();
+  const search = env['LOG_SEARCH_HMAC_SECRET']?.trim();
+  if (deployed && (!general || !search)) {
+    throw new Error(
+      'Log keys not set: a deployed service needs LOG_HMAC_SECRET and LOG_SEARCH_HMAC_SECRET (their Secret Manager names)',
+    );
+  }
+  if ((general || search) && !canRead) {
+    throw new Error('LOG_HMAC_SECRET needs a Secret Manager reader');
+  }
+  return { general, search };
 }
 
 const hmac = (key: string, value: string) =>
