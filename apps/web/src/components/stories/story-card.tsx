@@ -123,103 +123,20 @@ export function StoryCard({
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const media = cardMedia(story, uniform);
   const quote = media === null; // a written story without an image
-  const [from, to, accent] = placeholderFor(story.id);
-  const initial = [
-    ...(story.bylineName?.trim() || story.title),
-  ][0]?.toUpperCase();
-  const format = story.primaryFormat;
-  const playable = format !== 'written';
-  const aspect = uniform ? UNIFORM_ASPECT : (media?.aspect ?? 1);
-
-  const picture = media && (
-    <>
-      {media.src ? (
-        <Image
-          src={media.src}
-          alt=""
-          width={media.width ?? 640}
-          height={media.height ?? 400}
-          unoptimized
-          loading={eager ? 'eager' : 'lazy'}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div
-          aria-hidden="true"
-          className="flex h-full w-full items-center justify-center"
-          style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}
-        >
-          <span
-            className="flex size-16 items-center justify-center rounded-full text-2xl font-bold text-on-media shadow-lg"
-            style={{ background: accent }}
-          >
-            {initial}
-          </span>
-        </div>
-      )}
-      {playable && (
-        <span
-          aria-hidden="true"
-          className="absolute right-3 bottom-3 flex size-11 items-center justify-center rounded-full border border-on-media/20 bg-media/55 text-on-media backdrop-blur-sm transition-transform group-hover/play:scale-105 motion-reduce:transition-none"
-        >
-          {format === 'video' ? (
-            <svg viewBox="0 0 24 24" className="ml-0.5 size-4 fill-current">
-              <polygon points="8,5 19,12 8,19" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="size-5 fill-none stroke-current"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />
-            </svg>
-          )}
-        </span>
-      )}
-    </>
-  );
-
-  const top = (
-    <p
-      className={`mb-(--card-meta-after) flex flex-wrap items-center justify-between gap-x-(--card-meta-gap) gap-y-(--card-meta-row-gap) text-(length:--card-meta-font) leading-(--card-meta-line) text-secondary-text ${media ? '' : 'pr-(--card-meta-heart)'}`}
-    >
-      <span
-        data-card-label=""
-        className="flex max-w-full flex-wrap items-center gap-x-(--card-badge-after) gap-y-(--card-meta-row-gap)"
-      >
-        {story.isNew && <NewBadge />}
-        {cardLabel(story)}
-      </span>
-      <span className="min-w-0 flex-1 basis-(--card-meta-name) truncate text-right">
-        {story.bylineName ?? 'Anonymous'}
-      </span>
-    </p>
-  );
+  const playable = story.primaryFormat !== 'written';
+  const top = <CardTop story={story} hasMedia={!!media} />;
 
   return (
     <article className="story-card group relative flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border transition-[box-shadow,background-color] [overflow-wrap:anywhere] [text-rendering:geometricPrecision] hover:ring-border-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
       <CardMetrics />
-      {media &&
-        (playable ? (
-          <CardPlayer
-            slug={story.slug}
-            title={story.title}
-            format={format}
-            aspect={aspect}
-          >
-            {picture}
-          </CardPlayer>
-        ) : (
-          <div
-            data-card-media=""
-            className="relative w-full shrink-0 overflow-hidden bg-surface"
-            style={{ aspectRatio: String(aspect) }}
-          >
-            {picture}
-          </div>
-        ))}
+      {media && (
+        <CardMediaBox
+          story={story}
+          media={media}
+          uniform={uniform}
+          eager={eager}
+        />
+      )}
       <div
         className={`flex flex-1 flex-col p-(--card-pad) ${playable && media ? 'relative' : ''}`}
       >
@@ -265,5 +182,145 @@ export function StoryCard({
       </div>
       <CardHeart storyId={story.id} title={story.title} overPicture={!!media} />
     </article>
+  );
+}
+
+type Media = NonNullable<ReturnType<typeof cardMedia>>;
+
+/** The card's media area: a player for video and audio, else the picture in its box. */
+function CardMediaBox({
+  story,
+  media,
+  uniform,
+  eager,
+}: {
+  story: StorySummary;
+  media: Media;
+  uniform: boolean;
+  eager: boolean;
+}) {
+  const format = story.primaryFormat;
+  const aspect = uniform ? UNIFORM_ASPECT : media.aspect;
+  const picture = <CardPicture story={story} media={media} eager={eager} />;
+  return format !== 'written' ? (
+    <CardPlayer
+      slug={story.slug}
+      title={story.title}
+      format={format}
+      aspect={aspect}
+    >
+      {picture}
+    </CardPlayer>
+  ) : (
+    <div
+      data-card-media=""
+      className="relative w-full shrink-0 overflow-hidden bg-surface"
+      style={{ aspectRatio: String(aspect) }}
+    >
+      {picture}
+    </div>
+  );
+}
+
+/**
+ * The card's picture, or its placeholder (the story's artwork and initial), and the play mark on
+ * video and audio cards.
+ */
+function CardPicture({
+  story,
+  media,
+  eager,
+}: {
+  story: StorySummary;
+  media: Media;
+  eager: boolean;
+}) {
+  const format = story.primaryFormat;
+  return (
+    <>
+      {media.src ? (
+        <Image
+          src={media.src}
+          alt=""
+          width={media.width ?? 640}
+          height={media.height ?? 400}
+          unoptimized
+          loading={eager ? 'eager' : 'lazy'}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <Placeholder story={story} />
+      )}
+      {format !== 'written' && (
+        <span
+          aria-hidden="true"
+          className="absolute right-3 bottom-3 flex size-11 items-center justify-center rounded-full border border-on-media/20 bg-media/55 text-on-media backdrop-blur-sm transition-transform group-hover/play:scale-105 motion-reduce:transition-none"
+        >
+          {format === 'video' ? (
+            <svg viewBox="0 0 24 24" className="ml-0.5 size-4 fill-current">
+              <polygon points="8,5 19,12 8,19" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className="size-5 fill-none stroke-current"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2" />
+            </svg>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A card without a signed picture: one of the theme's artworks, with the name's initial. */
+function Placeholder({ story }: { story: StorySummary }) {
+  const [from, to, accent] = placeholderFor(story.id);
+  const initial = [
+    ...(story.bylineName?.trim() || story.title),
+  ][0]?.toUpperCase();
+  return (
+    <div
+      aria-hidden="true"
+      className="flex h-full w-full items-center justify-center"
+      style={{ background: `linear-gradient(145deg, ${from}, ${to})` }}
+    >
+      <span
+        className="flex size-16 items-center justify-center rounded-full text-2xl font-bold text-on-media shadow-lg"
+        style={{ background: accent }}
+      >
+        {initial}
+      </span>
+    </div>
+  );
+}
+
+/** The card's top line: its NEW badge and label, and the person's name. */
+function CardTop({
+  story,
+  hasMedia,
+}: {
+  story: StorySummary;
+  /** Without a picture the line leaves room for the heart. */
+  hasMedia: boolean;
+}) {
+  return (
+    <p
+      className={`mb-(--card-meta-after) flex flex-wrap items-center justify-between gap-x-(--card-meta-gap) gap-y-(--card-meta-row-gap) text-(length:--card-meta-font) leading-(--card-meta-line) text-secondary-text ${hasMedia ? '' : 'pr-(--card-meta-heart)'}`}
+    >
+      <span
+        data-card-label=""
+        className="flex max-w-full flex-wrap items-center gap-x-(--card-badge-after) gap-y-(--card-meta-row-gap)"
+      >
+        {story.isNew && <NewBadge />}
+        {cardLabel(story)}
+      </span>
+      <span className="min-w-0 flex-1 basis-(--card-meta-name) truncate text-right">
+        {story.bylineName ?? 'Anonymous'}
+      </span>
+    </p>
   );
 }
