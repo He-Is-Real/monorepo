@@ -1,4 +1,5 @@
 import { ERASE_ACCOUNT } from '@heisreal/database';
+import { unlistedLogFields } from '@heisreal/logging';
 import { type SecretAccessor, SecretsService } from '@heisreal/secrets';
 import {
   agreeAll,
@@ -1596,6 +1597,9 @@ describe('housekeeping startup without Clerk’s or Bunny’s key', () => {
       clerk: false,
       images: false,
     });
+    // Axiom's field budget (libs/logging fields.ts): the start-up line, the key errors and every
+    // chore's line carry only listed fields.
+    expect(unlistedLogFields(logs)).toEqual([]);
     expect(zone.deleted).toEqual([]);
     expect(
       await rows(migrator, `SELECT VALUE status = 'deleted' FROM user:gus`),
@@ -1771,5 +1775,38 @@ describe('housekeeping: accounts that never agreed to the terms (RQ-58)', () => 
     expect(clerkDeleted.sort()).toEqual(['user_ida', 'user_jon']);
     expect(await rows(migrator, 'SELECT * FROM pendingDeletion')).toEqual([]);
     expect(chore()).toMatchObject({ selected: 0, deleted: 0 });
+  });
+});
+
+// Axiom's field budget (libs/logging fields.ts): a chore's line when some deletions failed and when
+// it failed outright (with the shared retry_limit fields) carries only listed fields.
+describe("housekeeping: a failing chore's log fields", () => {
+  it('lists every field of the failed-deletions and failed-chore lines', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const ctx = { dryRun: false, maxDeletions: 50, now: new Date() };
+    const code = await runTasks(
+      [
+        {
+          name: 'some-failed',
+          run: async () => ({
+            selected: ['a', 'b'],
+            deleted: ['a'],
+            failed: ['b'],
+            more: false,
+          }),
+        },
+        {
+          name: 'threw',
+          run: async () => {
+            throw new Error('down');
+          },
+        },
+      ],
+      ctx as unknown as TaskContext,
+      (entry) => logs.push(entry),
+    );
+    expect(code).toBe(1);
+    expect(logs.map((l) => l['event'])).toEqual(['retry_limit', 'retry_limit']);
+    expect(unlistedLogFields(logs)).toEqual([]);
   });
 });

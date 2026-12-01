@@ -1,15 +1,11 @@
-import { startEvent, writeSearchEvent } from './event';
-import { LOG_FIELDS, MAX_LOG_FIELDS } from './fields';
+import {
+  startEvent,
+  writeErrorReport,
+  writeRetryLimit,
+  writeSearchEvent,
+} from './event';
+import { LOG_FIELDS, MAX_LOG_FIELDS, unlistedLogFields } from './fields';
 import { addLogSink } from './index';
-
-/** `{ a: { b: 1 } }` → `a.b`; an array is one field (as Axiom stores it). */
-function flatten(value: Record<string, unknown>, prefix = ''): string[] {
-  return Object.entries(value).flatMap(([key, v]) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? flatten(v as Record<string, unknown>, `${prefix}${key}.`)
-      : [`${prefix}${key}`],
-  );
-}
 
 describe("the logs' field budget (Axiom keeps 256 per dataset)", () => {
   it(`lists at most ${MAX_LOG_FIELDS} distinct fields`, () => {
@@ -17,7 +13,7 @@ describe("the logs' field budget (Axiom keeps 256 per dataset)", () => {
     expect(LOG_FIELDS.length).toBeLessThanOrEqual(MAX_LOG_FIELDS);
   });
 
-  it("lists every field the library's own events write", () => {
+  it("lists every field the library's own events, retry_limit lines and browser error reports write", () => {
     const entries: Record<string, unknown>[] = [];
     const remove = addLogSink({
       write: (_, entry) => void entries.push(entry),
@@ -41,13 +37,23 @@ describe("the logs' field budget (Axiom keeps 256 per dataset)", () => {
         search: { q: 'hope', tags: [], result_count: 1 },
         who: { ip: '192.0.2.1', userAgent: 'Mozilla/5.0' },
       });
+      writeRetryLimit({
+        what: 'media_job',
+        id: 'job_1',
+        tries: 3,
+        then: 'gave_up',
+      });
+      writeErrorReport({
+        service: 'api-user',
+        reference: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+        route: '/stories',
+        kind: 'browser_crash',
+        client: { ip: '192.0.2.1', userAgent: 'Mozilla/5.0' },
+      });
     } finally {
       remove();
       vi.restoreAllMocks();
     }
-    const unknown = entries
-      .flatMap((e) => flatten(e))
-      .filter((f) => !LOG_FIELDS.includes(f));
-    expect(unknown).toEqual([]);
+    expect(unlistedLogFields(entries)).toEqual([]);
   });
 });
