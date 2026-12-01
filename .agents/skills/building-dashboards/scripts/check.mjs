@@ -12,13 +12,17 @@ import { pathToFileURL } from 'node:url';
 import { readDashboards } from './read-tf.mjs';
 
 export const LIMITS = { charts: 9, notes: 2, tableRows: 25, titleChars: 60 };
+// The one table that may show more than `tableRows` rows, by its chart id: Service health's table
+// of every API endpoint, one row each (DASH-5). Every other table keeps the limit.
+export const UNLIMITED_TABLES = ['every-endpoint'];
 
 // Which fields a chart may read is an allow-list: every field a query reads, in any operator, must
 // be on ALLOWED (or be a column the query made itself), and nothing else is read. A new field
 // needs the owner's answer first (SKILL.md, "What a chart may show").
 //
 // What stats group by: route, service, outcome, action, day, device type, browser, theme, search
-// term, kind of request or job, and the version and environment that served it.
+// term, kind of request or job, the version and environment that served it, and whether the
+// answer was a cold start or a memory-cache read (DASH-5).
 export const GROUP_BY = [
   'event',
   'outcome',
@@ -43,6 +47,7 @@ export const GROUP_BY = [
   'search.q',
   'search.tags',
   'process.cold_start',
+  'cache.hit',
   'resource.deployment.environment.name',
 ];
 // What stats measure: time, durations, sizes and counts, and the trace that opens one request.
@@ -84,14 +89,24 @@ export const PROJECTABLE = [
   'rate_limit.decision',
 ];
 // The plain account fields. Counting the id or email (`dcount`, `isnotempty`) is fine anywhere;
-// any other read is allowed in one table only (the logging decision on the site-use dashboard,
-// LG-14d).
+// any other read is allowed only in the two tables below (LG-14d, DASH-2).
 const PERSON = ['user.id', 'user.email', 'user.role'];
+// The only charts that may name an account or an IP address (DASH-2: the owner's exception to
+// "never by address"), each by its id, once across all dashboards: the fields each may read
+// beyond ALLOWED. `client.ip` stays refused in every other chart.
 export const ACCOUNTS_TABLE = 'most-active-accounts';
+export const IPS_TABLE = 'most-active-ips';
+export const NAMING_TABLES = {
+  [ACCOUNTS_TABLE]: [...PERSON, 'client.ip'],
+  [IPS_TABLE]: [...PERSON, 'client.ip'],
+};
+const namingFields = (chartId) =>
+  Object.hasOwn(NAMING_TABLES, chartId) ? NAMING_TABLES[chartId] : [];
 export const ALLOWED = [...new Set([...GROUP_BY, ...MEASURES, ...PROJECTABLE])];
-// Belt and braces: fields no chart may read, the accounts table included, even if one were added
-// to ALLOWED by mistake: one story, one address (IP or full page address), one visit or token, the
-// text of a story, request or recording, and every keyed hash (a searcher's among them).
+// Belt and braces: fields no chart may read, even if one were added to ALLOWED by mistake: one
+// story, one address (IP or full page address), one visit or token, the text of a story, request
+// or recording, and every keyed hash (a searcher's among them). The two naming tables above may
+// read `client.ip` and nothing else from this list.
 const NEVER = [
   'client.ip',
   'client.user_agent',
@@ -445,16 +460,21 @@ function afterByTop(rest) {
 export function fieldProblems(query, chartId) {
   const { reads, made, errors } = queryFields(query);
   const out = [...errors];
-  const accounts = chartId === ACCOUNTS_TABLE;
+  const naming = namingFields(chartId);
   for (const { field, counted: isCount } of reads) {
-    if (isNever(field))
+    if (naming.includes(field)) continue;
+    if (field === 'client.ip')
+      out.push(
+        `reads client.ip; only the "${ACCOUNTS_TABLE}" and "${IPS_TABLE}" tables may name an address`,
+      );
+    else if (isNever(field))
       out.push(
         `reads ${field}; no chart may show one story, address, visit or token, a text field or a hash, or who searched`,
       );
     else if (PERSON.includes(field)) {
-      if (!accounts && !(isCount && field !== 'user.role'))
+      if (!(isCount && field !== 'user.role'))
         out.push(
-          `reads ${field}; only the "${ACCOUNTS_TABLE}" table may name accounts. Count people with dcount() instead`,
+          `reads ${field}; only the "${ACCOUNTS_TABLE}" and "${IPS_TABLE}" tables may name accounts. Count people with dcount() instead`,
         );
     } else if (!ALLOWED.includes(field))
       out.push(
@@ -592,7 +612,9 @@ function layoutProblems(d, add) {
 /** Returns `[{ level, dashboard, chart, where, message }]` for a list of dashboards. */
 export function check(dashboards) {
   const found = [];
-  const accountTables = [];
+  const namingTables = Object.fromEntries(
+    Object.keys(NAMING_TABLES).map((id) => [id, []]),
+  );
   for (const d of dashboards) {
     const seen = new Set();
     const add = (level, c, message, once = message) => {
@@ -690,7 +712,11 @@ export function check(dashboards) {
             c,
             `has unnamed column(s): ${unnamed[0]}. Name each with its unit (p95_ms = …)`,
           );
-        if (/\bsummarize\b/.test(q) && !/\|\s*(top|take|limit)\s+\d+/.test(q))
+        if (
+          !UNLIMITED_TABLES.includes(c.id) &&
+          /\bsummarize\b/.test(q) &&
+          !/\|\s*(top|take|limit)\s+\d+/.test(q)
+        )
           add(
             'warning',
             c,
@@ -743,8 +769,8 @@ export function check(dashboards) {
         );
 
       for (const problem of fieldProblems(q, c.id)) add('error', c, problem);
-      if (c.id === ACCOUNTS_TABLE) {
-        accountTables.push(`${d.name}/${c.id}`);
+      if (Object.hasOwn(namingTables, c.id)) {
+        namingTables[c.id].push(`${d.name}/${c.id}`);
         if (c.type !== 'Table') add('error', c, 'must be a table');
         if (!/\|\s*top\s+\d+/.test(q))
           add('error', c, 'must end with "top N by …"');
@@ -752,13 +778,14 @@ export function check(dashboards) {
     }
     layoutProblems(d, add);
   }
-  if (accountTables.length > 1)
-    found.push({
-      level: 'error',
-      dashboard: '(all)',
-      where: '',
-      message: `${accountTables.length} tables name accounts (${accountTables.join(', ')}); one is allowed`,
-    });
+  for (const [id, tables] of Object.entries(namingTables))
+    if (tables.length > 1)
+      found.push({
+        level: 'error',
+        dashboard: '(all)',
+        where: '',
+        message: `${tables.length} tables named "${id}" name accounts or addresses (${tables.join(', ')}); one is allowed`,
+      });
   return found;
 }
 

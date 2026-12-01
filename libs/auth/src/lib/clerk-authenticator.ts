@@ -131,7 +131,8 @@ abstract class ClerkAuthenticator implements PersonAuthenticator {
 
 /**
  * api-user: creates the person's `user` row on first use, on api-user's own login (the only
- * identity the schema lets create users). The row holds only `clerkUserId`. A blocked
+ * identity the schema lets create users), and marks that request `action: "account.create"`.
+ * The row holds only `clerkUserId`. A blocked
  * email (block list) gets no row: `403 blocked`, which the site shows only as its generic
  * "Something went wrong" (Joel, 2026-11-09).
  */
@@ -142,7 +143,12 @@ export class ApiUserAuthenticator extends ClerkAuthenticator {
     email?: string,
   ): Promise<void> {
     try {
-      await provisionPerson(this.db, clerkUserId, { email });
+      const { created } = await provisionPerson(this.db, clerkUserId, {
+        email,
+      });
+      // The request that makes the account (DASH-3): counted as new accounts on the site-use
+      // dashboard. No api-user route that signs people in sets an `action` of its own.
+      if (created) currentEvent()?.set({ action: 'account.create' });
     } catch (err) {
       if (err instanceof BlockedEmailError) {
         currentEvent()?.set({

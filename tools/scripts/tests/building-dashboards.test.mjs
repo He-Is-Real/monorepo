@@ -265,7 +265,7 @@ test('person fields: counting is allowed, listing only in the one accounts table
   }));
   assert.match(
     errorsOf(listed)[0],
-    /reads user\.id; only the "most-active-accounts" table/,
+    /reads user\.id; only the "most-active-accounts" and "most-active-ips" tables/,
   );
   const email = withChart('people', (c) => ({
     query: `${c.query}\n| project ['user.email']`,
@@ -273,13 +273,81 @@ test('person fields: counting is allowed, listing only in the one accounts table
   assert.match(errorsOf(email)[0], /reads user\.email/);
   const [d] = good();
   const twice = [d, { ...d, name: 'Copy' }];
-  assert.ok(errorsOf(twice).some((m) => /2 tables name accounts/.test(m)));
+  assert.ok(
+    errorsOf(twice).some((m) =>
+      /2 tables named "most-active-accounts" name accounts or addresses/.test(
+        m,
+      ),
+    ),
+  );
 });
 
-test('a story, an address, a visit or a token is refused everywhere, the accounts table too', () => {
+// DASH-2: the accounts table and the IP table are the only charts that may name an account or
+// an IP address; every other chart is refused both.
+const ipsTable = {
+  id: 'most-active-ips',
+  type: 'Table',
+  title: 'Most active IP addresses',
+  question: 'Which addresses sent the most requests, and from which accounts?',
+  query:
+    "['fixture-logs'] | where isnotempty(['client.ip']) | summarize requests = count(), accounts = make_set(['user.email'], 10) by ip = ['client.ip'] | top 20 by requests",
+};
+
+test('the accounts table and the IP table may name accounts and addresses; no other chart may (DASH-2)', () => {
+  const accounts = withChart('most-active-accounts', () => ({
+    query:
+      "['fixture-logs'] | where isnotempty(['user.id']) | summarize requests = count(), ips = make_set(['client.ip'], 5) by email = ['user.email'], role = tostring(['user.role']) | top 20 by requests",
+  }));
+  assert.deepEqual(errorsOf(accounts), []);
+
+  const [d] = good();
+  const withIps = {
+    ...d,
+    charts: [
+      ...d.charts,
+      { ...ipsTable, layout: { x: 0, y: 12, w: 12, h: 6 }, options: {} },
+    ],
+  };
+  assert.deepEqual(errorsOf([withIps]), []);
+
+  // The same reads in any other chart are refused.
+  const elsewhere = withChart('people', (c) => ({
+    query: c.query.replace("dcount(['user.id'])", "count() by ['client.ip']"),
+  }));
+  assert.ok(
+    errorsOf(elsewhere).some((m) =>
+      /^reads client\.ip; only the "most-active-accounts" and "most-active-ips" tables/.test(
+        m,
+      ),
+    ),
+  );
+  const renamed = {
+    ...withIps,
+    charts: withIps.charts.map((c) =>
+      c.id === 'most-active-ips' ? { ...c, id: 'top-ips' } : c,
+    ),
+  };
+  assert.ok(errorsOf([renamed]).some((m) => /^reads client\.ip;/.test(m)));
+  assert.ok(errorsOf([renamed]).some((m) => /^reads user\.email;/.test(m)));
+
+  // Each table once, and only as a table ending in top N.
+  assert.ok(
+    errorsOf([withIps, { ...withIps, name: 'Copy' }]).some((m) =>
+      /2 tables named "most-active-ips"/.test(m),
+    ),
+  );
+  const notTable = {
+    ...withIps,
+    charts: withIps.charts.map((c) =>
+      c.id === 'most-active-ips' ? { ...c, type: 'TimeSeries' } : c,
+    ),
+  };
+  assert.ok(errorsOf([notTable]).some((m) => /must be a table/.test(m)));
+});
+
+test('a story, an address hash, a visit or a token is refused everywhere, the two naming tables too', () => {
   for (const field of [
     'story.id',
-    'client.ip',
     'client.ip_hash',
     'http.path',
     'user.session_hash',
@@ -499,7 +567,25 @@ test('judge: empty, dead columns, one point and too many rows', () => {
     requests: i + 1,
   }));
   assert.match(judge(table, long)[0].message, /26 rows; show at most 25/);
+  // Only Service health's table of every API endpoint may be longer (DASH-5).
+  assert.deepEqual(judge({ type: 'Table', id: 'every-endpoint' }, long), []);
+  assert.match(
+    judge({ type: 'Table', id: 'slowest' }, long)[0].message,
+    /26 rows/,
+  );
   assert.match(judge({ type: 'Pie' }, long.slice(0, 7))[0].message, /7 slices/);
+});
+
+test('only the every-endpoint table may leave out "top N" (DASH-5)', () => {
+  const unlimited = (id) =>
+    check(
+      withChart('most-active-accounts', (c) => ({
+        id,
+        query: c.query.replace(/\n\| top 20 by requests$/, ''),
+      })),
+    ).filter((f) => /has no row limit/.test(f.message));
+  assert.equal(unlimited('routes').length, 1);
+  assert.deepEqual(unlimited('every-endpoint'), []);
 });
 
 test('a dashboard window becomes the CLI start time', () => {
