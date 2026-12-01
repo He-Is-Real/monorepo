@@ -1,4 +1,4 @@
-// Server-only entry points of libraries the website shares with the APIs (SHP-3 B, Joel 1 Dec 2026).
+// Server-only entry points of libraries the website shares with the APIs (Joel, 1 Dec 2026).
 // The Nx rule in eslint.config.mjs keeps the website and its libraries (scope:web) away from
 // server-only libraries (scope:server). These libraries are shared: the website uses their light
 // entry points (@heisreal/http/rate-limits, @heisreal/secrets/read, @heisreal/logging/event…),
