@@ -112,15 +112,24 @@ export function serviceFields(
 ): ServiceFields {
   if (name) processName ??= name;
   startInstanceLookup(env);
-  const project = env['GCP_PROJECT']?.trim();
   const named = name ?? processName ?? env['K_SERVICE'] ?? env['CLOUD_RUN_JOB'];
-  const revision = env['K_REVISION'] ?? env['CLOUD_RUN_EXECUTION'];
   return {
     ...(named ? { name: named } : {}),
+    ...deploymentFields(env),
+    ...instanceFields,
+  };
+}
+
+/** `version`, `revision` and `env` of the `service` group, in that order (see {@link ServiceFields}). */
+function deploymentFields(
+  env: Record<string, string | undefined>,
+): Pick<ServiceFields, 'version' | 'revision' | 'env'> {
+  const project = env['GCP_PROJECT']?.trim();
+  const revision = env['K_REVISION'] ?? env['CLOUD_RUN_EXECUTION'];
+  return {
     version: env['SERVICE_VERSION']?.trim() || 'dev',
     ...(revision ? { revision } : {}),
     env: project ? project.replace(/^heisreal-/, '') : 'local',
-    ...instanceFields,
   };
 }
 

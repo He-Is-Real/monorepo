@@ -233,6 +233,18 @@ export function axiomSink({
   };
 }
 
+/** Where to send: all three settings, `none` when none is set, `partial` when only some are. */
+function axiomSettings(
+  env: Record<string, string | undefined>,
+): { dataset: string; domain: string; secret: string } | 'none' | 'partial' {
+  const dataset = env['AXIOM_DATASET']?.trim();
+  const domain = env['AXIOM_DOMAIN']?.trim();
+  const secret = env['AXIOM_TOKEN_SECRET']?.trim();
+  if (!dataset && !domain && !secret) return 'none';
+  if (!dataset || !domain || !secret) return 'partial';
+  return { dataset, domain, secret };
+}
+
 const STARTED = Symbol.for('heisreal.logging.axiom');
 type Started = {
   sink?: AxiomSink;
@@ -264,20 +276,19 @@ export async function startAxiomLogs({
   retryMs?: number;
 }): Promise<AxiomSink | undefined> {
   if (started[STARTED]) return started[STARTED].sink;
-  const dataset = env['AXIOM_DATASET']?.trim();
-  const domain = env['AXIOM_DOMAIN']?.trim();
-  const secret = env['AXIOM_TOKEN_SECRET']?.trim();
-  if (!dataset && !domain && !secret) return undefined;
+  const settings = axiomSettings(env);
+  if (settings === 'none') return undefined;
   const warning = 'Logs go to stdout only, not to Axiom';
   const warn = (reason: string) => {
     writeLog('WARNING', `${warning}: ${reason}`, { event: 'startup' });
     return undefined;
   };
-  if (!dataset || !domain || !secret || !read) {
+  if (settings === 'partial' || !read) {
     return warn(
       'AXIOM_DATASET, AXIOM_DOMAIN and AXIOM_TOKEN_SECRET must all be set',
     );
   }
+  const { dataset, domain, secret } = settings;
   const state: Started = {};
   started[STARTED] = state;
   // The timer below spaces the reads, so the reader itself never holds one back.

@@ -44,22 +44,48 @@ export interface ClerkConfigInput {
 
 /** Validates the settings once, at startup, so a misconfiguration stops the service. */
 export function parseClerkConfig(input: ClerkConfigInput): ClerkConfig {
+  const issuer = parseIssuer(input.issuer);
+  const publicKey = parsePublicKey(input.publicKeyPem);
+  const parties = parseAuthorizedParties(input.authorizedParties);
+  const clockSkewSeconds = input.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS;
+  if (
+    !Number.isInteger(clockSkewSeconds) ||
+    clockSkewSeconds < 0 ||
+    clockSkewSeconds > 30
+  ) {
+    throw new ClerkConfigError('The clock skew must be 0–30 seconds');
+  }
+
+  return {
+    issuer,
+    publicKey,
+    authorizedParties: new Set(parties),
+    clockSkewSeconds,
+  };
+}
+
+/** `CLERK_ISSUER`: the instance's https origin, with no path. */
+function parseIssuer(value: string): string {
   let issuer: URL;
   try {
-    issuer = new URL(input.issuer);
+    issuer = new URL(value);
   } catch {
-    throw new ClerkConfigError(`CLERK_ISSUER is not a URL: ${input.issuer}`);
+    throw new ClerkConfigError(`CLERK_ISSUER is not a URL: ${value}`);
   }
   if (
     issuer.protocol !== 'https:' ||
-    issuer.origin !== input.issuer.replace(/\/+$/, '')
+    issuer.origin !== value.replace(/\/+$/, '')
   ) {
     throw new ClerkConfigError(
-      `CLERK_ISSUER must be the instance's https origin (no path): ${input.issuer}`,
+      `CLERK_ISSUER must be the instance's https origin (no path): ${value}`,
     );
   }
+  return issuer.origin;
+}
 
-  const pem = input.publicKeyPem.replace(/\\n/g, '\n').trim();
+/** `CLERK_JWT_PUBLIC_KEY`: a PEM RSA public key of at least 2048 bits, never a private key. */
+function parsePublicKey(value: string): KeyObject {
+  const pem = value.replace(/\\n/g, '\n').trim();
   if (pem.includes('PRIVATE')) {
     throw new ClerkConfigError(
       'CLERK_JWT_PUBLIC_KEY holds a private key; it must be the public key',
@@ -77,8 +103,12 @@ export function parseClerkConfig(input: ClerkConfigInput): ClerkConfig {
       'CLERK_JWT_PUBLIC_KEY must be an RSA key of at least 2048 bits (Clerk signs RS256)',
     );
   }
+  return publicKey;
+}
 
-  const parties = input.authorizedParties
+/** `CLERK_AUTHORIZED_PARTIES`: at least one origin; https, or http only for localhost. */
+function parseAuthorizedParties(value: string): string[] {
+  const parties = value
     .split(/[\s,]+/)
     .map((p) => p.trim())
     .filter(Boolean);
@@ -103,22 +133,7 @@ export function parseClerkConfig(input: ClerkConfigInput): ClerkConfig {
       );
     }
   }
-
-  const clockSkewSeconds = input.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS;
-  if (
-    !Number.isInteger(clockSkewSeconds) ||
-    clockSkewSeconds < 0 ||
-    clockSkewSeconds > 30
-  ) {
-    throw new ClerkConfigError('The clock skew must be 0–30 seconds');
-  }
-
-  return {
-    issuer: issuer.origin,
-    publicKey,
-    authorizedParties: new Set(parties),
-    clockSkewSeconds,
-  };
+  return parties;
 }
 
 /** Reads `CLERK_ISSUER`, `CLERK_JWT_PUBLIC_KEY` and `CLERK_AUTHORIZED_PARTIES`. */

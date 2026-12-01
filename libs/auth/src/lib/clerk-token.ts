@@ -92,6 +92,26 @@ export function verifyClerkToken(
   config: ClerkConfig,
   nowSeconds = Date.now() / 1000,
 ): VerifiedClerkToken {
+  const claims = signedClaims(token, config);
+  const exp = checkTimes(claims, nowSeconds, config.clockSkewSeconds);
+  const { sub, sid, role } = checkSubject(claims, config);
+  const verifiedEmail = verifiedEmailOf(claims);
+
+  return {
+    clerkUserId: sub,
+    role: effectiveRole(role, verifiedEmail),
+    token,
+    sessionId: sid,
+    expiresAt: exp,
+    ...(verifiedEmail ? { email: verifiedEmail } : {}),
+  };
+}
+
+/** The claims of a well-formed compact JWT signed RS256 with the pinned key (header keys refused). */
+function signedClaims(
+  token: string,
+  config: ClerkConfig,
+): Record<string, unknown> {
   if (typeof token !== 'string' || token.length > MAX_TOKEN_LENGTH) {
     throw new ClerkTokenError('malformed');
   }
@@ -118,8 +138,15 @@ export function verifyClerkToken(
   );
   if (!signed) throw new ClerkTokenError('signature');
 
-  const claims = decodeJson(encodedPayload);
-  const skew = config.clockSkewSeconds;
+  return decodeJson(encodedPayload);
+}
+
+/** `exp` and `nbf` (required) and `iat` (if present), with `skew` of leeway; answers `exp`. */
+function checkTimes(
+  claims: Record<string, unknown>,
+  nowSeconds: number,
+  skew: number,
+): number {
   const { exp, nbf, iat } = claims;
   if (!isNumber(exp) || !isNumber(nbf)) throw new ClerkTokenError('malformed');
   if (nowSeconds - skew >= exp) throw new ClerkTokenError('expired');
@@ -127,7 +154,14 @@ export function verifyClerkToken(
   if (iat !== undefined && (!isNumber(iat) || nowSeconds + skew < iat)) {
     throw new ClerkTokenError('issued_in_future');
   }
+  return exp;
+}
 
+/** `iss`, `azp`, `sub`, `sid`, `sts` and the role claim, in that order. */
+function checkSubject(
+  claims: Record<string, unknown>,
+  config: ClerkConfig,
+): { sub: string; sid: string; role: Role } {
   if (claims['iss'] !== config.issuer) throw new ClerkTokenError('issuer');
   const azp = claims['azp'];
   if (typeof azp !== 'string' || !config.authorizedParties.has(azp)) {
@@ -149,22 +183,16 @@ export function verifyClerkToken(
   }
   const role = claims[ROLE_CLAIM];
   if (!isRole(role)) throw new ClerkTokenError('role');
+  return { sub, sid, role };
+}
 
+/** The `email` claim, lower-case, only when `email_verified` is true and it looks like an email. */
+function verifiedEmailOf(claims: Record<string, unknown>): string | undefined {
   const email = claims['email'];
-  const verifiedEmail =
-    claims['email_verified'] === true &&
+  return claims['email_verified'] === true &&
     typeof email === 'string' &&
     email.length <= 254 &&
     /^[^\s@]+@[^\s@]+$/.test(email)
-      ? email.toLowerCase()
-      : undefined;
-
-  return {
-    clerkUserId: sub,
-    role: effectiveRole(role, verifiedEmail),
-    token,
-    sessionId: sid,
-    expiresAt: exp,
-    ...(verifiedEmail ? { email: verifiedEmail } : {}),
-  };
+    ? email.toLowerCase()
+    : undefined;
 }
