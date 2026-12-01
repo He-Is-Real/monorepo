@@ -12,8 +12,9 @@
 #
 # "Page requests", not page views: the website's proxy writes one event per GET, and nothing a
 # chart may read tells a prefetch from a page someone opened (exact views wait for Joel's answer on
-# signed-in page events). Pages by kind are not drawn: the route pattern is only in the traces,
-# which cannot tell people from our tests without a join, and dashboards do not run joins.
+# signed-in page events). Pages are counted by kind (LG-14d): Next's route pattern, `http.route`,
+# which the website's page events carry from 1 Dec 2026 (#370), so every story page is the one kind
+# `/stories/[slug]`. Never `http.path`: it holds each story's own address.
 #
 # Dashboards are made here only, never in Axiom's own editor: a hand-made one is lost or drifts
 # from this file.
@@ -23,7 +24,7 @@ locals {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
         "**Who is using the site, on what, and are they finding stories?** People only: our tests and uptime checks are left out (the line shows how much they are).",
-        "Page requests are GETs to the website, prefetches included; no chart shows a story or an address. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
+        "Page requests are GETs to the website, prefetches included; pages are counted by kind (every story page is one kind, `/stories/[slug]`), and no chart shows a story or an address. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
       ])
     },
     {
@@ -60,7 +61,7 @@ locals {
       APL
     },
     {
-      id       = "who", type = "TimeSeries", name = "Page requests: people, tests and bots", x = 0, y = 6, w = 6, h = 6
+      id       = "who", type = "TimeSeries", name = "Page requests: people, tests and bots", x = 0, y = 6, w = 4, h = 6
       question = "How much of the website's traffic is our own tests or other bots?"
       unit     = "page requests"
       apl      = <<-APL
@@ -74,7 +75,30 @@ locals {
       APL
     },
     {
-      id       = "devices", type = "Visualize", name = "Page requests by device and browser (top 8)", x = 6, y = 6, w = 6, h = 6
+      id       = "pages-by-kind", type = "Visualize", name = "Page requests by kind of page (top 12)", x = 4, y = 6, w = 4, h = 6
+      question = "Which kinds of page do people ask for: home, browsing, a story, sharing?"
+      unit     = "page requests"
+      extra = {
+        visualization = {
+          version  = 1
+          type     = "horizontalBar"
+          bindings = { category = { name = "page_kind", type = "string" }, value = { name = "page_requests", type = "integer" } }
+          settings = {
+            aggregation = "sum", categoryLimit = 12,
+            yAxis       = { scale = "linear", range = "includeZero" }, legend = { position = "none" }
+          }
+        }
+      }
+      apl = <<-APL
+        ${local.ds}
+        | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET"
+            and isnotempty(['http.route']) and ${local.people}
+        | summarize page_requests = count() by page_kind = ['http.route']
+        | top 12 by page_requests
+      APL
+    },
+    {
+      id       = "devices", type = "Visualize", name = "Page requests by device and browser (top 8)", x = 8, y = 6, w = 4, h = 6
       question = "What do people open the site with?"
       unit     = "page requests"
       extra = {
