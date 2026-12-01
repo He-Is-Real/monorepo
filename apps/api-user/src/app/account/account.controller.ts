@@ -13,26 +13,12 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import { runQuery } from '@heisreal/database';
 import { ifNoneMatches, ProblemException, weakETag } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
 import { Erasure } from '../erasure/erasure';
-import {
-  agree,
-  type Agreements,
-  type AgreementState,
-  isAgreementName,
-  readAgreements,
-} from './agreements';
-
-/** The contract's `Account` (components.yaml). */
-export interface Account extends Agreements {
-  id: string;
-  version: null;
-  role: string;
-  createdAt: string;
-}
+import { type Account, readAccount } from './account.store';
+import { agree, type AgreementState, isAgreementName } from './agreements';
 
 const invalid = (pointer: string, message: string) =>
   new ProblemException(
@@ -84,24 +70,10 @@ export class AccountController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ): Promise<Account | undefined> {
     const { role } = await this.people.authenticate(req);
-    const account = await this.people.run(req, async (person) => {
-      const [user] = (await runQuery(
-        person.session,
-        'SELECT <string> record::id(id) AS id, createdAt FROM ONLY $auth',
-      )) as [{ id: string; createdAt: string } | undefined];
-      // The session opened as this person, so their row exists; checked anyway, fail closed.
-      if (!user) throw new Error('The signed-in person’s user row is missing');
-      return {
-        id: user.id,
-        version: null,
-        // The RoleGuard has checked it is a role, at least User.
-        role: role as string,
-        createdAt: new Date(user.createdAt).toISOString(),
-        // Plan 4e: whether the person must agree to the terms of use before using the account,
-        // and to the testimony consent before their next story (the database's own pointers).
-        ...(await readAgreements(person.session)),
-      } satisfies Account;
-    });
+    const account = await this.people.run(req, ({ session }) =>
+      // The RoleGuard has checked it is a role, at least User.
+      readAccount(session, role as string),
+    );
     const etag = weakETag(account);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('ETag', etag);

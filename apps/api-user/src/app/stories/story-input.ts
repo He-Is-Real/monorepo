@@ -58,6 +58,62 @@ function asObject(body: unknown): Record<string, unknown> {
   return body as Record<string, unknown>;
 }
 
+/** A field's value as stored, or {@link INVALID}. */
+const INVALID = Symbol('invalid');
+type Read<T> = (value: unknown) => T | typeof INVALID;
+type FieldReaders = {
+  [K in Exclude<keyof StoryFields, 'image'>]-?: {
+    read: Read<StoryFields[K]>;
+    message: string;
+  };
+};
+
+/** Each editable field: how its value is checked and stored, and the error when it isn't valid. */
+const FIELD_READERS: FieldReaders = {
+  title: {
+    read: (t) =>
+      typeof t === 'string' && t.trim() && length(t.trim()) <= LIMITS.title
+        ? t.trim()
+        : INVALID,
+    message: `1–${LIMITS.title} characters`,
+  },
+  description: {
+    read: (d) =>
+      typeof d === 'string' && length(d) <= LIMITS.description
+        ? d.trim()
+        : INVALID,
+    message: `at most ${LIMITS.description} characters`,
+  },
+  body: {
+    read: (t) => {
+      if (t === null) return null;
+      return typeof t === 'string' && length(t) <= STORY_CEILINGS.textLength
+        ? t
+        : INVALID;
+    },
+    message: `at most ${STORY_CEILINGS.textLength} characters`,
+  },
+  bylineName: {
+    read: (n) => {
+      if (n === null) return null;
+      if (typeof n !== 'string' || length(n.trim()) > LIMITS.bylineName)
+        return INVALID;
+      return n.trim() || null; // blank = anonymous
+    },
+    message: `a name of at most ${LIMITS.bylineName} characters, or null`,
+  },
+  themeIds: {
+    read: (themes) =>
+      Array.isArray(themes) &&
+      themes.length <= STORY_CEILINGS.themes &&
+      themes.every((t) => typeof t === 'string' && THEME_ID.test(t)) &&
+      new Set(themes).size === themes.length
+        ? (themes as string[])
+        : INVALID,
+    message: `at most ${STORY_CEILINGS.themes} different theme ids`,
+  },
+};
+
 function fields(
   b: Record<string, unknown>,
   allowed: readonly string[],
@@ -68,60 +124,14 @@ function fields(
       errors.push({ pointer: `/${key}`, message: 'not a field you can set' });
     }
   }
-  const out: StoryFields = {};
-  if ('title' in b) {
-    const t = b['title'];
-    if (typeof t !== 'string' || !t.trim() || length(t.trim()) > LIMITS.title) {
-      errors.push({
-        pointer: '/title',
-        message: `1–${LIMITS.title} characters`,
-      });
-    } else out.title = t.trim();
+  const out: Record<string, unknown> = {};
+  for (const [key, { read, message }] of Object.entries(FIELD_READERS)) {
+    if (!(key in b)) continue;
+    const value = (read as Read<unknown>)(b[key]);
+    if (value === INVALID) errors.push({ pointer: `/${key}`, message });
+    else out[key] = value;
   }
-  if ('description' in b) {
-    const d = b['description'];
-    if (typeof d !== 'string' || length(d) > LIMITS.description) {
-      errors.push({
-        pointer: '/description',
-        message: `at most ${LIMITS.description} characters`,
-      });
-    } else out.description = d.trim();
-  }
-  if ('body' in b) {
-    const t = b['body'];
-    if (t === null) out.body = null;
-    else if (typeof t !== 'string' || length(t) > STORY_CEILINGS.textLength) {
-      errors.push({
-        pointer: '/body',
-        message: `at most ${STORY_CEILINGS.textLength} characters`,
-      });
-    } else out.body = t;
-  }
-  if ('bylineName' in b) {
-    const n = b['bylineName'];
-    if (n === null) out.bylineName = null;
-    else if (typeof n !== 'string' || length(n.trim()) > LIMITS.bylineName) {
-      errors.push({
-        pointer: '/bylineName',
-        message: `a name of at most ${LIMITS.bylineName} characters, or null`,
-      });
-    } else out.bylineName = n.trim() || null; // blank = anonymous
-  }
-  if ('themeIds' in b) {
-    const themes = b['themeIds'];
-    if (
-      !Array.isArray(themes) ||
-      themes.length > STORY_CEILINGS.themes ||
-      themes.some((t) => typeof t !== 'string' || !THEME_ID.test(t)) ||
-      new Set(themes).size !== themes.length
-    ) {
-      errors.push({
-        pointer: '/themeIds',
-        message: `at most ${STORY_CEILINGS.themes} different theme ids`,
-      });
-    } else out.themeIds = themes as string[];
-  }
-  return out;
+  return out as StoryFields;
 }
 
 /** CreateDraftStory's body. A written story needs its text from the start. */
@@ -192,38 +202,44 @@ export function parseSubmit(body: unknown): SubmitInput {
     if (errors.length) fail(errors);
     return {};
   }
+  const version = readShare(share, errors);
+  if (errors.length) fail(errors);
+  return { socialMediaSharingConsent: { version: version as number } };
+}
+
+/** `socialMediaSharingConsent`: `{ version }`, the version shown beside the ticked box. */
+function readShare(share: unknown, errors: FieldError[]): unknown {
   const s =
     share && typeof share === 'object' && !Array.isArray(share)
       ? (share as Record<string, unknown>)
       : null;
-  const version = s?.['version'];
   if (!s) {
     errors.push({
       pointer: '/socialMediaSharingConsent',
       message: 'the version of the social media sharing consent shown',
     });
-  } else {
-    for (const key of Object.keys(s)) {
-      if (key !== 'version') {
-        errors.push({
-          pointer: `/socialMediaSharingConsent/${key}`,
-          message: 'not a field of this command',
-        });
-      }
-    }
-    if (!(
-      typeof version === 'number' &&
-      Number.isInteger(version) &&
-      version >= 0
-    )) {
+    return undefined;
+  }
+  for (const key of Object.keys(s)) {
+    if (key !== 'version') {
       errors.push({
-        pointer: '/socialMediaSharingConsent/version',
-        message: 'the version number shown',
+        pointer: `/socialMediaSharingConsent/${key}`,
+        message: 'not a field of this command',
       });
     }
   }
-  if (errors.length) fail(errors);
-  return { socialMediaSharingConsent: { version: version as number } };
+  const version = s['version'];
+  if (!(
+    typeof version === 'number' &&
+    Number.isInteger(version) &&
+    version >= 0
+  )) {
+    errors.push({
+      pointer: '/socialMediaSharingConsent/version',
+      message: 'the version number shown',
+    });
+  }
+  return version;
 }
 
 /** Over the settings' limits: text too long (`400`). */
