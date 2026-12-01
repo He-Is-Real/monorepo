@@ -122,6 +122,7 @@ Nx generators (`pnpm nx g ...`).
 | CLIs, accounts, local set-up               | `docs/tooling-and-accounts.md`                                                                               |
 | Reading logs                               | `docs/runbooks/logs.md`                                                                                      |
 | Dashboards, charts, stats pages            | the `building-dashboards` skill                                                                              |
+| Code shape: files, modules, queries        | the `shaping-code` skill                                                                                     |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
 
