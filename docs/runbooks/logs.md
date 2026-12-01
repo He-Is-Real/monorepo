@@ -104,7 +104,8 @@ matched to the other's page). A server error while making the page also sets `ou
 and `error.type` on it, beside its own `event: "error"` line with the stack.
 
 **Fields that only some events have.** `action` is set only by routes that change something
-(`account.erase`, `error_report.send`, `settings.save`, `themes.save`, `legal.publish`): no
+(`account.erase`, `error_report.send`, `settings.save`, `themes.save`, `legal.publish`), and
+`account.create` on the api-user request whose sign-in created the person's account: no
 `action` means no such request was made. `error.code` is set on refusals and failures with a code
 of ours (`service_restarting`, `story_not_found`…); a `not_found` keeps it off, and an unexpected
 error has only `error.type`. `search.result_count` is the number of stories the search showed:
@@ -280,7 +281,7 @@ More on the media pipeline: `docs/runbooks/media.md`.
 
 ## Dashboards
 
-Three Axiom dashboards read `heisreal-dev` (and `heisreal-traces` for the slowest requests). They are
+Four Axiom dashboards read `heisreal-dev` (and `heisreal-traces` for the slowest requests). They are
 OpenTofu's (`infra/terraform/live/dev/axiom`, one `dashboard-*.tf` file each): a change made in
 Axiom's editor is undone at the next apply, and the weekly drift check reports it. Change the file
 instead, following the `building-dashboards` skill (`.agents/skills/building-dashboards/SKILL.md`).
@@ -288,11 +289,12 @@ Auto-refresh is off: a dashboard only queries while it's open, and every query u
 10 GB-hours a month. Each opens on the last 7 days compared with the 7 days before (dev traffic comes
 in bursts, so 24 hours is often empty), and each answers one question in its top row.
 
-| Dashboard                           | Question                                                            | Charts                                                                                                                                                                                                                                                                            |
-| ----------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Service health (heisreal-dev)       | Is the site answering people, and if not, which service is failing? | requests that failed, pages and APIs (%); p95 time, pages and APIs (ms); refused by a rate limit (%); requests from people; p95 time by service, successful, all callers (ms); what failed (top 10); slowest requests (top 10, trace id); folded "Causes": cold against warm time |
-| Jobs (heisreal-dev)                 | Did last night's background work finish, and did anything fail?     | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore. Media job charts return when job events reach Axiom                                                                                                                                  |
-| How the site is used (heisreal-dev) | Who is using the site, on what, and are they finding stories?       | page requests, signed-in people and searches (per day); people, tests and bots; pages by kind (route pattern); device and browser; most active accounts (id and role); top search terms; themes searched for                                                                      |
+| Dashboard                                         | Question                                                                                                       | Charts                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Service health (heisreal-dev)                     | Is the site answering people, and if not, which service is failing?                                            | requests that failed, pages and APIs (%); p95 time, pages and APIs (ms); refused by a rate limit (%); requests from people; p95 time by service, successful, all callers (ms); what failed (top 10); slowest requests (top 10, trace id); folded "Causes": cold against warm time |
+| Jobs (heisreal-dev)                               | Did last night's background work finish, and did anything fail?                                                | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore. Media job charts return when job events reach Axiom                                                                                                                                  |
+| How the site is used (heisreal-dev)               | Who is using the site, on what, and are they finding stories?                                                  | page requests, signed-in people, new accounts and searches (per day); people, tests and bots; pages by kind (route pattern); device and browser; top search terms; themes searched for                                                                                            |
+| Most active accounts and addresses (heisreal-dev) | Which accounts and addresses use the site most, and does any of that look like one person or bot overdoing it? | most active accounts (email, role, IP addresses); most active IP addresses (requests, accounts seen)                                                                                                                                                                              |
 
 **Headline numbers count people only** (`local.people` in `main.tf`, read from allowed fields; no
 chart reads the user agent): not uptime checks (`rate_limit.group` health), not headless Chrome or
@@ -321,11 +323,15 @@ unions datasets: Axiom's dashboards do not run joins.
 (`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or search
 the logs with the same id written with dashes as `ref`. A trace id is a random id, not a person.
 
-**What a chart may show** (LG-8, LG-14d): never one story or address; people
-counted with `dcount`. One table names accounts, "Most active accounts", by Clerk id and role, no
-email, staff included and marked by role (open with Joel). Not drawn yet: signed-in versus anonymous
-page requests and new accounts (open with Joel), searches that found nothing (`search.result_count` never
-arrives). Themes show as theme ids: search events carry no theme name.
+**What a chart may show** (LG-8, LG-14d, DASH-2): never one story or address; people
+counted with `dcount`. One exception, on the "Most active accounts and addresses" dashboard: its two
+tables, "Most active accounts" (email, role, staff included, and the IP addresses each used) and
+"Most active IP addresses" (requests, and the accounts seen on each), are the only charts that name
+an account or an IP address; addresses are already logged plain, so nothing new is stored. "New
+accounts" counts requests with `action` `account.create`: api-user writes it on the request whose
+sign-in created the person's account row (DASH-3). Not drawn yet: signed-in versus anonymous page
+requests (the website's page events carry no signed-in flag yet), searches that found nothing
+(`search.result_count` never arrives). Themes show as theme ids: search events carry no theme name.
 
 ## Counts (stats)
 

@@ -4,11 +4,14 @@
 # (`local.people`): none of our tests, no uptime checks.
 #
 # What it may show (LG-8, LG-14d): counts of people (dcount of the account id), device, browser,
-# theme and search term; never one story or address. One table, `most-active-accounts`, lists accounts: id
-# and role only, no email, staff included and marked by role (until Joel decides otherwise).
-# Not drawn (open with Joel): signed-in versus anonymous page requests and new accounts; signed-in
-# people per day come from the APIs' request events instead. Searches that found nothing are left
-# out: `search.result_count` has never arrived.
+# theme and search term; never one story, account or address. The accounts and addresses tables
+# (DASH-2) are on their own dashboard, dashboard-accounts.tf: this one is at its 9 charts.
+# New accounts (DASH-3) count the requests that made an account (`action` account.create, written
+# by api-user's sign-in when it creates the person's row). Not drawn: signed-in versus anonymous
+# page requests, which need a signed-in flag on the website's page events (DASH-3; the website's
+# server never reads a cookie, so it is open with Joel). Signed-in people per day come from the
+# APIs' request events. Searches that found nothing are left out: `search.result_count` has never
+# arrived.
 #
 # "Page requests", not page views: the website's proxy writes one event per GET, and nothing a
 # chart may read tells a prefetch from a page someone opened (exact views wait for Joel's answer on
@@ -24,11 +27,11 @@ locals {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
         "**Who is using the site, on what, and are they finding stories?** People only: our tests and uptime checks are left out (the line shows how much they are).",
-        "Page requests are GETs to the website, prefetches included; pages are counted by kind (every story page is one kind, `/stories/[slug]`), and no chart shows a story or an address. Accounts appear only in **Most active accounts** (id and role). How to read further: `docs/runbooks/logs.md`.",
+        "Page requests are GETs to the website, prefetches included; pages are counted by kind (every story page is one kind, `/stories/[slug]`), and no chart shows a story or an address. Accounts and addresses appear only on the **Most active accounts and addresses** dashboard. How to read further: `docs/runbooks/logs.md`.",
       ])
     },
     {
-      id       = "page-requests", type = "Statistic", name = "Page requests by people", x = 0, y = 2, w = 4, h = 4
+      id       = "page-requests", type = "Statistic", name = "Page requests by people", x = 0, y = 2, w = 3, h = 4
       question = "How many pages do real visitors ask for each day?"
       unit     = "page requests"
       extra    = { showChart = true, customUnits = "page requests" }
@@ -39,7 +42,7 @@ locals {
       APL
     },
     {
-      id       = "signed-in", type = "Statistic", name = "Signed-in people", x = 4, y = 2, w = 4, h = 4
+      id       = "signed-in", type = "Statistic", name = "Signed-in people", x = 3, y = 2, w = 3, h = 4
       question = "How many different accounts used the site each day?"
       unit     = "people"
       extra    = { showChart = true, customUnits = "people" }
@@ -50,7 +53,18 @@ locals {
       APL
     },
     {
-      id       = "searches", type = "Statistic", name = "Searches by people", x = 8, y = 2, w = 4, h = 4
+      id       = "new-accounts", type = "Statistic", name = "New accounts", x = 6, y = 2, w = 3, h = 4
+      question = "How many people made an account this week, against the week before?"
+      unit     = "accounts"
+      extra    = { showChart = true, customUnits = "accounts" }
+      apl      = <<-APL
+        ${local.ds}
+        | where event == "request" and action == "account.create" and ${local.people}
+        | summarize accounts = count() by bin(_time, 1d)
+      APL
+    },
+    {
+      id       = "searches", type = "Statistic", name = "Searches by people", x = 9, y = 2, w = 3, h = 4
       question = "How much do people search for stories?"
       unit     = "searches"
       extra    = { showChart = true, customUnits = "searches" }
@@ -122,18 +136,7 @@ locals {
       APL
     },
     {
-      id       = "most-active-accounts", type = "Table", name = "Most active accounts (top 20)", x = 0, y = 12, w = 6, h = 7
-      question = "Which accounts used the site most this week, and are they staff?"
-      apl      = <<-APL
-        ${local.ds}
-        | where event == "request" and isnotempty(['user.id']) and ${local.people}
-        | summarize requests = count(), days_active = dcount(bin(_time, 1d)), last_seen = max(_time)
-          by account = ['user.id'], role = tostring(['user.role'])
-        | top 20 by requests
-      APL
-    },
-    {
-      id       = "terms", type = "Table", name = "Top search terms (top 15)", x = 6, y = 12, w = 3, h = 7
+      id       = "terms", type = "Table", name = "Top search terms (top 15)", x = 0, y = 12, w = 6, h = 7
       question = "What words are people searching for?"
       apl      = <<-APL
         ${local.ds}
@@ -145,7 +148,7 @@ locals {
       APL
     },
     {
-      id       = "themes", type = "Table", name = "Popular themes searched for (top 10)", x = 9, y = 12, w = 3, h = 7
+      id       = "themes", type = "Table", name = "Popular themes searched for (top 10)", x = 6, y = 12, w = 6, h = 7
       question = "Which themes do people filter stories by?"
       apl      = <<-APL
         ${local.ds}

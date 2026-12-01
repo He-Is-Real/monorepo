@@ -68,21 +68,22 @@ export async function findPerson(
 }
 
 /**
- * api-user only: the person's `user` id, creating the row on first use. Concurrent first
- * requests are safe: the `user_clerk` unique index lets one create win, and the loser reads
- * the winner's row. A fence conflict (`user_fence`) is retried. An erased Clerk id is refused
- * by the database: {@link ErasedIdentityError}. A new row isn't made for a blocked `email` (the
- * token's verified email, when it has one): {@link BlockedEmailError}.
+ * api-user only: the person's `user` id, creating the row on first use, and whether this call
+ * created it (the request that makes the account). Concurrent first requests are safe: the
+ * `user_clerk` unique index lets one create win, and the loser reads the winner's row (not
+ * `created`). A fence conflict (`user_fence`) is retried. An erased Clerk id is refused by the
+ * database: {@link ErasedIdentityError}. A new row isn't made for a blocked `email` (the token's
+ * verified email, when it has one): {@link BlockedEmailError}.
  */
 export async function provisionPerson(
   db: SurrealQueryable,
   clerkUserId: string,
   { email }: { email?: string } = {},
-): Promise<string> {
+): Promise<{ id: string; created: boolean }> {
   return retryOnConflict(
     async () => {
       const existing = await findPerson(db, clerkUserId);
-      if (existing) return existing;
+      if (existing) return { id: existing, created: false };
       if (await isBlocked(db, 'blockedEmail', email)) {
         throw new BlockedEmailError();
       }
@@ -90,7 +91,7 @@ export async function provisionPerson(
         const [created] = (await runQuery(db, CREATE, { clerkUserId })) as [
           string[],
         ];
-        if (created.length === 1) return created[0];
+        if (created.length === 1) return { id: created[0], created: true };
       } catch (err) {
         if (isErasedIdentity(err)) throw new ErasedIdentityError(clerkUserId);
         if (!isUniqueViolation(err)) throw err;
@@ -100,7 +101,7 @@ export async function provisionPerson(
       if (!winner) {
         throw new Error(`The user row for ${clerkUserId} could not be created`);
       }
-      return winner;
+      return { id: winner, created: false };
     },
     { record: identityFence(clerkUserId) },
   );

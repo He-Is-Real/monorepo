@@ -1,4 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { runWithEvent, startEvent } from '@heisreal/logging/event';
 import {
   createPeople,
   ERASE,
@@ -85,17 +86,41 @@ describe('Clerk sign-in → person session', () => {
       expect(await usersFor('user_ann')).toHaveLength(1);
     });
 
+    it('marks only the request that makes the account as account.create (DASH-3)', async () => {
+      const actionOf = async (clerkUserId: string) => {
+        const event = startEvent('request', 'api-user');
+        // A fresh authenticator each, so none is answered from another's cache.
+        const auth = new ApiUserAuthenticator(config, apiUser);
+        await runWithEvent(event, () =>
+          auth.authenticate(request(clerk.token(clerkUserId))),
+        );
+        return event.get('action');
+      };
+      expect(await actionOf('user_signup')).toBe('account.create');
+      expect(await actionOf('user_signup')).toBeUndefined();
+      expect(await actionOf('user_ann')).toBeUndefined();
+    });
+
     it('creates exactly one row when a newcomer’s first requests race', async () => {
+      const events = Array.from({ length: 8 }, () =>
+        startEvent('request', 'api-user'),
+      );
       const results = await Promise.all(
-        Array.from({ length: 8 }, () =>
-          // A fresh authenticator each, so none is answered from another's cache.
-          new ApiUserAuthenticator(config, apiUser).authenticate(
-            request(clerk.token('user_racer')),
+        events.map((event) =>
+          runWithEvent(event, () =>
+            // A fresh authenticator each, so none is answered from another's cache.
+            new ApiUserAuthenticator(config, apiUser).authenticate(
+              request(clerk.token('user_racer')),
+            ),
           ),
         ),
       );
       expect(results.every((r) => r.clerkUserId === 'user_racer')).toBe(true);
       expect(await usersFor('user_racer')).toHaveLength(1);
+      // Only the request whose create won is the one that made the account (DASH-3).
+      expect(
+        events.filter((e) => e.get('action') === 'account.create'),
+      ).toHaveLength(1);
     });
 
     // The authenticator's own verification (Codex review of #72): SurrealDB checks the

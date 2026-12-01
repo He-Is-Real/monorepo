@@ -5,7 +5,8 @@ description: >
   dashboard defined in OpenTofu, or a stats or admin page in the website. Covers choosing the reader
   and the one question a dashboard answers, looking at the data that really arrives, choosing measures
   (rate, errors, duration; shares, not raw counts), units and comparisons, the form of each chart,
-  layout, which fields a chart may show (never one story or address; accounts in one table only), and
+  layout, which fields a chart may show (never one story or address; accounts and IP addresses in two
+  named tables only), and
   the two scripts that check a definition and run every query against real data. Use before adding or
   changing any chart, stat tile, KPI row, dashboard or stats query, and when asked why a dashboard is
   empty, unclear or unhelpful.
@@ -126,16 +127,18 @@ kind of page. These rules are checked by the definition check.
   This holds in every operator: `where`, `extend`, `summarize … by`, `project`, `top`, `order`,
   `arg_max` and the rest. A column the query makes never takes the name of a field (`extend kind =
 …` is refused; name it `job_kind`). Any other field is an error, even in a `where`.
-- No chart reads a field that points at one story, one address (an IP, or a full page address that
-  holds a story's slug), one visit or one token, a text field (a body, title, transcript or
+- No chart reads a field that points at one story, one address (an IP, except in the two tables
+  below, or a full page address that holds a story's slug), one visit or one token, a text field (a body, title, transcript or
   message) or a keyed hash. Count pages by kind (home, browse, a story page), by the route pattern.
   The reason: testimonies are sensitive personal data, and a "most read" list sits next to the
   engagement numbers the site promises not to have.
 - A chart may count people (`dcount` of the account id) without showing them.
-- One table, with the id `most-active-accounts`, on the site-use dashboard, may list accounts
-  (`user.id`, `user.email`, `user.role`). No other chart lists, groups or filters by them.
+- Two tables may name accounts (`user.id`, `user.email`, `user.role`) and IP addresses (`client.ip`):
+  `most-active-accounts` and `most-active-ips`, once each across all dashboards (`NAMING_TABLES` in
+  `scripts/check.mjs`). No other chart lists, groups or filters by them; the owner's exception to
+  "never by address" (DASH-2).
 - Who searched is never shown: search events carry only keyed hashes of the searcher
-  (`user.id_hash`, `user.email_hash`), and no chart reads them, the accounts table included.
+  (`user.id_hash`, `user.email_hash`), and no chart reads them, the two naming tables included.
 - A table or log stream never shows raw events: they carry story ids, addresses and hashes. It
   aggregates (`summarize`), or projects named fields from the short list in `scripts/check.mjs`
   (`PROJECTABLE`: time, trace, kind of request or job, outcome, duration). No `*`, `project-away`,
