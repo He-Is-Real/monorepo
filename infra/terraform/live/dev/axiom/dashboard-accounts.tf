@@ -45,7 +45,7 @@ locals {
         ${local.ds}
         | where event == "request" and isnotempty(['client.ip']) and ${local.people}
         | summarize requests = count(), signed_in_requests = countif(isnotempty(['user.id'])),
-            account_count = dcount(tostring(['user.id'])), accounts = make_set_if(tostring(['user.email']), isnotempty(['user.email']), 5),
+            account_count = dcountif(tostring(['user.id']), isnotempty(['user.id'])), accounts = make_set_if(tostring(['user.email']), isnotempty(['user.email']), 5),
             last_seen = max(_time)
           by ip = tostring(['client.ip'])
         | top 20 by requests
