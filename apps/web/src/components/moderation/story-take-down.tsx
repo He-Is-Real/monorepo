@@ -12,7 +12,7 @@ import {
   type ModerationStory,
   moderationProblem,
 } from './moderation-api';
-import { NoteForm } from './moderation-review';
+import { NoteForm } from './note-form';
 
 type State =
   | { step: 'closed' }

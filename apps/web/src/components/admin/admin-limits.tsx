@@ -5,7 +5,6 @@ import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -23,170 +22,22 @@ import {
   Notice,
   Select,
   Text,
-  textLinkVariants,
 } from '@heisreal/web-ui';
 import { type ApiUser, StaleVersion } from '@/lib/api-user';
-
-/** The contract's `SubmissionSettingsValues`: every limit, in bytes and seconds. */
-type Field =
-  | 'storyTextMin'
-  | 'storyTextMax'
-  | 'themesMin'
-  | 'themesMax'
-  | 'openDraftsMax'
-  | 'submissionsPer7Days'
-  | 'uploadsPer7Days'
-  | 'uploadRequestsPerHour'
-  | 'videoMaxBytes'
-  | 'audioMaxBytes'
-  | 'mediaMaxSeconds'
-  | 'imageMaxBytes'
-  | 'rejectedRetentionDays'
-  | 'editingRetentionDays';
-type Values = Record<Field, number>;
-
-/** The contract's `AdminSubmissionSettings`. */
-interface Settings {
-  version: number;
-  settings: Values;
-  bounds: Record<Field, { min: number; max: number }>;
-}
-
-/** 1 MB as the page shows it: 1,048,576 bytes, so today's 4 GiB reads 4,096 MB. */
-const MB = 1_048_576;
-/** 1 KB likewise: 1,024 bytes, so a picture's 3 MiB reads 3,072 KB. */
-const KB = 1024;
-
-/** Each limit in plain words, with the unit shown and how many stored units make one. */
-const GROUPS: {
-  title: string;
-  /** A short note about this group's limits (next to the limits they're about). */
-  note?: string;
-  fields: { field: Field; label: string; unit: string; per?: number }[];
-}[] = [
-  {
-    title: 'Written stories',
-    fields: [
-      {
-        field: 'storyTextMin',
-        label: 'Shortest story that can be sent',
-        unit: 'characters',
-      },
-      { field: 'storyTextMax', label: 'Longest story', unit: 'characters' },
-    ],
-  },
-  {
-    title: 'Themes',
-    fields: [
-      {
-        field: 'themesMin',
-        label: 'Fewest themes a story needs',
-        unit: 'themes',
-      },
-      { field: 'themesMax', label: 'Most themes on a story', unit: 'themes' },
-    ],
-  },
-  {
-    title: 'Rate limit',
-    note: 'Trusted submitters skip the draft, weekly and upload-count limits, and get the largest file sizes and lengths.',
-    fields: [
-      {
-        field: 'openDraftsMax',
-        label: 'Unfinished drafts one person can have',
-        unit: 'drafts',
-      },
-      {
-        field: 'submissionsPer7Days',
-        label: 'Stories one person can send for review',
-        unit: 'per 7 days',
-      },
-      {
-        field: 'uploadsPer7Days',
-        label: 'Video or audio files one person can upload',
-        unit: 'per 7 days',
-      },
-      {
-        field: 'uploadRequestsPerHour',
-        label: 'Upload attempts one person can start',
-        unit: 'per hour',
-      },
-    ],
-  },
-  {
-    title: 'Video and audio',
-    note: 'Trusted submitters get the largest file sizes and lengths.',
-    fields: [
-      {
-        field: 'videoMaxBytes',
-        label: 'Largest video file',
-        unit: 'MB',
-        per: MB,
-      },
-      {
-        field: 'audioMaxBytes',
-        label: 'Largest audio file',
-        unit: 'MB',
-        per: MB,
-      },
-      {
-        field: 'mediaMaxSeconds',
-        label: 'Longest video or audio',
-        unit: 'minutes',
-        per: 60,
-      },
-    ],
-  },
-  {
-    // Joel, 2026-11-20: "admin modifiable limitations for image object size".
-    title: 'Pictures',
-    note: 'For every story’s picture or video thumbnail, trusted submitters included. The person’s device makes it a WebP at most 2,048 pixels across first: photos come to about 200–1,000 KB.',
-    fields: [
-      {
-        field: 'imageMaxBytes',
-        label: 'Largest picture file',
-        unit: 'KB',
-        per: KB,
-      },
-    ],
-  },
-  {
-    // Joel, 2026-11-11: the nightly clean-up's deletion times.
-    title: 'Deleting old stories',
-    note: 'How long we keep a story that was sent but won’t be published: the nightly clean-up then deletes it, files included.',
-    fields: [
-      {
-        field: 'rejectedRetentionDays',
-        label: 'Keep a story we didn’t accept for',
-        unit: 'days after the decision',
-      },
-      {
-        field: 'editingRetentionDays',
-        label: 'Keep a sent-back or edited story nobody touches for',
-        unit: 'days',
-      },
-    ],
-  },
-];
-const ALL = GROUPS.flatMap((g) => g.fields);
-/** Which group each limit is in. */
-const GROUP_OF = Object.fromEntries(
-  GROUPS.flatMap((g, i) => g.fields.map((f) => [f.field, i])),
-) as Record<Field, number>;
-const LABEL = Object.fromEntries(ALL.map((f) => [f.field, f])) as Record<
-  Field,
-  (typeof ALL)[number]
->;
-
-const number = (n: number) => n.toLocaleString('en-GB');
-/** A stored value in the page's unit (at most 2 decimals, for a value set outside the page). */
-const shown = (field: Field, value: number) =>
-  String(Math.round((value / (LABEL[field].per ?? 1)) * 100) / 100);
-/** A field's bounds in the page's unit, whole numbers inside the stored bounds. */
-const range = (s: Settings, field: Field) => {
-  const per = LABEL[field].per ?? 1;
-  const { min, max } = s.bounds[field];
-  return { min: Math.ceil(min / per), max: Math.floor(max / per) };
-};
+import {
+  ALL,
+  checkLimits,
+  type Field as Limit,
+  GROUP_OF,
+  GROUPS,
+  LABEL,
+  number,
+  range,
+  type Settings,
+  shown,
+  type Values,
+} from './limits-model';
+import { SaveBar } from './limits-save-bar';
 
 type Loaded =
   | { status: 'loading' }
@@ -269,10 +120,10 @@ function Limits({ client }: { client: ApiUser }) {
 
 type Status =
   | { kind: 'idle' }
-  | { kind: 'confirm'; values: Values; changes: Field[] }
+  | { kind: 'confirm'; values: Values; changes: Limit[] }
   | { kind: 'busy' }
   /** `field`: the first limit to fix, focused instead of the message. */
-  | { kind: 'error'; message: ReactNode; field?: Field }
+  | { kind: 'error'; message: ReactNode; field?: Limit }
   /** Another admin saved meanwhile (412): reload, then change them again. */
   | { kind: 'stale' };
 
@@ -296,9 +147,9 @@ function LimitsForm({
   const id = useId();
   const start = Object.fromEntries(
     ALL.map(({ field }) => [field, shown(field, settings.settings[field])]),
-  ) as Record<Field, string>;
+  ) as Record<Limit, string>;
   const [text, setText] = useState(start);
-  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<Limit, string>>>({});
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [group, setGroup] = useState(0);
   const alert = useRef<HTMLDivElement>(null);
@@ -321,43 +172,9 @@ function LimitsForm({
   const groupHasError = (i: number) =>
     GROUPS[i].fields.some(({ field }) => errors[field]);
 
-  /** The form's values in bytes and seconds, or the fields that are wrong. */
-  function check():
-    { values: Values } | { errors: Partial<Record<Field, string>> } {
-    const values = {} as Values;
-    const errs: Partial<Record<Field, string>> = {};
-    for (const { field, unit, per = 1 } of ALL) {
-      const t = text[field].trim();
-      const { min, max } = range(settings, field);
-      const n = Number(t);
-      if (t === start[field]) {
-        values[field] = settings.settings[field]; // unchanged: exactly as stored
-      } else if (t === '' || !Number.isInteger(n) || n < min || n > max) {
-        errs[field] =
-          `Enter a whole number from ${number(min)} to ${number(max)} (${unit}).`;
-      } else {
-        values[field] = n * per;
-      }
-    }
-    if (
-      !errs.storyTextMin &&
-      !errs.storyTextMax &&
-      values.storyTextMin > values.storyTextMax
-    )
-      errs.storyTextMin =
-        'The shortest story can’t be longer than the longest.';
-    if (
-      !errs.themesMin &&
-      !errs.themesMax &&
-      values.themesMin > values.themesMax
-    )
-      errs.themesMin = 'The fewest themes can’t be more than the most.';
-    return Object.keys(errs).length ? { errors: errs } : { values };
-  }
-
   function askConfirm(event: React.FormEvent) {
     event.preventDefault();
-    const result = check();
+    const result = checkLimits(settings, text, start);
     if ('errors' in result) {
       setErrors(result.errors);
       // Never silent in a hidden group: show the first group with an error and focus the field.
@@ -401,7 +218,7 @@ function LimitsForm({
     if (status.kind !== 'stale') setStatus({ kind: 'idle' });
   }
 
-  const describe = (field: Field, value: number) =>
+  const describe = (field: Limit, value: number) =>
     `${number(Number(shown(field, value)))} ${LABEL[field].unit}`;
   /** A box's value as the save bar shows it: grouped digits when it's a number, else as typed. */
   const typed = (t: string) => {
@@ -611,172 +428,5 @@ function LimitsForm({
         )}
       </form>
     </section>
-  );
-}
-
-/** The tallest share of the screen the save bar may take with its list of changes shown. */
-const BAR_SHARE = 0.38;
-
-/**
- * The sticky save bar: what changed, with Undo and Save. When the list of changes
- * wouldn't fit comfortably (small or short screens, large text) it folds behind a "Show
- * changes" button; shown, it scrolls within what's left of the bar's share of the screen,
- * and it folds again when focus goes back to the page. The page keeps the focused box above
- * the bar (Codex reviews of #237).
- */
-function SaveBar({
-  changes,
-  busy,
-  stale,
-  onUndo,
-  saveRef,
-}: {
-  changes: { field: Field; text: string }[];
-  busy: boolean;
-  stale: boolean;
-  onUndo: () => void;
-  saveRef: React.Ref<HTMLButtonElement>;
-}) {
-  const id = useId();
-  const bar = useRef<HTMLDivElement>(null);
-  const top = useRef<HTMLDivElement>(null);
-  /** Whether the bar with its list shown (6 rem at most) fits in its share of the screen. */
-  const [fits, setFits] = useState(true);
-  /** The height left for the list within the bar's share of the screen, in px. */
-  const [room, setRoom] = useState(0);
-  const [open, setOpen] = useState(false);
-  const shown = fits || open;
-
-  useLayoutEffect(() => {
-    const el = bar.current;
-    if (!el) return;
-    const root = document.documentElement;
-    const measure = () => {
-      const rem = parseFloat(getComputedStyle(root).fontSize);
-      const cs = getComputedStyle(el);
-      const padding =
-        parseFloat(cs.paddingTop) +
-        parseFloat(cs.paddingBottom) +
-        parseFloat(cs.borderTopWidth);
-      // The controls, and the 8 px gap above the list. innerHeight follows the dynamic
-      // viewport (a phone's browser bars, the on-screen keyboard).
-      const controls = (top.current?.offsetHeight ?? 0) + padding + 8;
-      const left = window.innerHeight * BAR_SHARE - controls;
-      setRoom(Math.floor(left));
-      setFits(6 * rem <= left);
-      // Scrolling (focus, scrollIntoView) keeps clear of the bar.
-      root.style.scrollPaddingBottom = `${el.offsetHeight}px`;
-      uncover();
-    };
-    /** The box being typed in stays visible above the bar as it appears, grows or moves. */
-    const uncover = () => {
-      const active = document.activeElement;
-      if (
-        active instanceof HTMLElement &&
-        active !== document.body &&
-        !el.contains(active) &&
-        active.getBoundingClientRect().bottom > el.getBoundingClientRect().top
-      )
-        active.scrollIntoView({ block: 'nearest' });
-    };
-    /** Focus back on the page folds the list away, so the bar doesn't cover the box. */
-    const focusin = (event: FocusEvent) => {
-      if (event.target instanceof Node && !el.contains(event.target))
-        setOpen(false);
-      uncover();
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    window.addEventListener('resize', measure);
-    document.addEventListener('focusin', focusin);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-      document.removeEventListener('focusin', focusin);
-      root.style.scrollPaddingBottom = '';
-    };
-  }, []);
-
-  // Sizes in px where they don't hold text (padding, gaps, the 44 px targets), so large
-  // text grows only the words and the bar stays small.
-  const control = 'h-auto min-h-[44px] px-[12px] py-[4px]';
-  return (
-    <div
-      ref={bar}
-      role="region"
-      aria-label="Unsaved changes"
-      data-save-bar=""
-      className="sticky bottom-0 z-20 border-t border-border bg-background/95 px-[12px] pt-[8px] pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur sm:rounded-t-2xl sm:border-x sm:px-[16px]"
-    >
-      <div
-        ref={top}
-        className="flex flex-wrap items-center gap-x-[12px] gap-y-[4px]"
-      >
-        <Text
-          size="small"
-          tone="normal"
-          weight="bold"
-          className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]"
-        >
-          {changes.length === 1
-            ? '1 change not saved yet'
-            : `${changes.length} changes not saved yet`}
-          {!fits && (
-            <>
-              {' '}
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={`${id}-changes`}
-                onClick={() => setOpen((o) => !o)}
-                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md px-[4px] ${textLinkVariants()}`}
-              >
-                {open ? 'Hide' : 'Show'}
-                <span className="sr-only">&nbsp;changes</span>
-              </button>
-            </>
-          )}
-        </Text>
-        <div className="ml-auto flex flex-none gap-[8px]">
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={busy}
-            onClick={onUndo}
-          >
-            Undo
-          </Button>
-          <Button
-            ref={saveRef}
-            type="submit"
-            className={control}
-            disabled={busy || stale}
-          >
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
-      </div>
-      <Text
-        as="ul"
-        size="small"
-        tone="quiet"
-        id={`${id}-changes`}
-        hidden={!shown}
-        // Scrolls when long, so keyboard users can reach it too. At least a line, even on
-        // the shortest screens with the largest text.
-        tabIndex={0}
-        aria-label="Changes not saved yet"
-        style={{
-          maxHeight: fits ? '6rem' : `max(${room}px, 1lh)`,
-        }}
-        className="mt-[8px] overflow-y-auto [overflow-wrap:anywhere] focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        {changes.map(({ field, text }) => (
-          <li key={field}>{text}</li>
-        ))}
-      </Text>
-    </div>
   );
 }

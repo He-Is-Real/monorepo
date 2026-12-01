@@ -96,6 +96,54 @@ const plural = (n: number, one: string, many = `${one}s`) =>
  * Every change between the loaded picture and the page's, in words, the ones with a side effect
  * first ("Doubt will be removed from 4 stories", "Feelings' 3 themes move to Other").
  */
+
+/** One theme's changes, from how it was loaded (`before`, none when new) to the page's. */
+function themeChanges(
+  t: EditTheme,
+  c: EditCategory,
+  before: (EditTheme & { category: EditCategory }) | undefined,
+  deletedCategories: Set<string>,
+): Change[] {
+  if (!before)
+    return t.deleted
+      ? []
+      : [
+          {
+            sideEffect: false,
+            text: `${t.name} added to ${c.name}${t.highlighted ? ', highlighted' : ''}`,
+          },
+        ];
+  if (t.deleted)
+    return [
+      {
+        sideEffect: before.storyCount > 0,
+        text:
+          before.storyCount > 0
+            ? `${before.name} is deleted. It’s used by ${plural(before.storyCount, 'story', 'stories')} and will be removed from them.`
+            : `${before.name} is deleted.`,
+      },
+    ];
+  const changes: Change[] = [];
+  if (before.name !== t.name)
+    changes.push({
+      sideEffect: false,
+      text: `${before.name} renamed “${t.name}”`,
+    });
+  // Moved with its deleted category: said once, with the category.
+  if (deletedCategories.has(before.category.id)) return changes;
+  if (before.category.id !== c.id)
+    changes.push({
+      sideEffect: false,
+      text: `${t.name} moved to ${c.name}`,
+    });
+  if (before.highlighted !== t.highlighted)
+    changes.push({
+      sideEffect: false,
+      text: `${t.name} ${t.highlighted ? 'highlighted' : 'no longer highlighted'}`,
+    });
+  return changes;
+}
+
 export function changesBetween(loaded: Picture, now: Picture): Change[] {
   const changes: Change[] = [];
   const wasCategory = new Map(loaded.map((c) => [c.id, c]));
@@ -128,44 +176,10 @@ export function changesBetween(loaded: Picture, now: Picture): Change[] {
         sideEffect: false,
         text: `${was.name} renamed “${c.name}”`,
       });
-    for (const t of c.themes) {
-      const before = wasTheme.get(t.id);
-      if (!before) {
-        if (!t.deleted)
-          changes.push({
-            sideEffect: false,
-            text: `${t.name} added to ${c.name}${t.highlighted ? ', highlighted' : ''}`,
-          });
-        continue;
-      }
-      if (t.deleted) {
-        changes.push({
-          sideEffect: before.storyCount > 0,
-          text:
-            before.storyCount > 0
-              ? `${before.name} is deleted. It’s used by ${plural(before.storyCount, 'story', 'stories')} and will be removed from them.`
-              : `${before.name} is deleted.`,
-        });
-        continue;
-      }
-      if (before.name !== t.name)
-        changes.push({
-          sideEffect: false,
-          text: `${before.name} renamed “${t.name}”`,
-        });
-      // Moved with its deleted category: said once, with the category.
-      if (deletedCategories.has(before.category.id)) continue;
-      if (before.category.id !== c.id)
-        changes.push({
-          sideEffect: false,
-          text: `${t.name} moved to ${c.name}`,
-        });
-      if (before.highlighted !== t.highlighted)
-        changes.push({
-          sideEffect: false,
-          text: `${t.name} ${t.highlighted ? 'highlighted' : 'no longer highlighted'}`,
-        });
-    }
+    for (const t of c.themes)
+      changes.push(
+        ...themeChanges(t, c, wasTheme.get(t.id), deletedCategories),
+      );
   }
   return [
     ...changes.filter((c) => c.sideEffect),
