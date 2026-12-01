@@ -26,7 +26,8 @@ jobs:
       contents: read
     steps:
       # Full history: libs/database's migration test reads the previous release's schema with
-      # `git archive`.
+      # `git archive`, and on a pull request the report diffs against the target branch's merge
+      # base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: tree:0
@@ -38,7 +39,11 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: node tools/scripts/crap-report.mjs --out "$RUNNER_TEMP/crap-report"
+      # On a pull request, BASE_REF is the target branch and the report starts with the functions
+      # the pull request adds or changes; on a push it is empty.
+      - run: node tools/scripts/crap-report.mjs --out "$RUNNER_TEMP/crap-report" ${BASE_REF:+--base "origin/$BASE_REF"}
+        env:
+          BASE_REF: ${{ github.base_ref }}
       # Kept even when a test run failed: the report is still written.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
