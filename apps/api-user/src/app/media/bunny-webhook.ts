@@ -145,7 +145,8 @@ export async function sendStoryJobs(
     const open = (
       (await runQuery(
         db,
-        `SELECT <string> record::id(id) AS job, kind, <string> record::id(file) AS video
+        // queuedAt is selected because SurrealDB 3 orders only by a selected field.
+        `SELECT <string> record::id(id) AS job, kind, <string> record::id(file) AS video, queuedAt
            FROM mediaJob
           WHERE doneAt = NONE AND sentAt = NONE
             AND file IN (SELECT VALUE id FROM storyFile WHERE story = type::record('story', $story))
