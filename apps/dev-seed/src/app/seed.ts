@@ -23,7 +23,8 @@ import type { SeedVars } from './plan';
  * next sign-in meets the terms step, marked as dev-seed's so the nightly housekeeping never erases
  * them as accounts that never agreed (RQ-58).
  *
- * Wiped: story (and, through its cascade, its status log), dev-seed's own storyFile rows,
+ * Wiped: story (every story, hand-made ones too: dev is for trying things, and resets are expected;
+ * DVR-1 A), and through its cascade its status log, dev-seed's own storyFile rows,
  * idempotencyKey,
  * every theme and every category
  * but Other (which can't be deleted). Kept: people who aren't
