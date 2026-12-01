@@ -121,6 +121,22 @@ export default [
               message: `${tokenBoundary}: use @clerk/react in client components.`,
             },
             { name: '@clerk/backend', message: tokenBoundary },
+            // Server-only entry points of libraries web shares with the APIs (NestJS, Express,
+            // the database). Web uses their light ones: /rate-limits, /read, /event, /tracing.
+            {
+              name: '@heisreal/http',
+              message:
+                'API-only (NestJS, database): use @heisreal/http/rate-limits.',
+            },
+            {
+              name: '@heisreal/http/wide-events',
+              message: 'API-only (Express): use @heisreal/logging/event.',
+            },
+            {
+              name: '@heisreal/secrets',
+              message: 'API-only (NestJS): use @heisreal/secrets/read.',
+            },
+            { name: '@heisreal/logging/nest', message: 'API-only (NestJS).' },
           ],
           patterns: [
             {
