@@ -2,7 +2,17 @@
 # 30 Nov 2026). Question: is the site answering people, and if not, which service is failing?
 # Reader: Joel, or an agent after a deploy. Headline numbers count people only (`local.people`:
 # no uptime checks, no tests, no website-to-API calls) and turn amber and red at the lines Joel
-# agreed provisionally.
+# agreed (DASH-5 a to c).
+#
+# "Every API endpoint" (DASH-5) lists each API route people or callers used in the window, one
+# row each: the one table exempt from the 25-row limit (UNLIMITED_TABLES in the skill's
+# check.mjs). Successful requests' p95 apart for a cold start, warm, and a memory-cache read
+# (`cache.hit`, which only api-public-read writes: other services show a dash), and the cache hit
+# rate. Its lines: warm and cache read amber 500 ms, red 1,500 ms; cold start amber 3,000 ms, red
+# 8,000 ms, except `GET /v1/site-videos/:key`, red at 4,000 ms because the website gives up on it
+# after 5 s (apps/web/src/lib/site-videos.ts). The website waits 10 s for api-public-read's other
+# routes and the browser 30 s for api-user, both above 8 s. A table cannot colour a cell, so the
+# `over_line` column names each line crossed.
 #
 # Last 7 days against the 7 days before: dev traffic comes in bursts (10,651 events on 29 Nov, 16
 # on 26 Nov), so 24 hours is often empty.
@@ -29,7 +39,7 @@ locals {
       id = "about", type = "Note", x = 0, y = 0, w = 12, h = 2
       text = join(" ", [
         "**Is the site answering people, and if not, which service is failing?** Headline numbers count people only (no uptime checks, none of our tests) and cover website pages and the APIs together. Amber and red: failed 0.2% / 1%, p95 500 / 1,500 ms, refused 1% / 5%.",
-        "When a number is red, start from **What failed**, then the logs runbook (`docs/runbooks/logs.md`).",
+        "When a number is red, start from **What failed**, then **Every API endpoint** (its last column names the lines a route crossed), then the logs runbook (`docs/runbooks/logs.md`).",
       ])
     },
     {
@@ -118,19 +128,36 @@ locals {
       APL
     },
     {
-      id       = "slowest", type = "Table", name = "Slowest requests (all callers, top 10)", x = 0, y = 17, w = 12, h = 7
-      question = "Which single requests should I open to see why they were slow?"
+      id       = "every-endpoint", type = "Table", name = "Every API endpoint: p95 cold, warm, cache read (ms)", x = 0, y = 17, w = 12, h = 12
+      question = "Which API endpoint is slow, and is it slow on a cold start, when warm, or reading from memory?"
       apl      = <<-APL
-        ${local.traces_ds}
-        | where ['resource.deployment.environment.name'] == "${local.traces_env}"
-            and kind == "server" and name matches regex "^(RSC )?[A-Z]+ /"
-        | top 10 by duration
-        | project at = _time, service = ['service.name'], route = replace_regex("^RSC ", "", name),
-            time_ms = round(duration / 1ms, 1), trace_id
+        ${local.ds}
+        | where event == "request" and ['service.name'] startswith "api-" and isnotempty(['http.route'])
+            and ['rate_limit.group'] != "health"
+        | extend cold = ['process.cold_start'] == true, cache_read = ['cache.hit'] == true
+        | summarize requests = count(), cold_starts = countif(cold),
+            cold_p95 = percentileif(['http.duration_ms'], 95, outcome == "ok" and cold),
+            warm_p95 = percentileif(['http.duration_ms'], 95, outcome == "ok" and not(cold) and not(cache_read)),
+            cache_p95 = percentileif(['http.duration_ms'], 95, outcome == "ok" and not(cold) and cache_read),
+            cache_reads = countif(cache_read)
+          by service = ['service.name'], endpoint = strcat(['http.method'], " ", ['http.route'])
+        | extend memory_cache = service == "api-public-read",
+            cold_red_ms = iff(endpoint == "GET /v1/site-videos/:key", 4000, 8000)
+        | extend over_line = trim_end(" ", strcat(
+            case(coalesce(todouble(cold_p95), 0.0) > cold_red_ms, "cold red ", coalesce(todouble(cold_p95), 0.0) > 3000, "cold amber ", ""),
+            case(coalesce(todouble(warm_p95), 0.0) > 1500, "warm red ", coalesce(todouble(warm_p95), 0.0) > 500, "warm amber ", ""),
+            case(coalesce(todouble(cache_p95), 0.0) > 1500, "cache red", coalesce(todouble(cache_p95), 0.0) > 500, "cache amber", "")))
+        | order by service asc, requests desc
+        | project service, endpoint, requests, cold_starts,
+            cold_p95_ms = iff(isnull(cold_p95), "—", tostring(round(cold_p95, 0))),
+            warm_p95_ms = iff(isnull(warm_p95), "—", tostring(round(warm_p95, 0))),
+            cache_p95_ms = iff(not(memory_cache) or isnull(cache_p95), "—", tostring(round(cache_p95, 0))),
+            cache_hit_pct = iff(memory_cache, tostring(round(100.0 * cache_reads / requests, 1)), "—"),
+            over_line
       APL
     },
     {
-      id       = "cold-vs-warm", type = "Table", name = "Cold starts: cold against warm time (ms)", x = 0, y = 24, w = 12, h = 5
+      id       = "cold-vs-warm", type = "Table", name = "Cold starts: cold against warm time (ms)", x = 0, y = 29, w = 12, h = 5
       question = "Is a slow first request after a pause what people are feeling?"
       extra    = { sectionId = "1901fad7-0c0c-47ee-aec3-a4fce4cdeda4" }
       apl      = <<-APL

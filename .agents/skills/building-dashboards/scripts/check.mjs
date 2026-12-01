@@ -12,13 +12,17 @@ import { pathToFileURL } from 'node:url';
 import { readDashboards } from './read-tf.mjs';
 
 export const LIMITS = { charts: 9, notes: 2, tableRows: 25, titleChars: 60 };
+// The one table that may show more than `tableRows` rows, by its chart id: Service health's table
+// of every API endpoint, one row each (DASH-5). Every other table keeps the limit.
+export const UNLIMITED_TABLES = ['every-endpoint'];
 
 // Which fields a chart may read is an allow-list: every field a query reads, in any operator, must
 // be on ALLOWED (or be a column the query made itself), and nothing else is read. A new field
 // needs the owner's answer first (SKILL.md, "What a chart may show").
 //
 // What stats group by: route, service, outcome, action, day, device type, browser, theme, search
-// term, kind of request or job, and the version and environment that served it.
+// term, kind of request or job, the version and environment that served it, and whether the
+// answer was a cold start or a memory-cache read (DASH-5).
 export const GROUP_BY = [
   'event',
   'outcome',
@@ -43,6 +47,7 @@ export const GROUP_BY = [
   'search.q',
   'search.tags',
   'process.cold_start',
+  'cache.hit',
   'resource.deployment.environment.name',
 ];
 // What stats measure: time, durations, sizes and counts, and the trace that opens one request.
@@ -707,7 +712,11 @@ export function check(dashboards) {
             c,
             `has unnamed column(s): ${unnamed[0]}. Name each with its unit (p95_ms = …)`,
           );
-        if (/\bsummarize\b/.test(q) && !/\|\s*(top|take|limit)\s+\d+/.test(q))
+        if (
+          !UNLIMITED_TABLES.includes(c.id) &&
+          /\bsummarize\b/.test(q) &&
+          !/\|\s*(top|take|limit)\s+\d+/.test(q)
+        )
           add(
             'warning',
             c,

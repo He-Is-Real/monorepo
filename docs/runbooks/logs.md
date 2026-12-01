@@ -158,9 +158,8 @@ Query, then
 ['heisreal-traces'] | where trace_id == "019ab7c43df67f13903075f14addacc4"
 ```
 
-and pick any row's trace id to open the trace view (waterfall). Or start from the Service health
-dashboard's "Slowest requests" table (below, Dashboards): copy a row's `trace_id` into that query.
-Or query the slowest yourself:
+and pick any row's trace id to open the trace view (waterfall). Or query the slowest yourself (the
+Service health dashboard's "Every API endpoint" table, below, names the slow routes):
 
 ```kusto
 ['heisreal-traces'] | where kind == "server" and ['service.name'] == "api-user"
@@ -281,7 +280,7 @@ More on the media pipeline: `docs/runbooks/media.md`.
 
 ## Dashboards
 
-Four Axiom dashboards read `heisreal-dev` (and `heisreal-traces` for the slowest requests). They are
+Four Axiom dashboards read `heisreal-dev`. They are
 OpenTofu's (`infra/terraform/live/dev/axiom`, one `dashboard-*.tf` file each): a change made in
 Axiom's editor is undone at the next apply, and the weekly drift check reports it. Change the file
 instead, following the `building-dashboards` skill (`.agents/skills/building-dashboards/SKILL.md`).
@@ -289,23 +288,27 @@ Auto-refresh is off: a dashboard only queries while it's open, and every query u
 10 GB-hours a month. Each opens on the last 7 days compared with the 7 days before (dev traffic comes
 in bursts, so 24 hours is often empty), and each answers one question in its top row.
 
-| Dashboard                                         | Question                                                                                                       | Charts                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Service health (heisreal-dev)                     | Is the site answering people, and if not, which service is failing?                                            | requests that failed, pages and APIs (%); p95 time, pages and APIs (ms); refused by a rate limit (%); requests from people; p95 time by service, successful, all callers (ms); what failed (top 10); slowest requests (top 10, trace id); folded "Causes": cold against warm time |
-| Jobs (heisreal-dev)                               | Did last night's background work finish, and did anything fail?                                                | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore. Media job charts return when job events reach Axiom                                                                                                                                  |
-| How the site is used (heisreal-dev)               | Who is using the site, on what, and are they finding stories?                                                  | page requests, signed-in people, new accounts and searches (per day); people, tests and bots; pages by kind (route pattern); device and browser; top search terms; themes searched for                                                                                            |
-| Most active accounts and addresses (heisreal-dev) | Which accounts and addresses use the site most, and does any of that look like one person or bot overdoing it? | most active accounts (email, role, IP addresses); most active IP addresses (requests, accounts seen)                                                                                                                                                                              |
+| Dashboard                                         | Question                                                                                                       | Charts                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Service health (heisreal-dev)                     | Is the site answering people, and if not, which service is failing?                                            | requests that failed, pages and APIs (%); p95 time, pages and APIs (ms); refused by a rate limit (%); requests from people; p95 time by service, successful, all callers (ms); what failed (top 10); every API endpoint (p95 cold, warm and cache read, cache hit rate, lines crossed); folded "Causes": cold against warm time |
+| Jobs (heisreal-dev)                               | Did last night's background work finish, and did anything fail?                                                | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore; media jobs that failed (%), per day by outcome, p95 time by kind, failures by kind and code (empty until media job events reach Axiom)                                                                                             |
+| How the site is used (heisreal-dev)               | Who is using the site, on what, and are they finding stories?                                                  | page requests, signed-in people, new accounts and searches (per day); people, tests and bots; pages by kind (route pattern); device and browser; top search terms; themes searched for                                                                                                                                          |
+| Most active accounts and addresses (heisreal-dev) | Which accounts and addresses use the site most, and does any of that look like one person or bot overdoing it? | most active accounts (email, role, IP addresses); most active IP addresses (requests, accounts seen)                                                                                                                                                                                                                            |
 
 **Headline numbers count people only** (`local.people` in `main.tf`, read from allowed fields; no
 chart reads the user agent): not uptime checks (`rate_limit.group` health), not headless Chrome or
 curl (`client.device` bot), and only events with a browser (`client.browser`), which leaves out
 Playwright's API client, the website's own server calls to the APIs and link previews. The
 behavioural test that poses as a real browser shows as Chrome 141 and is left out by name; a new
-test that fakes a real browser must be added there. "What failed" and "Slowest requests" show all
-callers, tests included, and "p95 time by service" all callers but uptime checks.
+test that fakes a real browser must be added there. "What failed" shows all callers, tests
+included, and "p95 time by service" and "Every API endpoint" all callers but uptime checks.
 
-**Amber and red lines** (provisional, open with Joel): requests that failed 0.2% / 1%; p95 time 500 / 1,500
-ms; refused by a rate limit 1% / 5%; any failed housekeeping chore is red.
+**Amber and red lines** (DASH-5): requests that failed 0.2% / 1%; p95 time 500 / 1,500 ms; refused
+by a rate limit 1% / 5%; any failed housekeeping chore is red. In "Every API endpoint", a route's
+warm and cache-read p95 500 / 1,500 ms and its cold-start p95 3,000 / 8,000 ms (red at 4,000 ms
+for `GET /v1/site-videos/:key`, which the website stops waiting for after 5 s); its last column
+names each line crossed. Times are successful requests only; the cache columns show a dash for
+services without a memory cache (only api-public-read has one).
 
 **The website's numbers:** from 1 Dec 2026 its page events (`service.name` web) carry Next's
 route pattern (`http.route`, for example `/stories/[slug]`), the page's result (`outcome`,
@@ -319,9 +322,9 @@ lines show in "What failed". "Pages by kind" on site use counts people's GETs by
 and no chart reads `http.path`, which holds a story's own address. No dashboard query joins or
 unions datasets: Axiom's dashboards do not run joins.
 
-**From a slow request to its timeline:** copy a `trace_id` from "Slowest requests" into Query
-(`['heisreal-traces'] | where trace_id == "…"`, above) and open the trace view from a row, or search
-the logs with the same id written with dashes as `ref`. A trace id is a random id, not a person.
+**From a slow route to its timeline:** find the route in "Every API endpoint", query its slowest
+spans in `heisreal-traces` (above) and open the trace view from a row, or search the logs with the
+same id written with dashes as `ref`. A trace id is a random id, not a person.
 
 **What a chart may show** (LG-8, LG-14d, DASH-2): never one story or address; people
 counted with `dcount`. One exception, on the "Most active accounts and addresses" dashboard: its two

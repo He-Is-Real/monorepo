@@ -123,10 +123,10 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - 🟡 Detailed logs being built: Google's side and the services' records are in place; the media worker's records, a guide to reading logs, a local log viewer, the website's records (also sent to Axiom), a reference under every error message, and clearer messages when a page crashes or the connection drops are being built
 - ✅ Logs also go to Axiom, ready to read and count there
 - 🟡 Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged: waiting for review
-- 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's slowest requests, each with its timeline id, waiting for review
+- 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's table of every API endpoint (slow on a cold start, warm or from memory) waiting for review
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file
 - 🟡 Axiom's log storage is managed with the rest of our setup, and agents can read logs there: waiting for Joel to add Axiom's setup key
-- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; counting the website's pages by kind and its failures and times is waiting for review; the most active accounts and IP addresses tables and the new-account count are waiting for review; counting signed-in against anonymous page views waits for Joel's choice on how the website can tell, and the red lines wait for his choice
+- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; counting the website's pages by kind and its failures and times is waiting for review; the most active accounts and IP addresses tables and the new-account count are waiting for review; counting signed-in against anonymous page views waits for Joel's choice on how the website can tell; the media job charts stay empty until media jobs reach the logs
 - ✅ Website page records give each page's kind, result and time
 - ✅ A video's picture is added when the story is sent, with no background picture jobs
 - ✅ "Attached" confirmation when coming back from another tab or device kept as it is

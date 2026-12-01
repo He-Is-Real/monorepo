@@ -567,7 +567,25 @@ test('judge: empty, dead columns, one point and too many rows', () => {
     requests: i + 1,
   }));
   assert.match(judge(table, long)[0].message, /26 rows; show at most 25/);
+  // Only Service health's table of every API endpoint may be longer (DASH-5).
+  assert.deepEqual(judge({ type: 'Table', id: 'every-endpoint' }, long), []);
+  assert.match(
+    judge({ type: 'Table', id: 'slowest' }, long)[0].message,
+    /26 rows/,
+  );
   assert.match(judge({ type: 'Pie' }, long.slice(0, 7))[0].message, /7 slices/);
+});
+
+test('only the every-endpoint table may leave out "top N" (DASH-5)', () => {
+  const unlimited = (id) =>
+    check(
+      withChart('most-active-accounts', (c) => ({
+        id,
+        query: c.query.replace(/\n\| top 20 by requests$/, ''),
+      })),
+    ).filter((f) => /has no row limit/.test(f.message));
+  assert.equal(unlimited('routes').length, 1);
+  assert.deepEqual(unlimited('every-endpoint'), []);
 });
 
 test('a dashboard window becomes the CLI start time', () => {

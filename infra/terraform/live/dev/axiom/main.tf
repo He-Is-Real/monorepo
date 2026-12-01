@@ -86,18 +86,13 @@ resource "axiom_dataset" "traces" {
 # Dashboards (dashboard-*.tf), one file each, built with the building-dashboards skill
 # (.agents/skills/building-dashboards): each answers one question, and its two scripts check the
 # files and run every query. Never by story or address (LG-8): pages are counted by kind. Two
-# tables name accounts and IP addresses (DASH-2), both on dashboard-accounts.tf. One table
-# lists trace ids (a random id, not a person): Service health's slowest requests. Monitors and
+# tables name accounts and IP addresses (DASH-2), both on dashboard-accounts.tf. Monitors and
 # notifiers come later, once Joel has chosen what to watch and who gets told (the free plan allows
 # 3 monitors, and each one runs a query on a schedule).
 locals {
   # The dataset every chart reads; a prod root reuses the dashboard files with its own.
   dataset = axiom_dataset.logs.name
   ds      = "['${axiom_dataset.logs.name}']"
-  # The traces dataset is shared by every environment; charts over it keep to this one.
-  traces_ds  = "['${axiom_dataset.traces.name}']"
-  traces_env = "dev"
-
   # The condition every headline number uses for "people" (measured on dev, 30 Nov 2026), read from
   # allowed fields only (the user agent is never read): not the uptime checks (`rate_limit.group`
   # health), not headless Chrome or curl (`client.device` bot), and only events with a browser

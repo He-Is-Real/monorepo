@@ -10,7 +10,7 @@
 // Exit 1 when any chart fails or is empty.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { LIMITS } from './check.mjs';
+import { LIMITS, UNLIMITED_TABLES } from './check.mjs';
 import { readDashboards } from './read-tf.mjs';
 
 const LINES = 8; // more lines than this on one time chart cannot be told apart
@@ -74,7 +74,11 @@ export function judge(chart, rows) {
     chart.type !== 'Table'
   )
     out.push({ level: 'warning', message: 'one value: nothing to compare' });
-  if (chart.type === 'Table' && rows.length > LIMITS.tableRows)
+  if (
+    chart.type === 'Table' &&
+    !UNLIMITED_TABLES.includes(chart.id) &&
+    rows.length > LIMITS.tableRows
+  )
     out.push({
       level: 'warning',
       message: `${rows.length} rows; show at most ${LIMITS.tableRows}`,

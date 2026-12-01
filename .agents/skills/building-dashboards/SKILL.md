@@ -96,6 +96,9 @@ Choose by what the reader compares. One default each; the last column is when to
 | how values spread (request times)       | a heatmap or percentile lines    |                                             |
 | to look one thing up                    | a table, sorted, at most 25 rows | more rows: add a filter, not a longer table |
 
+One table is exempt from the 25 rows: `every-endpoint` on Service health, one row for each API
+route (DASH-5; `UNLIMITED_TABLES` in `scripts/check.mjs`). No other table may be.
+
 - A line means change over time. Do not join categories with a line.
 - A bar's axis starts at zero. A line's axis may start elsewhere when the change is the point.
 - A chart that would show one bar, one slice or one point is a number. Make it a number.

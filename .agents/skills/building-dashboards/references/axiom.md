@@ -7,7 +7,7 @@ and the `writing-logs` skill.
 ## Where a dashboard lives
 
 - One file for each dashboard: `infra/terraform/live/<env>/axiom/dashboard-<name>.tf`. Shared settings
-  (`local.ds`, `local.traces_ds`, `local.dashboard_defaults`) are in `main.tf` beside it.
+  (`local.ds`, `local.people`, `local.dashboard_defaults`) are in `main.tf` beside it.
 - Dashboards are made by OpenTofu only. A change made in Axiom's editor is undone at the next apply.
   Agents read Axiom and never create, change or delete anything there; the apply runs from `main`.
 - When a dashboard is added, removed or renamed, update the table in `docs/runbooks/logs.md`,
@@ -133,7 +133,9 @@ setting not listed here.
 - Time charts group `by bin_auto(_time)`. A per-day chart uses `bin(_time, 1d)` and a window of 7 days
   or more.
 - A span's `duration` is a time span: `duration / 1ms` gives milliseconds.
-- Traces hold every environment: filter `['resource.deployment.environment.name'] == "${local.traces_env}"`.
+- Traces (`heisreal-traces`) hold every environment: a chart over them filters
+  `['resource.deployment.environment.name']` to its own (no chart reads traces today; add the
+  dataset as a local in `main.tf` when one does).
 
 ## Checks
 
