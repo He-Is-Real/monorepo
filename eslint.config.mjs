@@ -20,8 +20,8 @@ export default [
           // health, story cards, worker identity): it may import only web and shared ones. This is
           // an allow-list because Nx checks it on direct imports, while notDependOnLibsWithTags
           // would also follow http -> database, which web's /rate-limits import never loads.
-          // The server-only entry points of shared libraries (http, secrets, logging) are banned
-          // in apps/web/eslint.config.mjs.
+          // The server-only entry points of shared libraries (http, secrets, logging, roles) are
+          // banned for apps/web and libs/web-ui in tools/eslint/server-entry-points.mjs.
           depConstraints: [
             { sourceTag: 'type:app', onlyDependOnLibsWithTags: ['type:lib'] },
             { sourceTag: 'type:lib', onlyDependOnLibsWithTags: ['type:lib'] },

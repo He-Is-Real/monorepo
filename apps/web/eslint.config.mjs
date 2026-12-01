@@ -2,6 +2,11 @@ import nextEslintPluginNext from '@next/eslint-plugin-next';
 import nx from '@nx/eslint-plugin';
 import webUi from '@heisreal/web-ui/eslint';
 import baseConfig from '../../eslint.config.mjs';
+import {
+  aliasEscapePatterns,
+  serverEntryPointPaths,
+  serverEntryPointSelectors,
+} from '../../tools/eslint/server-entry-points.mjs';
 
 // Clerk runs in the browser only. Its session cookie reaches web's server incidentally
 // (same origin), but web never reads, logs, stores or forwards it, or any request header that
@@ -121,34 +126,22 @@ export default [
               message: `${tokenBoundary}: use @clerk/react in client components.`,
             },
             { name: '@clerk/backend', message: tokenBoundary },
-            // Server-only entry points of libraries web shares with the APIs (NestJS, Express,
-            // the database). Web uses their light ones: /rate-limits, /read, /event, /tracing.
-            {
-              name: '@heisreal/http',
-              message:
-                'API-only (NestJS, database): use @heisreal/http/rate-limits.',
-            },
-            {
-              name: '@heisreal/http/wide-events',
-              message: 'API-only (Express): use @heisreal/logging/event.',
-            },
-            {
-              name: '@heisreal/secrets',
-              message: 'API-only (NestJS): use @heisreal/secrets/read.',
-            },
-            { name: '@heisreal/logging/nest', message: 'API-only (NestJS).' },
+            // Server-only entry points of shared libraries (tools/eslint/server-entry-points.mjs).
+            ...serverEntryPointPaths,
           ],
           patterns: [
             {
               group: ['@clerk/nextjs/*', '@clerk/backend/*'],
               message: tokenBoundary,
             },
+            ...aliasEscapePatterns,
           ],
         },
       ],
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
         ...TOKEN_SELECTORS,
       ],
     },
@@ -159,6 +152,7 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
         {
           selector: 'MemberExpression[property.name=/^cookies?$/]',
           message: `${tokenBoundary}: no .cookies access.`,
@@ -172,6 +166,7 @@ export default [
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
         FORWARDED_FOR_ONLY,
         ...TOKEN_SELECTORS.slice(1),
       ],
