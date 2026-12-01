@@ -5,7 +5,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Inject,
   Module,
   Param,
   Patch,
@@ -14,34 +13,14 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import {
-  DatabaseQueryError,
-  retryOnConflict,
-  runQuery,
-  SURREAL,
-} from '@heisreal/database';
+import { DatabaseQueryError } from '@heisreal/database';
 import { canonicalIp, ProblemException } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
-import type { Surreal } from 'surrealdb';
-
-/** The two lists: emails and IP addresses (`blockedEmail`, `blockedIp`). */
-type Kind = 'emails' | 'ips';
-const TABLE: Record<Kind, 'blockedEmail' | 'blockedIp'> = {
-  emails: 'blockedEmail',
-  ips: 'blockedIp',
-};
-const FIELD: Record<Kind, 'email' | 'ip'> = { emails: 'email', ips: 'ip' };
+import { type BlockedRow, BlockListStore, type Kind } from './block-list.store';
 
 /** Roughly what the database's `string::is_email` takes; the database has the last word. */
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-interface Row {
-  value: string;
-  addedBy: string | null;
-  addedAt: string;
-  note: string | null;
-}
 
 /** A note's longest length, in characters (Joel 2026-11-22). */
 export const NOTE_MAX = 500;
@@ -155,7 +134,7 @@ function listValue(kind: Kind, raw: string): string {
 @Controller('v1/admin/block-list')
 export class BlockListController {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly store: BlockListStore,
     private readonly people: PersonSessions,
   ) {}
 
@@ -163,14 +142,8 @@ export class BlockListController {
   @RequiresRole('Admin')
   async list(@Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'private, no-store');
-    const [emails, ips] = (await runQuery(
-      this.db,
-      `SELECT email AS value, addedBy ?? NULL AS addedBy, addedAt, note ?? NULL AS note
-         FROM blockedEmail ORDER BY addedAt DESC, value ASC;
-       SELECT ip AS value, addedBy ?? NULL AS addedBy, addedAt, note ?? NULL AS note
-         FROM blockedIp ORDER BY addedAt DESC, value ASC;`,
-    )) as [Row[], Row[]];
-    const shape = (key: 'email' | 'ip') => (r: Row) => ({
+    const { emails, ips } = await this.store.list();
+    const shape = (key: 'email' | 'ip') => (r: BlockedRow) => ({
       [key]: r.value,
       addedBy: r.addedBy ?? null,
       addedAt: new Date(r.addedAt).toISOString(),
@@ -244,36 +217,16 @@ export class BlockListController {
     const value = listValue(kind, raw);
     const note = parseBlockNote(body);
     const { email: by } = await this.people.authenticate(req);
-    let created = false;
+    let created: boolean;
     try {
-      const [added] = (await retryOnConflict(
-        () =>
-          runQuery(
-            this.db,
-            `IF (SELECT VALUE id FROM ONLY type::record($table, $value)) = NONE {
-             CREATE type::record($table, $value)
-               CONTENT { ${FIELD[kind]}: $value, addedBy: $by, note: $note } RETURN NONE;
-             RETURN true;
-           } ELSE {
-             RETURN false;
-           };`,
-            { table: TABLE[kind], value, by: by ?? undefined, note },
-          ),
-        { record: `${TABLE[kind]}:${value}` },
-      )) as [unknown];
-      created = added === true;
+      created = await this.store.add(kind, value, by ?? undefined, note);
     } catch (err) {
       if (isNoteRefusal(err)) throw tooLong();
       // The database's own check of the value (`string::is_email`) is the last word.
       if (err instanceof DatabaseQueryError && /conform/.test(err.message)) {
         throw kind === 'emails' ? badEmail() : badIp();
       }
-      // Another Admin added the same one at the same moment: it's on the list either way.
-      if (!(
-        err instanceof DatabaseQueryError && /already exists/.test(err.message)
-      )) {
-        throw err;
-      }
+      throw err;
     }
     res.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     return { id: value, version: null };
@@ -283,32 +236,26 @@ export class BlockListController {
   private async changeNote(kind: Kind, raw: string, body: unknown) {
     const value = listValue(kind, raw);
     const note = parseNotePatch(body);
-    const query =
-      note === UNCHANGED
-        ? `SELECT VALUE id FROM type::record($table, $value);`
-        : `UPDATE type::record($table, $value) SET note = $note RETURN VALUE id;`;
-    let changed: unknown[];
+    let listed: boolean;
     try {
-      [changed] = (await runQuery(this.db, query, {
-        table: TABLE[kind],
+      listed = await this.store.changeNote(
+        kind,
         value,
-        note: note === UNCHANGED ? undefined : note,
-      })) as [unknown[]];
+        note === UNCHANGED ? undefined : note,
+        { unchanged: note === UNCHANGED },
+      );
     } catch (err) {
       if (isNoteRefusal(err)) throw tooLong();
       throw err;
     }
-    if (changed.length === 0) throw notListed();
+    if (!listed) throw notListed();
     return { id: value, version: null };
   }
 
   private async remove(kind: Kind, raw: string) {
-    await runQuery(this.db, `DELETE type::record($table, $value);`, {
-      table: TABLE[kind],
-      value: listValue(kind, raw),
-    });
+    await this.store.remove(kind, listValue(kind, raw));
   }
 }
 
-@Module({ controllers: [BlockListController] })
+@Module({ controllers: [BlockListController], providers: [BlockListStore] })
 export class BlockListModule {}

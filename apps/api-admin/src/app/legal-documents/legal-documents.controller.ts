@@ -4,7 +4,6 @@ import {
   Get,
   Headers,
   HttpStatus,
-  Inject,
   Module,
   Param,
   Post,
@@ -12,26 +11,15 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import {
-  isTransactionConflict,
-  requireWritten,
-  runQuery,
-  SURREAL,
-} from '@heisreal/database';
 import { ifNoneMatches, ProblemException, weakETag } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { currentEvent } from '@heisreal/logging/event';
-
-/** Plan 4e: the four legal texts (`LegalDocumentName`) and the table each one's versions live in. */
-const DOCUMENTS = {
-  'terms-of-use': 'termsOfUseAgreement',
-  'testimony-consent': 'testimonyConsent',
-  'social-media-sharing-consent': 'socialMediaSharingConsent',
-  'privacy-notice': 'privacyNotice',
-} as const;
-type DocumentName = keyof typeof DOCUMENTS;
+import {
+  DOCUMENTS,
+  type DocumentName,
+  LegalDocumentsStore,
+} from './legal-documents.store';
 const isDocument = (d: string): d is DocumentName =>
   Object.hasOwn(DOCUMENTS, d);
 
@@ -57,27 +45,16 @@ const notFound = () =>
   );
 
 /**
- * What a refused save answers (409), or null for any other error (a 5XX). The database refuses a
- * version that isn't one after the latest (`legal_version_number`); a record that already exists
- * or a transaction conflict means another admin saved that number at the same moment. Either
- * way: reload, then make the changes again.
+ * 409: another version of the text was saved meanwhile. Either way: reload, then make the
+ * changes again.
  */
-function saveRefusal(err: unknown): ProblemException | null {
-  const message = err instanceof Error ? err.message : String(err);
-  if (
-    /\blegal_version_number:/.test(message) ||
-    /already exists/.test(message) ||
-    isTransactionConflict(err)
-  ) {
-    return new ProblemException(
-      HttpStatus.CONFLICT,
-      'document_changed',
-      'Conflict',
-      'Another version of this text was saved meanwhile: reload, then make your changes again.',
-    );
-  }
-  return null;
-}
+const documentChanged = () =>
+  new ProblemException(
+    HttpStatus.CONFLICT,
+    'document_changed',
+    'Conflict',
+    'Another version of this text was saved meanwhile: reload, then make your changes again.',
+  );
 
 /** `PublishLegalDocument`'s body. */
 export interface PublishInput {
@@ -129,11 +106,6 @@ function parsePublish(body: unknown): PublishInput {
   return { version, content };
 }
 
-interface VersionRow {
-  version: number;
-  release_date: string;
-}
-
 const iso = (d: string) => new Date(d).toISOString();
 
 /**
@@ -145,7 +117,7 @@ const iso = (d: string) => new Date(d).toISOString();
 @Controller('v1/admin/legal-documents')
 export class LegalDocumentsController {
   constructor(
-    @Inject(SURREAL) private readonly db: Surreal,
+    private readonly store: LegalDocumentsStore,
     private readonly people: PersonSessions,
   ) {}
 
@@ -157,18 +129,7 @@ export class LegalDocumentsController {
     @Headers('if-none-match') ifNoneMatch?: string,
   ) {
     if (!isDocument(document)) throw notFound();
-    const [versions, latest] = (await runQuery(
-      this.db,
-      `SELECT record::id(id) AS version, release_date FROM type::table($table)
-         ORDER BY version DESC;
-       LET $l = fn::legal::latest($table);
-       RETURN IF $l = NONE { NONE }
-         ELSE { (SELECT record::id(id) AS version, release_date, content FROM ONLY $l) };`,
-      { table: DOCUMENTS[document] },
-    ).then((r) => [r[0], r[r.length - 1]])) as [
-      VersionRow[],
-      (VersionRow & { content: string }) | null | undefined,
-    ];
+    const { versions, latest } = await this.store.versions(document);
     // Every environment has version 0 of each text (data/0009); without one there's nothing to edit.
     if (!latest) throw notFound();
     const body = {
@@ -211,31 +172,8 @@ export class LegalDocumentsController {
     const input = parsePublish(body);
     // Who saves it: the admin's own user record, from their own database session.
     const user = await this.people.run(req, async ({ user }) => user);
-    let results: unknown[];
-    try {
-      results = await runQuery(
-        this.db,
-        `BEGIN TRANSACTION;
-         LET $row = (CREATE ONLY type::record($table, $version)
-             CONTENT { content: $content, publishedBy: $user }
-           RETURN record::id(id) AS version, release_date, id);
-         IF $row = NONE { THROW 'the legal text version was not written' };
-         $row;
-         COMMIT TRANSACTION;`,
-        {
-          table: DOCUMENTS[document],
-          version: input.version,
-          content: input.content,
-          user,
-        },
-      );
-    } catch (err) {
-      throw saveRefusal(err) ?? err;
-    }
-    const row = requireWritten<VersionRow>(
-      results[results.length - 2],
-      'legal text version',
-    );
+    const row = await this.store.publish(document, input, user);
+    if (row === 'changed') throw documentChanged();
     currentEvent()?.set({
       action: 'legal.publish',
       legal: { document, version: row.version },
@@ -246,5 +184,8 @@ export class LegalDocumentsController {
   }
 }
 
-@Module({ controllers: [LegalDocumentsController] })
+@Module({
+  controllers: [LegalDocumentsController],
+  providers: [LegalDocumentsStore],
+})
 export class LegalDocumentsModule {}

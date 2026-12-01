@@ -2,88 +2,19 @@ import {
   BadRequestException,
   Controller,
   Get,
-  Inject,
   Module,
   NotFoundException,
   Param,
   Query,
   Res,
 } from '@nestjs/common';
-import {
-  ALL_STORIES_LIST_SQL,
-  ALL_STORIES_SUMMARY,
-  OWNER_FILE_FIELDS,
-  runQuery,
-  SURREAL,
-} from '@heisreal/database';
 import { isStoryId, recordKey } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Response } from 'express';
-import type { Surreal } from 'surrealdb';
 import { isCursorTime } from '../cursor-time';
-
-const ONE_SQL = `
-  LET $s = type::record('story', $id);
-  SELECT ${ALL_STORIES_SUMMARY}, description, body, bylineName,
-    themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes, ${OWNER_FILE_FIELDS},
-    IF socialMediaSharingConsent != NONE { record::id(socialMediaSharingConsent) } AS sharingVersion,
-    socialMediaSharingConsentAgreedAt AS sharingAt
-  FROM $s;
-  SELECT record::id(id) AS id, status, actor, IF by != NONE { record::id(by) } AS by, comment,
-    storyVersion, at, publishedAt, hiddenReason
-  FROM storyStatusLog WHERE story = $s ORDER BY at ASC, id ASC;`;
+import { AllStoriesStore, type SummaryRow } from './all-stories.store';
 
 type Opt<T> = T | null | undefined;
-
-interface SummaryRow {
-  id: string;
-  slug: string;
-  title: string;
-  status: string;
-  primaryFormat: string;
-  submitter: string;
-  createdAt: string;
-  updatedAt: string;
-  version: number;
-}
-
-interface DetailRow extends SummaryRow {
-  description: string;
-  body?: Opt<string>;
-  bylineName?: Opt<string>;
-  themes: { id: string; name?: Opt<string> }[];
-  media?: Opt<
-    {
-      format: 'video' | 'audio';
-      bunnyVideoId?: Opt<string>;
-      thumbnailPath?: Opt<string>;
-      width?: Opt<number>;
-      height?: Opt<number>;
-      durationSeconds?: Opt<number>;
-      processing?: Opt<string>;
-    }[]
-  >;
-  image?: Opt<{
-    path: string;
-    width: number;
-    height: number;
-    processing?: Opt<string>;
-  }>;
-  sharingVersion?: Opt<number>;
-  sharingAt?: Opt<string>;
-}
-
-interface EntryRow {
-  id: string;
-  status: string;
-  actor: string;
-  by?: Opt<string>;
-  comment?: Opt<string>;
-  storyVersion: number;
-  at: string;
-  publishedAt?: Opt<string>;
-  hiddenReason?: Opt<string>;
-}
 
 const or = <T>(v: Opt<T>): T | null => v ?? null;
 const iso = (d: Opt<string>) => (d ? new Date(d).toISOString() : null);
@@ -153,7 +84,7 @@ function toSummary(r: SummaryRow) {
  */
 @Controller('v1/admin/stories')
 export class AllStoriesController {
-  constructor(@Inject(SURREAL) private readonly db: Surreal) {}
+  constructor(private readonly store: AllStoriesStore) {}
 
   @Get()
   @RequiresRole('Admin')
@@ -163,13 +94,7 @@ export class AllStoriesController {
     @Query('cursor') cursor?: string,
   ) {
     const take = parseLimit(limit);
-    const results = await runQuery(this.db, ALL_STORIES_LIST_SQL, {
-      after: decodeCursor(cursor),
-      take: take + 1,
-    });
-    const rows = (results.at(-1) ?? []) as (SummaryRow & {
-      createdAt: string;
-    })[];
+    const rows = await this.store.list(decodeCursor(cursor), take + 1);
     const page = rows.slice(0, take);
     const last = page.at(-1);
     res.setHeader('Cache-Control', 'private, no-store');
@@ -189,10 +114,9 @@ export class AllStoriesController {
     @Res({ passthrough: true }) res: Response,
   ) {
     if (!isStoryId(id)) throw new NotFoundException();
-    const results = await runQuery(this.db, ONE_SQL, { id });
-    const [rows, log] = results.slice(-2) as [DetailRow[], EntryRow[]];
-    const s = rows[0];
-    if (!s) throw new NotFoundException();
+    const found = await this.store.get(id);
+    if (!found) throw new NotFoundException();
+    const { story: s, log } = found;
     res.setHeader('Cache-Control', 'private, no-store');
     return {
       ...toSummary(s),
@@ -241,5 +165,5 @@ export class AllStoriesController {
   }
 }
 
-@Module({ controllers: [AllStoriesController] })
+@Module({ controllers: [AllStoriesController], providers: [AllStoriesStore] })
 export class AllStoriesModule {}
