@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { deleteStoryFolder } from './upload-signing';
+import { deleteStoryFolder, deleteStoryImage } from './upload-signing';
 
 /**
  * A deleted story's picture folder, deleted at Bunny's Edge Storage (REQ-PRO-022, REQ-DAT-031):
@@ -103,5 +103,69 @@ describe('a deleted story’s picture folder at Bunny', () => {
       deleteStoryFolder({ ...zone, host: 'images.example.com' }, 'stories/s1/'),
     ).rejects.toThrow('No Edge Storage host for images.example.com');
     expect(deleted).toEqual([]);
+  });
+});
+
+// The images zone's password (AccessKey) goes to Bunny's Edge Storage only: if an answer redirects,
+// the delete fails rather than sending the key on to wherever it points. Real fetch, against a local
+// server standing in for uk.storage.bunnycdn.com that answers every call with a 307 to a second local
+// origin; the second origin records any key that reaches it.
+describe('Edge Storage deletes never follow a redirect with the zone’s password', () => {
+  const zone = {
+    name: 'heisreal-images',
+    password: 'zone-password',
+    host: 'uk-s3.storage.bunnycdn.com',
+  };
+  let storage: Server;
+  let elsewhere: Server;
+  let storageOrigin: string;
+  const reachedElsewhere: (string | undefined)[] = [];
+  const realFetch = globalThis.fetch;
+
+  const listen = async (server: Server) => {
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  };
+
+  beforeAll(async () => {
+    elsewhere = createServer((req, res) => {
+      reachedElsewhere.push(req.headers['accesskey'] as string | undefined);
+      res.writeHead(200);
+      res.end();
+    });
+    const elsewhereOrigin = await listen(elsewhere);
+    storage = createServer((req, res) => {
+      res.writeHead(307, { location: `${elsewhereOrigin}${req.url}` });
+      res.end();
+    });
+    storageOrigin = await listen(storage);
+  });
+  afterAll(async () => {
+    await new Promise((r) => storage.close(r));
+    await new Promise((r) => elsewhere.close(r));
+  });
+  beforeEach(() => {
+    reachedElsewhere.length = 0;
+    vi.stubGlobal('fetch', ((url, init) =>
+      realFetch(
+        String(url).replace('https://uk.storage.bunnycdn.com', storageOrigin),
+        init,
+      )) as typeof fetch);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['a story’s folder', () => deleteStoryFolder(zone, 'stories/s1_abc/')],
+    [
+      'a story’s picture',
+      () =>
+        deleteStoryImage(
+          zone,
+          'stories/s1_abc/0123456789abcdef0123456789abcdef.webp',
+        ),
+    ],
+  ])('deleting %s', async (_, call) => {
+    await expect(call()).rejects.toThrow();
+    expect(reachedElsewhere).toEqual([]);
   });
 });

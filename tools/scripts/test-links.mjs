@@ -318,7 +318,8 @@ if (untested) {
 console.log(out.join('\n'));
 
 if (!untested) {
-  const cell = (s) => s.replace(/\|/g, '\\|');
+  // A table cell: its backslashes and pipes escaped, so a `\|` in the text can't end the cell.
+  const cell = (s) => s.replace(/[\\|]/g, '\\$&');
   const reportDir = process.env.TEST_LINKS_REPORT_DIR;
   if (reportDir) {
     mkdirSync(reportDir, { recursive: true });

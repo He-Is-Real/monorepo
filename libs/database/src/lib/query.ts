@@ -223,13 +223,22 @@ export interface SubmissionSettings {
 /** The query that returns them (any session: everyone reads the settings). */
 export const SUBMISSION_SETTINGS_SQL = 'RETURN fn::settings::submission()';
 
+/** One character trimmedTextLength strips (all are single UTF-16 units). */
+const TRIMMED = /^[\s\u0085]$/;
+
 /**
  * A text's length without the spaces around it: the database's fn::text::trimmed_length, so API
  * validation and the database agree. Strips what JavaScript's trim() strips (Unicode spaces,
  * line terminators, U+FEFF) and what SurrealDB's string::trim strips (also U+0085).
  */
 export function trimmedTextLength(text: string | null | undefined): number {
-  return [...(text ?? '').replace(/^[\s\u0085]+|[\s\u0085]+$/g, '')].length;
+  const s = text ?? '';
+  // Index loops, not a regex end-trim: `[\s]+$` is quadratic on a long run of spaces.
+  let start = 0;
+  let end = s.length;
+  while (start < end && TRIMMED.test(s[start])) start++;
+  while (end > start && TRIMMED.test(s[end - 1])) end--;
+  return [...s.slice(start, end)].length;
 }
 
 /**
