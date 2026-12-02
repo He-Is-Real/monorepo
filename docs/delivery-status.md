@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-01
+Where the build is, in plain words. **Last updated:** 2026-12-02
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -184,6 +184,12 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Church hardware secured before it holds real data
 - ⚪ Church worker machines keep their clocks right (automatic time sync turned on)
 - ⚪ A banner on the next visit when the privacy notice changes in a way that matters
+- ⏸ The privacy notice and consent texts say what the logs hold: which pages an address opened, and
+  the words of a failed story save; waiting for Joel to write them
+- ⏸ The privacy notice says logs are not removed when an account is deleted and age out after 30
+  days; waiting for Joel to write it
+- ⏸ Ask the lawyer whether "logs age out within 30 days" is enough when someone asks us to erase
+  their story words from the logs; waiting for Joel
 - ⚪ Decide the spam and safety checks on sharing: a check that a person is not a robot on the share
   form, a verified email before the first story, and virus scanning of uploads
 - ⚪ Moving off Squarespace
