@@ -1,4 +1,4 @@
-import { expect, type Page, type Request, test } from '@playwright/test';
+import { expect, type Page, type Request, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { SIGNED_IN_NAME, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 

@@ -6,7 +6,7 @@ import {
   type Locator,
   type Page,
   test,
-} from '@playwright/test';
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
   countFetches,

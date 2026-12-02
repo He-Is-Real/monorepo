@@ -1,8 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { type ClientRequest, request as httpRequest } from 'node:http';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
-import { E2E_NOW, STUB_EVENTS_BASE, WEB_EVENTS_PORT } from './servers';
+import { expect, test } from './policy-watch';
+import {
+  E2E_NOW,
+  STUB_EVENTS_BASE,
+  stubBunny,
+  WEB_EVENTS_PORT,
+} from './servers';
 
 // The website's request event carries the page's route pattern, its result and the whole time,
 // like the APIs' events (no status: every page is streamed, so the status sent isn't known), and
@@ -59,6 +64,7 @@ test.beforeAll(async ({}, info) => {
         SITE_ENVIRONMENT: 'dev',
         E2E_FIXTURES: 'true',
         E2E_NOW,
+        ...stubBunny(STUB_EVENTS_BASE),
         // Saved copies of the stories page only, kept for the whole run.
         E2E_PAGE_CACHE: JSON.stringify({ '/stories': 3600 }),
       },

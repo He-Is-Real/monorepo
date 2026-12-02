@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './policy-watch';
 import { expectNotFoundPage } from './helpers';
 import { STUB_LIVE_PORT, WEB_LIVE_URL } from './servers';
 

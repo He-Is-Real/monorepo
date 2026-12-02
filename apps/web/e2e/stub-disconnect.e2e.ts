@@ -1,5 +1,5 @@
 import { request as httpRequest } from 'node:http';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './policy-watch';
 import { STUB_USER_PORT, STUB_USER_URL } from './servers';
 
 // The stub api-user (stub-api-user.mjs) outlives a client that drops its connection part-way

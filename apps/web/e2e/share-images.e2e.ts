@@ -6,7 +6,7 @@ import {
   expect,
   type Page,
   test,
-} from '@playwright/test';
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';

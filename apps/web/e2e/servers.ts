@@ -90,3 +90,18 @@ export const STRIPE_E2E = {
   monthlyButtonId: 'buy_btn_e2eMonthly',
   donorPortalUrl: 'https://billing.stripe.com/p/login/test_e2ePortal',
 };
+
+/**
+ * A web server's Bunny addresses for the page policy (HDR-3). The stub api-public-read at
+ * `mediaPort` plays Bunny's player and Stream's picture host; the stub api-user plays our images
+ * zone, both its upload host and the host its pictures are shown from.
+ */
+export function stubBunny(mediaPort: number): Record<string, string> {
+  const media = `http://127.0.0.1:${mediaPort}`;
+  return {
+    BUNNY_STREAM_CDN_URL: media,
+    BUNNY_IMAGES_CDN_URL: STUB_USER_URL,
+    BUNNY_STORAGE_URL: STUB_USER_URL,
+    E2E_BUNNY_PLAYER_URL: media,
+  };
+}

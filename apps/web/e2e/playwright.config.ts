@@ -13,6 +13,7 @@ import {
   STUB_USER_PORT,
   STRIPE_E2E,
   STUB_USER_URL,
+  stubBunny,
   WEB_CACHED_PORT,
   WEB_DOWN_PORT,
   WEB_LIMITED_PORT,
@@ -158,6 +159,9 @@ function web(port: number, stubPort: number, env: Record<string, string>) {
       SITE_URL: `http://localhost:${port}`,
       // The pinned clock for the NEW badge (servers.ts); read only with E2E_FIXTURES.
       E2E_NOW,
+      // The page policy's Bunny addresses (HDR-3): the stub api-public-read plays the part of
+      // Bunny's player and picture hosts, and the stub api-user that of its upload hosts.
+      ...stubBunny(STUB_PORT),
       // Dev's column of page-cache.config.ts, as on dev: tests that change stories and reload
       // never see a saved copy. Only the page-cache server changes it.
       SITE_ENVIRONMENT: 'dev',

@@ -5,7 +5,7 @@ import {
   expect,
   type Page,
   test,
-} from '@playwright/test';
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
   expectAllTargets,

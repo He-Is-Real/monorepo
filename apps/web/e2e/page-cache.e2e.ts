@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './policy-watch';
 import { TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 import { CACHED_TIMES, STUB_CACHED_URL, WEB_CACHED_URL } from './servers';
 

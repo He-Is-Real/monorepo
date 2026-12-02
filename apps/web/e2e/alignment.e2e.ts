@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from './policy-watch';
 
 // The reading column (Joel, 2026-10-24): pages narrow their whole content column,
 // never the text inside it, so the heading, the divider and share row, the text and the

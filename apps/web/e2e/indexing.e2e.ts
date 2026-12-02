@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './policy-watch';
 import { WEB_LIVE_URL } from './servers';
 
 // Go live (indexing on) on its own server: crawlers are invited, the sitemap lists

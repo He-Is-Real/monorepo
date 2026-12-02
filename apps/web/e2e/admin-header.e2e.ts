@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { WEB_SIGNED_IN_URL } from './servers';
 

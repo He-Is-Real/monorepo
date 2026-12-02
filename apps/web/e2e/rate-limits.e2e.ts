@@ -3,7 +3,7 @@ import {
   type APIResponse,
   expect,
   test,
-} from '@playwright/test';
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { WEB_LIMITED_URL } from './servers';
 

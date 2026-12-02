@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './policy-watch';
 import { WEB_DOWN_URL, WEB_LIVE_URL } from './servers';
 
 // When api-public-read can't be reached, the story page says only "Something went wrong. Please
