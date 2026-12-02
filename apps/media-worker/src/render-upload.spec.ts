@@ -84,7 +84,9 @@ describe('a picture video’s upload to Bunny', () => {
           headers: {
             tusResumable: header(req, 'tus-resumable'),
             signature: header(req, 'authorizationsignature'),
+            expire: header(req, 'authorizationexpire'),
             videoId: header(req, 'videoid'),
+            libraryId: header(req, 'libraryid'),
             uploadLength: header(req, 'upload-length'),
             uploadMetadata: header(req, 'upload-metadata'),
             uploadOffset: header(req, 'upload-offset'),
@@ -197,7 +199,9 @@ describe('a picture video’s upload to Bunny', () => {
         headers: {
           tusResumable: '1.0.0',
           signature: 'pass-signature',
+          expire: '1762628400',
           videoId: '11111111-1111-4111-8111-111111111111',
+          libraryId: '424242',
           uploadLength: String(size),
           uploadMetadata: `filetype ${b64('video/mp4')},title ${b64('01JABCDEFGHJKMNPQRSTVWXYZ0')}`,
           uploadOffset: undefined,
@@ -210,7 +214,9 @@ describe('a picture video’s upload to Bunny', () => {
         headers: {
           tusResumable: '1.0.0',
           signature: 'pass-signature',
+          expire: '1762628400',
           videoId: '11111111-1111-4111-8111-111111111111',
+          libraryId: '424242',
           uploadLength: undefined,
           uploadMetadata: undefined,
           uploadOffset: String(offset),
