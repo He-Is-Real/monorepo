@@ -1,15 +1,18 @@
 import {
+  type ConsoleRefusal,
   consoleLine,
   eventLine,
   merge,
+  type PageRefusal,
+  parse,
   quoted,
-  type Violation,
 } from './violations';
 
 const POLICY =
   "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.stripe.com; img-src 'self' blob:; worker-src 'self' blob:";
 
-const violation = (over: Partial<Violation>): Violation => ({
+const violation = (over: Partial<PageRefusal>): PageRefusal => ({
+  tab: 'tab 1',
   document: 'https://web.example/donate',
   directive: 'img-src',
   blocked: 'https://evil.example/pixel.gif',
@@ -56,20 +59,72 @@ describe('page policy refusal lines (REQ-DIR-034)', () => {
     ).toBe('w (worker): Refused to x Content Security Policy');
   });
 
-  it('report a refusal seen by both the page and the console once, and keep console-only ones', () => {
+  /** What the watch records for a console line from tab 1's page, or from one of its workers. */
+  const logged = (text: string, worker = false): ConsoleRefusal => {
+    const where = `https://web.example/${worker ? ' (worker)' : ''}`;
+    return {
+      ...parse(text),
+      tab: 'tab 1',
+      worker,
+      line: consoleLine(where, text),
+    };
+  };
+  const loading = (what: string, address: string, directive: string) =>
+    `Loading the ${what} '${address}' violates the following Content Security Policy directive: "${directive}". The policy is report-only, so the violation has been logged but no further action has been taken.`;
+
+  it('report a refusal the page saw as an event and in its console once', () => {
     const v = violation({
       directive: 'script-src-elem',
       blocked: 'https://x.example/a.js',
     });
-    const both = `https://web.example/: script-src refused https://x.example/a.js; Loading the script 'https://x.example/a.js' violates the following Content Security Policy directive: "script-src 'self'".`;
     const inline = violation({
       directive: 'script-src-elem',
       blocked: 'inline',
     });
-    const inlineText = `https://web.example/: Executing inline script violates the following Content Security Policy directive "script-src 'self'".`;
-    const workerOnly = `https://web.example/ (worker): connect-src refused https://y.example/; …directive: "default-src 'self'"`;
+    const both = logged(
+      loading('script', 'https://x.example/a.js', "script-src 'self'"),
+    );
+    const inlineText = logged(
+      `Executing inline script violates the following Content Security Policy directive "script-src 'self'".`,
+    );
+    expect(merge([v, inline], [both, inlineText, both])).toEqual([
+      eventLine(v),
+      eventLine(inline),
+    ]);
+  });
+
+  it('keep a worker refusal of the same address as the page, so expecting the page one alone fails', () => {
+    const address = 'https://y.example/';
+    const page = violation({ directive: 'connect-src', blocked: address });
+    const fromPage = logged(loading('connect', address, "default-src 'self'"));
+    const fromWorker = logged(
+      loading('connect', address, "default-src 'self'"),
+      true,
+    );
+    const lines = merge([page], [fromPage, fromWorker]);
+    expect(lines).toEqual([eventLine(page), fromWorker.line]);
+    // A test expecting only the page's refusal still fails on the worker's.
+    const expectedRefusals = [
+      /^https:\/\/web\.example\/donate: connect-src refused https:\/\/y\.example\//,
+    ];
     expect(
-      merge([v, inline], [both, inlineText, workerOnly, workerOnly]),
-    ).toEqual([eventLine(v), eventLine(inline), workerOnly]);
+      lines.filter((line) => !expectedRefusals.some((r) => r.test(line))),
+    ).toEqual([fromWorker.line]);
+  });
+
+  it('keep a console refusal from another tab, or of another address, that no event accounts for', () => {
+    const page = violation({ directive: 'img-src' });
+    const otherTab = {
+      ...logged(loading('image', page.blocked, "img-src 'self' blob:")),
+      tab: 'tab 2',
+    };
+    const otherAddress = logged(
+      loading('image', 'https://other.example/p.gif', "img-src 'self' blob:"),
+    );
+    expect(merge([page], [otherTab, otherAddress])).toEqual([
+      eventLine(page),
+      otherTab.line,
+      otherAddress.line,
+    ]);
   });
 });

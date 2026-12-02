@@ -63,36 +63,93 @@ export function eventLine(v: Violation): string {
   return `${v.document}: ${v.directive} refused ${v.blocked}${from}, directive: "${quoted(v)}" (${mode})`;
 }
 
-/**
- * Chromium's console text names the address and the directive: "Loading the script 'https://x'
- * violates the following Content Security Policy directive: "script-src 'self'". …". A line
- * this does not parse is kept whole, since it still says both.
- */
-export function consoleLine(where: string, text: string): string {
-  const m = text.match(
-    /'([^']+)' violates the following Content Security Policy directive: "([\w-]+)/,
-  );
-  return m ? `${where}: ${m[2]} refused ${m[1]}; ${text}` : `${where}: ${text}`;
+/** What a console line says refused, when it says it in a form this reads. */
+export interface Parsed {
+  /** The directive the console quotes, as the policy has it (`script-src`, not `script-src-elem`). */
+  directive?: string;
+  /** The refused address, or `inline` / `eval` for those refusals. */
+  blocked?: string;
 }
 
 /**
- * The lines to report: every event line, and each console line no event already accounts for (a
+ * Reads Chromium's console text: "Loading the script 'https://x' violates the following Content
+ * Security Policy directive: "script-src 'self'". …", or "Executing inline script violates …"
+ * (older: "Refused to load the script 'https://x' because it violates …").
+ */
+export function parse(text: string): Parsed {
+  const directive = text.match(
+    /violates the following Content Security Policy directive:? ["']([\w-]+)/,
+  )?.[1];
+  const address = text.match(/'([^']+)' (?:because it )?violates/)?.[1];
+  const blocked =
+    address ??
+    (/inline (script|style|event handler)/i.test(text)
+      ? 'inline'
+      : /Evaluating a string|'unsafe-eval'/.test(text)
+        ? 'eval'
+        : undefined);
+  return { directive, blocked };
+}
+
+/**
+ * The console's line: the directive and the address first, when it says them, then the text
+ * whole. A line this does not parse is kept whole, since it still says both.
+ */
+export function consoleLine(where: string, text: string): string {
+  const { directive, blocked } = parse(text);
+  return directive && blocked
+    ? `${where}: ${directive} refused ${blocked}; ${text}`
+    : `${where}: ${text}`;
+}
+
+/** A refusal the console reported. */
+export interface ConsoleRefusal extends Parsed {
+  /** The browser tab it came from (the watch's own name for it), so it is matched to that tab's events. */
+  tab: string;
+  /** From one of the tab's workers, which no page event can account for. */
+  worker: boolean;
+  /** The line to report (`consoleLine`). */
+  line: string;
+}
+
+/** A page or frame's event, with the browser tab it came from. */
+export interface PageRefusal extends Violation {
+  tab: string;
+}
+
+/** `data:…` and `blob:…` as the event names them (`data`, `blob`); anything else as it is. */
+const address = (a: string) => a.match(/^(data|blob):/)?.[1] ?? a;
+
+/**
+ * The same refusal: the page's console line for the page's own event, the same tab, directive
+ * and address. A worker's line is never the page's: the worker's refusal is its own.
+ */
+function same(c: ConsoleRefusal, v: PageRefusal): boolean {
+  return (
+    !c.worker &&
+    c.tab === v.tab &&
+    c.directive !== undefined &&
+    [v.directive, quoted(v).split(/\s+/)[0]].includes(c.directive) &&
+    c.blocked !== undefined &&
+    address(c.blocked) === address(v.blocked)
+  );
+}
+
+/**
+ * The lines to report: every event line, and each console line no event accounts for (a
  * refusal the page saw is in both; one the page cannot see, as a worker's or a frame the browser
  * would not show, is only in the console). Each line once.
  */
-export function merge(events: Violation[], console: string[]): string[] {
-  // The console quotes the directive that applied and the address; an inline or eval refusal
-  // it names in words ("Executing inline script", "Evaluating a string"), which contain those.
-  const told = (text: string) =>
-    events.some(
-      (v) =>
-        text.includes(quoted(v).split(/\s+/)[0]) &&
-        text.toLowerCase().includes(v.blocked.toLowerCase()),
-    );
+export function merge(
+  events: PageRefusal[],
+  console: ConsoleRefusal[],
+): string[] {
   return [
     ...new Set([
       ...events.map(eventLine),
-      ...console.filter((line) => !told(line)),
+      ...console
+        .filter((c) => !events.some((v) => same(c, v)))
+        .map((c) => c.line),
     ]),
   ];
 }

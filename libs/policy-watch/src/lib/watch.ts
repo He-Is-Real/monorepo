@@ -5,7 +5,15 @@ import {
   type Page,
   test as base,
 } from '@playwright/test';
-import { consoleLine, merge, REFUSAL, type Violation } from './violations';
+import {
+  type ConsoleRefusal,
+  consoleLine,
+  merge,
+  type PageRefusal,
+  parse,
+  REFUSAL,
+  type Violation,
+} from './violations';
 
 /**
  * Every browser test imports `test` from here (lint enforces it in apps/web/e2e and
@@ -40,8 +48,8 @@ const LISTENER = `addEventListener('securitypolicyviolation', (e) => {
 }, true);`;
 
 interface Seen {
-  events: Violation[];
-  console: string[];
+  events: PageRefusal[];
+  console: ConsoleRefusal[];
 }
 
 let current: Seen | undefined;
@@ -49,8 +57,24 @@ const watched = new WeakSet<BrowserContext>();
 /** Per context: the DevTools calls still in flight, awaited before the context closes. */
 const inFlight = new WeakMap<BrowserContext, Promise<unknown>[]>();
 
-const record = (where: string, text: string) => {
-  if (REFUSAL.test(text)) current?.console.push(consoleLine(where, text));
+/** Each browser tab's name, so a console line is matched only to its own tab's events. */
+const tabs = new WeakMap<Page, string>();
+let tabCount = 0;
+const tabOf = (page: Page | null | undefined): string => {
+  if (!page) return '?';
+  if (!tabs.has(page)) tabs.set(page, `tab ${++tabCount}`);
+  return tabs.get(page) as string;
+};
+
+const record = (page: Page | null, worker: boolean, text: string) => {
+  if (!REFUSAL.test(text)) return;
+  const where = `${page?.url() ?? '?'}${worker ? ' (worker)' : ''}`;
+  current?.console.push({
+    ...parse(text),
+    tab: tabOf(page),
+    worker,
+    line: consoleLine(where, text),
+  });
 };
 
 async function watch(context: BrowserContext) {
@@ -58,12 +82,12 @@ async function watch(context: BrowserContext) {
   watched.add(context);
   inFlight.set(context, []);
   context.on('console', (message: ConsoleMessage) =>
-    record(message.page()?.url() ?? '?', message.text()),
+    record(message.page(), false, message.text()),
   );
   context.on('page', (page) => track(context, watchWorkers(page)));
   for (const page of context.pages()) track(context, watchWorkers(page));
-  await context.exposeBinding(BINDING, (_source, v: Violation) => {
-    current?.events.push(v);
+  await context.exposeBinding(BINDING, (source, v: Violation) => {
+    current?.events.push({ ...v, tab: tabOf(source.page) });
   });
   await context.addInitScript({ content: LISTENER });
 }
@@ -98,7 +122,7 @@ async function watchWorkers(page: Page) {
       params?: { entry?: { text?: string } };
     };
     if (m.method === 'Log.entryAdded')
-      record(`${page.url()} (worker)`, m.params?.entry?.text ?? '');
+      record(page, true, m.params?.entry?.text ?? '');
   });
   await cdp.send('Target.setAutoAttach', {
     autoAttach: true,
