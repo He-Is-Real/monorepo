@@ -1,0 +1,12 @@
+# CodeQL configuration for .github/workflows/codeql.yml. CodeQL reads the checked-out sources
+# (build-mode none), so build output never exists there; the ignores are belt and braces, plus the
+# test fixtures (recorded data, not code we ship).
+name: HeIsReal CodeQL config
+
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/dist/**'
+  - '**/.next/**'
+  - '**/.astro/**'
+  - '**/coverage/**'
+  - '**/fixtures/**'

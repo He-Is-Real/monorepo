@@ -1,0 +1,46 @@
+name: CodeQL
+
+# Code scanning (Joel 2026-12-02: "as long as it is in parallel and does not significantly affect
+# our total build times"). Its own workflow, never a job in ci.yml: neither CI's required `main`
+# check nor the deploy, which waits only for ci.yml and images.yml (tofu-apply.yml through
+# gh-wait-run.sh), ever waits for it. No build step (build-mode none); the default query suite.
+# Alerts show under Security > Code scanning once this has run on main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '23 5 * * 3' # Wednesday 05:23 UTC: new queries against an unchanged main
+
+# Nothing by default; the job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
+permissions: {}
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read # the run's workflow, for the actions language and the upload
+      contents: read
+      security-events: write # upload the SARIF results
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: /language:${{ matrix.language }}
