@@ -25,7 +25,8 @@
 // named objects around it then its own name, joined by dots: "Async method 'Bunny.waitForVideo'".
 // An unnamed function is "<anonymous n>" under the name around it, n counting from 1 in source
 // order. The base matching and the exceptions file use these names, and only a name that is
-// unique in its file matches.
+// unique in its file matches. A name holding "<anonymous n>" moves when unnamed functions are
+// reordered, so it never matches the base ("?") and never takes a ceiling.
 //
 // Ceilings: tools/crap-exceptions.json, a JSON array, one entry per function:
 //   { "file": "apps/x/src/a.ts", "function": "Async method 'Store.load'", "ceiling": 72,
@@ -38,8 +39,8 @@
 // function and comes first in the summary ("lower the ceiling to n": a ceiling only goes down).
 // The summary also warns about an entry with no reason or no valid ceiling (it raises nothing), a
 // malformed date, one whose function no longer exists or now scores 30 or under ("remove this
-// exception"), one whose name matches several functions, and two entries for one function; those
-// apply no ceiling. Nothing in the file can stop the report.
+// exception"), one whose name matches several functions or holds "<anonymous n>", and two entries
+// for one function; those apply no ceiling. Nothing in the file can stop the report.
 //
 // The summary is not echoed to the job log: names and reasons there would be read as workflow
 // commands. Only the escaped annotations are printed.
@@ -387,10 +388,18 @@ const onLine = (line) => (f) =>
   f.loc.start.line <= line && line <= f.loc.end.line;
 
 /**
+ * Whether a qualified name holds an unnamed function's position (`<anonymous n>`). Such a name
+ * moves to another function when unnamed functions are added or reordered, so it never takes a
+ * ceiling or matches the base.
+ */
+export const positional = (name) => name.includes('<anonymous ');
+
+/**
  * fn's counterpart among `to` in file toFile, by name: null when no function there has the name,
- * undefined when the name is not unique on either side (from: fn's own side).
+ * undefined when the name is not unique on either side (from: fn's own side) or is positional.
  */
 export function counterpart(fn, from, to, toFile) {
+  if (positional(fn.name)) return undefined;
   const there = to.filter((f) => f.file === toFile && f.name === fn.name);
   if (there.length === 0) return null;
   const here = from.filter((f) => f.file === fn.file && f.name === fn.name);
@@ -599,7 +608,8 @@ export function readExceptions(text, threshold = THRESHOLD) {
 /**
  * Scored rows and exception entries → { ceilings: row → { ceiling, reason }, lower, problems }.
  * An entry applies to the one function with its file and name; when it names none, more than
- * one, or another entry names the same function, it applies nothing and is a problem. `lower`
+ * one, or an unnamed function by position, or another entry names the same function, it applies
+ * nothing and is a problem. `lower`
  * lists the entries whose ceiling is above the score rounded up ({ row, ceiling, to }): a
  * ceiling only goes down.
  */
@@ -614,7 +624,13 @@ export function applyExceptions(rows, entries, threshold = THRESHOLD) {
   )) {
     const found = rowsBy.get(key) ?? [];
     const e = group[0];
-    if (group.length > 1) {
+    if (positional(e.function)) {
+      for (const each of group) {
+        problems.push(
+          `${each.what}: names an unnamed function by its position, so it applies nothing; give this function a name, or put the ceiling on a named function`,
+        );
+      }
+    } else if (group.length > 1) {
       problems.push(
         `${e.what}: ${group.length} entries for the same function, so none applies; keep one`,
       );

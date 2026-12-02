@@ -7,7 +7,13 @@
 //   node --test tools/scripts/tests/crap-report.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -678,4 +684,60 @@ test('problems in the exceptions file come first in the summary', () => {
     /### Problems in `tools\/crap-exceptions\.json`\n\n- ⚠️ entry 1 \(x\) has no reason/,
   );
   assert.ok(md.indexOf('Problems in') < md.indexOf('| Functions |'));
+});
+
+test("a name holding an unnamed function's position never takes a ceiling or matches the base", () => {
+  // xs.map(...) and ys.map(...) callbacks, swapped between the base and the head.
+  const fns = (xsCallback, ysCallback) => [
+    fn('apps/x/src/a.ts', "Function 'load'", 1, 4, 3),
+    {
+      ...fn(
+        'apps/x/src/a.ts',
+        "Arrow function 'load.<anonymous 1>'",
+        2,
+        2,
+        xsCallback,
+      ),
+    },
+    {
+      ...fn(
+        'apps/x/src/a.ts',
+        "Arrow function 'load.<anonymous 2>'",
+        3,
+        3,
+        ysCallback,
+      ),
+    },
+  ];
+  const base = fns(5, 1);
+  const head = fns(1, 5);
+  assert.equal(baseComplexity(head[1], head, base, 'apps/x/src/a.ts'), '?');
+  assert.equal(baseComplexity(head[2], head, base, 'apps/x/src/a.ts'), '?');
+  assert.equal(baseComplexity(head[0], head, base, 'apps/x/src/a.ts'), 3);
+
+  const callback = scored(56, "Arrow function 'load.<anonymous 2>'", 3);
+  const named = scored(56, "Method 'Store.<anonymous 1>.save'", 9);
+  const problems = apply(
+    [callback, named],
+    [
+      entry({ function: "Arrow function 'load.<anonymous 2>'", ceiling: 56 }),
+      entry({ function: "Method 'Store.<anonymous 1>.save'", ceiling: 56 }),
+    ],
+  );
+  assert.equal(callback.exception, undefined);
+  assert.equal(named.exception, undefined);
+  assert.deepEqual(problems, [
+    "entry 1 (`apps/x/src/a.ts` Arrow function 'load.<anonymous 2>'): names an unnamed function by its position, so it applies nothing; give this function a name, or put the ceiling on a named function",
+    "entry 2 (`apps/x/src/a.ts` Method 'Store.<anonymous 1>.save'): names an unnamed function by its position, so it applies nothing; give this function a name, or put the ceiling on a named function",
+  ]);
+  assert.deepEqual(annotations([callback, named]).length, 2);
+});
+
+test('every seeded ceiling names a named function', () => {
+  const { entries, problems } = readExceptions(
+    readFileSync(join(repo, 'tools/crap-exceptions.json'), 'utf8'),
+  );
+  assert.deepEqual(problems, []);
+  assert.ok(entries.length > 0);
+  for (const e of entries) assert.doesNotMatch(e.function, /<anonymous /);
 });
