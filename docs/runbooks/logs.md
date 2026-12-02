@@ -93,6 +93,7 @@ The full list is in the decision doc, under the log event shape.
 `outcome` and `http.duration_ms` as the APIs', so failure share and p95 include it. The route is
 Next's route pattern (`/stories/[slug]`, `/_not-found` for a missing page), never the address; the
 address's path (without its query) is `http.path`, and `http.proxy_ms` is the proxy's own part.
+`http.path` is allowed next to the plain IP and may name a story (LGG-2).
 They have **no `http.status_code`**: Next streams every page, sending its status with the first
 bytes, and only then learns the page's result (a missing story is sent as `200` with the "not
 found" page), so the status sent isn't known. `outcome` is the page's result (`not_found`,
@@ -229,7 +230,9 @@ gcloud logging read 'jsonPayload.outcome=("input_refused" OR "rate_limited")' --
 ```
 
 Long text (story text, transcripts, request bodies) is in full on `error`, `input_refused` and
-`rate_limited` events (`debug.plain_content: true`), and only a hash otherwise.
+`rate_limited` events (`debug.plain_content: true`), and only a hash otherwise. A failed story save
+logs its words in full on purpose, to see malicious input (LGG-4). Deleting an account doesn't remove
+its log events; they age out after 30 days.
 
 ### Slow calls
 
