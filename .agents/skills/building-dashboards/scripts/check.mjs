@@ -21,8 +21,9 @@ export const UNLIMITED_TABLES = ['every-endpoint'];
 // needs the owner's answer first (SKILL.md, "What a chart may show").
 //
 // What stats group by: route, service, outcome, action, day, device type, browser, theme, search
-// term, kind of request or job, the version and environment that served it, and whether the
-// answer was a cold start or a memory-cache read (DASH-5).
+// term, kind of request or job, the version and environment that served it, whether the
+// answer was a cold start or a memory-cache read (DASH-5), and whether a website page event looked
+// signed in (`user.signed_in`, yes/no: LGG-1, DASH-3; not an account, so not in PERSON).
 export const GROUP_BY = [
   'event',
   'outcome',
@@ -46,6 +47,7 @@ export const GROUP_BY = [
   'client.browser',
   'search.q',
   'search.tags',
+  'user.signed_in',
   'process.cold_start',
   'cache.hit',
   'resource.deployment.environment.name',

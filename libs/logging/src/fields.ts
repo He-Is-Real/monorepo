@@ -180,6 +180,7 @@ export const LOG_FIELDS: readonly string[] = [
   'user.id_hash',
   'user.role',
   'user.session_hash',
+  'user.signed_in',
   'user.token_hash',
   'username',
 ];

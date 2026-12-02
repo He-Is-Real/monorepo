@@ -27,10 +27,69 @@ const API_USER_CLIENT = 'src/lib/api-user.ts';
 // The second carve-out (rate limiting, logging): x-forwarded-for, user-agent, traceparent and
 // next-router-prefetch by name, nothing else.
 const VISITOR_ADDRESS = 'src/lib/visitor-address.ts';
+// The third carve-out (LGG-1): Clerk's __client_uat cookie and its suffixed copy, by name, nothing
+// else.
+const SIGNED_IN = 'src/lib/signed-in.ts';
+const CLIENT_UAT_READS = `type R = { cookies: { get(n: string): { value: string } | undefined } };\nexport const a = (request: R, suffix: string) => [request.cookies.get('__client_uat')?.value, request.cookies.get(\`__client_uat_\${suffix}\`)?.value];`;
 const FORWARDED_FOR = `export const ip = (request: { headers: Headers }) => request.headers.get('x-forwarded-for');`;
 const CLIENT_CALL = `const h = new Headers(); h.set('Authorization', 'Bearer t'); export const call = async () => { const r = await fetch('https://api-user.example/v1/account', { headers: h }); return r.headers.get('ETag'); };`;
 
 const forbidden = [
+  [
+    'reading __client_uat anywhere but the signed-in file',
+    PROXY,
+    CLIENT_UAT_READS,
+  ],
+  [
+    'the session cookie in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }) => request.cookies.get('__session');`,
+  ],
+  [
+    'any other cookie by name in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }) => request.cookies.get('theme');`,
+  ],
+  [
+    'a cookie by a variable name in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }, name: string) => request.cookies.get(name);`,
+  ],
+  [
+    'another suffixed cookie in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }, x: string) => request.cookies.get(\`__session_\${x}\`);`,
+  ],
+  [
+    'a longer name built from __client_uat_ in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }, x: string, y: string) => request.cookies.get(\`__client_uat_\${x}\${y}\`);`,
+  ],
+  [
+    'every cookie in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: { getAll(): unknown[] } }) => request.cookies.getAll();`,
+  ],
+  [
+    'checking a cookie with has() in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: Map<string, unknown> }) => request.cookies.has('__client_uat');`,
+  ],
+  [
+    'the whole cookies object in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { cookies: unknown }) => request.cookies;`,
+  ],
+  [
+    'the cookie header in the signed-in file',
+    SIGNED_IN,
+    `export const s = (request: { headers: Headers }) => request.headers.get('cookie');`,
+  ],
+  [
+    'document.cookie in the signed-in file',
+    SIGNED_IN,
+    `export const c = () => document.cookie;`,
+  ],
   [
     'reading x-forwarded-for anywhere but the visitor-address file',
     PROXY,
@@ -160,6 +219,11 @@ const forbidden = [
 ];
 
 const allowed = [
+  [
+    'the signed-in file reading __client_uat and its suffixed copy (LGG-1)',
+    SIGNED_IN,
+    CLIENT_UAT_READS,
+  ],
   [
     'the visitor-address file reading x-forwarded-for (the rate-limit carve-out)',
     VISITOR_ADDRESS,

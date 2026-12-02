@@ -21,6 +21,7 @@ import {
   startRequestEvent,
   WEB_SERVICE,
 } from '@/lib/request-event';
+import { signedIn } from '@/lib/signed-in';
 import {
   isPrefetch,
   requestTraceparent,
@@ -49,7 +50,8 @@ import {
  *
  * 4. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), started here: the
  *    path (never the query), the visitor's address and browser (plain), the page's cache policy,
- *    the rate-limit decision and the proxy's own time (`http.proxy_ms`). Next runs the proxy
+ *    the rate-limit decision, the proxy's own time (`http.proxy_ms`) and whether the visitor looks
+ *    signed in (`user.signed_in`, from Clerk's `__client_uat` cookie; see below). Next runs the proxy
  *    before the page and gives it no end-of-response hook (its `after` runs when the proxy's own
  *    answer is done), so the event is held until Next's span for the page ends and then written
  *    with the route pattern, the page's result and whole time (lib/request-end.ts); a server error is also
@@ -60,7 +62,11 @@ import {
  *    showed. api-public-read writes none for web's own calls.
  *
  * The request headers read (`visitorAddress` and the rest, web's second header carve-out) are the
- * visitor's address, browser, trace and whether Next is prefetching. In the self-hosted Node server
+ * visitor's address, browser, trace and whether Next is prefetching. The one cookie looked at is
+ * Clerk's `__client_uat` and its suffixed copy (`signedIn`, lib/signed-in.ts; LGG-1 A, Joel
+ * 2 Dec 2026, the named exception to D32 "web's server never reads cookies"): only whether it
+ * holds a sign-in time, never its value, and no other cookie, the session cookie included. It is a
+ * hint and runs slightly high (a session that ended while the browser was closed still counts). In the self-hosted Node server
  * Cloud Run runs, this file is loaded once per copy, so its counters last between requests;
  * they start again when a copy starts. Limits are on only where Cloud Run runs the site
  * (`K_SERVICE`, which Cloud Run sets itself), so local runs and the e2e servers never trip them;
@@ -82,6 +88,7 @@ export function proxy(request: NextRequest) {
       http: { method: request.method, path: pathname },
       client: clientFields(ip, userAgent),
       cache: cacheFields(pathname),
+      user: { signed_in: signedIn(request) },
     });
     const limited = rateLimited(request, ip, event);
     const headers = responseHeaders();

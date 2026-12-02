@@ -7,8 +7,9 @@ only, and Clerk runs in the browser only (direction REQ-DIR-007 in `docs/system/
 
 ## The token boundary and its one carve-out
 
-web's server never reads, logs, stores or forwards the visitor's cookies or tokens. Clerk's
-session cookie reaches it incidentally (same origin) and is never touched. `eslint.config.mjs`
+web's server never reads, logs, stores or forwards the visitor's cookies or tokens (D32), with
+one named exception: whether Clerk's `__client_uat` cookie is set (the third carve-out below,
+LGG-1). Clerk's session cookie reaches it incidentally (same origin) and is never touched. `eslint.config.mjs`
 fails `lint` on the honest mistakes that would break this: `next/headers` and Clerk's server
 SDKs (imported, `import()`ed or `require`d), any `.headers` or `.cookies` access, reading
 `cookie`/`authorization`/`__session`/`__clerk_db_jwt` by name, and `fetch` options or headers
@@ -49,6 +50,18 @@ goes to a route handler there that fails instead (`action/route.ts`): route hand
 server actions, so it doesn't run, and web never has to read the request's headers. Next's proxy calls a 127.x `HOSTNAME` "localhost",
 which turns that rewrite into a loop back through the proxy; the image listens on 0.0.0.0, and so
 does the e2e server with limits on.
+
+**The third carve-out (LGG-1 A, Joel 2026-12-02): `src/lib/signed-in.ts`.** The proxy writes
+`user.signed_in` yes or no on each page event, for the site-use dashboard's signed-in against
+anonymous page requests (DASH-3). This one file reads Clerk's `__client_uat` cookie and its
+suffixed copy (`__client_uat_<suffix>`, the suffix worked out from the publishable key as Clerk
+does), by name only. Signed in when either holds a sign-in time: digits only, not starting with 0,
+at most 16 of them. Absent, `0` and anything else (junk) count as signed out, so a broken or
+made-up cookie can't raise the count. The value is never logged, stored or forwarded. Lint allows
+exactly `<request>.cookies.get('__client_uat')` and ``<request>.cookies.get(`__client_uat_${…}`)``
+there and refuses every other `.cookies` or `.headers` use, `getAll` and the session cookie
+included. The flag is a hint, slightly high (a session that ended while the browser was closed
+still counts), and never decides access.
 
 web's server also holds one secret now: the website key (`WEBSITE_KEY`, put in the environment by
 Cloud Run from Secret Manager), sent as `X-Website-Key` with its calls to api-public-read so they

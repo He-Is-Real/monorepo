@@ -11,7 +11,8 @@ import {
 
 // Clerk runs in the browser only. Its session cookie reaches web's server incidentally
 // (same origin), but web never reads, logs, stores or forwards it, or any request header that
-// could carry a token. These rules enforce that in all of web's code.
+// could carry a token. These rules enforce that in all of web's code. One named exception reads a
+// cookie: whether Clerk's `__client_uat` is set (LGG-1, the third carve-out below).
 // A guardrail against honest mistakes, not a security boundary: code review is the other half
 // (direction REQ-DIR-007 in docs/system/direction.md). Its probes are in eslint-token-boundary.test.mjs.
 const BANNED_MODULES =
@@ -91,6 +92,20 @@ const FORWARDED_FOR_ONLY = {
   selector:
     'MemberExpression[property.name=/^(headers|cookies?)$/]:not(CallExpression[arguments.length=1][arguments.0.value=/^(x-forwarded-for|user-agent|traceparent|next-router-prefetch)$/] > MemberExpression.callee[property.name="get"] > MemberExpression.object[property.name="headers"]):not(MemberExpression[property.name="traceparent"] > MemberExpression.object[property.name="headers"])',
   message: `${tokenBoundary}: this file may read only the x-forwarded-for, user-agent, traceparent and next-router-prefetch headers, by name.`,
+};
+
+// The third carve-out (LGG-1 A, Joel 2026-12-02; apps/web/README.md): the signed-in hint on the
+// website's page events. This one file may read Clerk's `__client_uat` cookie and its suffixed copy,
+// by name only: `<request>.cookies.get('__client_uat')` and
+// `<request>.cookies.get(`__client_uat_${suffix}`)`. The value is never logged, stored or
+// forwarded. Every other `.cookies` or `.headers` use (another name, a name in a variable,
+// `getAll`, the session cookie) stays refused there, as do all the other rules.
+const SIGNED_IN = 'src/lib/signed-in.ts';
+const COOKIES_GET =
+  'MemberExpression.callee[property.name="get"] > MemberExpression.object[property.name="cookies"]';
+const CLIENT_UAT_ONLY = {
+  selector: `MemberExpression[property.name=/^(headers|cookies?)$/]:not(CallExpression[arguments.length=1][arguments.0.value="__client_uat"] > ${COOKIES_GET}):not(CallExpression[arguments.length=1][arguments.0.type="TemplateLiteral"][arguments.0.quasis.length=2][arguments.0.quasis.0.value.raw="__client_uat_"][arguments.0.quasis.1.value.raw=""] > ${COOKIES_GET})`,
+  message: `${tokenBoundary}: this file may read only the __client_uat cookie and its suffixed copy, by name.`,
 };
 
 export default [
@@ -193,6 +208,19 @@ export default [
         ...serverEntryPointSelectors,
         ...aliasEscapeSelectors,
         FORWARDED_FOR_ONLY,
+        ...TOKEN_SELECTORS.slice(1),
+      ],
+    },
+  },
+  {
+    files: [SIGNED_IN],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
+        CLIENT_UAT_ONLY,
         ...TOKEN_SELECTORS.slice(1),
       ],
     },
