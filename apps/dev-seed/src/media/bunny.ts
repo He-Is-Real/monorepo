@@ -70,6 +70,8 @@ export class Bunny {
   ): Promise<Response> {
     const res = await this.http(url, {
       ...init,
+      // The key goes to Bunny only: a redirect elsewhere fails the call.
+      redirect: 'error',
       headers: {
         AccessKey: key,
         Accept: 'application/json',

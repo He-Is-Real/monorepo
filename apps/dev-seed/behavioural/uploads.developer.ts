@@ -254,6 +254,7 @@ test('a WebP uploads from web’s origin by presigned PUT, once, and only as sig
         run: () =>
           fetch(`${STORAGE_API}/${folder}/`, {
             method: 'DELETE',
+            redirect: 'error',
             headers: { AccessKey: zone.password },
           }),
       },
@@ -264,6 +265,7 @@ test('a WebP uploads from web’s origin by presigned PUT, once, and only as sig
   );
   expect(gone.status).toBe(404);
   const root = await fetch(`${STORAGE_API}/`, {
+    redirect: 'error',
     headers: { AccessKey: zone.password, Accept: 'application/json' },
   });
   const names = ((await root.json()) as { ObjectName: string }[]).map(

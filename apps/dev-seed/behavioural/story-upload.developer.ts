@@ -41,6 +41,7 @@ test.beforeAll(async () => {
 const stream = (path: string, method = 'GET') =>
   fetch(`${STREAM_API}${path}`, {
     method,
+    redirect: 'error',
     headers: { AccessKey: libraryKey, Accept: 'application/json' },
   });
 
