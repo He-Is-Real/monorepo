@@ -61,6 +61,8 @@ export function buildPolicy(s: PolicySources): string {
     'img-src': [
       "'self'",
       'blob:',
+      // Clerk's sign-in draws small data: images (found by the dev behaviour suite's policy watch, HDR-4).
+      'data:',
       'https://img.clerk.com',
       ...s.bunny.pictures,
     ],

@@ -101,6 +101,8 @@ test('the page policy names only the sites the pages use, with this environmentâ
     'img-src': [
       "'self'",
       'blob:',
+      // Clerk's sign-in draws small data: images (found by the dev behaviour suite's policy watch, HDR-4).
+      'data:',
       'https://img.clerk.com',
       media,
       STUB_USER_URL,
