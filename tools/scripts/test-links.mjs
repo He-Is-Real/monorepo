@@ -158,6 +158,35 @@ const chain = (e) => {
   }
   return ts.isIdentifier(e) ? [e.text, ...names] : undefined;
 };
+// The name a test or describe call is given: a string, or a template literal's source text.
+const nameArg = (arg, src, sf) => {
+  if (!arg) return undefined;
+  if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+    return arg.text;
+  return ts.isTemplateExpression(arg)
+    ? src.slice(arg.getStart(sf) + 1, arg.end - 1)
+    : undefined;
+};
+// A call that declares a test (`it`, `test.only`, `test.each(…)(…)`) or a group of them
+// (`describe`, `test.describe.serial`): its name and whether it is a group; undefined otherwise.
+const testCall = (node, src, sf) => {
+  let callee = node.expression;
+  const each =
+    ts.isCallExpression(callee) || ts.isTaggedTemplateExpression(callee);
+  if (each)
+    callee = ts.isCallExpression(callee) ? callee.expression : callee.tag;
+  const names = chain(callee);
+  if (!names || (each && names.at(-1) !== 'each')) return undefined;
+  const mods = each ? names.slice(1, -1) : names.slice(1);
+  const name = nameArg(node.arguments[0], src, sf);
+  if (
+    name === undefined ||
+    !['test', 'it', 'describe'].includes(names[0]) ||
+    !mods.every((m) => MODIFIERS.has(m))
+  )
+    return undefined;
+  return { name, group: names[0] === 'describe' || mods.includes('describe') };
+};
 const testsIn = (file) => {
   const src = read(file);
   const sf = ts.createSourceFile(
@@ -170,39 +199,16 @@ const testsIn = (file) => {
   const groups = [];
   const found = [];
   const visit = (node) => {
-    if (!ts.isCallExpression(node)) return ts.forEachChild(node, visit);
-    let callee = node.expression;
-    let each = false;
-    if (ts.isCallExpression(callee) || ts.isTaggedTemplateExpression(callee)) {
-      callee = ts.isCallExpression(callee) ? callee.expression : callee.tag;
-      each = true;
+    const call = ts.isCallExpression(node)
+      ? testCall(node, src, sf)
+      : undefined;
+    if (call?.group) groups.push(call.name);
+    else if (call) {
+      const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+      found.push({ names: [...groups, call.name], line });
     }
-    const names = chain(callee);
-    if (each && names?.at(-1) !== 'each') names?.splice(0);
-    const mods = each ? names?.slice(1, -1) : names?.slice(1);
-    const arg = node.arguments[0];
-    const name =
-      arg &&
-      (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
-        ? arg.text
-        : arg && ts.isTemplateExpression(arg)
-          ? src.slice(arg.getStart(sf) + 1, arg.end - 1)
-          : undefined;
-    if (
-      name === undefined ||
-      !['test', 'it', 'describe'].includes(names?.[0]) ||
-      !mods.every((m) => MODIFIERS.has(m))
-    )
-      return ts.forEachChild(node, visit);
-    if (names[0] === 'describe' || mods.includes('describe')) {
-      groups.push(name);
-      ts.forEachChild(node, visit);
-      groups.pop();
-      return;
-    }
-    const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
-    found.push({ names: [...groups, name], line });
     ts.forEachChild(node, visit);
+    if (call?.group) groups.pop();
   };
   visit(sf);
   return found;

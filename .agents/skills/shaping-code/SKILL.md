@@ -11,19 +11,22 @@ description: >
 # Shaping code
 
 This skill extends the superpowers skills and overrides none of them. When writing-plans says "follow
-established patterns", the patterns to follow are the rules below, not the shape of today's large files. A
-file that breaks them is waiting for its refactor; it is not an example.
+established patterns", the patterns to follow are the rules below. A file kept over a limit by an
+eslint-disable comment is an exception, not an example.
 
 ## Rules lint enforces
 
-Lint enforces these rules, locally and in the pipeline:
+Lint enforces these rules in every project's `lint` target, locally and in the pipeline. The first two are
+in `tools/eslint/shape.mjs` and probed by `tools/scripts/tests/shape-lint.test.mjs`; the `tools` project
+lints `tools/scripts` and `tools/eslint`.
 
 - Database queries live in a store file inside the feature folder, for example `moderation.store.ts`
   beside `moderation.controller.ts`. A controller handles the request and calls the store; it holds no
-  SurrealDB query. Good examples today: `apps/api-user/src/app/stories/stories.store.ts` and
-  `apps/api-admin/src/app/moderation/moderation.store.ts`.
-- A production file holds at most 500 lines of code, and a function has a complexity of at most 15. Tests
-  are exempt.
+  SurrealDB query (`runQuery`, `db.query`, a transaction) and no SurrealQL text. Good examples:
+  `apps/api-user/src/app/stories/stories.store.ts` and `apps/api-admin/src/app/moderation/moderation.store.ts`.
+- A production file holds at most 500 lines of code (blank lines and comments not counted), and a
+  function has a complexity of at most 15. Tests, their helpers and fixtures (`e2e/`, `integration/`,
+  `testing/`) and build output are exempt.
 - Apps import only libraries, never another app. Libraries import only libraries. The website
   (`apps/web`) does not import server-only code.
 
