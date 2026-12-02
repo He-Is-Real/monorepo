@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   baseComplexity,
   crap,
+  gitPath,
   markdown,
   mergeCoverage,
   parseDiff,
@@ -272,10 +273,23 @@ test('a removal inside a function marks it; one between functions marks neither'
     fn('src/a.ts', "Function 'a'", 1, 3),
     fn('src/a.ts', "Function 'b'", 4, 6),
   ];
-  assert.deepEqual(
-    touchedFunctions(head, changes).map((f) => f.name),
-    ["Function 'a'"],
-  );
+  // Without the base file, then with it: the deleted function has no head counterpart.
+  const base = new Map([
+    [
+      'src/a.ts',
+      [
+        fn('src/a.ts', "Function 'a'", 1, 4),
+        fn('src/a.ts', "Function 'gone'", 5, 7),
+        fn('src/a.ts', "Function 'b'", 8, 10),
+      ],
+    ],
+  ]);
+  for (const known of [undefined, base]) {
+    assert.deepEqual(
+      touchedFunctions(head, changes, known).map((f) => f.name),
+      ["Function 'a'"],
+    );
+  }
 });
 
 test('the complexity on the base: matched by name and order, "new", or "?"', () => {
@@ -324,4 +338,97 @@ test('on a pull request the changed functions come first, or one line when there
     /None: the pull request adds or changes no service function\./,
   );
   assert.doesNotMatch(markdown({ rows: [r], runs }), /pull request/);
+});
+
+test('a hunk that removes and adds lines marks the function its removed lines were in', () => {
+  // The guard in outer goes and the callback on its .map() line changes: one hunk.
+  const changes = parseDiff(
+    diff(
+      {
+        'src/a.ts': lines(
+          'export function outer(xs) {', // 1
+          '  if (!xs) return [];',
+          '  return xs.map((x) => x + 1);',
+          '}',
+          'export function other() {', // 5
+          '  return 1;',
+          '}',
+        ),
+      },
+      {
+        'src/a.ts': lines(
+          'export function outer(xs) {', // 1
+          '  return xs.map((x) => x + 2);',
+          '}',
+          'export function other() {', // 4
+          '  return 1;',
+          '}',
+        ),
+      },
+    ),
+  );
+  const base = new Map([
+    [
+      'src/a.ts',
+      [
+        fn('src/a.ts', "Function 'outer'", 1, 4, 2),
+        { ...fn('src/a.ts', 'Arrow function', 3, 3), loc: at(3, 16, 3, 28) },
+        fn('src/a.ts', "Function 'other'", 5, 7),
+      ],
+    ],
+  ]);
+  const head = [
+    fn('src/a.ts', "Function 'outer'", 1, 3, 1),
+    { ...fn('src/a.ts', 'Arrow function', 2, 2), loc: at(2, 16, 2, 28) },
+    fn('src/a.ts', "Function 'other'", 4, 6),
+  ];
+  const names = (fns) => fns.map((f) => f.name);
+  assert.deepEqual(names(touchedFunctions(head, changes, base)), [
+    "Function 'outer'",
+    'Arrow function',
+  ]);
+
+  // Only the callback changes: the removed line was the arrow function's on the base too.
+  const callbackOnly = parseDiff(
+    diff(
+      {
+        'src/a.ts': lines(
+          'export function outer(xs) {',
+          '  return xs.map((x) => x + 1);',
+          '}',
+        ),
+      },
+      {
+        'src/a.ts': lines(
+          'export function outer(xs) {',
+          '  return xs.map((x) => x + 2);',
+          '}',
+        ),
+      },
+    ),
+  );
+  const one = (name, sl, el, loc) => ({ ...fn('src/a.ts', name, sl, el), loc });
+  const fns = [
+    one("Function 'outer'", 1, 3, at(1, 0, 3, 1)),
+    one('Arrow function', 2, 2, at(2, 16, 2, 28)),
+  ];
+  assert.deepEqual(
+    names(touchedFunctions(fns, callbackOnly, new Map([['src/a.ts', fns]]))),
+    ['Arrow function'],
+  );
+});
+
+test('paths with a space or a non-ASCII character keep their functions', () => {
+  const files = ['src/café x.ts', 'src/café.ts', 'src/my file.ts'];
+  const changes = parseDiff(
+    diff(
+      Object.fromEntries(files.map((f) => [f, helpers(1)])),
+      Object.fromEntries(files.map((f) => [f, helpers(2)])),
+    ),
+  );
+  assert.deepEqual([...changes.keys()].sort(), files);
+  for (const file of files) assert.equal(changes.get(file).oldPath, file);
+  const head = files.map((file) => fn(file, "Function 'two'", 8, 10));
+  assert.equal(touchedFunctions(head, changes).length, 3);
+  assert.equal(gitPath('"b/a\\"b\\tc.ts"'), 'a"b\tc.ts');
 });
