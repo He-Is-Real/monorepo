@@ -122,8 +122,8 @@ route (DASH-5; `UNLIMITED_TABLES` in `scripts/check.mjs`). No other table may be
 
 ## What a chart may show
 
-Stats group by route, service, outcome, action, day, device type, browser, theme, search term and
-kind of page. These rules are checked by the definition check.
+Stats group by route, service, outcome, action, day, device type, browser, theme, search term,
+kind of page and whether a page event looked signed in (`user.signed_in`, a yes/no hint; LGG-1). These rules are checked by the definition check.
 
 - A query reads only fields on the allowed list in `scripts/check.mjs` (`ALLOWED`: the grouping
   fields above, plus time, durations, sizes, counts and the trace id), or columns it made itself.

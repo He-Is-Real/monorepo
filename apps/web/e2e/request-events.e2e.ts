@@ -163,6 +163,25 @@ test('a missing story streamed with 200 is logged as not found, with no status (
   );
 });
 
+test('a page event says whether Clerk’s __client_uat holds a sign-in time, and never writes a cookie (LGG-1)', async () => {
+  // The two pages are this test's own. The session cookie rides along, as it does on the site.
+  for (const [path, cookie] of [
+    ['/contact', '__client_uat=1764672001; __session=e2e-session-value'],
+    ['/terms', '__client_uat=0; __session=e2e-session-value'],
+  ] as const) {
+    expect((await fetch(`${url}${path}`, { headers: { cookie } })).status).toBe(
+      200,
+    );
+  }
+  await expect.poll(() => eventsFor('/contact').length).toBe(1);
+  await expect.poll(() => eventsFor('/terms').length).toBe(1);
+  expect(eventsFor('/contact')[0]['user']).toEqual({ signed_in: true });
+  expect(eventsFor('/terms')[0]['user']).toEqual({ signed_in: false });
+  expect(output).not.toContain('1764672001');
+  expect(output).not.toContain('e2e-session-value');
+  expect(output).not.toContain('__client_uat');
+});
+
 /**
  * A POST to `path` whose body is left unfinished: Next waits for the whole body before the page
  * runs, so the request stays open (no timeout of ours applies; Node's own is 5 minutes) until

@@ -7,11 +7,14 @@
 # theme and search term; never one story, account or address. The accounts and addresses tables
 # (DASH-2) are on their own dashboard, dashboard-accounts.tf: this one is at its 9 charts.
 # New accounts (DASH-3) count the requests that made an account (`action` account.create, written
-# by api-user's sign-in when it creates the person's row). Not drawn: signed-in versus anonymous
-# page requests, which need a signed-in flag on the website's page events (DASH-3; the website's
-# server never reads a cookie, so it is open with Joel). Signed-in people per day come from the
-# APIs' request events. Searches that found nothing are left out: `search.result_count` has never
-# arrived.
+# by api-user's sign-in when it creates the person's row). Signed-in against anonymous page
+# requests (DASH-3, LGG-1 A) split the "people" line of the `who` chart by `user.signed_in`, which
+# the website's proxy writes from Clerk's `__client_uat` cookie (present and not 0). It is a hint
+# and runs slightly high: a session that ended while the browser was closed still counts as
+# signed in until Clerk's script runs again. Page events from before the flag (deployed 2 Dec 2026)
+# show as "people, not known". The chart is split rather than added: the dashboard is at its 9
+# charts. Signed-in people per day come from the APIs' request events. Searches that found nothing
+# are left out: `search.result_count` has never arrived.
 #
 # "Page requests", not page views: the website's proxy writes one event per GET, and nothing a
 # chart may read tells a prefetch from a page someone opened (exact views wait for Joel's answer on
@@ -28,6 +31,7 @@ locals {
       text = join(" ", [
         "**Who is using the site, on what, and are they finding stories?** People only: our tests and uptime checks are left out (the line shows how much they are).",
         "Page requests are GETs to the website, prefetches included; pages are counted by kind (every story page is one kind, `/stories/[slug]`), and no chart shows a story or an address. Accounts and addresses appear only on the **Most active accounts and addresses** dashboard. How to read further: `docs/runbooks/logs.md`.",
+        "**Signed in** on the traffic chart is a hint from Clerk's sign-in cookie and runs slightly high: a session that ended while the browser was closed still counts until the page loads Clerk again.",
       ])
     },
     {
@@ -75,14 +79,16 @@ locals {
       APL
     },
     {
-      id       = "who", type = "TimeSeries", name = "Page requests: people, tests and bots", x = 0, y = 6, w = 4, h = 6
-      question = "How much of the website's traffic is our own tests or other bots?"
+      id       = "who", type = "TimeSeries", name = "Page requests: signed in, anonymous, tests and bots", x = 0, y = 6, w = 4, h = 6
+      question = "How much of the website's traffic is signed-in people, anonymous people, or our own tests and other bots?"
       unit     = "page requests"
       apl      = <<-APL
         ${local.ds}
         | where event == "request" and ['service.name'] == "web" and ['http.method'] == "GET" and ['rate_limit.group'] != "health"
         | extend who = case(
-            ${local.people}, "people",
+            ${local.people} and tostring(['user.signed_in']) == "true", "people signed in (a hint, runs slightly high)",
+            ${local.people} and tostring(['user.signed_in']) == "false", "people anonymous",
+            ${local.people}, "people, not known (before the flag)",
             tostring(['client.device']) == "bot" or tostring(['client.browser']) == "Chrome 141", "tests and bots",
             "no browser (previews, scripts)")
         | summarize page_requests = count() by bin_auto(_time), who

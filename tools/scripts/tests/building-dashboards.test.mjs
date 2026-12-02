@@ -631,3 +631,22 @@ test('the stats-page notes keep stats on Axiom only (LG-8)', () => {
   assert.match(notes, /Axiom only, over the last 30 days \(LG-8/);
   assert.doesNotMatch(notes, /comes from the database/);
 });
+
+// LGG-1 (DASH-3's flag): whether a website page event looked signed in is a yes/no grouping any
+// chart may use; it names no account, so the person fields stay refused beside it.
+test('a chart may group page requests by user.signed_in, and still may not list accounts (LGG-1)', () => {
+  const bySignedIn = withChart('people', (c) => ({
+    query: c.query.replace(
+      "dcount(['user.id']) by bin_auto(_time)",
+      "count() by bin_auto(_time), signed_in = tostring(['user.signed_in'])",
+    ),
+  }));
+  assert.deepEqual(errorsOf(bySignedIn), []);
+  const withAccount = withChart('people', (c) => ({
+    query: c.query.replace(
+      "dcount(['user.id']) by bin_auto(_time)",
+      "count() by bin_auto(_time), tostring(['user.signed_in']), ['user.id']",
+    ),
+  }));
+  assert.match(errorsOf(withAccount)[0], /reads user\.id/);
+});

@@ -46,4 +46,35 @@ describe("the website's request event fields", () => {
     });
     expect(unlistedLogFields(entries)).toEqual([]);
   });
+
+  it('marks a page event signed in from __client_uat, and writes no cookie value (LGG-1)', () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const entries: Record<string, unknown>[] = [];
+    const remove = addLogSink({ write: (_, e) => void entries.push(e) });
+    try {
+      for (const cookie of [
+        '__client_uat=1764672001; __session=session-token-value',
+        '__client_uat=0; __session=session-token-value',
+        undefined,
+      ]) {
+        proxy(
+          new NextRequest('https://heisreal.example/faqs', {
+            headers: cookie ? { cookie } : {},
+          }),
+        );
+      }
+    } finally {
+      remove();
+    }
+    expect(entries.map((e) => e['user'])).toEqual([
+      { signed_in: true },
+      { signed_in: false },
+      { signed_in: false },
+    ]);
+    const written = JSON.stringify(entries);
+    expect(written).not.toContain('1764672001');
+    expect(written).not.toContain('session-token-value');
+    expect(written).not.toContain('__client_uat');
+    expect(unlistedLogFields(entries)).toEqual([]);
+  });
 });

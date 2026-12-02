@@ -126,7 +126,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's table of every API endpoint (slow on a cold start, warm or from memory) waiting for review
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file
 - 🟡 Axiom's log storage is managed with the rest of our setup, and agents can read logs there: waiting for Joel to add Axiom's setup key
-- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; counting the website's pages by kind and its failures and times is waiting for review; the most active accounts and IP addresses tables and the new-account count are waiting for review; counting signed-in against anonymous page views waits for Joel's choice on how the website can tell; the media job charts stay empty until media jobs reach the logs
+- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; counting the website's pages by kind and its failures and times is waiting for review; the most active accounts and IP addresses tables and the new-account count are waiting for review; counting signed-in against anonymous page views is waiting for review, and fills once the website is deployed; the media job charts stay empty until media jobs reach the logs
 - ✅ Website page records give each page's kind, result and time
 - ✅ A video's picture is added when the story is sent, with no background picture jobs
 - ✅ "Attached" confirmation when coming back from another tab or device kept as it is
@@ -190,6 +190,10 @@ Bring in the 24 existing testimonies. Before that:
   days; waiting for Joel to write it
 - ⏸ Ask the lawyer whether "logs age out within 30 days" is enough when someone asks us to erase
   their story words from the logs; waiting for Joel
+- ⏸ The privacy page's cookie list says `__client_uat` is also used to count signed-in page views;
+  waiting for Joel to write the line
+- ⏸ Ask the lawyer whether using the sign-in cookie to count signed-in page views needs that line or
+  more; waiting for Joel
 - ⚪ Decide the spam and safety checks on sharing: a check that a person is not a robot on the share
   form, a verified email before the first story, and virus scanning of uploads
 - ⚪ Moving off Squarespace

@@ -299,7 +299,7 @@ in bursts, so 24 hours is often empty), and each answers one question in its top
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Service health (heisreal-dev)                     | Is the site answering people, and if not, which service is failing?                                            | requests that failed, pages and APIs (%); p95 time, pages and APIs (ms); refused by a rate limit (%); requests from people; p95 time by service, successful, all callers (ms); what failed (top 10); every API endpoint (p95 cold, warm and cache read, cache hit rate, lines crossed); folded "Causes": cold against warm time |
 | Jobs (heisreal-dev)                               | Did last night's background work finish, and did anything fail?                                                | housekeeping chores run per night; chores that failed (red above 0); rows deleted per chore; media jobs that failed (%), per day by outcome, p95 time by kind, failures by kind and code (empty until media job events reach Axiom)                                                                                             |
-| How the site is used (heisreal-dev)               | Who is using the site, on what, and are they finding stories?                                                  | page requests, signed-in people, new accounts and searches (per day); people, tests and bots; pages by kind (route pattern); device and browser; top search terms; themes searched for                                                                                                                                          |
+| How the site is used (heisreal-dev)               | Who is using the site, on what, and are they finding stories?                                                  | page requests, signed-in people, new accounts and searches (per day); people signed in and anonymous, tests and bots; pages by kind (route pattern); device and browser; top search terms; themes searched for                                                                                                                  |
 | Most active accounts and addresses (heisreal-dev) | Which accounts and addresses use the site most, and does any of that look like one person or bot overdoing it? | most active accounts (email, role, IP addresses); most active IP addresses (requests, accounts seen)                                                                                                                                                                                                                            |
 
 **Headline numbers count people only** (`local.people` in `main.tf`, read from allowed fields; no
@@ -339,9 +339,11 @@ tables, "Most active accounts" (email, role, staff included, and the IP addresse
 "Most active IP addresses" (requests, and the accounts seen on each), are the only charts that name
 an account or an IP address; addresses are already logged plain, so nothing new is stored. "New
 accounts" counts requests with `action` `account.create`: api-user writes it on the request whose
-sign-in created the person's account row (DASH-3). Not drawn yet: signed-in versus anonymous page
-requests (the website's page events carry no signed-in flag yet), searches that found nothing
-(`search.result_count` never arrives). Themes show as theme ids: search events carry no theme name.
+sign-in created the person's account row (DASH-3). Signed-in against anonymous page requests
+split the "people" line of the traffic chart by `user.signed_in`, which the website writes on each
+page event from Clerk's `__client_uat` cookie (present and not 0; LGG-1): a hint that runs
+slightly high, since a session that ended while the browser was closed still counts until Clerk's
+script runs again. Not drawn yet: searches that found nothing (`search.result_count` never arrives). Themes show as theme ids: search events carry no theme name.
 
 ## Counts (stats)
 
