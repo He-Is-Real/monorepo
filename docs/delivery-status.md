@@ -51,6 +51,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 ## M0 Foundations ✅
 
 - ✅ Code base and automatic checks
+- ✅ Automatic security scanning of the code, and checks that keep code files small and simple
 - ✅ Google Cloud set-up, all written as code
 - ✅ Database
 - ✅ Video and picture hosting (Bunny.net)
@@ -120,13 +121,13 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ A video that can't be used is sent back to its owner straight away to replace
 - ✅ Bunny keeps each video's original upload, for later social media use
 - ✅ Logs in one standard format
-- 🟡 Detailed logs being built: Google's side and the services' records are in place; the media worker's records, a guide to reading logs, a local log viewer, the website's records (also sent to Axiom), a reference under every error message, and clearer messages when a page crashes or the connection drops are being built
+- ✅ Detailed logs from the services, the media worker and the website, with a guide to reading them and a reference under every error message
 - ✅ Logs also go to Axiom, ready to read and count there
-- 🟡 Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged: waiting for review
-- 🟡 Each request's timeline (where the time went) in Axiom, from its reference: live on dev; the service health dashboard's table of every API endpoint (slow on a cold start, warm or from memory) waiting for review
+- ✅ Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged
+- ✅ Each request's timeline (where the time went) in Axiom, from its reference, and a table of how fast every part of the services answers
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file
-- 🟡 Axiom's log storage is managed with the rest of our setup, and agents can read logs there: waiting for Joel to add Axiom's setup key
-- 🟡 Axiom dashboards for service health, background jobs and how the site is used: rebuilt from scratch, each answering one question, live on dev for Joel to look at; counting the website's pages by kind and its failures and times is waiting for review; the most active accounts and IP addresses tables and the new-account count are waiting for review; counting signed-in against anonymous page views is waiting for review, and fills once the website is deployed; the media job charts stay empty until media jobs reach the logs
+- ✅ Axiom's log storage is managed with the rest of our setup, and agents can read logs there
+- 🟡 Axiom dashboards for service health, background jobs and how the site is used are built and live on dev; the signed-in against anonymous page count fills once the website is next deployed, and the media job charts once media jobs reach the logs
 - ✅ Website page records give each page's kind, result and time
 - ✅ A video's picture is added when the story is sent, with no background picture jobs
 - ✅ "Attached" confirmation when coming back from another tab or device kept as it is
@@ -173,13 +174,14 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ The temporary database build is replaced by the official release
 - ⚪ The automatic planning account stops reading dev's logs
 - ✅ Other websites can't show our pages inside a frame, and every answer carries the basic browser safety settings
-- 🟡 The website's list of allowed outside sites only reports for now; it starts blocking once the tests on dev run clean
+- 🟡 The website's list of allowed outside sites only reports for now; the tests now fail on anything it would block, and it starts blocking once they run clean on dev
 
 ## Go live ⚪
 
 - ✅ UK-only settings for the whole Google organisation
 - ✅ Limits on how often one visitor can ask the site and its services
 - ⚪ The heisreal.today domain and the real sign-in service
+- ⚪ Cloudflare's "Always Use HTTPS" turned on for the domain, so every visit uses a secure connection
 - ⚪ Stripe switched from test mode to real payments (after a Stripe tool fix)
 - ⚪ Church hardware secured before it holds real data
 - ⚪ Church worker machines keep their clocks right (automatic time sync turned on)
@@ -235,7 +237,7 @@ Bring in the 24 existing testimonies. Before that:
 - **Stripe's monthly-gift portal** can't yet be set up in code. Must be fixed before real
   payments.
 - **Dev servers sit in one London zone** until the Google billing account is upgraded.
-- **Old encrypted copies of our cloud set-up** expire around 28 November 2026; check then that
-  they're gone.
+- **Old encrypted copies of our cloud set-up:** two are left and expire on their own around 7
+  December 2026; check then that they're gone.
 - **Before anything is posted to social media**, Joel decides how a deleted story is taken down
   from our own channels. Nothing posts yet.
