@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@heisreal/policy-watch';
 import { DATASET } from '../src/app/dataset';
 
 // web on dev, after a reset: the pages a visitor sees show the dummy dataset through

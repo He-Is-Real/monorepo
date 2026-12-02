@@ -33,5 +33,12 @@
     "ceiling": 72,
     "reason": "A developer runs this once to make the dummy images with ffmpeg; it checks each file with ffprobe against the spec as it goes. No deployed service or Job runs it, and a unit test would only stub ffmpeg.",
     "date": "2026-12-02"
+  },
+  {
+    "file": "libs/policy-watch/src/lib/watch.ts",
+    "function": "Arrow function 'record'",
+    "ceiling": 42,
+    "reason": "Playwright console wiring for the policy watch: it runs in every website e2e and dev behaviour test, which the CRAP coverage does not count; its parsing and merging are unit-tested in violations.spec.ts.",
+    "date": "2026-12-02"
   }
 ]

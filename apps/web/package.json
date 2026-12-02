@@ -127,6 +127,7 @@
   },
   "devDependencies": {
     "@heisreal/contracts": "workspace:*",
+    "@heisreal/policy-watch": "workspace:*",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/markdown-it": "^14.2.0",
     "postcss": "^8.5.31",

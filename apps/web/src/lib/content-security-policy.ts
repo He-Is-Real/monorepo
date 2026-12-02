@@ -20,8 +20,10 @@ export interface PolicySources {
 /**
  * The website's page policy (Joel, HDR-3 C, 1 Dec 2026): a fixed allow-list naming only the
  * sites the pages use. Sent as `Content-Security-Policy-Report-Only` for now (proxy.ts), so a
- * load it would refuse only shows in the browser's console; the Playwright tests fail on any
- * such line (e2e/policy-watch.ts). No report address: nothing collects reports (REQ-DIR-033).
+ * load it would refuse only shows in the browser. No report address (Joel, HDR-4 A, 2 Dec 2026,
+ * REQ-DIR-034): the tests catch refusals instead. The website's Playwright tests and the dev
+ * behaviour suite fail on any refusal a page, frame or worker reports (libs/policy-watch), and
+ * the policy tests fail if a `report-uri` or `report-to` appears.
  *
  * - Clerk: its instance address and `*.protect.clerk.com` (its abuse-protection script, and its
  *   calls on any port) for its scripts and calls,
@@ -59,6 +61,8 @@ export function buildPolicy(s: PolicySources): string {
     'img-src': [
       "'self'",
       'blob:',
+      // Clerk's sign-in draws small data: images (found by the dev behaviour suite's policy watch, HDR-4).
+      'data:',
       'https://img.clerk.com',
       ...s.bunny.pictures,
     ],

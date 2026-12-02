@@ -31,6 +31,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 | `libs/health`          | `GET /health` → `{ status, service, db }`       | 503 when the DB is down; `/testing` boots an app in tests                |
 | `libs/auth`            | Clerk sign-in for api-user and api-admin        | Networkless JWT check, `user` row on first use, role guard; `/testing`   |
 | `libs/http`            | CORS allowlist and RFC 9457 problem responses   | `CORS_ALLOWED_ORIGINS`; `ProblemFilter`                                  |
+| `libs/policy-watch`    | Playwright `test` failing on policy refusals    | Web e2e and the dev behaviour suite: pages, frames, workers              |
 | `libs/roles`           | The role set and role decorators                | `@RequiresRole` / `@NoRoleRequired` on every api-user/api-admin route    |
 | `libs/logging`         | The shared JSON log format (one line per entry) | `severity`, `message`, `timestamp`; `LOG_LEVEL` (default INFO); `/nest`  |
 | `libs/contracts`       | OpenAPI 3.1 specs, the API source of truth      | `pnpm nx run contracts:lint-openapi`; [README](libs/contracts/README.md) |

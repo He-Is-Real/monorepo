@@ -78,7 +78,7 @@ function policy(res: APIResponse): Record<string, string[]> {
   );
 }
 
-test('the page policy names only the sites the pages use, with this environmentâ€™s addresses (REQ-DIR-033)', async ({
+test('the page policy names only the sites the pages use, with this environmentâ€™s addresses, and no report address (REQ-DIR-033, REQ-DIR-034)', async ({
   request,
 }) => {
   // The signed-in server: its browser calls api-user and api-admin (both the stub api-user).
@@ -101,6 +101,8 @@ test('the page policy names only the sites the pages use, with this environmentâ
     'img-src': [
       "'self'",
       'blob:',
+      // Clerk's sign-in draws small data: images (found by the dev behaviour suite's policy watch, HDR-4).
+      'data:',
       'https://img.clerk.com',
       media,
       STUB_USER_URL,
@@ -126,7 +128,7 @@ test('the page policy names only the sites the pages use, with this environmentâ
     'base-uri': ["'self'"],
     'form-action': ["'self'"],
   });
-  // No report address: nothing collects reports (REQ-DIR-033).
+  // No report address: the tests catch refusals instead (HDR-4, REQ-DIR-034).
   expect(res.headers()['content-security-policy-report-only']).not.toMatch(
     /report-(uri|to)/,
   );

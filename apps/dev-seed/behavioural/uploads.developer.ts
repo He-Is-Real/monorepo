@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@heisreal/policy-watch';
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';

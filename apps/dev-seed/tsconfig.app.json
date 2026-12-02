@@ -31,13 +31,16 @@
       "path": "../../libs/secrets/tsconfig.lib.json"
     },
     {
+      "path": "../../libs/logging/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/database/tsconfig.lib.json"
     },
     {
       "path": "../../libs/story-cards/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/logging/tsconfig.lib.json"
+      "path": "../../libs/policy-watch/tsconfig.lib.json"
     }
   ]
 }
