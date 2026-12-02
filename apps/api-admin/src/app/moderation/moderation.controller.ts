@@ -25,6 +25,7 @@ import {
   recordKey,
   weakETag,
 } from '@heisreal/http';
+import { currentEvent } from '@heisreal/logging/event';
 import { RequiresRole } from '@heisreal/roles';
 import { MediaUrls } from '@heisreal/story-cards';
 import { checkStoryFilters, STORY_FORMATS } from '@heisreal/story-filters';
@@ -238,6 +239,7 @@ export class ModerationController {
     { comment, anyway = false }: { comment?: string; anyway?: boolean } = {},
   ) {
     if (!isStoryId(id)) throw new NotFoundException();
+    currentEvent()?.set({ story: { id } });
     const reviewed = reviewedOf(ifMatch);
     const { role, email: staffEmail } = await this.people.authenticate(req);
     requireAdminForAnyway(anyway, role);
@@ -257,6 +259,8 @@ export class ModerationController {
       comment,
       anyway,
     });
+    // LGG-3: the decision's own read answers the title; plain on the event, never hashed.
+    currentEvent()?.set({ story: { title: done.title } });
     res.setHeader('ETag', `"${done.tag}"`);
     return { id, version: done.version };
   }
@@ -376,7 +380,9 @@ export class ModerationController {
   @RequiresRole('Admin')
   async deleteModerationStory(@Param('id') id: string): Promise<void> {
     if (!isStoryId(id)) throw new NotFoundException();
-    const { videos } = await this.store.deleteStory(id);
+    currentEvent()?.set({ story: { id } });
+    const { videos, title } = await this.store.deleteStory(id);
+    currentEvent()?.set({ story: { title } });
     await this.media.discardDeleted(id, videos);
   }
 
@@ -465,6 +471,7 @@ export class ModerationController {
     const found = await this.store.story(id);
     if (!found) throw new NotFoundException();
     const { story: s, log } = found;
+    currentEvent()?.set({ story: { id, title: s.title } });
     const { role } = await this.people.authenticate(req);
     // A draft never sent (no status entry) opens for Admins only; to a Moderator it isn't
     // there, as it isn't on their list.

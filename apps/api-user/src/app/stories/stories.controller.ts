@@ -34,6 +34,7 @@ import {
   parseIdempotencyKey,
   weakETag,
 } from '@heisreal/http';
+import { currentEvent } from '@heisreal/logging/event';
 import { RequiresRole } from '@heisreal/roles';
 import { SecretsService } from '@heisreal/secrets';
 import { MediaUrls, type ThemeCategory } from '@heisreal/story-cards';
@@ -265,6 +266,8 @@ export class StoriesController {
       new StoryStore(session, ownLinks).get(storyId(id)),
     );
     if (!story) throw new NotFoundException();
+    // LGG-3: the title is in hand, so it goes on the event in plain.
+    currentEvent()?.set({ story: { id, title: story.title } });
     // Whether the picture's file arrived: a fact from the storage zone, what the page counts as
     // finished (Codex #140 round 3). Its arrival doesn't step the version, so a picture not
     // there yet is never answered 304.

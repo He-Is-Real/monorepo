@@ -82,7 +82,9 @@ fields it has seen; the full list is `libs/logging/src/fields.ts`), so check the
 
 Main fields: `ref`, `service.name`, `http.route`, `http.status_code`, `http.duration_ms`,
 `outcome` (`ok`, `input_refused`, `not_found`, `rate_limited`, `restarting`, `refused`, `error`),
-`action`, `error.type` / `error.code`, `user.id`, `user.session_hash`, `story.id`,
+`action`, `error.type` / `error.code`, `user.id`, `user.session_hash`, `story.id`, `story.title` (plain, never
+hashed, on events whose request already had the title: saving, editing, sending, reading, deleting
+and moderating a story; otherwise look the `story.id` up),
 `db.total_ms` / `db.slowest`, `external.<bunny|clerk|stripe|resend>.ms`, `job.id`, `job.steps`, `job.duration_ms` (a job's whole time),
 `process.cold_start` / `process.uptime_ms` (the first request or job a running copy handled, and how
 long it had been up), and on api-public-read `cache.hit`, `cache.stale`, `cache.age_ms`,
@@ -232,7 +234,9 @@ gcloud logging read 'jsonPayload.outcome=("input_refused" OR "rate_limited")' --
 Long text (story text, transcripts, request bodies) is in full on `error`, `input_refused` and
 `rate_limited` events (`debug.plain_content: true`), and only a hash otherwise. A failed story save
 logs its words in full on purpose, to see malicious input (LGG-4). Deleting an account doesn't remove
-its log events; they age out after 30 days.
+its log events; they age out after 30 days. A story's title is not part of the
+hashing rule: it is never hashed, and `story.title` sits in plain beside the hash of the request
+content that holds it (LGG-3).
 
 ### Slow calls
 

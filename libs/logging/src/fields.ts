@@ -154,6 +154,8 @@ export const LOG_FIELDS: readonly string[] = [
   'step',
   'story.id',
   'story.media_left',
+  // Plain, never hashed (LGG-3): only where the request already has the title in hand.
+  'story.title',
   'stream',
   'task',
   'themes.added_count',

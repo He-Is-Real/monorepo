@@ -18,6 +18,8 @@ import {
   submit,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
+import { wideEvents } from '@heisreal/http';
+import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { MediaUrls } from '@heisreal/story-cards';
 import {
@@ -101,6 +103,12 @@ describe('moderation, the decisions (api-admin)', () => {
   let admin: Surreal;
   let n = 0;
   const bunny = new FakeBunny();
+
+  // The requests' wide events (as main.ts adds them), kept here instead of stdout.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const entries: Record<string, any>[] = [];
+  const sink: LogSink = { write: (_severity, entry) => entries.push(entry) };
+  const sinksBefore = [...LOG_SINKS];
 
   const MOD = { role: 'Moderator', sub: 'user_mod' };
   const ADMIN = { role: 'Admin', sub: 'user_boss' };
@@ -211,11 +219,14 @@ describe('moderation, the decisions (api-admin)', () => {
     app = moduleRef.createNestApplication<NestExpressApplication>({
       logger: false,
     });
+    LOG_SINKS.splice(0, LOG_SINKS.length, sink);
+    app.use(wideEvents('api-admin')); // as main.ts
     useBodyParser(app); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });
   afterAll(async () => {
+    LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
     await app?.close();
     await t?.close();
   });
@@ -244,6 +255,54 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual(['sent', 'approved']);
     // The answer's ETag is what the next decision names.
     expect(approved.etag).toBe(after.tag);
+  });
+
+  it('opening, deciding on and deleting a story log its title in plain beside its id (LGG-3)', async () => {
+    const id = await waiting();
+    const title = `Story ${id}`;
+    /** The request event for `route` about this story, once written (after the answer). */
+    const eventFor = async (method: string, route: string) => {
+      const find = () =>
+        entries.find(
+          (e) =>
+            e['event'] === 'request' &&
+            e['http']?.method === method &&
+            e['http']?.route === route &&
+            e['story']?.id === id,
+        );
+      await vi.waitFor(() => expect(find()).toBeDefined());
+      return find() ?? {};
+    };
+    const { tag } = await open(id);
+    expect((await decide(id, 'approve', tag)).status).toBe(200);
+    const hidden = await decide(id, 'hide', (await open(id)).tag, {
+      reason: NOTE,
+    });
+    expect(hidden.status).toBe(200);
+    expect(
+      (await call('DELETE', `/v1/moderation/stories/${id}`, { who: ADMIN }))
+        .status,
+    ).toBe(204);
+    for (const [method, route] of [
+      ['GET', '/v1/moderation/stories/:id'],
+      ['POST', '/v1/moderation/stories/:id/approve'],
+      ['POST', '/v1/moderation/stories/:id/hide'],
+      ['DELETE', '/v1/moderation/stories/:id'],
+    ] as const) {
+      const event = await eventFor(method, route);
+      expect([route, event['story']]).toEqual([
+        route,
+        expect.objectContaining({ id, title }),
+      ]);
+      // Never hashed: no title fingerprint anywhere on the event.
+      expect(JSON.stringify(event)).not.toMatch(/title_hash/);
+    }
+    // The hide's note is request content: a fingerprint on success, the title beside it plain.
+    const hide = await eventFor('POST', '/v1/moderation/stories/:id/hide');
+    expect(hide['request']).toEqual({
+      body_hash: expect.stringMatching(/^hk1:/),
+      body_length: expect.any(Number),
+    });
   });
 
   it('send back and reject need a note of 1–2000 characters, which the person reads (REQ-MOD-056)', async () => {
