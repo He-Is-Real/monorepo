@@ -113,6 +113,7 @@ GKE Autopilot Spot Pods, about £3–5/month.
   `libs/contracts/openapi/api-public-read.yaml`, and api-user's integration tests and the stub's api-user half against
   `api-user.yaml`, so the stubs can't drift from the APIs.
 - **`crap-report.yml`** (every PR and push to `main`, its own workflow): scores every function in the services (apps but web, libs but web-ui) by CRAP from unit and integration coverage (`tools/scripts/crap-report.mjs`) into the run summary and a 90-day `crap-report` artifact. A report, not a gate: neither CI nor the deploy waits for it.
+- **`codeql.yml`** (every PR, push to `main` and weekly, its own workflow): GitHub CodeQL code scanning of the JavaScript/TypeScript and the workflows themselves (`actions`), from the sources with no build, default query suite (`.github/codeql/codeql-config.yml` skips build output and test fixtures). Alerts land under Security > Code scanning. Never a deploy gate: neither CI's required check nor `tofu-apply.yml` waits for it.
 - **`images.yml`** ("Release Images", every push to `main`; it skips the build when no service
   changed) and **`snapshot-images.yml`** (manual, any branch): build the services whose code
   changed, side by side in one job, and push them to `apps` / `apps-scratch`. Which build each
