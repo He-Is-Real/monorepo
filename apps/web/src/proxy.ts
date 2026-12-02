@@ -159,7 +159,7 @@ const isStaticFile = (pathname: string) =>
  * The Permissions-Policy switches off device features no page uses. Full screen, picture in
  * picture, encrypted media and autoplay are left out on purpose: their default lets the Bunny
  * player frames have them through their `allow` attribute, and clipboard writes (Copy link) are
- * left at their default too. No HSTS until Joel decides it; X-Powered-By is off in next.config.js.
+ * left at their default too. No HSTS: Cloudflare's "Always Use HTTPS" forces HTTPS (HDR-5); X-Powered-By is off in next.config.js.
  */
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'none'",

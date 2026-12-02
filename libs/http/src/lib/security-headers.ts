@@ -14,7 +14,7 @@ import helmet from 'helmet';
  *   `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` (Helmet's default is SAMEORIGIN),
  *   no `X-Powered-By`, and `X-XSS-Protection: 0` (switches off the old browsers' filter, as
  *   OWASP advises).
- * - off: `Strict-Transport-Security` (until Joel decides it), and the ones that only act on pages or
+ * - off: `Strict-Transport-Security` (Cloudflare's "Always Use HTTPS" forces HTTPS instead; HDR-5), and the ones that only act on pages or
  *   on retired software: `Cross-Origin-Opener-Policy`, `Origin-Agent-Cluster`, `Referrer-Policy`,
  *   `X-DNS-Prefetch-Control`, `X-Download-Options` (old Internet Explorer) and
  *   `X-Permitted-Cross-Domain-Policies` (Flash and Acrobat). `Cross-Origin-Embedder-Policy` is
