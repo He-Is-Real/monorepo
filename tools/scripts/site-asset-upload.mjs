@@ -109,6 +109,8 @@ const library = `${API}/library/${encodeURIComponent(target.libraryId)}`;
 async function call(method, path, body, contentType = 'application/json') {
   const res = await fetch(`${library}${path}`, {
     method,
+    // The key goes to Bunny only: a redirect elsewhere fails the call.
+    redirect: 'error',
     headers: {
       AccessKey: key,
       Accept: 'application/json',
