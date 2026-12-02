@@ -10,14 +10,25 @@
 // An exception only where splitting would truly make the code worse: an eslint-disable comment on
 // the smallest scope, with the reason after `--`.
 
-/** Tests, their helpers and fixtures, and generated output: exempt from the size limits. */
+/**
+ * Tests, their helpers and fixtures, and generated output: exempt from the size limits. Every test
+ * runner's include pattern in the repository falls under one of these (Vitest `*.spec.ts` in `src`,
+ * `integration/`, `scale/`, `compat/`; Jest `*.spec.tsx`/`*.test.*`; Playwright `*.e2e.ts` in
+ * `apps/web/e2e`, `*.behaviour.ts` and `*.developer.ts` in `apps/dev-seed/behavioural`; Node's
+ * runner `tests/*.test.mjs`), with each suite's helper folder.
+ */
 export const TEST_FILES = [
   '**/*.spec.*',
   '**/*.test.*',
   '**/*.*-spec.*', // int-spec, scale-spec, compat-spec
+  '**/*.e2e.*',
+  '**/*.behaviour.*',
+  '**/*.developer.*',
   '**/e2e/**',
+  '**/behavioural/**',
   '**/integration/**',
   '**/scale/**',
+  '**/compat/**',
   '**/tests/**',
   '**/testing/**',
   '**/testing.ts',
