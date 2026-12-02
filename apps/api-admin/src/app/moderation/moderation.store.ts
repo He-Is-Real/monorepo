@@ -260,7 +260,7 @@ const DECIDE_SQL = `BEGIN TRANSACTION;
   IF $e = NONE { THROW 'moderation_cmd:not_written' };
   SELECT version, record::id(currentStatus) AS entry,
     IF mediaFile != NONE { record::id(mediaFile) } AS media,
-    IF image != NONE { record::id(image.file) } AS image
+    IF image != NONE { record::id(image.file) } AS image, title
   FROM ONLY $story;
   COMMIT TRANSACTION;`;
 
@@ -269,6 +269,7 @@ interface Decided {
   entry: string;
   media?: string | null;
   image?: string | null;
+  title?: string;
 }
 
 /**
@@ -288,7 +289,7 @@ const DELETE_SQL = `BEGIN TRANSACTION;
     WHERE story = $story AND format != 'image' AND removedAt = NONE);
   LET $gone = (DELETE $story RETURN BEFORE);
   IF array::len($gone) = 0 { THROW 'moderation_cmd:not_written' };
-  $videos;
+  { videos: $videos, title: $gone[0].title };
   COMMIT TRANSACTION;`;
 
 /** What the list asks for: its state, order and filters, and the page. */
@@ -384,7 +385,10 @@ export class ModerationStore {
     return video ?? undefined;
   }
 
-  /** Runs one decision; answers the story's version and the tag the next decision names. */
+  /**
+   * Runs one decision; answers the story's version, the tag the next decision names and the
+   * story's title (for the request's event, LGG-3).
+   */
   async decide(input: {
     id: string;
     reviewed: Reviewed;
@@ -394,7 +398,7 @@ export class ModerationStore {
     staffEmail?: string;
     comment?: string;
     anyway?: boolean;
-  }): Promise<{ version: number; tag: string }> {
+  }): Promise<{ version: number; tag: string; title?: string }> {
     const run = (skip: boolean) =>
       retryOnConflict(
         () =>
@@ -432,6 +436,7 @@ export class ModerationStore {
     const row = results.at(-2) as Decided;
     return {
       version: row.version,
+      title: row.title,
       tag: reviewTag({
         entry: row.entry,
         media: row.media ?? null,
@@ -440,14 +445,16 @@ export class ModerationStore {
     };
   }
 
-  /** Deletes the story (see DELETE_SQL); answers its videos' ids at Bunny. */
-  async deleteStory(id: string): Promise<{ videos: string[] }> {
+  /** Deletes the story (see DELETE_SQL); answers its videos' ids at Bunny and its title. */
+  async deleteStory(id: string): Promise<{ videos: string[]; title?: string }> {
     try {
       const results = await retryOnConflict(
         () => runQuery(this.db, DELETE_SQL, { id }),
         { record: `story:${id}` },
       );
-      return { videos: (results.at(-2) ?? []) as string[] };
+      const gone = results.at(-2) as
+        { videos?: string[]; title?: string } | undefined;
+      return { videos: gone?.videos ?? [], title: gone?.title };
     } catch (err) {
       throw decisionProblem(err);
     }

@@ -12,6 +12,7 @@ import {
   trimmedTextLength,
 } from '@heisreal/database';
 import { recordKey } from '@heisreal/http';
+import { currentEvent } from '@heisreal/logging/event';
 import type { SurrealQueryable } from 'surrealdb';
 import {
   type CreateInput,
@@ -81,9 +82,12 @@ export class StoryCommands {
     input: CreateInput,
     idempotency: { scope: IdempotencyScope; requestHash: string },
   ): Promise<CommandResult> {
+    storyOnEvent(undefined, input.title);
     for (let attempt = 1; ; attempt++) {
       try {
-        return await this.createOnce(input, idempotency);
+        const result = await this.createOnce(input, idempotency);
+        storyOnEvent(result.id);
+        return result;
       } catch (err) {
         if (attempt < SLUG_ATTEMPTS && isSlugClash(err)) continue;
         throw err;
@@ -136,11 +140,13 @@ export class StoryCommands {
     ifMatch: number,
     patch: StoryFields,
   ): Promise<CommandResult> {
+    storyOnEvent(id, patch.title);
     try {
       return await retryOnConflict(
         async () => {
           const current = await this.stories.get(id);
           if (!current) throw new NotFoundException();
+          if (typeof patch.title !== 'string') storyOnEvent(id, current.title);
           if (current.version !== ifMatch) throw new StaleVersionException();
           if (!EDITABLE.includes(current.status)) throw storyLocked();
           if (
@@ -211,6 +217,7 @@ export class StoryCommands {
     senderIp?: string,
     senderEmail?: string,
   ): Promise<CommandResult> {
+    storyOnEvent(id);
     try {
       const { response } = await runIdempotent(
         this.person,
@@ -219,6 +226,7 @@ export class StoryCommands {
         async () => {
           const current = await this.stories.read(id);
           if (!current) throw new NotFoundException();
+          storyOnEvent(id, current.title);
           if (current.version !== ifMatch) throw new StaleVersionException();
           if (!EDITABLE.includes(current.status)) throw notSubmittable();
           checkSubmittable(current, await this.stories.settings());
@@ -255,6 +263,7 @@ export class StoryCommands {
    * needed, and nothing in it changes.
    */
   async startEditing(id: string, ifMatch: number): Promise<CommandResult> {
+    storyOnEvent(id);
     try {
       return await retryOnConflict(
         async () => {
@@ -269,15 +278,17 @@ export class StoryCommands {
            LET $e = (CREATE ONLY storyStatusLog CONTENT {
              story: type::record('story', $id), action: 'editStarted' } RETURN id);
            IF $e = NONE { THROW 'story_cmd:not_written' };
-           LET $u = (SELECT id, version FROM ONLY type::record('story', $id));
+           LET $u = (SELECT id, version, title FROM ONLY type::record('story', $id));
            $u;
            COMMIT TRANSACTION;`,
             { id, version: ifMatch, from: CAN_START_EDITING },
           );
-          const row = requireWritten<{ id: string; version: number }>(
-            results[results.length - 2],
-            'story',
-          );
+          const row = requireWritten<{
+            id: string;
+            version: number;
+            title?: string;
+          }>(results[results.length - 2], 'story');
+          storyOnEvent(id, row.title);
           return { id: recordKey(row.id), version: row.version };
         },
         { record: `story:${id}` },
@@ -296,6 +307,7 @@ export class StoryCommands {
    * housekeeping's final pass after late uploads and as the backup. The rows themselves stay: the upload limits count them for 7 days.
    */
   async delete(id: string, ifMatch: number): Promise<{ videos: string[] }> {
+    storyOnEvent(id);
     try {
       return await retryOnConflict(
         async () => {
@@ -310,11 +322,14 @@ export class StoryCommands {
              WHERE story = type::record('story', $id) AND format != 'image' AND removedAt = NONE);
            LET $gone = (DELETE type::record('story', $id) RETURN BEFORE);
            IF array::len($gone) = 0 { THROW 'story_cmd:not_written' };
-           $videos;
+           { videos: $videos, title: $gone[0].title };
            COMMIT TRANSACTION;`,
             { id, version: ifMatch },
           );
-          return { videos: (results[results.length - 2] ?? []) as string[] };
+          const gone = results[results.length - 2] as
+            { videos?: string[]; title?: string } | undefined;
+          storyOnEvent(id, gone?.title);
+          return { videos: gone?.videos ?? [] };
         },
         { record: `story:${id}` },
       );
@@ -446,4 +461,13 @@ function submitStatements(share: boolean): string {
               IF $e = NONE { THROW 'story_cmd:not_written' };
               LET $u = (SELECT id, version FROM ONLY type::record('story', $id));
               LET $result = { id: $u.id, version: $u.version };`;
+}
+
+/**
+ * The story this request is about, on its wide event (LGG-3, Joel 2026-12-02): its id, and its
+ * title in plain whenever this request already has it in hand (never hashed, never an extra
+ * read). Without a title the id alone is enough.
+ */
+function storyOnEvent(id: string | undefined, title?: string | null): void {
+  currentEvent()?.set({ story: { id, title: title ?? undefined } });
 }
