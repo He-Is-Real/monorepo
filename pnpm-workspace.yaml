@@ -20,3 +20,4 @@ overrides:
   terser@>=5.0.0 <5.51.3: ^5.51.3 # GHSA-6jpm-p5cq-9q44, via webpack
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0 # GHSA-ghv9-86vm-4v8m, via eslint and nx
   glob@>=13.0.5 <14.0.6: ^14.0.6 # GHSA-qxr8-q827-836c, via jest
+  '@typescript-eslint/typescript-estree>minimatch': ^11.0.8 # GHSA ReDoS in minimatch 10; ts-eslint >= 8.73 asks for 11 itself
