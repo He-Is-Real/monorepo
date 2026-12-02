@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@heisreal/policy-watch';
 import { DATASET } from '../src/app/dataset';
 import { API_URL } from './playwright.config';
 

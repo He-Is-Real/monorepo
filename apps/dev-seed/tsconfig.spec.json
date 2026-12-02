@@ -21,6 +21,9 @@
     },
     {
       "path": "../../libs/database/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/policy-watch/tsconfig.lib.json"
     }
   ]
 }

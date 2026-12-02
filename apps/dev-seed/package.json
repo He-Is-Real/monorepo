@@ -153,6 +153,7 @@
   },
   "devDependencies": {
     "@heisreal/database": "workspace:*",
+    "@heisreal/policy-watch": "workspace:*",
     "@heisreal/story-cards": "workspace:*"
   }
 }

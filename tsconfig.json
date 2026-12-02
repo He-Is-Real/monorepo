@@ -22,6 +22,9 @@
       "path": "./libs/secrets"
     },
     {
+      "path": "./libs/policy-watch"
+    },
+    {
       "path": "./libs/database"
     },
     {

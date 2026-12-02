@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@heisreal/policy-watch';
 import {
   codeSent,
   expectClerkTargetsFullSize,

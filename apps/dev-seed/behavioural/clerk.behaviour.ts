@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@heisreal/policy-watch';
 import { expectClerkTargetsFullSize, expectFitsScreen } from './clerk-card';
 
 // web on dev with the real Clerk dev instance, whose script loads from Clerk over the internet.

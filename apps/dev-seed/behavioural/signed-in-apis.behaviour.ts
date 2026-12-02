@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '@heisreal/policy-watch';
 import { API_ADMIN_URL, API_USER_URL, WEB_URL } from './playwright.config';
 
 // api-user and api-admin on dev: they start with the deployed configuration (Clerk settings,

@@ -60,10 +60,13 @@
       "path": "../../libs/logging"
     },
     {
+      "path": "../../libs/http"
+    },
+    {
       "path": "../../libs/web-ui"
     },
     {
-      "path": "../../libs/http"
+      "path": "../../libs/policy-watch"
     },
     {
       "path": "../../libs/contracts"

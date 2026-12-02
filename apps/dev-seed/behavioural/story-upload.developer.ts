@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@heisreal/policy-watch';
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { execFileSync } from 'node:child_process';
 import BUNNY_MEDIA from '../src/app/bunny-media.json';

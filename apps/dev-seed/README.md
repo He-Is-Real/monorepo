@@ -112,3 +112,9 @@ unsigned or with a moved expiry get 403 from Bunny, and so do the images of unpu
 stub can't prove this; the CSS is the library's custom head, `modules/bunny/player-head.html`). The media
 checks need signing on in dev (`api_public_read_media`, `infra/terraform/README.md`, "Media token
 auth").
+
+Every browser test here takes `test` from `@heisreal/policy-watch` (lint enforces it), as the
+website's e2e tests do: a test fails when a page, a frame (Clerk's, Stripe's and Bunny's too) or a
+worker reports that the page policy refused, or would refuse, a load. The policy has no report
+address, so this is where a refusal is caught (HDR-4). The failure lists each refusal's directive,
+address and page.

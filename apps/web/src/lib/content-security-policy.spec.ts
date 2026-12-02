@@ -1,3 +1,22 @@
+import { buildPolicy } from './content-security-policy';
+
+describe('buildPolicy', () => {
+  it('never carries a report address, whatever the environment gives it (REQ-DIR-034)', () => {
+    const policy = buildPolicy({
+      clerkHost: 'clerk.example.com',
+      apis: ['https://api-user.example', 'https://api-admin.example'],
+      bunny: {
+        player: 'https://player.example',
+        pictures: ['https://pictures.example'],
+        storage: 'https://storage.example',
+      },
+      development: true,
+    });
+    expect(policy).toMatch(/^default-src 'self'; /);
+    expect(policy).not.toMatch(/report-(uri|to)/);
+  });
+});
+
 describe('pagePolicy with a malformed Clerk key', () => {
   const saved = process.env['CLERK_PUBLISHABLE_KEY'];
   afterEach(() => {
@@ -14,7 +33,6 @@ describe('pagePolicy with a malformed Clerk key', () => {
         .spyOn(console, 'error')
         .mockImplementation(() => undefined);
       jest.isolateModules(() => {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { pagePolicy } = require('./content-security-policy');
         let policy = '';
         expect(() => (policy = pagePolicy())).not.toThrow();

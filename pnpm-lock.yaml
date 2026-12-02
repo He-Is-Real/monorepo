@@ -444,6 +444,9 @@ importers:
       '@heisreal/database':
         specifier: workspace:*
         version: link:../../libs/database
+      '@heisreal/policy-watch':
+        specifier: workspace:*
+        version: link:../../libs/policy-watch
       '@heisreal/story-cards':
         specifier: workspace:*
         version: link:../../libs/story-cards
@@ -553,6 +556,9 @@ importers:
       '@heisreal/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts
+      '@heisreal/policy-watch':
+        specifier: workspace:*
+        version: link:../../libs/policy-watch
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3
@@ -752,6 +758,8 @@ importers:
       '@opentelemetry/sdk-trace':
         specifier: ^3.1.1
         version: 3.1.1(@opentelemetry/api@1.10.0)
+
+  libs/policy-watch: {}
 
   libs/roles:
     dependencies:
