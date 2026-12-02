@@ -4,6 +4,7 @@ import {
   isTransactionConflict,
   retryOnConflict,
   runQuery,
+  trimmedTextLength,
 } from './query';
 import { requestHash } from './idempotency';
 
@@ -84,5 +85,26 @@ describe('requestHash', () => {
       requestHash({ b: [1, { d: 3, c: 2 }], a: 1 }),
     );
     expect(requestHash({ a: 1 })).not.toBe(requestHash({ a: 2 }));
+  });
+});
+
+// The API's copy of fn::text::trimmed_length: the same spaces stripped at each end, counted in
+// characters, in time that grows with the text (CodeQL js/polynomial-redos: a regex end-trim took
+// seconds on a long run of spaces followed by a letter).
+describe('trimmedTextLength', () => {
+  it.each([
+    ['no text', undefined, 0],
+    ['null', null, 0],
+    ['only spaces', ' \n\t\u00A0\u3000\u2028\u2029\u0085\uFEFF', 0],
+    ['spaces at both ends', '  \n abc \u0085\uFEFF', 3],
+    ['spaces inside kept', '\u00A0a  b\u3000', 4],
+    ['astral characters counted once', ' \u{1F600}x ', 2],
+  ])('counts %s (REQ-SHR-036, REQ-SHR-037)', (_, text, length) => {
+    expect(trimmedTextLength(text)).toBe(length);
+  });
+
+  it('counts a long run of spaces between letters at once (REQ-SHR-036)', () => {
+    expect(trimmedTextLength(`a${' '.repeat(1_000_000)}b`)).toBe(1_000_002);
+    expect(trimmedTextLength(`${' '.repeat(1_000_000)}b`)).toBe(1);
   });
 });

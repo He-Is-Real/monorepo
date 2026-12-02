@@ -137,6 +137,8 @@ export async function deleteStoryImage(
   const res = await timedFetch('bunny')(`${edgeStorageBase(zone)}/${path}`, {
     method: 'DELETE',
     headers: { AccessKey: zone.password },
+    // The zone's password goes to Bunny only: a redirect fails the delete.
+    redirect: 'error',
     signal: AbortSignal.timeout(10_000),
   });
   await res.body?.cancel().catch(() => undefined);
@@ -167,6 +169,8 @@ export async function deleteStoryFolder(
     {
       method: 'DELETE',
       headers: { AccessKey: zone.password },
+      // The zone's password goes to Bunny only: a redirect fails the delete.
+      redirect: 'error',
       signal: AbortSignal.timeout(10_000),
     },
   );
