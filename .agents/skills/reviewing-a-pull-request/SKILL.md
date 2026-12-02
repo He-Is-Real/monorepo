@@ -57,8 +57,12 @@ Read every changed file in full, not only the changed lines, and search for call
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
    problem under "Design concerns".
 6. Open the summary of the pull request's `CRAP report` run (or `crap-report.md` in its `crap-report`
-   artifact) and read "Functions this pull request adds or changes". For each one with a high score (high complexity, low coverage), say whether it needs
-   tests or splitting, as a finding of the usual kind. A score alone never blocks a merge.
+   artifact) and read "Functions this pull request adds or changes". A warning there (over 30, or over
+   the function's own ceiling) is resolved by splitting the function, a test at the right level (root
+   `AGENTS.md`, "Tests": never a unit test just for coverage), or raising the function's ceiling with
+   a reason in `tools/crap-exceptions.json`. Judge both the reason and the ceiling value (the score
+   rounded up, never higher); say so as a finding when either is not sensible, or when a warning is
+   left unresolved. A warning alone never blocks a merge.
 7. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
    protection on every sibling path; inputs a checker and its consumer read differently; error paths that
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;

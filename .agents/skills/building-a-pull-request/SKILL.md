@@ -32,7 +32,11 @@ decides database, API and behaviour changes". Follow it; this skill does not rep
 7. Open the pull request (body below).
 8. When the pull request touches keys, sign-in, access roles, Bunny settings or workflows, run
    security-review on your own changes. It reads the pushed branch, so commit and push first.
-9. Wait for the pipeline and fix failures until it is green.
+9. Wait for the pipeline and fix failures until it is green. Then read the `CRAP report` run's summary:
+   resolve each warning on a function you added or changed (over 30, or over its own ceiling) by
+   splitting it, a test at the right level ("Tests" in the root `AGENTS.md`: never a unit test just
+   for coverage), or raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with
+   a reason. A warning alone never blocks a merge.
 10. Remove every temp folder and extra worktree you made.
 11. Send the final report (below).
 

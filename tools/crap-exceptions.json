@@ -1,0 +1,37 @@
+[
+  {
+    "file": "apps/dev-seed/src/media/upload.ts",
+    "function": "Async function 'main'",
+    "ceiling": 132,
+    "reason": "A developer runs this once by hand to upload the dev seed media to Bunny; it skips what is already there, has --dry-run, and is checked by running it on dev. No deployed service or Job runs it, and a unit test would only stub Bunny.",
+    "date": "2026-12-02"
+  },
+  {
+    "file": "apps/dev-seed/src/media/upload.ts",
+    "function": "Async function 'uploadClip'",
+    "ceiling": 156,
+    "reason": "Part of the developer-run upload of the dev seed media to Bunny, checked by running it on dev. No deployed service or Job runs it, and a unit test would only stub Bunny.",
+    "date": "2026-12-02"
+  },
+  {
+    "file": "apps/dev-seed/src/media/bunny.ts",
+    "function": "Async method 'waitForVideo'",
+    "ceiling": 72,
+    "reason": "Waits for Bunny to encode a dev seed clip, only in the developer-run upload, checked by running it on dev. A unit test would only stub Bunny and the clock.",
+    "date": "2026-12-02"
+  },
+  {
+    "file": "apps/dev-seed/src/media/bunny.ts",
+    "function": "Function 'recordClip'",
+    "ceiling": 56,
+    "reason": "Checks Bunny's encode result against the dummy media spec in the developer-run upload and stops on any mismatch, so a run on dev is its test. Only dev seed data depends on it.",
+    "date": "2026-12-02"
+  },
+  {
+    "file": "apps/dev-seed/src/media/generate.ts",
+    "function": "Function 'generateImage'",
+    "ceiling": 72,
+    "reason": "A developer runs this once to make the dummy images with ffmpeg; it checks each file with ffprobe against the spec as it goes. No deployed service or Job runs it, and a unit test would only stub ffmpeg.",
+    "date": "2026-12-02"
+  }
+]

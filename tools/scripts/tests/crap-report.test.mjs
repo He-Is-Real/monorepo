@@ -1,7 +1,8 @@
 // The CRAP report's sums (tools/scripts/crap-report.mjs): the formula, statements counted for the
 // innermost function only, coverage merged across runs, and an unloaded file counted as 0%. Then
 // the pull-request section: a real `git diff --unified=0` in a scratch repository mapped to the
-// functions it touches, and the complexity on the base.
+// functions it touches, and the complexity on the base. Then the warnings: over 30 or over a
+// function's own ceiling, the annotations, and the exceptions file's checks.
 //
 //   node --test tools/scripts/tests/crap-report.test.mjs
 import assert from 'node:assert/strict';
@@ -12,12 +13,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  annotations,
+  applyExceptions,
   baseComplexity,
   crap,
   gitPath,
   markdown,
   mergeCoverage,
   parseDiff,
+  readExceptions,
   score,
   touchedFunctions,
 } from '../crap-report.mjs';
@@ -431,4 +435,151 @@ test('paths with a space or a non-ASCII character keep their functions', () => {
   const head = files.map((file) => fn(file, "Function 'two'", 8, 10));
   assert.equal(touchedFunctions(head, changes).length, 3);
   assert.equal(gitPath('"b/a\\"b\\tc.ts"'), 'a"b\tc.ts');
+});
+
+const scored = (
+  crap,
+  name = "Function 'f'",
+  line = 1,
+  file = 'apps/x/src/a.ts',
+) => ({
+  crap,
+  complexity: 7,
+  coverage: 0.25,
+  name,
+  file,
+  line,
+  column: 0,
+});
+const entry = (fields) => ({
+  file: 'apps/x/src/a.ts',
+  function: "Function 'f'",
+  ceiling: 60,
+  reason: 'a developer-run tool',
+  date: '2026-12-02',
+  ...fields,
+});
+const apply = (rows, entries) => {
+  const read = readExceptions(JSON.stringify(entries));
+  const applied = applyExceptions(rows, read.entries);
+  for (const [r, e] of applied.ceilings) r.exception = e;
+  return [...read.problems, ...applied.problems];
+};
+
+test('over 30 warns with an annotation; 30 does not; a ceiling moves the line for that function only', () => {
+  const at30 = scored(30, "Function 'a'", 1);
+  const over = scored(30.1, "Function 'b'", 5, 'apps/x/src/odd, name:1.ts');
+  const under = scored(56, "Function 'f'", 9);
+  const above = scored(57, "Function 'f'", 20);
+  apply(
+    [at30, over, under, above],
+    [entry({ ceiling: 56 }), entry({ ceiling: 56 })],
+  );
+  // Workflow commands escape % as %25 (GitHub shows "25%"), and , and : in a property.
+  assert.deepEqual(annotations([at30, over, under, above]), [
+    "::warning file=apps/x/src/odd%2C name%3A1.ts,line=5,title=CRAP 30.1::Function 'b': complexity 7, coverage 25%25. Split it, test it at the right level, or raise its ceiling with a reason",
+    "::warning file=apps/x/src/a.ts,line=20,title=CRAP 57::Function 'f': complexity 7, coverage 25%25, over its ceiling of 56. Split it, test it at the right level, or raise its ceiling with a reason",
+  ]);
+});
+
+test('the summary lists every warned function, past the 10 annotations GitHub shows', () => {
+  const rows = Array.from({ length: 12 }, (_, i) =>
+    scored(40 + i, `Function 'f${i}'`, i + 1),
+  );
+  const kept = scored(70, "Function 'f'", 50);
+  apply([...rows, kept], [entry({ ceiling: 70 })]);
+  const runs = [{ config: 'apps/x/vitest.config.mts', passed: true }];
+  const all = [...rows, kept];
+  for (const md of [
+    markdown({
+      rows: all,
+      runs,
+      changed: all.map((r) => ({ ...r, base: 'new' })),
+    }),
+    markdown({ rows: all, runs }),
+  ]) {
+    assert.match(md, /⚠️ 12 over 30/);
+    for (let i = 0; i < 12; i += 1)
+      assert.match(md, new RegExp(`Function 'f${i}'`));
+    assert.match(md, /ceiling 70: a developer-run tool/);
+  }
+  assert.equal(annotations(all).length, 12);
+});
+
+test('the exceptions file: each entry needs a reason and a ceiling above 30', () => {
+  const problems = readExceptions(
+    JSON.stringify([
+      entry({ reason: ' ' }),
+      entry({ ceiling: undefined }),
+      entry({ ceiling: '60' }),
+      entry({ ceiling: 30 }),
+      entry({ date: 'today' }),
+      { reason: 'x' },
+    ]),
+  );
+  assert.equal(problems.entries.length, 1);
+  assert.deepEqual(problems.problems, [
+    "entry 1 (`apps/x/src/a.ts` Function 'f') has no reason, so it raises nothing",
+    'entry 2 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
+    'entry 3 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
+    'entry 4 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
+    'entry 5 (`apps/x/src/a.ts` Function \'f\') needs a "date" as YYYY-MM-DD',
+    'entry 6 needs a "file" and a "function"',
+  ]);
+  assert.match(readExceptions('{').problems[0], /not valid JSON/);
+  assert.match(readExceptions('{}').problems[0], /JSON array/);
+});
+
+test('entries pair with functions by file, name and order; stale entries are reported', () => {
+  const first = scored(50, 'Arrow function', 3);
+  const second = scored(80, 'Arrow function', 9);
+  const low = scored(30, "Function 'low'", 20);
+  const lowered = scored(40.2, "Function 'lowered'", 30);
+  const exact = scored(40.2, "Function 'exact'", 40);
+  const problems = apply(
+    [second, first, low, lowered, exact],
+    [
+      entry({ function: 'Arrow function', ceiling: 50 }),
+      entry({ function: 'Arrow function', ceiling: 80 }),
+      entry({ function: "Function 'gone'" }),
+      entry({ function: "Function 'low'" }),
+      entry({ function: "Function 'lowered'", ceiling: 60 }),
+      entry({ function: "Function 'exact'", ceiling: 41 }),
+      entry({ file: 'apps/x/src/b.ts' }),
+    ],
+  );
+  assert.equal(first.exception.ceiling, 50);
+  assert.equal(second.exception.ceiling, 80);
+  assert.equal(low.exception, undefined);
+  assert.equal(exact.exception.ceiling, 41);
+  assert.deepEqual(problems, [
+    "entry 3 (`apps/x/src/a.ts` Function 'gone'): no such function any more; remove this exception",
+    "entry 4 (`apps/x/src/a.ts` Function 'low'): scores 30, 30 or under; remove this exception",
+    "entry 5 (`apps/x/src/a.ts` Function 'lowered'): scores 40.2, under its ceiling of 60; lower the ceiling to 41",
+    "entry 7 (`apps/x/src/b.ts` Function 'f'): no such function any more; remove this exception",
+  ]);
+
+  // One entry for two functions of that name: which one is meant is unknown, so neither.
+  const a = scored(50, 'Arrow function', 3);
+  const b = scored(80, 'Arrow function', 9);
+  assert.deepEqual(
+    apply([a, b], [entry({ function: 'Arrow function', ceiling: 80 })]),
+    [
+      'entry 1 (`apps/x/src/a.ts` Arrow function): 1 entries for 2 functions of that name; give one entry per function, in file order',
+    ],
+  );
+  assert.equal(b.exception, undefined);
+});
+
+test('problems in the exceptions file come first in the summary', () => {
+  const md = markdown({
+    rows: [scored(3)],
+    runs: [],
+    problems: ['entry 1 (x) has no reason, so it raises nothing'],
+  });
+  assert.match(
+    md,
+    /### Problems in `tools\/crap-exceptions\.json`\n\n- ⚠️ entry 1 \(x\) has no reason/,
+  );
+  assert.ok(md.indexOf('Problems in') < md.indexOf('| Functions |'));
 });

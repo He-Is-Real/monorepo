@@ -1,20 +1,39 @@
 #!/usr/bin/env node
-// CRAP report for the services (every app but web, and every lib but web-ui): a report, never a
-// gate (Joel 2026-12-01). Runs each project's unit and integration Vitest config with V8
-// coverage, takes each function's complexity from ESLint's `complexity` rule, and scores
+// CRAP report for the services (every app but web, and every lib but web-ui). Runs each
+// project's unit and integration Vitest config with V8 coverage, takes each function's complexity
+// from ESLint's `complexity` rule, and scores
 //   CRAP = complexity² × (1 − coverage)³ + complexity
 // where coverage is the share of the function's own statements (not those of functions inside
 // it) that any run executed. Writes crap-report.json and crap-report.md to the output folder and
 // the markdown to $GITHUB_STEP_SUMMARY when set. Exits 1 only when a test run or the script
-// itself failed (the report is still written); the scores never fail it.
+// itself failed (the report is still written); scores and the exceptions file never fail it.
 //
 //   node tools/scripts/crap-report.mjs [--out DIR] [--skip-tests] [--base REF]
 //
 // With --base (the pull-request workflow passes the target branch), the report starts with the
 // functions the branch adds or changes: those holding a line that `git diff --unified=0
 // <merge-base>...HEAD` adds or removes, each line counted for the innermost function on it (a
-// removed line on the base, carried to the same-named function), with
-// the function's complexity on the merge base (from the same ESLint rule) or "new".
+// removed line on the base, carried to the same-named function), with the function's complexity
+// on the merge base (from the same ESLint rule) or "new".
+//
+// Warnings, not a gate (J-2026-12-02): a function scoring over 30 (crap4j's line), or over its
+// own ceiling, is warned. On a pull request each such function the branch adds or changes gets a
+// GitHub warning annotation and is marked in its section; every summary lists all such functions
+// in the services.
+//
+// Ceilings: tools/crap-exceptions.json, a JSON array kept in file order, one entry per function:
+//   { "file": "apps/x/src/a.ts", "function": "Async function 'load'", "ceiling": 72,
+//     "reason": "why splitting or a test is not worth it here, in plain words",
+//     "date": "YYYY-MM-DD" }
+// An entry raises that one function's limit from 30 to its ceiling (a number above 30); it never
+// lets the function score anything. "function" is the name as this report shows it. When a file
+// has several functions of that name, give one entry per function: entries and functions pair up
+// in file order, and only when their counts match. A new ceiling is the function's score rounded
+// up, never higher. Raise one only when splitting or a test at the right level (AGENTS.md
+// "Tests") is not worth it, and say why. The summary warns about an entry with no reason or no
+// valid ceiling (it raises nothing), one whose function no longer exists, one whose function now
+// scores 30 or under ("remove this exception"), one whose ceiling is above the score rounded up
+// ("lower the ceiling": a ceiling only goes down), and a count that does not match.
 //
 // Integration configs start SurrealDB in Docker (libs/database's global setup). --skip-tests
 // reuses the coverage already in DIR/coverage.
@@ -33,6 +52,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const NOT_SERVICES = ['apps/web/', 'libs/web-ui/'];
+export const THRESHOLD = 30;
+const EXCEPTIONS = 'tools/crap-exceptions.json';
 const isService = (path) => !NOT_SERVICES.some((p) => path.startsWith(p));
 
 export const crap = (complexity, coverage) =>
@@ -427,21 +448,172 @@ function runWithCoverage(config, dir) {
 }
 
 const pct = (n) => `${Math.round(n * 100)}%`;
+const cell = (text) => String(text).replaceAll('|', '\\|');
+
+/**
+ * The exceptions file's text → { entries, problems }. An entry needs a file and a function; one
+ * with no reason, or a ceiling that is not a number above the threshold, raises nothing. A
+ * missing or malformed date is a problem only.
+ */
+export function readExceptions(text, threshold = THRESHOLD) {
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch (error) {
+    return {
+      entries: [],
+      problems: [`it is not valid JSON (${error.message})`],
+    };
+  }
+  if (!Array.isArray(list)) {
+    return { entries: [], problems: ['it must be a JSON array of entries'] };
+  }
+  const entries = [];
+  const problems = [];
+  list.forEach((entry, i) => {
+    const at = `entry ${i + 1}`;
+    if (
+      typeof entry?.file !== 'string' ||
+      typeof entry?.function !== 'string'
+    ) {
+      problems.push(`${at} needs a "file" and a "function"`);
+      return;
+    }
+    const what = `${at} (\`${entry.file}\` ${entry.function})`;
+    const bad = [];
+    if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
+      bad.push('has no reason');
+    }
+    if (!Number.isFinite(entry.ceiling) || entry.ceiling <= threshold) {
+      bad.push(`needs a "ceiling", a number above ${threshold}`);
+    }
+    if (bad.length > 0) {
+      problems.push(`${what} ${bad.join(' and ')}, so it raises nothing`);
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '')) {
+      problems.push(`${what} needs a "date" as YYYY-MM-DD`);
+    }
+    entries.push({ ...entry, reason: entry.reason.trim(), what });
+  });
+  return { entries, problems };
+}
+
+/**
+ * Scored rows and exception entries → { ceilings: row → { ceiling, reason }, problems }.
+ * Entries and rows of one file and name pair up in file order, and only when their counts match.
+ * A ceiling above the score rounded up is a problem: it should come down to that score, so a
+ * ceiling only ever goes down.
+ */
+export function applyExceptions(rows, entries, threshold = THRESHOLD) {
+  const ceilings = new Map();
+  const problems = [];
+  const id = (file, name) => `${file}\0${name}`;
+  const rowsBy = Map.groupBy(rows, (r) => id(r.file, r.name));
+  for (const [key, group] of Map.groupBy(entries, (e) =>
+    id(e.file, e.function),
+  )) {
+    const found = (rowsBy.get(key) ?? []).toSorted(
+      (a, b) => a.line - b.line || a.column - b.column,
+    );
+    if (found.length === 0) {
+      for (const e of group) {
+        problems.push(
+          `${e.what}: no such function any more; remove this exception`,
+        );
+      }
+      continue;
+    }
+    if (found.length !== group.length) {
+      problems.push(
+        `${group[0].what}: ${group.length} entries for ${found.length} functions of that name; give one entry per function, in file order`,
+      );
+      continue;
+    }
+    group.forEach((e, i) => {
+      const r = found[i];
+      if (r.crap <= threshold) {
+        problems.push(
+          `${e.what}: scores ${r.crap}, ${threshold} or under; remove this exception`,
+        );
+        return;
+      }
+      ceilings.set(r, { ceiling: e.ceiling, reason: e.reason });
+      if (Math.ceil(r.crap) < e.ceiling) {
+        problems.push(
+          `${e.what}: scores ${r.crap}, under its ceiling of ${e.ceiling}; lower the ceiling to ${Math.ceil(r.crap)}`,
+        );
+      }
+    });
+  }
+  return { ceilings, problems };
+}
+
+/** The most a row may score without a warning: its own ceiling, else the threshold. */
+const limit = (r, threshold) => r.exception?.ceiling ?? threshold;
+const warned = (r, threshold) => r.crap > limit(r, threshold);
+const overWhat = (r, threshold) =>
+  r.exception ? `its ceiling of ${r.exception.ceiling}` : threshold;
+
+const escapeData = (s) =>
+  s.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
+const escapeProperty = (s) =>
+  escapeData(s).replaceAll(':', '%3A').replaceAll(',', '%2C');
+
+/** GitHub warning annotations for the changed rows over their ceiling (or the threshold). */
+export function annotations(changed, threshold = THRESHOLD) {
+  return changed
+    .filter((r) => warned(r, threshold))
+    .map((r) => {
+      const ceiling = r.exception
+        ? `, over its ceiling of ${r.exception.ceiling}`
+        : '';
+      const message = `${r.name}: complexity ${r.complexity}, coverage ${pct(r.coverage)}${ceiling}. Split it, test it at the right level, or raise its ceiling with a reason`;
+      return `::warning file=${escapeProperty(r.file)},line=${r.line},title=${escapeProperty(`CRAP ${r.crap}`)}::${escapeData(message)}`;
+    });
+}
 
 const row = (r) =>
-  `| ${r.crap} | ${r.complexity} | ${pct(r.coverage)} | ${r.name.replaceAll('|', '\\|')} | \`${r.file}:${r.line}\` |`;
+  `| ${r.crap} | ${r.complexity} | ${pct(r.coverage)} | ${cell(r.name)} | \`${r.file}:${r.line}\` |`;
+const note = (r, threshold) => {
+  const over = warned(r, threshold) ? `**over ${overWhat(r, threshold)}**` : '';
+  if (!r.exception) return over;
+  const ceiling = `ceiling ${r.exception.ceiling}: ${cell(r.exception.reason)}`;
+  return over ? `${over}; ${ceiling}` : ceiling;
+};
+const warning = (count, threshold) =>
+  `**⚠️ ${count} over ${threshold} (or over their own ceiling).** For each: split it, test it at the right level, or raise its ceiling with a reason in \`${EXCEPTIONS}\`.`;
 
-/** rows: the scored rows; changed (pull requests only): rows the branch touches, with `base`. */
-export function markdown({ rows, runs, changed, top = 20 }) {
+/**
+ * rows: the scored rows, with `exception` ({ ceiling, reason }) where one applies; changed (pull
+ * requests only): rows the branch touches, with `base`; problems: the exceptions file's.
+ */
+export function markdown({
+  rows,
+  runs,
+  changed,
+  problems = [],
+  threshold = THRESHOLD,
+  top = 20,
+}) {
   const over = (n) => rows.filter((r) => r.crap > n).length;
   const failed = runs.filter((r) => !r.passed);
   const lines = [
     '## CRAP report (services)',
     '',
     'CRAP = complexity² × (1 − coverage)³ + complexity, per function; coverage from the unit and',
-    'integration tests. A report only, not a gate. Full list in the `crap-report` artifact.',
+    `integration tests. A score over ${threshold}, or over the function's own ceiling in`,
+    `\`${EXCEPTIONS}\`, is a warning, never a failure. Full list in the \`crap-report\` artifact.`,
     '',
   ];
+  if (problems.length > 0) {
+    lines.push(
+      `### Problems in \`${EXCEPTIONS}\``,
+      '',
+      ...problems.map((p) => `- ⚠️ ${p}`),
+      '',
+    );
+  }
   if (changed) {
     lines.push('### Functions this pull request adds or changes', '');
     if (changed.length === 0) {
@@ -450,13 +622,18 @@ export function markdown({ rows, runs, changed, top = 20 }) {
         '',
       );
     } else {
+      const count = changed.filter((r) => warned(r, threshold)).length;
       lines.push(
+        count === 0
+          ? `None over ${threshold} or over its own ceiling.`
+          : warning(count, threshold),
+        '',
         'Worst first. "Complexity on base" is from the merge base: "new" when the function is not',
         'there, "?" when its name is not unique enough to match.',
         '',
-        '| CRAP | Complexity | Coverage | Function | File | Complexity on base |',
-        '| --: | --: | --: | --- | --- | --: |',
-        ...changed.map((r) => `${row(r)} ${r.base} |`),
+        '| CRAP | Complexity | Coverage | Function | File | Complexity on base | Note |',
+        '| --: | --: | --: | --- | --- | --: | --- |',
+        ...changed.map((r) => `${row(r)} ${r.base} | ${note(r, threshold)} |`),
         '',
       );
     }
@@ -474,12 +651,25 @@ export function markdown({ rows, runs, changed, top = 20 }) {
       '',
     );
   }
+  const flagged = rows.filter((r) => warned(r, threshold));
+  if (flagged.length === 0) {
+    lines.push(`None over ${threshold} or over its own ceiling.`, '');
+  } else {
+    lines.push(
+      warning(flagged.length, threshold),
+      '',
+      '| CRAP | Complexity | Coverage | Function | File | Note |',
+      '| --: | --: | --: | --- | --- | --- |',
+      ...flagged.map((r) => `${row(r)} ${note(r, threshold)} |`),
+      '',
+    );
+  }
   lines.push(
     `Worst ${Math.min(top, rows.length)}:`,
     '',
-    '| CRAP | Complexity | Coverage | Function | File |',
-    '| --: | --: | --: | --- | --- |',
-    ...rows.slice(0, top).map(row),
+    '| CRAP | Complexity | Coverage | Function | File | Note |',
+    '| --: | --: | --: | --- | --- | --- |',
+    ...rows.slice(0, top).map((r) => `${row(r)} ${note(r, threshold)} |`),
     '',
   );
   return lines.join('\n');
@@ -520,6 +710,12 @@ async function main(argv) {
   const eslint = await complexityLinter();
   const functions = await complexities(eslint);
   const rows = score(functions, coverage);
+  const { entries, problems: fileProblems } = existsSync(join(repo, EXCEPTIONS))
+    ? readExceptions(readFileSync(join(repo, EXCEPTIONS), 'utf8'))
+    : { entries: [], problems: [] };
+  const { ceilings, problems: matchProblems } = applyExceptions(rows, entries);
+  for (const [r, exception] of ceilings) r.exception = exception;
+  const problems = [...fileProblems, ...matchProblems];
   const summary = runs.map(({ config, passed }) => ({ config, passed }));
   let changed;
   if (argv.includes('--base')) {
@@ -541,12 +737,13 @@ async function main(argv) {
     console.log(
       `Changed since ${since.mergeBase}: ${changed.length} functions`,
     );
+    for (const line of annotations(changed)) console.log(line);
   }
-  const md = markdown({ rows, runs: summary, changed });
+  const md = markdown({ rows, runs: summary, changed, problems });
   mkdirSync(out, { recursive: true });
   writeFileSync(
     join(out, 'crap-report.json'),
-    `${JSON.stringify({ runs: summary, changed, functions: rows }, null, 2)}\n`,
+    `${JSON.stringify({ threshold: THRESHOLD, runs: summary, problems, changed, functions: rows }, null, 2)}\n`,
   );
   writeFileSync(join(out, 'crap-report.md'), md);
   if (process.env.GITHUB_STEP_SUMMARY) {
