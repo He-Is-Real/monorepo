@@ -16,8 +16,12 @@ import {
   annotations,
   applyExceptions,
   baseComplexity,
+  complexityLinter,
   crap,
+  functionsIn,
   gitPath,
+  logLines,
+  lowerAnnotations,
   markdown,
   mergeCoverage,
   parseDiff,
@@ -296,7 +300,7 @@ test('a removal inside a function marks it; one between functions marks neither'
   }
 });
 
-test('the complexity on the base: matched by name and order, "new", or "?"', () => {
+test('the complexity on the base: matched by a unique name, "new", or "?"', () => {
   const head = [
     fn('src/new.ts', "Function 'kept'", 1, 3, 4),
     fn('src/new.ts', "Function 'added'", 5, 7, 2),
@@ -470,15 +474,15 @@ test('over 30 warns with an annotation; 30 does not; a ceiling moves the line fo
   const at30 = scored(30, "Function 'a'", 1);
   const over = scored(30.1, "Function 'b'", 5, 'apps/x/src/odd, name:1.ts');
   const under = scored(56, "Function 'f'", 9);
-  const above = scored(57, "Function 'f'", 20);
+  const above = scored(57, "Function 'g'", 20);
   apply(
     [at30, over, under, above],
-    [entry({ ceiling: 56 }), entry({ ceiling: 56 })],
+    [entry({ ceiling: 56 }), entry({ function: "Function 'g'", ceiling: 56 })],
   );
   // Workflow commands escape % as %25 (GitHub shows "25%"), and , and : in a property.
   assert.deepEqual(annotations([at30, over, under, above]), [
     "::warning file=apps/x/src/odd%2C name%3A1.ts,line=5,title=CRAP 30.1::Function 'b': complexity 7, coverage 25%25. Split it, test it at the right level, or raise its ceiling with a reason",
-    "::warning file=apps/x/src/a.ts,line=20,title=CRAP 57::Function 'f': complexity 7, coverage 25%25, over its ceiling of 56. Split it, test it at the right level, or raise its ceiling with a reason",
+    "::warning file=apps/x/src/a.ts,line=20,title=CRAP 57::Function 'g': complexity 7, coverage 25%25, over its ceiling of 56. Split it, test it at the right level, or raise its ceiling with a reason",
   ]);
 });
 
@@ -506,69 +510,161 @@ test('the summary lists every warned function, past the 10 annotations GitHub sh
   assert.equal(annotations(all).length, 12);
 });
 
-test('the exceptions file: each entry needs a reason and a ceiling above 30', () => {
-  const problems = readExceptions(
+test('the exceptions file: every field is type-checked, and nothing in it stops the report', () => {
+  const read = readExceptions(
     JSON.stringify([
       entry({ reason: ' ' }),
       entry({ ceiling: undefined }),
       entry({ ceiling: '60' }),
       entry({ ceiling: 30 }),
       entry({ date: 'today' }),
+      entry({ date: { toString: null } }),
+      entry({ reason: { toString: null } }),
       { reason: 'x' },
+      null,
+      entry({ function: ['x'] }),
+      entry({ ceiling: 1e300 }),
     ]),
   );
-  assert.equal(problems.entries.length, 1);
-  assert.deepEqual(problems.problems, [
-    "entry 1 (`apps/x/src/a.ts` Function 'f') has no reason, so it raises nothing",
-    'entry 2 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
-    'entry 3 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
-    'entry 4 (`apps/x/src/a.ts` Function \'f\') needs a "ceiling", a number above 30, so it raises nothing',
-    'entry 5 (`apps/x/src/a.ts` Function \'f\') needs a "date" as YYYY-MM-DD',
-    'entry 6 needs a "file" and a "function"',
+  assert.equal(read.entries.length, 3);
+  const f = "(`apps/x/src/a.ts` Function 'f')";
+  assert.deepEqual(read.problems, [
+    `entry 1 ${f} has no reason, so it raises nothing`,
+    `entry 2 ${f} needs a "ceiling", a number above 30, so it raises nothing`,
+    `entry 3 ${f} needs a "ceiling", a number above 30, so it raises nothing`,
+    `entry 4 ${f} needs a "ceiling", a number above 30, so it raises nothing`,
+    `entry 5 ${f} needs a "date" as YYYY-MM-DD`,
+    `entry 6 ${f} needs a "date" as YYYY-MM-DD`,
+    `entry 7 ${f} has no reason, so it raises nothing`,
+    'entry 8 needs a "file" and a "function", as text',
+    'entry 9 needs a "file" and a "function", as text',
+    'entry 10 needs a "file" and a "function", as text',
   ]);
   assert.match(readExceptions('{').problems[0], /not valid JSON/);
   assert.match(readExceptions('{}').problems[0], /JSON array/);
 });
 
-test('entries pair with functions by file, name and order; stale entries are reported', () => {
-  const first = scored(50, 'Arrow function', 3);
-  const second = scored(80, 'Arrow function', 9);
+test('an entry applies to the one function with its name; stale, ambiguous and doubled entries apply nothing', () => {
+  const twinA = scored(50, "Method 'run'", 3);
+  const twinB = scored(80, "Method 'run'", 9);
   const low = scored(30, "Function 'low'", 20);
   const lowered = scored(40.2, "Function 'lowered'", 30);
   const exact = scored(40.2, "Function 'exact'", 40);
-  const problems = apply(
-    [second, first, low, lowered, exact],
-    [
-      entry({ function: 'Arrow function', ceiling: 50 }),
-      entry({ function: 'Arrow function', ceiling: 80 }),
+  const doubled = scored(90, "Function 'doubled'", 50);
+  const read = readExceptions(
+    JSON.stringify([
+      entry({ function: "Method 'run'", ceiling: 80 }),
       entry({ function: "Function 'gone'" }),
       entry({ function: "Function 'low'" }),
       entry({ function: "Function 'lowered'", ceiling: 60 }),
       entry({ function: "Function 'exact'", ceiling: 41 }),
-      entry({ file: 'apps/x/src/b.ts' }),
-    ],
+      entry({ function: "Function 'doubled'", ceiling: 90 }),
+      entry({ function: "Function 'doubled'", ceiling: 95 }),
+    ]),
   );
-  assert.equal(first.exception.ceiling, 50);
-  assert.equal(second.exception.ceiling, 80);
-  assert.equal(low.exception, undefined);
-  assert.equal(exact.exception.ceiling, 41);
-  assert.deepEqual(problems, [
-    "entry 3 (`apps/x/src/a.ts` Function 'gone'): no such function any more; remove this exception",
-    "entry 4 (`apps/x/src/a.ts` Function 'low'): scores 30, 30 or under; remove this exception",
-    "entry 5 (`apps/x/src/a.ts` Function 'lowered'): scores 40.2, under its ceiling of 60; lower the ceiling to 41",
-    "entry 7 (`apps/x/src/b.ts` Function 'f'): no such function any more; remove this exception",
-  ]);
-
-  // One entry for two functions of that name: which one is meant is unknown, so neither.
-  const a = scored(50, 'Arrow function', 3);
-  const b = scored(80, 'Arrow function', 9);
+  const { ceilings, lower, problems } = applyExceptions(
+    [twinB, twinA, low, lowered, exact, doubled],
+    read.entries,
+  );
   assert.deepEqual(
-    apply([a, b], [entry({ function: 'Arrow function', ceiling: 80 })]),
+    [...ceilings].map(([r, e]) => [r.name, e.ceiling]),
     [
-      'entry 1 (`apps/x/src/a.ts` Arrow function): 1 entries for 2 functions of that name; give one entry per function, in file order',
+      ["Function 'lowered'", 60],
+      ["Function 'exact'", 41],
     ],
   );
-  assert.equal(b.exception, undefined);
+  assert.deepEqual(
+    lower.map(({ row: r, ceiling, to }) => [r.name, ceiling, to]),
+    [["Function 'lowered'", 60, 41]],
+  );
+  assert.deepEqual(problems, [
+    "entry 1 (`apps/x/src/a.ts` Method 'run'): 2 functions have this name, so it applies to none; rename one",
+    "entry 2 (`apps/x/src/a.ts` Function 'gone'): no such function any more; remove this exception",
+    "entry 3 (`apps/x/src/a.ts` Function 'low'): scores 30, 30 or under; remove this exception",
+    "entry 6 (`apps/x/src/a.ts` Function 'doubled'): 2 entries for the same function, so none applies; keep one",
+  ]);
+});
+
+test('functions are named by what encloses them, so reordering classes keeps each name', async () => {
+  const eslint = await complexityLinter();
+  const names = async (code) => {
+    const [result] = await eslint.lintText(code, {
+      filePath: join(repo, 'apps/x/src/a.ts'),
+    });
+    return functionsIn(result, 'apps/x/src/a.ts').map(
+      (f) => `${f.name} ${f.complexity}`,
+    );
+  };
+  const a = 'class A { run(x) { return x ? 1 : 2; } }\n';
+  const b =
+    'class B { run() { return [1].map((x) => x); } get g() { return 1; } }\n';
+  const rest = lines(
+    'const store = { load() {}, nested: { save: () => 1 } };',
+    'export default function () { return () => 2; }',
+    'function outer() { const inner = () => 1; return [1].map(() => 2); }',
+    'const C = class { constructor() {} };',
+  );
+  const expected = [
+    "Method 'A.run' 2",
+    "Method 'B.run' 1",
+    "Arrow function 'B.run.<anonymous 1>' 1",
+    "Getter 'B.g' 1",
+    "Method 'store.load' 1",
+    "Method 'store.nested.save' 1",
+    "Function '<anonymous 1>' 1",
+    "Arrow function '<anonymous 1>.<anonymous 1>' 1",
+    "Function 'outer' 1",
+    "Arrow function 'outer.inner' 1",
+    "Arrow function 'outer.<anonymous 1>' 1",
+    "Constructor 'C.constructor' 1",
+  ];
+  assert.deepEqual(await names(a + b + rest), expected);
+  assert.deepEqual((await names(b + a + rest)).sort(), expected.toSorted());
+});
+
+test('the job log gets only escaped annotations, never the summary', () => {
+  const forged = '\n::error::forged\n';
+  const r = scored(90, `Function 'f'${forged}`, 3);
+  const lowered = scored(40.2, "Function 'g'", 9);
+  const read = readExceptions(
+    JSON.stringify([
+      entry({
+        function: "Function 'g'",
+        ceiling: 60,
+        reason: `a tool${forged}`,
+      }),
+    ]),
+  );
+  const { ceilings, lower } = applyExceptions([r, lowered], read.entries);
+  for (const [row, e] of ceilings) row.exception = e;
+  const log = logLines({ changed: [r, lowered], lower }).join('\n');
+  assert.equal(log.split('\n').length, 2);
+  assert.ok(log.split('\n').every((l) => l.startsWith('::warning ')));
+  assert.doesNotMatch(log, /\n::error::/);
+  const md = markdown({ rows: [r, lowered], runs: [], lower });
+  assert.match(md, /ceiling 60: a tool ::error::forged \|/);
+});
+
+test('a ceiling above the score rounded up is annotated at the function and listed first', () => {
+  const r = scored(40.2, "Method 'Store.load'", 12, 'apps/x/src/store.ts');
+  const lower = [{ row: r, ceiling: 1e300, to: 41 }];
+  assert.deepEqual(lowerAnnotations(lower), [
+    "::warning file=apps/x/src/store.ts,line=12,title=CRAP ceiling 1e+300::Method 'Store.load' scores 40.2, under its ceiling of 1e+300. Lower the ceiling to 41 in tools/crap-exceptions.json",
+  ]);
+  const md = markdown({
+    rows: [r],
+    runs: [],
+    lower,
+    problems: ['entry 2 (x) has no reason, so it raises nothing'],
+    changed: [{ ...r, base: 'new' }],
+  });
+  assert.match(
+    md,
+    /- ⚠️ Method 'Store\.load' \(`apps\/x\/src\/store\.ts:12`\) scores 40\.2, under its ceiling of 1e\+300: lower the ceiling to 41\./,
+  );
+  const at = (text) => md.indexOf(text);
+  assert.ok(at('### Ceilings to lower') < at('### Problems in'));
+  assert.ok(at('### Problems in') < at('### Functions this pull request'));
 });
 
 test('problems in the exceptions file come first in the summary', () => {

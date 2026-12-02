@@ -15,7 +15,7 @@
   },
   {
     "file": "apps/dev-seed/src/media/bunny.ts",
-    "function": "Async method 'waitForVideo'",
+    "function": "Async method 'Bunny.waitForVideo'",
     "ceiling": 72,
     "reason": "Waits for Bunny to encode a dev seed clip, only in the developer-run upload, checked by running it on dev. A unit test would only stub Bunny and the clock.",
     "date": "2026-12-02"

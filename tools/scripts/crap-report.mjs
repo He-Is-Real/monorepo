@@ -21,19 +21,28 @@
 // GitHub warning annotation and is marked in its section; every summary lists all such functions
 // in the services.
 //
-// Ceilings: tools/crap-exceptions.json, a JSON array kept in file order, one entry per function:
-//   { "file": "apps/x/src/a.ts", "function": "Async function 'load'", "ceiling": 72,
+// Names: each function is named by its kind and its qualified name, the functions, classes and
+// named objects around it then its own name, joined by dots: "Async method 'Bunny.waitForVideo'".
+// An unnamed function is "<anonymous n>" under the name around it, n counting from 1 in source
+// order. The base matching and the exceptions file use these names, and only a name that is
+// unique in its file matches.
+//
+// Ceilings: tools/crap-exceptions.json, a JSON array, one entry per function:
+//   { "file": "apps/x/src/a.ts", "function": "Async method 'Store.load'", "ceiling": 72,
 //     "reason": "why splitting or a test is not worth it here, in plain words",
 //     "date": "YYYY-MM-DD" }
 // An entry raises that one function's limit from 30 to its ceiling (a number above 30); it never
-// lets the function score anything. "function" is the name as this report shows it. When a file
-// has several functions of that name, give one entry per function: entries and functions pair up
-// in file order, and only when their counts match. A new ceiling is the function's score rounded
-// up, never higher. Raise one only when splitting or a test at the right level (AGENTS.md
-// "Tests") is not worth it, and say why. The summary warns about an entry with no reason or no
-// valid ceiling (it raises nothing), one whose function no longer exists, one whose function now
-// scores 30 or under ("remove this exception"), one whose ceiling is above the score rounded up
-// ("lower the ceiling": a ceiling only goes down), and a count that does not match.
+// lets the function score anything. A new ceiling is the function's score rounded up, never
+// higher. Raise one only when splitting or a test at the right level (AGENTS.md "Tests") is not
+// worth it, and say why. A ceiling above the score rounded up gets a warning annotation at the
+// function and comes first in the summary ("lower the ceiling to n": a ceiling only goes down).
+// The summary also warns about an entry with no reason or no valid ceiling (it raises nothing), a
+// malformed date, one whose function no longer exists or now scores 30 or under ("remove this
+// exception"), one whose name matches several functions, and two entries for one function; those
+// apply no ceiling. Nothing in the file can stop the report.
+//
+// The summary is not echoed to the job log: names and reasons there would be read as workflow
+// commands. Only the escaped annotations are printed.
 //
 // Integration configs start SurrealDB in Docker (libs/database's global setup). --skip-tests
 // reuses the coverage already in DIR/coverage.
@@ -123,16 +132,18 @@ export function score(functions, coverage) {
 }
 
 /** ESLint set up to report every function's complexity with its whole range. */
-async function complexityLinter() {
+export async function complexityLinter() {
   const { ESLint } = await import('eslint');
   const { builtinRules } = await import('eslint/use-at-your-own-risk');
   const tseslint = (await import('typescript-eslint')).default;
   const core = builtinRules.get('complexity');
-  // The core rule, reporting every function (max 0) with its whole range, not just its head.
+  // The core rule, reporting every function (max 0) with its whole range, not just its head,
+  // under its qualified name (qualifiedNames).
   const all = {
     meta: core.meta,
-    create: (context) =>
-      core.create(
+    create: (context) => {
+      const paths = qualifiedNames();
+      const listeners = core.create(
         Object.create(context, {
           options: { value: [0] },
           report: {
@@ -140,13 +151,20 @@ async function complexityLinter() {
               context.report({
                 loc: node.loc,
                 message: JSON.stringify([
-                  nameOf(node, data.name),
+                  `${data.name.replace(/\s*'.*$/s, '')} '${paths.get(node)}'`,
                   data.complexity,
                 ]),
               }),
           },
         }),
-      ),
+      );
+      const prior = listeners[':function'];
+      listeners[':function'] = (node) => {
+        paths.enter(node);
+        prior?.(node);
+      };
+      return listeners;
+    },
   };
   return new ESLint({
     cwd: repo,
@@ -172,18 +190,86 @@ async function complexityLinter() {
   });
 }
 
-/** ESLint's name, plus the variable's for `const f = () => …`, which ESLint leaves unnamed. */
-function nameOf(node, name) {
+const FUNCTIONS = new Set([
+  'FunctionDeclaration',
+  'FunctionExpression',
+  'ArrowFunctionExpression',
+]);
+const MEMBERS = new Set([
+  'MethodDefinition',
+  'TSAbstractMethodDefinition',
+  'Property',
+  'PropertyDefinition',
+]);
+
+const keyName = (key, computed) => {
+  if (key.type === 'PrivateIdentifier') return `#${key.name}`;
+  if (!computed && key.type === 'Identifier') return key.name;
+  return key.type === 'Literal' ? String(key.value) : null;
+};
+
+/** A function's, class's or object's own name: its id, or the variable, member or property it is. */
+function ownName(node) {
+  if (node.id?.name) return node.id.name;
   const { parent } = node;
-  return !node.id &&
+  if (
     parent?.type === 'VariableDeclarator' &&
     parent.id.type === 'Identifier'
-    ? `${name} '${parent.id.name}'`
-    : name;
+  ) {
+    return parent.id.name;
+  }
+  if (MEMBERS.has(parent?.type) && parent.value === node) {
+    return keyName(parent.key, parent.computed);
+  }
+  if (
+    parent?.type === 'AssignmentExpression' &&
+    parent.right === node &&
+    parent.left.type === 'MemberExpression'
+  ) {
+    return keyName(parent.left.property, parent.left.computed);
+  }
+  return null;
+}
+
+/**
+ * Each function's qualified name, set on entering it (source order): the functions, classes and
+ * named objects around it, then its own name, joined by dots (`Bunny.waitForVideo`, `main.step`).
+ * An unnamed one is `<anonymous n>`, n counting the unnamed functions under the same name from 1.
+ */
+function qualifiedNames() {
+  const paths = new WeakMap();
+  const unnamed = new Map();
+  return {
+    get: (node) => paths.get(node),
+    enter(node) {
+      const around = [];
+      let outer = '';
+      for (let a = node.parent; a; a = a.parent) {
+        if (FUNCTIONS.has(a.type)) {
+          outer = paths.get(a);
+          break;
+        }
+        if (a.type === 'ClassDeclaration' || a.type === 'ClassExpression') {
+          around.unshift(ownName(a) ?? '<class>');
+        } else if (a.type === 'ObjectExpression') {
+          const name = ownName(a);
+          if (name) around.unshift(name);
+        }
+      }
+      const prefix = [outer, ...around].filter(Boolean).join('.');
+      let own = ownName(node);
+      if (own === null) {
+        const n = (unnamed.get(prefix) ?? 0) + 1;
+        unnamed.set(prefix, n);
+        own = `<anonymous ${n}>`;
+      }
+      paths.set(node, prefix ? `${prefix}.${own}` : own);
+    },
+  };
 }
 
 /** One ESLint result → functions ({ file, name, complexity, loc }). */
-function functionsIn(result, file) {
+export function functionsIn(result, file) {
   return result.messages.map((m) => {
     if (m.ruleId !== 'crap/complexity') {
       throw new Error(`${result.filePath}:${m.line}: ${m.message}`);
@@ -301,20 +387,14 @@ const onLine = (line) => (f) =>
   f.loc.start.line <= line && line <= f.loc.end.line;
 
 /**
- * fn's counterpart among `to` in file toFile: matched by name and order among functions of that
- * name; null when no function there has the name, undefined when the name appears a different
- * number of times on the two sides.
+ * fn's counterpart among `to` in file toFile, by name: null when no function there has the name,
+ * undefined when the name is not unique on either side (from: fn's own side).
  */
 export function counterpart(fn, from, to, toFile) {
-  const order = (a, b) =>
-    a.loc.start.line - b.loc.start.line ||
-    a.loc.start.column - b.loc.start.column;
-  const same = (fns, file) =>
-    fns.filter((f) => f.file === file && f.name === fn.name).sort(order);
-  const there = same(to, toFile);
+  const there = to.filter((f) => f.file === toFile && f.name === fn.name);
   if (there.length === 0) return null;
-  const here = same(from, fn.file);
-  return here.length === there.length ? there[here.indexOf(fn)] : undefined;
+  const here = from.filter((f) => f.file === fn.file && f.name === fn.name);
+  return there.length === 1 && here.length === 1 ? there[0] : undefined;
 }
 
 /**
@@ -448,12 +528,16 @@ function runWithCoverage(config, dir) {
 }
 
 const pct = (n) => `${Math.round(n * 100)}%`;
-const cell = (text) => String(text).replaceAll('|', '\\|');
+const cell = (text) => String(text).replace(/\s+/g, ' ').replaceAll('|', '\\|');
+
+/** Text from the exceptions file on one line, so it cannot break a list or table. */
+const oneLine = (text) => String(text).replace(/\s+/g, ' ').trim();
 
 /**
- * The exceptions file's text → { entries, problems }. An entry needs a file and a function; one
- * with no reason, or a ceiling that is not a number above the threshold, raises nothing. A
- * missing or malformed date is a problem only.
+ * The exceptions file's text → { entries, problems }. Every field is type-checked, and nothing in
+ * the file can stop the report. An entry needs a file and a function; one with no reason, or a
+ * ceiling that is not a number above the threshold, raises nothing. A missing or malformed date
+ * is a problem only.
  */
 export function readExceptions(text, threshold = THRESHOLD) {
   let list;
@@ -462,7 +546,7 @@ export function readExceptions(text, threshold = THRESHOLD) {
   } catch (error) {
     return {
       entries: [],
-      problems: [`it is not valid JSON (${error.message})`],
+      problems: [`it is not valid JSON (${oneLine(error.message)})`],
     };
   }
   if (!Array.isArray(list)) {
@@ -476,77 +560,85 @@ export function readExceptions(text, threshold = THRESHOLD) {
       typeof entry?.file !== 'string' ||
       typeof entry?.function !== 'string'
     ) {
-      problems.push(`${at} needs a "file" and a "function"`);
+      problems.push(`${at} needs a "file" and a "function", as text`);
       return;
     }
-    const what = `${at} (\`${entry.file}\` ${entry.function})`;
+    const what = `${at} (\`${oneLine(entry.file)}\` ${oneLine(entry.function)})`;
     const bad = [];
     if (typeof entry.reason !== 'string' || entry.reason.trim() === '') {
       bad.push('has no reason');
     }
-    if (!Number.isFinite(entry.ceiling) || entry.ceiling <= threshold) {
+    if (
+      typeof entry.ceiling !== 'number' ||
+      !Number.isFinite(entry.ceiling) ||
+      entry.ceiling <= threshold
+    ) {
       bad.push(`needs a "ceiling", a number above ${threshold}`);
     }
     if (bad.length > 0) {
       problems.push(`${what} ${bad.join(' and ')}, so it raises nothing`);
       return;
     }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.date ?? '')) {
+    if (
+      typeof entry.date !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+    ) {
       problems.push(`${what} needs a "date" as YYYY-MM-DD`);
     }
-    entries.push({ ...entry, reason: entry.reason.trim(), what });
+    entries.push({
+      file: entry.file,
+      function: entry.function,
+      ceiling: entry.ceiling,
+      reason: oneLine(entry.reason),
+      what,
+    });
   });
   return { entries, problems };
 }
 
 /**
- * Scored rows and exception entries → { ceilings: row → { ceiling, reason }, problems }.
- * Entries and rows of one file and name pair up in file order, and only when their counts match.
- * A ceiling above the score rounded up is a problem: it should come down to that score, so a
- * ceiling only ever goes down.
+ * Scored rows and exception entries → { ceilings: row → { ceiling, reason }, lower, problems }.
+ * An entry applies to the one function with its file and name; when it names none, more than
+ * one, or another entry names the same function, it applies nothing and is a problem. `lower`
+ * lists the entries whose ceiling is above the score rounded up ({ row, ceiling, to }): a
+ * ceiling only goes down.
  */
 export function applyExceptions(rows, entries, threshold = THRESHOLD) {
   const ceilings = new Map();
+  const lower = [];
   const problems = [];
   const id = (file, name) => `${file}\0${name}`;
   const rowsBy = Map.groupBy(rows, (r) => id(r.file, r.name));
   for (const [key, group] of Map.groupBy(entries, (e) =>
     id(e.file, e.function),
   )) {
-    const found = (rowsBy.get(key) ?? []).toSorted(
-      (a, b) => a.line - b.line || a.column - b.column,
-    );
-    if (found.length === 0) {
-      for (const e of group) {
-        problems.push(
-          `${e.what}: no such function any more; remove this exception`,
-        );
-      }
-      continue;
-    }
-    if (found.length !== group.length) {
+    const found = rowsBy.get(key) ?? [];
+    const e = group[0];
+    if (group.length > 1) {
       problems.push(
-        `${group[0].what}: ${group.length} entries for ${found.length} functions of that name; give one entry per function, in file order`,
+        `${e.what}: ${group.length} entries for the same function, so none applies; keep one`,
       );
-      continue;
-    }
-    group.forEach((e, i) => {
-      const r = found[i];
-      if (r.crap <= threshold) {
-        problems.push(
-          `${e.what}: scores ${r.crap}, ${threshold} or under; remove this exception`,
-        );
-        return;
-      }
+    } else if (found.length === 0) {
+      problems.push(
+        `${e.what}: no such function any more; remove this exception`,
+      );
+    } else if (found.length > 1) {
+      problems.push(
+        `${e.what}: ${found.length} functions have this name, so it applies to none; rename one`,
+      );
+    } else if (found[0].crap <= threshold) {
+      problems.push(
+        `${e.what}: scores ${found[0].crap}, ${threshold} or under; remove this exception`,
+      );
+    } else {
+      const r = found[0];
       ceilings.set(r, { ceiling: e.ceiling, reason: e.reason });
       if (Math.ceil(r.crap) < e.ceiling) {
-        problems.push(
-          `${e.what}: scores ${r.crap}, under its ceiling of ${e.ceiling}; lower the ceiling to ${Math.ceil(r.crap)}`,
-        );
+        lower.push({ row: r, ceiling: e.ceiling, to: Math.ceil(r.crap) });
       }
-    });
+    }
   }
-  return { ceilings, problems };
+  return { ceilings, lower, problems };
 }
 
 /** The most a row may score without a warning: its own ceiling, else the threshold. */
@@ -573,6 +665,22 @@ export function annotations(changed, threshold = THRESHOLD) {
     });
 }
 
+/** GitHub warning annotations at each function whose ceiling should come down. */
+export function lowerAnnotations(lower) {
+  return lower.map(({ row: r, ceiling, to }) => {
+    const message = `${r.name} scores ${r.crap}, under its ceiling of ${ceiling}. Lower the ceiling to ${to} in ${EXCEPTIONS}`;
+    return `::warning file=${escapeProperty(r.file)},line=${r.line},title=${escapeProperty(`CRAP ceiling ${ceiling}`)}::${escapeData(message)}`;
+  });
+}
+
+/**
+ * The report's lines for the job log: the escaped annotations only. The summary is never echoed
+ * there, since its names and reasons would be read as workflow commands.
+ */
+export function logLines({ changed = [], lower = [] }) {
+  return [...annotations(changed), ...lowerAnnotations(lower)];
+}
+
 const row = (r) =>
   `| ${r.crap} | ${r.complexity} | ${pct(r.coverage)} | ${cell(r.name)} | \`${r.file}:${r.line}\` |`;
 const note = (r, threshold) => {
@@ -586,13 +694,15 @@ const warning = (count, threshold) =>
 
 /**
  * rows: the scored rows, with `exception` ({ ceiling, reason }) where one applies; changed (pull
- * requests only): rows the branch touches, with `base`; problems: the exceptions file's.
+ * requests only): rows the branch touches, with `base`; lower and problems: from the exceptions
+ * file (applyExceptions), ceilings to lower first.
  */
 export function markdown({
   rows,
   runs,
   changed,
   problems = [],
+  lower = [],
   threshold = THRESHOLD,
   top = 20,
 }) {
@@ -606,6 +716,19 @@ export function markdown({
     `\`${EXCEPTIONS}\`, is a warning, never a failure. Full list in the \`crap-report\` artifact.`,
     '',
   ];
+  if (lower.length > 0) {
+    lines.push(
+      '### Ceilings to lower',
+      '',
+      `A ceiling only goes down: set each to the function's score rounded up in \`${EXCEPTIONS}\`.`,
+      '',
+      ...lower.map(
+        ({ row: r, ceiling, to }) =>
+          `- ⚠️ ${cell(r.name)} (\`${r.file}:${r.line}\`) scores ${r.crap}, under its ceiling of ${ceiling}: lower the ceiling to ${to}.`,
+      ),
+      '',
+    );
+  }
   if (problems.length > 0) {
     lines.push(
       `### Problems in \`${EXCEPTIONS}\``,
@@ -629,7 +752,7 @@ export function markdown({
           : warning(count, threshold),
         '',
         'Worst first. "Complexity on base" is from the merge base: "new" when the function is not',
-        'there, "?" when its name is not unique enough to match.',
+        'there, "?" when its name is not unique there or here.',
         '',
         '| CRAP | Complexity | Coverage | Function | File | Complexity on base | Note |',
         '| --: | --: | --: | --- | --- | --: | --- |',
@@ -710,12 +833,19 @@ async function main(argv) {
   const eslint = await complexityLinter();
   const functions = await complexities(eslint);
   const rows = score(functions, coverage);
-  const { entries, problems: fileProblems } = existsSync(join(repo, EXCEPTIONS))
-    ? readExceptions(readFileSync(join(repo, EXCEPTIONS), 'utf8'))
-    : { entries: [], problems: [] };
-  const { ceilings, problems: matchProblems } = applyExceptions(rows, entries);
-  for (const [r, exception] of ceilings) r.exception = exception;
-  const problems = [...fileProblems, ...matchProblems];
+  // Nothing in the exceptions file may stop the report: any failure is a problem in the summary.
+  let read = { entries: [], problems: [] };
+  try {
+    if (existsSync(join(repo, EXCEPTIONS))) {
+      read = readExceptions(readFileSync(join(repo, EXCEPTIONS), 'utf8'));
+    }
+  } catch (error) {
+    read.problems.push(`it could not be read (${String(error.message)})`);
+  }
+  const applied = applyExceptions(rows, read.entries);
+  for (const [r, exception] of applied.ceilings) r.exception = exception;
+  const { lower } = applied;
+  const problems = [...read.problems, ...applied.problems];
   const summary = runs.map(({ config, passed }) => ({ config, passed }));
   let changed;
   if (argv.includes('--base')) {
@@ -737,19 +867,34 @@ async function main(argv) {
     console.log(
       `Changed since ${since.mergeBase}: ${changed.length} functions`,
     );
-    for (const line of annotations(changed)) console.log(line);
   }
-  const md = markdown({ rows, runs: summary, changed, problems });
+  for (const line of logLines({ changed, lower })) console.log(line);
+  const md = markdown({ rows, runs: summary, changed, problems, lower });
   mkdirSync(out, { recursive: true });
+  const report = {
+    threshold: THRESHOLD,
+    runs: summary,
+    lower: lower.map(({ row: r, ceiling, to }) => ({
+      file: r.file,
+      name: r.name,
+      crap: r.crap,
+      ceiling,
+      to,
+    })),
+    problems,
+    changed,
+    functions: rows,
+  };
   writeFileSync(
     join(out, 'crap-report.json'),
-    `${JSON.stringify({ threshold: THRESHOLD, runs: summary, problems, changed, functions: rows }, null, 2)}\n`,
+    `${JSON.stringify(report, null, 2)}\n`,
   );
   writeFileSync(join(out, 'crap-report.md'), md);
   if (process.env.GITHUB_STEP_SUMMARY) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
   }
-  console.log(`\n${md}`);
+  // Not echoed to the log: its text (names, reasons) would be read as workflow commands there.
+  console.log(`\nCRAP report: ${join(out, 'crap-report.md')}`);
   return summary.every((r) => r.passed) ? 0 : 1;
 }
 
