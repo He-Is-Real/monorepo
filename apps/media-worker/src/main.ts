@@ -22,31 +22,20 @@ import { LOG_SINKS, note } from '@heisreal/logging/event';
 import { JsonLogger } from '@heisreal/logging/nest';
 import { SecretsService } from '@heisreal/secrets';
 import { Logger } from '@nestjs/common';
-import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
-import { FfmpegRenderer, isPicture } from './render';
+import { FfmpegRenderer } from './render';
 import { workerServer } from './server';
 import { RenderSlot } from './render-job';
 import { SendBacks, sendBacksFile } from './send-backs';
+import { workerSettings } from './settings';
 import { httpWriter } from './writer';
 
 /** How long the read-only key is used before it is read again (a rotated key arrives). */
 const KEY_MAX_AGE_MS = 5 * 60_000;
-const LIBRARY = /^[0-9]{1,12}$/;
-const NAME = /^[A-Za-z0-9_-]{1,255}$/;
-
-function env(name: string, pattern?: RegExp): string {
-  const value = process.env[name];
-  if (!value || (pattern && !pattern.test(value))) {
-    throw new Error(`${name} is missing or malformed`);
-  }
-  return value;
-}
-
 /** The email in a Google ID token (Google just gave it to us, so it isn't verified again). */
 function tokenEmail(token: string): unknown {
   const payload = token.split('.')[1] ?? '';
@@ -97,32 +86,18 @@ function sendBacksPath(): string {
 }
 
 async function main() {
-  const project = env('GCP_PROJECT', NAME);
-  const account = env('MEDIA_WORKER_ACCOUNT');
-  const writerUrl = new URL(env('RESULT_WRITER_URL'));
-  if (writerUrl.protocol !== 'https:') {
-    throw new Error('RESULT_WRITER_URL must be https');
-  }
+  const {
+    project,
+    account,
+    writerUrl,
+    library,
+    keySecret,
+    workDir,
+    defaultPicture,
+    port,
+    appApiToken,
+  } = workerSettings();
   const audience = writerUrl.origin;
-  const library = env('BUNNY_STREAM_LIBRARY_ID', LIBRARY);
-  const keySecret = env('BUNNY_STREAM_READONLY_KEY_SECRET', NAME);
-  const workDir = env('MEDIA_WORKER_WORK_DIR');
-  const defaultPicture = env('MEDIA_WORKER_DEFAULT_PICTURE');
-  if (!isAbsolute(workDir) || !existsSync(workDir)) {
-    throw new Error('MEDIA_WORKER_WORK_DIR must be an existing absolute path');
-  }
-  if (
-    !isAbsolute(defaultPicture) ||
-    !existsSync(defaultPicture) ||
-    !isPicture(readFileSync(defaultPicture).subarray(0, 12), 'jpeg')
-  ) {
-    throw new Error(
-      'MEDIA_WORKER_DEFAULT_PICTURE must be an existing absolute path to a JPEG',
-    );
-  }
-  const port = Number(env('APP_PORT', /^[0-9]{2,5}$/));
-  // Dapr's sidecar sends it with every call; the server refuses anything without it.
-  const appApiToken = env('APP_API_TOKEN', /^[A-Za-z0-9_-]{32,}$/);
 
   // The machine's certificate: the script points Application Default Credentials at
   // it, so every Google call below is made as media-worker; ID tokens come from identity/.

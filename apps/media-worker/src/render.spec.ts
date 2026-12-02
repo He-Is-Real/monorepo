@@ -2,7 +2,13 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BunnyLibrary } from './bunny';
-import { FfmpegRenderer, type RenderPass, type SoundLinks } from './render';
+import {
+  FfmpegRenderer,
+  pictureFits,
+  type RenderPass,
+  type SoundLinks,
+  webpSize,
+} from './render';
 
 // A person uploads the picture, so only a real WebP reaches ffmpeg: anything else (a playlist
 // naming other files, say) is refused before ffmpeg runs, and nothing stays on the machine.
@@ -84,5 +90,66 @@ describe('a picture video’s picture', () => {
       soundLinks,
     );
     expect(result).toEqual({ failure: 'ffmpeg_missing' });
+  });
+});
+
+/**
+ * A person's WebP is measured from its header before ffmpeg decodes it (REQ-SHR-105: the
+ * picture video in the picture's own shape). The first 30 bytes of real files, made with
+ * ffmpeg's libwebp: a lossy one (VP8), a lossless one (VP8L) and one with alpha (VP8X).
+ */
+describe('a WebP’s size from its header', () => {
+  const head = (base64: string) => Buffer.from(base64, 'base64');
+  /** 1023 × 767, lossy. */
+  const LOSSY = head('UklGRiAGAABXRUJQVlA4IBQGAADQqQCdASr/A/8C');
+  /** 301 × 4096, lossless. */
+  const LOSSLESS = head('UklGRlYAAABXRUJQVlA4TEoAAAAvLMH/AwcQ0f/+');
+  /** 4097 × 50, with alpha (so extended). */
+  const EXTENDED = head('UklGRlQCAABXRUJQVlA4WAoAAAAQAAAAABAAMQAA');
+  const changed = (from: Buffer, at: number, byte: number) => {
+    const copy = Buffer.from(from);
+    copy[at] = byte;
+    return copy;
+  };
+
+  it.each([
+    ['lossy', LOSSY, { width: 1023, height: 767 }],
+    ['lossless', LOSSLESS, { width: 301, height: 4096 }],
+    ['extended', EXTENDED, { width: 4097, height: 50 }],
+  ])('reads a %s WebP’s size (REQ-SHR-105)', (_, file, size) => {
+    expect(webpSize(file)).toEqual(size);
+  });
+
+  it('lets a WebP up to 4096 px on each side through, and refuses one wider (REQ-SHR-105)', () => {
+    expect(pictureFits(LOSSY, 'webp')).toBe(true);
+    expect(pictureFits(LOSSLESS, 'webp')).toBe(true);
+    expect(pictureFits(EXTENDED, 'webp')).toBe(false);
+  });
+
+  it.each([
+    ['is cut short', LOSSY.subarray(0, 29)],
+    ['is not a WebP', changed(LOSSY, 8, 0x58)],
+    ['has a lossless frame without its signature', changed(LOSSLESS, 20, 0x2e)],
+    ['has a lossy frame without its start code', changed(LOSSY, 24, 0x02)],
+    [
+      'has a first chunk that is no image',
+      Buffer.concat([
+        LOSSY.subarray(0, 12),
+        Buffer.from('ALPH'),
+        LOSSY.subarray(16),
+      ]),
+    ],
+  ])(
+    'measures nothing in a header that %s, so the picture is refused',
+    (_, file) => {
+      expect(webpSize(file)).toBeNull();
+      expect(pictureFits(file, 'webp')).toBe(false);
+    },
+  );
+
+  it('refuses a lossy WebP whose header says it is 0 px wide', () => {
+    const zero = Buffer.from(LOSSY);
+    zero.writeUInt16LE(0, 26);
+    expect(pictureFits(zero, 'webp')).toBe(false);
   });
 });
