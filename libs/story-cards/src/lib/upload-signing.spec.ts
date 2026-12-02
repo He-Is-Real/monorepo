@@ -1,0 +1,107 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { deleteStoryFolder } from './upload-signing';
+
+/**
+ * A deleted story's picture folder, deleted at Bunny's Edge Storage (REQ-PRO-022, REQ-DAT-031):
+ * the real call and real fetch against a local server standing in for uk.storage.bunnycdn.com.
+ * Only the one story's folder may be named: a malformed name must never widen the delete to
+ * `stories/` or the zone.
+ */
+describe('a deleted story’s picture folder at Bunny', () => {
+  const zone = {
+    name: 'heisreal-images',
+    password: 'zone-password',
+    host: 'uk-s3.storage.bunnycdn.com',
+  };
+  let server: Server;
+  let origin: string;
+  let status: number;
+  let deleted: { method?: string; url?: string; key: unknown }[];
+  const realFetch = globalThis.fetch;
+
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      deleted.push({
+        method: req.method,
+        url: req.url,
+        key: req.headers['accesskey'],
+      });
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end('{"HttpCode":200,"Message":"File deleted successfuly."}');
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  });
+  afterAll(() => new Promise((r) => server.close(r)));
+  beforeEach(() => {
+    status = 200;
+    deleted = [];
+    vi.stubGlobal('fetch', ((url, init) =>
+      realFetch(
+        String(url).replace('https://uk.storage.bunnycdn.com', origin),
+        init,
+      )) as typeof fetch);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['the folder the queue names', 'stories/s1_abc/'],
+    [
+      'a picture in it (rows queued before 2026-10-31)',
+      'stories/s1_abc/0123456789abcdef0123456789abcdef.webp',
+    ],
+  ])(
+    'deletes the whole folder for %s, with the zone’s password (REQ-PRO-022, REQ-DAT-031)',
+    async (_, folder) => {
+      await deleteStoryFolder(zone, folder);
+      expect(deleted).toEqual([
+        {
+          method: 'DELETE',
+          url: '/heisreal-images/stories/s1_abc/',
+          key: 'zone-password',
+        },
+      ]);
+    },
+  );
+
+  it('is done when the folder is already gone (REQ-DAT-031)', async () => {
+    status = 404;
+    await expect(deleteStoryFolder(zone, 'stories/s1/')).resolves.toBe(
+      undefined,
+    );
+  });
+
+  it.each([401, 500, 503])(
+    'fails on an answer of %i, so the delete stays queued',
+    async (answer) => {
+      status = answer;
+      await expect(deleteStoryFolder(zone, 'stories/s1/')).rejects.toThrow(
+        `The images zone answered ${answer} to deleting a story’s folder`,
+      );
+    },
+  );
+
+  it.each([
+    'stories/',
+    'stories//',
+    'stories/../',
+    'stories/s1',
+    'stories/s1/other.webp',
+    'stories/s1/sub/',
+    'site/s1/',
+    '',
+  ])('refuses %j, asking Bunny nothing', async (folder) => {
+    await expect(deleteStoryFolder(zone, folder)).rejects.toThrow(
+      'Not a story’s folder',
+    );
+    expect(deleted).toEqual([]);
+  });
+
+  it('refuses a zone host with no Edge Storage counterpart, asking Bunny nothing', async () => {
+    await expect(
+      deleteStoryFolder({ ...zone, host: 'images.example.com' }, 'stories/s1/'),
+    ).rejects.toThrow('No Edge Storage host for images.example.com');
+    expect(deleted).toEqual([]);
+  });
+});

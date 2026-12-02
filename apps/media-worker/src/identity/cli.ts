@@ -30,6 +30,7 @@ import {
   newestOf,
 } from '@heisreal/worker-identity';
 import { credentialConfig } from './google';
+import { signingService } from './signing-service';
 import { defaultIdentityDir, IdentityStore } from './store';
 
 function env(name: string): string {
@@ -44,32 +45,10 @@ const accessToken = async () =>
     stdio: ['ignore', 'pipe', 'ignore'],
   }).trim();
 
-/** The signing service's settings and address, from its Cloud Run description on stdin. */
-function signingService(): { settings: Map<string, string>; url: string } {
-  const service = JSON.parse(readFileSync(0, 'utf8')) as {
-    spec?: {
-      template?: {
-        spec?: { containers?: { env?: { name: string; value?: string }[] }[] };
-      };
-    };
-    status?: { url?: string };
-  };
-  const settings = new Map(
-    (service.spec?.template?.spec?.containers?.[0]?.env ?? []).map((e) => [
-      e.name,
-      e.value ?? '',
-    ]),
-  );
-  const url = service.status?.url ?? '';
-  if (!/^https:\/\/[a-z0-9.-]+$/.test(url))
-    throw new Error('the signing service has no https address yet');
-  return { settings, url };
-}
-
 async function enrol(machine: string): Promise<void> {
   if (!MACHINE_NAME.test(machine))
     throw new Error(`"${machine}" is not a machine name`);
-  const { settings, url } = signingService();
+  const { settings, url } = signingService(readFileSync(0, 'utf8'));
   const setting = (name: string) => {
     const value = settings.get(name);
     if (!value) throw new Error(`the signing service has no ${name} setting`);
