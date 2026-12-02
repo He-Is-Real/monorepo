@@ -16,6 +16,29 @@ async function rules(code, filePath) {
   return result.messages.map((m) => m.ruleId);
 }
 
+// Nx runs `eslint .` in each project's folder, with that project's eslint.config.mjs, which
+// resolves globs from its own folder. So the size limits are checked both ways.
+const byProject = new Map();
+async function limitsBothWays(code, file) {
+  const project = file.split('/').slice(0, 2).join('/');
+  if (!byProject.has(project)) {
+    byProject.set(project, new ESLint({ cwd: join(ROOT, project) }));
+  }
+  const found = {};
+  for (const [name, linter] of [
+    ['root config', eslint],
+    [`${project} config`, byProject.get(project)],
+  ]) {
+    const [result] = await linter.lintText(code, {
+      filePath: join(ROOT, file),
+    });
+    found[name] = result.messages
+      .map((m) => m.ruleId)
+      .filter((r) => r === 'complexity' || r === 'max-lines');
+  }
+  return found;
+}
+
 const CONTROLLER = 'apps/api-user/src/app/probe/probe.controller.ts';
 const STORE = 'apps/api-user/src/app/probe/probe.store.ts';
 const QUERY = 'heisreal/no-query-in-controller';
@@ -102,14 +125,29 @@ describe('file size and complexity', () => {
     'libs/database/src/lib/probe.ts',
     'tools/scripts/probe.mjs',
     'tools/eslint/probe.mjs',
+    // Only media-worker's compat suite and dev-seed's behavioural suite are tests.
+    'libs/http/src/lib/compat/probe.ts',
+    'apps/media-worker/src/compat/probe.ts',
+    'apps/api-user/behavioural/probe.ts',
+    'libs/http/src/lib/behavioural/probe.ts',
+    'apps/dev-seed/src/behavioural/probe.ts',
+    'libs/http/src/lib/probe.behaviour.ts',
   ];
   for (const file of production) {
     it(`refuses a complexity of 16 and 501 lines of code in ${file}`, async () => {
       const code = file.endsWith('.mjs')
         ? complex.replace(': number', '')
         : complex;
-      assert.ok((await rules(code, file)).includes('complexity'));
-      assert.ok((await rules(long, file)).includes('max-lines'));
+      for (const [config, found] of Object.entries(
+        await limitsBothWays(code, file),
+      )) {
+        assert.ok(found.includes('complexity'), config);
+      }
+      for (const [config, found] of Object.entries(
+        await limitsBothWays(long, file),
+      )) {
+        assert.ok(found.includes('max-lines'), config);
+      }
     });
   }
 
@@ -144,14 +182,13 @@ describe('file size and complexity', () => {
       const code = file.endsWith('.mjs')
         ? complex.replace(': number', '')
         : complex;
-      const found = [
-        ...(await rules(code, file)),
-        ...(await rules(long, file)),
-      ];
-      assert.ok(
-        !found.includes('complexity') && !found.includes('max-lines'),
-        found.join(),
-      );
+      for (const body of [code, long]) {
+        for (const [config, found] of Object.entries(
+          await limitsBothWays(body, file),
+        )) {
+          assert.deepEqual(found, [], config);
+        }
+      }
     });
   }
 

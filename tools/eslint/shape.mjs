@@ -10,25 +10,28 @@
 // An exception only where splitting would truly make the code worse: an eslint-disable comment on
 // the smallest scope, with the reason after `--`.
 
+import { fileURLToPath } from 'node:url';
+
+/** The repository root: the size limits' globs are relative to it from every project's config. */
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
 /**
  * Tests, their helpers and fixtures, and generated output: exempt from the size limits. Every test
  * runner's include pattern in the repository falls under one of these (Vitest `*.spec.ts` in `src`,
- * `integration/`, `scale/`, `compat/`; Jest `*.spec.tsx`/`*.test.*`; Playwright `*.e2e.ts` in
- * `apps/web/e2e`, `*.behaviour.ts` and `*.developer.ts` in `apps/dev-seed/behavioural`; Node's
- * runner `tests/*.test.mjs`), with each suite's helper folder.
+ * `integration/`, `scale/`; Jest `*.spec.tsx`/`*.test.*`; Playwright `*.e2e.ts` in `apps/web/e2e`;
+ * Node's runner `tests/*.test.mjs`), with each suite's helper folder. Two suites are named by their
+ * project, because their folder names could hold production code elsewhere: media-worker's `compat`
+ * suite and dev-seed's `behavioural` suite (`*.behaviour.ts`, `*.developer.ts`).
  */
 export const TEST_FILES = [
   '**/*.spec.*',
   '**/*.test.*',
   '**/*.*-spec.*', // int-spec, scale-spec, compat-spec
-  '**/*.e2e.*',
-  '**/*.behaviour.*',
-  '**/*.developer.*',
   '**/e2e/**',
-  '**/behavioural/**',
+  'apps/dev-seed/behavioural/**',
   '**/integration/**',
   '**/scale/**',
-  '**/compat/**',
+  'apps/media-worker/compat/**',
   '**/tests/**',
   '**/testing/**',
   '**/testing.ts',
@@ -155,6 +158,8 @@ export const shapePlugin = {
 /** For the root eslint.config.mjs. */
 export const shapeConfigs = [
   {
+    // Globs from the repository root, whichever project's eslint.config.mjs loads this.
+    basePath: ROOT,
     files: ['**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}'],
     ignores: TEST_FILES,
     rules: {
