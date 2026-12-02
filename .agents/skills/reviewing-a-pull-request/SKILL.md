@@ -3,7 +3,7 @@ name: reviewing-a-pull-request
 description: >
   The method for an independent pre-merge review of a pull request in this repository: how to ask for it,
   staying read-only, who can reach what, the passes in order (summary, stated rules, bugs, history,
-  comments, security and data protection), confidence scores, what is not a finding, and the report shape.
+  comments, CRAP scores, security and data protection), confidence scores, what is not a finding, and the report shape.
   Use whenever you review a pull request, or brief another agent or tool (for example Codex) to review one.
   Not for building or fixing the code (building-a-pull-request).
 ---
@@ -56,12 +56,19 @@ Read every changed file in full, not only the changed lines, and search for call
 4. Read the history of the changed code.
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
    problem under "Design concerns".
-6. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
+6. Open the summary of the pull request's `CRAP report` run (or `crap-report.md` in its `crap-report`
+   artifact) and read "Functions this pull request adds or changes". A warning there (over 30, or over
+   the function's own ceiling) is resolved by splitting the function, a test at the right level (root
+   `AGENTS.md`, "Tests": never a unit test just for coverage), or raising the function's ceiling with
+   a reason in `tools/crap-exceptions.json`. Judge both the reason and the ceiling value (the score
+   rounded up, never higher); say so as a finding when either is not sensible, or when a warning is
+   left unresolved. A warning alone never blocks a merge.
+7. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
    protection on every sibling path; inputs a checker and its consumer read differently; error paths that
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
    infrastructure grants; pipeline trust; size, count and time limits; cost.
-7. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
-8. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
+8. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
+9. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
    under "Lower confidence".
 
 A claim of passing tests or new behaviour without evidence is a finding.
