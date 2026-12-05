@@ -1,6 +1,14 @@
 import { PubSub, type Topic } from '@google-cloud/pubsub';
 import { londonEvening, MAX_TRIES } from '@heisreal/logging';
-import { traceAttributes, writeRetryLimit } from '@heisreal/logging/event';
+import {
+  runWithEvent,
+  startEvent,
+  timeExternal,
+  traceAttributes,
+  type WideEvent,
+  writeErrorLine,
+  writeRetryLimit,
+} from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 import { withTimeout } from '@heisreal/secrets';
 import type { Task, TaskContext, TaskResult } from './tasks';
@@ -212,15 +220,23 @@ interface OpenJob {
   story: string;
 }
 
-/** Sends `j` to the queue, then records the send ({@link RESENT}). */
+/**
+ * Sends `j` to the queue, then records the send ({@link RESENT}). Inside a wide event (the
+ * hand-run resend's) the publish is timed as `external.pubsub` and the write as `db`.
+ */
 async function sendAgain(
   db: TaskContext['db'],
   mediaJobs: MediaJobs,
   j: OpenJob,
 ): Promise<void> {
-  await mediaJobs.publish(
-    { jobId: j.job, kind: j.kind, videoId: j.video },
-    j.story,
+  await timeExternal(
+    'pubsub',
+    () =>
+      mediaJobs.publish(
+        { jobId: j.job, kind: j.kind, videoId: j.video },
+        j.story,
+      ),
+    'publish',
   );
   await retryOnConflict(() => runQuery(db, RESENT, { job: j.job }), {
     record: `mediaJob:${j.job}`,
@@ -293,45 +309,117 @@ const BEFORE_ALL = '1970-01-01T00:00:00Z';
  *
  * It sends every open job in one run, a page of `maxDeletions` at a time, never stopping at
  * `maxDeletions`: a second run would send the first page again rather than the rest. Its sends
- * count in `sends` like any other, and it writes no retry_limit line: it is no retry, and the
- * worker and the result writer take a second copy of a job as they take any redelivery.
+ * count in `sends` like any other. It writes one wide event ({@link resendAllEvent}) and no
+ * retry_limit line of its own: it is no retry, nothing runs it again by itself, and the worker
+ * and the result writer take a second copy of a job as they take any redelivery. A database
+ * conflict that outlasts its three tries still writes the shared `conflicting_save` line.
  */
 export const mediaResendAllTask: Task = {
   name: 'media-resend-all',
+  ownEvent: true,
   async run(ctx): Promise<TaskResult> {
-    if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
     const result: TaskResult = {
       selected: [],
       deleted: [],
       failed: [],
       more: false,
     };
-    let after = { afterAt: BEFORE_ALL, afterJob: '' };
-    for (;;) {
-      const page = ((
-        await runQuery(ctx.db, OPEN_PAGE, { ...after, limit: ctx.maxDeletions })
-      ).at(-1) ?? []) as (OpenJob & { at: string })[];
-      for (const j of page) {
-        // A page that didn't move on would send the same jobs until the Job's time limit.
-        if (result.selected.includes(j.job)) {
-          throw new Error(`The open jobs' pages repeated job ${j.job}`);
-        }
-        result.selected.push(j.job);
-        if (ctx.dryRun) continue;
-        try {
-          await sendAgain(ctx.db, ctx.mediaJobs, j);
-          result.deleted.push(j.job);
-        } catch {
-          // Not sent, or sent but not recorded: running it again sends it (again).
-          result.failed.push(j.job);
-        }
-      }
-      const last = page.at(-1);
-      if (!last || page.length < ctx.maxDeletions) return result;
-      after = { afterAt: last.at, afterJob: last.job };
+    const event = startEvent('job', 'housekeeping');
+    event.set({ job: { name: 'media-resend-all' } });
+    try {
+      await runWithEvent(event, () => resendAll(ctx, result));
+      if (result.failed.length) {
+        event.fail({
+          type: 'media_job_send',
+          code: 'some_sends_failed',
+          retriable: true,
+        });
+      } else event.setOutcome('ok');
+      return result;
+    } catch (err) {
+      event.fail({
+        type: err instanceof Error ? err.name : 'Error',
+        code: 'stopped',
+        retriable: true,
+      });
+      writeErrorLine(err, { ref: event.ref, traceId: event.traceId });
+      throw err;
+    } finally {
+      resendAllEvent(event, ctx, result);
     }
   },
 };
+
+/** Sends every open job, page by page, into `result` (so a throw keeps what was done). */
+async function resendAll(ctx: TaskContext, result: TaskResult): Promise<void> {
+  if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
+  let after = { afterAt: BEFORE_ALL, afterJob: '' };
+  for (;;) {
+    const page = ((
+      await runQuery(ctx.db, OPEN_PAGE, { ...after, limit: ctx.maxDeletions })
+    ).at(-1) ?? []) as (OpenJob & { at: string })[];
+    for (const j of page) {
+      // A page that didn't move on would send the same jobs until the Job's time limit.
+      if (result.selected.includes(j.job)) {
+        throw new Error(`The open jobs' pages repeated job ${j.job}`);
+      }
+      result.selected.push(j.job);
+      if (ctx.dryRun) continue;
+      try {
+        await sendAgain(ctx.db, ctx.mediaJobs, j);
+        result.deleted.push(j.job);
+      } catch {
+        // Not sent, or sent but not recorded: running it again sends it (again).
+        result.failed.push(j.job);
+      }
+    }
+    const last = page.at(-1);
+    if (!last || page.length < ctx.maxDeletions) return;
+    after = { afterAt: last.at, afterJob: last.job };
+  }
+}
+
+/**
+ * Ids listed on the event at most: more would risk a line over Google's 256 KB limit (a ULID
+ * takes about 29 bytes), which would lose the whole event. Past it the counts stand alone.
+ */
+export const MAX_IDS_LOGGED = 1000;
+
+/**
+ * Writes the hand-run resend's one wide event (`event: "job"`, `job.name: media-resend-all`):
+ * its `ref`, `job.duration_ms`, the database's and Pub/Sub's timings (`db`, `external.pubsub`),
+ * the outcome (`ok`; `error` when a send failed or the run stopped, with `error.type`/`code`),
+ * and the same counts as every other chore's line (`task`, `dryRun`, `selected`, `deleted` = sent,
+ * `failed`, `more`, `ids`, `failedIds`).
+ */
+function resendAllEvent(
+  event: WideEvent,
+  ctx: TaskContext,
+  r: TaskResult,
+): void {
+  const ids = ctx.dryRun ? r.selected : r.deleted;
+  event.set({
+    task: 'media-resend-all',
+    dryRun: ctx.dryRun,
+    selected: r.selected.length,
+    deleted: r.deleted.length,
+    failed: r.failed.length,
+    more: r.more,
+    ...(ids.length <= MAX_IDS_LOGGED ? { ids } : {}),
+    ...(r.failed.length && r.failed.length <= MAX_IDS_LOGGED
+      ? { failedIds: r.failed }
+      : {}),
+  });
+  const how = ctx.dryRun
+    ? `dry run, ${r.selected.length} open, none sent`
+    : `sent ${r.deleted.length} of ${r.selected.length} open, ${r.failed.length} failed`;
+  const stopped =
+    event.get('error.code') === 'stopped' ? ', stopped by an error' : '';
+  event.message(
+    `media-resend-all: ${how}${stopped} in ${event.elapsedMs()} ms`,
+  );
+  event.write();
+}
 
 /**
  * Part 1a (Joel, 2026-11-10): the video or audio files of stories waiting for review, or taken off

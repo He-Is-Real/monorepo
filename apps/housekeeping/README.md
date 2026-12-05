@@ -83,7 +83,11 @@ A job sent the same evening isn't doubled; a duplicate is harmless anyway.
 
 **By hand only:** **`media-resend-all`** sends every media job that hasn't ended to the
 `media-jobs` queue once, whatever its send count or age, and records each send the same way. It
-sends them all in one run, reading `max_deletions` at a time, so `more` is always `false`.
+sends them all in one run, reading `max_deletions` at a time, so `more` is always `false`. Instead of
+the chore line it writes one wide event (`event: "job"`, `job.name: media-resend-all`) with the
+same counts, its `ref`, `job.duration_ms`, the database's and Pub/Sub's timings and its outcome;
+a failed send fails the event (`error.code: some_sends_failed`) but writes no `retry_limit` line,
+because nothing runs it again by itself.
 
 What each chore may touch is also enforced by the database: see the table permissions in
 [libs/database/schema](../../libs/database/schema). The rules behind them are in
@@ -118,7 +122,7 @@ gcloud logging read 'resource.labels.job_name="housekeeping"' --limit 20
 
 Each line says the chore, whether it was a dry run, how many it selected, deleted and failed
 (for the two resends, `deleted` counts the jobs sent), whether more were waiting (`more`), and the
-ids it acted on.
+ids it acted on. `media-resend-all` writes the same counts on its wide event (above).
 
 ## If something looks wrong
 

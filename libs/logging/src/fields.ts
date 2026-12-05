@@ -60,6 +60,10 @@ export const LOG_FIELDS: readonly string[] = [
   'external.clerk.calls',
   'external.clerk.ms',
   'external.clerk.status',
+  // Housekeeping's hand-run media resend: its publishes to media-jobs.
+  'external.pubsub.calls',
+  'external.pubsub.ms',
+  'external.pubsub.status',
   'failed',
   'failedIds',
   'group',

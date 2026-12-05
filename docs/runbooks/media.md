@@ -459,10 +459,18 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    "Running the media worker" above. Sending while no worker runs only starts the 31 days again.
 2. **Check for jobs with no copy left.** Count the open jobs last sent (or, never sent, written)
    over 31 days ago, through the read-only `backup` login (a database viewer: it changes
-   nothing). `IMG` is the SurrealDB image pinned in `infra/k8s/surrealdb/base/kustomization.yaml`.
+   nothing). Run it from the monorepo's root. It needs `gcloud` signed in, Docker, and the dev
+   cluster's kubectl context `gke_heisreal-dev_europe-west2_heisreal-dev`, made once by
+   `get-credentials` ([infra/terraform/README.md](../../infra/terraform/README.md), "Looking at
+   the cluster"); `--context` picks it whatever context is current.
 
    ```bash
-   kubectl --token="$(gcloud auth application-default print-access-token)" \
+   # The SurrealDB image the cluster runs, as pinned in kustomization.yaml.
+   IMG="$(awk '/newName: ghcr.io\/he-is-real\/surrealdb/{n=$2; getline; print n ":" $2}' \
+     infra/k8s/surrealdb/base/kustomization.yaml)"
+   echo "$IMG"   # ghcr.io/he-is-real/surrealdb:<tag>@sha256:<digest>; empty: wrong folder
+   kubectl --context gke_heisreal-dev_europe-west2_heisreal-dev \
+     --token="$(gcloud auth application-default print-access-token)" \
      -n database port-forward svc/surrealdb 18001:8000 &
    PF=$!
    BP="$(gcloud secrets versions access latest --secret=surreal-backup-password --project=heisreal-dev)"
@@ -478,38 +486,54 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    `stranded` above 0: go on. No row (none open) or `stranded` 0: stop; the queue still holds
    a copy of every open job and the worker takes them by itself. Write down `open`.
    Without cluster access, a dry run lists every open job's id instead (step 3 with
-   `,HOUSEKEEPING_DRY_RUN=true` added to `--update-env-vars`): its log line's `selected` is the
+   `,HOUSEKEEPING_DRY_RUN=true` added to `--update-env-vars`): its event's `selected` is the
    number open, and it sends nothing.
 
-3. **Run it** (dev; for production, its own project in `--project` once it exists):
+3. **Run it** (dev; for production, its own project in `--project` once it exists), keeping the
+   execution's name for step 4, then wait until it ends:
 
    ```bash
-   gcloud run jobs execute housekeeping --project heisreal-dev --region europe-west2 --wait \
-     --update-env-vars HOUSEKEEPING_CHORES=media-resend-all
+   EXEC="$(gcloud run jobs execute housekeeping --project heisreal-dev --region europe-west2 \
+     --update-env-vars HOUSEKEEPING_CHORES=media-resend-all --format 'value(metadata.name)')"
+   echo "$EXEC"   # housekeeping-xxxxx; empty: it didn't start (gcloud printed why)
+   until [ -n "$(gcloud run jobs executions describe "$EXEC" --project heisreal-dev \
+     --region europe-west2 --format 'value(status.completionTime)')" ]; do sleep 30; done
+   gcloud run jobs executions describe "$EXEC" --project heisreal-dev --region europe-west2 \
+     --format 'value(status.succeededCount.yesno(yes=succeeded,no=failed))'
    ```
 
-   `--wait` returns when the run ends; a failed execution says so and exits non-zero.
+   The last line prints `succeeded`, or `failed` (a send failed, an error stopped it, or it ran
+   out of time). Either way, step 4 says which.
 
-4. **Read its line:**
+4. **Read its event**, from that execution only (an earlier run's never answers for this one):
 
    ```bash
-   gcloud logging read --project heisreal-dev --limit 1 \
-     'resource.labels.job_name="housekeeping" AND jsonPayload.task="media-resend-all"' \
-     --format 'json(jsonPayload)'
+   gcloud logging read --project heisreal-dev --freshness 1d --format 'json(jsonPayload)' \
+     "resource.labels.job_name=\"housekeeping\" AND labels.\"run.googleapis.com/execution_name\"=\"$EXEC\" AND jsonPayload.event=\"job\" AND jsonPayload.task=\"media-resend-all\""
    ```
 
-   - `message: "media-resend-all: done"`, `dryRun: false`, `failed: 0`: every open job was sent.
+   One wide event per run (`event: "job"`, `job.name: media-resend-all`), with its `ref`,
+   `job.duration_ms`, the database's timings (`db`) and the sends' (`external.pubsub`).
+   - `outcome: "ok"`, `dryRun: false`, `failed: 0` (message
+     `media-resend-all: sent N of N open, 0 failed in … ms`): every open job was sent.
      `deleted` is the number sent and equals `selected`, the number open (`open` from step 2,
-     give or take jobs that started or ended in between); `ids` lists them. `more` is always
-     `false`: it sends them all in one run.
-   - `media-resend-all: some deletions failed`: `failedIds` weren't sent, or were sent but not
-     recorded (the queue or the database didn't answer). Run step 3 again.
-   - `media-resend-all: failed` with `error`: nothing more was sent after that error. Run step 3
-     again once the cause is fixed.
-   - No line, and the execution failed: read the run's other lines (the same command without
-     `AND jsonPayload.task=…`, `--limit 5`). `housekeeping refused its settings` with `The
-media-resend-all run needs MEDIA_JOBS_TOPIC` means media ready is off in that environment's
-     OpenTofu, so there is no queue to send to.
+     give or take jobs that started or ended in between); `ids` lists them (left off past 1,000
+     jobs, so the line stays under Google's size limit). `more` is always `false`: it sends them
+     all in one run.
+   - `outcome: "error"` with `error.code: "some_sends_failed"`: `failedIds` weren't sent, or were
+     sent but not recorded (the queue or the database didn't answer; `external.pubsub.status`
+     says `error` or `timeout` when it was the queue). Nothing sends them again by itself: run
+     step 3 again.
+   - `outcome: "error"` with `error.code: "stopped"` (message ends `stopped by an error`):
+     nothing more was sent after that error; an `event: "error"` line with the same `ref` holds
+     its stack trace. Run step 3 again once the cause is fixed.
+   - **No event for that execution: the run did not finish.** Treat it as failed, whatever else
+     you see. Read that execution's other lines (the same command without
+     `AND jsonPayload.event=… AND jsonPayload.task=…`). `housekeeping refused its settings` with
+     `The media-resend-all run needs MEDIA_JOBS_TOPIC` means media ready is off in that
+     environment's OpenTofu, so there is no queue to send to. Nothing at all and a failed
+     execution: it ran out of time or was cancelled before it wrote its event; some jobs may have
+     been sent. Run step 3 again (what a second send does: below).
    - `dryRun: true` without asking for it: that environment's housekeeping is set to change
      nothing (`dry_run` in its OpenTofu settings), so nothing was sent. Sending needs that
      setting changed, which is Joel's decision: report it to him.
@@ -524,17 +548,20 @@ media-resend-all run needs MEDIA_JOBS_TOPIC` means media ready is off in that en
 sent, oldest first, in the message api-user sends, and records each send as the 18:00 resend does
 (`sentAt`, `sends` up by one, the reason `resent`). **What it doesn't:** open, end or delete a
 job; touch a job that has ended (including `gave_up`); start the 3 nightly retries again; write
-a `retry_limit` line; run on a timer. A job sent in the last 12 hours waits 12 hours for the
-next 18:00 resend, and one that has used its three evenings stays used.
+a `retry_limit` line of its own (only a database conflict that outlasts its three tries writes
+the shared `conflicting_save` one); run on a timer. A job sent in the last 12 hours waits 12
+hours for the next 18:00 resend, and one that has used its three evenings stays used.
 
-**Safe to run twice.** A second run sends every still-open job once more; each copy is handled
-like any redelivery:
+**What a second run does.** It sends every still-open job once more; each copy is
+handled like any redelivery:
 
-- The worker asks the result writer before it does anything. A job that no longer exists (its
-  file went) answers 404, and the worker drops the copy.
-- An answer to a check job that has ended keeps the job's outcome; the writer only writes
-  Bunny's current facts again, which changes nothing that shows. A failure reported on an ended
-  job counts nothing.
+- A check job: the worker first asks Bunny for the video's current state (one read of Bunny's
+  API per copy), then gives the answer to the result writer. A job that no longer exists (its file
+  went) answers 404, and the worker drops the copy. On a job that has ended, the outcome stays,
+  and a "failed" or "gone" answer counts nothing. Any other answer newer than the file's last is
+  written as the file's facts, as a fresh Bunny notice would be: if Bunny's facts changed since
+  (it re-encoded the video, or is encoding it again), the story shows the new ones, and a ready
+  audio file whose story picture changed opens a render job.
 - A render job that has ended answers its outcome when the worker asks for its upload pass, so
   nothing is made again. The worker makes one picture video at a time, so a second copy of an
   open render waits and then finds it ended; a retried render reuses the video already made.
