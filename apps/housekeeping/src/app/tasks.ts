@@ -21,7 +21,10 @@ export interface TaskContext {
   mediaJobs?: MediaJobs | null;
   /** Only log what would be deleted. */
   dryRun: boolean;
-  /** At most this many deletions (or, for the media resend, sends) per chore per run. */
+  /**
+   * At most this many deletions (or, for the media resend, sends) per chore per run. The
+   * hand-run resend (media-resend-all) sends every open job, this many per database read.
+   */
   maxDeletions: number;
   /** The run's clock (Bunny's dates are compared with it). */
   now: Date;
