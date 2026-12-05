@@ -15,6 +15,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   available"), its own run (modules/gcp/housekeeping.tf): every job not ended whose last send
  *   (or, if it was never sent, its writing) is over 12 hours old goes to the queue again, so a job
  *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS});
+ * - the hand-run resend ({@link mediaResendAllTask}), its own run started only by hand: every
+ *   open job goes to the queue once, for workers back after a month or more away;
  * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended. While their
  *   story waits for review or is off the site because the site took it off (fn::media::job_kept),
  *   the tidy-up skips them; once that ends, the next run deletes those already over
@@ -154,11 +156,7 @@ const KEEP_ENDED = '30d';
 /** Ended jobs are tiny rows: a run deletes up to this many times maxDeletions of them. */
 const JOBS_PER_DELETION = 20;
 
-interface DueJob {
-  job: string;
-  kind: string;
-  video: string;
-  story: string;
+interface DueJob extends OpenJob {
   /** This is the job's last allowed send (by count or by age). */
   last: boolean;
   /** This is the job's last evening by age: no later run sends it, even if this send fails. */
@@ -206,6 +204,29 @@ const RESENT = `UPDATE type::record('mediaJob', $job)
   SET sentAt = time::now(), sends += 1, reasons = array::union(reasons, ['resent'])
   WHERE doneAt = NONE RETURN NONE`;
 
+/** An open job as a resend sends it. */
+interface OpenJob {
+  job: string;
+  kind: string;
+  video: string;
+  story: string;
+}
+
+/** Sends `j` to the queue, then records the send ({@link RESENT}). */
+async function sendAgain(
+  db: TaskContext['db'],
+  mediaJobs: MediaJobs,
+  j: OpenJob,
+): Promise<void> {
+  await mediaJobs.publish(
+    { jobId: j.job, kind: j.kind, videoId: j.video },
+    j.story,
+  );
+  await retryOnConflict(() => runQuery(db, RESENT, { job: j.job }), {
+    record: `mediaJob:${j.job}`,
+  });
+}
+
 export const mediaResendTask: Task = {
   name: 'media-resend',
   async run(ctx): Promise<TaskResult> {
@@ -233,13 +254,7 @@ export const mediaResendTask: Task = {
           then: 'gave_up',
         });
       try {
-        await ctx.mediaJobs.publish(
-          { jobId: j.job, kind: j.kind, videoId: j.video },
-          j.story,
-        );
-        await retryOnConflict(() => runQuery(ctx.db, RESENT, { job: j.job }), {
-          record: `mediaJob:${j.job}`,
-        });
+        await sendAgain(ctx.db, ctx.mediaJobs, j);
         result.deleted.push(j.job);
         if (j.last) gaveUp();
       } catch {
@@ -250,6 +265,71 @@ export const mediaResendTask: Task = {
       }
     }
     return result;
+  },
+};
+
+/**
+ * One page of open jobs, oldest first (so a story's jobs stay in order), after the job written at
+ * `$afterAt` with id `$afterJob`. A send changes neither, so the pages hold still while the run
+ * records its sends. ULIDs compare as strings in the order they were made.
+ */
+const OPEN_PAGE = `SELECT record::id(id) AS job, kind, record::id(file) AS video,
+    record::id(file.story) AS story, queuedAt, <string> queuedAt AS at
+  FROM mediaJob WHERE doneAt = NONE
+    AND (queuedAt > <datetime> $afterAt
+      OR (queuedAt = <datetime> $afterAt AND record::id(id) > $afterJob))
+  ORDER BY queuedAt ASC, job ASC LIMIT $limit`;
+
+/** Before every job's writing: the first page starts here. */
+const BEFORE_ALL = '1970-01-01T00:00:00Z';
+
+/**
+ * The hand-run resend (CWA-7, Joel 2026-12-05: "CWA-7 C make sure this is well document and
+ * accessible for agents to execute"): every open job goes to the queue once, whatever its
+ * `sends` or age, recorded as the evening resend records it. For when the workers were away so
+ * long that Pub/Sub's copies (kept 31 days) are gone and the evening resend's three evenings are
+ * over. No trigger starts it (modules/gcp/housekeeping.tf); a person or an agent does, by the
+ * steps in docs/runbooks/media.md.
+ *
+ * It sends every open job in one run, a page of `maxDeletions` at a time, never stopping at
+ * `maxDeletions`: a second run would send the first page again rather than the rest. Its sends
+ * count in `sends` like any other, and it writes no retry_limit line: it is no retry, and the
+ * worker and the result writer take a second copy of a job as they take any redelivery.
+ */
+export const mediaResendAllTask: Task = {
+  name: 'media-resend-all',
+  async run(ctx): Promise<TaskResult> {
+    if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
+    const result: TaskResult = {
+      selected: [],
+      deleted: [],
+      failed: [],
+      more: false,
+    };
+    let after = { afterAt: BEFORE_ALL, afterJob: '' };
+    for (;;) {
+      const page = ((
+        await runQuery(ctx.db, OPEN_PAGE, { ...after, limit: ctx.maxDeletions })
+      ).at(-1) ?? []) as (OpenJob & { at: string })[];
+      for (const j of page) {
+        // A page that didn't move on would send the same jobs until the Job's time limit.
+        if (result.selected.includes(j.job)) {
+          throw new Error(`The open jobs' pages repeated job ${j.job}`);
+        }
+        result.selected.push(j.job);
+        if (ctx.dryRun) continue;
+        try {
+          await sendAgain(ctx.db, ctx.mediaJobs, j);
+          result.deleted.push(j.job);
+        } catch {
+          // Not sent, or sent but not recorded: running it again sends it (again).
+          result.failed.push(j.job);
+        }
+      }
+      const last = page.at(-1);
+      if (!last || page.length < ctx.maxDeletions) return result;
+      after = { afterAt: last.at, afterJob: last.job };
+    }
   },
 };
 

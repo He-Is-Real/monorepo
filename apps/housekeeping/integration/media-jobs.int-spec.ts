@@ -416,6 +416,103 @@ describe('housekeeping: media jobs', () => {
     });
   });
 
+  describe('the hand-run resend (media-resend-all)', () => {
+    it('sends every open job once, the evening resend’s used-up ones too, never an ended one (REQ-ERR-044)', async () => {
+      // Sent at the cap (its first send and three evenings), the last 40 days ago: Pub/Sub's
+      // copies are gone and the evening resend is done with it.
+      const stranded = await openJob();
+      for (let i = 0; i < 4; i++) await sent(stranded.job, '40d');
+      const recent = await openJob();
+      await sent(recent.job, '1h');
+      const applied = await openJob();
+      await sent(applied.job, '40d');
+      await ended(applied.job, 'applied');
+      const gaveUp = await openJob();
+      await sent(gaveUp.job, '40d');
+      await ended(gaveUp.job, 'gave_up');
+
+      await sweep(RUNS['media-resend']);
+      expect(queue.sent.map((s) => s.job.jobId)).not.toContain(stranded.job);
+
+      // Two a page, so the run reads several pages: it still sends every open job, once.
+      queue = new FakeQueue();
+      let code = -1;
+      const lines = await retryLimits(async () => {
+        code = await sweep(RUNS['media-resend-all'], { maxDeletions: 2 });
+      });
+      expect(code).toBe(0);
+      const ids = queue.sent.map((s) => s.job.jobId);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(
+        ids.filter((id) => [stranded.job, recent.job].includes(id)),
+      ).toEqual([stranded.job, recent.job]);
+      expect(ids).not.toContain(applied.job);
+      expect(ids).not.toContain(gaveUp.job);
+      expect(queue.sent.find((s) => s.job.jobId === stranded.job)).toEqual({
+        job: { jobId: stranded.job, kind: 'check', videoId: stranded.video },
+        orderingKey: stranded.story,
+      });
+      // Recorded as any resend; it is no retry, so it writes no retry_limit line.
+      expect(await job(stranded.job)).toEqual({
+        sends: 5,
+        reasons: ['bunny_finished', 'resent'],
+        sentRecently: true,
+      });
+      expect(await job(applied.job)).toMatchObject({ sends: 1 });
+      expect(lines).toEqual([]);
+      const open = await rows<string>(
+        migrator,
+        `SELECT VALUE record::id(id) FROM mediaJob WHERE doneAt = NONE`,
+      );
+      expect([...ids].sort()).toEqual([...open].sort());
+      expect(lastLog('media-resend-all')).toMatchObject({
+        message: 'media-resend-all: done',
+        dryRun: false,
+        selected: open.length,
+        deleted: open.length,
+        failed: 0,
+        more: false,
+      });
+
+      // The evening resend still leaves the stranded job alone.
+      queue = new FakeQueue();
+      await sweep(RUNS['media-resend']);
+      expect(queue.sent.map((s) => s.job.jobId)).not.toContain(stranded.job);
+      await ended(stranded.job, 'applied');
+      await ended(recent.job, 'applied');
+    });
+
+    it('a dry run lists every open job and sends nothing; a failed send is listed and the run answers 1 (REQ-ERR-044)', async () => {
+      const a = await openJob();
+      await sent(a.job, '40d');
+
+      await sweep(RUNS['media-resend-all'], { dryRun: true });
+      expect(queue.sent).toEqual([]);
+      expect(lastLog('media-resend-all')).toMatchObject({ dryRun: true });
+      expect(lastLog('media-resend-all')?.['ids']).toContain(a.job);
+      expect(await job(a.job)).toMatchObject({ sends: 1 });
+
+      queue.failing = true;
+      expect(await sweep(RUNS['media-resend-all'])).toBe(1);
+      expect(lastLog('media-resend-all')?.['failedIds']).toContain(a.job);
+      expect(await job(a.job)).toMatchObject({
+        sends: 1,
+        reasons: ['bunny_finished'],
+      });
+      queue.failing = false;
+      await ended(a.job, 'applied');
+    });
+
+    it('the nightly run and the evening resend never run it', async () => {
+      const before = logs.length;
+      await sweep(RUNS.nightly);
+      await sweep(RUNS['media-resend']);
+      expect(
+        logs.slice(before).filter((l) => l['task'] === 'media-resend-all'),
+      ).toEqual([]);
+    });
+  });
+
   it('the nightly run deletes ended jobs 30 days after they ended, and nothing else', async () => {
     const old = await openJob();
     await ended(old.job, 'applied', '31d');
@@ -814,6 +911,16 @@ describe('housekeeping: media jobs', () => {
     ).toMatchObject({ run: 'media-resend', mediaJobsTopic: 'media-jobs' });
     expect(() =>
       housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'media-resend' }),
+    ).toThrow(RefusedError);
+    expect(
+      housekeepingConfig({
+        ...env,
+        HOUSEKEEPING_CHORES: 'media-resend-all',
+        MEDIA_JOBS_TOPIC: 'media-jobs',
+      }),
+    ).toMatchObject({ run: 'media-resend-all', mediaJobsTopic: 'media-jobs' });
+    expect(() =>
+      housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'media-resend-all' }),
     ).toThrow(RefusedError);
     expect(() =>
       housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'everything' }),
