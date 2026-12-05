@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PubSub } from '@google-cloud/pubsub';
+import { addLogSink, unlistedLogFields } from '@heisreal/logging';
 import {
   agreeAll,
   loadApproval,
@@ -130,6 +131,21 @@ describe('housekeeping: media jobs', () => {
     );
   const lastLog = (task: string) =>
     [...logs].reverse().find((l) => l['task'] === task);
+  /** Every entry written to stdout (wide events, retry_limit and error lines). */
+  const written: Record<string, unknown>[] = [];
+  /** The hand-run resend's wide events `work` writes. */
+  const resendAllEvents = async (work: () => Promise<unknown>) => {
+    const before = written.length;
+    await work();
+    return written
+      .slice(before)
+      .filter(
+        (e) =>
+          e['event'] === 'job' &&
+          (e['job'] as { name?: string } | undefined)?.name ===
+            'media-resend-all',
+      );
+  };
   /** The shared "tries ran out" lines (the retries rule) `work` writes. */
   const retryLimits = async (work: () => Promise<unknown>) => {
     const errors = vi
@@ -166,7 +182,14 @@ describe('housekeeping: media jobs', () => {
     queue = new FakeQueue();
     now = new Date();
   });
-  afterAll(() => t?.close());
+  let removeSink: () => void = () => undefined;
+  beforeAll(() => {
+    removeSink = addLogSink({ write: (_, e) => void written.push(e) });
+  });
+  afterAll(() => {
+    removeSink();
+    return t?.close();
+  });
 
   describe('the 18:00 resend', () => {
     it('counts a run to its evening: 18:00 London time that day, or the day before', () => {
@@ -437,8 +460,11 @@ describe('housekeeping: media jobs', () => {
       // Two a page, so the run reads several pages: it still sends every open job, once.
       queue = new FakeQueue();
       let code = -1;
+      let events: Record<string, unknown>[] = [];
       const lines = await retryLimits(async () => {
-        code = await sweep(RUNS['media-resend-all'], { maxDeletions: 2 });
+        events = await resendAllEvents(async () => {
+          code = await sweep(RUNS['media-resend-all'], { maxDeletions: 2 });
+        });
       });
       expect(code).toBe(0);
       const ids = queue.sent.map((s) => s.job.jobId);
@@ -465,14 +491,36 @@ describe('housekeeping: media jobs', () => {
         `SELECT VALUE record::id(id) FROM mediaJob WHERE doneAt = NONE`,
       );
       expect([...ids].sort()).toEqual([...open].sort());
-      expect(lastLog('media-resend-all')).toMatchObject({
-        message: 'media-resend-all: done',
+      // One wide event for the run, with its ref, its time, every database read and write
+      // and every publish timed, and the counts; runTasks writes no line of its own for it.
+      expect(lastLog('media-resend-all')).toBeUndefined();
+      expect(events).toHaveLength(1);
+      const [event] = events;
+      expect(event).toMatchObject({
+        severity: 'INFO',
+        message: expect.stringMatching(
+          new RegExp(
+            `^media-resend-all: sent ${open.length} of ${open.length} open, 0 failed in \\d+ ms$`,
+          ),
+        ),
+        event: 'job',
+        ref: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        service: { name: 'housekeeping' },
+        outcome: 'ok',
+        task: 'media-resend-all',
         dryRun: false,
         selected: open.length,
         deleted: open.length,
         failed: 0,
         more: false,
+        ids,
+        job: { name: 'media-resend-all', duration_ms: expect.any(Number) },
+        // A page of two: one read per page, an empty last page included, and one write per send.
+        db: { calls: Math.ceil((open.length + 1) / 2) + open.length },
+        external: { pubsub: { calls: open.length, ms: expect.any(Number) } },
       });
+      expect(event).not.toHaveProperty('error');
+      expect(unlistedLogFields(events)).toEqual([]);
 
       // The evening resend still leaves the stranded job alone.
       queue = new FakeQueue();
@@ -482,19 +530,48 @@ describe('housekeeping: media jobs', () => {
       await ended(recent.job, 'applied');
     });
 
-    it('a dry run lists every open job and sends nothing; a failed send is listed and the run answers 1 (REQ-ERR-044)', async () => {
+    it('a dry run lists every open job and sends nothing; a failed send is listed, fails the event and the run answers 1, with no retry_limit line (REQ-ERR-044)', async () => {
       const a = await openJob();
       await sent(a.job, '40d');
 
-      await sweep(RUNS['media-resend-all'], { dryRun: true });
+      const [dry] = await resendAllEvents(() =>
+        sweep(RUNS['media-resend-all'], { dryRun: true }),
+      );
       expect(queue.sent).toEqual([]);
-      expect(lastLog('media-resend-all')).toMatchObject({ dryRun: true });
-      expect(lastLog('media-resend-all')?.['ids']).toContain(a.job);
+      expect(dry).toMatchObject({
+        outcome: 'ok',
+        dryRun: true,
+        message: expect.stringMatching(
+          /^media-resend-all: dry run, \d+ open, none sent in \d+ ms$/,
+        ),
+      });
+      expect(dry?.['ids']).toContain(a.job);
+      expect(dry).not.toHaveProperty('external');
       expect(await job(a.job)).toMatchObject({ sends: 1 });
 
       queue.failing = true;
-      expect(await sweep(RUNS['media-resend-all'])).toBe(1);
-      expect(lastLog('media-resend-all')?.['failedIds']).toContain(a.job);
+      let code = -1;
+      let events: Record<string, unknown>[] = [];
+      const lines = await retryLimits(async () => {
+        events = await resendAllEvents(async () => {
+          code = await sweep(RUNS['media-resend-all']);
+        });
+      });
+      expect(code).toBe(1);
+      // Nothing runs it again by itself, so no retry_limit line says something will.
+      expect(lines).toEqual([]);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        severity: 'ERROR',
+        outcome: 'error',
+        error: {
+          type: 'media_job_send',
+          code: 'some_sends_failed',
+          retriable: true,
+        },
+        external: { pubsub: { status: 'error' } },
+      });
+      expect(events[0]?.['failedIds']).toContain(a.job);
       expect(await job(a.job)).toMatchObject({
         sends: 1,
         reasons: ['bunny_finished'],
@@ -503,10 +580,37 @@ describe('housekeeping: media jobs', () => {
       await ended(a.job, 'applied');
     });
 
+    it('a run stopped by an error writes its event as failed, with an error line beside it, and answers 1 (REQ-ERR-044)', async () => {
+      let code = -1;
+      const before = written.length;
+      const events = await resendAllEvents(async () => {
+        code = await sweep(RUNS['media-resend-all'], { mediaJobs: null });
+      });
+      expect(code).toBe(1);
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        severity: 'ERROR',
+        outcome: 'error',
+        error: { type: 'Error', code: 'stopped', retriable: true },
+        message: expect.stringContaining('stopped by an error'),
+      });
+      const errorLine = written
+        .slice(before)
+        .find((e) => e['event'] === 'error');
+      expect(errorLine).toMatchObject({
+        ref: events[0]?.['ref'],
+        stack_trace: expect.stringContaining('media-jobs topic is not set'),
+      });
+      expect(lastLog('media-resend-all')).toBeUndefined();
+    });
+
     it('the nightly run and the evening resend never run it', async () => {
       const before = logs.length;
-      await sweep(RUNS.nightly);
-      await sweep(RUNS['media-resend']);
+      const events = await resendAllEvents(async () => {
+        await sweep(RUNS.nightly);
+        await sweep(RUNS['media-resend']);
+      });
+      expect(events).toEqual([]);
       expect(
         logs.slice(before).filter((l) => l['task'] === 'media-resend-all'),
       ).toEqual([]);

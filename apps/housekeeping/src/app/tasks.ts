@@ -45,6 +45,12 @@ export interface TaskResult {
 export interface Task {
   /** Kebab-case, for the logs. */
   name: string;
+  /**
+   * The chore writes its own wide event (`event: "job"`, the writing-logs skill) with its counts,
+   * timings and outcome, so {@link runTasks} writes no line for it and only reads its exit
+   * status from the result (failed ids, or a throw). Only `media-resend-all` so far.
+   */
+  ownEvent?: boolean;
   run(ctx: TaskContext): Promise<TaskResult>;
 }
 
@@ -77,6 +83,11 @@ export async function runTasks(
 ): Promise<number> {
   let code = 0;
   for (const task of tasks) {
+    if (task.ownEvent) {
+      const r = await task.run(ctx).catch(() => null);
+      if (!r || r.failed.length) code = 1;
+      continue;
+    }
     try {
       const r = await task.run(ctx);
       log({
