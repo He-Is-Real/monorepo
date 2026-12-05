@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-02
+Where the build is, in plain words. **Last updated:** 2026-12-05
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -37,7 +37,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | M4 Donations             | 🟡     | People can give money through Stripe                         |
 | M5 Admin dashboard       | ⚪     | One place for admins to run the site                         |
 | M6 Community vetting     | ⚪     | Trusted members help check stories                           |
-| M7 Background AI         | ⚪     | Transcripts, captions and summaries made automatically       |
+| M7 Background AI         | 🟡     | Transcripts, captions and summaries made automatically       |
 | M8 Embeddable widgets    | ⚪     | Stories shown on other websites                              |
 | Real stories             | ⚪     | The 24 existing testimonies brought in                       |
 | Go live                  | ⚪     | The real heisreal.today site replaces Squarespace            |
@@ -158,9 +158,10 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 ## M6 Community vetting ⚪
 
-## M7 Background AI ⚪
+## M7 Background AI 🟡
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
+- 🟡 The church machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself; left: the first Pi started from a card, then sign-in, remote access and a worker on it
 
 ## M8 Embeddable widgets ⚪
 
@@ -184,7 +185,7 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Cloudflare's "Always Use HTTPS" turned on for the domain, so every visit uses a secure connection
 - ⚪ Stripe switched from test mode to real payments (after a Stripe tool fix)
 - ⚪ Church hardware secured before it holds real data
-- ⚪ Church worker machines keep their clocks right (automatic time sync turned on)
+- 🟡 Church worker machines keep their clocks right: their system sets the clock from the internet at every start; left: the machines running it at the church
 - ⚪ A banner on the next visit when the privacy notice changes in a way that matters
 - ⏸ The privacy notice and consent texts say what the logs hold: which pages an address opened, and
   the words of a failed story save; waiting for Joel to write them

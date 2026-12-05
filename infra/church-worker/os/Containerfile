@@ -1,0 +1,45 @@
+# The church-worker operating system: one build file, two images (CWA-29, CWA-30).
+#   linux/amd64 -> ghcr.io/he-is-real/church-worker-os-pc (64-bit Intel and AMD PCs)
+#   linux/arm64 -> ghcr.io/he-is-real/church-worker-os-pi (Raspberry Pi 4 Model B)
+# Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update
+# and hardening settings in rootfs/. No worker yet. How to build, test and write a card:
+# docs/runbooks/church-workers.md.
+#
+#   docker build --platform linux/arm64 -t localhost/church-worker-os-pi infra/church-worker/os
+#
+# A new Fedora release is a new tag and digest here, as an ordinary pull request. Take the
+# digest of the multi-platform index (`docker buildx imagetools inspect <tag>`), never of one
+# platform, so both images keep the same base.
+FROM quay.io/fedora/fedora-bootc:45@sha256:a3f8ccb823b77c6cb2516e0b4c8d10257422d3a622745213ba6b06b19d2dabeb
+
+# Set by the builder from --platform.
+ARG TARGETARCH
+
+LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
+      org.opencontainers.image.description="He Is Real Today church-worker operating system (bootc)"
+
+COPY rootfs/ /
+
+# The Pi starts from files at the root of its first (FAT) partition: the firmware, config.txt,
+# the device trees and U-Boot, which then starts GRUB the usual EFI way. bootupd puts only the
+# EFI files there, so the image keeps a copy of the rest in /usr/lib/church-worker/pi-boot and
+# tools/scripts/church-worker-card.sh copies it onto the card after `bootc install`. The
+# packages are removed again: /boot must stay empty in a bootc image, and a firmware on a card
+# changes only when the card is written again (CWA-30). The list of what was copied stays.
+RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
+    set -eux; \
+    if [ "$TARGETARCH" = arm64 ]; then \
+      dnf -y install bcm2711-firmware uboot-images-armv8; \
+      mkdir -p /usr/lib/church-worker/pi-boot; \
+      cp -a /boot/efi/. /usr/lib/church-worker/pi-boot/; \
+      cp /usr/share/uboot/rpi_arm64/u-boot.bin /usr/lib/church-worker/pi-boot/rpi-u-boot.bin; \
+      rpm -qa 'bcm*-firmware' 'bcm*-overlays' uboot-images-armv8 | sort > /usr/lib/church-worker/pi-boot-packages.txt; \
+      dnf -y remove bcm2711-firmware uboot-images-armv8; \
+      rm -rf /boot/efi; \
+      echo bcm2835_wdt > /usr/lib/modules-load.d/church-worker-watchdog.conf; \
+    fi; \
+    systemctl enable nftables.service; \
+    dnf clean all; \
+    rm -rf /run/dnf
+
+RUN bootc container lint --fatal-warnings

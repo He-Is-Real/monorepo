@@ -1,0 +1,28 @@
+#!/usr/sbin/nft -f
+# The firewall lets nothing in (CWB-2). A church worker only makes connections outwards, so
+# the input chain accepts the replies to those, loopback, and what IPv4 and IPv6 need to get an
+# address. Everything else that arrives is dropped without an answer.
+# There is no forward chain: the kernel forwards nothing unless a container network turns it
+# on, and that network then brings its own rules.
+
+# Defining the table first makes the delete work on the first start too, so the file can be
+# loaded again (reload) without doubling the rules.
+table inet church_worker
+delete table inet church_worker
+
+table inet church_worker {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    iif lo accept
+    ct state established,related accept
+    ct state invalid drop
+
+    # DHCP: a server's answer to a broadcast request has no connection to match.
+    udp sport 67 udp dport 68 accept
+    ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+
+    # IPv6 neighbour and router discovery. Hop limit 255 means it came from this network.
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } ip6 hoplimit 255 accept
+  }
+}
