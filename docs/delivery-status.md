@@ -161,7 +161,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 ## M7 Background AI 🟡
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
-- 🟡 The church machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself; left: the first Pi started from a card, then sign-in, remote access and a worker on it
+- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself; left: the first Pi started from a card, then sign-in, remote access and a worker on it
 
 ## M8 Embeddable widgets ⚪
 
@@ -185,7 +185,7 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Cloudflare's "Always Use HTTPS" turned on for the domain, so every visit uses a secure connection
 - ⚪ Stripe switched from test mode to real payments (after a Stripe tool fix)
 - ⚪ Church hardware secured before it holds real data
-- 🟡 Church worker machines keep their clocks right: their system sets the clock from the internet at every start; left: the machines running it at the church
+- 🟡 Worker machines keep their clocks right: their system sets the clock from the internet at every start; left: the machines running it at the church
 - ⚪ A banner on the next visit when the privacy notice changes in a way that matters
 - ⏸ The privacy notice and consent texts say what the logs hold: which pages an address opened, and
   the words of a failed story save; waiting for Joel to write them

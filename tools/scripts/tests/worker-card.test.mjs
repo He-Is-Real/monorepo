@@ -1,4 +1,4 @@
-// tools/scripts/church-worker-card.sh refuses a device it must not erase, and writes nothing
+// tools/scripts/worker-card.sh refuses a device it must not erase, and writes nothing
 // until the device name is typed back. lsblk and findmnt are stubs that describe a made-up
 // device; docker, sudo, dd and zstd are stubs that record any call and fail, so no test can
 // write to a disk. The script's own `[ -b ]` check needs a real block device path, which is
@@ -23,10 +23,8 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const script = fileURLToPath(
-  new URL('../church-worker-card.sh', import.meta.url),
-);
-const work = mkdtempSync(join(tmpdir(), 'church-worker-card-test-'));
+const script = fileURLToPath(new URL('../worker-card.sh', import.meta.url));
+const work = mkdtempSync(join(tmpdir(), 'worker-card-test-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
 // Resolved, as the script resolves it (/dev/cdrom is a link to /dev/sr0).

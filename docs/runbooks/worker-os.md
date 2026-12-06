@@ -1,6 +1,6 @@
-# Church workers: the operating system
+# Worker machines: the operating system
 
-The church workers are always-on machines at the church that will run background jobs. This page
+The worker machines are always-on computers at the church that will run background jobs. This page
 covers their operating system: what it is, where its parts run, how a Raspberry Pi's card is made and
 how a machine updates itself. No worker runs on them yet.
 
@@ -19,16 +19,16 @@ how a machine updates itself. No worker runs on them yet.
 
 ## What is built
 
-One build file, `infra/church-worker/os/Containerfile`, makes two bootc images (CWA-29, CWA-30):
+One build file, `infra/worker-os/Containerfile`, makes two bootc images (CWA-29, CWA-30):
 
-| Image                                    | For                                        |
-| ---------------------------------------- | ------------------------------------------ |
-| `ghcr.io/he-is-real/church-worker-os-pc` | 64-bit Intel and AMD PCs (`linux/amd64`)   |
-| `ghcr.io/he-is-real/church-worker-os-pi` | the Raspberry Pi 4 Model B (`linux/arm64`) |
+| Image                             | For                                        |
+| --------------------------------- | ------------------------------------------ |
+| `ghcr.io/he-is-real/worker-os-pc` | 64-bit Intel and AMD PCs (`linux/amd64`)   |
+| `ghcr.io/he-is-real/worker-os-pi` | the Raspberry Pi 4 Model B (`linux/arm64`) |
 
 Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). A
 machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
-`infra/church-worker/os/rootfs/`:
+`infra/worker-os/rootfs/`:
 
 - **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
   to the right time. A unit that needs the time says `Wants=time-sync.target` and
@@ -42,26 +42,26 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 - **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
   settings, and a short list of blocked drivers. Each file says why.
 - **The Pi's start files**: the Pi's firmware, `config.txt`, device trees and U-Boot, kept in the
-  image under `/usr/lib/church-worker/pi-boot`; the packages they came from are listed in
-  `/usr/lib/church-worker/pi-boot-packages.txt`.
+  image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
+  `/usr/lib/worker-os/pi-boot-packages.txt`.
 
-The workflow `.github/workflows/church-worker-os.yml` builds both on each pull request that touches
+The workflow `.github/workflows/worker-os.yml` builds both on each pull request that touches
 them. On a merge to main it pushes both to GitHub's container registry as public packages, tagged
 `dev` and `sha-<commit>` (CWA-3). Its Pi job also makes the Pi's disk file.
 
 ## Architecture
 
 The parts and who talks to whom. Every arrow starts at the side that opens the connection: nothing
-connects in to a church machine (CWA-14).
+connects in to a worker machine (CWA-14).
 
 ```mermaid
 flowchart LR
   ci[GitHub Actions<br/>builds both images and the Pi disk file]
-  ghcr[(GitHub container registry<br/>church-worker-os-pc, church-worker-os-pi)]
+  ghcr[(GitHub container registry<br/>worker-os-pc, worker-os-pi)]
   fedora[(Fedora package mirrors)]
   ntp[NTP pool]
-  dev[Developer's computer<br/>church-worker-card.sh]
-  subgraph machine[Church machine: PC or Pi]
+  dev[Developer's computer<br/>worker-card.sh]
+  subgraph machine[Worker machine: PC or Pi]
     timer[bootc update timer]
     chrony[chronyd]
     wd[systemd + hardware watchdog]
@@ -84,15 +84,15 @@ flowchart TB
     runner_pc[ubuntu-24.04 runner: PC image]
     runner_pi[ubuntu-24.04-arm runner: Pi image and disk file]
     registry[(Container registry, public)]
-    artefact[(Actions artefact from main: church-worker-pi.raw.zst, 7 days)]
+    artefact[(Actions artefact from main: worker-os-pi.raw.zst, 7 days)]
   end
   subgraph laptop[Developer's computer]
-    script[tools/scripts/church-worker-card.sh]
+    script[tools/scripts/worker-card.sh]
     vm[The PC image as a virtual machine]
   end
   subgraph church[Church]
-    pc[PC: church-worker-os-pc]
-    pi[Raspberry Pi 4: church-worker-os-pi on a card or USB SSD]
+    pc[PC: worker-os-pc]
+    pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD]
   end
   runner_pc --> registry
   runner_pi --> registry
@@ -118,8 +118,8 @@ sequenceDiagram
   participant NTP as NTP pool
   CI->>CI: build the Pi image
   CI->>CI: bootc install to a file, then copy the start files to its first partition
-  CI->>Dev: disk file church-worker-pi.raw.zst (artefact)
-  Dev->>Card: church-worker-card.sh --disk ... writes it
+  CI->>Dev: disk file worker-os-pi.raw.zst (artefact)
+  Dev->>Card: worker-card.sh --disk ... writes it
   Dev->>Pi: card in, network and power plugged
   Pi->>Card: firmware reads config.txt, starts U-Boot (rpi-u-boot.bin)
   Pi->>Card: U-Boot starts GRUB the EFI way, GRUB starts Fedora
@@ -139,7 +139,7 @@ sequenceDiagram
   participant Dev as Developer
   participant CI as GitHub Actions
   participant Reg as Container registry
-  participant M as Church machine
+  participant M as Worker machine
   Dev->>CI: merge to main, touching the image
   CI->>CI: build the PC and Pi images
   CI->>Reg: push the commit tag, move dev
@@ -162,9 +162,9 @@ The Pi image builds under emulation on a PC; register it once per boot:
 
 ```bash
 docker run --privileged --rm tonistiigi/binfmt --install arm64
-docker build --platform linux/amd64 -f infra/church-worker/os/Containerfile -t localhost/church-worker-os-pc infra/church-worker/os
-docker build --platform linux/arm64 -f infra/church-worker/os/Containerfile -t localhost/church-worker-os-pi infra/church-worker/os
-docker run --rm --platform linux/arm64 localhost/church-worker-os-pi ls /usr/lib/church-worker/pi-boot
+docker build --platform linux/amd64 -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
+docker build --platform linux/arm64 -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
+docker run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/worker-os/pi-boot
 ```
 
 The build ends with `bootc container lint`. Once the base is downloaded, the PC image takes under a
@@ -178,11 +178,11 @@ QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 4
 ```bash
 truncate -s 8G pc.img
 loop=$(sudo losetup -fP --show pc.img)
-docker image save --platform linux/amd64 -o image.tar localhost/church-worker-os-pc
+docker image save --platform linux/amd64 -o image.tar localhost/worker-os-pc
 sudo mkdir -p /var/lib/containers
 docker run --rm --privileged --pid=host -v /dev:/dev -v /var/lib/containers:/var/lib/containers \
-  -v "$PWD:/work" localhost/church-worker-os-pc bootc install to-disk --wipe --generic-image \
-  --source-imgref oci-archive:/work/image.tar --target-imgref ghcr.io/he-is-real/church-worker-os-pc:dev \
+  -v "$PWD:/work" localhost/worker-os-pc bootc install to-disk --wipe --generic-image \
+  --source-imgref oci-archive:/work/image.tar --target-imgref ghcr.io/he-is-real/worker-os-pc:dev \
   --karg console=ttyS0 --karg systemd.debug_shell=ttyS1 "$loop"
 sudo losetup -d "$loop"    # unmount first if your desktop mounted its partitions
 cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
@@ -203,27 +203,27 @@ gives the virtual machine a watchdog.
 
 On a PC, write the disk file that CI builds; bootc cannot install an Arm image under emulation.
 
-1. Download the disk file from the latest successful run of "Church worker OS" on main. Only main's
-   runs publish `church-worker-pi-disk`; a pull request's run keeps `church-worker-pi-disk-pull-request`,
+1. Download the disk file from the latest successful run of "Worker OS" on main. Only main's
+   runs publish `worker-os-pi-disk`; a pull request's run keeps `worker-os-pi-disk-pull-request`,
    for testing that pull request's own changes, and anyone can open a pull request.
 
    ```bash
-   gh run list -R He-Is-Real/monorepo --workflow church-worker-os.yml --branch main --event push -L 5
-   gh run download <run id> -R He-Is-Real/monorepo -n church-worker-pi-disk -D /var/tmp/pi-disk
+   gh run list -R He-Is-Real/monorepo --workflow worker-os.yml --branch main --event push -L 5
+   gh run download <run id> -R He-Is-Real/monorepo -n worker-os-pi-disk -D /var/tmp/pi-disk
    ```
 
 2. Put the card or USB SSD in, find it with `lsblk -o NAME,SIZE,TRAN,RM,MODEL`, and write it:
 
    ```bash
-   tools/scripts/church-worker-card.sh --disk /var/tmp/pi-disk/church-worker-pi.raw.zst /dev/sdX
+   tools/scripts/worker-card.sh --disk /var/tmp/pi-disk/worker-os-pi.raw.zst /dev/sdX
    ```
 
    The script refuses a disk that is not removable or on USB, is mounted, or holds your system. It
    shows what it will erase and asks you to type the device name back.
 
 On an Arm computer the script installs the image and copies the start files itself:
-`tools/scripts/church-worker-card.sh /dev/sdX` (the dev tag from the registry) or
-`--image localhost/church-worker-os-pi` (a local build).
+`tools/scripts/worker-card.sh /dev/sdX` (the dev tag from the registry) or
+`--image localhost/worker-os-pi` (a local build).
 
 Whatever was written, the Pi then follows the dev tag on the registry. The start files on the card
 stay as written until the card is written again (CWA-30).

@@ -1,5 +1,5 @@
 #!/usr/sbin/nft -f
-# The firewall lets nothing in (CWB-2). A church worker only makes connections outwards, so
+# The firewall lets nothing in (CWB-2). A worker machine only makes connections outwards, so
 # the input chain accepts the replies to those, loopback, and what IPv4 and IPv6 need to get an
 # address. Everything else that arrives is dropped without an answer.
 # There is no forward chain: the kernel forwards nothing unless a container network turns it
@@ -7,10 +7,10 @@
 
 # Defining the table first makes the delete work on the first start too, so the file can be
 # loaded again (reload) without doubling the rules.
-table inet church_worker
-delete table inet church_worker
+table inet worker_os
+delete table inet worker_os
 
-table inet church_worker {
+table inet worker_os {
   chain input {
     type filter hook input priority filter; policy drop;
 

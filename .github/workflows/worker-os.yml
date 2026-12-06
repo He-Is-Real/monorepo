@@ -1,30 +1,30 @@
-name: Church worker OS
+name: Worker OS
 
-# The church-worker operating system: one build file, two images (CWA-29, CWA-30). A pull
+# The worker operating system: one build file, two images (CWA-29, CWA-30). A pull
 # request builds both; a merge to main also pushes both to GitHub's container registry and
 # moves their dev tag, which the machines follow (CWA-3, CWA-16). The Pi job also makes the
-# disk file a PC writes to a Pi's card (tools/scripts/church-worker-card.sh), on an Arm runner
+# disk file a PC writes to a Pi's card (tools/scripts/worker-card.sh), on an Arm runner
 # because bootc cannot install an Arm image under emulation. Guide:
-# docs/runbooks/church-workers.md.
+# docs/runbooks/worker-os.md.
 
 on:
   pull_request:
     paths:
-      - infra/church-worker/os/**
-      - tools/scripts/church-worker-card.sh
-      - .github/workflows/church-worker-os.yml
+      - infra/worker-os/**
+      - tools/scripts/worker-card.sh
+      - .github/workflows/worker-os.yml
   push:
     branches: [main]
     paths:
-      - infra/church-worker/os/**
-      - tools/scripts/church-worker-card.sh
-      - .github/workflows/church-worker-os.yml
+      - infra/worker-os/**
+      - tools/scripts/worker-card.sh
+      - .github/workflows/worker-os.yml
 
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
 
 concurrency:
-  group: church-worker-os-${{ github.ref }}
+  group: worker-os-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -52,25 +52,25 @@ jobs:
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
-          IMAGE: localhost/church-worker-os-${{ matrix.machine }}:build
-        run: docker build --platform "$PLATFORM" -f infra/church-worker/os/Containerfile -t "$IMAGE" infra/church-worker/os
+          IMAGE: localhost/worker-os-${{ matrix.machine }}:build
+        run: docker build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
       - if: matrix.machine == 'pi'
         name: Make the Pi disk file
         # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi
         # grows the last partition to fill its card at first start.
         run: |
-          truncate -s 8G church-worker-pi.raw
-          loop="$(sudo losetup -fP --show church-worker-pi.raw)"
-          tools/scripts/church-worker-card.sh --yes --image localhost/church-worker-os-pi:build "$loop"
+          truncate -s 8G worker-os-pi.raw
+          loop="$(sudo losetup -fP --show worker-os-pi.raw)"
+          tools/scripts/worker-card.sh --yes --image localhost/worker-os-pi:build "$loop"
           sudo losetup -d "$loop"
-          zstd -q -T0 -10 --rm church-worker-pi.raw -o church-worker-pi.raw.zst
-          ls -l church-worker-pi.raw.zst
+          zstd -q -T0 -10 --rm worker-os-pi.raw -o worker-os-pi.raw.zst
+          ls -l worker-os-pi.raw.zst
       - if: matrix.machine == 'pi'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Its own name, so a pull request's disk file is never taken for main's.
-          name: church-worker-pi-disk-pull-request
-          path: church-worker-pi.raw.zst
+          name: worker-os-pi-disk-pull-request
+          path: worker-os-pi.raw.zst
           compression-level: 0
           retention-days: 7
 
@@ -96,8 +96,8 @@ jobs:
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
-          IMAGE: localhost/church-worker-os-${{ matrix.machine }}:build
-        run: docker build --platform "$PLATFORM" -f infra/church-worker/os/Containerfile -t "$IMAGE" infra/church-worker/os
+          IMAGE: localhost/worker-os-${{ matrix.machine }}:build
+        run: docker build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
       - name: Push and move the dev tag
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -105,10 +105,10 @@ jobs:
           MACHINE: ${{ matrix.machine }}
         run: |
           printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-          image="$REGISTRY/church-worker-os-$MACHINE"
+          image="$REGISTRY/worker-os-$MACHINE"
           # The commit tag stays, so any build can be named later; dev moves.
           for tag in "sha-${GITHUB_SHA::12}" dev; do
-            docker tag "localhost/church-worker-os-$MACHINE:build" "$image:$tag"
+            docker tag "localhost/worker-os-$MACHINE:build" "$image:$tag"
             docker push -q "$image:$tag"
           done
           digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image:dev")"
@@ -118,16 +118,16 @@ jobs:
         # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi
         # grows the last partition to fill its card at first start.
         run: |
-          truncate -s 8G church-worker-pi.raw
-          loop="$(sudo losetup -fP --show church-worker-pi.raw)"
-          tools/scripts/church-worker-card.sh --yes --image localhost/church-worker-os-pi:build "$loop"
+          truncate -s 8G worker-os-pi.raw
+          loop="$(sudo losetup -fP --show worker-os-pi.raw)"
+          tools/scripts/worker-card.sh --yes --image localhost/worker-os-pi:build "$loop"
           sudo losetup -d "$loop"
-          zstd -q -T0 -10 --rm church-worker-pi.raw -o church-worker-pi.raw.zst
-          ls -l church-worker-pi.raw.zst
+          zstd -q -T0 -10 --rm worker-os-pi.raw -o worker-os-pi.raw.zst
+          ls -l worker-os-pi.raw.zst
       - if: matrix.machine == 'pi'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: church-worker-pi-disk
-          path: church-worker-pi.raw.zst
+          name: worker-os-pi-disk
+          path: worker-os-pi.raw.zst
           compression-level: 0
           retention-days: 7
