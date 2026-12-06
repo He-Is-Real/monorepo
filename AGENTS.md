@@ -63,8 +63,7 @@ How it works:
   unlink billing; storage is always kept.
 - Release selection, for every tool, dependency, base image and action: use stable releases, on an
   LTS release line where the project publishes one. Minor and patch updates within the line in use
-  are taken as they come (Renovate merges them after CI). Moving to a newer LTS line is fine without
-  a further reason (a major: Renovate waits for a tick on its Dependency Dashboard). Leave the LTS
+  are taken as they come. Moving to a newer LTS line is fine without a further reason. Leave the LTS
   line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
   to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
   (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
