@@ -396,7 +396,7 @@ no root reads or writes plaintext). Each root's config is in `live/dev/<root>/en
   scheduled for 120 days (the maximum) and can be undone in that window ([Break-glass](#break-glass-recover-a-kms-key-version)).
 - The keyring, keys and key IAM carry `prevent_destroy` and `destroy = false`: removed from config,
   they're only forgotten, never destroyed. **Never revert bootstrap wholesale.**
-- About $0.06/month per active key version.
+- About £0.05 a month per active key version (Google lists $0.06; $1 = £0.7698, xe.com mid-market, 5 December 2026).
 - A broken encryption block passes `validate` (it isn't evaluated offline); only a plan against the
   real backend tests it. A corrupted state object is restored from its previous generation:
   `gcloud storage ls -a gs://heisreal-dev-tfstate/dev/<root>/default.tfstate`, then
@@ -643,8 +643,9 @@ and the e2e stub (`apps/web/e2e/stub-api.mjs`). The page shows it with `SiteVide
 (`apps/web/src/components/page/site-video.tsx`). api-public-read signs only those keys, so nobody can ask it to sign
 any other video.
 
-**Cost:** Bunny bills at least $1 a month per account; dev usage (a few test files) stays under
-it. Storage is $0.01/GB/month (Standard, one region), CDN $0.01/GB in EU/US, free encoding.
+**Cost:** Bunny bills at least about £0.77 a month per account; dev usage (a few test files) stays under
+it. Storage is about 0.8p per GB a month (Standard, one region), CDN about 0.8p per GB in EU/US, free
+encoding. Bunny prices in US dollars ($1, $0.01); converted at $1 = £0.7698, xe.com mid-market, 5 December 2026.
 
 ## Stripe
 
