@@ -178,8 +178,11 @@ minute and the Pi image about 2 minutes. Each is about 3.5 GB unpacked.
 
 The same image runs as a virtual machine (CWA-25). Install it to a file, then start the file with
 QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 4 GB of free disk.
+Run it from the checkout's root: the disk, firmware settings and shell socket go in
+`tmp/worker-os-vm/`, which git ignores.
 
 ```bash
+mkdir -p tmp/worker-os-vm && cd tmp/worker-os-vm    # git ignores tmp/
 truncate -s 8G pc.img
 loop=$(sudo losetup -fP --show pc.img)
 sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t \

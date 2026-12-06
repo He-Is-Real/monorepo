@@ -2,8 +2,8 @@
 // device name is typed back, and checks again just before writing. Every test points the script
 // at a loop device made here from a small file, never at a real disk; without passwordless sudo
 // to make one, those tests are skipped. sudo, podman, dd and zstd are stubs on the script's PATH
-// that record each call; the stub sudo runs nothing, so the script cannot write, change udev
-// rules or mount anything. Some tests also stub lsblk and findmnt to describe a made-up disk;
+// that record each call; the stub sudo runs nothing as root (mkdir and tee land in a fake root
+// in the test's temp folder), so the script cannot write, change udev rules or mount anything. Some tests also stub lsblk and findmnt to describe a made-up disk;
 // the rest use the real ones and change the loop device while the script waits for its answer.
 //
 //   node --test tools/scripts/tests/
@@ -73,12 +73,19 @@ const bin = (lsblkStub) => {
     chmodSync(join(dir, name), 0o755);
   };
   // Records every call; the write and the image tools fail, the udev hold steps succeed.
+  // mkdir and tee act on a fresh fake root under this bin folder, where /run/udev/rules.d does
+  // not exist at first, as on a normal host: tee fails like the real one when the rule's folder
+  // is missing. `podman image exists` succeeds, so the Arm way reaches `podman run`.
+  const fake = join(dir, 'root');
   write(
     'sudo',
     `echo "sudo $*" >> "${calls}"
 case "$1" in
-  tee) cat >/dev/null ;;
-  dd | blockdev | podman) exit 1 ;;
+  mkdir) mkdir -p "${fake}\${@: -1}" ;;
+  tee) [ -d "$(dirname "${fake}$2")" ] || { echo "tee: $2: No such file or directory" >&2; exit 1; }
+       cat > "${fake}$2" ;;
+  podman) [ "$2" = image ] || exit 1 ;;
+  dd | blockdev) exit 1 ;;
 esac`,
   );
   for (const name of ['podman', 'dd', 'zstd'])
@@ -92,7 +99,8 @@ esac`,
 
 // lsblk answers for a made-up disk: `-d ...TYPE,RM,TRAN` gives its kind, `-nrpo
 // NAME,MOUNTPOINTS` its mounts, `-nspro` (the system-disk walk) the system disk, `-dbnPo`
-// its identity.
+// its identity (disk sequence number 9). Asked for the disk sequence number alone, it answers
+// 66, as if another disk had taken the name after the identity check.
 const madeUp = (over = {}) => {
   const { type, removable, transport, mounted, systemDisk } = {
     type: 'disk',
@@ -105,6 +113,7 @@ const madeUp = (over = {}) => {
   return bin(`case "$*" in
   *TYPE,RM,TRAN*) echo "${type} ${removable} ${transport}" ;;
   *-nspro*) echo "${systemDisk} disk" ;;
+  *"-dno DISK-SEQ"*) echo 66 ;;
   *DISK-SEQ*) echo 'MAJ:MIN="7:0" DISK-SEQ="9" SIZE="16777216" SERIAL="" WWN="" MODEL=""' ;;
   *NAME,MOUNTPOINTS*) echo "\${@: -1}"; ${mounted ? `echo "\${@: -1}1 ${mounted}"` : ':'} ;;
   *) echo "NAME SIZE"; echo "made-up 16G" ;;
@@ -213,6 +222,27 @@ test(
         r.wrote,
       );
     }
+  },
+);
+
+test(
+  'on Arm, passes the disk sequence number confirmed by the identity check into the install',
+  { skip },
+  () => {
+    const path = madeUp();
+    writeFileSync(
+      join(path, 'uname'),
+      '#!/usr/bin/env bash\n[ "$1" = -m ] && echo aarch64 || /usr/bin/uname "$@"\n',
+    );
+    chmodSync(join(path, 'uname'), 0o755);
+    const r = run(['--image', 'localhost/worker-os-pi', '--yes', loop], path);
+    // The stub sudo fails podman run, so the script stops at the install it tried.
+    assert.notEqual(r.status, 0);
+    const install = r.wrote
+      .split('\n')
+      .find((l) => l.startsWith('sudo podman run'));
+    assert.ok(install, r.wrote);
+    assert.match(install, / -e DISKSEQ=9 /);
   },
 );
 

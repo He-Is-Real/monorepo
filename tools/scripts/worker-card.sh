@@ -116,6 +116,8 @@ hold_device() {
     *[0-9]) parts="${name}p[0-9]*" ;;
     *) parts="${name}[0-9]*" ;;
   esac
+  # A running udev does not create /run/udev/rules.d itself; most hosts have none until asked.
+  sudo mkdir -p /run/udev/rules.d
   hold_rule="/run/udev/rules.d/99-worker-card-$$.rules"
   printf 'KERNEL=="%s|%s", ENV{UDISKS_IGNORE}="1", ENV{UDISKS_AUTO}="0"\n' "$name" "$parts" |
     sudo tee "$hold_rule" >/dev/null
@@ -168,7 +170,9 @@ else
   sudo podman pull --platform linux/arm64 "$image" >&2
 fi
 recheck_device
-diskseq="$(lsblk -dno DISK-SEQ "$real" | tr -d ' ')"
+# The disk sequence number the identity check just confirmed, not a fresh read: a disk that
+# took the name since then must not become the one accepted inside.
+diskseq="$(sed -n 's/.*DISK-SEQ="\([^"]*\)".*/\1/p' <<<"$start_identity")"
 # The Pi's firmware looks for its start files at the root of the first FAT partition, where
 # bootupd writes only EFI/. The image keeps them in /usr/lib/worker-os/pi-boot. The disk
 # sequence number is checked once more inside, as the last step before bootc erases it.
