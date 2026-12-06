@@ -1,0 +1,11 @@
+# The first check 5 minutes after start, then every 30 minutes (CWA-35). Monotonic times, so a
+# clock that is wrong or jumps does not move them.
+[Unit]
+Description=Check every 30 minutes whether the clock is set from the internet
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+
+[Install]
+WantedBy=timers.target

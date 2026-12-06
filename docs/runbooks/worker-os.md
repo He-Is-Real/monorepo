@@ -35,6 +35,10 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   to the right time. A unit that needs the time says `Requires=time-sync.target` and
   `After=time-sync.target`; that target waits, with no time limit, until the clock is set. If
   setting it fails (chronyd not running, say), the target fails and those units stay stopped.
+  While the clock is not set, from 5 minutes after start and then every 30 minutes, the journal
+  gets the warning "worker-os: cannot get internet time; updates and jobs wait until the clock is
+  set from the internet" (CWA-35); `journalctl -t worker-os` shows it. It means the network blocks
+  or cannot reach the internet's time servers; the machine uses no other clock source.
 - **Watchdog**: systemd pets the hardware watchdog every few seconds; a machine that hangs for 15
   seconds restarts. The Pi's watchdog driver (`bcm2835_wdt`) is loaded at start.
 - **Updates** (CWA-8c, CWA-14, CWA-15, CWA-16): the base's `bootc-fetch-apply-updates.timer` checks

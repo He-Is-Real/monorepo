@@ -58,7 +58,7 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
       rpm -q NetworkManager wpa_supplicant; \
     fi; \
     rm -rf /usr/lib/worker-os/pi-files; \
-    systemctl enable nftables.service; \
+    systemctl enable nftables.service worker-os-time-warning.timer; \
     dnf clean all; \
     rm -rf /run/dnf
 
