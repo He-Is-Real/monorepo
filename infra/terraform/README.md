@@ -644,7 +644,7 @@ and the e2e stub (`apps/web/e2e/stub-api.mjs`). The page shows it with `SiteVide
 any other video.
 
 **Cost:** Bunny bills at least about £0.77 a month per account; dev usage (a few test files) stays under
-it. Storage is about 0.8p per GB a month (Standard, one region), CDN about 0.8p per GB in EU/US, free
+it. Storage is about £0.008 per GB a month (Standard, one region), CDN about £0.008 per GB in EU/US, free
 encoding. Bunny prices in US dollars ($1, $0.01); converted at $1 = £0.7698, xe.com mid-market, 5 December 2026.
 
 ## Stripe
