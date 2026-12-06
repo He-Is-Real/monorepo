@@ -490,20 +490,35 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    number open, and it sends nothing.
 
 3. **Run it** (dev; for production, its own project in `--project` once it exists), keeping the
-   execution's name for step 4, then wait until it ends:
+   execution's name in `EXEC` for step 4, then wait until it ends. `resend_all` stops with a
+   message and answers 1 instead of waiting forever when the run didn't start or its state can't
+   be read:
 
    ```bash
-   EXEC="$(gcloud run jobs execute housekeeping --project heisreal-dev --region europe-west2 \
-     --update-env-vars HOUSEKEEPING_CHORES=media-resend-all --format 'value(metadata.name)')"
-   echo "$EXEC"   # housekeeping-xxxxx; empty: it didn't start (gcloud printed why)
-   until [ -n "$(gcloud run jobs executions describe "$EXEC" --project heisreal-dev \
-     --region europe-west2 --format 'value(status.completionTime)')" ]; do sleep 30; done
-   gcloud run jobs executions describe "$EXEC" --project heisreal-dev --region europe-west2 \
-     --format 'value(status.succeededCount.yesno(yes=succeeded,no=failed))'
+   resend_all() {
+     local p=(--project heisreal-dev --region europe-west2) ended
+     EXEC="$(gcloud run jobs execute housekeeping "${p[@]}" \
+       --update-env-vars HOUSEKEEPING_CHORES=media-resend-all --format 'value(metadata.name)')" ||
+       { echo "Not started: gcloud run jobs execute failed (why is above)." >&2; return 1; }
+     [ -n "$EXEC" ] ||
+       { echo "Not started: gcloud named no execution." >&2; return 1; }
+     echo "Started $EXEC"
+     until ended="$(gcloud run jobs executions describe "$EXEC" "${p[@]}" \
+       --format 'value(status.completionTime)')" || {
+       echo "Can't read $EXEC (why is above). It may still be running: don't start step 3 again." >&2
+       return 1
+     }; [ -n "$ended" ]; do sleep 30; done
+     gcloud run jobs executions describe "$EXEC" "${p[@]}" \
+       --format 'value(status.succeededCount.yesno(yes=succeeded,no=failed))'
+   }
+   resend_all
    ```
 
    The last line prints `succeeded`, or `failed` (a send failed, an error stopped it, or it ran
-   out of time). Either way, step 4 says which.
+   out of time). Either way, step 4 says which. `Not started`: nothing was sent; fix what gcloud
+   printed and run step 3 again. `Can't read`: the run started and may still be sending. Don't
+   run step 3 again (that sends every open job twice): wait, run the function's two `describe`
+   commands by hand until `completionTime` is set, then go on to step 4.
 
 4. **Read its event**, from that execution only (an earlier run's never answers for this one):
 
@@ -545,8 +560,9 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    open after that is a stalled job like any other: "Processing is stalled" above.
 
 **What it does:** sends every job that hasn't ended, whatever its age and however often it was
-sent, oldest first, in the message api-user sends, and records each send as the 18:00 resend does
-(`sentAt`, `sends` up by one, the reason `resent`). **What it doesn't:** open, end or delete a
+sent, oldest first, in the message api-user sends with the run's trace id in `traceId` (so the
+worker's event for each job carries the run's `ref`), and records each send as the 18:00 resend
+does (`sentAt`, `sends` up by one, the reason `resent`). **What it doesn't:** open, end or delete a
 job; touch a job that has ended (including `gave_up`); start the 3 nightly retries again; write
 a `retry_limit` line of its own (only a database conflict that outlasts its three tries writes
 the shared `conflicting_save` one); run on a timer. A job sent in the last 12 hours waits 12
