@@ -7,7 +7,7 @@
  * of its own (StoryFixture.media.placeholder).
  *
  * Sizes are the files' real pixel sizes: small, so encoding and storage cost next to nothing
- * (Bunny's $1 monthly minimum is the actual bill).
+ * (Bunny's monthly account minimum, about £0.77, is the actual bill).
  */
 export interface ClipSpec {
   kind: 'video' | 'audio';
