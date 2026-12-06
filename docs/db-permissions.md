@@ -362,8 +362,8 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   when its file's story is waiting for review or off the site because the site took it off, and
   the file has used its 3 nightly retries (Part 1a, `fn::media::retries_used`);
   `queue_job` then answers NONE, whoever called it. **Update:** api-user (new
-  reasons, `sentAt`, `sends`), housekeeping (the 18:00 resend and the hand-run resend,
-  REQ-ERR-044: `sentAt`, `sends`, the reason `resent`), workflow (all of it); only workflow writes
+  reasons, `sentAt`, `sends`), housekeeping (the 18:00 resend: `sentAt`, `sends`, the reason
+  `resent`; the hand-run resend, REQ-ERR-044 and REQ-ERR-045: `sentAt` and the reason `resent`, never `sends`), workflow (all of it); only workflow writes
   `failures`, `lastError`, `madeFile`, `doneAt`, `outcome` and `errorType`. **Delete:** housekeeping, a job 30
   days after it ended, but never while its file's story is waiting for review (Joel
   2026-11-14) or off the site because the site took it off itself (2026-11-14), so its

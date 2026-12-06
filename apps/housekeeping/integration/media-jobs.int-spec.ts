@@ -440,7 +440,7 @@ describe('housekeeping: media jobs', () => {
   });
 
   describe('the hand-run resend (media-resend-all)', () => {
-    it('sends every open job once, the evening resend’s used-up ones too, never an ended one (REQ-ERR-044)', async () => {
+    it('sends every open job once, the evening resend’s used-up ones too, never an ended one, recording each send’s time but not its count (REQ-ERR-044, REQ-ERR-045)', async () => {
       // Sent at the cap (its first send and three evenings), the last 40 days ago: Pub/Sub's
       // copies are gone and the evening resend is done with it.
       const stranded = await openJob();
@@ -488,10 +488,15 @@ describe('housekeeping: media jobs', () => {
         orderingKey: stranded.story,
       });
       expect(queue.sent.every((s) => s.job.traceId === traceId)).toBe(true);
-      // Recorded as any resend; it is no retry, so it writes no retry_limit line.
+      // Its time is recorded, but not in the count (CWA-32); it is no retry, so it writes no
+      // retry_limit line.
       expect(await job(stranded.job)).toEqual({
-        sends: 5,
+        sends: 4,
         reasons: ['bunny_finished', 'resent'],
+        sentRecently: true,
+      });
+      expect(await job(recent.job)).toMatchObject({
+        sends: 1,
         sentRecently: true,
       });
       expect(await job(applied.job)).toMatchObject({ sends: 1 });
@@ -588,6 +593,43 @@ describe('housekeeping: media jobs', () => {
       });
       queue.failing = false;
       await ended(a.job, 'applied');
+    });
+
+    it('a hand-run send leaves the evening resend its remaining evenings: the third evening is still the last, with one retry_limit line (REQ-ERR-045)', async () => {
+      // The first send (api-user's) and one evening's resend, the last 13 hours ago.
+      const young = await openJob();
+      for (let i = 0; i < 2; i++) await sent(young.job, '13h');
+
+      await sweep(RUNS['media-resend-all']);
+      expect(queue.sent.map((s) => s.job.jobId)).toContain(young.job);
+      expect(await job(young.job)).toMatchObject({
+        sends: 2,
+        sentRecently: true,
+      });
+
+      // Evening by evening as if the hand-run send never happened: had it counted, this
+      // evening's send would be the fourth and write the line.
+      const lastSent13hAgo = () =>
+        run(
+          migrator,
+          `UPDATE type::record('mediaJob', $job) SET sentAt = <datetime> $evening - 13h`,
+          { job: young.job, evening: resendEvening(now).toISOString() },
+        );
+      await lastSent13hAgo();
+      queue = new FakeQueue();
+      let lines = await retryLimits(() => sweep(RUNS['media-resend']));
+      expect(queue.sent.map((s) => s.job.jobId)).toContain(young.job);
+      expect(await job(young.job)).toMatchObject({ sends: 3 });
+      expect(lines).toEqual([]);
+
+      await lastSent13hAgo();
+      queue = new FakeQueue();
+      lines = await retryLimits(() => sweep(RUNS['media-resend']));
+      expect(await job(young.job)).toMatchObject({ sends: 4 });
+      expect(lines).toEqual([
+        { what: 'media_job_resend', id: young.job, tries: 4, then: 'gave_up' },
+      ]);
+      await ended(young.job, 'applied');
     });
 
     it('a run stopped by an error writes its event as failed, with an error line beside it, and answers 1 (REQ-ERR-044)', async () => {

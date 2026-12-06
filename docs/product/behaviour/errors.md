@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-045
+Next id: REQ-ERR-046
 
 ## When something goes wrong on our side
 
@@ -36,6 +36,7 @@ Next id: REQ-ERR-045
 - **REQ-ERR-042** The nightly clean-up also stops after 3 nights; then one error line is logged; for a story, the moderators' list shows what REQ-MOD-108 and REQ-MOD-110 say. [RT-16]
 - **REQ-ERR-044** When a developer or an agent starts the hand-run resend, every media job not yet finished is sent to the media worker once more, however old and however often sent; nothing else starts it. [CWA-7]
   Why: the queue keeps a sent job 31 days, so after a longer worker outage only this sends it again.
+- **REQ-ERR-045** When the hand-run resend sends a media job, the job's last-sent time changes but its send count does not, so the evening resend's three evenings and the moderators' "a problem on our side" count only the other sends; the run's log event lists every job sent. [CWA-32]
 - **REQ-ERR-036** A duty that must finish (a deleted account's files and sign-in account, REQ-DAT-038; a deleted story's pictures) keeps trying for ever, slowly, and logs an error line at every failure from the third on. [RT-16]
 - **REQ-ERR-037** Finding the way back (reconnecting to the database after a restart, the media worker renewing its certificate, re-reading a secret or the log token) is not capped, so the site comes back by itself after a database restart; the certificate renewal logs an error line from its third failure on. [RT-2]
 - **REQ-ERR-038** Only what passes by itself is tried again (a collision, a timeout, "busy"), never a refusal, and each action is retried in one place only; waiting in line is not a failure. [RT-16]

@@ -1671,7 +1671,7 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 --   most one open job per file and kind: a new reason for
 --   an open job is added to it (fn::media::queue_job), never a second row.
 -- - queuedAt: when it was first written; sentAt and sends: when it last went to the queue and how
---   often (the first send and later resends).
+--   often (the first send and the 18:00 resends; the hand-run resend sets sentAt only, CWA-32).
 -- - failures and lastError: how often the worker reported it failed, and the last reason as a
 --   short code (never file contents or personal details). At 3 failures it ends as gave_up (the
 --   table replaces dead letters).
