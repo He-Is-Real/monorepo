@@ -448,7 +448,15 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
 
 The housekeeping run `media-resend-all` sends every media job that hasn't ended to the
 `media-jobs` queue once (REQ-ERR-044). Nothing starts it but a person or an agent, with the
-command below. Run it without asking anyone when the check in step 2 finds a job.
+command below.
+
+**Who may run it (CWA-33).** It is due when the workers take jobs again (step 1) and step 2 finds
+open jobs last sent over 31 days ago. Then:
+
+- **Dev, or any environment that is not production:** an agent runs steps 3 to 5 without asking
+  anyone.
+- **Production:** an agent runs step 3 only when a person has asked for this run. Otherwise it
+  stops after step 2 and reports the `stranded` and `open` counts to the person it works for.
 
 **Why it is needed.** The queue keeps each sent copy of a job for 31 days. The 18:00 resend sends
 an open job again for three evenings only. So once the workers (Joel's machine, later the church
@@ -483,7 +491,7 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    kill $PF
    ```
 
-   `stranded` above 0: go on. No row (none open) or `stranded` 0: stop; the queue still holds
+   `stranded` above 0: go on (in production only if a person asked: "Who may run it" above). No row (none open) or `stranded` 0: stop; the queue still holds
    a copy of every open job and the worker takes them by itself. Write down `open`.
    Without cluster access, a dry run lists every open job's id instead (step 3 with
    `,HOUSEKEEPING_DRY_RUN=true` added to `--update-env-vars`): its event's `selected` is the
@@ -561,8 +569,10 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
 
 **What it does:** sends every job that hasn't ended, whatever its age and however often it was
 sent, oldest first, in the message api-user sends with the run's trace id in `traceId` (so the
-worker's event for each job carries the run's `ref`), and records each send as the 18:00 resend
-does (`sentAt`, `sends` up by one, the reason `resent`). **What it doesn't:** open, end or delete a
+worker's event for each job carries the run's `ref`), and records each send's time (`sentAt`, and
+the reason `resent`). **What it doesn't:** add to a job's send count (`sends`, REQ-ERR-045), so
+the 18:00 resend's three evenings and the moderators' "a problem on our side" count as if it
+never ran, and only the run's event shows its sends; open, end or delete a
 job; touch a job that has ended (including `gave_up`); start the 3 nightly retries again; write
 a `retry_limit` line of its own (only a database conflict that outlasts its three tries writes
 the shared `conflicting_save` one); run on a timer. A job sent in the last 12 hours waits 12

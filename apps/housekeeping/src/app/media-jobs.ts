@@ -214,9 +214,19 @@ export function dueTimes(now: Date) {
   };
 }
 
-/** Records a resend, only if the job is still open. */
+/** Records an evening resend, only if the job is still open. */
 const RESENT = `UPDATE type::record('mediaJob', $job)
   SET sentAt = time::now(), sends += 1, reasons = array::union(reasons, ['resent'])
+  WHERE doneAt = NONE RETURN NONE`;
+
+/**
+ * Records a hand-run send, only if the job is still open: its time, but not in `sends` (CWA-32,
+ * Joel 2026-12-06: "CWA-32 B"), so the evening resend's {@link MAX_SENDS} and the moderators'
+ * `unanswered` (fn::media::our_problem) count as if it never ran. The run's wide event lists
+ * every send.
+ */
+const RESENT_BY_HAND = `UPDATE type::record('mediaJob', $job)
+  SET sentAt = time::now(), reasons = array::union(reasons, ['resent'])
   WHERE doneAt = NONE RETURN NONE`;
 
 /** An open job as a resend sends it. */
@@ -228,7 +238,8 @@ interface OpenJob {
 }
 
 /**
- * Sends `j` to the queue, then records the send ({@link RESENT}). Inside a wide event (the
+ * Sends `j` to the queue, then records the send with `record` ({@link RESENT} or
+ * {@link RESENT_BY_HAND}). Inside a wide event (the
  * hand-run resend's) the message carries the event's `traceId` (Dapr drops message attributes,
  * so the worker reads it from the body), the publish is timed as `external.pubsub` and the write
  * as `db`. Outside one (the evening resend) the message has no `traceId`.
@@ -237,6 +248,7 @@ async function sendAgain(
   db: TaskContext['db'],
   mediaJobs: MediaJobs,
   j: OpenJob,
+  record: string,
 ): Promise<void> {
   await timeExternal(
     'pubsub',
@@ -247,7 +259,7 @@ async function sendAgain(
       ),
     'publish',
   );
-  await retryOnConflict(() => runQuery(db, RESENT, { job: j.job }), {
+  await retryOnConflict(() => runQuery(db, record, { job: j.job }), {
     record: `mediaJob:${j.job}`,
   });
 }
@@ -279,7 +291,7 @@ export const mediaResendTask: Task = {
           then: 'gave_up',
         });
       try {
-        await sendAgain(ctx.db, ctx.mediaJobs, j);
+        await sendAgain(ctx.db, ctx.mediaJobs, j, RESENT);
         result.deleted.push(j.job);
         if (j.last) gaveUp();
       } catch {
@@ -311,14 +323,13 @@ const BEFORE_ALL = '1970-01-01T00:00:00Z';
 /**
  * The hand-run resend (CWA-7, Joel 2026-12-05: "CWA-7 C make sure this is well document and
  * accessible for agents to execute"): every open job goes to the queue once, whatever its
- * `sends` or age, recorded as the evening resend records it. For when the workers were away so
+ * `sends` or age, its time recorded in `sentAt` but not counted in `sends` ({@link RESENT_BY_HAND}). For when the workers were away so
  * long that Pub/Sub's copies (kept 31 days) are gone and the evening resend's three evenings are
  * over. No trigger starts it (modules/gcp/housekeeping.tf); a person or an agent does, by the
  * steps in docs/runbooks/media.md.
  *
  * It sends every open job in one run, a page of `maxDeletions` at a time, never stopping at
- * `maxDeletions`: a second run would send the first page again rather than the rest. Its sends
- * count in `sends` like any other. It writes one wide event ({@link resendAllEvent}) and no
+ * `maxDeletions`: a second run would send the first page again rather than the rest. It writes one wide event ({@link resendAllEvent}) and no
  * retry_limit line of its own: it is no retry, nothing runs it again by itself, and the worker
  * and the result writer take a second copy of a job as they take any redelivery. A database
  * conflict that outlasts its three tries still writes the shared `conflicting_save` line.
@@ -375,7 +386,7 @@ async function resendAll(ctx: TaskContext, result: TaskResult): Promise<void> {
       result.selected.push(j.job);
       if (ctx.dryRun) continue;
       try {
-        await sendAgain(ctx.db, ctx.mediaJobs, j);
+        await sendAgain(ctx.db, ctx.mediaJobs, j, RESENT_BY_HAND);
         result.deleted.push(j.job);
       } catch {
         // Not sent, or sent but not recorded: running it again sends it (again).
