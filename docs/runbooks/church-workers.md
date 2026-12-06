@@ -84,7 +84,7 @@ flowchart TB
     runner_pc[ubuntu-24.04 runner: PC image]
     runner_pi[ubuntu-24.04-arm runner: Pi image and disk file]
     registry[(Container registry, public)]
-    artefact[(Actions artefact: church-worker-pi.raw.zst, 7 days)]
+    artefact[(Actions artefact from main: church-worker-pi.raw.zst, 7 days)]
   end
   subgraph laptop[Developer's computer]
     script[tools/scripts/church-worker-card.sh]
@@ -203,11 +203,12 @@ gives the virtual machine a watchdog.
 
 On a PC, write the disk file that CI builds; bootc cannot install an Arm image under emulation.
 
-1. Find the latest successful run of "Church worker OS" (a merge to main, or a pull request) and
-   download its disk file:
+1. Download the disk file from the latest successful run of "Church worker OS" on main. Only main's
+   runs publish `church-worker-pi-disk`; a pull request's run keeps `church-worker-pi-disk-pull-request`,
+   for testing that pull request's own changes, and anyone can open a pull request.
 
    ```bash
-   gh run list -R He-Is-Real/monorepo --workflow church-worker-os.yml -L 5
+   gh run list -R He-Is-Real/monorepo --workflow church-worker-os.yml --branch main --event push -L 5
    gh run download <run id> -R He-Is-Real/monorepo -n church-worker-pi-disk -D /var/tmp/pi-disk
    ```
 
