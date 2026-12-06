@@ -15,6 +15,7 @@ how a machine updates itself. No worker runs on them yet.
 - Run the PC image as a virtual machine
 - Write a Pi's card
 - What the Pi's screen shows at first start
+- Set up Wi-Fi on a Pi
 - Not built yet
 
 ## What is built
@@ -45,6 +46,11 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 - **The Pi's start files**: the Pi's firmware, `config.txt`, device trees and U-Boot, kept in the
   image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
   `/usr/lib/worker-os/pi-boot-packages.txt`.
+- **The Pi's console and Wi-Fi** (CWA-36, CWA-37, CWA-38), Pi image only, from
+  `infra/worker-os/pi/` and the Containerfile: the console on the Pi's screen and keyboard logs in
+  as root by itself, with no password, in a large font (Terminus 32 px bold). Anyone with the Pi in
+  hand has root; nobody can log in over the network. The Pi's built-in Wi-Fi works and is set up at
+  that console with `nmtui` or `nmcli`.
 
 The workflow `.github/workflows/worker-os.yml` builds both on each pull request that touches
 them. On a merge to main it pushes both to GitHub's container registry as public packages, tagged
@@ -107,7 +113,8 @@ flowchart TB
 
 ## A card becomes a running Pi
 
-Nothing is typed on the Pi, and nothing secret is on the card (CWA-12, CWA-19).
+Nothing secret is on the card (CWA-12, CWA-19). With a network cable, nothing is typed on the Pi;
+for Wi-Fi, one network is set up at its console first ("Set up Wi-Fi on a Pi").
 
 ```mermaid
 sequenceDiagram
@@ -127,7 +134,7 @@ sequenceDiagram
   Pi->>Pi: firewall up before the network; watchdog on; last partition grows to fill the card
   Pi->>NTP: chronyd asks the time
   NTP-->>Pi: clock stepped; time-sync.target reached
-  Pi->>Pi: login prompt on the screen
+  Pi->>Pi: root prompt on the screen, in a large font
   Pi->>Reg: at the next quarter hour, the first update check (next section)
 ```
 
@@ -245,12 +252,33 @@ stay as written until the card is written again (CWA-30).
 2. U-Boot's text, ending in a countdown ("Hit any key to stop autoboot").
 3. Perhaps GRUB's menu for a moment, with one Fedora Linux 45 entry chosen by itself (Fedora often
    hides it).
-4. Fedora's start messages, then `fedora login:`. Nobody can log in yet; the prompt means the
-   system is up.
+4. Fedora's start messages in small text, then the text grows large as the console font loads.
+5. `fedora login: root (automatic login)`, then a root prompt such as `[root@fedora ~]#`. The
+   system is up, and you can type commands as root.
 
 If the screen stays black and the green light blinks in a repeating pattern, the Pi's boot program
 (its EEPROM) may be older than September 2020 and unable to start from this card's partition table:
 update it with Raspberry Pi Imager ("Misc utility images", "Bootloader"), then try again.
+
+## Set up Wi-Fi on a Pi
+
+At the Pi's root prompt, either open the menu tool and choose "Activate a connection":
+
+```bash
+nmtui
+```
+
+or connect by name; `--ask` asks for the password, so it is not left in the shell history:
+
+```bash
+nmcli device wifi list
+nmcli device wifi connect "<network name>" --ask
+```
+
+Check it: in `nmcli device status`, the line of type `wifi` (usually `wlan0`) shows `connected`
+and the network's name. The network is saved in `/etc/NetworkManager/system-connections`, which
+image updates keep, so the Pi joins it again at every start. If no line of type `wifi` appears, the Wi-Fi chip did not
+start: `dmesg | grep brcmfmac` shows why.
 
 ## Not built yet
 

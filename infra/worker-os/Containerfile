@@ -2,7 +2,7 @@
 #   linux/amd64 -> ghcr.io/he-is-real/worker-os-pc (64-bit Intel and AMD PCs)
 #   linux/arm64 -> ghcr.io/he-is-real/worker-os-pi (Raspberry Pi 4 Model B)
 # Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update
-# and hardening settings in rootfs/. No worker yet. How to build, test and write a card:
+# and hardening settings in rootfs/, and on the Pi only its console and Wi-Fi (pi/). No worker yet. How to build, test and write a card:
 # docs/runbooks/worker-os.md.
 #
 #   sudo podman build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
@@ -19,6 +19,8 @@ LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today worker operating system (bootc)"
 
 COPY rootfs/ /
+# Pi-only files; the RUN step below moves them into place on arm64 and deletes them on amd64.
+COPY pi/ /usr/lib/worker-os/pi-files/
 
 # The Pi starts from files at the root of its first (FAT) partition: the firmware, config.txt,
 # the device trees and U-Boot, which then starts GRUB the usual EFI way. bootupd puts only the
@@ -26,6 +28,11 @@ COPY rootfs/ /
 # tools/scripts/worker-card.sh copies it onto the card after `bootc install`. The
 # packages are removed again: /boot must stay empty in a bootc image, and a firmware on a card
 # changes only when the card is written again (CWA-30). The list of what was copied stays.
+# The Pi's screen console logs in as root by itself (CWA-36), in a large font for a small
+# screen (CWA-37), and Wi-Fi is set up there with nmtui or nmcli (CWA-38): the built-in chip's
+# firmware with the Pi 4's own settings file, NetworkManager's Wi-Fi plugin and the radio rules
+# per country. The test, ls, find and rpm lines fail the build if a package stops shipping a
+# file the Pi needs.
 RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     set -eux; \
     if [ "$TARGETARCH" = arm64 ]; then \
@@ -37,7 +44,20 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
       dnf -y remove bcm2711-firmware uboot-images-armv8; \
       rm -rf /boot/efi; \
       echo bcm2835_wdt > /usr/lib/modules-load.d/worker-os-watchdog.conf; \
+      dnf -y install terminus-fonts-console brcmfmac-firmware wireless-regdb \
+        NetworkManager-wifi NetworkManager-tui; \
+      cp -a /usr/lib/worker-os/pi-files/. /; \
+      touch /etc/vconsole.conf; \
+      sed -i '/^FONT=/d' /etc/vconsole.conf; \
+      echo FONT=ter-v32b >> /etc/vconsole.conf; \
+      test -x /usr/bin/agetty; \
+      test -e /usr/lib/kbd/consolefonts/ter-v32b.psf.gz; \
+      ls /usr/lib/firmware/brcm/brcmfmac43455-sdio.bin* \
+        '/usr/lib/firmware/brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt'*; \
+      find /usr/lib/modules -name 'brcmfmac.ko*' | grep -q .; \
+      rpm -q NetworkManager wpa_supplicant; \
     fi; \
+    rm -rf /usr/lib/worker-os/pi-files; \
     systemctl enable nftables.service; \
     dnf clean all; \
     rm -rf /run/dnf
