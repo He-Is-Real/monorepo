@@ -3,6 +3,7 @@ import { pendingDeletionsTask } from './erasure';
 import { abandonedStoriesTask, rejectedStoriesTask } from './old-stories';
 import { detachedFilesTask, oldFileRowsTask } from './files';
 import {
+  mediaResendAllTask,
   mediaResendTask,
   oldMediaJobsTask,
   ourGiveUpsTask,
@@ -45,12 +46,14 @@ export const CHORES: readonly Task[] = [
 ];
 
 /**
- * Which chores a run does (HOUSEKEEPING_CHORES): `nightly`, the list above (03:30 London time),
- * or `media-resend`, only sending unfinished media jobs again (18:00 London time, when Joel's
- * machine is on; Joel, 2026-11-07). The nightly run never resends.
+ * Which chores a run does (HOUSEKEEPING_CHORES): `nightly`, the list above (03:30 London time);
+ * `media-resend`, only sending unfinished media jobs again (18:00 London time, when Joel's
+ * machine is on; Joel, 2026-11-07); or `media-resend-all`, sending every open media job once,
+ * started only by hand (CWA-7; no trigger names it). The nightly run never resends.
  */
 export const RUNS = {
   nightly: CHORES,
   'media-resend': [mediaResendTask],
+  'media-resend-all': [mediaResendAllTask],
 } as const satisfies Record<string, readonly Task[]>;
 export type RunName = keyof typeof RUNS;

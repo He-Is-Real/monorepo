@@ -11,22 +11,25 @@ thing.
 It is a Cloud Run Job (`housekeeping`, London), not a service: it starts, does its chores, logs
 one line per chore and stops. OpenTofu sets it up: `infra/terraform/modules/gcp/housekeeping.tf`.
 
-## Its two runs
+## Its three runs
 
-| Run            | When (Europe/London) | What it does                           | Why then                                                   |
-| -------------- | -------------------- | -------------------------------------- | ---------------------------------------------------------- |
-| `nightly`      | 03:30 every day      | every clean-up chore below, in order   | quiet hours                                                |
-| `media-resend` | 18:00 every day      | only sends unfinished media jobs again | Joel's PC (the media worker) is on then (Joel, 2026-11-07) |
+| Run                | When (Europe/London)      | What it does                           | Why then                                                   |
+| ------------------ | ------------------------- | -------------------------------------- | ---------------------------------------------------------- |
+| `nightly`          | 03:30 every day           | every clean-up chore below, in order   | quiet hours                                                |
+| `media-resend`     | 18:00 every day           | only sends unfinished media jobs again | Joel's PC (the media worker) is on then (Joel, 2026-11-07) |
+| `media-resend-all` | only when started by hand | sends every open media job once        | workers back after a month or more away (CWA-7)            |
 
 Cloud Scheduler starts the Job each time. The 03:30 trigger starts it as it is (the Job's own
 setting is `HOUSEKEEPING_CHORES=nightly`); the 18:00 trigger starts the same Job with one
 override, `HOUSEKEEPING_CHORES=media-resend`. Each trigger has its own Google account that may
-start this Job only. The nightly run never resends, and the resend never deletes.
+start this Job only. No trigger starts `media-resend-all`: a developer or an agent does, with the
+command in [docs/runbooks/media.md](../../docs/runbooks/media.md) ("Send every open job again").
+The nightly run never resends, and the resends never delete.
 
 ## The chores
 
 Each chore does at most `max_deletions` things per run (deletions; for the resend, sends), the
-oldest first; the rest wait for the next run. One chore failing doesn't stop the next.
+oldest first; the rest wait for the next run. `media-resend-all` is the one exception (below). One chore failing doesn't stop the next.
 
 **Nightly, in this order:**
 
@@ -78,6 +81,15 @@ oldest first; the rest wait for the next run. One chore failing doesn't stop the
 never sent, written) over 12 hours ago, to the `media-jobs` queue again, and records the send.
 A job sent the same evening isn't doubled; a duplicate is harmless anyway.
 
+**By hand only:** **`media-resend-all`** sends every media job that hasn't ended to the
+`media-jobs` queue once, whatever its send count or age, and records each send's time (`sentAt`) but
+not in the job's send count (`sends`; CWA-32), so the 18:00 resend and the moderators' list count as if it never ran. It
+sends them all in one run, reading `max_deletions` at a time, so `more` is always `false`. Instead of
+the chore line it writes one wide event (`event: "job"`, `job.name: media-resend-all`) with the
+same counts, its `ref`, `job.duration_ms`, the database's and Pub/Sub's timings and its outcome;
+a failed send fails the event (`error.code: some_sends_failed`) but writes no `retry_limit` line,
+because nothing runs it again by itself.
+
 What each chore may touch is also enforced by the database: see the table permissions in
 [libs/database/schema](../../libs/database/schema). The rules behind them are in
 [docs/product/behaviour/data-kept.md](../../docs/product/behaviour/data-kept.md) (draft retention,
@@ -102,12 +114,16 @@ gcloud run jobs execute housekeeping --region europe-west2 --wait
 # Only the media resend now:
 gcloud run jobs execute housekeeping --region europe-west2 --wait \
   --update-env-vars HOUSEKEEPING_CHORES=media-resend
+# Every open media job once (when and how to check it: docs/runbooks/media.md):
+gcloud run jobs execute housekeeping --region europe-west2 --wait \
+  --update-env-vars HOUSEKEEPING_CHORES=media-resend-all
 # The last runs' log: one JSON line per chore, with counts and ids only.
 gcloud logging read 'resource.labels.job_name="housekeeping"' --limit 20
 ```
 
-Each line says the chore, whether it was a dry run, how many it selected, deleted and failed,
-whether more were waiting (`more`), and the ids it acted on.
+Each line says the chore, whether it was a dry run, how many it selected, deleted and failed
+(for the two resends, `deleted` counts the jobs sent), whether more were waiting (`more`), and the
+ids it acted on. `media-resend-all` writes the same counts on its wide event (above).
 
 ## If something looks wrong
 

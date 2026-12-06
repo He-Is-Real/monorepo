@@ -1,6 +1,15 @@
 import { PubSub, type Topic } from '@google-cloud/pubsub';
 import { londonEvening, MAX_TRIES } from '@heisreal/logging';
-import { traceAttributes, writeRetryLimit } from '@heisreal/logging/event';
+import {
+  runWithEvent,
+  startEvent,
+  timeExternal,
+  traceAttributes,
+  traceIdField,
+  type WideEvent,
+  writeErrorLine,
+  writeRetryLimit,
+} from '@heisreal/logging/event';
 import { retryOnConflict, runQuery } from '@heisreal/database';
 import { withTimeout } from '@heisreal/secrets';
 import type { Task, TaskContext, TaskResult } from './tasks';
@@ -15,6 +24,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   available"), its own run (modules/gcp/housekeeping.tf): every job not ended whose last send
  *   (or, if it was never sent, its writing) is over 12 hours old goes to the queue again, so a job
  *   sent the same evening isn't doubled, for at most three evenings ({@link MAX_SENDS}, {@link EVENINGS});
+ * - the hand-run resend ({@link mediaResendAllTask}), its own run started only by hand: every
+ *   open job goes to the queue once, for workers back after a month or more away;
  * - the tidy-up, in the nightly run: ended jobs go 30 days after they ended. While their
  *   story waits for review or is off the site because the site took it off (fn::media::job_kept),
  *   the tidy-up skips them; once that ends, the next run deletes those already over
@@ -27,12 +38,18 @@ import type { Task, TaskContext, TaskResult } from './tasks';
 /**
  * A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`), as api-user sends it
  * (apps/api-user bunny-webhook.ts): the job's id, which the worker answers on, its kind and its
- * Bunny video. No `traceId`: the evening run is no request, so the worker starts a new trace.
+ * Bunny video.
  */
 export interface MediaJobMessage {
   jobId: string;
   kind: string;
   videoId: string;
+  /**
+   * The hand-run resend's trace id (LG-11 A, Joel 30 Nov 2026; {@link traceIdField}), so the
+   * worker's job continues the run's trace. The evening resend runs in no event and sends none:
+   * the worker starts a new trace.
+   */
+  traceId?: string;
 }
 
 /**
@@ -154,11 +171,7 @@ const KEEP_ENDED = '30d';
 /** Ended jobs are tiny rows: a run deletes up to this many times maxDeletions of them. */
 const JOBS_PER_DELETION = 20;
 
-interface DueJob {
-  job: string;
-  kind: string;
-  video: string;
-  story: string;
+interface DueJob extends OpenJob {
   /** This is the job's last allowed send (by count or by age). */
   last: boolean;
   /** This is the job's last evening by age: no later run sends it, even if this send fails. */
@@ -201,10 +214,55 @@ export function dueTimes(now: Date) {
   };
 }
 
-/** Records a resend, only if the job is still open. */
+/** Records an evening resend, only if the job is still open. */
 const RESENT = `UPDATE type::record('mediaJob', $job)
   SET sentAt = time::now(), sends += 1, reasons = array::union(reasons, ['resent'])
   WHERE doneAt = NONE RETURN NONE`;
+
+/**
+ * Records a hand-run send, only if the job is still open: its time, but not in `sends` (CWA-32,
+ * Joel 2026-12-06: "CWA-32 B"), so the evening resend's {@link MAX_SENDS} and the moderators'
+ * `unanswered` (fn::media::our_problem) count as if it never ran. The run's wide event lists
+ * every send.
+ */
+const RESENT_BY_HAND = `UPDATE type::record('mediaJob', $job)
+  SET sentAt = time::now(), reasons = array::union(reasons, ['resent'])
+  WHERE doneAt = NONE RETURN NONE`;
+
+/** An open job as a resend sends it. */
+interface OpenJob {
+  job: string;
+  kind: string;
+  video: string;
+  story: string;
+}
+
+/**
+ * Sends `j` to the queue, then records the send with `record` ({@link RESENT} or
+ * {@link RESENT_BY_HAND}). Inside a wide event (the
+ * hand-run resend's) the message carries the event's `traceId` (Dapr drops message attributes,
+ * so the worker reads it from the body), the publish is timed as `external.pubsub` and the write
+ * as `db`. Outside one (the evening resend) the message has no `traceId`.
+ */
+async function sendAgain(
+  db: TaskContext['db'],
+  mediaJobs: MediaJobs,
+  j: OpenJob,
+  record: string,
+): Promise<void> {
+  await timeExternal(
+    'pubsub',
+    () =>
+      mediaJobs.publish(
+        { jobId: j.job, kind: j.kind, videoId: j.video, ...traceIdField() },
+        j.story,
+      ),
+    'publish',
+  );
+  await retryOnConflict(() => runQuery(db, record, { job: j.job }), {
+    record: `mediaJob:${j.job}`,
+  });
+}
 
 export const mediaResendTask: Task = {
   name: 'media-resend',
@@ -233,13 +291,7 @@ export const mediaResendTask: Task = {
           then: 'gave_up',
         });
       try {
-        await ctx.mediaJobs.publish(
-          { jobId: j.job, kind: j.kind, videoId: j.video },
-          j.story,
-        );
-        await retryOnConflict(() => runQuery(ctx.db, RESENT, { job: j.job }), {
-          record: `mediaJob:${j.job}`,
-        });
+        await sendAgain(ctx.db, ctx.mediaJobs, j, RESENT);
         result.deleted.push(j.job);
         if (j.last) gaveUp();
       } catch {
@@ -252,6 +304,142 @@ export const mediaResendTask: Task = {
     return result;
   },
 };
+
+/**
+ * One page of open jobs, oldest first (so a story's jobs stay in order), after the job written at
+ * `$afterAt` with id `$afterJob`. A send changes neither, so the pages hold still while the run
+ * records its sends. ULIDs compare as strings in the order they were made.
+ */
+const OPEN_PAGE = `SELECT record::id(id) AS job, kind, record::id(file) AS video,
+    record::id(file.story) AS story, queuedAt, <string> queuedAt AS at
+  FROM mediaJob WHERE doneAt = NONE
+    AND (queuedAt > <datetime> $afterAt
+      OR (queuedAt = <datetime> $afterAt AND record::id(id) > $afterJob))
+  ORDER BY queuedAt ASC, job ASC LIMIT $limit`;
+
+/** Before every job's writing: the first page starts here. */
+const BEFORE_ALL = '1970-01-01T00:00:00Z';
+
+/**
+ * The hand-run resend (CWA-7, Joel 2026-12-05: "CWA-7 C make sure this is well document and
+ * accessible for agents to execute"): every open job goes to the queue once, whatever its
+ * `sends` or age, its time recorded in `sentAt` but not counted in `sends` ({@link RESENT_BY_HAND}). For when the workers were away so
+ * long that Pub/Sub's copies (kept 31 days) are gone and the evening resend's three evenings are
+ * over. No trigger starts it (modules/gcp/housekeeping.tf); a person or an agent does, by the
+ * steps in docs/runbooks/media.md.
+ *
+ * It sends every open job in one run, a page of `maxDeletions` at a time, never stopping at
+ * `maxDeletions`: a second run would send the first page again rather than the rest. It writes one wide event ({@link resendAllEvent}) and no
+ * retry_limit line of its own: it is no retry, nothing runs it again by itself, and the worker
+ * and the result writer take a second copy of a job as they take any redelivery. A database
+ * conflict that outlasts its three tries still writes the shared `conflicting_save` line.
+ */
+export const mediaResendAllTask: Task = {
+  name: 'media-resend-all',
+  ownEvent: true,
+  async run(ctx): Promise<TaskResult> {
+    const result: TaskResult = {
+      selected: [],
+      deleted: [],
+      failed: [],
+      more: false,
+    };
+    const event = startEvent('job', 'housekeeping');
+    event.set({ job: { name: 'media-resend-all' } });
+    try {
+      await runWithEvent(event, () => resendAll(ctx, result));
+      if (result.failed.length) {
+        event.fail({
+          type: 'media_job_send',
+          code: 'some_sends_failed',
+          retriable: true,
+        });
+      } else event.setOutcome('ok');
+      return result;
+    } catch (err) {
+      event.fail({
+        type: err instanceof Error ? err.name : 'Error',
+        code: 'stopped',
+        retriable: true,
+      });
+      writeErrorLine(err, { ref: event.ref, traceId: event.traceId });
+      throw err;
+    } finally {
+      resendAllEvent(event, ctx, result);
+    }
+  },
+};
+
+/** Sends every open job, page by page, into `result` (so a throw keeps what was done). */
+async function resendAll(ctx: TaskContext, result: TaskResult): Promise<void> {
+  if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
+  let after = { afterAt: BEFORE_ALL, afterJob: '' };
+  for (;;) {
+    const page = ((
+      await runQuery(ctx.db, OPEN_PAGE, { ...after, limit: ctx.maxDeletions })
+    ).at(-1) ?? []) as (OpenJob & { at: string })[];
+    for (const j of page) {
+      // A page that didn't move on would send the same jobs until the Job's time limit.
+      if (result.selected.includes(j.job)) {
+        throw new Error(`The open jobs' pages repeated job ${j.job}`);
+      }
+      result.selected.push(j.job);
+      if (ctx.dryRun) continue;
+      try {
+        await sendAgain(ctx.db, ctx.mediaJobs, j, RESENT_BY_HAND);
+        result.deleted.push(j.job);
+      } catch {
+        // Not sent, or sent but not recorded: running it again sends it (again).
+        result.failed.push(j.job);
+      }
+    }
+    const last = page.at(-1);
+    if (!last || page.length < ctx.maxDeletions) return;
+    after = { afterAt: last.at, afterJob: last.job };
+  }
+}
+
+/**
+ * Ids listed on the event at most: more would risk a line over Google's 256 KB limit (a ULID
+ * takes about 29 bytes), which would lose the whole event. Past it the counts stand alone.
+ */
+export const MAX_IDS_LOGGED = 1000;
+
+/**
+ * Writes the hand-run resend's one wide event (`event: "job"`, `job.name: media-resend-all`):
+ * its `ref`, `job.duration_ms`, the database's and Pub/Sub's timings (`db`, `external.pubsub`),
+ * the outcome (`ok`; `error` when a send failed or the run stopped, with `error.type`/`code`),
+ * and the same counts as every other chore's line (`task`, `dryRun`, `selected`, `deleted` = sent,
+ * `failed`, `more`, `ids`, `failedIds`).
+ */
+function resendAllEvent(
+  event: WideEvent,
+  ctx: TaskContext,
+  r: TaskResult,
+): void {
+  const ids = ctx.dryRun ? r.selected : r.deleted;
+  event.set({
+    task: 'media-resend-all',
+    dryRun: ctx.dryRun,
+    selected: r.selected.length,
+    deleted: r.deleted.length,
+    failed: r.failed.length,
+    more: r.more,
+    ...(ids.length <= MAX_IDS_LOGGED ? { ids } : {}),
+    ...(r.failed.length && r.failed.length <= MAX_IDS_LOGGED
+      ? { failedIds: r.failed }
+      : {}),
+  });
+  const how = ctx.dryRun
+    ? `dry run, ${r.selected.length} open, none sent`
+    : `sent ${r.deleted.length} of ${r.selected.length} open, ${r.failed.length} failed`;
+  const stopped =
+    event.get('error.code') === 'stopped' ? ', stopped by an error' : '';
+  event.message(
+    `media-resend-all: ${how}${stopped} in ${event.elapsedMs()} ms`,
+  );
+  event.write();
+}
 
 /**
  * Part 1a (Joel, 2026-11-10): the video or audio files of stories waiting for review, or taken off
