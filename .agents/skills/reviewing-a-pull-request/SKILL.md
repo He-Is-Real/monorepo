@@ -4,7 +4,7 @@ description: >
   The method for an independent pre-merge review of a pull request in this repository: how to ask for it,
   staying read-only, who can reach what, the passes in order (summary, stated rules, bugs, history,
   comments, CRAP scores, security and data protection), confidence scores, what is not a finding, and the report shape.
-  Use whenever you review a pull request, or brief another agent or tool (for example Codex) to review one.
+  Use whenever you review a pull request, or brief another agent or tool (for example Gemini) to review one.
   Not for building or fixing the code (building-a-pull-request).
 ---
 
