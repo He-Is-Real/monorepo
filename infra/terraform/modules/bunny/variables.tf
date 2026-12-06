@@ -46,7 +46,7 @@ variable "stream_resolutions" {
 }
 
 variable "cdn_routing_zones" {
-  description = "Continents the images pull zone serves from. EU + US are the cheapest ($0.01/GB); visitors elsewhere are served from the nearest of these."
+  description = "Continents the images pull zone serves from. EU + US are the cheapest (about £0.008 per GB); visitors elsewhere are served from the nearest of these."
   type        = set(string)
   default     = ["EU", "US"]
 }
