@@ -61,6 +61,19 @@ How it works:
   jobs or workers. Its rules are must-follow; ask the owner about anything it does not cover.
 - The cloud budget is £15/month with alert emails at £3, £7.50 and £15 (no automatic stop). Never
   unlink billing; storage is always kept.
+- State and calculate every cost in pounds sterling (GBP): estimates, comparisons, docs, PRs and
+  reports. Write every amount in pounds with `£`, never in pence, however small (`£0.0022`, not
+  `0.22p`). When a provider prices in another currency, convert it and name the rate, its source
+  and its date once in that text (for example "$1 = £0.7698, xe.com mid-market, 5 December 2026").
+- Release selection, for every tool, dependency, base image and action: use stable releases, on an
+  LTS release line where the project publishes one. Minor and patch updates within the line in use
+  are taken as they come. Moving to a newer LTS line is fine without a further reason. Leave the LTS
+  line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
+  to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
+  outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Use a
+  release candidate, beta, nightly or other pre-release only when no stable release fixes such a
+  break or vulnerability; pre-releases change and break without notice.
 
 ## Tests
 
