@@ -89,8 +89,8 @@ libsecret. To check without printing the key:
 must show `"storage": "secure_storage"` and no `api_key` field in the profile. If it shows
 `"file"` or an `api_key` field, run `resend logout`, fix the Secret Service and log in again.
 
-**Optional AI tools.** PRs are built and reviewed with Claude Code and the Codex CLI (Joel's global
-mise: `claude`, `codex`). Neither is needed to build, test or contribute. How agents build, review and
+**Optional AI tools.** PRs are built and reviewed by AI agents run from Claude Code and T3 Code (Joel's
+global mise: `claude`, `codex`). None is needed to build, test or contribute. How agents build, review and
 coordinate is in the skills under `.agents/skills`. In Claude Code, install the superpowers,
 code-review, security-review and frontend-design plugins (`/plugin`); `pnpm agents:doctor`
 reports any that are missing. Where a plugin and this repo's rules disagree, the repo wins (WORK-027).

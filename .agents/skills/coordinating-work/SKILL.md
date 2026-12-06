@@ -22,7 +22,7 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Research and decision-doc writing without code run on Claude Fable 5.2, medium effort. Logging and
   tracing work, research included, runs on Opus 5.5.
 - Reviews run on Gemini 4 Carbon (High), with the reviewing-a-pull-request skill. Start it through T3's
-  `delegate_task` with provider `antigravity` and model `gemini-4-carbon-high`.
+  `delegate_task` with `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon-high" }`.
 - When the first reviewer cannot complete a review, Claude Opus 5.5 at high effort reviews that scope, or
   only the part that was not reviewed.
 - An agent without the Claude plugins (for example Gemini) gets the plugin content it needs from you: a link
