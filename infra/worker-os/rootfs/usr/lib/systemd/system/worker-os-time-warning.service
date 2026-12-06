@@ -1,0 +1,14 @@
+# While the clock is not set from the internet, write one warning to the journal (CWA-35):
+# updates wait for the clock with no time limit (CWA-28), and this line is how a person reading
+# the journal learns why. It only writes; it never sets the clock or starts anything.
+# time-sync.target is active once chronyd has set the clock at this start, so the check stops
+# warning from then on. Find the line with `journalctl -t worker-os`.
+[Unit]
+Description=Warn while the clock is not set from the internet
+
+[Service]
+Type=oneshot
+ExecCondition=/bin/sh -c '! /usr/bin/systemctl is-active --quiet time-sync.target'
+ExecStart=/usr/bin/echo "worker-os: cannot get internet time; updates and jobs wait until the clock is set from the internet"
+SyslogIdentifier=worker-os
+SyslogLevel=warning
