@@ -52,9 +52,17 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   `/usr/lib/worker-os/pi-boot-packages.txt`.
 - **The Pi's console and Wi-Fi** (CWA-36, CWA-37, CWA-38), Pi image only, from
   `infra/worker-os/pi/` and the Containerfile: the console on the Pi's screen and keyboard logs in
-  as root by itself, with no password, in a large font (Terminus 32 px bold). Anyone with the Pi in
-  hand has root; nobody can log in over the network. The Pi's built-in Wi-Fi works and is set up at
-  that console with `nmtui` or `nmcli`.
+  as root by itself, with no password, in a large font (Terminus 32 px bold, twice the size Fedora
+  picks for a small screen). Anyone with the Pi in hand has root; nobody can log in over the
+  network. That console is Fedora's kmscon on tty1, set up in `/etc/kmscon/kmscon.conf`; if kmscon
+  fails, Fedora starts a plain getty there instead, which also logs in as root by itself, in small
+  text. The Pi's built-in Wi-Fi works and is set up at that console with `nmtui` or `nmcli`.
+- **The Pi's card fills up at first start**, Pi image only: the disk file is 8 GiB, so at its first
+  start the Pi grows the root partition (the last one) and its file system to the end of the card,
+  before anything else uses the disk. Fedora's `bootc-generic-growpart.service` does it; Fedora runs
+  it only in virtual machines, and a drop-in from `infra/worker-os/pi/` lets it run on the Pi. It
+  runs at every start, and once the card is full it finds nothing to grow and changes nothing.
+  `journalctl -b -u bootc-generic-growpart` shows what it did; `df -h /sysroot` shows the size.
 
 The workflow `.github/workflows/worker-os.yml` builds both on each pull request that touches
 them. On a merge to main it pushes both to GitHub's container registry as public packages, tagged
@@ -256,9 +264,12 @@ stay as written until the card is written again (CWA-30).
 2. U-Boot's text, ending in a countdown ("Hit any key to stop autoboot").
 3. Perhaps GRUB's menu for a moment, with one Fedora Linux 45 entry chosen by itself (Fedora often
    hides it).
-4. Fedora's start messages in small text, then the text grows large as the console font loads.
-5. `fedora login: root (automatic login)`, then a root prompt such as `[root@fedora ~]#`. The
-   system is up, and you can type commands as root.
+4. Fedora's start messages in small text. Meanwhile the root partition grows to fill the card,
+   which shows no message on the screen.
+5. The screen clears and the text turns large (about 50 columns by 15 lines on an 800 by 480
+   screen): Fedora's welcome lines, then a root prompt such as `[root@fedora ~]#`, with no login
+   asked. The system is up, and you can type commands as root. Typing `exit` brings a fresh root
+   prompt.
 
 If the screen stays black and the green light blinks in a repeating pattern, the Pi's boot program
 (its EEPROM) may be older than September 2020 and unable to start from this card's partition table:
