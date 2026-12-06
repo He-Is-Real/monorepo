@@ -61,6 +61,15 @@ How it works:
   jobs or workers. Its rules are must-follow; ask the owner about anything it does not cover.
 - The cloud budget is £15/month with alert emails at £3, £7.50 and £15 (no automatic stop). Never
   unlink billing; storage is always kept.
+- Release selection, for every tool, dependency, base image and action: use the newest LTS release
+  where the project publishes LTS releases, otherwise its newest stable release. Use a release
+  candidate, beta, nightly or other pre-release only when the stable release is broken for what we
+  need, or has a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that only the pre-release fixes. A
+  CVE outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Name
+  the bug or the catalogue entry in the pull request, and move back to a stable release once one
+  carries the fix. A feature found only in a pre-release is not a reason: pre-releases change and
+  break without notice.
 
 ## Tests
 
