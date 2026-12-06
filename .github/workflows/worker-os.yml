@@ -6,6 +6,10 @@ name: Worker OS
 # disk file a PC writes to a Pi's card (tools/scripts/worker-card.sh), on an Arm runner
 # because bootc cannot install an Arm image under emulation. Guide:
 # docs/runbooks/worker-os.md.
+#
+# These images use Podman (as root), where the rest of the repository uses Docker, because bootc
+# reads images from Podman's store (containers-storage) and checks signatures through the same
+# tools. The runner's own Podman, from Ubuntu's archive if the image lacks it.
 
 on:
   pull_request:
@@ -49,11 +53,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          sudo podman --version
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
-        run: docker build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+        run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
       - if: matrix.machine == 'pi'
         name: Make the Pi disk file
         # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi
@@ -93,26 +101,29 @@ jobs:
       packages: write # push to GitHub's container registry
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          sudo podman --version
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
-        run: docker build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+        run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
       - name: Push and move the dev tag
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
           MACHINE: ${{ matrix.machine }}
         run: |
-          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          printf '%s' "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
           image="$REGISTRY/worker-os-$MACHINE"
           # The commit tag stays, so any build can be named later; dev moves.
           for tag in "sha-${GITHUB_SHA::12}" dev; do
-            docker tag "localhost/worker-os-$MACHINE:build" "$image:$tag"
-            docker push -q "$image:$tag"
+            sudo podman tag "localhost/worker-os-$MACHINE:build" "$image:$tag"
+            sudo podman push -q --digestfile digest "$image:$tag"
           done
-          digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image:dev")"
-          echo "| $MACHINE | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| $MACHINE | \`$image@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
       - if: matrix.machine == 'pi'
         name: Make the Pi disk file
         # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi

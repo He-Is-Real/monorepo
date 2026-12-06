@@ -5,11 +5,11 @@
 # and hardening settings in rootfs/. No worker yet. How to build, test and write a card:
 # docs/runbooks/worker-os.md.
 #
-#   docker build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
+#   sudo podman build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
 #
 # A new Fedora release is a new tag and digest here, as an ordinary pull request. Take the
-# digest of the multi-platform index (`docker buildx imagetools inspect <tag>`), never of one
-# platform, so both images keep the same base.
+# digest of the multi-platform index (`skopeo inspect --raw docker://<tag> | sha256sum`), never
+# of one platform, so both images keep the same base.
 FROM quay.io/fedora/fedora-bootc:45@sha256:a3f8ccb823b77c6cb2516e0b4c8d10257422d3a622745213ba6b06b19d2dabeb
 
 # Set by the builder from --platform.

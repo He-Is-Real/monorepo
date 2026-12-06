@@ -31,14 +31,15 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 `infra/worker-os/rootfs/`:
 
 - **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
-  to the right time. A unit that needs the time says `Wants=time-sync.target` and
-  `After=time-sync.target`; that target waits, with no time limit, until the clock is set.
+  to the right time. A unit that needs the time says `Requires=time-sync.target` and
+  `After=time-sync.target`; that target waits, with no time limit, until the clock is set. If
+  setting it fails (chronyd not running, say), the target fails and those units stay stopped.
 - **Watchdog**: systemd pets the hardware watchdog every few seconds; a machine that hangs for 15
   seconds restarts. The Pi's watchdog driver (`bcm2835_wdt`) is loaded at start.
-- **Updates** (CWA-14, CWA-15, CWA-16): the base's `bootc-fetch-apply-updates.timer` checks the
-  registry 1 hour after start and then every 8 hours (plus up to 2 hours at random). When the dev tag
-  points at a new image, the machine downloads it and restarts into it. The check waits for the
-  network and the clock.
+- **Updates** (CWA-8c, CWA-14, CWA-15, CWA-16): the base's `bootc-fetch-apply-updates.timer` checks
+  the registry every 15 minutes, on the quarter hour. When the dev tag points at a new image, the
+  machine downloads it and restarts into it. The check waits for the network and the clock, and
+  does not run if the clock could not be set; the next quarter hour tries again.
 - **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
   settings, and a short list of blocked drivers. Each file says why.
 - **The Pi's start files**: the Pi's firmware, `config.txt`, device trees and U-Boot, kept in the
@@ -127,7 +128,7 @@ sequenceDiagram
   Pi->>NTP: chronyd asks the time
   NTP-->>Pi: clock stepped; time-sync.target reached
   Pi->>Pi: login prompt on the screen
-  Pi->>Reg: an hour later, the first update check (next section)
+  Pi->>Reg: at the next quarter hour, the first update check (next section)
 ```
 
 ## A machine takes a new image
@@ -143,7 +144,7 @@ sequenceDiagram
   Dev->>CI: merge to main, touching the image
   CI->>CI: build the PC and Pi images
   CI->>Reg: push the commit tag, move dev
-  Note over M: timer fires: 1 hour after start, then every 8 hours
+  Note over M: timer fires every 15 minutes, on the quarter hour
   M->>M: wait for the network and a set clock
   M->>Reg: what is behind the dev tag?
   Reg-->>M: digest
@@ -158,13 +159,16 @@ sequenceDiagram
 
 ## Build the images on your machine
 
-The Pi image builds under emulation on a PC; register it once per boot:
+These images use Podman, where the rest of the repository uses Docker, because bootc reads images
+from Podman's store (containers-storage) and checks signatures through the same tools. Build as root
+(`sudo podman`), so the image is in the store that `bootc install` reads (Fedora and Arch: the
+`podman` package). The Pi image builds under emulation on a PC; register it once per boot:
 
 ```bash
-docker run --privileged --rm tonistiigi/binfmt --install arm64
-docker build --platform linux/amd64 -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
-docker build --platform linux/arm64 -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
-docker run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/worker-os/pi-boot
+sudo podman run --privileged --rm docker.io/tonistiigi/binfmt --install arm64
+sudo podman build --platform linux/amd64 -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
+sudo podman build --platform linux/arm64 -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
+sudo podman run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/worker-os/pi-boot
 ```
 
 The build ends with `bootc container lint`. Once the base is downloaded, the PC image takes under a
@@ -178,11 +182,10 @@ QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 4
 ```bash
 truncate -s 8G pc.img
 loop=$(sudo losetup -fP --show pc.img)
-docker image save --platform linux/amd64 -o image.tar localhost/worker-os-pc
-sudo mkdir -p /var/lib/containers
-docker run --rm --privileged --pid=host -v /dev:/dev -v /var/lib/containers:/var/lib/containers \
-  -v "$PWD:/work" localhost/worker-os-pc bootc install to-disk --wipe --generic-image \
-  --source-imgref oci-archive:/work/image.tar --target-imgref ghcr.io/he-is-real/worker-os-pc:dev \
+sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t \
+  -v /dev:/dev -v /run/udev:/run/udev:ro -v /var/lib/containers:/var/lib/containers \
+  localhost/worker-os-pc bootc install to-disk --wipe --generic-image \
+  --target-imgref ghcr.io/he-is-real/worker-os-pc:dev \
   --karg console=ttyS0 --karg systemd.debug_shell=ttyS1 "$loop"
 sudo losetup -d "$loop"    # unmount first if your desktop mounted its partitions
 cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
@@ -193,7 +196,8 @@ qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -machine q35 -nographic \
   -serial mon:stdio -serial unix:shell.sock,server,nowait
 ```
 
-`--generic-image` installs every boot loader and leaves your own machine's firmware settings alone;
+bootc installs the image it runs in, read from root's Podman store through the
+`/var/lib/containers` mount. `--generic-image` installs every boot loader and leaves your own machine's firmware settings alone;
 without it, a machine started the old BIOS way installs no EFI loader. The two `--karg` lines are for
 testing only: the first puts the console on the terminal, the second opens a root shell on
 `shell.sock` (`socat - UNIX-CONNECT:shell.sock`), because the image has no login yet. `i6300esb`
@@ -219,11 +223,15 @@ On a PC, write the disk file that CI builds; bootc cannot install an Arm image u
    ```
 
    The script refuses a disk that is not removable or on USB, is mounted, or holds your system. It
-   shows what it will erase and asks you to type the device name back.
+   shows what it will erase and asks you to type the device name back. Just before writing it
+   checks all of that again, and refuses if the device is not the one it was at the start (pulled
+   out and its name given to another disk). While it writes, your desktop leaves the card alone:
+   a udev rule in `/run` tells udisks not to mount it, removed when the script ends.
 
 On an Arm computer the script installs the image and copies the start files itself:
 `tools/scripts/worker-card.sh /dev/sdX` (the dev tag from the registry) or
-`--image localhost/worker-os-pi` (a local build).
+`--image localhost/worker-os-pi` (a local build in root's Podman store). It runs the image with
+`sudo podman`.
 
 Whatever was written, the Pi then follows the dev tag on the registry. The start files on the card
 stay as written until the card is written again (CWA-30).
