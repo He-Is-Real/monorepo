@@ -5,6 +5,7 @@ import {
   startEvent,
   timeExternal,
   traceAttributes,
+  traceIdField,
   type WideEvent,
   writeErrorLine,
   writeRetryLimit,
@@ -37,12 +38,18 @@ import type { Task, TaskContext, TaskResult } from './tasks';
 /**
  * A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`), as api-user sends it
  * (apps/api-user bunny-webhook.ts): the job's id, which the worker answers on, its kind and its
- * Bunny video. No `traceId`: the evening run is no request, so the worker starts a new trace.
+ * Bunny video.
  */
 export interface MediaJobMessage {
   jobId: string;
   kind: string;
   videoId: string;
+  /**
+   * The hand-run resend's trace id (LG-11 A, Joel 30 Nov 2026; {@link traceIdField}), so the
+   * worker's job continues the run's trace. The evening resend runs in no event and sends none:
+   * the worker starts a new trace.
+   */
+  traceId?: string;
 }
 
 /**
@@ -222,7 +229,9 @@ interface OpenJob {
 
 /**
  * Sends `j` to the queue, then records the send ({@link RESENT}). Inside a wide event (the
- * hand-run resend's) the publish is timed as `external.pubsub` and the write as `db`.
+ * hand-run resend's) the message carries the event's `traceId` (Dapr drops message attributes,
+ * so the worker reads it from the body), the publish is timed as `external.pubsub` and the write
+ * as `db`. Outside one (the evening resend) the message has no `traceId`.
  */
 async function sendAgain(
   db: TaskContext['db'],
@@ -233,7 +242,7 @@ async function sendAgain(
     'pubsub',
     () =>
       mediaJobs.publish(
-        { jobId: j.job, kind: j.kind, videoId: j.video },
+        { jobId: j.job, kind: j.kind, videoId: j.video, ...traceIdField() },
         j.story,
       ),
     'publish',

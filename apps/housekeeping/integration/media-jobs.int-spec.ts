@@ -474,10 +474,20 @@ describe('housekeeping: media jobs', () => {
       ).toEqual([stranded.job, recent.job]);
       expect(ids).not.toContain(applied.job);
       expect(ids).not.toContain(gaveUp.job);
+      // Each message carries the run's trace id (its ref without dashes), so the worker's job
+      // continues the run's trace: Dapr drops message attributes.
+      const traceId = String(events[0]?.['ref']).replace(/-/g, '');
+      expect(traceId).toMatch(/^[0-9a-f]{32}$/);
       expect(queue.sent.find((s) => s.job.jobId === stranded.job)).toEqual({
-        job: { jobId: stranded.job, kind: 'check', videoId: stranded.video },
+        job: {
+          jobId: stranded.job,
+          kind: 'check',
+          videoId: stranded.video,
+          traceId,
+        },
         orderingKey: stranded.story,
       });
+      expect(queue.sent.every((s) => s.job.traceId === traceId)).toBe(true);
       // Recorded as any resend; it is no retry, so it writes no retry_limit line.
       expect(await job(stranded.job)).toEqual({
         sends: 5,
