@@ -62,14 +62,15 @@ How it works:
 - The cloud budget is £15/month with alert emails at £3, £7.50 and £15 (no automatic stop). Never
   unlink billing; storage is always kept.
 - Release selection, for every tool, dependency, base image and action: use stable releases, on an
-  LTS release line where the project publishes one. Stay on the release in use. Move to a newer
-  release, a fix release included, only when something we use is broken, or to fix a vulnerability
-  in CISA's Known Exploited Vulnerabilities catalogue
-  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that reaches something we use. A
-  fix for a feature we do not use is not a reason to change, and neither is a CVE outside that
-  catalogue: many reported CVEs are not exploitable in our use. Use a release candidate, beta,
-  nightly or other pre-release only when no stable release fixes such a break or vulnerability;
-  pre-releases change and break without notice.
+  LTS release line where the project publishes one. Minor and patch updates within the line in use
+  are taken as they come (Renovate merges them after CI). Moving to a newer LTS line is fine without
+  a further reason (a major: Renovate waits for a tick on its Dependency Dashboard). Leave the LTS
+  line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
+  to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
+  outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Use a
+  release candidate, beta, nightly or other pre-release only when no stable release fixes such a
+  break or vulnerability; pre-releases change and break without notice.
 
 ## Tests
 
