@@ -1,8 +1,9 @@
 # The media worker's own identity (W1-A; Joel, 2026-11-08, worker-and-gcloud-sign-in.html): only
 # certificates naming an allowed machine get a Google token, each machine may act as media-worker
-# and nothing else, only cert-signer may sign with the authority's KMS key, and only the worker
-# may call cert-signer. Before the authority's certificate exists, only the key is made. Mock
-# providers.
+# and nothing else, only cert-signer and worker-enrol may sign with the authority's KMS key, only
+# the worker may call cert-signer, and worker-enrol is open to anyone but enrols only machines
+# listed with their key (CWA-4, CWA-23, WES-1 A). Before the authority's certificate exists, only
+# the key is made. Mock providers.
 
 mock_provider "google" {
   mock_resource "google_service_account" {
@@ -36,6 +37,14 @@ override_resource {
     email  = "cert-signer@heisreal-dev.iam.gserviceaccount.com"
     name   = "projects/heisreal-dev/serviceAccounts/cert-signer@heisreal-dev.iam.gserviceaccount.com"
     member = "serviceAccount:cert-signer@heisreal-dev.iam.gserviceaccount.com"
+  }
+}
+override_resource {
+  target = google_service_account.worker_enrol
+  values = {
+    email  = "worker-enrol@heisreal-dev.iam.gserviceaccount.com"
+    name   = "projects/heisreal-dev/serviceAccounts/worker-enrol@heisreal-dev.iam.gserviceaccount.com"
+    member = "serviceAccount:worker-enrol@heisreal-dev.iam.gserviceaccount.com"
   }
 }
 override_resource {
@@ -77,7 +86,10 @@ variables {
     worker_impersonators = ["user:joel@heisreal.today"]
   }
   worker_identity = {
-    machines       = ["joel-pc", "church-1"]
+    machines = {
+      "joel-pc"         = {}
+      "cw-3c970e1f22a4" = { public_key = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==" }
+    }
     ca_certificate = "-----BEGIN CERTIFICATE-----\nMIIBtest==\n-----END CERTIFICATE-----\n"
   }
 }
@@ -103,7 +115,7 @@ run "off_by_default" {
 run "only_the_key_until_the_authority_certificate_exists" {
   command = plan
   variables {
-    worker_identity = { machines = ["joel-pc"] }
+    worker_identity = { machines = { "joel-pc" = {} } }
   }
 
   assert {
@@ -123,7 +135,7 @@ run "only_allowed_machines_get_a_token" {
   command = apply
 
   assert {
-    condition     = google_iam_workload_identity_pool_provider.worker_ca[0].attribute_condition == "assertion.subject.dn.cn in ['joel-pc', 'church-1']"
+    condition     = google_iam_workload_identity_pool_provider.worker_ca[0].attribute_condition == "assertion.subject.dn.cn in ['cw-3c970e1f22a4', 'joel-pc']"
     error_message = "Google must refuse any certificate whose name isn't in machines."
   }
   assert {
@@ -159,9 +171,12 @@ run "only_cert_signer_signs_and_only_the_worker_calls_it" {
     condition = (
       length(data.google_iam_policy.worker_ca[0].binding) == 1 &&
       one(data.google_iam_policy.worker_ca[0].binding).role == "roles/cloudkms.signer" &&
-      one(data.google_iam_policy.worker_ca[0].binding).members == toset(["serviceAccount:cert-signer@heisreal-dev.iam.gserviceaccount.com"])
+      one(data.google_iam_policy.worker_ca[0].binding).members == toset([
+        "serviceAccount:cert-signer@heisreal-dev.iam.gserviceaccount.com",
+        "serviceAccount:worker-enrol@heisreal-dev.iam.gserviceaccount.com",
+      ])
     )
-    error_message = "The authority's key: cert-signer may sign, nobody else is granted anything."
+    error_message = "The authority's key: cert-signer and worker-enrol may sign, nobody else is granted anything."
   }
   assert {
     condition = (
@@ -178,7 +193,7 @@ run "only_cert_signer_signs_and_only_the_worker_calls_it" {
       } == {
       KMS_KEY_VERSION            = "projects/heisreal-dev/locations/europe-west2/keyRings/worker-identity/cryptoKeys/worker-ca/cryptoKeyVersions/1"
       CA_CERTIFICATE             = var.worker_identity.ca_certificate
-      ALLOWED_MACHINES           = "joel-pc,church-1"
+      ALLOWED_MACHINES           = "cw-3c970e1f22a4,joel-pc"
       CERTIFICATE_LIFETIME_HOURS = "24"
       CERTIFICATE_RECORDS_BUCKET = "heisreal-dev-worker-certificates"
       GCP_PROJECT                = "heisreal-dev"
@@ -205,9 +220,12 @@ run "newest_certificate_records_are_private_and_in_london" {
     condition = (
       length(data.google_iam_policy.worker_certificates[0].binding) == 1 &&
       one(data.google_iam_policy.worker_certificates[0].binding).role == "roles/storage.objectUser" &&
-      one(data.google_iam_policy.worker_certificates[0].binding).members == toset(["serviceAccount:cert-signer@heisreal-dev.iam.gserviceaccount.com"])
+      one(data.google_iam_policy.worker_certificates[0].binding).members == toset([
+        "serviceAccount:cert-signer@heisreal-dev.iam.gserviceaccount.com",
+        "serviceAccount:worker-enrol@heisreal-dev.iam.gserviceaccount.com",
+      ])
     )
-    error_message = "Only cert-signer may read and write the records (authoritative bucket policy)."
+    error_message = "Only cert-signer and worker-enrol may read and write the records (authoritative bucket policy)."
   }
 }
 
@@ -215,7 +233,7 @@ run "the_last_machine_cancelled_refuses_everyone" {
   command = apply
   variables {
     worker_identity = {
-      machines       = []
+      machines       = {}
       ca_certificate = "-----BEGIN CERTIFICATE-----\nMIIBtest==\n-----END CERTIFICATE-----\n"
     }
   }
@@ -234,12 +252,58 @@ run "the_last_machine_cancelled_refuses_everyone" {
     ]) == ""
     error_message = "cert-signer gets an empty machine list, not a missing one."
   }
+  assert {
+    condition = one([
+      for e in google_cloud_run_v2_service.worker_enrol[0].template[0].containers[0].env : e.value if e.name == "ENROL_MACHINES"
+    ]) == "{}"
+    error_message = "worker-enrol gets an empty list, and refuses everyone."
+  }
+}
+
+run "worker_enrol_is_open_and_enrols_only_machines_listed_with_their_key" {
+  command = apply
+
+  assert {
+    condition = (
+      google_cloud_run_v2_service.worker_enrol[0].invoker_iam_disabled == true &&
+      google_cloud_run_v2_service.worker_enrol[0].ingress == "INGRESS_TRAFFIC_ALL" &&
+      google_cloud_run_v2_service.worker_enrol[0].location == "europe-west2" &&
+      google_cloud_run_v2_service.worker_enrol[0].template[0].scaling[0].max_instance_count == 1 &&
+      google_cloud_run_v2_service.worker_enrol[0].template[0].service_account == "worker-enrol@heisreal-dev.iam.gserviceaccount.com"
+    )
+    error_message = "worker-enrol: open to anyone (a machine has no Google identity yet), London, one copy at most, its own account."
+  }
+  assert {
+    condition = {
+      for e in google_cloud_run_v2_service.worker_enrol[0].template[0].containers[0].env : e.name => e.value
+      } == {
+      KMS_KEY_VERSION            = "projects/heisreal-dev/locations/europe-west2/keyRings/worker-identity/cryptoKeys/worker-ca/cryptoKeyVersions/1"
+      CA_CERTIFICATE             = var.worker_identity.ca_certificate
+      ENROL_MACHINES             = jsonencode({ "cw-3c970e1f22a4" = var.worker_identity.machines["cw-3c970e1f22a4"].public_key })
+      CERTIFICATE_LIFETIME_HOURS = "24"
+      RENEW_EVERY_HOURS          = "6"
+      ENVIRONMENT                = "dev"
+      CERTIFICATE_RECORDS_BUCKET = "heisreal-dev-worker-certificates"
+      GCP_PROJECT                = "heisreal-dev"
+      LOG_HMAC_SECRET            = "log-hmac"
+      LOG_SEARCH_HMAC_SECRET     = "log-search-hmac"
+    }
+    error_message = "worker-enrol gets only the machines listed with a key (a machine enrolled by hand is left out), 24-hour certificates, renewal every 6 hours, its environment, the records bucket and the log keys' names."
+  }
+}
+
+run "refuses_a_public_key_that_is_not_p256_as_the_screen_shows_it" {
+  command = plan
+  variables {
+    worker_identity = { machines = { "cw-3c970e1f22a4" = { public_key = "-----BEGIN PUBLIC KEY-----" } } }
+  }
+  expect_failures = [var.worker_identity]
 }
 
 run "refuses_bad_names" {
   command = plan
   variables {
-    worker_identity = { machines = ["Joel PC"] }
+    worker_identity = { machines = { "Joel PC" = {} } }
   }
   expect_failures = [var.worker_identity]
 }
@@ -247,7 +311,7 @@ run "refuses_bad_names" {
 run "refuses_a_lifetime_over_30_days" {
   command = plan
   variables {
-    worker_identity = { machines = ["joel-pc"], certificate_lifetime_hours = 721 }
+    worker_identity = { machines = { "joel-pc" = {} }, certificate_lifetime_hours = 721 }
   }
   expect_failures = [var.worker_identity]
 }
@@ -255,7 +319,7 @@ run "refuses_a_lifetime_over_30_days" {
 run "refuses_a_key_as_the_authority_certificate" {
   command = plan
   variables {
-    worker_identity = { machines = ["joel-pc"], ca_certificate = "-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n" }
+    worker_identity = { machines = { "joel-pc" = {} }, ca_certificate = "-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----\n" }
   }
   expect_failures = [var.worker_identity]
 }

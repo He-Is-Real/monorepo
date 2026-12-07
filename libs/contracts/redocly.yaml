@@ -13,6 +13,8 @@ apis:
     root: openapi/worker.yaml
   cert-signer:
     root: openapi/cert-signer.yaml
+  worker-enrol:
+    root: openapi/worker-enrol.yaml
 
 rules:
   info-license: off # private, unlicensed project

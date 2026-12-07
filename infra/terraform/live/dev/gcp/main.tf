@@ -204,9 +204,16 @@ module "gcp" {
   # authority, a new one every 6 hours, each valid 24 hours. The authority's certificate is
   # worker-ca.pem beside this file (`tools/scripts/worker-identity.sh ca`); until it exists only
   # the KMS key is made (infra/terraform/modules/gcp/worker_identity.tf, "Order"). Cancel a machine
-  # by taking it out of machines.
+  # by taking it out of machines (CWA-20).
+  #
+  # A church machine (CWA-23): add the one line its screen shows (name and public key; also as a
+  # QR code, `worker-identity qr`), only after matching that screen with the machine in front of you (CWA-8q).
+  # tools/scripts/worker-pending.sh lists machines that asked and were refused. Then apply; the
+  # machine enrols itself within 5 minutes (docs/runbooks/worker-os.md, "Enrolment").
   worker_identity = {
-    machines                   = ["joel-pc"]
+    machines = {
+      "joel-pc" = {} # the owner's computer, enrolled by hand (worker-identity.sh enrol)
+    }
     certificate_lifetime_hours = 24
     ca_certificate             = fileexists("${path.module}/worker-ca.pem") ? trimspace(file("${path.module}/worker-ca.pem")) : null
   }

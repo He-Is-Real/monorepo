@@ -8,6 +8,12 @@
 #               ── KMS asymmetricSign ──▶ 24 h certificate, recorded as the machine's newest
 #   worker ── mTLS with the certificate ──▶ Google's token service ──▶ 1 h token as media-worker
 #
+# A church machine enrols itself (CWA-4, CWA-23; its own service, WES-1 A, Joel 2026-12-07):
+#
+#   machine (names itself cw-<MAC>, makes its machine key) ── name, key, signed time ──▶ worker-enrol
+#   worker-enrol (Cloud Run, open to the internet, one route) ── listed with this key? ── KMS sign
+#               ──▶ 24 h certificate, recorded as the machine's newest; then renewals as above
+#
 # The authority's key is a Cloud KMS key in London: it signs but can never be copied out, and only
 # cert-signer's account is granted signing (developers reach it through roles/owner, for
 # `worker-identity.sh enrol` and `ca`; tf-deployer manages the key's IAM, so it could grant itself
@@ -24,12 +30,17 @@
 locals {
   worker_identity    = var.worker_identity != null
   worker_identity_on = local.worker_identity && try(var.worker_identity.ca_certificate != null, false)
-  worker_machines    = local.worker_identity_on ? toset(var.worker_identity.machines) : toset([])
+  worker_names       = local.worker_identity ? keys(var.worker_identity.machines) : []
+  worker_machines    = local.worker_identity_on ? toset(local.worker_names) : toset([])
   # CEL: the certificate's subject CN must be one of the allowed machine names.
   worker_condition = local.worker_identity ? format(
     "assertion.subject.dn.cn in [%s]",
-    join(", ", [for m in var.worker_identity.machines : "'${m}'"]),
+    join(", ", [for m in local.worker_names : "'${m}'"]),
   ) : ""
+  # The machines that may enrol themselves: those listed with their machine key (CWA-23).
+  enrol_machines = local.worker_identity ? {
+    for name, m in var.worker_identity.machines : name => m.public_key if m.public_key != null
+  } : {}
 }
 
 # --- The authority's key (KMS, London) -------------------------------------------------------------
@@ -66,7 +77,8 @@ locals {
   worker_ca_key_version = local.worker_identity ? "${google_kms_crypto_key.worker_ca[0].id}/cryptoKeyVersions/1" : ""
 }
 
-# Authoritative on the key: cert-signer may sign, nobody else is granted anything on it.
+# Authoritative on the key: cert-signer (renewals) and worker-enrol (first certificates) may sign,
+# nobody else is granted anything on it.
 resource "google_kms_crypto_key_iam_policy" "worker_ca" {
   count = local.worker_identity ? 1 : 0
 
@@ -78,8 +90,11 @@ data "google_iam_policy" "worker_ca" {
   count = local.worker_identity ? 1 : 0
 
   binding {
-    role    = "roles/cloudkms.signer"
-    members = [google_service_account.cert_signer[0].member]
+    role = "roles/cloudkms.signer"
+    members = [
+      google_service_account.cert_signer[0].member,
+      google_service_account.worker_enrol[0].member,
+    ]
   }
 }
 
@@ -103,15 +118,18 @@ resource "google_storage_bucket" "worker_certificates" {
   }
 }
 
-# Authoritative: only cert-signer may read and write the records (replacing the default project
-# bindings). Developers reach them through their project-level storage.admin (bootstrap) for
+# Authoritative: only cert-signer and worker-enrol may read and write the records (replacing the
+# default project bindings); worker-enrol writes a machine's record when it enrols. Developers reach them through their project-level storage.admin (bootstrap) for
 # `worker-identity.sh enrol`, which overwrites a machine's record.
 data "google_iam_policy" "worker_certificates" {
   count = local.worker_identity ? 1 : 0
 
   binding {
-    role    = "roles/storage.objectUser"
-    members = [google_service_account.cert_signer[0].member]
+    role = "roles/storage.objectUser"
+    members = [
+      google_service_account.cert_signer[0].member,
+      google_service_account.worker_enrol[0].member,
+    ]
   }
 }
 
@@ -179,7 +197,7 @@ resource "google_cloud_run_v2_service" "cert_signer" {
       # The same list as the provider's condition below.
       env {
         name  = "ALLOWED_MACHINES"
-        value = join(",", var.worker_identity.machines)
+        value = join(",", local.worker_names)
       }
       env {
         name  = "CERTIFICATE_LIFETIME_HOURS"
@@ -237,6 +255,123 @@ resource "google_cloud_run_v2_service_iam_member" "cert_signer_worker" {
   name     = google_cloud_run_v2_service.cert_signer[0].name
   role     = "roles/run.invoker"
   member   = google_service_account.media_worker[0].member
+}
+
+# --- The enrol service (apps/worker-enrol; CWA-4, WES-1 A, WES-2 A) -------------------------------
+resource "google_service_account" "worker_enrol" {
+  count = local.worker_identity ? 1 : 0
+
+  project      = var.project_id
+  account_id   = "worker-enrol"
+  display_name = "Cloud Run: worker-enrol (first certificates for listed worker machines)"
+}
+
+resource "google_cloud_run_v2_service" "worker_enrol" {
+  count = local.worker_identity_on ? 1 : 0
+
+  project             = var.project_id
+  name                = "worker-enrol"
+  location            = var.region
+  deletion_protection = var.run_deletion_protection
+  labels              = merge(local.labels, { component = "worker-identity" })
+
+  # Open to the internet (WES-1 A): a machine has no Google identity before it enrols. Public =
+  # Cloud Run skips the invoker check, as for the APIs (the organisation refuses allUsers
+  # bindings). The route itself admits only a name listed with its key.
+  ingress              = "INGRESS_TRAFFIC_ALL"
+  invoker_iam_disabled = true
+
+  template {
+    service_account = google_service_account.worker_enrol[0].email
+
+    scaling {
+      min_instance_count = 0
+      # One copy caps how much a flood of requests can run at once. A refusal never reaches KMS,
+      # but it still costs Cloud Run time, a request and a log event: a sustained flood goes
+      # beyond the free allowance, capped to this one instance.
+      max_instance_count = 1
+    }
+
+    # No VPC access: it reaches only Cloud KMS and the records bucket (Google APIs).
+
+    containers {
+      image = lookup(var.images, "worker-enrol", "us-docker.pkg.dev/cloudrun/container/hello")
+
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = "256Mi"
+        }
+        cpu_idle = true
+      }
+
+      env {
+        name  = "KMS_KEY_VERSION"
+        value = local.worker_ca_key_version
+      }
+      # Public: the authority's certificate (no key).
+      env {
+        name  = "CA_CERTIFICATE"
+        value = var.worker_identity.ca_certificate
+      }
+      # Name => machine key (public), for the machines listed with one. `{}` refuses everyone.
+      env {
+        name  = "ENROL_MACHINES"
+        value = jsonencode(local.enrol_machines)
+      }
+      env {
+        name  = "CERTIFICATE_LIFETIME_HOURS"
+        value = tostring(var.worker_identity.certificate_lifetime_hours)
+      }
+      # How often the machine renews through cert-signer (CWA-8b).
+      env {
+        name  = "RENEW_EVERY_HOURS"
+        value = "6"
+      }
+      # Told to the machine (CWA-24).
+      env {
+        name  = "ENVIRONMENT"
+        value = var.environment
+      }
+      env {
+        name  = "CERTIFICATE_RECORDS_BUCKET"
+        value = google_storage_bucket.worker_certificates[0].name
+      }
+      env {
+        name  = "GCP_PROJECT"
+        value = var.project_id
+      }
+      dynamic "env" {
+        for_each = local.log_hmac_env
+        content {
+          name  = env.key
+          value = google_secret_manager_secret.log_hmac[env.value].secret_id
+        }
+      }
+      dynamic "env" {
+        for_each = local.axiom_env
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+
+      startup_probe {
+        tcp_socket {
+          port = 8080
+        }
+        period_seconds    = 5
+        failure_threshold = 6
+      }
+    }
+  }
+
+  depends_on = [
+    google_kms_crypto_key_iam_policy.worker_ca,
+    google_storage_bucket_iam_policy.worker_certificates,
+    google_secret_manager_secret_iam_member.log_hmac,
+    google_secret_manager_secret_iam_member.axiom_ingest_token,
+  ]
 }
 
 # --- Google trusts our authority --------------------------------------------------------------------

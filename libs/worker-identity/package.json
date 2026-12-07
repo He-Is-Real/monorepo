@@ -10,6 +10,11 @@
       "import": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./client": {
+      "types": "./src/client/index.ts",
+      "import": "./src/client/index.ts",
+      "default": "./src/client/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "nx": {
@@ -19,5 +24,8 @@
       "scope:server"
     ]
   },
-  "dependencies": {}
+  "dependencies": {
+    "@heisreal/logging": "workspace:*",
+    "google-auth-library": "^11.1.0"
+  }
 }

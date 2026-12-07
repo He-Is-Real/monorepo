@@ -166,7 +166,8 @@ export class CertificatesController {
     try {
       won = await this.newest.write(
         machine,
-        newestOf(new X509Certificate(certificate), current),
+        // The last enrolment's time goes on, so an old enrol proof stays used (worker-enrol).
+        newestOf(new X509Certificate(certificate), current, record.enrolledAt),
         record.generation,
       );
     } catch (err) {

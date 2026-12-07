@@ -1,0 +1,40 @@
+{
+  "name": "@heisreal/worker-agent",
+  "version": "0.0.1",
+  "private": true,
+  "nx": {
+    "name": "worker-agent",
+    "tags": [
+      "type:app",
+      "scope:ops"
+    ],
+    "targets": {
+      "image-file": {
+        "executor": "nx:run-commands",
+        "dependsOn": [
+          "build"
+        ],
+        "cache": true,
+        "outputs": [
+          "{workspaceRoot}/infra/worker-os/agent/agent.js"
+        ],
+        "options": {
+          "command": "mkdir -p infra/worker-os/agent && cp apps/worker-agent/dist/main.js infra/worker-os/agent/agent.js"
+        }
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^default",
+          "{workspaceRoot}/infra/worker-os/rootfs/usr/lib/worker-identity/**",
+          "{workspaceRoot}/infra/terraform/live/dev/gcp/worker-ca.pem"
+        ]
+      }
+    }
+  },
+  "dependencies": {
+    "@heisreal/logging": "workspace:*",
+    "@heisreal/worker-identity": "workspace:*",
+    "tslib": "^2.3.0"
+  }
+}

@@ -12,9 +12,12 @@ import {
   makeCaCertificate,
   type Signer,
 } from '@heisreal/worker-identity';
-import { credentialConfig } from './google';
+import {
+  credentialConfig,
+  type IdentityInfo,
+  IdentityStore,
+} from '@heisreal/worker-identity/client';
 import { workerIdentity } from '.';
-import { type IdentityInfo, IdentityStore } from './store';
 
 /**
  * The worker's start-up with its machine identity (Joel, 2026-11-08): what `enrol` left on disk,

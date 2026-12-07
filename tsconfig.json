@@ -61,6 +61,12 @@
       "path": "./apps/cert-signer"
     },
     {
+      "path": "./apps/worker-enrol"
+    },
+    {
+      "path": "./apps/worker-agent"
+    },
+    {
       "path": "./libs/logging"
     },
     {

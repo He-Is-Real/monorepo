@@ -37,9 +37,12 @@ import {
   makeCaCertificate,
   type Signer,
 } from '@heisreal/worker-identity';
-import { credentialConfig } from '../src/identity/google';
-import { renewOnce, type RequestCertificate } from '../src/identity/renewal';
-import { IdentityStore } from '../src/identity/store';
+import {
+  credentialConfig,
+  renewOnce,
+  type RequestCertificate,
+  IdentityStore,
+} from '@heisreal/worker-identity/client';
 
 const p256 = () => generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
 const keySigner =

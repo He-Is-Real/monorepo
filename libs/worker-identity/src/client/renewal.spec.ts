@@ -19,7 +19,7 @@ import {
   issueWorkerCertificate,
   makeCaCertificate,
   type Signer,
-} from '@heisreal/worker-identity';
+} from '../index';
 import {
   httpRequestCertificate,
   MAX_TIMER_MS,
@@ -333,6 +333,20 @@ describe('the worker renews its certificate', () => {
     // Issued "now" (the signing service backdates notBefore a little): about 6 hours.
     expect(waits[1]).toBeGreaterThan(5.9 * 3600_000);
     expect(waits[1]).toBeLessThanOrEqual(6 * 3600_000);
+  });
+
+  it('still schedules its renewals when the spare keys cannot be listed (the keys folder is gone)', async () => {
+    await rm(join(dir, 'identity', 'keys'), { recursive: true, force: true });
+    const { pending, timers } = manualTimers();
+    const stop = startRenewal({
+      store,
+      requestCertificate: signingService,
+      intervalMs: 6 * 3600_000,
+      log: () => undefined,
+      timers,
+    });
+    await vi.waitFor(() => expect(pending.length).toBe(1));
+    stop();
   });
 
   it("refuses an interval longer than Node's timers can hold", () => {

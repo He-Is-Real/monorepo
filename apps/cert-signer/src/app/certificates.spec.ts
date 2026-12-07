@@ -214,6 +214,25 @@ describe('POST /v1/certificates (the worker renews its certificate)', () => {
     expect(issued).not.toContain('BEGIN');
   });
 
+  it("keeps the last enrolment's time in the record, so an enrol proof stays used after renewals (WES-2)", async () => {
+    const current = await held('church-1', ours);
+    await records.write(
+      'church-1',
+      newestOf(
+        new X509Certificate(current.certificate),
+        undefined,
+        '2026-12-07T18:00:00.000Z',
+      ),
+    );
+    const res = await post(
+      renewalRequest(current.certificate, current.key, p256().publicKey),
+    );
+    expect(res.status).toBe(200);
+    expect((await records.read('church-1'))?.enrolledAt).toBe(
+      '2026-12-07T18:00:00.000Z',
+    );
+  });
+
   it('refuses an expired current certificate (the machine was off too long: enrol again)', async () => {
     const twoDaysAgo = new Date(Date.now() - 48 * 3600_000);
     const current = await held('joel-pc', ours, twoDaysAgo, 24);

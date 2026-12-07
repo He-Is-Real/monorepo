@@ -4,9 +4,15 @@
  * `tools/scripts/worker-identity.sh enrol <machine>`; from then on the worker renews it itself.
  */
 import { readFile } from 'node:fs/promises';
-import { idTokens, serviceAccountClient } from './google';
-import { httpRequestCertificate, MAX_TIMER_MS, startRenewal } from './renewal';
-import { defaultIdentityDir, IdentityStore } from './store';
+import {
+  idTokens,
+  serviceAccountClient,
+  httpRequestCertificate,
+  MAX_TIMER_MS,
+  startRenewal,
+  defaultIdentityDir,
+  IdentityStore,
+} from '@heisreal/worker-identity/client';
 
 /** Default: a new key and certificate every 6 hours (Joel, 2026-11-08). */
 const DEFAULT_RENEW_HOURS = 6;

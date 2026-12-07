@@ -2,7 +2,8 @@
 
 The worker machines are always-on computers at the church that will run background jobs. This page
 covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
-a PC is made and written, and how a machine updates itself. No worker runs on them yet.
+a PC is made and written, how a machine updates itself, and how it enrols itself and keeps a
+worker certificate. No worker runs on them yet.
 
 ## Contents
 
@@ -19,6 +20,7 @@ a PC is made and written, and how a machine updates itself. No worker runs on th
 - Beside another system on the same stick
 - What the screen shows at first start
 - Set up Wi-Fi
+- Enrolment
 - Not built yet
 
 ## What is built
@@ -51,9 +53,10 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 - **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
   settings, and a short list of blocked drivers. Each file says why.
 - **Console** (CWA-36, CWA-37, CWA-43), both images: the console on the machine's screen and
-  keyboard logs in as root by itself, with no password, in a large font (Terminus 32 px bold, twice
-  the size Fedora picks for a Pi's small screen). Anyone with the machine in hand has root; nobody
-  can log in over the network. That console is Fedora's kmscon on tty1, set up in
+  keyboard logs in as root by itself, with no password, in a large font (Terminus 16 px bold drawn
+  at twice its size, twice the size Fedora picks for a Pi's small screen). Ctrl and minus makes the
+  text small (16 px) for the QR code of `worker-identity qr`; Ctrl and plus makes it large again.
+  Anyone with the machine in hand has root; nobody can log in over the network. That console is Fedora's kmscon on tty1, set up in
   `/etc/kmscon/kmscon.conf`; if kmscon fails, Fedora starts a plain getty there instead, which also
   logs in as root by itself, in small text. The serial console still asks for a login.
 - **Wi-Fi** (CWA-38, CWA-43), both images: NetworkManager's Wi-Fi plugin, `nmtui` and the radio
@@ -66,6 +69,13 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   metal. It runs at every start; when no free space follows the root partition it says
   "NOCHANGE" and changes nothing. `journalctl -b -u bootc-generic-growpart` shows what it did;
   `df -h /sysroot` shows the size.
+- **Certificate agent** (CWA-4, CWA-8b, CWA-8h, CWA-8q, CWA-23, CWA-24), both images: at first
+  start the machine names itself `cw-` and its wired network card's address without colons
+  (`cw-3c970e1f22a4`), makes its own machine key and shows both, with its OpenTofu line, at the
+  console's login; `worker-identity qr` shows a QR code of that line. It then asks the enrol
+  service every 5 minutes until that line is applied, renews its 24-hour certificate every 6 hours, and enrols again by itself once the
+  certificate has run out. "Enrolment" below. It is `apps/worker-agent`, one JavaScript file run by
+  Fedora's Node.js 24, with `qrencode` for the QR code.
 - **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
   kept in the image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
   `/usr/lib/worker-os/pi-boot-packages.txt`. `tools/scripts/worker-disk.sh` copies them onto the
@@ -90,11 +100,19 @@ flowchart LR
   fedora[(Fedora package mirrors)]
   ntp[NTP pool]
   dev[Anyone's computer<br/>any disk imager]
+  subgraph gcp[Google Cloud, London: dev project]
+    enrol[worker-enrol<br/>Cloud Run, open: first certificate]
+    signer[cert-signer<br/>Cloud Run, media-worker only: renewal]
+    kms[(Cloud KMS key worker-ca)]
+    records[(machine records bucket)]
+    sts[Google token service<br/>workload identity federation]
+  end
   subgraph machine[Worker machine: PC or Pi]
     timer[bootc update timer]
     chrony[chronyd]
     wd[systemd + hardware watchdog]
     fw[firewall: nothing in]
+    agent[certificate agent]
   end
   ci -- packages, at build --> fedora
   ci -- push on merge --> ghcr
@@ -102,6 +120,13 @@ flowchart LR
   dev -- download disk file --> rel
   timer -- pull dev tag --> ghcr
   chrony -- time --> ntp
+  agent -- enrol: name, key, signed time --> enrol
+  agent -- certificate: token as media-worker --> sts
+  agent -- every 6 h: renew --> signer
+  enrol -- sign --> kms
+  signer -- sign --> kms
+  enrol -- newest certificate --> records
+  signer -- newest certificate --> records
 ```
 
 ## Deployment
@@ -122,6 +147,10 @@ flowchart TB
     script[Linux only: tools/scripts/worker-disk.sh]
     vm[The PC image as a virtual machine]
   end
+  subgraph google[Google Cloud, London]
+    enrolsvc[Cloud Run: worker-enrol]
+    signersvc[Cloud Run: cert-signer]
+  end
   subgraph church[Church]
     pc[PC: worker-os-pc]
     pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD]
@@ -140,6 +169,10 @@ flowchart TB
   registry --> pc
   registry --> pi
   registry --> vm
+  pc --> enrolsvc
+  pi --> enrolsvc
+  pc --> signersvc
+  pi --> signersvc
 ```
 
 ## A disk file becomes a running machine
@@ -168,8 +201,10 @@ sequenceDiagram
   Pi->>Pi: firewall up before the network; watchdog on; last partition grows to fill the card
   Pi->>NTP: chronyd asks the time
   NTP-->>Pi: clock stepped; time-sync.target reached
-  Pi->>Pi: root prompt on the screen, in a large font
+  Pi->>Pi: names itself cw-<card address>, makes its machine key (kept in /var)
+  Pi->>Pi: root prompt on the screen, in a large font, under its name, key and OpenTofu line
   Pi->>Reg: at the next quarter hour, the first update check (next section)
+  Pi->>Pi: asks to enrol every 5 minutes ("Enrolment")
 ```
 
 ## A machine takes a new image
@@ -410,9 +445,10 @@ A PC shows its firmware's logo, perhaps GRUB's menu for a moment, then steps 4 a
 4. Fedora's start messages in small text. Meanwhile the root partition grows to fill the card or
    disk, which shows no message on the screen.
 5. The screen clears and the text turns large (about 50 columns by 15 lines on the Pi's 800 by
-   480 screen): Fedora's welcome lines, then a root prompt such as `[root@fedora ~]#`, with no login
-   asked. The system is up, and you can type commands as root. Typing `exit` brings a fresh root
-   prompt.
+   480 screen): Fedora's welcome lines, the machine's OpenTofu line, name, key fingerprint,
+   enrolment and how to see the QR code ("Enrolment"), then a root prompt such as `[root@fedora ~]#`, with no login asked.
+   The system is up, and you can type commands as root. Typing `exit` brings a fresh root prompt
+   and shows the enrolment again, brought up to date.
 
 If the screen stays black and the green light blinks in a repeating pattern, the Pi's boot program
 (its EEPROM) may be older than September 2020 and unable to start from this card's partition table:
@@ -439,11 +475,126 @@ image updates keep, so the machine joins it again at every start. If no line of 
 start: on a Pi, `dmesg | grep brcmfmac` shows why; on a PC, the card may need firmware the image
 does not have.
 
+## Enrolment
+
+A machine becomes a worker when its name and key are in OpenTofu, and only a person puts them
+there (CWA-23). Nothing secret is on the disk file (CWA-19), and no TPM is used (CWA-17).
+
+**What the machine does by itself** (`apps/worker-agent`, units `worker-identity-prepare` and
+`worker-identity`):
+
+1. At first start it names itself `cw-` and its wired network card's address without colons, for
+   example `cw-3c970e1f22a4` (CWA-8h), and makes its machine key (EC P-256). Both are kept in
+   `/var/lib/worker-identity`, which image updates keep; writing the disk file again gives the
+   same name and a new key.
+2. At every login, the screen console shows the machine's OpenTofu line, the name, the key's
+   fingerprint (the first 32 hex digits of its SHA-256) and whether it is enrolled (CWA-8q).
+   `worker-identity` at the console shows it again; `exit` brings a fresh prompt with it brought
+   up to date. For a QR code of the line, press Ctrl and minus (small text), then type
+   `worker-identity qr`: it clears the screen and shows the code alone, with the name and key
+   under it. The code is 53 columns by 27 lines, too big for the large text on the Pi's 800 by 480
+   screen (50 by 15) but not for the small (100 by 30); in the large text the command says so
+   instead. Ctrl and plus makes the text large again.
+3. Every 5 minutes it asks `worker-enrol` for a certificate: name, key, the time, and a signature
+   with the machine key over the environment, name and time. Until its line is applied, it is
+   refused, and asks again.
+4. Once admitted, it gets a 24-hour certificate and its environment (`dev`), written to
+   `/var/lib/worker-identity/environment` (CWA-24). It then renews every 6 hours through
+   `cert-signer` with a new key each time, as the media worker does (CWA-8b;
+   docs/runbooks/media.md, "Worker identity"). The certificate lets it get Google tokens as
+   `media-worker`.
+5. If the certificate runs out (a power cut longer than a day, or renewals refused), it enrols
+   again by itself, the same way.
+
+**Add a machine** (the only step a person takes after writing the disk file):
+
+1. On a developer's machine, list the machines that asked and were refused:
+   `tools/scripts/worker-pending.sh` (last 7 days; `--days 30` at most). Each entry shows the
+   name, the key fingerprint and when it last asked.
+2. At the machine, check its screen shows the same name and fingerprint. Anyone on the internet
+   can make a refusal appear in that list, so never add a line for a machine you have not matched
+   (CWA-8q).
+3. Scan the QR code on its screen (`worker-identity qr`, above) with a phone; it holds the whole
+   line, for example `"cw-3c970e1f22a4" = { public_key = "MFkwEwYHKo…" }`. Add that line under
+   `worker_identity.machines` in `infra/terraform/live/dev/gcp/main.tf` and merge it; the merge
+   applies it to dev.
+4. Within 5 minutes the machine enrols; `exit` at its console shows "Enrolled in dev."
+
+**Remove a machine** (CWA-20): take its line out and apply. It gets no new certificate, its
+renewals are refused at once, and Google refuses its current certificate for new tokens; nothing
+else needs doing.
+
+**If something is wrong:**
+
+| What you see                                            | Means, and what to do                                                                                                                                                                                    |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Not added yet" for longer than 5 minutes after apply   | The line's key is not this machine's (the machine was written again, so it has a new key): `worker-pending.sh` lists it again with the new fingerprint; replace the line with the one now on its screen. |
+| "Cannot reach the enrol service"                        | No network, or the clock is not set (CWA-28). `nmcli device status`, then `journalctl -u worker-identity`.                                                                                               |
+| Renewals refused (`identity_renewal_failed` in the log) | Another copy of the machine key enrolled, and its certificate became the newest. Write the machine's disk file again, and replace its line with the new one.                                             |
+| Nothing on the screen                                   | `journalctl -u worker-identity-prepare`: a machine with no wired network card cannot name itself.                                                                                                        |
+
+The agent's log is one JSON line per event in the journal: `journalctl -u worker-identity`
+(`enrolment_waiting`, `enrolled`, `enrolment_failed`, `identity_renewed`,
+`identity_renewal_failed`, `certificate_expired`). It never holds a key or a certificate.
+`worker-enrol`'s refusals are in Cloud Logging and Axiom with the machine's name and its key's
+SHA-256 (`step: "enrolment_refused"`, `reason`).
+
+The enrol route is `POST /v1/enrolments` on `worker-enrol` (Cloud Run, London, open to the
+internet, one copy at most; `libs/contracts/openapi/worker-enrol.yaml`; WES-1, WES-2). It signs
+with the same Cloud KMS key as `cert-signer` and records the certificate as the machine's newest
+in the same bucket, so a copied key that enrols elsewhere makes the real machine's next renewal
+fail. Each signed request is good once. The addresses and the authority's certificate a machine
+uses are in the image, in
+`infra/worker-os/rootfs/usr/lib/worker-identity/environments/dev.json` (all public).
+
+```mermaid
+sequenceDiagram
+  participant M as Worker machine
+  participant P as A person
+  participant E as worker-enrol
+  participant K as Cloud KMS (worker-ca)
+  participant R as Records bucket
+  participant S as cert-signer
+  participant G as Google token service
+  M->>M: first start: name cw-<card address>, make machine key, screen shows name, key and line
+  loop every 5 minutes until listed
+    M->>E: name, public key, time, signature
+    E-->>M: 403 enrolment_refused (logged: name, key SHA-256)
+  end
+  P->>P: worker-pending.sh lists the name and fingerprint
+  P->>M: match the screen, scan the QR code (worker-identity qr)
+  P->>P: add the line to OpenTofu, merge, apply
+  M->>E: name, public key, time, signature
+  E->>K: sign a 24-hour certificate
+  E->>R: record it as the machine's newest
+  E-->>M: 201 certificate, environment dev, renew every 6 hours
+  M->>M: write /var/lib/worker-identity/environment
+  loop every 6 hours
+    M->>G: certificate (mTLS): token as media-worker
+    M->>S: new key, signed with the current one
+    S->>K: sign
+    S->>R: newest is now this one
+    S-->>M: new certificate
+  end
+  Note over M: certificate expired (long power cut): enrol again, from the top
+```
+
+### Try enrolment in a virtual machine
+
+Make a disk with the screen console ("Run the PC image as a virtual machine"), with this image's
+agent built in (`pnpm nx run worker-agent:image-file` before `podman build`). Give each test
+machine its own network card address, which becomes its name: add
+`,mac=52:54:00:xx:xx:xx` to `-device virtio-net-pci,netdev=n0`. It is refused until its line is
+applied. For a test, `WORKER_IDENTITY_RENEW_HOURS` in a drop-in for `worker-identity.service`
+(under `/run/systemd/system`, gone at the next start) makes it renew sooner; take the test line
+out of OpenTofu and apply again afterwards.
+
 ## Not built yet
 
 - Refusing an image that CI did not sign.
 - Login by certificate, and the remote shell.
-- The certificate agent, enrolment, the Cloudflare tunnel and the heartbeat.
+- The Cloudflare tunnel and the heartbeat.
+- The alert when a machine's renewal is refused because another copy of its key enrolled.
 - The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad
   image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.

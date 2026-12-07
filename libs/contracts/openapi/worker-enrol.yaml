@@ -1,0 +1,128 @@
+openapi: 3.1.0
+info:
+  title: He Is Real Today — worker machine enrolment
+  version: 1.0.0
+  description: |
+    **Enrolment of church worker machines (CWA-4, CWA-23; route WES-1 A and WES-2 A, Joel,
+    7 December 2026).** `worker-enrol` runs on Cloud Run, open to the internet with this one
+    route and no sign-in. A worker machine names itself (`cw-` and its wired network card's
+    address, CWA-8h), makes its own EC P-256 key (the machine key) and asks here for its first
+    certificate. It gets one only when OpenTofu lists that name with exactly that key
+    (`worker_identity.machines`), which a person adds after matching the machine's screen
+    (CWA-8q).
+
+    - The certificate is for the machine key, signed by the same authority (Cloud KMS key
+      `worker-ca`) as `cert-signer`'s, valid 24 hours. The machine renews it every 6 hours
+      through `cert-signer` (`cert-signer.yaml`; CWA-8b), which moves it to a fresh key.
+    - It becomes the machine's newest certificate in the record `cert-signer` keeps, so an older
+      line of renewals for the same name (a copied key enrolling elsewhere) is refused at its
+      next renewal.
+    - A machine whose certificate has expired (a long power cut) enrols here again by itself.
+    - The answer says which environment enrolled the machine (CWA-24).
+    - A refusal is logged with the machine name and the SHA-256 of its key, never more; the
+      request body is never logged. `tools/scripts/worker-pending.sh` lists refused machines.
+  contact:
+    name: He Is Real Today
+    url: https://www.heisreal.today
+
+servers:
+  - url: https://worker-enrol-236063168938.europe-west2.run.app
+    description: 'worker-enrol in dev (Cloud Run, London; open to the internet)'
+
+security: []
+
+tags:
+  - name: Worker identity
+    description: "Worker machines' first certificates."
+
+paths:
+  /v1/enrolments:
+    post:
+      tags: [Worker identity]
+      operationId: enrolWorkerMachine
+      summary: Get a worker machine's first certificate
+      description: |
+        Checks, in order: the name is listed in OpenTofu; the key is exactly the one listed for
+        it; `signedAt` is at most 5 minutes behind the service's clock and at most 1 minute
+        ahead; `proof` verifies with the key for this environment; `signedAt` is later than that
+        of the last enrolment accepted for the machine (each proof is good once, so a request
+        seen in transit cannot be sent again).
+        Then signs a 24-hour certificate for the key, naming the machine, and records it as the
+        machine's newest. Any failed check is `403 enrolment_refused`; the reason is logged by
+        the service, not returned.
+      x-milestone: M7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrolmentRequest'
+      responses:
+        '201':
+          description: The machine's certificate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrolmentResult'
+        '400':
+          description: '`bad_request`: not the four fields, or a field of the wrong form (not a machine name, not an EC P-256 public key, not an RFC 3339 time, not base64).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components.yaml#/components/schemas/Problem'
+        '403':
+          description: '`enrolment_refused`: the name is not listed, the key is not the one listed for it, the proof does not verify, `signedAt` is more than 5 minutes behind or 1 minute ahead, or the proof was used before.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components.yaml#/components/schemas/Problem'
+        '5XX':
+          $ref: './components.yaml#/components/responses/ServerError'
+
+components:
+  schemas:
+    EnrolmentRequest:
+      type: object
+      additionalProperties: false
+      required: [machine, publicKey, signedAt, proof]
+      properties:
+        machine:
+          type: string
+          pattern: '^[a-z][a-z0-9-]{0,28}[a-z0-9]$'
+          description: The machine's name, `cw-` and its wired network card's address without colons.
+          examples: [cw-3c970e1f22a4]
+        publicKey:
+          type: string
+          maxLength: 1024
+          description: The machine key's public part (SubjectPublicKeyInfo, PEM). EC P-256.
+        signedAt:
+          type: string
+          format: date-time
+          maxLength: 64
+          description: When the machine signed (RFC 3339).
+        proof:
+          type: string
+          maxLength: 256
+          description: |
+            Standard base64 of a DER ECDSA (SHA-256) signature by the machine key over the UTF-8
+            bytes `enrol`, the environment the machine asks to join (`dev` or `prod`, this
+            service's own), `machine`, then `signedAt` exactly as sent, joined by line feeds
+            (`enrol\ndev\ncw-3c970e1f22a4\n2026-12-07T18:00:00.000Z`). A proof for another
+            environment does not verify. Each proof is accepted once: it must be signed later
+            than the last enrolment accepted for the machine.
+    EnrolmentResult:
+      type: object
+      additionalProperties: false
+      required: [certificate, environment, renewEveryHours]
+      properties:
+        certificate:
+          type: string
+          description: The certificate (PEM) for the machine key, naming the machine, valid 24 hours.
+        environment:
+          type: string
+          enum: [dev, prod]
+          description: The environment the machine now belongs to (CWA-24).
+        renewEveryHours:
+          type: integer
+          description: How often to renew through cert-signer (6).
+          examples: [6]

@@ -18,7 +18,7 @@ import {
 } from 'node:crypto';
 import { MAX_TRIES } from '@heisreal/logging';
 import { retryLimitFields } from '@heisreal/logging/event';
-import { renewalRequest, type RenewalRequest } from '@heisreal/worker-identity';
+import { renewalRequest, type RenewalRequest } from '../index';
 import type { IdentityStore } from './store';
 
 /** Sends a renewal to the signing service and returns the new certificate (PEM). */
@@ -187,7 +187,7 @@ export function startRenewal(options: {
     try {
       const { notAfter } = await renewOnce(store, requestCertificate);
       // An older layout's separate files, now that nothing names them.
-      await store.remove(await store.unused()).catch(() => undefined);
+      await removeUnused(store);
       retryMs = FIRST_RETRY_MS;
       failures = 0;
       log({ step: 'identity_renewed', notAfter: notAfter.toISOString() });
@@ -221,7 +221,7 @@ export function startRenewal(options: {
 
   void (async () => {
     // Anything left from before a crash, then the first renewal when it is due.
-    await store.remove(await store.unused()).catch(() => undefined);
+    await removeUnused(store);
     const validity = await currentValidity();
     schedule(validity ? renewalDue(validity, intervalMs) - now() : 0, renew);
   })();
@@ -230,6 +230,18 @@ export function startRenewal(options: {
     stopped = true;
     timers.clear(handle);
   };
+}
+
+/**
+ * Removes key files nothing names; never fails. Finding them can fail too (the keys folder is
+ * gone), and an unhandled failure there would stop the process.
+ */
+async function removeUnused(store: IdentityStore): Promise<void> {
+  try {
+    await store.remove(await store.unused());
+  } catch {
+    // Tidying only: the next renewal tries again.
+  }
 }
 
 /** The signing service over HTTPS, as media-worker (Cloud Run checks the ID token). */

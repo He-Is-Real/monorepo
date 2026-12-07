@@ -16,6 +16,7 @@ locals {
     [for name, _ in local.signed_in_apis : google_cloud_run_v2_service.signed_in_api[name].name],
     [for s in google_cloud_run_v2_service.result_writer : s.name],
     [for s in google_cloud_run_v2_service.cert_signer : s.name],
+    [for s in google_cloud_run_v2_service.worker_enrol : s.name],
   )
 
   # The bootstrap root names it after the cluster (`local.name`).
