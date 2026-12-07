@@ -17,7 +17,7 @@ import type { IdTokenVerifier } from './caller';
 import {
   AUTHORITY,
   SHELL_CONFIG,
-  type ShellSignerConfig,
+  shellSignerConfig,
   SIGNER,
   VERIFIER,
 } from './config';
@@ -44,6 +44,13 @@ const checkedBy = (email: string, verified = true) =>
   `Bearer ${token({ email, email_verified: verified, aud: 'gcloud' })}`;
 
 const OWNER = 'owner@example.org';
+/** The settings as OpenTofu writes them on the Cloud Run service (modules/gcp/shell_signer.tf). */
+const settings = {
+  KMS_KEY_VERSION:
+    'projects/heisreal-dev/locations/europe-west2/keyRings/worker-identity/cryptoKeys/shell-ca/cryptoKeyVersions/1',
+  SHELL_ENVIRONMENT: 'dev',
+  ALLOWED_CALLERS: ' Owner@Example.org ,',
+};
 const sshd = ['/usr/sbin/sshd', '/usr/bin/sshd'].find((p) => existsSync(p));
 
 describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell certificate)', () => {
@@ -57,11 +64,7 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
   let failSigning = false;
   const verified: string[] = [];
 
-  const config: ShellSignerConfig = {
-    kmsKeyVersion: 'unused',
-    environment: 'dev',
-    callers: new Set([OWNER]),
-  };
+  const config = shellSignerConfig(settings);
   const verifier: IdTokenVerifier = async (whole) => {
     verified.push(whole);
     if (whole.endsWith('.bad-signature')) throw new Error('invalid signature');
@@ -344,5 +347,25 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     );
     expect(res.status).toBe(500);
     expect(lastEvent()['error']).toMatchObject({ code: 'signing_failed' });
+  });
+});
+
+describe('shell-signer starting with its settings', () => {
+  it('starts with an empty caller list, so nobody gets a certificate, and refuses to start with the list missing or malformed (CWA-5)', () => {
+    expect(
+      shellSignerConfig({ ...settings, ALLOWED_CALLERS: '' }).callers.size,
+    ).toBe(0);
+    const broken: [Record<string, string | undefined>, string][] = [
+      [{ ALLOWED_CALLERS: undefined }, 'ALLOWED_CALLERS is missing'],
+      [{ ALLOWED_CALLERS: 'owner' }, 'ALLOWED_CALLERS holds a malformed email'],
+      [{ SHELL_ENVIRONMENT: 'staging' }, 'SHELL_ENVIRONMENT is neither'],
+      [{ SHELL_ENVIRONMENT: undefined }, 'SHELL_ENVIRONMENT is missing'],
+      [{ KMS_KEY_VERSION: 'shell-ca' }, 'KMS_KEY_VERSION is malformed'],
+    ];
+    for (const [change, message] of broken) {
+      expect(() => shellSignerConfig({ ...settings, ...change })).toThrow(
+        message,
+      );
+    }
   });
 });
