@@ -3,6 +3,7 @@
 Words with one meaning on the site and in the code. Actors are in `actors.md`.
 
 - **Admin**: the highest staff role, above Moderator. Code: role `Admin`. Not: Super Admin, SuperAdmin.
+- **Developer's machine**: the computer a developer or an agent working for one uses, where scripts such as `tools/scripts/tf.sh` run. Not: laptop, workstation, dev machine, local machine, developer's computer.
 - **Draft**: a story never sent for review; it is in the editing state with no status entry that moved it. Code: `editing`.
 - **Moderator**: the staff role that reviews stories. Code: role `Moderator`. Not: Admin, the old name for this role.
 - **Nightly clean-up**: the job that runs at 03:30 London time and deletes old drafts, old rejected stories, leftover files and expired records. Code: `apps/housekeeping` ("housekeeping" in the code).

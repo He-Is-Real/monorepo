@@ -228,7 +228,7 @@ describe('POST /v1/certificates (the worker renews its certificate)', () => {
   });
 
   it('refuses a machine whose name was taken off the allowed list (cancelled)', async () => {
-    const current = await held('old-laptop', ours);
+    const current = await held('old-machine', ours);
     const res = await post(
       renewalRequest(current.certificate, current.key, p256().publicKey),
     );

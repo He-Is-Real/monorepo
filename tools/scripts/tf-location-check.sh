@@ -8,7 +8,7 @@
 #
 # <schema> is the root's `tofu providers schema -json`, which tells the check what an unknown
 # value may hold (below); without it, any unknown value on a google_* resource is a finding.
-# `tf.sh <root> plan` runs it on every plan, CI's and laptops' alike, with the root's
+# `tf.sh <root> plan` runs it on every plan, CI's and developers' machines' alike, with the root's
 # environment (`tf.sh <root> location-check <plan>` on a saved one). For every resource the plan
 # creates or updates (replaces included), it reports:
 #   - any location attribute (any case, at any depth, list items included) that isn't
