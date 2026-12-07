@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { LogKeysModule } from '@heisreal/http';
+import { LogKeysModule, RateLimitModule } from '@heisreal/http';
 import { SecretsModule } from '@heisreal/secrets';
 import { GoogleAuth } from 'google-auth-library';
 import {
@@ -29,7 +29,9 @@ const accessToken = async () => {
 
 @Module({
   // The log keys for the request's wide event, read before it serves (libs/http).
-  imports: [SecretsModule, LogKeysModule],
+  // The rate limiter, attached before the body parsers in configure.ts (WES-5). No health route
+  // here: nothing calls one (Cloud Run's start-up probe is a TCP check).
+  imports: [SecretsModule, LogKeysModule, RateLimitModule.forRoot()],
   controllers: [EnrolmentsController],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

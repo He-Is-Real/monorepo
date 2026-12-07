@@ -7,18 +7,21 @@
  */
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { writeLog } from '@heisreal/logging';
 import { JsonLogger } from '@heisreal/logging/nest';
 import { startTracing } from '@heisreal/logging/tracing';
 import { readSecret } from '@heisreal/secrets/read';
 import { AppModule } from './app/app.module';
-import { configure } from './app/configure';
+import { APP_OPTIONS, configure } from './app/configure';
 
 // First: OpenTelemetry spans to Axiom where OpenTofu configured them (off locally).
 startTracing({ service: 'worker-enrol', read: (name) => readSecret(name) });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    // The body parsers come after the rate limiter (configure.ts).
+    ...APP_OPTIONS,
     abortOnError: false,
     bufferLogs: true,
     // The shared JSON log format (libs/logging).

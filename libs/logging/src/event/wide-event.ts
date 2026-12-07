@@ -9,7 +9,7 @@ import {
   serviceFields,
   type Severity,
 } from '../index';
-import { atPath, merge, readPath } from './field-tree';
+import { atPath, merge, readPath, removePath } from './field-tree';
 import './instance';
 import { logHash } from './keys';
 import { emit } from './sinks';
@@ -126,6 +126,10 @@ export class WideEvent {
   private finished = false;
   private spanEnded = false;
   private messageText?: string;
+  /** Fields never written, whoever sets them ({@link leaveOut}). */
+  private readonly leftOut = new Set<string>();
+  /** Set by {@link withhold}: the event is never written. */
+  private withheld = false;
 
   constructor(
     readonly kind: EventKind,
@@ -208,6 +212,25 @@ export class WideEvent {
     return this;
   }
 
+  /**
+   * Never writes the field at `path`, even if it is set later (a rate-limited caller's address,
+   * REQ-LIM-021: the line names the group, never the address).
+   */
+  leaveOut(path: string): this {
+    this.leftOut.add(path);
+    return this;
+  }
+
+  /**
+   * The event is never written, and its span never ends, so nothing leaves the process: a
+   * rate-limited caller's repeated refusals (WES-5, REQ-LIM-031). Use for nothing else; every
+   * other event is kept (writing-logs, "No sampling").
+   */
+  withhold(): this {
+    this.withheld = true;
+    return this;
+  }
+
   /** Records a failure: its outcome (default `error`) and `error.*`. */
   fail(error: ErrorFields, outcome: Outcome = 'error'): this {
     this.setOutcome(outcome, { force: true });
@@ -268,6 +291,8 @@ export class WideEvent {
       service: this.service,
     };
     merge(ordered, this.body(outcome, plain));
+    // Last, once everything is in: long text, timings and the process fields too.
+    for (const path of this.leftOut) removePath(ordered, path);
     const message =
       this.messageText ?? `${this.kind} ${outcome} in ${this.elapsedMs()} ms`;
     let entry = logEntry(severity, message, ordered, now);
@@ -320,6 +345,7 @@ export class WideEvent {
   write(): void {
     if (this.finished) return;
     this.finished = true;
+    if (this.withheld) return;
     this.coldStart = !eventWritten;
     eventWritten = true;
     try {

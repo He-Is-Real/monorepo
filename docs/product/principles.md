@@ -2,7 +2,7 @@
 
 Who: anyone deciding how the site, its services or its tools are built or run.
 Data: none.
-Next id: PRIN-15
+Next id: PRIN-16
 
 He Is Real Today is a faith-based website where everyday people share real stories of God in their lives, and anyone searching for answers about faith can read, watch and listen to them freely. It serves two audiences at once: people who want to share a story, and people who want to find one. It belongs to no denomination and is run by a registered charity in the UK.
 
@@ -24,6 +24,7 @@ Each opinion below is a position the project holds. A behaviour line, a directio
 - PRIN-12 Weigh cost against benefit, prefer simple
 - PRIN-13 No edge-case rabbit holes
 - PRIN-14 No guards against harming your own browser
+- PRIN-15 Every public endpoint limits each caller
 
 ## PRIN-01 No preaching, no pressure
 
@@ -126,3 +127,11 @@ Why: nobody loads a hostile file on their own device; the code and review rounds
 Applies: browser-side processing before upload, and review findings about it.
 Except: anything that reaches our servers, Bunny, a worker, other people or stored data is still guarded.
 [PL-MARKS]
+
+## PRIN-15 Every public endpoint limits each caller
+
+Every route anyone on the internet can reach limits how often each caller may use it.
+Why: one unlimited route lets one caller run up the cloud bill and flood the logs.
+Applies: every website page, API, service and route open to the internet, new ones included.
+Except: the notices the sign-in service and the video host send (REQ-LIM-018), while the owner decides whether they get a limit too.
+[WES-5]

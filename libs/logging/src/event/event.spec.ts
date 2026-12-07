@@ -49,6 +49,25 @@ describe('the size guard (Google’s 256 KB entry limit)', () => {
   });
 });
 
+describe('leaving a field out (REQ-LIM-021)', () => {
+  it('never writes a left-out field, even long text in full or the timings added as it is built', () => {
+    const event = startEvent('request', 'worker-enrol');
+    event
+      .longText('request.body', 'x')
+      .leaveOut('request.body')
+      .leaveOut('db')
+      .set({ client: { ip: '203.0.113.7', browser: 'Firefox' } })
+      .leaveOut('client.ip')
+      .setOutcome('rate_limited');
+    event.recordDb('fn::enrol', 12);
+    const { entry } = event.build();
+    expect(entry['request']).toEqual({ body_length: 1 });
+    expect(entry['db']).toBeUndefined();
+    expect(entry['client']).toEqual({ browser: 'Firefox' });
+    expect(JSON.stringify(entry)).not.toContain('203.0.113.7');
+  });
+});
+
 describe('cold starts (LG-12, Joel 24 Nov 2026)', () => {
   it('marks only the first request or job event a process writes as its cold start', async () => {
     vi.resetModules();

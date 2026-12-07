@@ -537,6 +537,24 @@ there (CWA-23). Nothing secret is on the disk file (CWA-19), and no TPM is used 
 renewals are refused at once, and Google refuses its current certificate for new tokens; nothing
 else needs doing.
 
+**Close the door** (WES-5): when a budget email arrives and `worker-enrol` is being flooded.
+Each address may try 10 times a minute and only its first refusal each minute is logged
+(REQ-LIM-030, REQ-LIM-031), but many addresses at once still cost Cloud Run time.
+
+1. Check it is the enrol service: the limit's lines name its group,
+   `gcloud logging read 'jsonPayload.rate_limit.group="enrolments"' --project heisreal-dev --freshness 1h --limit 20`,
+   and Cloud Run's request count for `worker-enrol` in the console (reading is fine).
+2. In `infra/terraform/live/dev/gcp/main.tf`, add `enrol_open = false` to the `worker_identity`
+   block. Plan and read it: `tools/scripts/tf.sh gcp plan` changes only `worker_enrol`'s
+   `ingress` to `INGRESS_TRAFFIC_INTERNAL_ONLY`. Apply it from a developer's machine
+   (`tools/scripts/tf.sh gcp apply`), then merge the same change so main matches dev.
+3. Google's front end now turns every internet request away before it reaches the service. No
+   machine can enrol meanwhile; machines already enrolled keep renewing through `cert-signer`,
+   which this does not touch.
+
+To reopen, take the `enrol_open` line out, apply and merge. A waiting machine enrols on its next
+try, within 5 minutes.
+
 **If something is wrong:**
 
 | What you see                                            | Means, and what to do                                                                                                                                                                                    |
@@ -553,7 +571,7 @@ The agent's log is one JSON line per event in the journal: `journalctl -u worker
 SHA-256 (`step: "enrolment_refused"`, `reason`).
 
 The enrol route is `POST /v1/enrolments` on `worker-enrol` (Cloud Run, London, open to the
-internet, one copy at most; `libs/contracts/openapi/worker-enrol.yaml`; WES-1, WES-2). It signs
+internet, one copy at most, 10 tries a minute per address; `libs/contracts/openapi/worker-enrol.yaml`; WES-1, WES-2, WES-5). It signs
 with the same Cloud KMS key as `cert-signer` and records the certificate as the machine's newest
 in the same bucket, so a copied key that enrols elsewhere makes the real machine's next renewal
 fail. Each signed request is good once. The addresses and the authority's certificate a machine
