@@ -47,6 +47,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
 | Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
 | Forms                    | ⚪     | The contact form asks what kind of request it is             |
+| Alerting                 | ⚪     | Joel gets an email when something important stops working    |
 
 ## M0 Foundations ✅
 
@@ -162,7 +163,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 ## M7 Background AI 🟡
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
-- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; left: the first Pi started from a card, then sign-in, remote access and a worker on it
+- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; the first Pi runs it and has updated itself; left: sign-in, remote access and a worker on it; trying it on a PC is paused
 
 ## M8 Embeddable widgets ⚪
 
@@ -228,6 +229,13 @@ Bring in the 24 existing testimonies. Before that:
 
 - ⚪ The contact form offers a choice of request type, for example "support needed" or "deletion
   request"
+
+## Alerting ⚪
+
+- ⚪ An email when the database has been down for over 15 minutes
+- ⚪ An email when no backup has been made for 26 hours
+- ⚪ An email when a worker machine goes silent, or work waits too long; comes with the workers
+- ⚪ An email when a worker machine's certificate may have been copied; comes with the workers
 
 ## Known issues
 
