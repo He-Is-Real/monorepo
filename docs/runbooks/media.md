@@ -322,8 +322,9 @@ lifetimes are the safety net.
 - **Where it lives:** `$XDG_STATE_HOME/heisreal/worker-identity` (normally
   `~/.local/state/heisreal/worker-identity`; `WORKER_IDENTITY_DIR` overrides it), a directory
   only its user can open, every file readable by that user only. Never copy it to another machine.
-- **Enrol a machine** (first time, or after it was off longer than the lifetime): add its name to
-  `worker_identity.machines` and apply gcp, then on that machine, signed in to gcloud as a
+- **Enrol a machine by hand** (first time, or after it was off longer than the lifetime; a church
+  machine running the worker image enrols itself instead: docs/runbooks/worker-os.md,
+  "Enrolment"): add `"<name>" = {}` to `worker_identity.machines` and apply gcp, then on that machine, signed in to gcloud as a
   developer: `tools/scripts/worker-identity.sh enrol <machine>`. It makes the key on the machine,
   has the KMS key sign a certificate for it (with your login, an owner's right; no key file
   anywhere), records it as the machine's newest (so any older copy can't renew any more), and

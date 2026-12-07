@@ -345,7 +345,7 @@ failures, and a job gives up after 3 (the retries rule).
 with its own certificate, not a person's login and not a Google key file.
 
 - **Authority:** KMS key `worker-identity/worker-ca` (London, EC P-256, software, never
-  destroyed). Only `cert-signer`'s account may sign with it (authoritative key policy);
+  destroyed). Only `cert-signer`'s and `worker-enrol`'s accounts may sign with it (authoritative key policy);
   developers reach it through `roles/owner` for `worker-identity.sh enrol` and `ca`. Its public
   certificate is `live/dev/gcp/worker-ca.pem`.
 - **Google's side:** workload identity pool `workers`, provider `worker-ca` trusting only that
@@ -356,12 +356,21 @@ with its own certificate, not a person's login and not a Google key file.
   (`libs/contracts/openapi/cert-signer.yaml`); only `media-worker` may call it; no database, no VPC
   access. Its settings are the KMS key version, the authority's certificate, the same machine
   list, `certificate_lifetime_hours` (default 24) and its records bucket.
+- **worker-enrol** (Cloud Run, London, `apps/worker-enrol`; CWA-4, WES-1, WES-2): one route,
+  `POST /v1/enrolments` (`libs/contracts/openapi/worker-enrol.yaml`), open to the internet
+  (`invoker_iam_disabled`, as the public APIs; at most one copy), so a church machine with no
+  Google identity yet can ask for its first certificate. It signs only for a name listed in
+  `worker_identity.machines` with that machine's `public_key` (CWA-23), with the same KMS key, and
+  records the certificate as the machine's newest in the records bucket. Its settings: the KMS key
+  version, the authority's certificate, `ENROL_MACHINES` (name to key, only machines listed with a
+  key), the lifetime, `RENEW_EVERY_HOURS` (6), `ENVIRONMENT` and the records bucket. A machine
+  listed without `public_key` (the owner's own, `"joel-pc" = {}`) is enrolled by hand only.
 - **Records bucket** `<project>-worker-certificates` (London, uniform access, public access
   prevented, no versioning; "newest only", Joel 2026-11-09): one small JSON object per
   machine holding the newest certificate issued for it (public), its serial and expiry, the
   SHA-256 of its key and the serial of the certificate it replaced (no personal data; the last
   two let a retry after a lost reply get the same certificate back, Joel 2026-11-09). `cert-signer` renews only that certificate and updates the object only if nobody changed
-  it since it read it (a generation precondition). Only `cert-signer` is granted on it
+  it since it read it (a generation precondition). Only `cert-signer` and `worker-enrol` are granted on it
   (authoritative bucket policy, `roles/storage.objectUser`); developers reach it through their
   project-level `storage.admin` when `worker-identity.sh enrol` overwrites a machine's record.
 - **Dashboard:** two log-based metrics (`worker-certificates-issued`, `-refused`) charted at the
@@ -376,7 +385,7 @@ with its own certificate, not a person's login and not a Google key file.
   key ring, key, records bucket and cert-signer's account. (3) `tools/scripts/worker-identity.sh ca`, commit
   `worker-ca.pem`, apply gcp: the pool, provider, cert-signer and the machines' grants (cert-signer
   runs Google's placeholder until `cert-signer = "main"` is in `images.auto.tfvars`, after its first
-  Release Images build). (4) Enrol each machine. (5) Then `media_ready.worker_impersonators` can be
+  Release Images build; `worker-enrol` the same). (4) Enrol each machine. (5) Then `media_ready.worker_impersonators` can be
   emptied, so no person's login can act as the worker.
 
 ## Encryption

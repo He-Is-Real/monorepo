@@ -16,7 +16,7 @@ info:
       through `cert-signer` (`cert-signer.yaml`; CWA-8b), which moves it to a fresh key.
     - It becomes the machine's newest certificate in the record `cert-signer` keeps, so an older
       line of renewals for the same name (a copied key enrolling elsewhere) is refused at its
-      next renewal (CWS-4).
+      next renewal.
     - A machine whose certificate has expired (a long power cut) enrols here again by itself.
     - The answer says which environment enrolled the machine (CWA-24).
     - A refusal is logged with the machine name and the SHA-256 of its key, never more; the

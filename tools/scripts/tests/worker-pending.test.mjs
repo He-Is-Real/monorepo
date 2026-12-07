@@ -69,7 +69,7 @@ test('prints each refused machine once, newest first, with its fingerprint, the 
       `cw-aaaaaaaaaaaa   key ${a.slice(0, 32).replace(/(.{4})(?=.)/g, '$1 ')}`,
     ),
   );
-  assert.match(out, /last asked 2026-12-07T18:05 UTC, refused 2 times/);
+  assert.match(out, /last asked 2026-12-07 18:05 UTC, refused 2 times/);
   assert.match(
     out,
     /"cw-aaaaaaaaaaaa" = \{ public_key = "<the key from the machine's screen>" \}/,

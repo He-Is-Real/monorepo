@@ -16,8 +16,9 @@
 #     ready's job topic keeps messages in London and has no dead letters, the worker's subscription
 #     never expires, only the worker may call the result writer and it reads no database password.
 #     The worker's own identity: only allowed machine names get a Google token, each may act
-#     as media-worker only, only cert-signer may sign with the authority's KMS key, and only the
-#     worker may call cert-signer; only cert-signer may use its private London records bucket.
+#     as media-worker only, only cert-signer and worker-enrol may sign with the authority's KMS key,
+#     only the worker may call cert-signer, worker-enrol is open but enrols only machines listed
+#     with their key; only those two may use the private London records bucket.
 #   bootstrap: the _Default sink writes to the London log bucket with Google's filter.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     and its admins get only the log settings permissions they need.

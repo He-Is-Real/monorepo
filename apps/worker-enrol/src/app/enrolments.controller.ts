@@ -53,7 +53,7 @@ function unavailable(reason: string): HttpException {
  * never logged: configure.ts). tools/scripts/worker-pending.sh reads those refusals.
  *
  * The new certificate becomes the machine's newest, so any older line of renewals (a copied key
- * enrolling elsewhere, CWS-4) is refused at its next renewal. Each proof is accepted once: the
+ * enrolling elsewhere) is refused at its next renewal. Each proof is accepted once: the
  * record keeps its signedAt, and a proof not signed later is refused as a replay.
  */
 @Controller('v1/enrolments')

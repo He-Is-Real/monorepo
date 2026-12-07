@@ -190,7 +190,7 @@ describe('POST /v1/enrolments', () => {
     });
   });
 
-  it("makes the new certificate the machine's newest, so an older line of renewals is refused (CWS-4, WES-2)", async () => {
+  it("makes the new certificate the machine's newest, so an older line of renewals is refused (WES-2)", async () => {
     const older = await issueWorkerCertificate(
       {
         machine: MACHINE,

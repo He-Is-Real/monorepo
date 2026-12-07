@@ -77,7 +77,7 @@ while IFS=$'\t' read -r machine key last count; do
   fingerprint="$(printf '%s' "${key:0:32}" | sed -E 's/(.{4})/\1 /g; s/ $//')"
   echo
   echo "$machine   key $fingerprint"
-  echo "  last asked ${last:0:16} UTC, refused $count times"
+  echo "  last asked ${last:0:10} ${last:11:5} UTC, refused $count times"
   if grep -qxF "$machine $key" <<<"$listed"; then
     echo "  Already in main.tf with this key: apply the gcp root, and it enrols within 5 minutes."
     continue

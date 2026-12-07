@@ -10,6 +10,8 @@ spec in the same PR as the code that implements it. The rules they all follow ar
 | [`api-user.yaml`](openapi/api-user.yaml)               | `api-user`: the signed-in person's reads and commands | Browser with the Clerk token; Clerk and Stripe webhooks |
 | [`api-admin.yaml`](openapi/api-admin.yaml)             | `api-admin`: moderation and admin                     | Browser with the Clerk token (role Moderator or higher) |
 | [`worker.yaml`](openapi/worker.yaml)                   | `workflow` / `inference-worker` job payloads (M7)     | Pub/Sub through Dapr; Cloud Tasks only as the fallback  |
+| [`cert-signer.yaml`](openapi/cert-signer.yaml)         | `cert-signer`: worker certificate renewals            | The media worker and worker machines (media-worker)     |
+| [`worker-enrol.yaml`](openapi/worker-enrol.yaml)       | `worker-enrol`: a worker machine's first certificate  | Worker machines, no sign-in (open to the internet)      |
 | [`components.yaml`](openapi/components.yaml)           | Shared schemas, parameters, headers and responses     | Referenced by the specs above; not served on its own    |
 
 Each operation carries `x-milestone` (the milestone that builds it). M0 builds `GET /v1/stories/{slug}`
