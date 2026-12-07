@@ -45,7 +45,17 @@ write('uname', '[ "$1" = -m ] && echo "$MACHINE" || /usr/bin/uname "$@"');
 // Like xz: replaces the file with a compressed one beside it.
 write('xz', `echo "xz $*" >> "${calls}"; f="\${@: -1}"; mv "$f" "$f.xz"`);
 
-const run = (args, { machine = 'x86_64', install = 'ok' } = {}) => {
+// Lists the loop device's partitions; with MOUNTED=yes its root partition is mounted, as a
+// desktop does by itself once the install lets go of it.
+write(
+  'lsblk',
+  `echo /dev/loop-test; [ "$MOUNTED" = yes ] && echo "/dev/loop-testp3 /run/media/someone/root"; true`,
+);
+
+const run = (
+  args,
+  { machine = 'x86_64', install = 'ok', mounted = 'no' } = {},
+) => {
   rmSync(calls, { force: true });
   const r = spawnSync('bash', [script, ...args], {
     encoding: 'utf8',
@@ -54,6 +64,7 @@ const run = (args, { machine = 'x86_64', install = 'ok' } = {}) => {
       PATH: `${bin}:/usr/bin:/bin`,
       MACHINE: machine,
       INSTALL: install,
+      MOUNTED: mounted,
     },
   });
   const recorded = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
@@ -155,4 +166,13 @@ test('a failed install leaves no loop device and no half-made file', () => {
   );
   assert.ok(!existsSync(join(work, 'failed.img')));
   assert.ok(!existsSync(output));
+});
+
+test('unmounts what a desktop mounted from the new file before removing the loop device', () => {
+  const output = join(work, 'mounted.img');
+  const r = run(['--target', 'pc', '--output', output], { mounted: 'yes' });
+  assert.equal(r.status, 0, r.stderr);
+  const umount = r.lines.indexOf('sudo umount /dev/loop-testp3');
+  const detach = r.lines.indexOf('sudo losetup -d /dev/loop-test');
+  assert.ok(umount >= 0 && umount < detach, r.lines.join('\n'));
 });

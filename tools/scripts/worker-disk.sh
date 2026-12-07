@@ -77,8 +77,18 @@ fi
 
 loop=
 finished=no
+# A desktop may mount the new partitions by itself (udisks) once the install lets go of them.
+# Unmount them first: a mounted loop device is only removed when unmounted, and the mount
+# would keep writing to the file while it is compressed.
+release_loop() {
+  local parts
+  parts="$(lsblk -nrpo NAME,MOUNTPOINTS "$loop" 2>/dev/null | awk 'NF > 1 {print $1}')" || true
+  for part in $parts; do sudo umount "$part"; done
+  sudo losetup -d "$loop"
+  loop=
+}
 cleanup() {
-  if [ -n "$loop" ]; then sudo losetup -d "$loop" || true; fi
+  if [ -n "$loop" ]; then release_loop || true; fi
   if [ "$finished" != yes ]; then rm -f "$raw"; fi
 }
 trap cleanup EXIT
@@ -106,8 +116,7 @@ sudo podman run --rm --privileged --pid=host --platform "linux/$arch" \
     test -d "$mnt/EFI"
     umount "$mnt"
   '
-sudo losetup -d "$loop"
-loop=
+release_loop
 
 if [ "$raw" != "$output" ]; then
   say "compressing to $output"
