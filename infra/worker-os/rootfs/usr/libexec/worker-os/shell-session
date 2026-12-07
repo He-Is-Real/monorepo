@@ -1,0 +1,26 @@
+#!/usr/bin/bash
+# sshd's ForceCommand for every shell (CWA-8l). Writes one journal line naming who opened the
+# session: the certificate's key id (the developer's email) and serial, with the login session
+# number that every typed-command line also carries (/etc/profile.d/worker-shell-log.sh), so a
+# command run after `sudo -i` still traces back to this login. A command given on the ssh line
+# (an agent's `worker-shell.sh <machine> <command>`) is logged in full, then run.
+set -uo pipefail
+
+who='unknown'
+serial='unknown'
+if [ -n "${SSH_USER_AUTH:-}" ] && [ -r "$SSH_USER_AUTH" ]; then
+  details="$(awk '$1 == "publickey" { print $2, $3; exit }' "$SSH_USER_AUTH" | ssh-keygen -L -f - 2>/dev/null || true)"
+  who="$(sed -n 's/^[[:space:]]*Key ID: "\(.*\)"$/\1/p' <<< "$details")"
+  serial="$(sed -n 's/^[[:space:]]*Serial: \([0-9]*\)$/\1/p' <<< "$details")"
+fi
+session="$(cat /proc/self/sessionid 2>/dev/null || echo unknown)"
+export WORKER_SHELL_WHO="${who:-unknown}" WORKER_SHELL_SERIAL="${serial:-unknown}"
+
+if [ -n "${SSH_ORIGINAL_COMMAND:-}" ]; then
+  logger -t worker-shell -p authpriv.notice -- \
+    "session $session: $WORKER_SHELL_WHO (serial $WORKER_SHELL_SERIAL) runs: $SSH_ORIGINAL_COMMAND"
+  exec /usr/bin/bash -lc "$SSH_ORIGINAL_COMMAND"
+fi
+logger -t worker-shell -p authpriv.notice -- \
+  "session $session: shell opened for $WORKER_SHELL_WHO (serial $WORKER_SHELL_SERIAL)"
+exec /usr/bin/bash -l

@@ -218,6 +218,14 @@ module "gcp" {
     ca_certificate             = fileexists("${path.module}/worker-ca.pem") ? trimspace(file("${path.module}/worker-ca.pem")) : null
   }
 
+  # A shell on the worker machines (CWA-21, CWA-5 B; route WES-3 A, Joel 2026-12-07): the
+  # shell-ca KMS key and shell-signer. Who may have a 10-minute shell certificate: the owner's
+  # account (agents working for him use his gcloud sign-in). After the first apply,
+  # `tools/scripts/worker-shell.sh ca` writes shell-ca's public half into the image.
+  shell_signer = {
+    callers = ["joel@heisreal.today"]
+  }
+
   # The nightly housekeeping Job (abandoned drafts, orphaned story videos), 03:30 London time,
   # and its media resend at 18:00 London time (the module's default), when Joel's machine is on
   # (Joel, 2026-11-07).

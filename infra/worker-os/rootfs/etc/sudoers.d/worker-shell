@@ -1,0 +1,3 @@
+# CWA-8k: a developer in a shell may become root with no password. sudo logs every command it
+# runs to the journal; typed commands are logged by /etc/profile.d/worker-shell-log.sh (CWA-8l).
+developer ALL=(ALL) NOPASSWD: ALL

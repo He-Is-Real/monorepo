@@ -19,6 +19,8 @@
 #     as media-worker only, only cert-signer and worker-enrol may sign with the authority's KMS key,
 #     only the worker may call cert-signer, worker-enrol is open but enrols only machines listed
 #     with their key; only those two may use the private London records bucket.
+#     The worker shell: only shell-signer may sign with the London shell-ca key, and only the
+#     listed callers may call shell-signer.
 #   bootstrap: the _Default sink writes to the London log bucket with Google's filter.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     and its admins get only the log settings permissions they need.

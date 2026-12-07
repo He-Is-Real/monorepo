@@ -593,3 +593,26 @@ variable "worker_identity" {
     error_message = "worker_identity needs media_ready (the media-worker account it signs in as)."
   }
 }
+
+variable "shell_signer" {
+  description = <<-EOT
+    A shell on the worker machines (CWA-21, CWA-5 B; shell_signer.tf): the shell-ca Cloud KMS key
+    and the shell-signer service that signs 10-minute shell certificates with it. callers: the
+    Google accounts (emails) that may have one: each gets run.invoker on the service, and the
+    service checks the same list. Needs worker_identity (its key ring). null: none of it.
+  EOT
+  type = object({
+    callers = list(string)
+  })
+  default = null
+  validation {
+    condition = var.shell_signer == null || alltrue([for e in try(var.shell_signer.callers, []) :
+      can(regex("^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$", e))
+    ])
+    error_message = "shell_signer.callers: lower-case email addresses."
+  }
+  validation {
+    condition     = var.shell_signer == null || var.worker_identity != null
+    error_message = "shell_signer needs worker_identity (its KMS key ring)."
+  }
+}

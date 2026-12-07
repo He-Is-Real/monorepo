@@ -1,0 +1,122 @@
+openapi: 3.1.0
+info:
+  title: He Is Real Today — shell certificate signing service
+  version: 1.0.0
+  description: |
+    **A shell on a worker machine (CWA-5 B, CWA-21; route WES-3, Joel approved option A on 7 December 2026).**
+    Not a public API. `shell-signer` runs on Cloud Run; only the Google accounts OpenTofu lists
+    may call it (Cloud Run IAM checks the ID token before the request reaches the service, and
+    the service checks the same list again). Today that is Joel's account; agents working for him
+    use his gcloud sign-in, so their certificates carry his email. In production an agent asks for
+    one only when a person asked for the shell.
+
+    The script on the developer's machine (`tools/scripts/worker-shell.sh`) makes a throwaway Ed25519 key, sends its
+    public half here and gets an OpenSSH user certificate for it, signed by this environment's
+    `shell-ca` Cloud KMS key (EC P-256, London), which never leaves Google and which only this
+    service's account may use.
+
+    - Valid for **10 minutes** from signing (and from one minute before, for a machine clock a
+      little ahead). A shell already open stays open.
+    - The principal is always `developer`: the account on each machine, which may become root
+      with no password (CWA-8k). The key id is the caller's email as Google signed it in.
+    - The caller chooses neither the lifetime nor the name; the request holds the key only.
+    - Valid on this environment's machines only: each environment has its own `shell-ca`, and a
+      machine trusts only its own.
+    - Each certificate is logged with the email, the environment, the serial and the expiry
+      (CWA-8l); the machine logs each login with the email and serial, and every typed command.
+  contact:
+    name: He Is Real Today
+    url: https://www.heisreal.today
+
+servers:
+  - url: https://shell-signer.run.app
+    description: 'shell-signer (Cloud Run, London; only the accounts OpenTofu lists may call it)'
+
+security:
+  - googleOidc: []
+
+tags:
+  - name: Worker shell
+    description: Certificates for a shell on a worker machine.
+
+paths:
+  /v1/ssh-certificates:
+    post:
+      tags: [Worker shell]
+      operationId: issueSshCertificate
+      summary: Get a 10-minute certificate for a throwaway key
+      description: |
+        Checks that the caller's Google email is verified and on the list, and that `publicKey` is
+        one Ed25519 key in OpenSSH's one-line form. Then signs an OpenSSH user certificate for it
+        with `shell-ca` through Cloud KMS.
+      x-milestone: M2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SshCertificateRequest'
+      responses:
+        '201':
+          description: The certificate.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SshCertificate'
+        '400':
+          description: '`bad_request`: the body is not exactly `{ publicKey }` with one Ed25519 public key.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components.yaml#/components/schemas/Problem'
+        '401':
+          description: No Google ID token (Cloud Run answers before the service).
+        '403':
+          description: |
+            `shell_refused`: the caller's email is not on the list or not verified by Google. Also
+            Cloud Run's own 403 for a caller without run.invoker.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './components.yaml#/components/schemas/Problem'
+        '5XX':
+          $ref: './components.yaml#/components/responses/ServerError'
+
+components:
+  securitySchemes:
+    googleOidc:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        A Google-signed ID token of the caller (`gcloud auth print-identity-token`), checked by
+        Cloud Run (run.invoker) before the request reaches the service.
+  schemas:
+    SshCertificateRequest:
+      type: object
+      additionalProperties: false
+      required: [publicKey]
+      properties:
+        publicKey:
+          type: string
+          maxLength: 1024
+          description: The throwaway key's public half, `ssh-ed25519 AAAA… [comment]`.
+          example: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3aLq454yWBdwLWbieU1ebz9/cu7/QEXn9OIeZJ
+    SshCertificate:
+      type: object
+      additionalProperties: false
+      required: [certificate, serial, validBefore]
+      properties:
+        certificate:
+          type: string
+          description: The OpenSSH user certificate, one line (`ssh-ed25519-cert-v01@openssh.com AAAA…`). Not a secret on its own; it works only with the key's private half.
+        serial:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The certificate's serial number, as sshd logs it at each login. Rises with time.
+          example: 1733594400123456
+        validBefore:
+          type: string
+          format: date-time
+          description: When it stops opening new shells (10 minutes after signing).

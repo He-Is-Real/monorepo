@@ -10,12 +10,12 @@
 #   tools/scripts/tf.sh stripe-mask                 CI only: ::add-mask:: the Stripe API key
 #   tools/scripts/tf.sh axiom-mask                  CI only: ::add-mask:: the Axiom API token
 #
-# Roots: bootstrap|gcp|images|cluster|bunny|stripe|axiom|org.
+# Roots: bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|org.
 #
 # Identity (TF_SH_IDENTITY: unset, `self`, or a service-account email):
 #   - an explicit TF_SH_IDENTITY wins (bootstrap and org accept only `self`);
 #   - otherwise, in GitHub Actions, the job's ambient credentials;
-#   - otherwise the root's CI identity: gcp, images, cluster, stripe, axiom as tf-deployer; bunny as
+#   - otherwise the root's CI identity: gcp, images, cluster, stripe, axiom, cloudflare as tf-deployer; bunny as
 #     tf-bunny; bootstrap and org always with your own credentials.
 # Impersonation needs `gcloud auth login --update-adc` and Token Creator on the account.
 #
@@ -33,7 +33,7 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 project=heisreal-dev
-roots='bootstrap|gcp|images|cluster|bunny|stripe|axiom|org'
+roots='bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|org'
 deployer="tf-deployer@${project}.iam.gserviceaccount.com"
 tf_bunny="tf-bunny@${project}.iam.gserviceaccount.com"
 
@@ -56,7 +56,7 @@ case "$1" in -h | --help) usage ;; esac
 target="$1"
 shift
 case "$target" in
-bootstrap | gcp | images | cluster | bunny | stripe | axiom | org) root="$target" ;;
+bootstrap | gcp | images | cluster | bunny | stripe | axiom | cloudflare | org) root="$target" ;;
 bunny-cli | bunny-mask) root=bunny ;;
 stripe-mask) root=stripe ;;
 axiom-mask) root=axiom ;;

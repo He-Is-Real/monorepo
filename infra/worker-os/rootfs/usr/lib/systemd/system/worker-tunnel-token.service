@@ -1,0 +1,20 @@
+# Fetches the machine's Cloudflare tunnel token with its own Google identity and keeps a copy on
+# disk (CWA-8a, CWA-8p); starts the tunnel. Started by worker-shell.path once the machine is
+# enrolled, and every hour by its timer.
+[Unit]
+Description=Fetch the Cloudflare tunnel token for the worker shell
+ConditionPathExists=/var/lib/worker-identity/environment
+Wants=network-online.target sshd.service
+After=network-online.target time-sync.target
+Requires=time-sync.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/worker-os/tunnel-token
+Restart=on-failure
+RestartSec=2min
+ProtectSystem=strict
+ReadWritePaths=/var/lib/worker-shell
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

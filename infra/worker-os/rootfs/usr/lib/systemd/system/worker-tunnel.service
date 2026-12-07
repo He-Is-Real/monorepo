@@ -1,0 +1,32 @@
+# The Cloudflare tunnel (CWA-22, CWA-6 D): cloudflared holds a connection open outwards to
+# Cloudflare; a developer's machine with the Cloudflare One Client reaches this machine's private
+# address through it, which /usr/lib/worker-os/shell.nft hands to sshd on 127.0.0.1:22. Nothing
+# connects in from the church network, and the router is not changed. Runs as its own account
+# with the token kept by worker-tunnel-token.service.
+[Unit]
+Description=Cloudflare tunnel for the worker shell
+ConditionPathExists=/var/lib/worker-shell/tunnel-token
+Wants=network-online.target
+After=network-online.target time-sync.target worker-tunnel-token.service
+Requires=time-sync.target
+
+[Service]
+User=cloudflared
+Group=cloudflared
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --metrics 127.0.0.1:0 run --token-file /var/lib/worker-shell/tunnel-token
+Restart=always
+RestartSec=10s
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

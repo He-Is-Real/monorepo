@@ -192,7 +192,7 @@ locals {
     LOG_SEARCH_HMAC_SECRET = "log-search-hmac"
   }
 
-  # Who reads both keys: the APIs, cert-signer, worker-enrol and web (libs/http's wide events), and the media
+  # Who reads both keys: the APIs, cert-signer, worker-enrol, shell-signer and web (libs/http's wide events), and the media
   # worker, its result writer and housekeeping (job events). Those last four exist only with media
   # ready, worker identity or housekeeping on.
   log_hmac_reader_members = merge(
@@ -206,6 +206,7 @@ locals {
       cert-signer  = google_service_account.cert_signer[0].member
       worker-enrol = google_service_account.worker_enrol[0].member
     } : {},
+    local.shell_signer ? { shell-signer = google_service_account.shell_signer[0].member } : {},
     local.media_ready ? {
       media-worker = google_service_account.media_worker[0].member
       workflow     = google_service_account.result_writer[0].member

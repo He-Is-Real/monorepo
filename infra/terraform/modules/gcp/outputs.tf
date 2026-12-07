@@ -71,3 +71,18 @@ output "media_worker_email" {
   description = "Media ready (D126): the worker's identity, which worker_impersonators may act as; null when media_ready is off."
   value       = var.media_ready == null ? null : google_service_account.media_worker[0].email
 }
+
+output "shell_signer_url" {
+  description = "The worker shell (CWA-5): shell-signer's address, for tools/scripts/worker-shell.sh; null when shell_signer is off."
+  value       = local.shell_signer ? google_cloud_run_v2_service.shell_signer[0].uri : null
+}
+
+output "shell_ca_key_version" {
+  description = "The shell-ca KMS key version whose public half the image trusts (`tools/scripts/worker-shell.sh ca`); null when off."
+  value       = local.shell_signer ? local.shell_ca_key_version : null
+}
+
+output "worker_machines" {
+  description = "The worker machines (worker_identity.machines), by name: what live/dev/cloudflare makes a tunnel for and tools/scripts/worker-shell.sh connects to."
+  value       = local.worker_identity ? local.worker_machine_lines : {}
+}

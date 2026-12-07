@@ -2,8 +2,8 @@
 
 The worker machines are always-on computers at the church that will run background jobs. This page
 covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
-a PC is made and written, how a machine updates itself, and how it enrols itself and keeps a
-worker certificate. No worker runs on them yet.
+a PC is made and written, how a machine updates itself, how it enrols itself and keeps a worker
+certificate, and how a developer or an agent opens a shell on one. No worker runs on them yet.
 
 ## Contents
 
@@ -21,6 +21,7 @@ worker certificate. No worker runs on them yet.
 - What the screen shows at first start
 - Set up Wi-Fi
 - Enrolment
+- Shell
 - Not built yet
 
 ## What is built
@@ -56,7 +57,8 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   keyboard logs in as root by itself, with no password, in a large font (Terminus 16 px bold drawn
   at twice its size, twice the size Fedora picks for a Pi's small screen). Ctrl and minus makes the
   text small (16 px) for the QR code of `worker-identity qr`; Ctrl and plus makes it large again.
-  Anyone with the machine in hand has root; nobody can log in over the network. That console is Fedora's kmscon on tty1, set up in
+  Anyone with the machine in hand has root; nobody can log in over the network except through the
+  shell below (certificates only). That console is Fedora's kmscon on tty1, set up in
   `/etc/kmscon/kmscon.conf`; if kmscon fails, Fedora starts a plain getty there instead, which also
   logs in as root by itself, in small text. The serial console still asks for a login.
 - **Wi-Fi** (CWA-38, CWA-43), both images: NetworkManager's Wi-Fi plugin, `nmtui` and the radio
@@ -76,6 +78,10 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   service every 5 minutes until that line is applied, renews its 24-hour certificate every 6 hours, and enrols again by itself once the
   certificate has run out. "Enrolment" below. It is `apps/worker-agent`, one JavaScript file run by
   Fedora's Node.js 24, with `qrencode` for the QR code.
+- **Shell** (CWA-21, CWA-22, CWA-5, CWA-8k, CWA-8l), both images: sshd on loopback that takes
+  only 10-minute certificates from this environment's shell-ca, the account `developer` (root
+  through `sudo`, no password), every command typed logged to the journal, and cloudflared
+  holding the machine's Cloudflare tunnel open. All off until the machine is enrolled ("Shell").
 - **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
   kept in the image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
   `/usr/lib/worker-os/pi-boot-packages.txt`. `tools/scripts/worker-disk.sh` copies them onto the
@@ -127,7 +133,14 @@ flowchart LR
   signer -- sign --> kms
   enrol -- newest certificate --> records
   signer -- newest certificate --> records
+  cfd[cloudflared] -- holds the tunnel open --> cloudflare[Cloudflare]
+  cfd -- reads its tunnel token --> sm[(Secret Manager)]
+  devm[A developer's machine<br/>worker-shell.sh, Cloudflare One Client] -- certificate --> shellsigner[shell-signer<br/>Cloud Run + KMS shell-ca]
+  devm -- ssh to the machine's private address --> cloudflare
 ```
+
+cloudflared runs on the machine; its tunnel carries a developer's ssh connection back in, but
+the machine opened it, so the arrow starts there.
 
 ## Deployment
 
@@ -589,11 +602,149 @@ applied. For a test, `WORKER_IDENTITY_RENEW_HOURS` in a drop-in for `worker-iden
 (under `/run/systemd/system`, gone at the next start) makes it renew sooner; take the test line
 out of OpenTofu and apply again afterwards.
 
+## Shell
+
+A developer, or an agent working for Joel, opens a shell on a dev worker machine with one
+command, from their developer's machine, and can update and fix it without Joel in the loop
+(CWA-21). It goes through a Cloudflare tunnel the machine opens outwards, so the church network
+is not changed (CWA-22).
+
+```bash
+tools/scripts/worker-shell.sh joel-pc                       # an interactive shell as developer
+tools/scripts/worker-shell.sh joel-pc 'sudo bootc status'   # one command; its output and exit code
+```
+
+With a command, nothing waits for a person: no terminal, no questions, and the command's exit code
+comes back. That is how agents use it. `sudo` needs no password (CWA-8k): a change by hand is not
+meant to last, and a machine nobody is sure about is installed again (CWA-12). **In production an
+agent opens a shell only when a person asked for it** (as for the media resend, CWA-33).
+
+What you need on your developer's machine (CWA-8m): gcloud signed in with an account in the gcp
+root's `shell_signer.callers`, `mise install`, OpenSSH, and the Cloudflare One Client connected
+([tooling-and-accounts.md](../tooling-and-accounts.md), "Cloudflare One Client"). The Google
+sign-in keeps its usual time limit (CWA-8n).
+
+### How a shell opens
+
+```mermaid
+sequenceDiagram
+  participant S as worker-shell.sh (developer's machine)
+  participant G as Google (gcloud sign-in, Cloud Run)
+  participant Sig as shell-signer
+  participant K as Cloud KMS shell-ca
+  participant T as OpenTofu state (gcp root)
+  participant C as Cloudflare
+  participant CF as cloudflared (machine)
+  participant D as sshd (machine, 127.0.0.1)
+  S->>T: the machine's line: private address, its own public key
+  S->>S: throwaway Ed25519 key, in a private temporary folder
+  S->>G: POST /v1/ssh-certificates { publicKey }, with your ID token
+  G->>G: run.invoker? (else refused before our code)
+  G->>Sig: the request, the token's signature removed
+  Sig->>Sig: your email on the list? one Ed25519 key?
+  Sig->>K: sign the certificate (SHA-256)
+  K-->>Sig: signature
+  Sig->>Sig: log email, environment, serial, expiry
+  Sig-->>S: 201 certificate (10 minutes, principal developer, key id = your email)
+  S->>C: ssh to 10.213.x.y through the Cloudflare One Client
+  C->>CF: down the machine's tunnel
+  CF->>D: the machine hands 10.213.0.0/16 port 22 to 127.0.0.1:22
+  D-->>S: host key = the machine's own key (else the script refuses)
+  S->>D: the certificate and proof of the throwaway key
+  D->>D: signed by this environment's shell-ca, in date, principal developer?
+  D->>D: log "Accepted … ID <email> (serial N)"; shell-session logs the session
+  D-->>S: the shell, or the command's output and exit code
+  S->>S: delete the key and certificate
+```
+
+Ten minutes after signing, the certificate opens nothing new; a shell already open stays open.
+
+### How a machine gets its tunnel
+
+```mermaid
+sequenceDiagram
+  participant Dev as Developer (OpenTofu)
+  participant CFAPI as Cloudflare
+  participant SM as Secret Manager
+  participant M as Worker machine
+  Dev->>Dev: the machine's OpenTofu line gets an address in 10.213.0.0/16
+  Dev->>CFAPI: tf.sh cloudflare apply: a tunnel, and a route for the address
+  Dev->>CFAPI: worker-tunnel-token.sh reads the tunnel's token
+  Dev->>SM: … and writes it to worker-tunnel-<machine> (never into state)
+  Note over M: enrolled: /var/lib/worker-identity/environment exists
+  M->>M: worker-shell.path starts worker-tunnel-token.service
+  M->>SM: certificate → Google token as media-worker → read worker-tunnel-<machine>
+  M->>M: keep a copy in /var/lib/worker-shell/tunnel-token (CWA-8a)
+  M->>CFAPI: cloudflared opens the tunnel outwards
+  Note over M: every hour the token is fetched again; if Google is unreachable or the certificate died, the kept copy is used
+```
+
+Any enrolled worker of an environment may read that environment's tunnel tokens: workers share
+one Google identity (CWA-8p).
+
+### On the machine
+
+| Part                                                  | What it does                                                                                                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/etc/ssh/sshd_config.d/30-worker-shell.conf`         | sshd on 127.0.0.1 only; certificates from shell-ca for principal `developer` only; no passwords, keyboard login, keys files, root login or forwarding |
+| `/usr/lib/worker-os/shell-ca/<env>.pub`               | each environment's shell-ca public half; `shell-ca` (before sshd starts) trusts only the one named in `/var/lib/worker-identity/environment`          |
+| host key `/var/lib/worker-identity/machine-key.pem`   | the machine's own key from enrolment, whose public half is in its OpenTofu line, so the script can pin it                                             |
+| account `developer`, `/etc/sudoers.d/worker-shell`    | the one account a certificate logs in as; root with no password                                                                                       |
+| `shell-session`, `/etc/profile.d/worker-shell-log.sh` | log each session (email, serial, session number) and every command typed, also after `sudo -i`                                                        |
+| `/usr/lib/worker-os/shell.nft`                        | hands connections to 10.213.0.0/16 port 22 made on the machine (cloudflared's) to sshd on 127.0.0.1                                                   |
+| `worker-tunnel-token.service` and `.timer`            | fetch the tunnel token with the machine's Google identity and keep a copy                                                                             |
+| `worker-tunnel.service`                               | cloudflared, as its own account, with the kept token                                                                                                  |
+
+sshd and the tunnel start only once enrolment has written `/var/lib/worker-identity/environment`;
+sshd also stops at start-up if the image has no shell-ca for that environment or the machine has no
+key yet. A production machine has no shell until a production shell-ca exists.
+
+### Who did what
+
+Every login and command is in the machine's journal (CWA-8l), with its other logs:
+
+```bash
+journalctl -t worker-shell          # sessions: "session 4: shell opened for joel@heisreal.today (serial …)", then each command
+journalctl -t sshd-session -g Accepted   # each login: "Accepted publickey for developer … ID <email> (serial N)"
+journalctl -t sudo                  # each command run as root through sudo
+```
+
+The commands are logged by the shell, so a developer, who is root, could turn that off: it records
+what was asked, not a barrier. The kernel's own keystroke recording (pam_tty_audit) was not used:
+it records every key pressed, passwords and editing keys included, in hex, and needs the kernel's
+audit system switched on and collected.
+
+shell-signer's line for each certificate (who, environment, serial, expiry) is in Cloud Logging and
+Axiom, 30 days, like every service ([logs.md](logs.md)): the request event with
+`action: "ssh_certificate.issue"`, `user.email` and `ssh_certificate.{environment,serial,valid_before}`.
+
+### Turning it on, in order
+
+1. Joel: turn on Cloudflare Zero Trust's free plan and add the Cloudflare API token
+   ([infra/terraform/README.md](../../infra/terraform/README.md), "Cloudflare").
+2. Apply bootstrap (the token's secret), then gcp: the shell-ca key and shell-signer. Then
+   `tools/scripts/worker-shell.sh ca` and commit the file it writes: the next image trusts
+   shell-ca. Set `shell-signer = "main"` in `images.auto.tfvars` after its first Release Images
+   build.
+3. Give the machine an address in its OpenTofu line, then apply the cloudflare root: its tunnel,
+   route and token.
+4. Enrol the machine. At its next start (or at once) the shell comes up.
+5. On your developer's machine: the Cloudflare One Client, then `worker-shell.sh <machine>`.
+
+### When it doesn't work
+
+| What you see                                 | Look at                                                                                                                                  |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `shell-signer refused you (403)`             | your gcloud account (`gcloud config get-value account`) must be in `shell_signer.callers`                                                |
+| `… has no address yet` / `no public key yet` | the machine's OpenTofu line; apply gcp                                                                                                   |
+| `ssh couldn't connect`                       | `warp-cli status` on your developer's machine; on the machine (at its screen): `systemctl status worker-tunnel worker-tunnel-token sshd` |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED`     | the machine's key is not the one in its OpenTofu line: a re-installed machine, or not ours. Stop; re-enrol it, never skip the check      |
+| `Permission denied (publickey)`              | the image trusts another environment's shell-ca, or none yet (`journalctl -u sshd` on the machine)                                       |
+
 ## Not built yet
 
 - Refusing an image that CI did not sign.
-- Login by certificate, and the remote shell.
-- The Cloudflare tunnel and the heartbeat.
+- The heartbeat.
 - The alert when a machine's renewal is refused because another copy of its key enrolled.
 - The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad

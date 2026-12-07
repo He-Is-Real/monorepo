@@ -1,0 +1,28 @@
+#!/usr/bin/bash
+# Picks the shell-ca this machine trusts (CWA-5): the image carries each environment's public
+# half in /usr/lib/worker-os/shell-ca/<environment>.pub, and the machine trusts only the one
+# named in /var/lib/worker-identity/environment, which enrolment writes. sshd.service runs this
+# before it starts (sshd.service.d/50-worker-shell.conf); any doubt stops sshd: no shell.
+set -euo pipefail
+
+identity=/var/lib/worker-identity
+environment="$(tr -d '[:space:]' < "$identity/environment")"
+case "$environment" in
+dev | prod) ;;
+*)
+  echo "worker-shell: unknown environment in $identity/environment; no shell" >&2
+  exit 1
+  ;;
+esac
+ca="/usr/lib/worker-os/shell-ca/$environment.pub"
+if [ ! -s "$ca" ]; then
+  echo "worker-shell: this image has no shell-ca for $environment yet; no shell" >&2
+  exit 1
+fi
+if [ ! -s "$identity/machine-key.pem" ]; then
+  echo "worker-shell: no machine key yet ($identity/machine-key.pem); no shell" >&2
+  exit 1
+fi
+install -d -m 0755 /run/worker-shell
+install -m 0644 "$ca" /run/worker-shell/shell-ca.pub.new
+mv -f /run/worker-shell/shell-ca.pub.new /run/worker-shell/shell-ca.pub

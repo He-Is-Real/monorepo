@@ -1,0 +1,10 @@
+[Unit]
+Description=Fetch the Cloudflare tunnel token again every hour (a replaced token arrives)
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

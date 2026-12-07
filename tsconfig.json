@@ -67,6 +67,9 @@
       "path": "./apps/worker-agent"
     },
     {
+      "path": "./apps/shell-signer"
+    },
+    {
       "path": "./libs/logging"
     },
     {

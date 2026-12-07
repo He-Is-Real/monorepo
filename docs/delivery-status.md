@@ -164,6 +164,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
 - 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; the first Pi runs it and has updated itself; a machine now names itself, shows its key on its screen and signs itself in once Joel adds its one line; left: adding the Pi's line, remote access and a worker on it; trying it on a PC is paused
+- 🟡 A developer or an agent working for Joel can open a shell on a worker machine through Cloudflare, with a pass that lasts 10 minutes, and every command typed is recorded; built, waiting for Joel to turn on Cloudflare's free Zero Trust plan and add a Cloudflare key, then for the machines to sign in
 
 ## M8 Embeddable widgets ⚪
 

@@ -117,6 +117,16 @@ test('the axiom root selects axiom', () => {
   assert.equal(changed(`${tf}/live/dev/axiom/main.tf`), 'axiom');
 });
 
+test('the cloudflare root, its module and its token script select cloudflare', () => {
+  for (const file of [
+    `${tf}/live/dev/cloudflare/main.tf`,
+    `${tf}/modules/cloudflare/main.tf`,
+    'tools/scripts/worker-tunnel-token.sh',
+  ]) {
+    assert.equal(changed(file), 'cloudflare', file);
+  }
+});
+
 test('the tofu tooling selects gcp, cluster, bunny, stripe and axiom', () => {
   for (const file of [
     'tools/scripts/tf.sh',
@@ -155,9 +165,10 @@ test('every root, in order', () => {
       `${tf}/modules/gcp/a.tf`,
       `${tf}/modules/stripe/a.tf`,
       `${tf}/live/dev/axiom/a.tf`,
+      `${tf}/modules/cloudflare/a.tf`,
       `${tf}/modules/org/a.tf`,
     ),
-    'gcp\nimages\ncluster\nbunny\nstripe\naxiom\nbootstrap\norg',
+    'gcp\nimages\ncluster\nbunny\nstripe\naxiom\ncloudflare\nbootstrap\norg',
   );
 });
 
