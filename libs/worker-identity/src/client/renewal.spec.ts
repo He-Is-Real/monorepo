@@ -19,7 +19,7 @@ import {
   issueWorkerCertificate,
   makeCaCertificate,
   type Signer,
-} from '@heisreal/worker-identity';
+} from '../index';
 import {
   httpRequestCertificate,
   MAX_TIMER_MS,

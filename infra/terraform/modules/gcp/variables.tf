@@ -538,24 +538,41 @@ variable "media_ready" {
 variable "worker_identity" {
   description = <<-EOT
     The media worker's own identity (W1-A; Joel, 2026-11-08; worker_identity.tf): our certificate
-    authority (a Cloud KMS key in London), Google's workload identity pool trusting it, and the
-    cert-signer service on Cloud Run. machines: the names that may hold a certificate and act as
-    media-worker (take one out to cancel that machine). certificate_lifetime_hours: how long each
-    certificate lasts (default 24; the worker renews every 6, its own setting). ca_certificate: the
-    authority's certificate (public PEM, `tools/scripts/worker-identity.sh ca`); null until made,
-    which creates only the key. Needs media_ready (the media-worker account). null: none of it.
+    authority (a Cloud KMS key in London), Google's workload identity pool trusting it, the
+    cert-signer service (renewals) and the worker-enrol service (first certificates; CWA-4,
+    WES-1) on Cloud Run. machines: the machines that may hold a certificate and act as
+    media-worker, name => { public_key, address } (take one out to cancel that machine; CWA-20).
+    public_key: the machine key a church machine made for itself, as its screen shows it (base64
+    of the DER SubjectPublicKeyInfo, EC P-256); only a machine with one may enrol itself through
+    worker-enrol (CWA-23), and it is added only after matching the machine's screen (CWA-8q).
+    null: the machine is enrolled by hand (`tools/scripts/worker-identity.sh enrol`). address:
+    the machine's private tunnel address (the remote shell; unused here).
+    certificate_lifetime_hours: how long each certificate lasts (default 24; machines renew every
+    6, CWA-8b). ca_certificate: the authority's certificate (public PEM,
+    `tools/scripts/worker-identity.sh ca`); null until made, which creates only the key. Needs
+    media_ready (the media-worker account). null: none of it.
   EOT
   type = object({
-    machines                   = list(string)
+    machines = map(object({
+      public_key = optional(string)
+      address    = optional(string)
+    }))
     certificate_lifetime_hours = optional(number, 24)
     ca_certificate             = optional(string)
   })
   default = null
   validation {
-    condition = var.worker_identity == null || alltrue([for m in var.worker_identity.machines :
+    condition = var.worker_identity == null || alltrue([for m, _ in var.worker_identity.machines :
       can(regex("^[a-z][a-z0-9-]{0,28}[a-z0-9]$", m))
     ])
     error_message = "worker_identity.machines: lower-case names of 2 to 30 letters, digits and hyphens."
+  }
+  validation {
+    # Exactly an EC P-256 key in the form the machine's screen shows (the OpenTofu line it prints).
+    condition = var.worker_identity == null || alltrue([for m in values(var.worker_identity.machines) :
+      m.public_key == null || can(regex("^MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE[A-Za-z0-9+/]{86}==$", m.public_key))
+    ])
+    error_message = "worker_identity.machines[*].public_key is the machine's EC P-256 public key as its screen shows it (124 characters starting MFkw)."
   }
   validation {
     condition = var.worker_identity == null || try(

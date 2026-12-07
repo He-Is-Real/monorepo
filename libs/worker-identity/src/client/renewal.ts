@@ -18,7 +18,7 @@ import {
 } from 'node:crypto';
 import { MAX_TRIES } from '@heisreal/logging';
 import { retryLimitFields } from '@heisreal/logging/event';
-import { renewalRequest, type RenewalRequest } from '@heisreal/worker-identity';
+import { renewalRequest, type RenewalRequest } from '../index';
 import type { IdentityStore } from './store';
 
 /** Sends a renewal to the signing service and returns the new certificate (PEM). */

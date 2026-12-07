@@ -29,9 +29,12 @@ import {
   makeCaCertificate,
   newestOf,
 } from '@heisreal/worker-identity';
-import { credentialConfig } from './google';
+import {
+  credentialConfig,
+  defaultIdentityDir,
+  IdentityStore,
+} from '@heisreal/worker-identity/client';
 import { signingService } from './signing-service';
-import { defaultIdentityDir, IdentityStore } from './store';
 
 function env(name: string): string {
   const value = process.env[name];

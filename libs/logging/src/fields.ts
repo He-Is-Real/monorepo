@@ -103,6 +103,7 @@ export const LOG_FIELDS: readonly string[] = [
   'job.step',
   'job.steps',
   'job.video_id',
+  'key_sha256',
   'kind',
   'legal.document',
   'legal.version',
