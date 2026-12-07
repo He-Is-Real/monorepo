@@ -526,7 +526,7 @@ else needs doing.
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Not added yet" for longer than 5 minutes after apply   | The line's key is not this machine's (the machine was written again, so it has a new key): `worker-pending.sh` lists it again with the new fingerprint; replace the line with the one now on its screen. |
 | "Cannot reach the enrol service"                        | No network, or the clock is not set (CWA-28). `nmcli device status`, then `journalctl -u worker-identity`.                                                                                               |
-| Renewals refused (`identity_renewal_failed` in the log) | Another copy of the machine key enrolled, and its certificate became the newest. Write the machine's disk file again, and replace its line with the new one.                                     |
+| Renewals refused (`identity_renewal_failed` in the log) | Another copy of the machine key enrolled, and its certificate became the newest. Write the machine's disk file again, and replace its line with the new one.                                             |
 | Nothing on the screen                                   | `journalctl -u worker-identity-prepare`: a machine with no wired network card cannot name itself.                                                                                                        |
 
 The agent's log is one JSON line per event in the journal: `journalctl -u worker-identity`
