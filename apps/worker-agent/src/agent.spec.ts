@@ -118,7 +118,7 @@ async function run(
     paths,
     log,
     fetcher,
-    qr: async (text) => `QR(${text.length})`,
+    qr: async (text) => `QR(${text})\n`,
     renewals,
     signal: stop.signal,
     sleep: async (ms) => {
@@ -130,6 +130,7 @@ async function run(
 }
 
 const screen = () => readFile(join(paths.runtime, 'screen.txt'), 'utf8');
+const qrFile = () => readFile(join(paths.runtime, 'qr.txt'), 'utf8');
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'worker-agent-'));
@@ -194,12 +195,19 @@ describe('the certificate agent on a worker machine', () => {
     expect(text).toContain(`Worker machine ${MACHINE}`);
     expect(text).toContain(openTofuLine(MACHINE, key));
     expect(text).toContain(`Key ${displayFingerprint(keySha256(key))}`);
-    expect(text).toMatch(/^QR\(\d+\)/);
-    for (const line of text.split('\n').slice(1)) {
-      // Fits the Pi's 50 columns, except the OpenTofu line itself (also in the QR code).
+    expect(text).toContain('QR code: Ctrl and minus, then worker-identity qr');
+    for (const line of text.split('\n')) {
+      // Fits the Pi's 50 columns in the large text, except the OpenTofu line itself.
       if (!line.includes('public_key'))
         expect(line.length).toBeLessThanOrEqual(48);
     }
+    // The QR code is not in the large text, where it cannot fit; `worker-identity qr` shows it
+    // alone, with the name and key under it.
+    expect(text).not.toContain('QR(');
+    const line = openTofuLine(MACHINE, key);
+    expect(await qrFile()).toBe(
+      `QR(${line})\n${MACHINE}  Key ${displayFingerprint(keySha256(key))}\n`,
+    );
 
     // A restart keeps the same name and key.
     await run(fetcher, (waits) => waits.length >= 1);

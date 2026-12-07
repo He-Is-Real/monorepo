@@ -1,11 +1,41 @@
 #!/bin/sh
 # Shows again what the screen console showed at login: this machine's name, its key's
-# fingerprint, whether it is enrolled, and a QR code of its OpenTofu line (CWA-8q).
+# fingerprint, whether it is enrolled, and its OpenTofu line (CWA-8q).
+# `worker-identity qr` clears the screen and shows the QR code of that line alone, with the name
+# and key under it. The code is 53 columns by 27 lines: on the Pi's 800 by 480 screen it fits
+# only in the small text (Ctrl and minus: 100 columns by 30 lines), not the large (50 by 15).
 # docs/runbooks/worker-os.md, "Enrolment".
-screen=/run/worker-identity/screen.txt
-if [ -r "$screen" ]; then
-  cat "$screen"
-else
-  echo "worker-identity: not ready yet; see: journalctl -u worker-identity-prepare -u worker-identity" >&2
-  exit 1
-fi
+dir=${WORKER_IDENTITY_RUN:-/run/worker-identity}    # the setting is for tests only
+case ${1:-} in
+'')
+  if [ -r "$dir/screen.txt" ]; then
+    cat "$dir/screen.txt"
+  else
+    echo "worker-identity: not ready yet; see: journalctl -u worker-identity-prepare -u worker-identity" >&2
+    exit 1
+  fi
+  ;;
+qr)
+  if [ ! -r "$dir/qr.txt" ]; then
+    echo "worker-identity: no QR code yet; see: journalctl -u worker-identity-prepare -u worker-identity" >&2
+    exit 1
+  fi
+  # Needed: the widest line, and every line plus one for the prompt after it.
+  need_cols=$(LC_ALL=C.UTF-8 wc -L <"$dir/qr.txt")
+  need_rows=$(($(wc -l <"$dir/qr.txt") + 1))
+  size=$(stty size 2>/dev/null) || size="0 0"
+  rows=${size% *}
+  cols=${size#* }
+  if [ "$cols" -lt "$need_cols" ] || [ "$rows" -lt "$need_rows" ]; then
+    echo "The QR code needs $need_cols columns by $need_rows lines; the screen has $cols by $rows."
+    echo "Press Ctrl and minus (smaller text), then type worker-identity qr again."
+    exit 1
+  fi
+  printf '\033[H\033[2J'    # clear the screen (no ncurses needed)
+  cat "$dir/qr.txt"
+  ;;
+*)
+  echo "usage: worker-identity [qr]" >&2
+  exit 2
+  ;;
+esac

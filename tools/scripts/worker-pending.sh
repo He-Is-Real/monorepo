@@ -7,7 +7,7 @@
 #   tools/scripts/worker-pending.sh [--days N]      (default 7; Cloud Logging keeps 30)
 #
 # The log holds no key, only its fingerprint, so the line's key comes from the machine's own
-# screen: scan its QR code, which holds the whole line. Anyone on the internet can cause a
+# screen: scan its QR code (`worker-identity qr` at its console), which holds the whole line. Anyone on the internet can cause a
 # refusal with any name, so add a line only for a machine in front of you whose screen shows the
 # same name and fingerprint. Read-only: needs gcloud signed in (`gcloud auth login`) and jq.
 set -euo pipefail
@@ -88,6 +88,7 @@ done <<<"$rows"
 cat <<'TEXT'
 
 Before adding a line: at the machine, check its screen shows the same name and key fingerprint,
-and take the whole line from its QR code (or type `worker-identity` at its console). Anyone can
-cause a refusal, so never add a line for a machine you have not matched (CWA-8q).
+and take the whole line from its QR code (Ctrl and minus, then `worker-identity qr` at its
+console; `worker-identity` shows the line as text). Anyone can cause a refusal, so never add a
+line for a machine you have not matched (CWA-8q).
 TEXT

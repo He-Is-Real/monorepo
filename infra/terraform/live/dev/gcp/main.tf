@@ -206,8 +206,8 @@ module "gcp" {
   # the KMS key is made (infra/terraform/modules/gcp/worker_identity.tf, "Order"). Cancel a machine
   # by taking it out of machines (CWA-20).
   #
-  # A church machine (CWA-23): add the one line its screen shows (name and public key, also as a
-  # QR code), only after matching that screen with the machine in front of you (CWA-8q).
+  # A church machine (CWA-23): add the one line its screen shows (name and public key; also as a
+  # QR code, `worker-identity qr`), only after matching that screen with the machine in front of you (CWA-8q).
   # tools/scripts/worker-pending.sh lists machines that asked and were refused. Then apply; the
   # machine enrols itself within 5 minutes (docs/runbooks/worker-os.md, "Enrolment").
   worker_identity = {

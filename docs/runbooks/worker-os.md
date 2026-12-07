@@ -53,9 +53,10 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 - **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
   settings, and a short list of blocked drivers. Each file says why.
 - **Console** (CWA-36, CWA-37, CWA-43), both images: the console on the machine's screen and
-  keyboard logs in as root by itself, with no password, in a large font (Terminus 32 px bold, twice
-  the size Fedora picks for a Pi's small screen). Anyone with the machine in hand has root; nobody
-  can log in over the network. That console is Fedora's kmscon on tty1, set up in
+  keyboard logs in as root by itself, with no password, in a large font (Terminus 16 px bold drawn
+  at twice its size, twice the size Fedora picks for a Pi's small screen). Ctrl and minus makes the
+  text small (16 px) for the QR code of `worker-identity qr`; Ctrl and plus makes it large again.
+  Anyone with the machine in hand has root; nobody can log in over the network. That console is Fedora's kmscon on tty1, set up in
   `/etc/kmscon/kmscon.conf`; if kmscon fails, Fedora starts a plain getty there instead, which also
   logs in as root by itself, in small text. The serial console still asks for a login.
 - **Wi-Fi** (CWA-38, CWA-43), both images: NetworkManager's Wi-Fi plugin, `nmtui` and the radio
@@ -70,9 +71,9 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   `df -h /sysroot` shows the size.
 - **Certificate agent** (CWA-4, CWA-8b, CWA-8h, CWA-8q, CWA-23, CWA-24), both images: at first
   start the machine names itself `cw-` and its wired network card's address without colons
-  (`cw-3c970e1f22a4`), makes its own machine key and shows both, with a QR code of its OpenTofu
-  line, at the console's login. It then asks the enrol service every 5 minutes until that line is
-  applied, renews its 24-hour certificate every 6 hours, and enrols again by itself once the
+  (`cw-3c970e1f22a4`), makes its own machine key and shows both, with its OpenTofu line, at the
+  console's login; `worker-identity qr` shows a QR code of that line. It then asks the enrol
+  service every 5 minutes until that line is applied, renews its 24-hour certificate every 6 hours, and enrols again by itself once the
   certificate has run out. "Enrolment" below. It is `apps/worker-agent`, one JavaScript file run by
   Fedora's Node.js 24, with `qrencode` for the QR code.
 - **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
@@ -201,7 +202,7 @@ sequenceDiagram
   Pi->>NTP: chronyd asks the time
   NTP-->>Pi: clock stepped; time-sync.target reached
   Pi->>Pi: names itself cw-<card address>, makes its machine key (kept in /var)
-  Pi->>Pi: root prompt on the screen, in a large font, under its name, key and QR code
+  Pi->>Pi: root prompt on the screen, in a large font, under its name, key and OpenTofu line
   Pi->>Reg: at the next quarter hour, the first update check (next section)
   Pi->>Pi: asks to enrol every 5 minutes ("Enrolment")
 ```
@@ -444,8 +445,8 @@ A PC shows its firmware's logo, perhaps GRUB's menu for a moment, then steps 4 a
 4. Fedora's start messages in small text. Meanwhile the root partition grows to fill the card or
    disk, which shows no message on the screen.
 5. The screen clears and the text turns large (about 50 columns by 15 lines on the Pi's 800 by
-   480 screen): Fedora's welcome lines, the machine's QR code, OpenTofu line, name, key fingerprint
-   and enrolment ("Enrolment"), then a root prompt such as `[root@fedora ~]#`, with no login asked.
+   480 screen): Fedora's welcome lines, the machine's OpenTofu line, name, key fingerprint,
+   enrolment and how to see the QR code ("Enrolment"), then a root prompt such as `[root@fedora ~]#`, with no login asked.
    The system is up, and you can type commands as root. Typing `exit` brings a fresh root prompt
    and shows the enrolment again, brought up to date.
 
@@ -486,11 +487,14 @@ there (CWA-23). Nothing secret is on the disk file (CWA-19), and no TPM is used 
    example `cw-3c970e1f22a4` (CWA-8h), and makes its machine key (EC P-256). Both are kept in
    `/var/lib/worker-identity`, which image updates keep; writing the disk file again gives the
    same name and a new key.
-2. At every login, the screen console shows a QR code of the machine's OpenTofu line, the line
-   itself, the name, the key's fingerprint (the first 32 hex digits of its SHA-256) and whether it
-   is enrolled (CWA-8q). On the Pi's small screen, press Ctrl and minus to make the text small
-   enough to show the whole QR code, Ctrl and plus to make it large again. `worker-identity` at
-   the console shows it again; `exit` brings a fresh prompt with it brought up to date.
+2. At every login, the screen console shows the machine's OpenTofu line, the name, the key's
+   fingerprint (the first 32 hex digits of its SHA-256) and whether it is enrolled (CWA-8q).
+   `worker-identity` at the console shows it again; `exit` brings a fresh prompt with it brought
+   up to date. For a QR code of the line, press Ctrl and minus (small text), then type
+   `worker-identity qr`: it clears the screen and shows the code alone, with the name and key
+   under it. The code is 53 columns by 27 lines, too big for the large text on the Pi's 800 by 480
+   screen (50 by 15) but not for the small (100 by 30); in the large text the command says so
+   instead. Ctrl and plus makes the text large again.
 3. Every 5 minutes it asks `worker-enrol` for a certificate: name, key, the time, and a signature
    with the machine key over the environment, name and time. Until its line is applied, it is
    refused, and asks again.
@@ -510,8 +514,8 @@ there (CWA-23). Nothing secret is on the disk file (CWA-19), and no TPM is used 
 2. At the machine, check its screen shows the same name and fingerprint. Anyone on the internet
    can make a refusal appear in that list, so never add a line for a machine you have not matched
    (CWA-8q).
-3. Scan the QR code on its screen with a phone; it holds the whole line, for example
-   `"cw-3c970e1f22a4" = { public_key = "MFkwEwYHKo…" }`. Add that line under
+3. Scan the QR code on its screen (`worker-identity qr`, above) with a phone; it holds the whole
+   line, for example `"cw-3c970e1f22a4" = { public_key = "MFkwEwYHKo…" }`. Add that line under
    `worker_identity.machines` in `infra/terraform/live/dev/gcp/main.tf` and merge it; the merge
    applies it to dev.
 4. Within 5 minutes the machine enrols; `exit` at its console shows "Enrolled in dev."
@@ -552,13 +556,13 @@ sequenceDiagram
   participant R as Records bucket
   participant S as cert-signer
   participant G as Google token service
-  M->>M: first start: name cw-<card address>, make machine key, screen shows QR code
+  M->>M: first start: name cw-<card address>, make machine key, screen shows name, key and line
   loop every 5 minutes until listed
     M->>E: name, public key, time, signature
     E-->>M: 403 enrolment_refused (logged: name, key SHA-256)
   end
   P->>P: worker-pending.sh lists the name and fingerprint
-  P->>M: match the screen, scan the QR code
+  P->>M: match the screen, scan the QR code (worker-identity qr)
   P->>P: add the line to OpenTofu, merge, apply
   M->>E: name, public key, time, signature
   E->>K: sign a 24-hour certificate

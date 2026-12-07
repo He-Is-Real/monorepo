@@ -13,6 +13,7 @@
  *     identity.json, ca.pem, credentials.json, certificate_config.json, keys/
  *                                        the worker identity (libs/worker-identity/src/client/store.ts)
  *   /run/worker-identity/screen.txt      what the screen console shows at login (CWA-8q)
+ *   /run/worker-identity/qr.txt          the QR code of the OpenTofu line (`worker-identity qr`)
  *   /usr/lib/worker-identity/environments/<env>.json
  *                                        each environment's public addresses and authority (CWA-19)
  */
@@ -45,3 +46,4 @@ export const machineKeyPath = (p: AgentPaths) =>
 export const environmentPath = (p: AgentPaths) => join(p.state, 'environment');
 export const agentSettingsPath = (p: AgentPaths) => join(p.state, 'agent.json');
 export const screenPath = (p: AgentPaths) => join(p.runtime, 'screen.txt');
+export const qrPath = (p: AgentPaths) => join(p.runtime, 'qr.txt');

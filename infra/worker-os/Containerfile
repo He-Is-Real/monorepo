@@ -80,6 +80,7 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     test -e /usr/lib64/kmscon/mod-psf.so; \
     grep -qx 'font-engine=psf' /etc/kmscon/kmscon.conf; \
     grep -qx 'font-size=32' /etc/kmscon/kmscon.conf; \
+    grep -qx 'font-name=/usr/lib/kbd/consolefonts/ter-v16b.psf.gz' /etc/kmscon/kmscon.conf; \
     grep -qx 'login=/usr/bin/login -p -f root' /etc/kmscon/kmscon.conf; \
     test -e "$(sed -n 's/^font-name=//p' /etc/kmscon/kmscon.conf)"; \
     grep -qxF 'ExecStart=-/usr/bin/agetty --autologin root --noreset --noclear - ${TERM}' \
