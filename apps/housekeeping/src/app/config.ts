@@ -19,11 +19,14 @@ export interface HousekeepingConfig {
   images: { zone: string; s3Host: string; passwordSecret: string } | null;
   /** Only log what would be deleted. On unless HOUSEKEEPING_DRY_RUN is exactly `false`. */
   dryRun: boolean;
-  /** Each chore deletes (the media resend: sends) at most this many per run. */
+  /**
+   * Each chore deletes (the media resend: sends) at most this many per run; the hand-run resend
+   * reads this many open jobs at a time and sends them all.
+   */
   maxDeletions: number;
   /** Which chores this run does (HOUSEKEEPING_CHORES, chores.ts RUNS): `nightly` unless set. */
   run: RunName;
-  /** The media-jobs topic (MEDIA_JOBS_TOPIC), or null: the media resend refuses to start. */
+  /** The media-jobs topic (MEDIA_JOBS_TOPIC), or null: the media resends refuse to start. */
   mediaJobsTopic: string | null;
 }
 
@@ -133,7 +136,10 @@ function readImages(env: NodeJS.ProcessEnv): HousekeepingConfig['images'] {
   );
 }
 
-/** Which chores run, and the media-jobs topic the media resend needs. */
+/** The runs that send to the media-jobs topic, so need it. */
+const SENDING_RUNS: readonly string[] = ['media-resend', 'media-resend-all'];
+
+/** Which chores run, and the media-jobs topic the media resends need. */
 function readRun(
   env: NodeJS.ProcessEnv,
 ): Pick<HousekeepingConfig, 'run' | 'mediaJobsTopic'> {
@@ -147,8 +153,8 @@ function readRun(
   if (mediaJobsTopic !== null && !TOPIC.test(mediaJobsTopic)) {
     throw new RefusedError('MEDIA_JOBS_TOPIC must be a topic name');
   }
-  if (run === 'media-resend' && mediaJobsTopic === null) {
-    throw new RefusedError('The media resend needs MEDIA_JOBS_TOPIC');
+  if (SENDING_RUNS.includes(run) && mediaJobsTopic === null) {
+    throw new RefusedError(`The ${run} run needs MEDIA_JOBS_TOPIC`);
   }
   return { run: run as RunName, mediaJobsTopic };
 }

@@ -95,6 +95,7 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 - ✅ Every date and time on the site is shown in UK time, for everyone
 - ⏸ Joel connects his PC to the video checker (it then renews its own sign-in while it runs; after
   more than a day switched off, Joel connects it again)
+- ✅ Videos left waiting more than a month while no video checker was on can be sent again with one command
 - ✅ Accounts that never agree to the terms are deleted after 30 days
 
 ## M3 Moderation 🟡
