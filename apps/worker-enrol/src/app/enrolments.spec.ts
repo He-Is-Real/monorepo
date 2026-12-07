@@ -4,7 +4,7 @@ import {
   sign,
   X509Certificate,
 } from 'node:crypto';
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { RATE_LIMIT_CLOCK, RATE_LIMITS_ACTIVE } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
@@ -21,7 +21,7 @@ import {
   type Signer,
 } from '@heisreal/worker-identity';
 import { AppModule } from './app.module';
-import { configure } from './configure';
+import { APP_OPTIONS, configure } from './configure';
 import {
   ENROL_CONFIG,
   type EnrolConfig,
@@ -95,7 +95,7 @@ function fakeStorage() {
 const MACHINE = 'cw-3c970e1f22a4';
 const OTHER = 'cw-000000000001';
 
-let app: INestApplication;
+let app: NestExpressApplication;
 let url: string;
 let ours: Awaited<ReturnType<typeof authority>>;
 let records: NewestRecords;
@@ -142,7 +142,10 @@ async function start(
     .overrideProvider(RATE_LIMIT_CLOCK)
     .useValue(rateLimits?.now ?? Date.now)
     .compile();
-  app = moduleRef.createNestApplication({ logger: false });
+  app = moduleRef.createNestApplication<NestExpressApplication>({
+    ...APP_OPTIONS,
+    logger: false,
+  });
   configure(app);
   await app.listen(0, '127.0.0.1');
   url = `${await app.getUrl()}/v1/enrolments`;
@@ -539,6 +542,38 @@ describe('POST /v1/enrolments rate limit', () => {
     expect(limitedEvents()).toHaveLength(2);
     for (const event of limitedEvents()) {
       expect(JSON.stringify(event)).not.toContain(ip);
+    }
+  });
+
+  it('refuses an address over its limit before reading the body: broken and oversized bodies get the generic error and write no line (REQ-LIM-030, REQ-LIM-031, REQ-LIM-019)', async () => {
+    const send = (body: string, ip: string) =>
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip },
+        body,
+      });
+    // Under the limit the body is still read: broken JSON is a 400.
+    expect((await send('{', '203.0.113.31')).status).toBe(400);
+
+    const ip = '203.0.113.30';
+    await tries(ip, PER_ADDRESS);
+    // The first refusal is the one line this minute.
+    expect((await post({}, ip)).status).toBe(500);
+    await settled();
+    const before = logged.length;
+    const rawBefore = rawLines.length;
+    for (const body of ['{', 'x'.repeat(2_000_000)]) {
+      for (let i = 0; i < 3; i++) {
+        const res = await send(body, ip);
+        expect(res.status).toBe(500);
+        expect(await res.json()).toEqual(GENERIC);
+      }
+    }
+    await settled();
+    // Only the marker request's own line since.
+    expect(logged.slice(before)).toHaveLength(1);
+    for (const line of rawLines.slice(rawBefore)) {
+      expect(line).not.toContain(ip);
     }
   });
 });

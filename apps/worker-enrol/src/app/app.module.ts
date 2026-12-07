@@ -1,10 +1,6 @@
-import {
-  type MiddlewareConsumer,
-  Module,
-  type NestModule,
-} from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
-import { LogKeysModule, RateLimitModule, RateLimits } from '@heisreal/http';
+import { LogKeysModule, RateLimitModule } from '@heisreal/http';
 import { SecretsModule } from '@heisreal/secrets';
 import { GoogleAuth } from 'google-auth-library';
 import {
@@ -33,6 +29,8 @@ const accessToken = async () => {
 
 @Module({
   // The log keys for the request's wide event, read before it serves (libs/http).
+  // The rate limiter, attached before the body parsers in configure.ts (WES-5). No health route
+  // here: nothing calls one (Cloud Run's start-up probe is a TCP check).
   imports: [SecretsModule, LogKeysModule, RateLimitModule.forRoot()],
   controllers: [EnrolmentsController],
   providers: [
@@ -54,14 +52,4 @@ const accessToken = async () => {
     },
   ],
 })
-export class AppModule implements NestModule {
-  constructor(private readonly rateLimits: RateLimits) {}
-
-  // Each address may try 10 times a minute (WES-5; the group in libs/http limits.ts). No health
-  // route here: nothing calls one (Cloud Run's start-up probe is a TCP check).
-  configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(this.rateLimits.for('enrolments'))
-      .forRoutes(EnrolmentsController);
-  }
-}
+export class AppModule {}

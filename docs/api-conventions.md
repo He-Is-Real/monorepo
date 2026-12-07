@@ -218,7 +218,8 @@ short-lived upload credentials.
   `RateLimits.refusals` counts a request with no sign-in as it arrives, and any other once it
   ends, if it was answered `401`, or `403` to a caller who isn't staff (or the caller hung up and
   isn't staff); an address over the limit is refused before anything else runs. Signed-in staff
-  are never counted. worker-enrol counts each address in `enrolments`; that group's
+  are never counted. worker-enrol counts each address in `enrolments`, before the body is
+  read (its body parsers come after the limiter, `configure.ts`); that group's
   `refusalLog: 'first'` writes only an address's first refused request in each window, without
   the address, and withholds the rest (WES-5).
 - **IDs and slugs:** public queries use the slug (`GET /v1/stories/{slug}`); commands and admin

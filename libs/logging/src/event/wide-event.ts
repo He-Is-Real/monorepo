@@ -291,6 +291,8 @@ export class WideEvent {
       service: this.service,
     };
     merge(ordered, this.body(outcome, plain));
+    // Last, once everything is in: long text, timings and the process fields too.
+    for (const path of this.leftOut) removePath(ordered, path);
     const message =
       this.messageText ?? `${this.kind} ${outcome} in ${this.elapsedMs()} ms`;
     let entry = logEntry(severity, message, ordered, now);
@@ -306,7 +308,6 @@ export class WideEvent {
    */
   private body(outcome: Outcome, plain: boolean): Record<string, unknown> {
     const body: Record<string, unknown> = structuredClone(this.fields);
-    for (const path of this.leftOut) removePath(body, path);
     body['outcome'] = outcome;
     // The search terms live only on the separate search event.
     delete body['search'];
