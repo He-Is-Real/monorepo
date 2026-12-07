@@ -213,6 +213,12 @@ module "gcp" {
   worker_identity = {
     machines = {
       "joel-pc" = {} # the owner's computer, enrolled by hand (worker-identity.sh enrol)
+      # The Pi 4 on the owner's desk; name, fingerprint and key matched against its screen
+      # (CWA-8q, Joel 2026-12-07).
+      "cw-dca632b89841" = {
+        public_key = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpEFogu6qODIPS3u5yXd/JknWJdre5RSQFvC54Qm7Dut6d9NuF0cgw3x3QhAjtydGdfCOncmSqM7lGmDhO2qqGw=="
+        address    = "10.213.0.10"
+      }
     }
     certificate_lifetime_hours = 24
     ca_certificate             = fileexists("${path.module}/worker-ca.pem") ? trimspace(file("${path.module}/worker-ca.pem")) : null
