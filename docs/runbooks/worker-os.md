@@ -247,8 +247,10 @@ without it, a machine started the old BIOS way installs no EFI loader. The two `
 testing only: the first puts the console on the terminal, the second opens a root shell on
 `shell.sock` (`socat - UNIX-CONNECT:shell.sock`), because only the screen's console logs in by
 itself and `-nographic` has no screen. `i6300esb` gives the virtual machine a watchdog. To see the
-screen's console instead, make the disk with `tools/scripts/worker-disk.sh --target pc --source
-localhost/worker-os-pc --output pc.img` and start QEMU without `-nographic`, with `-device VGA`.
+screen's console instead, make the disk from the checkout's root with `tools/scripts/worker-disk.sh
+--target pc --source localhost/worker-os-pc --output tmp/worker-os-vm/pc.img` in place of the
+`truncate` to `losetup -d` lines, then `cd tmp/worker-os-vm` and start QEMU without `-nographic`,
+with `-device VGA`.
 
 ## Get a disk file
 

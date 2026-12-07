@@ -5,7 +5,7 @@
 // record each call, so nothing runs as root and no image is installed. CI's "Worker OS" workflow
 // runs the real script for both targets, which is where a disk file is proved to install.
 //
-//   node --test tools/scripts/tests/
+//   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -175,4 +175,17 @@ test('unmounts what a desktop mounted from the new file before removing the loop
   const umount = r.lines.indexOf('sudo umount /dev/loop-testp3');
   const detach = r.lines.indexOf('sudo losetup -d /dev/loop-test');
   assert.ok(umount >= 0 && umount < detach, r.lines.join('\n'));
+});
+
+test('git ignores the disk files it makes in a checkout, compressed or not', () => {
+  const repo = fileURLToPath(new URL('../../..', import.meta.url));
+  for (const target of ['pc', 'pi']) {
+    for (const name of [
+      `worker-os-${target}.img.xz`,
+      `worker-os-${target}.img`,
+    ]) {
+      const r = spawnSync('git', ['check-ignore', '-q', name], { cwd: repo });
+      assert.equal(r.status, 0, `${name} is not ignored`);
+    }
+  }
 });

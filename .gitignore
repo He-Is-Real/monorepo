@@ -34,6 +34,10 @@ yarn-error.log
 testem.log
 /typings
 
+# Disk files made by tools/scripts/worker-disk.sh (default: the folder it runs in)
+*.img
+*.img.xz
+
 # System Files
 .DS_Store
 Thumbs.db

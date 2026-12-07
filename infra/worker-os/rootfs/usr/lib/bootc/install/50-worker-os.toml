@@ -1,4 +1,4 @@
-# What `bootc install to-disk` makes when it is given no options: the card script for the Pi,
-# and later the installer stick for PCs, both use this. The base names no root file system.
+# What `bootc install to-disk` makes when it is given no options: tools/scripts/worker-disk.sh
+# uses this for both disk files, and so will the installer stick for PCs. The base names no root file system.
 [install.filesystem.root]
 type = "xfs"

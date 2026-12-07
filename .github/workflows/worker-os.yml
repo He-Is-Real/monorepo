@@ -78,8 +78,8 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # A merge to main: the same build, then push and move the dev tag, and make the disk file
-  # for the release job.
+  # A merge to main: the same build and disk file, then push and move the dev tag, and hand the
+  # disk file to the release job.
   publish:
     if: github.event_name == 'push'
     strategy:
@@ -107,6 +107,14 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
         run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+      # Before the push: a commit whose disk file fails never moves dev, so every image the
+      # machines follow has its release files.
+      - name: Make the ${{ matrix.machine }} disk file
+        env:
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
+            --output "worker-os-$MACHINE.img.xz"
       - name: Push and move the dev tag
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -122,12 +130,6 @@ jobs:
           done
           echo "| $MACHINE | \`$image@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "$image@$(cat digest)" > "worker-os-$MACHINE.digest"
-      - name: Make the ${{ matrix.machine }} disk file
-        env:
-          MACHINE: ${{ matrix.machine }}
-        run: |
-          tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
-            --output "worker-os-$MACHINE.img.xz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Only handed to the release job below, which publishes it.
@@ -173,7 +175,9 @@ jobs:
           # A re-run of the same commit on the same day replaces the files of its release.
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber worker-os-pc.img.xz worker-os-pi.img.xz
-            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --notes "$notes"
+            # --draft=false: gh creates a release as a draft until its files are up, so a run that
+            # died mid-upload leaves one.
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --notes "$notes" --draft=false
           else
             gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "Worker OS $date (${GITHUB_SHA::7})" --notes "$notes" worker-os-pc.img.xz worker-os-pi.img.xz

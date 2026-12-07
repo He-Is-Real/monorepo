@@ -23,7 +23,7 @@ set -euo pipefail
 target=
 source=
 output=
-# The Pi grows its root partition to fill the card at first start; a PC keeps this size.
+# A Pi or PC grows its root partition to fill the card or disk at first start (CWA-43).
 size=8G
 
 say() { echo "worker-disk: $*" >&2; }
