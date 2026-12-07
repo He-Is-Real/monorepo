@@ -183,9 +183,9 @@ sequenceDiagram
   participant Reg as Container registry
   participant M as Worker machine
   Dev->>CI: merge to main, touching the image
-  CI->>CI: build the PC and Pi images
+  CI->>CI: build the PC and Pi images, make both disk files
   CI->>Reg: push the commit tag, move dev
-  CI->>CI: make both disk files, publish them as a pre-release
+  CI->>CI: publish both disk files as a pre-release
   Note over M: timer fires every 15 minutes, on the quarter hour
   M->>M: wait for the network and a set clock
   M->>Reg: what is behind the dev tag?
@@ -246,11 +246,25 @@ bootc installs the image it runs in, read from root's Podman store through the
 without it, a machine started the old BIOS way installs no EFI loader. The two `--karg` lines are for
 testing only: the first puts the console on the terminal, the second opens a root shell on
 `shell.sock` (`socat - UNIX-CONNECT:shell.sock`), because only the screen's console logs in by
-itself and `-nographic` has no screen. `i6300esb` gives the virtual machine a watchdog. To see the
-screen's console instead, make the disk from the checkout's root with `tools/scripts/worker-disk.sh
---target pc --source localhost/worker-os-pc --output tmp/worker-os-vm/pc.img` in place of the
-`truncate` to `losetup -d` lines, then `cd tmp/worker-os-vm` and start QEMU without `-nographic`,
-with `-device VGA`.
+itself and `-nographic` has no screen. `i6300esb` gives the virtual machine a watchdog.
+
+To see the screen's console instead, in a QEMU window that logs in as root by itself, make the disk
+with the disk script (no test `--karg` lines) and give QEMU a screen. Also from the checkout's
+root:
+
+```bash
+mkdir -p tmp/worker-os-vm && rm -f tmp/worker-os-vm/pc.img
+tools/scripts/worker-disk.sh --target pc --source localhost/worker-os-pc --output tmp/worker-os-vm/pc.img
+cd tmp/worker-os-vm
+cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
+qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -machine q35 -vga none -device VGA \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/ovmf/OVMF_CODE.fd \
+  -drive if=pflash,format=raw,file=vars.fd -drive file=pc.img,format=raw,if=virtio \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -device i6300esb
+```
+
+The script refuses to replace an existing `pc.img`, hence the `rm -f`. On Arch the firmware files
+are `/usr/share/edk2/x64/OVMF_CODE.4m.fd` and `OVMF_VARS.4m.fd`.
 
 ## Get a disk file
 
