@@ -23,7 +23,7 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
   tracing work, research included, runs on Opus 5.5.
 - Reviews run on Gemini 4 Carbon (High), with the reviewing-a-pull-request skill. Start it through T3's
   `delegate_task` with `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon-high" }`.
-- When Antigravity has run out of tokens, reviews run on Codex GPT-6.1-Sol, medium effort, started through
+- When Antigravity has run out of tokens, reviews run on Codex gpt-6.1-sol, medium effort, started through
   `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.1-sol" }`, until Antigravity
   works again.
 - When the reviewer cannot complete a review for another reason, Claude Opus 5.5 at high effort reviews
