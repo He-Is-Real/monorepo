@@ -14,6 +14,5 @@ images = {
   "housekeeping"    = "main" # the nightly housekeeping Cloud Run Job (#141)
   "workflow"        = "main" # the media result writer (media ready, M2)
   "cert-signer"     = "main" # the worker identity signing service (W1-A)
-  # worker-enrol (CWA-4): set to "main" once Release Images has built it; until then Google's
-  # placeholder, as cert-signer was.
+  "worker-enrol"    = "main" # the worker enrolment service (CWA-4, WES-1)
 }
