@@ -13,7 +13,13 @@ import type { INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { wideEvents } from '@heisreal/http/wide-events';
-import type { IdTokenVerifier } from './caller';
+import { unlistedLogFields } from '@heisreal/logging';
+import { OAuth2Client } from 'google-auth-library';
+import {
+  GCLOUD_AUDIENCE,
+  googleVerifier,
+  type IdTokenVerifier,
+} from './caller';
 import {
   AUTHORITY,
   SHELL_CONFIG,
@@ -21,7 +27,7 @@ import {
   SIGNER,
   VERIFIER,
 } from './config';
-import { ProblemFilter } from './problem.filter';
+import { ShellProblemFilter } from './problem.filter';
 import { authorityLine, type DerSigner } from './ssh';
 import { SshCertificatesController } from './ssh-certificates.controller';
 
@@ -50,6 +56,8 @@ const settings = {
     'projects/heisreal-dev/locations/europe-west2/keyRings/worker-identity/cryptoKeys/shell-ca/cryptoKeyVersions/1',
   SHELL_ENVIRONMENT: 'dev',
   ALLOWED_CALLERS: ' Owner@Example.org ,',
+  // Cloud Run sets it itself.
+  K_SERVICE: 'shell-signer',
 };
 const sshd = ['/usr/sbin/sshd', '/usr/bin/sshd'].find((p) => existsSync(p));
 
@@ -62,9 +70,10 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
   const logs: string[] = [];
   let signs = 0;
   let failSigning = false;
+  let signWith: KeyObject | undefined;
   const verified: string[] = [];
 
-  const config = shellSignerConfig(settings);
+  const config = { ...shellSignerConfig(settings) };
   const verifier: IdTokenVerifier = async (whole) => {
     verified.push(whole);
     if (whole.endsWith('.bad-signature')) throw new Error('invalid signature');
@@ -97,6 +106,10 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     return { path, publicKey: readFileSync(`${path}.pub`, 'utf8').trim() };
   };
 
+  /** Every line written so far, parsed. */
+  const entries = () =>
+    logs.map((line) => JSON.parse(line) as Record<string, unknown>);
+
   /** The last wide event written. */
   const lastEvent = () =>
     JSON.parse(logs.at(-1) ?? '{}') as {
@@ -111,14 +124,14 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     const moduleRef = await Test.createTestingModule({
       controllers: [SshCertificatesController],
       providers: [
-        { provide: APP_FILTER, useClass: ProblemFilter },
+        { provide: APP_FILTER, useClass: ShellProblemFilter },
         { provide: SHELL_CONFIG, useValue: config },
         {
           provide: SIGNER,
           useValue: (async (data) => {
             signs++;
             if (failSigning) throw new Error('Cloud KMS answered 503');
-            return derSigner(ca.privateKey)(data);
+            return derSigner(signWith ?? ca.privateKey)(data);
           }) satisfies DerSigner,
         },
         { provide: AUTHORITY, useValue: async () => ca.publicKey },
@@ -140,6 +153,8 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
   beforeEach(() => {
     signs = 0;
     failSigning = false;
+    signWith = undefined;
+    config.onCloudRun = true;
     verified.length = 0;
   });
 
@@ -253,6 +268,8 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
       valid_before: body.validBefore,
     });
     expect(logs.at(-1)).not.toContain(body.certificate.split(' ')[1]);
+    // Every field written is in libs/logging's list (writing-logs).
+    expect(unlistedLogFields(entries())).toEqual([]);
   });
 
   it('is refused by a machine that trusts another environment’s shell-ca (CWA-5)', async () => {
@@ -293,6 +310,16 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
         'X-Serverless-Authorization': checkedBy('someone@example.org'),
         Authorization: checkedBy(OWNER),
       },
+    );
+    expect(res.status).toBe(403);
+    expect(signs).toBe(0);
+  });
+
+  it('does not trust a token whose signature was removed when it is not running on Cloud Run (WES-3)', async () => {
+    config.onCloudRun = false;
+    const res = await post(
+      { publicKey: throwaway('off-cloud-run').publicKey },
+      { Authorization: checkedBy(OWNER) },
     );
     expect(res.status).toBe(403);
     expect(signs).toBe(0);
@@ -339,14 +366,101 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     expect(signs).toBe(0);
   });
 
-  it('answers a plain server error when Cloud KMS cannot sign (WES-3)', async () => {
+  it('answers bad_request to a body that is not JSON, without quoting it (WES-3)', async () => {
+    const res = await fetch(`${url}/v1/ssh-certificates`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: checkedBy(OWNER),
+      },
+      body: '{"publicKey": secret-words',
+    });
+    expect(res.status).toBe(400);
+    const text = await res.text();
+    expect(JSON.parse(text)).toMatchObject({
+      code: 'bad_request',
+      title: 'Bad request',
+    });
+    expect(text).not.toContain('secret-words');
+    expect(signs).toBe(0);
+  });
+
+  it('answers a plain server error when Cloud KMS cannot sign, with the error line and our own words in the log (WES-3)', async () => {
     failSigning = true;
+    logs.length = 0;
     const res = await post(
       { publicKey: throwaway('kms').publicKey },
       { Authorization: checkedBy(OWNER) },
     );
     expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      type: 'about:blank',
+      title: 'Internal server error',
+      status: 500,
+    });
+    expect(lastEvent()['error']).toMatchObject({
+      code: 'signing_failed',
+      message: 'shell-ca could not sign the certificate',
+    });
+    const errorLine = entries().find((e) => e['event'] === 'error');
+    expect(errorLine?.['stack_trace']).toContain('Cloud KMS answered 503');
+    expect(errorLine?.['ref']).toBe(lastEvent()['ref' as never]);
+    expect(unlistedLogFields(entries())).toEqual([]);
+  });
+
+  it('gives no certificate when the signature does not match shell-ca (WES-3)', async () => {
+    signWith = other.privateKey;
+    const res = await post(
+      { publicKey: throwaway('mismatch').publicKey },
+      { Authorization: checkedBy(OWNER) },
+    );
+    expect(res.status).toBe(500);
+    expect(await res.json()).not.toHaveProperty('certificate');
     expect(lastEvent()['error']).toMatchObject({ code: 'signing_failed' });
+  });
+});
+
+describe('a token Cloud Run did not check (a local run)', () => {
+  // google-auth-library's own check, with a local RSA key standing in for Google's.
+  const google = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const client = new OAuth2Client();
+  beforeAll(() => {
+    vi.spyOn(client, 'getFederatedSignonCertsAsync').mockResolvedValue({
+      certs: {
+        test: google.publicKey.export({
+          type: 'spki',
+          format: 'pem',
+        }) as string,
+      },
+    } as never);
+  });
+  const signed = (aud: string) => {
+    const now = Math.floor(Date.now() / 1000);
+    const head = b64url({ alg: 'RS256', kid: 'test', typ: 'JWT' });
+    const body = b64url({
+      iss: 'https://accounts.google.com',
+      aud,
+      email: OWNER,
+      email_verified: true,
+      iat: now,
+      exp: now + 300,
+    });
+    const sig = sign(
+      'sha256',
+      Buffer.from(`${head}.${body}`),
+      google.privateKey,
+    ).toString('base64url');
+    return `${head}.${body}.${sig}`;
+  };
+
+  it('is accepted only when it was made for gcloud, not for some other site (WES-3)', async () => {
+    const verify = googleVerifier(GCLOUD_AUDIENCE, client);
+    await expect(verify(signed(GCLOUD_AUDIENCE))).resolves.toMatchObject({
+      email: OWNER,
+    });
+    await expect(
+      verify(signed('another-site.apps.googleusercontent.com')),
+    ).rejects.toThrow();
   });
 });
 

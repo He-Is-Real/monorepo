@@ -14,7 +14,7 @@ import {
   SIGNER,
   VERIFIER,
 } from './config';
-import { ProblemFilter } from './problem.filter';
+import { ShellProblemFilter } from './problem.filter';
 import { SshCertificatesController } from './ssh-certificates.controller';
 
 // This service's own account (Cloud Run's metadata server): the only one shell-ca lets sign.
@@ -32,7 +32,7 @@ const accessToken = async () => {
   imports: [SecretsModule, LogKeysModule],
   controllers: [SshCertificatesController],
   providers: [
-    { provide: APP_FILTER, useClass: ProblemFilter },
+    { provide: APP_FILTER, useClass: ShellProblemFilter },
     { provide: SHELL_CONFIG, useFactory: () => shellSignerConfig() },
     {
       provide: SIGNER,

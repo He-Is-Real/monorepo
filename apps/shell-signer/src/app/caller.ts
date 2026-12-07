@@ -1,23 +1,33 @@
 /**
- * Who is asking: the email in the Google ID token the caller sent. Cloud Run checks that token
- * (signature, expiry, audience, run.invoker on this service) before the request reaches us, then
- * passes it on with the signature replaced by `SIGNATURE_REMOVED_BY_GOOGLE`, so the claims can
- * be read but the token can't be used again. A token that still has a signature is one Cloud
- * Run did not check (a local run): it is verified with Google's keys here instead.
+ * Who is asking: the email in the Google ID token the caller sent. On Cloud Run, Cloud Run checks
+ * that token (signature, expiry, audience, run.invoker on this service) before the request
+ * reaches us, then passes it on with the signature replaced by `SIGNATURE_REMOVED_BY_GOOGLE`, so
+ * the claims can be read but the token can't be used again. That form is trusted only on Cloud Run
+ * (`K_SERVICE` set): anywhere else anyone could write it. A token that still has a signature is
+ * one Cloud Run did not check (a local run): it is verified here with Google's keys and the
+ * expected audience.
  */
 import { OAuth2Client } from 'google-auth-library';
 
 const REMOVED = 'SIGNATURE_REMOVED_BY_GOOGLE';
+
+/**
+ * The audience of `gcloud auth print-identity-token` for a person signed in to gcloud: gcloud's
+ * own OAuth client id (tools/scripts/worker-shell.sh sends that token).
+ */
+export const GCLOUD_AUDIENCE = '32555940559.apps.googleusercontent.com';
 
 /** Verifies a whole Google ID token and returns its claims; throws if it doesn't verify. */
 export type IdTokenVerifier = (
   token: string,
 ) => Promise<Record<string, unknown>>;
 
-export const googleVerifier = (): IdTokenVerifier => {
-  const client = new OAuth2Client();
+export const googleVerifier = (
+  audience: string | string[] = GCLOUD_AUDIENCE,
+  client = new OAuth2Client(),
+): IdTokenVerifier => {
   return async (idToken) => {
-    const ticket = await client.verifyIdToken({ idToken });
+    const ticket = await client.verifyIdToken({ idToken, audience });
     return (ticket.getPayload() ?? {}) as Record<string, unknown>;
   };
 };
@@ -45,6 +55,7 @@ export async function callerEmail(
     'x-serverless-authorization'?: string | string[];
   },
   verify: IdTokenVerifier,
+  onCloudRun: boolean,
 ): Promise<string | null> {
   const serverless = headers['x-serverless-authorization'];
   if (Array.isArray(serverless)) return null;
@@ -62,6 +73,7 @@ export async function callerEmail(
   ];
   let claims: Record<string, unknown> | null;
   if (signature === REMOVED) {
+    if (!onCloudRun) return null;
     claims = claimsOf(payload);
   } else {
     try {

@@ -106,9 +106,12 @@ resource "cloudflare_zero_trust_access_application" "device_enrolment" {
 }
 
 # The client sends only the worker shell's range through Cloudflare (include mode); the rest of
-# the developer's traffic goes as before.
+# the developer's traffic goes as before. The mode is pinned so a change in the dashboard shows
+# as drift.
 resource "cloudflare_zero_trust_device_default_profile" "this" {
   account_id = var.account_id
+  # Full client mode: only it carries traffic to the private range (DNS-only or proxy mode do not).
+  service_mode_v2 = { mode = "warp" }
   include = [{
     address     = var.shell_range
     description = "Worker machines' private addresses (worker shell)"

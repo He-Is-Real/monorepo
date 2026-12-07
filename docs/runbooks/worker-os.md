@@ -644,6 +644,7 @@ sequenceDiagram
   Sig->>Sig: your email on the list? one Ed25519 key?
   Sig->>K: sign the certificate (SHA-256)
   K-->>Sig: signature
+  Sig->>Sig: signature matches shell-ca's public key? (else a server error, no certificate)
   Sig->>Sig: log email, environment, serial, expiry
   Sig-->>S: 201 certificate (10 minutes, principal developer, key id = your email)
   S->>C: ssh to 10.213.x.y through the Cloudflare One Client
@@ -672,7 +673,7 @@ sequenceDiagram
   Dev->>CFAPI: worker-tunnel-token.sh reads the tunnel's token
   Dev->>SM: … and writes it to worker-tunnel-<machine> (never into state)
   Note over M: enrolled: /var/lib/worker-identity/environment exists
-  M->>M: worker-shell.path starts worker-tunnel-token.service
+  M->>M: worker-shell.path starts worker-shell.service: sshd and the first token fetch
   M->>SM: certificate → Google token as media-worker → read worker-tunnel-<machine>
   M->>M: keep a copy in /var/lib/worker-shell/tunnel-token (CWA-8a)
   M->>CFAPI: cloudflared opens the tunnel outwards
@@ -691,8 +692,9 @@ one Google identity (CWA-8p).
 | host key `/var/lib/worker-identity/machine-key.pem`   | the machine's own key from enrolment, whose public half is in its OpenTofu line, so the script can pin it                                             |
 | account `developer`, `/etc/sudoers.d/worker-shell`    | the one account a certificate logs in as; root with no password                                                                                       |
 | `shell-session`, `/etc/profile.d/worker-shell-log.sh` | log each session (email, serial, session number) and every command typed, also after `sudo -i`                                                        |
-| `/usr/lib/worker-os/shell.nft`                        | hands connections to 10.213.0.0/16 port 22 made on the machine (cloudflared's) to sshd on 127.0.0.1                                                   |
-| `worker-tunnel-token.service` and `.timer`            | fetch the tunnel token with the machine's Google identity and keep a copy                                                                             |
+| `/usr/lib/worker-os/shell.nft`                        | hands connections to 10.213.0.0/16 port 22 made on the machine (cloudflared's) to sshd on 127.0.0.1; refuses any other traffic to that range          |
+| `worker-shell.path`, `worker-shell.service`           | once the environment file exists, start sshd and the first token fetch, then stay on                                                                  |
+| `worker-tunnel-token.service` and `.timer`            | fetch the tunnel token with the machine's Google identity and keep a copy; again every hour                                                           |
 | `worker-tunnel.service`                               | cloudflared, as its own account, with the kept token                                                                                                  |
 
 sshd and the tunnel start only once enrolment has written `/var/lib/worker-identity/environment`;

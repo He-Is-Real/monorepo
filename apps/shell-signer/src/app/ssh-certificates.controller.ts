@@ -97,6 +97,7 @@ export class SshCertificatesController {
         'x-serverless-authorization': headers['x-serverless-authorization'],
       },
       this.verify,
+      this.config.onCloudRun,
     );
     if (email) event?.set({ user: { email } });
     if (!email || !this.config.callers.has(email)) {
@@ -135,11 +136,13 @@ export class SshCertificatesController {
         this.sign,
       );
     } catch (err) {
-      // Cloud KMS unreachable or refusing: a plain server error (WES-3 names no code for it).
+      // Cloud KMS unreachable or refusing, or a signature that doesn't match shell-ca: a plain
+      // server error (WES-3 names no code for it). Our own words here; the filter writes the
+      // error line with the stack.
       event?.fail({
         type: 'signing',
         code: 'signing_failed',
-        message: err instanceof Error ? err.message : 'error',
+        message: 'shell-ca could not sign the certificate',
       });
       throw err;
     }
@@ -148,7 +151,6 @@ export class SshCertificatesController {
       ssh_certificate: {
         serial: serial.toString(),
         valid_before: validBefore.toISOString(),
-        principal: PRINCIPAL,
       },
     });
     return {

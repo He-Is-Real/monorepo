@@ -87,9 +87,10 @@ run "only_listed_developers_enrol_a_client_that_routes_only_the_shell_range" {
   assert {
     condition = (
       [for i in cloudflare_zero_trust_device_default_profile.this.include : i.address] == ["10.213.0.0/16"] &&
+      cloudflare_zero_trust_device_default_profile.this.service_mode_v2.mode == "warp" &&
       cloudflare_zero_trust_device_settings.this.gateway_proxy_enabled == true
     )
-    error_message = "The client sends only the shell range through Cloudflare, whose TCP proxy reaches the tunnels."
+    error_message = "The client runs in full (warp) mode and sends only the shell range through Cloudflare, whose TCP proxy reaches the tunnels."
   }
 }
 

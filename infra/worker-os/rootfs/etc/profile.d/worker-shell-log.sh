@@ -5,6 +5,11 @@
 # shell is asked to run; it is not a barrier against someone who turns it off.
 if [ -n "${BASH_VERSION:-}" ] && [[ $- == *i* ]] && [ -z "${WORKER_SHELL_LOGGING:-}" ]; then
   WORKER_SHELL_LOGGING=1
+  # Every command becomes a new history entry, repeats and ones starting with a space included
+  # (Fedora's /etc/profile sets ignoredups): an unchanged entry number means nothing was typed.
+  HISTCONTROL=''
+  HISTIGNORE=''
+  readonly HISTCONTROL HISTIGNORE
   __worker_shell_last=''
   __worker_shell_log() {
     local entry number command

@@ -12,6 +12,11 @@ export interface ShellSignerConfig {
   environment: 'dev' | 'prod';
   /** Google emails (lower case) that may have a certificate; the same list holds run.invoker. */
   callers: ReadonlySet<string>;
+  /**
+   * Running on Cloud Run (it sets `K_SERVICE`): only then is a token whose signature Cloud Run
+   * removed trusted (caller.ts).
+   */
+  onCloudRun: boolean;
 }
 
 export const SHELL_CONFIG = Symbol('SHELL_CONFIG');
@@ -61,5 +66,10 @@ export function shellSignerConfig(
     if (!EMAIL.test(email))
       throw new Error('ALLOWED_CALLERS holds a malformed email');
   }
-  return { kmsKeyVersion, environment, callers };
+  return {
+    kmsKeyVersion,
+    environment,
+    callers,
+    onCloudRun: Boolean(source['K_SERVICE']),
+  };
 }

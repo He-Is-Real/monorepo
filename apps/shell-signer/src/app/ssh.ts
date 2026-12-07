@@ -4,7 +4,7 @@
  * an Ed25519 key in, an `ssh-ed25519-cert-v01@openssh.com` certificate out, signed by an EC
  * P-256 authority (`ecdsa-sha2-nistp256`, SHA-256), the shell-ca KMS key.
  */
-import { type KeyObject, randomBytes } from 'node:crypto';
+import { type KeyObject, randomBytes, verify } from 'node:crypto';
 
 const ED25519 = 'ssh-ed25519';
 const ED25519_CERT = 'ssh-ed25519-cert-v01@openssh.com';
@@ -170,6 +170,13 @@ export async function signUserCertificate(
     str(Buffer.alloc(0)), // reserved
     str(ecdsaP256Blob(req.authority)),
   ]);
-  const signature = sshEcdsaSignature(await sign(body));
+  // Cloud KMS is sent no checksum, so the signature is checked against shell-ca's public key
+  // before it goes out: a wrong one fails here rather than handing out a certificate no machine
+  // accepts.
+  const der = await sign(body);
+  if (!verify('sha256', body, req.authority, der)) {
+    throw new Error('the signature does not match the authority key');
+  }
+  const signature = sshEcdsaSignature(der);
   return `${ED25519_CERT} ${Buffer.concat([body, str(signature)]).toString('base64')}`;
 }

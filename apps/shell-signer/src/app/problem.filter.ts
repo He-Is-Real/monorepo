@@ -1,38 +1,38 @@
 import {
   type ArgumentsHost,
   Catch,
-  type ExceptionFilter,
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import type { Response } from 'express';
+import { ProblemException, ProblemFilter } from '@heisreal/http';
+
+const coded = (exception: HttpException) => {
+  const reply = exception.getResponse();
+  return typeof reply === 'object' && reply !== null && 'code' in reply;
+};
 
 /**
- * Every error as an RFC 9457 problem, like the other services. libs/http's filter would
- * bring the database library with it, and this service has no database.
+ * Every error as an RFC 9457 problem, through libs/http's filter like the other services: status
+ * titles, never a message that could quote the request, and the immediate error line for an
+ * unexpected 500. One addition for WES-3: Nest's own 400 (a malformed JSON body) answers with the
+ * route's one 400 code, `bad_request`.
  */
 @Catch()
-export class ProblemFilter implements ExceptionFilter {
-  catch(exception: unknown, host: ArgumentsHost): void {
-    const res = host.switchToHttp().getResponse<Response>();
-    let status = HttpStatus.INTERNAL_SERVER_ERROR;
-    let body: Record<string, unknown> = {
-      type: 'about:blank',
-      title: 'Internal Server Error',
-      status,
-    };
-    if (exception instanceof HttpException) {
-      status = exception.getStatus();
-      const reply = exception.getResponse();
-      body =
-        typeof reply === 'object' && reply !== null && 'code' in reply
-          ? (reply as Record<string, unknown>)
-          : // Nest's own (a malformed JSON body, an unknown route): status and title only.
-            { type: 'about:blank', title: exception.message, status };
-    }
-    res
-      .status(status)
-      .type('application/problem+json')
-      .send(JSON.stringify(body));
+export class ShellProblemFilter extends ProblemFilter {
+  override catch(exception: unknown, host: ArgumentsHost): void {
+    const malformed =
+      exception instanceof HttpException &&
+      exception.getStatus() === HttpStatus.BAD_REQUEST &&
+      !coded(exception);
+    super.catch(
+      malformed
+        ? new ProblemException(
+            HttpStatus.BAD_REQUEST,
+            'bad_request',
+            'Bad request',
+          )
+        : exception,
+      host,
+    );
   }
 }

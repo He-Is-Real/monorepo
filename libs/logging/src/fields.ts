@@ -161,6 +161,10 @@ export const LOG_FIELDS: readonly string[] = [
   'settings.version',
   'severity',
   'since',
+  // shell-signer: each 10-minute shell certificate (CWA-8l). Never the certificate itself.
+  'ssh_certificate.environment',
+  'ssh_certificate.serial',
+  'ssh_certificate.valid_before',
   'stack_trace',
   'start',
   'step',

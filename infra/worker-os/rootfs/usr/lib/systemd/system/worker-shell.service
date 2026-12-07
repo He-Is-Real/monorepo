@@ -1,0 +1,13 @@
+# The worker shell is on: started once by worker-shell.path when the machine is enrolled, it
+# starts sshd and the first tunnel-token fetch, then stays active (RemainAfterExit) so the path
+# unit does not start it again. The token is fetched again every hour by worker-tunnel-token.timer,
+# not from here: a path unit whose unit ends at once would start it over and over.
+[Unit]
+Description=Worker shell (on once the machine is enrolled)
+ConditionPathExists=/var/lib/worker-identity/environment
+Wants=sshd.service worker-tunnel-token.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
