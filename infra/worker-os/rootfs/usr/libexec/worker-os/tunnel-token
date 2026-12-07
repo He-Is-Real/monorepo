@@ -1,0 +1,77 @@
+#!/usr/bin/bash
+# Fetches this machine's Cloudflare tunnel token from Secret Manager with the machine's own
+# Google identity (its certificate → workload identity federation → media-worker; CWA-8p: every
+# worker of an environment shares that identity) and keeps a copy on the machine's own disk
+# (CWA-8a), so the shell still works after the Google certificate has died. The token is never
+# printed and never on install media.
+#
+# Run by worker-tunnel-token.service at start and every hour. When the fetch fails and a copy is
+# kept, the copy is used; the tunnel (re)starts when the token changes.
+set -euo pipefail
+umask 077
+
+identity=/var/lib/worker-identity
+keep=/var/lib/worker-shell/tunnel-token
+pem="$identity/keys/current.pem"
+
+fail() {
+  echo "worker-shell: $1" >&2
+  if [ -s "$keep" ]; then
+    echo "worker-shell: using the tunnel token kept on disk" >&2
+    systemctl --no-block start worker-tunnel.service
+    exit 0
+  fi
+  exit 1
+}
+
+for f in "$identity/identity.json" "$pem"; do
+  [ -r "$f" ] || fail "no machine identity yet ($f)"
+done
+field() { jq -er --arg k "$1" '.[$k] | strings | select(test("^[A-Za-z0-9@._-]+$"))' "$identity/identity.json"; }
+machine="$(field machine)" || fail 'identity.json has no machine name'
+project="$(field project)" || fail 'identity.json has no project'
+number="$(field projectNumber)" || fail 'identity.json has no project number'
+pool="$(field pool)" || fail 'identity.json has no pool'
+provider="$(field provider)" || fail 'identity.json has no provider'
+account="$(field serviceAccount)" || fail 'identity.json has no service account'
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mtls=(--silent --show-error --fail --max-time 30 --cert "$pem" --key "$pem")
+
+# 1. Google's token service, over mTLS with the current certificate: a federated token for the
+#    machine. The subject token is the certificate chain as base64 DER (leaf only).
+leaf="$(openssl x509 -in "$pem" -outform DER | base64 -w0)" || fail 'cannot read the certificate'
+curl "${mtls[@]}" https://sts.mtls.googleapis.com/v1/token \
+  --data-urlencode 'grant_type=urn:ietf:params:oauth:grant-type:token-exchange' \
+  --data-urlencode "audience=//iam.googleapis.com/projects/$number/locations/global/workloadIdentityPools/$pool/providers/$provider" \
+  --data-urlencode 'scope=https://www.googleapis.com/auth/cloud-platform' \
+  --data-urlencode 'requested_token_type=urn:ietf:params:oauth:token-type:access_token' \
+  --data-urlencode 'subject_token_type=urn:ietf:params:oauth:token-type:mtls' \
+  --data-urlencode "subject_token=[\"$leaf\"]" -o "$work/sts.json" ||
+  fail 'Google refused the machine certificate (expired, or the machine is not listed)'
+
+# 2. Act as the workers' account (media-worker) for one hour.
+{ printf 'Authorization: Bearer '; jq -r .access_token "$work/sts.json"; } > "$work/sts.header"
+curl "${mtls[@]}" -X POST -H @"$work/sts.header" -H 'Content-Type: application/json' \
+  -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"]}' \
+  "https://iamcredentials.mtls.googleapis.com/v1/projects/-/serviceAccounts/$account:generateAccessToken" \
+  -o "$work/sa.json" || fail "could not act as $account"
+
+# 3. The token itself: secret worker-tunnel-<machine>, written by the cloudflare OpenTofu root.
+{ printf 'Authorization: Bearer '; jq -r .accessToken "$work/sa.json"; } > "$work/sa.header"
+curl --silent --show-error --fail --max-time 30 -H @"$work/sa.header" \
+  "https://secretmanager.googleapis.com/v1/projects/$project/secrets/worker-tunnel-$machine/versions/latest:access" \
+  -o "$work/secret.json" || fail "could not read secret worker-tunnel-$machine"
+jq -er '.payload.data' "$work/secret.json" | base64 -d > "$work/token" || fail 'the secret is empty'
+[ -s "$work/token" ] || fail 'the secret is empty'
+
+# Keep it: root writes, cloudflared reads (0640, folder 0750 root:cloudflared).
+if [ -s "$keep" ] && cmp -s "$work/token" "$keep"; then
+  systemctl --no-block start worker-tunnel.service
+  exit 0
+fi
+install -m 0640 -g cloudflared "$work/token" "$keep.new"
+mv -f "$keep.new" "$keep"
+echo 'worker-shell: new tunnel token kept; (re)starting the tunnel' >&2
+systemctl --no-block restart worker-tunnel.service

@@ -12,6 +12,7 @@ spec in the same PR as the code that implements it. The rules they all follow ar
 | [`worker.yaml`](openapi/worker.yaml)                   | `workflow` / `inference-worker` job payloads (M7)     | Pub/Sub through Dapr; Cloud Tasks only as the fallback  |
 | [`cert-signer.yaml`](openapi/cert-signer.yaml)         | `cert-signer`: worker certificate renewals            | The media worker and worker machines (media-worker)     |
 | [`worker-enrol.yaml`](openapi/worker-enrol.yaml)       | `worker-enrol`: a worker machine's first certificate  | Worker machines, no sign-in (open to the internet)      |
+| [`shell-signer.yaml`](openapi/shell-signer.yaml)       | `shell-signer`: 10-minute shell certificates (WES-3)  | `tools/scripts/worker-shell.sh`, as a listed developer  |
 | [`components.yaml`](openapi/components.yaml)           | Shared schemas, parameters, headers and responses     | Referenced by the specs above; not served on its own    |
 
 Each operation carries `x-milestone` (the milestone that builds it). M0 builds `GET /v1/stories/{slug}`

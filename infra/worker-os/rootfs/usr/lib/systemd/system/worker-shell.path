@@ -1,0 +1,12 @@
+# The shell starts once the machine is enrolled (enrolment writes the environment), at start-up
+# or the moment enrolment finishes.
+[Unit]
+Description=Start the worker shell once the machine is enrolled
+
+[Path]
+PathExists=/var/lib/worker-identity/environment
+# A unit that stays active once started (worker-shell.service), never the token fetch itself.
+Unit=worker-shell.service
+
+[Install]
+WantedBy=multi-user.target

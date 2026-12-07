@@ -23,6 +23,7 @@ modules/
   bunny/       Bunny.net: Stream library, storage zone + pull zone, app keys in Secret Manager
   bunny-state-guard/ the bunny root's "never public" check (no providers; tested)
   stripe/      donations in Stripe: product, prices, Payment Links, donor portal (tested, mock provider)
+  cloudflare/  the worker shell's tunnels, their tokens in Secret Manager, the Cloudflare One Client's settings (tested, mock providers)
 live/dev/      one root per concern, applied in this order:
   bootstrap/   developer only, locally (billing roles)                  state: dev/bootstrap
   gcp/         tofu-apply.yml after merge, or a developer            state: dev/gcp
@@ -31,6 +32,7 @@ live/dev/      one root per concern, applied in this order:
   bunny/       tofu-apply.yml after merge (as tf-bunny), or a developer state: dev/bunny (private)
   stripe/      tofu-apply.yml after merge, or a developer, Stripe sandbox state: dev/stripe
   axiom/       tofu-apply.yml after merge, or a developer, the logs dataset state: dev/axiom
+  cloudflare/  a developer, locally (not yet in tofu-apply.yml), after gcp    state: dev/cloudflare
 live/org/      the organisation's settings (every project): an org admin, locally   state: org
 ```
 
@@ -225,16 +227,16 @@ kubectl -n database get secrets --as "$P"                                       
 
 ## Who can do what
 
-| Identity                      | Used by                                                                  | Can reach                                                                                                                                                                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| developers (`var.developers`) | people                                                                   | everything: project owners, `storage.admin` on the buckets, Token Creator on the CI identities, both KMS keys; organisation policies and log settings (granted by hand)                                                                                   |
-| `tf-planner`                  | any workflow in this repository (`tofu-plan.yml`, drift)                 | `roles/viewer`, `iam.securityReviewer`, read state (not `dev/bunny/` or `org/`), `tofu-state`, bucket metadata; reads the organisation's policies and log settings. No secret values or backups                                                           |
-| `tf-cluster-planner`          | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/` or `org/`), `tofu-state`                                                                                                                                  |
-| `tf-deployer`                 | `tofu-apply.yml` and `tofu-drift.yml` on `main`                          | what the gcp, cluster, images, stripe and axiom roots manage; state (not `dev/bunny/` or `org/`), `tofu-state`, saved plans in `plans/`; reads `stripe-api-key` and `axiom-terraform-token`. No `bunny-*` secrets, no `tofu-bunny`, no bucket IAM changes |
-| `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                            |
-| `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                            |
-| `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                    |
-| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                  |
+| Identity                      | Used by                                                                  | Can reach                                                                                                                                                                                                                                                                                     |
+| ----------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| developers (`var.developers`) | people                                                                   | everything: project owners, `storage.admin` on the buckets, Token Creator on the CI identities, both KMS keys; organisation policies and log settings (granted by hand)                                                                                                                       |
+| `tf-planner`                  | any workflow in this repository (`tofu-plan.yml`, drift)                 | `roles/viewer`, `iam.securityReviewer`, read state (not `dev/bunny/` or `org/`), `tofu-state`, bucket metadata; reads the organisation's policies and log settings. No secret values or backups                                                                                               |
+| `tf-cluster-planner`          | `tofu-plan.yml` on PRs, in the `cluster-plan` environment                | the cluster's API (dry runs and reads in `database` only, see CI), read state (not `dev/bunny/` or `org/`), `tofu-state`                                                                                                                                                                      |
+| `tf-deployer`                 | `tofu-apply.yml` and `tofu-drift.yml` on `main`                          | what the gcp, cluster, images, stripe, axiom and cloudflare roots manage; state (not `dev/bunny/` or `org/`), `tofu-state`, saved plans in `plans/`; reads `stripe-api-key`, `axiom-terraform-token` and `cloudflare-api-token`. No `bunny-*` secrets, no `tofu-bunny`, no bucket IAM changes |
+| `tf-bunny`                    | `tofu-apply.yml` and `tofu-drift.yml` on `main`; developers              | the bunny root only: `dev/bunny/` (state, plans, logs), the `bunny-*` secrets, `tofu-bunny`; `iam.securityReviewer` for the never-public guard                                                                                                                                                |
+| `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                |
+| `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
+| `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -338,6 +340,10 @@ failures, and a job gives up after 3 (the retries rule).
   `readonly_key_readers` (its account must exist first; done on dev).
 
 ## Worker identity
+
+The worker shell's key and signer (`shell-ca`, in the same key ring, and `shell-signer`;
+`modules/gcp/shell_signer.tf`) are described in "Cloudflare (worker shell)" below and in
+[docs/runbooks/worker-os.md](../../docs/runbooks/worker-os.md), "Shell".
 
 `modules/gcp/worker_identity.tf` (`worker_identity` in the gcp root; Joel 2026-11-08,
 `project/context/research/worker-and-gcloud-sign-in.html`; how to run it:
@@ -803,6 +809,53 @@ state, so every token is made by hand (the three tokens: `docs/tooling-and-accou
 | First setup: adopt the dataset  | let `tofu-apply.yml` plan and apply `axiom` (or `tf.sh axiom apply`): the plan imports `heisreal-dev` and changes nothing else                                                                                                                                                                                             |
 | Rotate the OpenTofu token       | make a new advanced token as above, add it as a new version (same command), then delete the old token in Axiom                                                                                                                                                                                                             |
 
+## Cloudflare (worker shell)
+
+`live/dev/cloudflare` with `modules/cloudflare` (CWA-22, CWA-6 D; how the shell works:
+[docs/runbooks/worker-os.md](../../docs/runbooks/worker-os.md), "Shell"). All on Cloudflare's
+free Zero Trust plan (up to 50 users): £0. Ask Joel before anything that would leave the free
+plan.
+
+- **Per machine** with an `address` in its gcp line (`worker_identity.machines`, read through
+  the gcp root's `worker_machines` output): a tunnel `worker-dev-<machine>` (Cloudflare makes its
+  secret, so state never holds it), a private network route for `<address>/32`, and the
+  Secret Manager secret `worker-tunnel-<machine>` (London) that the workers' shared identity
+  `media-worker` may read (CWA-8p).
+- **The token** goes from Cloudflare's API straight into that secret:
+  `tools/scripts/worker-tunnel-token.sh`, run by `terraform_data.tunnel_token` when the tunnel
+  or secret is made or replaced, as tf-deployer (gcloud). Nothing is printed. To write it again,
+  `tf.sh cloudflare apply -replace='module.cloudflare.terraform_data.tunnel_token["<machine>"]'`.
+- **Once for the account:** a one-time PIN login method; device enrolment allowed only to
+  `shell_users` (the same people as gcp's `shell_signer.callers`); the Cloudflare One Client's
+  default profile sends only `10.213.0.0/16` through Cloudflare; Cloudflare's TCP proxy on (it
+  carries the client's traffic to the tunnels).
+- **Machine addresses** are made up, one per machine, in `10.213.0.0/16`; the module refuses
+  any other and two machines on one address.
+- **Identity:** tf-deployer, like stripe and axiom; it reads the API token from Secret Manager
+  `cloudflare-api-token` (ephemeral, never in state; the secret and the grant are bootstrap's,
+  `modules/bootstrap/cloudflare.tf`). Not yet in `tofu-apply.yml`: a developer applies it
+  locally after gcp, planning to a saved file and applying that file.
+- If Cloudflare made the One-time PIN login method or the device enrolment application
+  ("Warp Login App") itself when Zero Trust was turned on, the first apply fails with a
+  duplicate: adopt it with an `import` block (ids from
+  `cf zero-trust identity-providers list` and `cf zero-trust access applications list`).
+
+**Joel's steps, once** (nothing here is paid):
+
+1. Cloudflare dashboard → Zero Trust. Choose a team name (it becomes
+   `<team name>.cloudflareaccess.com`; developers type it when they enrol the Cloudflare One
+   Client), then the **Free** plan (£0, up to 50 users). Cloudflare may ask for a payment card
+   even for the free plan; nothing is charged on it.
+2. My Profile → API Tokens → Create Token → Create Custom Token, named `heisreal-terraform`,
+   with these **Account** permissions on the He Is Real account only: Cloudflare Tunnel: Edit;
+   Zero Trust: Edit; Access: Apps and Policies: Edit; Access: Organizations, Identity Providers,
+   and Groups: Edit. No zone permissions. No expiry, or a long one with a note to renew.
+3. Apply bootstrap (`TF_SH_IDENTITY=self`, as always), then add the token as the secret's first
+   version without it touching the shell history:
+   `read -rsp 'Cloudflare token: ' k && printf %s "$k" | gcloud secrets versions add cloudflare-api-token --project heisreal-dev --data-file=- && unset k`.
+4. Install the Cloudflare One Client and enrol it
+   ([docs/tooling-and-accounts.md](../../docs/tooling-and-accounts.md), "Cloudflare One Client").
+
 ## Where data lives
 
 Joel's rule: data stays in the UK wherever possible, written explicitly in OpenTofu, never left to
@@ -867,6 +920,11 @@ the existing `_Default` sink at it (imported, filter unchanged, deletion refused
 `_Default` bucket stays, empty after 30 days; Logs Explorer's project scope reads both.
 **Dev's `_Required` bucket stays `global`**: Google can't move, delete or redirect it, so only
 recreating the project would put it in London.
+
+**Cloudflare** (the worker shell) has no place to choose: it carries a shell's bytes through its
+nearest edge, encrypted end to end by ssh, and keeps no data of ours but the tunnels' names, their
+routes and the developers' emails allowed to enrol. Each tunnel's token is kept in Secret Manager
+in London.
 
 ### Organisation settings (`live/org`)
 

@@ -11,3 +11,4 @@ dev-seed
 housekeeping
 cert-signer
 worker-enrol
+shell-signer

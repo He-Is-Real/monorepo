@@ -1,0 +1,24 @@
+#!/usr/sbin/nft -f
+# The worker shell's network rules (CWA-22, CWA-6 D). Each machine's tunnel carries a
+# made-up private address from 10.213.0.0/16 (its OpenTofu line). cloudflared, on the machine,
+# opens the connection a developer's machine asked for to that address; this hands any
+# connection made on this machine to that range, port 22, to sshd on 127.0.0.1 instead, so the
+# machine needs no address of its own for it and sshd listens on loopback only. Any other
+# traffic to that range is refused. The input firewall (firewall.nft) is unchanged: these
+# connections start on the machine.
+table inet worker_shell
+delete table inet worker_shell
+
+table inet worker_shell {
+  chain output {
+    type nat hook output priority dstnat; policy accept;
+    ip daddr 10.213.0.0/16 tcp dport 22 redirect to :22
+  }
+
+  # Anything else for 10.213.0.0/16 (another port, UDP) is refused here, so none of it goes out
+  # to the church network. Port 22 was handed to 127.0.0.1 above, before this runs.
+  chain filter_output {
+    type filter hook output priority filter; policy accept;
+    ip daddr 10.213.0.0/16 reject
+  }
+}

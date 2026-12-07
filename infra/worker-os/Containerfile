@@ -99,4 +99,52 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     dnf clean all; \
     rm -rf /run/dnf
 
+# The worker shell (CWA-21, CWA-22, CWA-5; docs/runbooks/worker-os.md, "Shell"), both images
+# (CWA-43): sshd on loopback trusting the environment's shell-ca, the `developer` account
+# (passwordless sudo, CWA-8k), command logging (CWA-8l), and cloudflared, Cloudflare's tunnel
+# program, which Fedora doesn't package: its release binary for this processor, pinned by
+# version and checksum (https://github.com/cloudflare/cloudflared/releases). sshd, sudo, jq,
+# curl and openssl come with the base. Nothing here runs until the machine is enrolled.
+ARG CLOUDFLARED_VERSION=2026.12.0
+ARG CLOUDFLARED_SHA256_AMD64=55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef
+ARG CLOUDFLARED_SHA256_ARM64=113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373
+RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
+    set -eux; \
+    case "$TARGETARCH" in \
+      amd64) sum="$CLOUDFLARED_SHA256_AMD64" ;; \
+      arm64) sum="$CLOUDFLARED_SHA256_ARM64" ;; \
+      *) exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/cloudflared \
+      "https://github.com/cloudflare/cloudflared/releases/download/$CLOUDFLARED_VERSION/cloudflared-linux-$TARGETARCH"; \
+    echo "$sum  /tmp/cloudflared" | sha256sum -c; \
+    install -m 0755 /tmp/cloudflared /usr/bin/cloudflared; \
+    cloudflared --version | grep -qF "$CLOUDFLARED_VERSION"; \
+    rpm -q openssh-server sudo jq curl openssl util-linux; \
+    chmod 0440 /etc/sudoers.d/worker-shell; \
+    visudo -cf /etc/sudoers.d/worker-shell; \
+    test -x /usr/libexec/worker-os/shell-ca; \
+    test -x /usr/libexec/worker-os/shell-session; \
+    test -x /usr/libexec/worker-os/tunnel-token; \
+    bash -n /usr/libexec/worker-os/shell-ca /usr/libexec/worker-os/shell-session \
+      /usr/libexec/worker-os/tunnel-token /etc/profile.d/worker-shell-log.sh; \
+    systemctl enable sshd.service worker-shell.path worker-tunnel-token.timer; \
+    mkdir -p /var/lib/worker-identity /run/worker-shell; \
+    openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out /var/lib/worker-identity/machine-key.pem; \
+    chmod 0600 /var/lib/worker-identity/machine-key.pem; \
+    ssh-keygen -q -t ecdsa -N '' -f /tmp/ca; cp /tmp/ca.pub /run/worker-shell/shell-ca.pub; \
+    sshd -T -f /etc/ssh/sshd_config > /tmp/sshd.txt; \
+    rm -rf /run/worker-shell; \
+    grep -qix 'listenaddress 127.0.0.1:22' /tmp/sshd.txt; \
+    grep -qix 'passwordauthentication no' /tmp/sshd.txt; \
+    grep -qix 'kbdinteractiveauthentication no' /tmp/sshd.txt; \
+    ! grep -qi '^authorizedkeysfile ' /tmp/sshd.txt; \
+    grep -qix 'authorizedprincipalsfile /usr/lib/worker-os/shell/principals/%u' /tmp/sshd.txt; \
+    grep -qix 'permitrootlogin no' /tmp/sshd.txt; \
+    grep -qix 'trustedusercakeys /run/worker-shell/shell-ca.pub' /tmp/sshd.txt; \
+    grep -qix 'forcecommand /usr/libexec/worker-os/shell-session' /tmp/sshd.txt; \
+    grep -qix 'disableforwarding yes' /tmp/sshd.txt; \
+    grep -qix 'loglevel VERBOSE' /tmp/sshd.txt; \
+    grep -qix 'hostkey /var/lib/worker-identity/machine-key.pem' /tmp/sshd.txt
+
 RUN bootc container lint --fatal-warnings
