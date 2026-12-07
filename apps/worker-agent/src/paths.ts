@@ -25,13 +25,17 @@ export interface AgentPaths {
   sysClassNet: string;
 }
 
+/** The paths on a worker machine; systemd's StateDirectory and RuntimeDirectory set the first two. */
 export function agentPaths(env: NodeJS.ProcessEnv = process.env): AgentPaths {
+  const or = (name: string, fallback: string) => env[name] || fallback;
   return {
-    state: env['STATE_DIRECTORY'] || '/var/lib/worker-identity',
-    runtime: env['RUNTIME_DIRECTORY'] || '/run/worker-identity',
-    environments:
-      env['WORKER_ENVIRONMENTS_DIR'] || '/usr/lib/worker-identity/environments',
-    sysClassNet: env['SYS_CLASS_NET'] || '/sys/class/net',
+    state: or('STATE_DIRECTORY', '/var/lib/worker-identity'),
+    runtime: or('RUNTIME_DIRECTORY', '/run/worker-identity'),
+    environments: or(
+      'WORKER_ENVIRONMENTS_DIR',
+      '/usr/lib/worker-identity/environments',
+    ),
+    sysClassNet: or('SYS_CLASS_NET', '/sys/class/net'),
   };
 }
 
