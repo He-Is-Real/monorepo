@@ -455,8 +455,10 @@ open jobs last sent over 31 days ago. Then:
 
 - **Dev, or any environment that is not production:** an agent runs steps 3 to 5 without asking
   anyone.
-- **Production:** an agent runs step 3 only when a person has asked for this run. Otherwise it
-  stops after step 2 and reports the `stranded` and `open` counts to the person it works for.
+- **Production:** an agent runs steps 3 to 5 only when a person has asked for this run. Otherwise
+  it stops after step 2 and reports the `stranded` and `open` counts to the person it works for.
+  Every production run needs its own fresh ask: a repeat (step 3 again after a failure) and a dry
+  run too. An earlier ask never covers a later run.
 
 **Why it is needed.** The queue keeps each sent copy of a job for 31 days. The 18:00 resend sends
 an open job again for three evenings only. So once the workers (Joel's machine, later the church
@@ -491,8 +493,11 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    kill $PF
    ```
 
-   `stranded` above 0: go on (in production only if a person asked: "Who may run it" above). No row (none open) or `stranded` 0: stop; the queue still holds
-   a copy of every open job and the worker takes them by itself. Write down `open`.
+   `stranded` above 0: go on (in production only if a person asked: "Who may run it" above). No
+   row (none open) or `stranded` 0: stop; the queue still holds a copy of every open job and the
+   worker takes them by itself. Write down `open`. A run changes no job's last-sent time, so a job
+   an earlier run sent still counts as `stranded` until the worker ends it: if a run ended in the
+   last day or so, read its event (step 4) before deciding to run again.
    Without cluster access, a dry run lists every open job's id instead (step 3 with
    `,HOUSEKEEPING_DRY_RUN=true` added to `--update-env-vars`): its event's `selected` is the
    number open, and it sends nothing.
@@ -564,19 +569,24 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
 5. **Check it worked.** Within minutes the `media-worker-media-jobs` subscription's
    `subscription/num_undelivered_messages` rises by about the number sent, then falls as the
    workers take them, and the worker logs one line per job. An hour or so later, run step 2
-   again: `open` has fallen, and `stranded` is 0 (every job sent is now recent). A job still
-   open after that is a stalled job like any other: "Processing is stalled" above.
+   again: `open` and `stranded` have both fallen, as the workers end the jobs sent. `stranded`
+   counts a job still open whether or not this run sent it (the run changes no job's last-sent
+   time), so a job left in it is a stalled job like any other: "Processing is stalled" above.
 
 **What it does:** sends every job that hasn't ended, whatever its age and however often it was
 sent, oldest first, in the message api-user sends with the run's trace id in `traceId` (so the
-worker's event for each job carries the run's `ref`), and records each send's time (`sentAt`, and
-the reason `resent`). **What it doesn't:** add to a job's send count (`sends`, REQ-ERR-045), so
-the 18:00 resend's three evenings and the moderators' "a problem on our side" count as if it
-never ran, and only the run's event shows its sends; open, end or delete a
-job; touch a job that has ended (including `gave_up`); start the 3 nightly retries again; write
-a `retry_limit` line of its own (only a database conflict that outlasts its three tries writes
-the shared `conflicting_save` one); run on a timer. A job sent in the last 12 hours waits 12
-hours for the next 18:00 resend, and one that has used its three evenings stays used.
+worker's event for each job carries the run's `ref`), and adds the reason `resent` to each job
+sent. **What it doesn't:** change a job's last-sent time or its send count (`sentAt`, `sends`;
+REQ-ERR-045), so only the run's event shows its sends; open, end or delete a job; touch a job
+that has ended (including `gave_up`); start the 3 nightly retries again; write a `retry_limit`
+line of its own (only a database conflict that outlasts its three tries writes the shared
+`conflicting_save` one); run on a timer.
+
+**What the 18:00 resend and the moderators see afterwards.** Both read each job as if the run had
+not happened. A job marked "Can't be reviewed yet: a problem on our side" keeps that mark while
+the workers take it, until it ends. A job the 18:00 resend would have sent anyway is sent then
+too, even if the run sent it a few hours before: one extra copy, handled like any redelivery
+("What a second run does" below). A job that has used its three evenings stays used.
 
 **What a second run does.** It sends every still-open job once more; each copy is
 handled like any redelivery:

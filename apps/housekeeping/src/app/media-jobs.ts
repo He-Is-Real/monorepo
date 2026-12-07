@@ -220,13 +220,16 @@ const RESENT = `UPDATE type::record('mediaJob', $job)
   WHERE doneAt = NONE RETURN NONE`;
 
 /**
- * Records a hand-run send, only if the job is still open: its time, but not in `sends` (CWA-32,
- * Joel 2026-12-06: "CWA-32 B"), so the evening resend's {@link MAX_SENDS} and the moderators'
- * `unanswered` (fn::media::our_problem) count as if it never ran. The run's wide event lists
- * every send.
+ * Records a hand-run send, only if the job is still open: only the reason `resent` (why the job
+ * went to the queue again), never `sentAt` or `sends` (CWA-32, Joel 2026-12-06: "CWA-32 B";
+ * CWA-40, Joel 2026-12-07: "we want to track jobs that are our problem even while they are in
+ * the process of being resolved"). So the evening resend and the moderators' "a problem on our
+ * side" (fn::media::our_problem's `unanswered`) read the job as if the run never happened: the
+ * mark stays, and a job the next 18:00 resend would send anyway is sent then too, even a few
+ * hours after this run (a harmless duplicate). The run's wide event lists every send.
  */
 const RESENT_BY_HAND = `UPDATE type::record('mediaJob', $job)
-  SET sentAt = time::now(), reasons = array::union(reasons, ['resent'])
+  SET reasons = array::union(reasons, ['resent'])
   WHERE doneAt = NONE RETURN NONE`;
 
 /** An open job as a resend sends it. */
@@ -323,9 +326,9 @@ const BEFORE_ALL = '1970-01-01T00:00:00Z';
 /**
  * The hand-run resend (CWA-7, Joel 2026-12-05: "CWA-7 C make sure this is well document and
  * accessible for agents to execute"): every open job goes to the queue once, whatever its
- * `sends` or age, its time recorded in `sentAt` but not counted in `sends` ({@link RESENT_BY_HAND}). For when the workers were away so
- * long that Pub/Sub's copies (kept 31 days) are gone and the evening resend's three evenings are
- * over. No trigger starts it (modules/gcp/housekeeping.tf); a person or an agent does, by the
+ * `sends` or age, leaving its `sentAt` and `sends` as they were ({@link RESENT_BY_HAND}). For
+ * when the workers were away so long that Pub/Sub's copies (kept 31 days) are gone and the
+ * evening resend's three evenings are over. No trigger starts it (modules/gcp/housekeeping.tf); a person or an agent does, by the
  * steps in docs/runbooks/media.md.
  *
  * It sends every open job in one run, a page of `maxDeletions` at a time, never stopping at

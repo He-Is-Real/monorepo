@@ -82,8 +82,10 @@ never sent, written) over 12 hours ago, to the `media-jobs` queue again, and rec
 A job sent the same evening isn't doubled; a duplicate is harmless anyway.
 
 **By hand only:** **`media-resend-all`** sends every media job that hasn't ended to the
-`media-jobs` queue once, whatever its send count or age, and records each send's time (`sentAt`) but
-not in the job's send count (`sends`; CWA-32), so the 18:00 resend and the moderators' list count as if it never ran. It
+`media-jobs` queue once, whatever its send count or age. It changes neither the job's last send time
+(`sentAt`) nor its send count (`sends`; CWA-32, CWA-40), so the 18:00 resend and the moderators' list
+read the job as if it never ran: a job marked "a problem on our side" keeps the mark, and a job the
+next 18:00 resend would send anyway is sent then too, even a few hours after this run (harmless). It
 sends them all in one run, reading `max_deletions` at a time, so `more` is always `false`. Instead of
 the chore line it writes one wide event (`event: "job"`, `job.name: media-resend-all`) with the
 same counts, its `ref`, `job.duration_ms`, the database's and Pub/Sub's timings and its outcome;
