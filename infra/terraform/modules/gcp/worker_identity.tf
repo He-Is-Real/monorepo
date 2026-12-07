@@ -286,7 +286,9 @@ resource "google_cloud_run_v2_service" "worker_enrol" {
 
     scaling {
       min_instance_count = 0
-      # One copy caps what a flood of requests can cost (free tier: refusals only, no signing).
+      # One copy caps how much a flood of requests can run at once. A refusal never reaches KMS,
+      # but it still costs Cloud Run time, a request and a log event: a sustained flood goes
+      # beyond the free allowance, capped to this one instance.
       max_instance_count = 1
     }
 

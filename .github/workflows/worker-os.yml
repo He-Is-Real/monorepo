@@ -20,6 +20,11 @@ on:
       - apps/worker-agent/**
       - libs/worker-identity/**
       - libs/logging/**
+      # The agent bundles its dependencies: a lockfile-only update (or an override, or a path
+      # mapping) changes the installed agent too.
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
       - tools/scripts/worker-disk.sh
       - .github/workflows/worker-os.yml
   push:
@@ -29,6 +34,11 @@ on:
       - apps/worker-agent/**
       - libs/worker-identity/**
       - libs/logging/**
+      # The agent bundles its dependencies: a lockfile-only update (or an override, or a path
+      # mapping) changes the installed agent too.
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
       - tools/scripts/worker-disk.sh
       - .github/workflows/worker-os.yml
 
