@@ -201,7 +201,7 @@ submit tries Bunny again. If it keeps happening for everyone, check Bunny's stat
 api-user can sign picture links (its `BUNNY_IMAGES_*` settings and the images token key). Bunny
 answering `Origin returned HTTP 403` means the images pull zone refused the 15-second link: it
 expired before Bunny fetched it (Bunny slower than 15 seconds), or the signing machine's clock is
-off by more than a few seconds (a laptop without time sync: local runs against dev Bunny).
+off by more than a few seconds (a developer's machine without time sync: its runs against dev Bunny).
 
 **A removed picture showing on a published video** (accepted as known, Joel, 2026-11-17):
 Bunny downloaded an earlier send's picture in time but saved it more than 20 seconds later, after

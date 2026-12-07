@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One OpenTofu entry point for CI and laptops.
+# One OpenTofu entry point for CI and developers' machines.
 #
 #   tools/scripts/tf.sh <root> <tofu args...>       tofu -chdir=infra/terraform/live/dev/<root> ...
 #                                                    (org: infra/terraform/live/org)

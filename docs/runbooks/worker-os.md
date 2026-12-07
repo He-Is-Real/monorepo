@@ -117,7 +117,7 @@ flowchart TB
     releases[(Release per published image, public: worker-os-pc.img.xz, worker-os-pi.img.xz)]
     artefact[(A pull request's artifacts: both disk files, 7 days)]
   end
-  subgraph laptop[Anyone's computer: Windows, Mac or Linux]
+  subgraph computer[Anyone's computer: Windows, Mac or Linux]
     imager[Raspberry Pi Imager, balenaEtcher, Rufus or dd]
     script[Linux only: tools/scripts/worker-disk.sh]
     vm[The PC image as a virtual machine]
