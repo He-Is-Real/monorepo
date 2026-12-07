@@ -21,6 +21,8 @@ info:
     - The answer says which environment enrolled the machine (CWA-24).
     - A refusal is logged with the machine name and the SHA-256 of its key, never more; the
       request body is never logged. `tools/scripts/worker-pending.sh` lists refused machines.
+    - Each address may try 10 times a minute (WES-5); past that it gets the generic `5XX`,
+      like any other failure.
   contact:
     name: He Is Real Today
     url: https://www.heisreal.today

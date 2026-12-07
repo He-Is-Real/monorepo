@@ -277,8 +277,11 @@ resource "google_cloud_run_v2_service" "worker_enrol" {
 
   # Open to the internet (WES-1 A): a machine has no Google identity before it enrols. Public =
   # Cloud Run skips the invoker check, as for the APIs (the organisation refuses allUsers
-  # bindings). The route itself admits only a name listed with its key.
-  ingress              = "INGRESS_TRAFFIC_ALL"
+  # bindings). The route itself admits only a name listed with its key, and each address may try
+  # 10 times a minute (WES-5). enrol_open = false closes the door when it is flooded anyway:
+  # internal traffic only, so Google's front end turns every internet request away before it
+  # reaches the service (docs/runbooks/worker-os.md, "Enrolment").
+  ingress              = var.worker_identity.enrol_open ? "INGRESS_TRAFFIC_ALL" : "INGRESS_TRAFFIC_INTERNAL_ONLY"
   invoker_iam_disabled = true
 
   template {

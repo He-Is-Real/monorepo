@@ -43,3 +43,11 @@ export function readPath(root: Record<string, unknown>, path: string): unknown {
   }
   return at;
 }
+
+/** Removes the field at `path`, if there is one. */
+export function removePath(root: Record<string, unknown>, path: string): void {
+  const keys = path.split('.');
+  const last = keys.pop() as string;
+  const parent = keys.length ? readPath(root, keys.join('.')) : root;
+  if (isObject(parent) && Object.hasOwn(parent, last)) delete parent[last];
+}

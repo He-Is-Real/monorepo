@@ -549,7 +549,9 @@ variable "worker_identity" {
     the machine's private tunnel address (the remote shell; unused here).
     certificate_lifetime_hours: how long each certificate lasts (default 24; machines renew every
     6, CWA-8b). ca_certificate: the authority's certificate (public PEM,
-    `tools/scripts/worker-identity.sh ca`); null until made, which creates only the key. Needs
+    `tools/scripts/worker-identity.sh ca`); null until made, which creates only the key.
+    enrol_open: whether worker-enrol takes requests from the internet (default true); false
+    closes the door when it is flooded (WES-5; docs/runbooks/worker-os.md, "Enrolment"). Needs
     media_ready (the media-worker account). null: none of it.
   EOT
   type = object({
@@ -559,6 +561,7 @@ variable "worker_identity" {
     }))
     certificate_lifetime_hours = optional(number, 24)
     ca_certificate             = optional(string)
+    enrol_open                 = optional(bool, true)
   })
   default = null
   validation {

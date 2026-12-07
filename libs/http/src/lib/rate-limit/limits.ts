@@ -26,6 +26,12 @@ export interface RateLimit {
   /** Requests allowed per caller in any `windowMs`; the next one gets the generic error. */
   limit: number;
   windowMs: number;
+  /**
+   * `first`: of a caller's refused requests, only the first in each `windowMs` is logged, and
+   * without the caller's address; the rest write nothing (WES-5). Otherwise every refused
+   * request's wide event is written.
+   */
+  refusalLog?: 'first';
 }
 
 export const RATE_LIMITS = {
@@ -65,6 +71,11 @@ export const RATE_LIMITS = {
   // sign-in, or not staff) count, and an address over the limit gets the generic error before
   // sign-in is checked. A signed-in moderator or admin is never counted.
   staffRefused: { limit: 10, windowMs: MINUTE },
+
+  // worker-enrol's one route, `POST /v1/enrolments`, per address (Joel 2026-12-07, WES-5: "all
+  // public endpoints must be limited"). A real machine tries every 5 minutes; a flood logs one
+  // line per address a minute, not one per request.
+  enrolments: { limit: 10, windowMs: MINUTE, refusalLog: 'first' },
 } as const satisfies Record<string, RateLimit>;
 
 export type RateLimitGroup = keyof typeof RATE_LIMITS;

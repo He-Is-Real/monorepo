@@ -20,7 +20,8 @@ import {
   type Store,
 } from 'express-rate-limit';
 import { sendServerError } from '../server-error';
-import { RATE_LIMITS, type RateLimitGroup } from './limits';
+import { FirstRefusals } from './first-refusals';
+import { RATE_LIMITS, type RateLimit, type RateLimitGroup } from './limits';
 import {
   callerKey,
   rateLimitsActive,
@@ -107,6 +108,8 @@ export interface MethodGroups {
  * with breaking or bypassing the rate limiter and being shown their progress"). Only our logs
  * say it was a limit: the request's wide event gets `rate_limit.group` and `decision`
  * (`allowed` or `refused`) and, when refused, `outcome: "rate_limited"` with its reference.
+ * A group with `refusalLog: 'first'` (worker-enrol's, WES-5) writes only a caller's first refused
+ * request in each window, without its address ({@link FirstRefusals}).
  */
 @Injectable()
 export class RateLimits implements OnModuleInit {
@@ -247,7 +250,11 @@ export class RateLimits implements OnModuleInit {
 
   private create(group: RateLimitGroup): RequestHandler {
     if (!this.active) return (_req, _res, next) => next();
-    const { limit, windowMs } = RATE_LIMITS[group];
+    const { limit, windowMs, refusalLog }: RateLimit = RATE_LIMITS[group];
+    const firstRefusals =
+      refusalLog === 'first'
+        ? new FirstRefusals(windowMs, this.now)
+        : undefined;
     const options: Partial<Options> = {
       windowMs,
       limit,
@@ -257,8 +264,9 @@ export class RateLimits implements OnModuleInit {
       legacyHeaders: false,
       keyGenerator: (req) =>
         group === 'website' ? 'website' : callerKey(req.ip ?? 'unknown'),
-      handler: (_req, res) => {
+      handler: (req, res) => {
         refused(group);
+        firstRefusals?.mark(callerKey(req.ip ?? 'unknown'));
         sendServerError(res);
       },
     };

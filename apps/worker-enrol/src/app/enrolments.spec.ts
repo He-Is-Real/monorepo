@@ -5,8 +5,9 @@ import {
   X509Certificate,
 } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { RATE_LIMIT_CLOCK, RATE_LIMITS_ACTIVE } from '@heisreal/http';
+import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import {
   enrolmentRequest,
   gcsNewestRecords,
@@ -19,6 +20,7 @@ import {
   publicKeyLine,
   type Signer,
 } from '@heisreal/worker-identity';
+import { AppModule } from './app.module';
 import { configure } from './configure';
 import {
   ENROL_CONFIG,
@@ -27,8 +29,6 @@ import {
   outsideCalls,
   SIGNER,
 } from './config';
-import { EnrolmentsController } from './enrolments.controller';
-import { ProblemFilter } from './problem.filter';
 
 // The real checks and certificate code; a local key stands in for the KMS key (same algorithm).
 const p256 = () => generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
@@ -93,22 +93,32 @@ function fakeStorage() {
 }
 
 const MACHINE = 'cw-3c970e1f22a4';
+const OTHER = 'cw-000000000001';
 
 let app: INestApplication;
 let url: string;
 let ours: Awaited<ReturnType<typeof authority>>;
 let records: NewestRecords;
 let machineKey: ReturnType<typeof p256>;
+let otherKey: ReturnType<typeof p256>;
 let logged: Record<string, unknown>[];
 let rawLines: string[];
 
-/** The enrol service as it runs (its wide events included), with a local key for the KMS key. */
-async function start(signer: Signer = ours.signer) {
+/**
+ * The enrol service as it runs: its real AppModule (rate limits and the error format) and its
+ * wide events. Only what reaches outside is swapped: a local key for the KMS key, the records
+ * bucket in memory, no Secret Manager. Rate limits are off, as everywhere off Cloud Run, unless
+ * `rateLimits` turns them on with the test's clock.
+ */
+async function start(
+  signer: Signer = ours.signer,
+  { rateLimits }: { rateLimits?: { now: () => number } } = {},
+) {
   const config: EnrolConfig = {
     ca: ours.ca,
     machines: new Map([
       [MACHINE, publicKeyLine(machineKey.publicKey)],
-      ['cw-000000000001', publicKeyLine(p256().publicKey)],
+      [OTHER, publicKeyLine(otherKey.publicKey)],
     ]),
     lifetimeHours: 24,
     renewEveryHours: 6,
@@ -116,29 +126,41 @@ async function start(signer: Signer = ours.signer) {
     kmsKeyVersion: 'unused',
     recordsBucket: 'unused',
   };
-  const moduleRef = await Test.createTestingModule({
-    controllers: [EnrolmentsController],
-    providers: [
-      { provide: APP_FILTER, useClass: ProblemFilter },
-      { provide: ENROL_CONFIG, useValue: config },
-      { provide: SIGNER, useValue: signer },
-      { provide: NEWEST, useValue: records },
-    ],
-  }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(ENROL_CONFIG)
+    .useValue(config)
+    .overrideProvider(SIGNER)
+    .useValue(signer)
+    .overrideProvider(NEWEST)
+    .useValue(records)
+    .overrideProvider(SECRET_MANAGER_CLIENT)
+    .useValue({})
+    .overrideProvider(SECRETS_PROJECT)
+    .useValue('test-project')
+    .overrideProvider(RATE_LIMITS_ACTIVE)
+    .useValue(!!rateLimits)
+    .overrideProvider(RATE_LIMIT_CLOCK)
+    .useValue(rateLimits?.now ?? Date.now)
+    .compile();
   app = moduleRef.createNestApplication({ logger: false });
   configure(app);
   await app.listen(0, '127.0.0.1');
   url = `${await app.getUrl()}/v1/enrolments`;
 }
 
-async function post(body: unknown) {
+async function post(body: unknown, from?: string) {
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      // The caller's address as Google's front end adds it (Express trusts that one hop).
+      ...(from ? { 'X-Forwarded-For': from } : {}),
+    },
     body: JSON.stringify(body),
   });
   return {
     status: res.status,
+    headers: res.headers,
     body: (await res.json()) as Record<string, unknown>,
   };
 }
@@ -156,6 +178,7 @@ beforeEach(async () => {
   ours = await authority();
   records = fakeStorage();
   machineKey = p256();
+  otherKey = p256();
   logged = [];
   rawLines = [];
   const capture = (line: unknown) => {
@@ -236,11 +259,7 @@ describe('POST /v1/enrolments', () => {
         'a proof not made by the key',
         () => ({
           ...enrolmentRequest('dev', MACHINE, machineKey.privateKey),
-          proof: enrolmentRequest(
-            'dev',
-            'cw-000000000001',
-            machineKey.privateKey,
-          ).proof,
+          proof: enrolmentRequest('dev', OTHER, machineKey.privateKey).proof,
         }),
         'bad_proof',
       ],
@@ -418,5 +437,108 @@ describe('POST /v1/enrolments', () => {
       gcs: { calls: 1, status: 404 },
       kms: { calls: 1, status: 500 },
     });
+  });
+});
+
+describe('POST /v1/enrolments rate limit', () => {
+  const MINUTE = 60_000;
+  // REQ-LIM-030's number, as the rule states it (never read from the code's own table).
+  const PER_ADDRESS = 10;
+  /** Our generic server error, the only thing a limited caller sees (REQ-LIM-019). */
+  const GENERIC = {
+    type: 'about:blank',
+    title: 'Internal server error',
+    status: 500,
+  };
+  let clock: number;
+
+  beforeEach(async () => {
+    await app.close();
+    // The start of a minute, so the test knows where each window begins.
+    clock = Date.UTC(2026, 11, 7, 12);
+    await start(ours.signer, { rateLimits: { now: () => clock } });
+  });
+
+  /** `times` malformed requests from `ip`, each answered 400 (they count all the same). */
+  async function tries(ip: string, times: number) {
+    for (let i = 0; i < times; i++) {
+      expect((await post({}, ip)).status).toBe(400);
+    }
+  }
+
+  const limitedEvents = () =>
+    logged.filter(
+      (e) => e['event'] === 'request' && e['outcome'] === 'rate_limited',
+    );
+
+  /** Waits for a request from another address to be logged: everything sent before it is. */
+  async function settled() {
+    await post({}, '198.51.100.99');
+    await vi.waitFor(() => {
+      const marker = logged.find(
+        (e) =>
+          e['event'] === 'request' &&
+          (e['client'] as { ip?: string } | undefined)?.ip === '198.51.100.99',
+      );
+      if (!marker) throw new Error('not yet');
+    });
+  }
+
+  it('lets an address try 10 times a minute, then gives it only the generic error until the window slides on (REQ-LIM-030, REQ-LIM-019)', async () => {
+    const ip = '203.0.113.10';
+    await tries(ip, PER_ADDRESS);
+    const limited = await post(
+      enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+      ip,
+    );
+    expect(limited.status).toBe(500);
+    expect(limited.headers.get('content-type')).toMatch(
+      /^application\/problem\+json/,
+    );
+    expect(limited.headers.get('cache-control')).toBe('no-store');
+    expect(limited.headers.get('retry-after')).toBeNull();
+    expect(limited.body).toEqual(GENERIC);
+    // Nothing was signed or recorded.
+    expect(await records.read(MACHINE)).toBeNull();
+
+    // Another address enrols as usual.
+    expect(
+      (
+        await post(
+          enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+          '203.0.113.11',
+        )
+      ).status,
+    ).toBe(201);
+
+    clock += 2 * MINUTE;
+    expect(
+      (await post(enrolmentRequest('dev', OTHER, otherKey.privateKey), ip))
+        .status,
+    ).toBe(201);
+  });
+
+  it("logs only an address's first refusal in each minute, naming the group and never the address (REQ-LIM-031, REQ-LIM-021)", async () => {
+    const ip = '203.0.113.20';
+    await tries(ip, PER_ADDRESS);
+    for (let i = 0; i < 5; i++) expect((await post({}, ip)).status).toBe(500);
+    await settled();
+    expect(limitedEvents()).toHaveLength(1);
+    const [line] = limitedEvents();
+    expect(line?.['rate_limit']).toEqual({
+      group: 'enrolments',
+      decision: 'refused',
+    });
+    expect(JSON.stringify(line)).not.toContain(ip);
+
+    // A minute on, the address is still over (its earlier tries still count, weighted): its
+    // first refusal in this minute is logged, the rest are not.
+    clock += MINUTE + 1000;
+    for (let i = 0; i < 3; i++) expect((await post({}, ip)).status).toBe(500);
+    await settled();
+    expect(limitedEvents()).toHaveLength(2);
+    for (const event of limitedEvents()) {
+      expect(JSON.stringify(event)).not.toContain(ip);
+    }
   });
 });

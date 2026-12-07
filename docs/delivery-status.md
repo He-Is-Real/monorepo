@@ -184,6 +184,8 @@ Bring in the 24 existing testimonies. Before that:
 
 - ✅ UK-only settings for the whole Google organisation
 - ✅ Limits on how often one visitor can ask the site and its services
+- ✅ The door worker machines sign in through is limited too, and can be closed quickly if it is flooded
+- ⏸ Whether the notices the sign-in service and the video host send us get a limit too; waiting for Joel
 - ⚪ The heisreal.today domain and the real sign-in service
 - ⚪ Cloudflare's "Always Use HTTPS" turned on for the domain, so every visit uses a secure connection
 - ⚪ Stripe switched from test mode to real payments (after a Stripe tool fix)

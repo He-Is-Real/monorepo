@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none; counts live only in each running copy's memory.
-Next id: REQ-LIM-030
+Next id: REQ-LIM-032
 
 ## The numbers
 
@@ -18,6 +18,8 @@ Each number is per caller and per running copy of the service.
 - **REQ-LIM-007** When an address goes over the staff API's limit, its next requests get the generic error before sign-in is checked, for up to a minute, so a Moderator sharing that address (for example a church network) is blocked there too. [RL-2]
 - **REQ-LIM-008** When the staff API refuses a Moderator an Admin-only page or action, that refusal does not count towards the limit. [RL-2]
 - **REQ-LIM-009** Every service's health check allows 60 a minute. [RL-2]
+- **REQ-LIM-030** The enrolment service, where worker machines get their first certificate, allows each address 10 tries a minute. [WES-5]
+  Why: a real machine tries once every 5 minutes.
 
 ## How callers are counted
 
@@ -39,3 +41,5 @@ Each number is per caller and per running copy of the service.
   Why: people must not see their progress while trying to break or bypass the limiter.
 - **REQ-LIM-020** When the website limits a caller, it answers exactly as when a page crashes, with the error page "Something went wrong. Please try again later." and "Try again", for page loads, in-site navigation and server actions alike. [RL-5]
 - **REQ-LIM-021** Only our private logs say a caller was limited: one line when a caller first goes over, naming the group, never the address. [RL-5]
+- **REQ-LIM-031** While an address stays over the enrolment service's limit, only its first refused try in each minute is logged; the rest are not logged at all. [WES-5]
+  Why: a flood would otherwise write a log line per request, which costs money.
