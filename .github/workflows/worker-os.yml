@@ -2,10 +2,11 @@ name: Worker OS
 
 # The worker operating system: one build file, two images (CWA-29, CWA-30). A pull
 # request builds both; a merge to main also pushes both to GitHub's container registry and
-# moves their dev tag, which the machines follow (CWA-3, CWA-16). The Pi job also makes the
-# disk file a PC writes to a Pi's card (tools/scripts/worker-card.sh), on an Arm runner
-# because bootc cannot install an Arm image under emulation. Guide:
-# docs/runbooks/worker-os.md.
+# moves their dev tag, which the machines follow (CWA-3, CWA-16). Each job also makes its
+# machine's disk file (tools/scripts/worker-disk.sh), on a runner of that machine's processor
+# because bootc cannot install an image under emulation. A pull request keeps both files as
+# artifacts for 7 days, to test that pull request; a merge to main publishes both as files of a
+# public pre-release, one per published image (CWA-41). Guide: docs/runbooks/worker-os.md.
 #
 # These images use Podman (as root), where the rest of the repository uses Docker, because bootc
 # reads images from Podman's store (containers-storage) and checks signatures through the same
@@ -15,13 +16,13 @@ on:
   pull_request:
     paths:
       - infra/worker-os/**
-      - tools/scripts/worker-card.sh
+      - tools/scripts/worker-disk.sh
       - .github/workflows/worker-os.yml
   push:
     branches: [main]
     paths:
       - infra/worker-os/**
-      - tools/scripts/worker-card.sh
+      - tools/scripts/worker-disk.sh
       - .github/workflows/worker-os.yml
 
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
@@ -62,27 +63,23 @@ jobs:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
         run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
-      - if: matrix.machine == 'pi'
-        name: Make the Pi disk file
-        # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi
-        # grows the last partition to fill its card at first start.
+      - name: Make the ${{ matrix.machine }} disk file
+        env:
+          MACHINE: ${{ matrix.machine }}
         run: |
-          truncate -s 8G worker-os-pi.raw
-          loop="$(sudo losetup -fP --show worker-os-pi.raw)"
-          tools/scripts/worker-card.sh --yes --image localhost/worker-os-pi:build "$loop"
-          sudo losetup -d "$loop"
-          zstd -q -T0 -10 --rm worker-os-pi.raw -o worker-os-pi.raw.zst
-          ls -l worker-os-pi.raw.zst
-      - if: matrix.machine == 'pi'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
+            --output "worker-os-$MACHINE.img.xz"
+          echo "| $MACHINE | $(stat -c %s "worker-os-$MACHINE.img.xz") bytes |" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          # Its own name, so a pull request's disk file is never taken for main's.
-          name: worker-os-pi-disk-pull-request
-          path: worker-os-pi.raw.zst
+          # Its own name, so a pull request's disk file is never taken for a published one.
+          name: worker-os-${{ matrix.machine }}-disk-pull-request
+          path: worker-os-${{ matrix.machine }}.img.xz
           compression-level: 0
           retention-days: 7
 
-  # A merge to main: the same build, then push and move the dev tag.
+  # A merge to main: the same build, then push and move the dev tag, and make the disk file
+  # for the release job.
   publish:
     if: github.event_name == 'push'
     strategy:
@@ -124,21 +121,61 @@ jobs:
             sudo podman push -q --digestfile digest "$image:$tag"
           done
           echo "| $MACHINE | \`$image@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
-      - if: matrix.machine == 'pi'
-        name: Make the Pi disk file
-        # The card script, natively on Arm, against a file instead of a card. 8 GiB: the Pi
-        # grows the last partition to fill its card at first start.
+          echo "$image@$(cat digest)" > "worker-os-$MACHINE.digest"
+      - name: Make the ${{ matrix.machine }} disk file
+        env:
+          MACHINE: ${{ matrix.machine }}
         run: |
-          truncate -s 8G worker-os-pi.raw
-          loop="$(sudo losetup -fP --show worker-os-pi.raw)"
-          tools/scripts/worker-card.sh --yes --image localhost/worker-os-pi:build "$loop"
-          sudo losetup -d "$loop"
-          zstd -q -T0 -10 --rm worker-os-pi.raw -o worker-os-pi.raw.zst
-          ls -l worker-os-pi.raw.zst
-      - if: matrix.machine == 'pi'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+          tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
+            --output "worker-os-$MACHINE.img.xz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: worker-os-pi-disk
-          path: worker-os-pi.raw.zst
+          # Only handed to the release job below, which publishes it.
+          name: worker-os-${{ matrix.machine }}-release
+          path: |
+            worker-os-${{ matrix.machine }}.img.xz
+            worker-os-${{ matrix.machine }}.digest
           compression-level: 0
-          retention-days: 7
+          retention-days: 1
+
+  # Both disk files as one public pre-release per published image, so anyone can download one
+  # without signing in. A pre-release is never the repository's "Latest" release.
+  release:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # create the release and its tag
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: worker-os-*-release
+          merge-multiple: true
+          path: release
+      - name: Publish the disk files
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: release
+        run: |
+          # GitHub refuses a release file of 2 GiB or more.
+          for file in worker-os-pc.img.xz worker-os-pi.img.xz; do
+            size="$(stat -c %s "$file")"
+            echo "$file: $size bytes"
+            [ "$size" -lt 2147483648 ] || { echo "$file is 2 GiB or more, over GitHub's limit for a release file"; exit 1; }
+          done
+          date="$(date -u +%Y-%m-%d)"
+          tag="worker-os-$date-${GITHUB_SHA::7}"
+          notes="$(printf '%s\n' \
+            "Worker OS disk files from commit $GITHUB_SHA, built from these images:" "" \
+            "- worker-os-pc.img.xz (64-bit Intel and AMD PCs): \`$(cat worker-os-pc.digest)\`" \
+            "- worker-os-pi.img.xz (Raspberry Pi 4 Model B): \`$(cat worker-os-pi.digest)\`" "" \
+            "Write one with Raspberry Pi Imager, balenaEtcher, Rufus or dd. The machine then follows the dev tag and updates itself." \
+            "Guide: docs/runbooks/worker-os.md.")"
+          # A re-run of the same commit on the same day replaces the files of its release.
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" -R "$GITHUB_REPOSITORY" --clobber worker-os-pc.img.xz worker-os-pi.img.xz
+            gh release edit "$tag" -R "$GITHUB_REPOSITORY" --notes "$notes"
+          else
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "Worker OS $date (${GITHUB_SHA::7})" --notes "$notes" worker-os-pc.img.xz worker-os-pi.img.xz
+          fi
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

@@ -1,9 +1,9 @@
 # The worker operating system: one build file, two images (CWA-29, CWA-30).
 #   linux/amd64 -> ghcr.io/he-is-real/worker-os-pc (64-bit Intel and AMD PCs)
 #   linux/arm64 -> ghcr.io/he-is-real/worker-os-pi (Raspberry Pi 4 Model B)
-# Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update
-# and hardening settings in rootfs/, and on the Pi only its console, Wi-Fi and
-# card growing (pi/). No worker yet. How to build, test and write a card:
+# Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update,
+# hardening, console, Wi-Fi and disk-growing settings in rootfs/, and on the Pi only its start
+# files and Wi-Fi chip settings. No worker yet. How to build, test and make a disk file:
 # docs/runbooks/worker-os.md.
 #
 #   sudo podman build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
@@ -20,24 +20,26 @@ LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today worker operating system (bootc)"
 
 COPY rootfs/ /
-# Pi-only files; the RUN step below moves them into place on arm64 and deletes them on amd64.
-COPY pi/ /usr/lib/worker-os/pi-files/
 
-# The Pi starts from files at the root of its first (FAT) partition: the firmware, config.txt,
-# the device trees and U-Boot, which then starts GRUB the usual EFI way. bootupd puts only the
-# EFI files there, so the image keeps a copy of the rest in /usr/lib/worker-os/pi-boot and
-# tools/scripts/worker-card.sh copies it onto the card after `bootc install`. The
-# packages are removed again: /boot must stay empty in a bootc image, and a firmware on a card
-# changes only when the card is written again (CWA-30). The list of what was copied stays.
-# The Pi's screen is Fedora's kmscon console on tty1, set by pi/etc/kmscon/kmscon.conf to log
-# in as root by itself (CWA-36) in a large Terminus font for a small screen (CWA-37); getty's
-# autologin stays only as the fallback kmscon's unit starts if kmscon fails. Wi-Fi is set up
-# there with nmtui or nmcli (CWA-38): the built-in chip's firmware with the Pi 4's own settings
-# file, NetworkManager's Wi-Fi plugin and the radio rules per country. The root partition grows
-# to fill the card at first start through Fedora's bootc-generic-growpart.service, which a
-# drop-in lets run on bare metal; the build fails if that unit's conditions change, since the
-# drop-in clears and sets them again. The test, grep, ls, find and rpm lines fail the build if
-# a package stops shipping a file the Pi needs or the console or growing is no longer set up.
+# Both images share one console, Wi-Fi tools and disk growing (CWA-43); only what is tied to the
+# Pi's hardware is in the arm64 branch.
+# - Console: Fedora's kmscon on tty1, set by rootfs/etc/kmscon/kmscon.conf to log in as root by
+#   itself (CWA-36) in a large Terminus font (CWA-37); getty's autologin stays only as the
+#   fallback kmscon's unit starts if kmscon fails.
+# - Wi-Fi, set up at that console with nmtui or nmcli (CWA-38): NetworkManager's Wi-Fi plugin
+#   and the radio rules per country.
+# - The root partition grows to fill the disk at first start through Fedora's
+#   bootc-generic-growpart.service, which a drop-in lets run on bare metal; the build fails if
+#   that unit's conditions change, since the drop-in clears and sets them again.
+# - Pi only: the Pi starts from files at the root of its first (FAT) partition: the firmware,
+#   config.txt, the device trees and U-Boot, which then starts GRUB the usual EFI way. bootupd
+#   puts only the EFI files there, so the image keeps a copy of the rest in
+#   /usr/lib/worker-os/pi-boot and tools/scripts/worker-disk.sh copies it onto the disk after
+#   `bootc install`. The packages are removed again: /boot must stay empty in a bootc image, and
+#   the firmware on a card changes only when the card is written again (CWA-30). The list of what
+#   was copied stays. Also the Pi's watchdog driver and its Wi-Fi chip's settings file.
+# The test, grep, ls, find and rpm lines fail the build if a package stops shipping a file a
+# machine needs or the console or growing is no longer set up.
 RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     set -eux; \
     if [ "$TARGETARCH" = arm64 ]; then \
@@ -49,34 +51,33 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
       dnf -y remove bcm2711-firmware uboot-images-armv8; \
       rm -rf /boot/efi; \
       echo bcm2835_wdt > /usr/lib/modules-load.d/worker-os-watchdog.conf; \
-      dnf -y install terminus-fonts-console brcmfmac-firmware wireless-regdb \
-        NetworkManager-wifi NetworkManager-tui; \
-      cp -a /usr/lib/worker-os/pi-files/. /; \
-      rpm -q kmscon; \
-      test -L /etc/systemd/system/getty.target.wants/kmsconvt@tty1.service; \
-      grep -qx 'ExecStart=kmscon --vt=%I --no-switchvt' /usr/lib/systemd/system/kmsconvt@.service; \
-      grep -qx 'OnFailure=getty@%i.service' /usr/lib/systemd/system/kmsconvt@.service; \
-      kmscon --help | grep -q -- '--font-engine'; \
-      test -e /usr/lib64/kmscon/mod-psf.so; \
-      grep -qx 'font-engine=psf' /etc/kmscon/kmscon.conf; \
-      grep -qx 'font-size=32' /etc/kmscon/kmscon.conf; \
-      grep -qx 'login=/usr/bin/login -p -f root' /etc/kmscon/kmscon.conf; \
-      test -e "$(sed -n 's/^font-name=//p' /etc/kmscon/kmscon.conf)"; \
-      test -x /usr/bin/login; \
-      test -x /usr/bin/agetty; \
-      test "$(grep '^Condition' /usr/lib/systemd/system/bootc-generic-growpart.service | sort | tr '\n' ' ')" = \
-        'ConditionPathExists=/usr/bin/growpart ConditionPathIsMountPoint=/sysroot ConditionVirtualization=vm '; \
-      test -L /usr/lib/systemd/system/local-fs.target.wants/bootc-generic-growpart.service; \
-      grep -q NOCHANGE /usr/libexec/bootc-generic-growpart; \
-      test -x /usr/bin/growpart; \
-      test -x /usr/lib/systemd/systemd-growfs; \
-      test -s /usr/lib/systemd/system/bootc-generic-growpart.service.d/50-worker-os.conf; \
+      dnf -y install brcmfmac-firmware; \
       ls /usr/lib/firmware/brcm/brcmfmac43455-sdio.bin* \
         '/usr/lib/firmware/brcm/brcmfmac43455-sdio.Raspberry Pi Foundation-Raspberry Pi 4 Model B.txt'*; \
       find /usr/lib/modules -name 'brcmfmac.ko*' | grep -q .; \
-      rpm -q NetworkManager wpa_supplicant; \
     fi; \
-    rm -rf /usr/lib/worker-os/pi-files; \
+    dnf -y install terminus-fonts-console wireless-regdb NetworkManager-wifi NetworkManager-tui; \
+    rpm -q kmscon NetworkManager wpa_supplicant; \
+    test -L /etc/systemd/system/getty.target.wants/kmsconvt@tty1.service; \
+    grep -qx 'ExecStart=kmscon --vt=%I --no-switchvt' /usr/lib/systemd/system/kmsconvt@.service; \
+    grep -qx 'OnFailure=getty@%i.service' /usr/lib/systemd/system/kmsconvt@.service; \
+    kmscon --help | grep -q -- '--font-engine'; \
+    test -e /usr/lib64/kmscon/mod-psf.so; \
+    grep -qx 'font-engine=psf' /etc/kmscon/kmscon.conf; \
+    grep -qx 'font-size=32' /etc/kmscon/kmscon.conf; \
+    grep -qx 'login=/usr/bin/login -p -f root' /etc/kmscon/kmscon.conf; \
+    test -e "$(sed -n 's/^font-name=//p' /etc/kmscon/kmscon.conf)"; \
+    grep -qxF 'ExecStart=-/usr/bin/agetty --autologin root --noreset --noclear - ${TERM}' \
+      /usr/lib/systemd/system/getty@tty1.service.d/50-worker-os-autologin.conf; \
+    test -x /usr/bin/login; \
+    test -x /usr/bin/agetty; \
+    test "$(grep '^Condition' /usr/lib/systemd/system/bootc-generic-growpart.service | sort | tr '\n' ' ')" = \
+      'ConditionPathExists=/usr/bin/growpart ConditionPathIsMountPoint=/sysroot ConditionVirtualization=vm '; \
+    test -L /usr/lib/systemd/system/local-fs.target.wants/bootc-generic-growpart.service; \
+    grep -q NOCHANGE /usr/libexec/bootc-generic-growpart; \
+    test -x /usr/bin/growpart; \
+    test -x /usr/lib/systemd/systemd-growfs; \
+    test -s /usr/lib/systemd/system/bootc-generic-growpart.service.d/50-worker-os.conf; \
     systemctl enable nftables.service worker-os-time-warning.timer; \
     dnf clean all; \
     rm -rf /run/dnf

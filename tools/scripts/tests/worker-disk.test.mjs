@@ -1,0 +1,158 @@
+// tools/scripts/worker-disk.sh turns a container image into a disk file and touches nothing
+// else: it refuses what it cannot make, installs through a loop device it makes over its own
+// new file, points the machine at the target's dev tag whatever image it installed, and leaves
+// no loop device or half-made file behind. sudo, uname and xz are stubs on the script's PATH that
+// record each call, so nothing runs as root and no image is installed. CI's "Worker OS" workflow
+// runs the real script for both targets, which is where a disk file is proved to install.
+//
+//   node --test tools/scripts/tests/
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../worker-disk.sh', import.meta.url));
+const work = mkdtempSync(join(tmpdir(), 'worker-disk-test-'));
+after(() => rmSync(work, { recursive: true, force: true }));
+
+const calls = join(work, 'calls');
+const bin = mkdtempSync(join(work, 'bin-'));
+const write = (name, body) => {
+  writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
+  chmodSync(join(bin, name), 0o755);
+};
+// `sudo losetup -fP --show <file>` answers a made-up loop device; `sudo podman run` (the
+// install) succeeds unless INSTALL=fail; every other sudo call succeeds and does nothing.
+write(
+  'sudo',
+  `echo "sudo $*" >> "${calls}"
+case "$1 $2" in
+  "losetup -fP") echo /dev/loop-test ;;
+  "podman run") [ "$INSTALL" != fail ] ;;
+esac`,
+);
+write('uname', '[ "$1" = -m ] && echo "$MACHINE" || /usr/bin/uname "$@"');
+// Like xz: replaces the file with a compressed one beside it.
+write('xz', `echo "xz $*" >> "${calls}"; f="\${@: -1}"; mv "$f" "$f.xz"`);
+
+const run = (args, { machine = 'x86_64', install = 'ok' } = {}) => {
+  rmSync(calls, { force: true });
+  const r = spawnSync('bash', [script, ...args], {
+    encoding: 'utf8',
+    cwd: work,
+    env: {
+      PATH: `${bin}:/usr/bin:/bin`,
+      MACHINE: machine,
+      INSTALL: install,
+    },
+  });
+  const recorded = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
+  return { ...r, lines: recorded.trim().split('\n').filter(Boolean) };
+};
+
+test('refuses without a target, or with one it does not know', () => {
+  for (const args of [[], ['--target', 'mac']]) {
+    const r = run(args);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /give --target pi or --target pc/);
+    assert.deepEqual(r.lines, []);
+  }
+});
+
+test("refuses a target whose processor is not this machine's", () => {
+  const pi = run(['--target', 'pi'], { machine: 'x86_64' });
+  assert.equal(pi.status, 1);
+  assert.match(pi.stderr, /needs a aarch64 machine; this is x86_64/);
+  const pc = run(['--target', 'pc'], { machine: 'aarch64' });
+  assert.equal(pc.status, 1);
+  assert.match(pc.stderr, /needs a x86_64 machine; this is aarch64/);
+  assert.deepEqual([...pi.lines, ...pc.lines], []);
+});
+
+test('refuses an output that is not an .img.xz or .img file', () => {
+  const r = run(['--target', 'pc', '--output', join(work, 'pc.raw')]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /must end in \.img\.xz/);
+});
+
+test('refuses to replace a file that already exists', () => {
+  const output = join(work, 'existing.img.xz');
+  writeFileSync(output, 'kept');
+  const r = run(['--target', 'pc', '--output', output]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /already exists/);
+  assert.equal(readFileSync(output, 'utf8'), 'kept');
+  assert.deepEqual(r.lines, []);
+});
+
+test('installs a local image through its own loop device, pointed at the dev tag, then compresses', () => {
+  const output = join(work, 'pi.img.xz');
+  const r = run(
+    [
+      '--target',
+      'pi',
+      '--source',
+      'localhost/worker-os-pi:build',
+      '--output',
+      output,
+    ],
+    { machine: 'aarch64' },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const at = (prefix) => r.lines.findIndex((l) => l.startsWith(prefix));
+  const attach = at(`sudo losetup -fP --show ${join(work, 'pi.img')}`);
+  const install = at('sudo podman run');
+  const detach = at('sudo losetup -d /dev/loop-test');
+  const compress = at(`xz -T0 ${join(work, 'pi.img')}`);
+  assert.ok(
+    attach >= 0 && attach < install && install < detach && detach < compress,
+    r.lines.join('\n'),
+  );
+  const line = r.lines[install];
+  assert.match(line, / -e DEVICE=\/dev\/loop-test /);
+  assert.match(line, / -e TARGET=pi /);
+  assert.match(line, / -e TARGET_REF=ghcr\.io\/he-is-real\/worker-os-pi:dev /);
+  assert.match(line, / --platform linux\/arm64 /);
+  assert.match(line, / localhost\/worker-os-pi:build bash /);
+  // A local image is used as it is, never pulled.
+  assert.equal(at('sudo podman pull'), -1);
+  assert.ok(existsSync(output));
+  assert.ok(!existsSync(join(work, 'pi.img')));
+});
+
+test('pulls the PC dev tag by default', () => {
+  const output = join(work, 'pc.img');
+  const r = run(['--target', 'pc', '--output', output]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(
+    r.lines.includes(
+      'sudo podman pull --platform linux/amd64 ghcr.io/he-is-real/worker-os-pc:dev',
+    ),
+    r.lines.join('\n'),
+  );
+  // An .img output is left uncompressed.
+  assert.ok(!r.lines.some((l) => l.startsWith('xz')));
+  assert.ok(existsSync(output));
+});
+
+test('a failed install leaves no loop device and no half-made file', () => {
+  const output = join(work, 'failed.img.xz');
+  const r = run(['--target', 'pc', '--output', output], { install: 'fail' });
+  assert.notEqual(r.status, 0);
+  assert.ok(
+    r.lines.includes('sudo losetup -d /dev/loop-test'),
+    r.lines.join('\n'),
+  );
+  assert.ok(!existsSync(join(work, 'failed.img')));
+  assert.ok(!existsSync(output));
+});

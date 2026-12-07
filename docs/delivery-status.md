@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-06
+Where the build is, in plain words. **Last updated:** 2026-12-07
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -161,7 +161,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 ## M7 Background AI 🟡
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
-- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself; left: the first Pi started from a card, then sign-in, remote access and a worker on it
+- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; left: the first Pi started from a card, then sign-in, remote access and a worker on it
 
 ## M8 Embeddable widgets ⚪
 
