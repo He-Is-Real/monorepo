@@ -15,4 +15,5 @@ images = {
   "workflow"        = "main" # the media result writer (media ready, M2)
   "cert-signer"     = "main" # the worker identity signing service (W1-A)
   "worker-enrol"    = "main" # the worker enrolment service (CWA-4, WES-1)
+  "shell-signer"    = "main" # 10-minute shell certificates (CWA-21, WES-3)
 }
