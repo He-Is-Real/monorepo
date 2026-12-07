@@ -1,0 +1,11 @@
+{
+  "environment": "dev",
+  "enrolUrl": "https://worker-enrol-236063168938.europe-west2.run.app",
+  "project": "heisreal-dev",
+  "projectNumber": "236063168938",
+  "pool": "workers",
+  "provider": "worker-ca",
+  "serviceAccount": "media-worker@heisreal-dev.iam.gserviceaccount.com",
+  "signerUrl": "https://cert-signer-236063168938.europe-west2.run.app",
+  "caCertificate": "-----BEGIN CERTIFICATE-----\nMIIB3DCCAYKgAwIBAgIQYSlmAkFoXna1Nj+i9qIc6TAKBggqhkjOPQQDAjBOMRkw\nFwYDVQQKDBBIZSBJcyBSZWFsIFRvZGF5MTEwLwYDVQQDDChIZSBJcyBSZWFsIGhl\naXNyZWFsLWRldiB3b3JrZXIgYXV0aG9yaXR5MB4XDTI2MTEwOTE4NTExN1oXDTMx\nMTEwOTE4NTExN1owTjEZMBcGA1UECgwQSGUgSXMgUmVhbCBUb2RheTExMC8GA1UE\nAwwoSGUgSXMgUmVhbCBoZWlzcmVhbC1kZXYgd29ya2VyIGF1dGhvcml0eTBZMBMG\nByqGSM49AgEGCCqGSM49AwEHA0IABGmZNsW76HQlSKSA01KJNvm6pG5ObgMgxEkl\ngtcz9gsxjRVO5zaLrSfvVuIznszH2MGtnDloBtLAPUJn4vggIvWjQjBAMA8GA1Ud\nEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBRB+1NF5XKSAlvi\nFAWQCo4mBFXhqTAKBggqhkjOPQQDAgNIADBFAiAQxYps9SQE6EfCtpQWUYBQ5tAk\nsOj9xh7ZDVYnmzKT3AIhAOnHkvKPe/6dhq5Psou05DbUzmzp/Sy7iHfaPTZbFwQE\n-----END CERTIFICATE-----\n"
+}

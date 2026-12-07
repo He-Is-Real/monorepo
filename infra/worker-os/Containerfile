@@ -3,9 +3,13 @@
 #   linux/arm64 -> ghcr.io/he-is-real/worker-os-pi (Raspberry Pi 4 Model B)
 # Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update,
 # hardening, console, Wi-Fi and disk-growing settings in rootfs/, and on the Pi only its start
-# files and Wi-Fi chip settings. No worker yet. How to build, test and make a disk file:
-# docs/runbooks/worker-os.md.
+# files and Wi-Fi chip settings, and the certificate agent. No worker yet. How to build, test
+# and make a disk file: docs/runbooks/worker-os.md.
 #
+# The certificate agent (apps/worker-agent) is one JavaScript file built from the monorepo
+# first and copied here as agent/agent.js (git ignores it):
+#
+#   pnpm nx run worker-agent:image-file
 #   sudo podman build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
 #
 # A new Fedora release is a new tag and digest here, as an ordinary pull request. Take the
@@ -20,6 +24,7 @@ LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today worker operating system (bootc)"
 
 COPY rootfs/ /
+COPY agent/agent.js /usr/lib/worker-identity/agent.js
 
 # Both images share one console, Wi-Fi tools and disk growing (CWA-43); only what is tied to the
 # Pi's hardware is in the arm64 branch.
@@ -38,6 +43,10 @@ COPY rootfs/ /
 #   `bootc install`. The packages are removed again: /boot must stay empty in a bootc image, and
 #   the firmware on a card changes only when the card is written again (CWA-30). The list of what
 #   was copied stays. Also the Pi's watchdog driver and its Wi-Fi chip's settings file.
+# - The certificate agent (CWA-4, CWA-8b, CWA-8q): Fedora's Node.js 24 (the LTS line the
+#   monorepo runs) to run agent.js, and qrencode for the QR code on the screen. Its own user
+#   (sysusers.d), its two units, and the environments it may enrol in (public addresses and the
+#   authority's certificate, CWA-19).
 # The test, grep, ls, find and rpm lines fail the build if a package stops shipping a file a
 # machine needs or the console or growing is no longer set up.
 RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
@@ -57,6 +66,12 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
       find /usr/lib/modules -name 'brcmfmac.ko*' | grep -q .; \
     fi; \
     dnf -y install terminus-fonts-console wireless-regdb NetworkManager-wifi NetworkManager-tui; \
+    dnf -y install --setopt=install_weak_deps=False nodejs24 qrencode; \
+    /usr/bin/node-24 --version | grep -q '^v24\.'; \
+    /usr/bin/node-24 --check /usr/lib/worker-identity/agent.js; \
+    qrencode -t UTF8 -o - test >/dev/null; \
+    test -s /usr/lib/worker-identity/environments/dev.json; \
+    test -x /usr/bin/worker-identity; \
     rpm -q kmscon NetworkManager wpa_supplicant; \
     test -L /etc/systemd/system/getty.target.wants/kmsconvt@tty1.service; \
     grep -qx 'ExecStart=kmscon --vt=%I --no-switchvt' /usr/lib/systemd/system/kmsconvt@.service; \
@@ -78,7 +93,8 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     test -x /usr/bin/growpart; \
     test -x /usr/lib/systemd/systemd-growfs; \
     test -s /usr/lib/systemd/system/bootc-generic-growpart.service.d/50-worker-os.conf; \
-    systemctl enable nftables.service worker-os-time-warning.timer; \
+    systemctl enable nftables.service worker-os-time-warning.timer \
+      worker-identity-prepare.service worker-identity.service; \
     dnf clean all; \
     rm -rf /run/dnf
 

@@ -7,11 +7,17 @@
  *
  * The proof is a DER ECDSA (SHA-256) signature, sent in standard base64, over the UTF-8 bytes
  *
- *     enrol\n<machine>\n<signedAt>
+ *     enrol\n<environment>\n<machine>\n<signedAt>
  *
- * with `signedAt` exactly as sent. Neither a machine name nor an RFC 3339 time holds a line
- * break, so each message reads back one way only. It starts unlike a renewal proof
- * ("heisreal worker certificate renewal v1\n"), so one can never be used as the other.
+ * with `signedAt` exactly as sent and `environment` the enrol service's own (`dev`, `prod`), so a
+ * proof made for one environment is refused by the other. No part holds a line break, so each
+ * message reads back one way only. It starts unlike a renewal proof ("heisreal worker
+ * certificate renewal v1\n"), so one can never be used as the other.
+ *
+ * Each proof is good once: the service keeps the `signedAt` of the last enrolment it accepted for
+ * the machine (in the machine's newest-certificate record, newest.ts) and refuses any proof not
+ * signed later, and refuses one signed more than a minute ahead of its clock. So a request seen
+ * in transit cannot be sent again to reset the machine's newest certificate.
  *
  * The OpenTofu line holds the key as the base64 of its DER SubjectPublicKeyInfo (the body of its
  * PEM, on one line), so it fits a QR code on the machine's screen (CWA-8q).
@@ -19,8 +25,10 @@
 import { createPublicKey, type KeyObject, sign, verify } from 'node:crypto';
 import { MACHINE_NAME, p256 } from './certificates';
 
-/** How far a machine's clock may be from the service's (WES-2). */
+/** How far behind the service's clock a proof may have been signed (WES-2). */
 export const MAX_CLOCK_SKEW_MS = 5 * 60_000;
+/** How far ahead of the service's clock (a proof from the future could be held back and used later). */
+export const MAX_FUTURE_SKEW_MS = 60_000;
 
 /** An enrolment, as the enrol service receives it. */
 export interface EnrolmentRequest {
@@ -35,7 +43,12 @@ export interface EnrolmentRequest {
 
 /** Why an enrolment was refused: logged by the service, never sent back. */
 export type EnrolmentRefusal =
-  'name_not_listed' | 'key_not_listed' | 'clock_skew' | 'bad_proof';
+  | 'name_not_listed'
+  | 'key_not_listed'
+  | 'clock_skew'
+  | 'bad_proof'
+  /** Not signed later than the last enrolment accepted for this machine: a replay. */
+  | 'replayed';
 
 export class EnrolmentRefused extends Error {
   constructor(readonly reason: EnrolmentRefusal) {
@@ -53,14 +66,16 @@ const MAX_PROOF = 256;
 const MAX_TIME = 64;
 
 export function enrolmentProofMessage(
+  environment: string,
   machine: string,
   signedAt: string,
 ): Buffer {
-  return Buffer.from(`enrol\n${machine}\n${signedAt}`, 'utf8');
+  return Buffer.from(`enrol\n${environment}\n${machine}\n${signedAt}`, 'utf8');
 }
 
-/** The machine's side: an enrolment signed by its machine key, now. */
+/** The machine's side: an enrolment in `environment`, signed by its machine key, now. */
 export function enrolmentRequest(
+  environment: string,
   machine: string,
   machineKey: KeyObject,
   now: Date = new Date(),
@@ -71,10 +86,14 @@ export function enrolmentRequest(
     machine,
     publicKey: publicKey.export({ type: 'spki', format: 'pem' }) as string,
     signedAt,
-    proof: sign('sha256', enrolmentProofMessage(machine, signedAt), {
-      key: machineKey,
-      dsaEncoding: 'der',
-    }).toString('base64'),
+    proof: sign(
+      'sha256',
+      enrolmentProofMessage(environment, machine, signedAt),
+      {
+        key: machineKey,
+        dsaEncoding: 'der',
+      },
+    ).toString('base64'),
   };
 }
 
@@ -127,11 +146,14 @@ export function parseEnrolment(body: unknown): ParsedEnrolment | null {
 
 /**
  * The enrol service's check, in order: the name is listed, with exactly this key; the time is
- * within five minutes of now; the proof verifies with the key. Throws EnrolmentRefused.
+ * at most five minutes behind and one minute ahead of now; the proof verifies with the key for
+ * this environment. Throws EnrolmentRefused. Whether the proof was used before is checked
+ * against the machine's record (isFreshProof).
  */
 export function checkEnrolment(
   request: ParsedEnrolment,
   listed: ReadonlyMap<string, string>,
+  environment: string,
   now: Date,
 ): void {
   const listedKey = listed.get(request.machine);
@@ -139,14 +161,15 @@ export function checkEnrolment(
   if (listedKey !== publicKeyLine(request.key)) {
     throw new EnrolmentRefused('key_not_listed');
   }
-  if (Math.abs(now.getTime() - request.signedAtTime) > MAX_CLOCK_SKEW_MS) {
+  const ahead = request.signedAtTime - now.getTime();
+  if (ahead < -MAX_CLOCK_SKEW_MS || ahead > MAX_FUTURE_SKEW_MS) {
     throw new EnrolmentRefused('clock_skew');
   }
   let ok = false;
   try {
     ok = verify(
       'sha256',
-      enrolmentProofMessage(request.machine, request.signedAt),
+      enrolmentProofMessage(environment, request.machine, request.signedAt),
       { key: request.key, dsaEncoding: 'der' },
       Buffer.from(request.proof, 'base64'),
     );
@@ -154,6 +177,19 @@ export function checkEnrolment(
     ok = false;
   }
   if (!ok) throw new EnrolmentRefused('bad_proof');
+}
+
+/**
+ * Single use: a proof is accepted only if signed later than the last enrolment accepted for the
+ * machine (`enrolledAt` in its record; none yet means any).
+ */
+export function isFreshProof(
+  request: ParsedEnrolment,
+  lastEnrolledAt: string | undefined,
+): boolean {
+  if (lastEnrolledAt === undefined) return true;
+  const last = Date.parse(lastEnrolledAt);
+  return Number.isNaN(last) || request.signedAtTime > last;
 }
 
 /** The key as OpenTofu lists it: base64 of its DER SubjectPublicKeyInfo, one line. */

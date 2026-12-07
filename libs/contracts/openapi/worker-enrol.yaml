@@ -43,7 +43,10 @@ paths:
       summary: Get a worker machine's first certificate
       description: |
         Checks, in order: the name is listed in OpenTofu; the key is exactly the one listed for
-        it; `signedAt` is within 5 minutes of the service's clock; `proof` verifies with the key.
+        it; `signedAt` is at most 5 minutes behind the service's clock and at most 1 minute
+        ahead; `proof` verifies with the key for this environment; `signedAt` is later than that
+        of the last enrolment accepted for the machine (each proof is good once, so a request
+        seen in transit cannot be sent again).
         Then signs a 24-hour certificate for the key, naming the machine, and records it as the
         machine's newest. Any failed check is `403 enrolment_refused`; the reason is logged by
         the service, not returned.
@@ -68,7 +71,7 @@ paths:
               schema:
                 $ref: './components.yaml#/components/schemas/Problem'
         '403':
-          description: '`enrolment_refused`: the name is not listed, the key is not the one listed for it, the proof does not verify, or `signedAt` is more than 5 minutes off.'
+          description: '`enrolment_refused`: the name is not listed, the key is not the one listed for it, the proof does not verify, `signedAt` is more than 5 minutes behind or 1 minute ahead, or the proof was used before.'
           content:
             application/problem+json:
               schema:
@@ -102,8 +105,11 @@ components:
           maxLength: 256
           description: |
             Standard base64 of a DER ECDSA (SHA-256) signature by the machine key over the UTF-8
-            bytes `enrol`, a line feed, `machine`, a line feed, then `signedAt` exactly as sent
-            (`enrol\ncw-3c970e1f22a4\n2026-12-07T18:00:00.000Z`).
+            bytes `enrol`, the environment the machine asks to join (`dev` or `prod`, this
+            service's own), `machine`, then `signedAt` exactly as sent, joined by line feeds
+            (`enrol\ndev\ncw-3c970e1f22a4\n2026-12-07T18:00:00.000Z`). A proof for another
+            environment does not verify. Each proof is accepted once: it must be signed later
+            than the last enrolment accepted for the machine.
     EnrolmentResult:
       type: object
       additionalProperties: false

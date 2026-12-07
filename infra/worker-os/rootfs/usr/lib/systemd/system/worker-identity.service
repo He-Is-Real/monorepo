@@ -1,0 +1,31 @@
+# The certificate agent (apps/worker-agent; CWA-4, CWA-8b): asks the enrol service every 5
+# minutes until this machine's OpenTofu line is applied, then renews its 24-hour certificate
+# every 6 hours through cert-signer, and enrols again by itself when the certificate has run out
+# (a long power cut). Writes /var/lib/worker-identity/environment (CWA-24) once enrolled.
+# Logs: `journalctl -u worker-identity`. Needs the network and a set clock (CWA-28): a
+# certificate check and a signed time are only right with the right time.
+[Unit]
+Description=Worker certificate agent: enrol and renew
+Wants=network-online.target
+Requires=time-sync.target worker-identity-prepare.service
+After=network-online.target time-sync.target worker-identity-prepare.service
+
+[Service]
+Type=simple
+User=worker-identity
+Group=worker-identity
+StateDirectory=worker-identity
+StateDirectoryMode=0700
+RuntimeDirectory=worker-identity
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/node-24 /usr/lib/worker-identity/agent.js run
+Restart=always
+RestartSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

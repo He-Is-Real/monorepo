@@ -1,0 +1,29 @@
+# The certificate agent's first step at every start (apps/worker-agent; docs/runbooks/worker-os.md,
+# "Enrolment"): the machine's name (cw- and its wired card's address, CWA-8h) and its machine key
+# (made once, kept in /var, CWA-17, CWA-19), then what the screen console shows: name, key
+# fingerprint and a QR code of the OpenTofu line (CWA-8q). Before the console starts, so its first
+# login shows them. Needs no network; at a first start it waits up to a minute for the wired
+# card's driver.
+[Unit]
+Description=Name this worker machine and show its key
+After=local-fs.target systemd-sysusers.service systemd-udev-trigger.service
+Before=kmsconvt@tty1.service getty@tty1.service worker-identity.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=worker-identity
+Group=worker-identity
+StateDirectory=worker-identity
+StateDirectoryMode=0700
+RuntimeDirectory=worker-identity
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+ExecStart=/usr/bin/node-24 /usr/lib/worker-identity/agent.js prepare
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

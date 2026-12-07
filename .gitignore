@@ -96,3 +96,6 @@ __pycache__/
 
 vitest.config.*.timestamp*
 *.tsbuildinfo
+
+# The certificate agent built for the worker image (pnpm nx run worker-agent:image-file).
+/infra/worker-os/agent/

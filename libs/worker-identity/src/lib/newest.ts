@@ -36,6 +36,12 @@ export interface NewestCertificate {
   certificate?: string;
   /** The serial of the certificate this one replaced by renewal; absent after an enrol. */
   previousSerial?: string;
+  /**
+   * The `signedAt` of the last enrolment the enrol service accepted for this machine (RFC 3339),
+   * kept by every renewal: a proof not signed later is a replay (enrolment.ts). Absent for a
+   * machine enrolled by hand.
+   */
+  enrolledAt?: string;
 }
 
 export interface NewestRecord extends NewestCertificate {
@@ -73,10 +79,14 @@ export const keySha256 = (key: KeyObject): string =>
     .update(key.export({ type: 'spki', format: 'der' }))
     .digest('hex');
 
-/** The record for `cert`; `replaced` is the certificate a renewal replaced (none for enrol). */
+/**
+ * The record for `cert`; `replaced` is the certificate a renewal replaced (none for enrol), and
+ * `enrolledAt` the last accepted enrolment's time, carried from record to record.
+ */
 export function newestOf(
   cert: X509Certificate,
   replaced?: X509Certificate,
+  enrolledAt?: string,
 ): NewestCertificate {
   return {
     serial: serialOf(cert),
@@ -84,6 +94,7 @@ export function newestOf(
     keySha256: keySha256(cert.publicKey),
     certificate: cert.toString(),
     ...(replaced ? { previousSerial: serialOf(replaced) } : {}),
+    ...(enrolledAt === undefined ? {} : { enrolledAt }),
   };
 }
 
@@ -128,6 +139,38 @@ export function replayFor(
   return { certificate: record.certificate, notAfter: cert.validToDate };
 }
 
+const TIME = /^\d{4}-\d{2}-\d{2}T[0-9:.]+(Z|[+-]\d{2}:\d{2})$/;
+
+/** A stored record, checked field by field; null if anything is malformed. */
+function recordOf(
+  body: Record<string, unknown>,
+  generation: string,
+): NewestRecord | null {
+  const { serial, notAfter } = body;
+  if (
+    !/^[0-9]+$/.test(generation) ||
+    typeof serial !== 'string' ||
+    !SERIAL.test(serial) ||
+    typeof notAfter !== 'string'
+  ) {
+    return null;
+  }
+  const optional: [keyof NewestCertificate, RegExp][] = [
+    ['keySha256', SHA256],
+    ['certificate', PEM_CERTIFICATE],
+    ['previousSerial', SERIAL],
+    ['enrolledAt', TIME],
+  ];
+  const record: NewestRecord = { serial, notAfter, generation };
+  for (const [field, pattern] of optional) {
+    const value = body[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'string' || !pattern.test(value)) return null;
+    record[field] = value;
+  }
+  return record;
+}
+
 function objectName(machine: string): string {
   if (!MACHINE_NAME.test(machine)) throw new Error('not a machine name');
   return `machines/${machine}.json`;
@@ -162,33 +205,9 @@ export function gcsNewestRecords(
       if (!res.ok) throw new Error(`Cloud Storage answered ${res.status}`);
       const generation = res.headers.get('x-goog-generation') ?? '';
       const body = (await res.json()) as Record<string, unknown>;
-      const { serial, notAfter, keySha256, certificate, previousSerial } = body;
-      const optional = (value: unknown, pattern: RegExp) =>
-        value === undefined ||
-        (typeof value === 'string' && pattern.test(value));
-      if (
-        !/^[0-9]+$/.test(generation) ||
-        typeof serial !== 'string' ||
-        !SERIAL.test(serial) ||
-        typeof notAfter !== 'string' ||
-        !optional(keySha256, SHA256) ||
-        !optional(certificate, PEM_CERTIFICATE) ||
-        !optional(previousSerial, SERIAL)
-      ) {
-        throw new Error('the machine record is malformed');
-      }
-      return {
-        serial,
-        notAfter,
-        generation,
-        ...(keySha256 === undefined ? {} : { keySha256: keySha256 as string }),
-        ...(certificate === undefined
-          ? {}
-          : { certificate: certificate as string }),
-        ...(previousSerial === undefined
-          ? {}
-          : { previousSerial: previousSerial as string }),
-      };
+      const record = recordOf(body, generation);
+      if (!record) throw new Error('the machine record is malformed');
+      return record;
     },
 
     async write(machine, newest, ifGeneration) {
@@ -210,6 +229,7 @@ export function gcsNewestRecords(
             keySha256: newest.keySha256,
             certificate: newest.certificate,
             previousSerial: newest.previousSerial,
+            enrolledAt: newest.enrolledAt,
           }),
         },
       );

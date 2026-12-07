@@ -576,6 +576,18 @@ importers:
         specifier: ^1.4.0
         version: 1.4.0
 
+  apps/worker-agent:
+    dependencies:
+      '@heisreal/logging':
+        specifier: workspace:*
+        version: link:../../libs/logging
+      '@heisreal/worker-identity':
+        specifier: workspace:*
+        version: link:../../libs/worker-identity
+      tslib:
+        specifier: ^2.3.0
+        version: 2.8.1
+
   apps/worker-enrol:
     dependencies:
       '@heisreal/http':

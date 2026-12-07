@@ -168,7 +168,9 @@ afterEach(async () => {
 
 describe('POST /v1/enrolments', () => {
   it('gives a listed machine with its own key a 24-hour certificate for that key, its environment and how often to renew (CWA-4, CWA-8b, CWA-24, WES-2)', async () => {
-    const res = await post(enrolmentRequest(MACHINE, machineKey.privateKey));
+    const res = await post(
+      enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+    );
     expect(res.status).toBe(201);
     expect(res.body['environment']).toBe('dev');
     expect(res.body['renewEveryHours']).toBe(6);
@@ -201,7 +203,9 @@ describe('POST /v1/enrolments', () => {
     );
     const olderCert = new X509Certificate(older.certificate);
     await records.write(MACHINE, newestOf(olderCert));
-    const res = await post(enrolmentRequest(MACHINE, machineKey.privateKey));
+    const res = await post(
+      enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+    );
     expect(res.status).toBe(201);
     expect(isNewest(olderCert, await records.read(MACHINE))).toBe(false);
   });
@@ -210,27 +214,47 @@ describe('POST /v1/enrolments', () => {
     const cases: [string, () => unknown, string][] = [
       [
         'a name not in the OpenTofu list',
-        () => enrolmentRequest('cw-aaaaaaaaaaaa', machineKey.privateKey),
+        () => enrolmentRequest('dev', 'cw-aaaaaaaaaaaa', machineKey.privateKey),
         'name_not_listed',
       ],
       [
         'a listed name with a different key',
-        () => enrolmentRequest(MACHINE, p256().privateKey),
+        () => enrolmentRequest('dev', MACHINE, p256().privateKey),
         'key_not_listed',
       ],
       [
         'a proof not made by the key',
         () => ({
-          ...enrolmentRequest(MACHINE, machineKey.privateKey),
-          proof: enrolmentRequest('cw-000000000001', machineKey.privateKey)
-            .proof,
+          ...enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+          proof: enrolmentRequest(
+            'dev',
+            'cw-000000000001',
+            machineKey.privateKey,
+          ).proof,
         }),
         'bad_proof',
+      ],
+      [
+        'a proof made for another environment',
+        () => enrolmentRequest('prod', MACHINE, machineKey.privateKey),
+        'bad_proof',
+      ],
+      [
+        'a time more than a minute ahead',
+        () =>
+          enrolmentRequest(
+            'dev',
+            MACHINE,
+            machineKey.privateKey,
+            new Date(Date.now() + 2 * 60_000),
+          ),
+        'clock_skew',
       ],
       [
         'a time more than five minutes off',
         () =>
           enrolmentRequest(
+            'dev',
             MACHINE,
             machineKey.privateKey,
             new Date(Date.now() - 6 * 60_000),
@@ -271,7 +295,7 @@ describe('POST /v1/enrolments', () => {
   });
 
   describe('answers 400 bad_request to a malformed request (WES-2)', () => {
-    const good = () => enrolmentRequest(MACHINE, machineKey.privateKey);
+    const good = () => enrolmentRequest('dev', MACHINE, machineKey.privateKey);
     const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const cases: [string, () => unknown][] = [
       ['a missing field', () => ({ ...good(), proof: undefined })],
@@ -306,12 +330,48 @@ describe('POST /v1/enrolments', () => {
     });
   });
 
+  it('accepts each proof once: the same request sent again is refused and changes nothing (WES-2)', async () => {
+    const request = enrolmentRequest('dev', MACHINE, machineKey.privateKey);
+    expect((await post(request)).status).toBe(201);
+    const first = await records.read(MACHINE);
+    logged.length = 0;
+    const again = await post(request);
+    expect(again.status).toBe(403);
+    expect(again.body['code']).toBe('enrolment_refused');
+    expect((await requestEvent())['reason']).toBe('replayed');
+    expect((await records.read(MACHINE))?.serial).toBe(first?.serial);
+  });
+
+  it('refuses a proof signed before the last accepted one, and accepts a later one (WES-2)', async () => {
+    const earlier = enrolmentRequest(
+      'dev',
+      MACHINE,
+      machineKey.privateKey,
+      new Date(Date.now() - 60_000),
+    );
+    expect(
+      (await post(enrolmentRequest('dev', MACHINE, machineKey.privateKey)))
+        .status,
+    ).toBe(201);
+    expect((await post(earlier)).status).toBe(403);
+    const later = enrolmentRequest(
+      'dev',
+      MACHINE,
+      machineKey.privateKey,
+      new Date(Date.now() + 1000),
+    );
+    expect((await post(later)).status).toBe(201);
+    expect((await records.read(MACHINE))?.enrolledAt).toBe(later.signedAt);
+  });
+
   it('hands out nothing when the authority key cannot sign: 503 and no record', async () => {
     await app.close();
     await start(async () => {
       throw new Error('KMS is down');
     });
-    const res = await post(enrolmentRequest(MACHINE, machineKey.privateKey));
+    const res = await post(
+      enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+    );
     expect(res.status).toBe(503);
     expect(res.body['code']).toBeUndefined();
     expect(await records.read(MACHINE)).toBeNull();

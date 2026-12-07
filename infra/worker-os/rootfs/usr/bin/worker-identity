@@ -1,0 +1,11 @@
+#!/bin/sh
+# Shows again what the screen console showed at login: this machine's name, its key's
+# fingerprint, whether it is enrolled, and a QR code of its OpenTofu line (CWA-8q).
+# docs/runbooks/worker-os.md, "Enrolment".
+screen=/run/worker-identity/screen.txt
+if [ -r "$screen" ]; then
+  cat "$screen"
+else
+  echo "worker-identity: not ready yet; see: journalctl -u worker-identity-prepare -u worker-identity" >&2
+  exit 1
+fi
