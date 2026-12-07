@@ -138,6 +138,7 @@ Nx generators (`pnpm nx g ...`).
 | Code shape: files, modules, queries        | the `shaping-code` skill                                                                                     |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
+| Worker machines, their OS image            | `docs/runbooks/worker-os.md`                                                                                 |
 
 In a new clone run `mise trust` once; if `pnpm docs:check` cannot run, `node tools/scripts/docs-check.mjs` gives the same check.
 

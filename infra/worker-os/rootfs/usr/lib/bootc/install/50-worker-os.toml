@@ -1,0 +1,4 @@
+# What `bootc install to-disk` makes when it is given no options: tools/scripts/worker-disk.sh
+# uses this for both disk files, and so will the installer stick for PCs. The base names no root file system.
+[install.filesystem.root]
+type = "xfs"

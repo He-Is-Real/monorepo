@@ -1,0 +1,450 @@
+# Worker machines: the operating system
+
+The worker machines are always-on computers at the church that will run background jobs. This page
+covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
+a PC is made and written, and how a machine updates itself. No worker runs on them yet.
+
+## Contents
+
+- What is built
+- Architecture
+- Deployment
+- A disk file becomes a running machine
+- A machine takes a new image
+- Build the images on your machine
+- Run the PC image as a virtual machine
+- Get a disk file
+- Write a disk file
+- Make a disk file
+- Beside another system on the same stick
+- What the screen shows at first start
+- Set up Wi-Fi
+- Not built yet
+
+## What is built
+
+One build file, `infra/worker-os/Containerfile`, makes two bootc images (CWA-29, CWA-30):
+
+| Image                             | For                                        |
+| --------------------------------- | ------------------------------------------ |
+| `ghcr.io/he-is-real/worker-os-pc` | 64-bit Intel and AMD PCs (`linux/amd64`)   |
+| `ghcr.io/he-is-real/worker-os-pi` | the Raspberry Pi 4 Model B (`linux/arm64`) |
+
+Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). A
+machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
+`infra/worker-os/rootfs/`:
+
+- **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
+  to the right time. A unit that needs the time says `Requires=time-sync.target` and
+  `After=time-sync.target`; that target waits, with no time limit, until the clock is set. If
+  setting it fails (chronyd not running, say), the target fails and those units stay stopped.
+  While the clock is not set, from 5 minutes after start and then every 30 minutes, the journal
+  gets the warning "worker-os: cannot get internet time; updates and jobs wait until the clock is
+  set from the internet" (CWA-35); `journalctl -t worker-os` shows it. It means the network blocks
+  or cannot reach the internet's time servers; the machine uses no other clock source.
+- **Watchdog**: systemd pets the hardware watchdog every few seconds; a machine that hangs for 15
+  seconds restarts. The Pi's watchdog driver (`bcm2835_wdt`) is loaded at start.
+- **Updates** (CWA-8c, CWA-14, CWA-15, CWA-16): the base's `bootc-fetch-apply-updates.timer` checks
+  the registry every 15 minutes, on the quarter hour. When the dev tag points at a new image, the
+  machine downloads it and restarts into it. The check waits for the network and the clock, and
+  does not run if the clock could not be set; the next quarter hour tries again.
+- **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
+  settings, and a short list of blocked drivers. Each file says why.
+- **Console** (CWA-36, CWA-37, CWA-43), both images: the console on the machine's screen and
+  keyboard logs in as root by itself, with no password, in a large font (Terminus 32 px bold, twice
+  the size Fedora picks for a Pi's small screen). Anyone with the machine in hand has root; nobody
+  can log in over the network. That console is Fedora's kmscon on tty1, set up in
+  `/etc/kmscon/kmscon.conf`; if kmscon fails, Fedora starts a plain getty there instead, which also
+  logs in as root by itself, in small text. The serial console still asks for a login.
+- **Wi-Fi** (CWA-38, CWA-43), both images: NetworkManager's Wi-Fi plugin, `nmtui` and the radio
+  rules per country, so a Pi's built-in Wi-Fi or a PC's Wi-Fi card is set up at the console ("Set
+  up Wi-Fi"). The Pi image also has its Wi-Fi chip's firmware and settings file.
+- **The disk fills up at first start**, both images: a disk file is 8 GiB, so at its first start a
+  machine grows the root partition and its file system into the free space right after it, before
+  anything else uses the disk. Fedora's `bootc-generic-growpart.service` does it; Fedora runs it
+  only in virtual machines, and a drop-in from `infra/worker-os/rootfs/` lets it run on bare
+  metal. It runs at every start; when no free space follows the root partition it says
+  "NOCHANGE" and changes nothing. `journalctl -b -u bootc-generic-growpart` shows what it did;
+  `df -h /sysroot` shows the size.
+- **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
+  kept in the image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
+  `/usr/lib/worker-os/pi-boot-packages.txt`. `tools/scripts/worker-disk.sh` copies them onto the
+  disk's first partition.
+
+The workflow `.github/workflows/worker-os.yml` builds both images and both disk files on each pull
+request that touches them, and keeps the files as that run's artifacts for 7 days. On a merge to
+main it pushes both images to GitHub's container registry as public packages, tagged `dev` and
+`sha-<commit>` (CWA-3), and publishes both disk files as a public pre-release named
+`worker-os-<date>-<commit>` (CWA-41).
+
+## Architecture
+
+The parts and who talks to whom. Every arrow starts at the side that opens the connection: nothing
+connects in to a worker machine (CWA-14).
+
+```mermaid
+flowchart LR
+  ci[GitHub Actions<br/>builds both images and both disk files]
+  ghcr[(GitHub container registry<br/>worker-os-pc, worker-os-pi)]
+  rel[(GitHub releases<br/>worker-os-pc.img.xz, worker-os-pi.img.xz)]
+  fedora[(Fedora package mirrors)]
+  ntp[NTP pool]
+  dev[Anyone's computer<br/>any disk imager]
+  subgraph machine[Worker machine: PC or Pi]
+    timer[bootc update timer]
+    chrony[chronyd]
+    wd[systemd + hardware watchdog]
+    fw[firewall: nothing in]
+  end
+  ci -- packages, at build --> fedora
+  ci -- push on merge --> ghcr
+  ci -- publish on merge --> rel
+  dev -- download disk file --> rel
+  timer -- pull dev tag --> ghcr
+  chrony -- time --> ntp
+```
+
+## Deployment
+
+What runs where.
+
+```mermaid
+flowchart TB
+  subgraph github[GitHub]
+    runner_pc[ubuntu-24.04 runner: PC image and disk file]
+    runner_pi[ubuntu-24.04-arm runner: Pi image and disk file]
+    registry[(Container registry, public)]
+    releases[(Release per published image, public: worker-os-pc.img.xz, worker-os-pi.img.xz)]
+    artefact[(A pull request's artifacts: both disk files, 7 days)]
+  end
+  subgraph laptop[Anyone's computer: Windows, Mac or Linux]
+    imager[Raspberry Pi Imager, balenaEtcher, Rufus or dd]
+    script[Linux only: tools/scripts/worker-disk.sh]
+    vm[The PC image as a virtual machine]
+  end
+  subgraph church[Church]
+    pc[PC: worker-os-pc]
+    pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD]
+  end
+  runner_pc --> registry
+  runner_pi --> registry
+  runner_pc --> releases
+  runner_pi --> releases
+  runner_pc --> artefact
+  runner_pi --> artefact
+  releases --> imager
+  registry --> script
+  script -- disk file --> imager
+  imager -- writes --> pi
+  imager -- writes --> pc
+  registry --> pc
+  registry --> pi
+  registry --> vm
+```
+
+## A disk file becomes a running machine
+
+The Pi's way; a PC's is the same without the start files and U-Boot. Nothing secret is in a disk
+file (CWA-12, CWA-19). With a network cable, nothing is typed on the machine; for Wi-Fi, one network
+is set up at its console first ("Set up Wi-Fi").
+
+```mermaid
+sequenceDiagram
+  participant CI as GitHub Actions (Arm runner)
+  participant Rel as GitHub releases
+  participant Dev as Anyone's computer
+  participant Card as Card or USB SSD
+  participant Pi as Raspberry Pi 4
+  participant Reg as Container registry
+  participant NTP as NTP pool
+  CI->>CI: build the Pi image
+  CI->>CI: worker-disk.sh: bootc install to a file, copy the start files, compress
+  CI->>Rel: worker-os-pi.img.xz in a pre-release
+  Rel->>Dev: download worker-os-pi.img.xz
+  Dev->>Card: Raspberry Pi Imager (or balenaEtcher, Rufus, dd) writes it
+  Dev->>Pi: card in, network and power plugged
+  Pi->>Card: firmware reads config.txt, starts U-Boot (rpi-u-boot.bin)
+  Pi->>Card: U-Boot starts GRUB the EFI way, GRUB starts Fedora
+  Pi->>Pi: firewall up before the network; watchdog on; last partition grows to fill the card
+  Pi->>NTP: chronyd asks the time
+  NTP-->>Pi: clock stepped; time-sync.target reached
+  Pi->>Pi: root prompt on the screen, in a large font
+  Pi->>Reg: at the next quarter hour, the first update check (next section)
+```
+
+## A machine takes a new image
+
+Every machine takes a new image at its next check; no machine goes first (CWA-15).
+
+```mermaid
+sequenceDiagram
+  participant Dev as Developer
+  participant CI as GitHub Actions
+  participant Reg as Container registry
+  participant M as Worker machine
+  Dev->>CI: merge to main, touching the image
+  CI->>CI: build the PC and Pi images, make both disk files
+  CI->>Reg: push the commit tag, move dev
+  CI->>CI: publish both disk files as a pre-release
+  Note over M: timer fires every 15 minutes, on the quarter hour
+  M->>M: wait for the network and a set clock
+  M->>Reg: what is behind the dev tag?
+  Reg-->>M: digest
+  alt same digest as running
+    M->>M: nothing to do
+  else new digest
+    M->>Reg: download the changed layers
+    M->>M: stage the new image beside the running one
+    M->>M: restart into the new image; the old one stays in the boot menu
+  end
+```
+
+## Build the images on your machine
+
+These images use Podman, where the rest of the repository uses Docker, because bootc reads images
+from Podman's store (containers-storage) and checks signatures through the same tools. Build as root
+(`sudo podman`), so the image is in the store that `bootc install` reads (Fedora and Arch: the
+`podman` package). The Pi image builds under emulation on a PC; register it once per boot:
+
+```bash
+sudo podman run --privileged --rm docker.io/tonistiigi/binfmt --install arm64
+sudo podman build --platform linux/amd64 -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
+sudo podman build --platform linux/arm64 -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
+sudo podman run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/worker-os/pi-boot
+```
+
+The build ends with `bootc container lint`. Once the base is downloaded, the PC image takes under a
+minute and the Pi image about 2 minutes. Each is about 3.5 GB unpacked.
+
+## Run the PC image as a virtual machine
+
+The same image runs as a virtual machine (CWA-25). Install it to a file, then start the file with
+QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 4 GB of free disk.
+Run it from the checkout's root: the disk, firmware settings and shell socket go in
+`tmp/worker-os-vm/`, which git ignores.
+
+```bash
+mkdir -p tmp/worker-os-vm && cd tmp/worker-os-vm    # git ignores tmp/
+truncate -s 8G pc.img
+loop=$(sudo losetup -fP --show pc.img)
+sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t \
+  -v /dev:/dev -v /run/udev:/run/udev:ro -v /var/lib/containers:/var/lib/containers \
+  localhost/worker-os-pc bootc install to-disk --wipe --generic-image \
+  --target-imgref ghcr.io/he-is-real/worker-os-pc:dev \
+  --karg console=ttyS0 --karg systemd.debug_shell=ttyS1 "$loop"
+sudo losetup -d "$loop"    # unmount first if your desktop mounted its partitions
+cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
+qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -machine q35 -nographic \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/ovmf/OVMF_CODE.fd \
+  -drive if=pflash,format=raw,file=vars.fd -drive file=pc.img,format=raw,if=virtio \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -device i6300esb \
+  -serial mon:stdio -serial unix:shell.sock,server,nowait
+```
+
+bootc installs the image it runs in, read from root's Podman store through the
+`/var/lib/containers` mount. `--generic-image` installs every boot loader and leaves your own machine's firmware settings alone;
+without it, a machine started the old BIOS way installs no EFI loader. The two `--karg` lines are for
+testing only: the first puts the console on the terminal, the second opens a root shell on
+`shell.sock` (`socat - UNIX-CONNECT:shell.sock`), because only the screen's console logs in by
+itself and `-nographic` has no screen. `i6300esb` gives the virtual machine a watchdog.
+
+To see the screen's console instead, in a QEMU window that logs in as root by itself, make the disk
+with the disk script (no test `--karg` lines) and give QEMU a screen. Also from the checkout's
+root:
+
+```bash
+mkdir -p tmp/worker-os-vm && rm -f tmp/worker-os-vm/pc.img
+tools/scripts/worker-disk.sh --target pc --source localhost/worker-os-pc --output tmp/worker-os-vm/pc.img
+cd tmp/worker-os-vm
+cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
+qemu-system-x86_64 -enable-kvm -m 2048 -smp 2 -machine q35 -vga none -device VGA \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/edk2/ovmf/OVMF_CODE.fd \
+  -drive if=pflash,format=raw,file=vars.fd -drive file=pc.img,format=raw,if=virtio \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 -device i6300esb
+```
+
+The script refuses to replace an existing `pc.img`, hence the `rm -f`. On Arch the firmware files
+are `/usr/share/edk2/x64/OVMF_CODE.4m.fd` and `OVMF_VARS.4m.fd`.
+
+## Get a disk file
+
+Each image published from main has a public pre-release on the repository's releases page,
+<https://github.com/He-Is-Real/monorepo/releases>, named `worker-os-<date>-<commit>`, with two files:
+
+| File                  | For                                                |
+| --------------------- | -------------------------------------------------- |
+| `worker-os-pc.img.xz` | a 64-bit Intel or AMD PC's disk or USB stick       |
+| `worker-os-pi.img.xz` | a Raspberry Pi 4 Model B's microSD card or USB SSD |
+
+Take the newest. Its notes name the image digests it was built from. No sign-in is needed; on the
+command line:
+
+```bash
+gh release list -R He-Is-Real/monorepo -L 5
+gh release download <tag> -R He-Is-Real/monorepo -p worker-os-pi.img.xz -D /var/tmp
+```
+
+To test a pull request's own changes before they merge, take the files from that pull request's
+run of "Worker OS" instead (GitHub sign-in needed; kept 7 days). Use them only for testing: anyone
+can open a pull request.
+
+```bash
+gh run list -R He-Is-Real/monorepo --workflow worker-os.yml --branch <branch> -L 5
+gh run download <run id> -R He-Is-Real/monorepo -n worker-os-pi-disk-pull-request -D /var/tmp
+```
+
+## Write a disk file
+
+Any disk imager writes a disk file, on Windows, Mac or Linux. Each reads the `.xz` file as it is.
+Writing erases the whole card, stick or disk.
+
+- Raspberry Pi Imager: "Choose OS", "Use custom", pick the file; "Choose storage", pick the card;
+  "Next", and answer "No" to custom settings: the image takes none.
+- balenaEtcher: "Flash from file", "Select target", "Flash!".
+- Rufus (Windows): pick the device, "SELECT" the file, "START".
+- dd on Linux, after finding the device with `lsblk -o NAME,SIZE,TRAN,RM,MODEL`:
+
+  ```bash
+  xzcat /var/tmp/worker-os-pi.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+  ```
+
+Then put the card in the Pi, or start the PC from the disk, with network and power plugged in.
+Whatever was written, the machine then follows its image's dev tag on the registry. A Pi's start
+files on the card stay as written until the card is written again (CWA-30).
+
+## Make a disk file
+
+On Linux, `tools/scripts/worker-disk.sh` makes a disk file from any image: the dev tag on the
+registry, any other registry reference, or a local build in root's Podman store (a name starting
+with `localhost/`). It needs rootful Podman (`sudo podman`), `losetup` and `xz`. It writes only
+the new file, through a loop device it makes and removes itself, and never writes a disk. The
+installed machine follows the target's dev tag, whatever image it was made from.
+
+```bash
+tools/scripts/worker-disk.sh --target pc                       # worker-os-pc.img.xz from the dev tag
+tools/scripts/worker-disk.sh --target pi --source localhost/worker-os-pi --output /var/tmp/pi.img.xz
+```
+
+The machine running it must have the target's processor: bootc cannot install an image under
+emulation (it enters other mount namespaces, which the emulator refuses). So a Pi's file is made on
+an Arm computer, as CI does on its Arm runner, and a PC's on an Intel or AMD one. On a PC, download
+the Pi's file instead ("Get a disk file").
+
+The script makes an 8 GiB file, runs `bootc install to-disk --wipe --generic-image` inside the
+image against it, copies the Pi's start files onto the first partition for a Pi, and compresses it
+with `xz -T0`. An `--output` ending in `.img` leaves it uncompressed, for a virtual machine.
+
+## Beside another system on the same stick
+
+A worked example: on 7 December 2026 the PC image was put by hand on a USB stick that already
+started another system (an Arch Linux install medium with systemd-boot on its own FAT EFI
+partition) and had an empty exFAT partition. Afterwards the stick's boot menu offered "Worker OS
+(PC)" first and the other system's entries after it. It is not the usual way to make a machine
+(that is "Write a disk file"); use it when the stick must keep its other system.
+
+The PC image's disk file has three partitions: 1 MiB for BIOS start, 512 MiB EFI (FAT) and the root
+(XFS, holding `/boot` too). GRUB, in the EFI partition's `EFI/fedora/`, finds the root by its file
+system UUID, written in `EFI/fedora/bootuuid.cfg`. So the root partition is copied whole, keeping
+its UUID, and `EFI/fedora/` is copied beside the other system's files.
+
+1. Make room: shrink the empty exFAT partition, leaving free space at the end of the stick, more
+   than the root partition's 7.5 GiB. Linux has no tool that shrinks exFAT, but an empty one can be
+   deleted and made again smaller with `sfdisk`, then `mkfs.exfat`.
+2. Make the PC disk uncompressed in a temporary 8 GiB file and attach it:
+
+   ```bash
+   tools/scripts/worker-disk.sh --target pc --output /var/tmp/pc.img
+   loop=$(sudo losetup -fP --show /var/tmp/pc.img)
+   ```
+
+3. Add a partition in the free space (`sdX` is the stick, `sdX4` the new partition here) and copy
+   the root partition into it:
+
+   ```bash
+   echo ',,L' | sudo sfdisk --append /dev/sdX
+   sudo dd if="${loop}p3" of=/dev/sdX4 bs=4M conv=fsync status=progress
+   ```
+
+4. Copy `EFI/fedora/` from the temporary EFI partition into the other system's EFI partition (`sdX2`
+   here). Leave its `EFI/BOOT/` alone: that is how the firmware starts the other system's
+   systemd-boot.
+
+   ```bash
+   sudo mkdir -p /mnt/tmp-esp /mnt/stick-esp
+   sudo mount "${loop}p2" /mnt/tmp-esp
+   sudo mount /dev/sdX2 /mnt/stick-esp
+   sudo cp -r /mnt/tmp-esp/EFI/fedora /mnt/stick-esp/EFI/
+   sudo umount /mnt/tmp-esp
+   ```
+
+5. Detach the temporary file before mounting the copy. XFS refuses to mount a second file system
+   with the same UUID while the first is attached; either detach first, as here, or mount with
+   `-o nouuid`. Then grow the copy's file system to fill its partition:
+
+   ```bash
+   sudo losetup -d "$loop" && rm /var/tmp/pc.img
+   sudo mkdir -p /mnt/root && sudo mount /dev/sdX4 /mnt/root
+   sudo xfs_growfs /mnt/root && sudo umount /mnt/root
+   ```
+
+6. Add a systemd-boot entry for Fedora's shim and make it the default:
+
+   ```bash
+   printf 'title Worker OS (PC)\nefi /EFI/fedora/shimx64.efi\n' | sudo tee /mnt/stick-esp/loader/entries/worker-os.conf
+   sudo sed -i 's/^default .*/default worker-os.conf/' /mnt/stick-esp/loader/loader.conf
+   grep -q '^default ' /mnt/stick-esp/loader/loader.conf || echo 'default worker-os.conf' | sudo tee -a /mnt/stick-esp/loader/loader.conf
+   sudo umount /mnt/stick-esp
+   ```
+
+Secure Boot must be off on the PC that starts from the stick: the other system's systemd-boot is
+not signed, so with Secure Boot on the firmware refuses it before it can start Fedora's shim.
+
+## What the screen shows at first start
+
+A PC shows its firmware's logo, perhaps GRUB's menu for a moment, then steps 4 and 5 below. A Pi:
+
+1. A rainbow square for a moment: the Pi's own firmware has started from the card.
+2. U-Boot's text, ending in a countdown ("Hit any key to stop autoboot").
+3. Perhaps GRUB's menu for a moment, with one Fedora Linux 45 entry chosen by itself (Fedora often
+   hides it).
+4. Fedora's start messages in small text. Meanwhile the root partition grows to fill the card or
+   disk, which shows no message on the screen.
+5. The screen clears and the text turns large (about 50 columns by 15 lines on the Pi's 800 by
+   480 screen): Fedora's welcome lines, then a root prompt such as `[root@fedora ~]#`, with no login
+   asked. The system is up, and you can type commands as root. Typing `exit` brings a fresh root
+   prompt.
+
+If the screen stays black and the green light blinks in a repeating pattern, the Pi's boot program
+(its EEPROM) may be older than September 2020 and unable to start from this card's partition table:
+update it with Raspberry Pi Imager ("Misc utility images", "Bootloader"), then try again.
+
+## Set up Wi-Fi
+
+At the machine's root prompt, either open the menu tool and choose "Activate a connection":
+
+```bash
+nmtui
+```
+
+or connect by name; `--ask` asks for the password, so it is not left in the shell history:
+
+```bash
+nmcli device wifi list
+nmcli device wifi connect "<network name>" --ask
+```
+
+Check it: in `nmcli device status`, the line of type `wifi` (usually `wlan0`) shows `connected`
+and the network's name. The network is saved in `/etc/NetworkManager/system-connections`, which
+image updates keep, so the machine joins it again at every start. If no line of type `wifi` appears, the Wi-Fi chip did not
+start: on a Pi, `dmesg | grep brcmfmac` shows why; on a PC, the card may need firmware the image
+does not have.
+
+## Not built yet
+
+- Refusing an image that CI did not sign.
+- Login by certificate, and the remote shell.
+- The certificate agent, enrolment, the Cloudflare tunnel and the heartbeat.
+- The installer stick for PCs.
+- Health checks that put back the previous image by themselves after a bad update. Until then a bad
+  image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.
+- A worker.
