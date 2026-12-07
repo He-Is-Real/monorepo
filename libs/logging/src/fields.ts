@@ -60,6 +60,13 @@ export const LOG_FIELDS: readonly string[] = [
   'external.clerk.calls',
   'external.clerk.ms',
   'external.clerk.status',
+  // worker-enrol: the records bucket (Cloud Storage) and the authority's Cloud KMS key.
+  'external.gcs.calls',
+  'external.gcs.ms',
+  'external.gcs.status',
+  'external.kms.calls',
+  'external.kms.ms',
+  'external.kms.status',
   // Housekeeping's hand-run media resend: its publishes to media-jobs.
   'external.pubsub.calls',
   'external.pubsub.ms',

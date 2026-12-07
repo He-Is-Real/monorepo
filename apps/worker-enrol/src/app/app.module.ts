@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { LogKeysModule } from '@heisreal/http';
 import { SecretsModule } from '@heisreal/secrets';
-import { gcsNewestRecords, kmsSigner } from '@heisreal/worker-identity';
 import { GoogleAuth } from 'google-auth-library';
 import {
   ENROL_CONFIG,
   type EnrolConfig,
   enrolConfig,
   NEWEST,
+  outsideCalls,
   SIGNER,
 } from './config';
 import { EnrolmentsController } from './enrolments.controller';
@@ -39,14 +39,14 @@ const accessToken = async () => {
       provide: SIGNER,
       inject: [ENROL_CONFIG],
       useFactory: (config: EnrolConfig) =>
-        kmsSigner(config.kmsKeyVersion, accessToken),
+        outsideCalls(config, accessToken).signer,
     },
     {
       // Each machine's newest certificate: the same records cert-signer renews from.
       provide: NEWEST,
       inject: [ENROL_CONFIG],
       useFactory: (config: EnrolConfig) =>
-        gcsNewestRecords(config.recordsBucket, accessToken),
+        outsideCalls(config, accessToken).newest,
     },
   ],
 })

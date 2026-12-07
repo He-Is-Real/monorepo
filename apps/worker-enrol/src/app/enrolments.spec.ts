@@ -20,7 +20,13 @@ import {
   type Signer,
 } from '@heisreal/worker-identity';
 import { configure } from './configure';
-import { ENROL_CONFIG, type EnrolConfig, NEWEST, SIGNER } from './config';
+import {
+  ENROL_CONFIG,
+  type EnrolConfig,
+  NEWEST,
+  outsideCalls,
+  SIGNER,
+} from './config';
 import { EnrolmentsController } from './enrolments.controller';
 import { ProblemFilter } from './problem.filter';
 
@@ -48,7 +54,7 @@ async function authority() {
 }
 
 /** Cloud Storage's JSON API for the records bucket, in memory (generations, 404, 412). */
-function fakeStorage() {
+function storageApi(): typeof fetch {
   const objects = new Map<string, { body: string; generation: number }>();
   let generations = 0;
   const fetcher = (async (
@@ -75,10 +81,14 @@ function fakeStorage() {
     objects.set(name, { body: String(init.body), generation: ++generations });
     return new Response('{}');
   }) as typeof fetch;
+  return fetcher;
+}
+
+function fakeStorage() {
   return gcsNewestRecords(
     'heisreal-test-worker-certificates',
     async () => 'token',
-    fetcher,
+    storageApi(),
   );
 }
 
@@ -375,5 +385,38 @@ describe('POST /v1/enrolments', () => {
     expect(res.status).toBe(503);
     expect(res.body['code']).toBeUndefined();
     expect(await records.read(MACHINE)).toBeNull();
+  });
+
+  it('times its outside calls in the wide event: the records bucket as external.gcs, Cloud KMS as external.kms (writing-logs)', async () => {
+    // Google's two APIs as the service calls them: the bucket in memory, KMS answering 500.
+    const storage = storageApi();
+    const google = (async (
+      input: string | URL | Request,
+      init?: RequestInit,
+    ) =>
+      String(input).startsWith('https://cloudkms.googleapis.com/')
+        ? new Response('{}', { status: 500 })
+        : storage(input, init)) as typeof fetch;
+    const calls = outsideCalls(
+      {
+        kmsKeyVersion:
+          'projects/heisreal-test/locations/europe-west2/keyRings/workers/cryptoKeys/ca/cryptoKeyVersions/1',
+        recordsBucket: 'heisreal-test-worker-certificates',
+      },
+      async () => 'token',
+      google,
+    );
+    records = calls.newest;
+    await app.close();
+    await start(calls.signer);
+    const res = await post(
+      enrolmentRequest('dev', MACHINE, machineKey.privateKey),
+    );
+    expect(res.status).toBe(503);
+    const event = await requestEvent();
+    expect(event['external']).toMatchObject({
+      gcs: { calls: 1, status: 404 },
+      kms: { calls: 1, status: 500 },
+    });
   });
 });

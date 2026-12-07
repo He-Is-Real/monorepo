@@ -1,10 +1,15 @@
 import { X509Certificate } from 'node:crypto';
+import { timedFetch } from '@heisreal/logging/event';
 import {
   BUCKET_NAME,
+  gcsNewestRecords,
   KMS_KEY_VERSION,
   keyFromLine,
+  kmsSigner,
   MACHINE_NAME,
   MAX_LIFETIME_HOURS,
+  type NewestRecords,
+  type Signer,
 } from '@heisreal/worker-identity';
 
 /** The enrol service's settings, all from OpenTofu (infra/terraform/modules/gcp/worker_identity.tf). */
@@ -28,6 +33,30 @@ export interface EnrolConfig {
 export const ENROL_CONFIG = Symbol('ENROL_CONFIG');
 export const SIGNER = Symbol('SIGNER');
 export const NEWEST = Symbol('NEWEST');
+
+/**
+ * The service's two outside calls, each timed in the request's wide event (writing-logs, "Time
+ * every outside call"): signing with the authority's KMS key as `external.kms`, and reading and
+ * writing each machine's newest certificate in the records bucket as `external.gcs`.
+ */
+export function outsideCalls(
+  config: Pick<EnrolConfig, 'kmsKeyVersion' | 'recordsBucket'>,
+  accessToken: () => Promise<string>,
+  fetcher: typeof fetch = fetch,
+): { signer: Signer; newest: NewestRecords } {
+  return {
+    signer: kmsSigner(
+      config.kmsKeyVersion,
+      accessToken,
+      timedFetch('kms', fetcher),
+    ),
+    newest: gcsNewestRecords(
+      config.recordsBucket,
+      accessToken,
+      timedFetch('gcs', fetcher),
+    ),
+  };
+}
 
 function env(source: NodeJS.ProcessEnv, name: string): string {
   const value = source[name];
