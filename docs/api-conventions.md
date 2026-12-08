@@ -215,9 +215,9 @@ short-lived upload credentials.
   web's server sends api-public-read the website key in `X-Website-Key` (a private header, not
   for other callers); with the right key, its calls share the `website` allowance; a missing or
   wrong key is an ordinary caller. api-admin limits only requests it refuses for sign-in:
-  `RateLimits.refusals` counts a request with no sign-in as it arrives, and any other once it
-  ends, if it was answered `401`, or `403` to a caller who isn't staff (or the caller hung up and
-  isn't staff); an address over the limit is refused before sign-in is checked. Signed-in staff
+  `RateLimits.refusals` counts a request with no sign-in as it arrives (taken back if its body is
+  refused, `400` or `413`, before sign-in is checked), and any other once it ends, if it was
+  answered `401`, or `403` to a caller who isn't staff (or the caller hung up and isn't staff); an address over the limit is refused before sign-in is checked. Signed-in staff
   are never counted. worker-enrol counts each address in `enrolments`. **Every limit runs before
   the request body is read**: the APIs are made with `API_OPTIONS` (`bodyParser: false`) and
   apply `RateLimits.bodyParsers()` (options given to `RateLimitModule.forRoot`) in their app

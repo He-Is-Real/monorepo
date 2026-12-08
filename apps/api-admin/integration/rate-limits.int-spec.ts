@@ -259,4 +259,28 @@ describe('api-admin rate limits', () => {
     expect(since).toHaveLength(1);
     expect(JSON.stringify(since)).not.toContain(ip);
   });
+
+  it('does not count a request whose body is refused before sign-in is checked (REQ-LIM-006)', async () => {
+    freshMinute();
+    const ip = '203.0.113.73';
+    const tooLarge = 'x'.repeat(JSON_BODY_LIMIT + 1);
+    // Well past the limit, one after another and all at once: each body is refused (400, 413),
+    // never sign-in, so none of them counts.
+    for (let i = 0; i < 2 * LIMIT; i++) {
+      expect((await putWithBody(ip, '{')).status).toBe(400);
+    }
+    const burst = await Promise.all(
+      Array.from({ length: LIMIT }, () => putWithBody(ip, tooLarge)),
+    );
+    expect(burst.map((r) => r.status)).toEqual(Array(LIMIT).fill(413));
+    // A signed-in Admin at that address is served.
+    expect((await send(ip, { auth: as('user_admin', 'Admin') })).status).toBe(
+      200,
+    );
+    // Refusals for sign-in still count, up to the limit.
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await send(ip)).status).toBe(401);
+    }
+    await expectGeneric(await send(ip));
+  });
 });

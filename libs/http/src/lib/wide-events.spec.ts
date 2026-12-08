@@ -305,14 +305,21 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
   });
 
   it('gives a rate-limit refusal its reference and logs what the person was attempting (REQ-LIM-021)', async () => {
-    // Up to the limit (earlier tests used some of it), then the first refusal: the one logged.
-    let n = 100;
-    for (; n < 100 + RATE_LIMITS.accountWrites.limit; n++) {
-      const res = await submit(n, { title: 'The night', body: STORY });
-      if (res.status === 500) break;
+    // Its own caller (Express trusts one proxy hop): exactly its allowance, then its first
+    // refusal, the one logged.
+    const caller = { 'x-forwarded-for': '203.0.113.7' };
+    const limit = RATE_LIMITS.accountWrites.limit;
+    for (let i = 0; i < limit; i++) {
+      const res = await submit(
+        100 + i,
+        { title: 'The night', body: STORY },
+        caller,
+      );
+      expect(res.status).toBe(201);
     }
-    expect(n).toBeLessThan(100 + RATE_LIMITS.accountWrites.limit);
-    const [event] = await events(ref(n));
+    const res = await submit(4, { title: 'The night', body: STORY }, caller);
+    expect(res.status).toBe(500);
+    const [event] = await events(ref(4));
     expect(event).toMatchObject({
       severity: 'WARNING',
       outcome: 'rate_limited',
@@ -320,7 +327,7 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
       request: { body: expect.stringContaining(STORY) },
       debug: { plain_content: true },
     });
-    expect(JSON.stringify(event)).not.toContain('127.0.0.1');
+    expect(JSON.stringify(event)).not.toContain('203.0.113.7');
   });
 
   it('writes a search as its own event: terms plain, who searched only as hs1: hashes, nothing joining it to the request', async () => {
