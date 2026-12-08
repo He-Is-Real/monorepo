@@ -3,15 +3,15 @@ import { Test } from '@nestjs/testing';
 import { SURREAL } from '@heisreal/database';
 import type { TestDatabase } from '@heisreal/database/integration-testing';
 import {
+  API_OPTIONS,
   RATE_LIMIT_CLOCK,
   RATE_LIMITS_ACTIVE,
-  useSecurityHeaders,
   WEBSITE_KEY,
-  wideEvents,
 } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { configure } from '../src/app/configure';
 import { MediaUrls } from '@heisreal/story-cards';
 import { checkResponsesAgainstContract } from './contract';
 import { PublicAnswerCache } from '../src/app/public-cache';
@@ -46,17 +46,17 @@ export async function startPublicRead(
     now,
     cacheCapacity,
     rateLimits,
-    wideEvents: withWideEvents = false,
-    securityHeaders = false,
+    asMain = false,
   }: {
     siteVideos?: SiteVideos;
     now?: () => number;
     cacheCapacity?: number;
     rateLimits?: { now: () => number; websiteKey?: string };
-    /** Each request's wide event, as main.ts adds it (written to `LOG_SINKS`). */
-    wideEvents?: boolean;
-    /** The security headers, as main.ts adds them (libs/http). */
-    securityHeaders?: boolean;
+    /**
+     * What main.ts adds (configure.ts): each request's wide event (written to `LOG_SINKS`) and
+     * the security headers.
+     */
+    asMain?: boolean;
   } = {},
 ): Promise<{
   app: INestApplication;
@@ -86,10 +86,12 @@ export async function startPublicRead(
     .overrideProvider(WEBSITE_KEY)
     .useValue(async () => rateLimits?.websiteKey)
     .compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({
+    ...API_OPTIONS,
+    logger: false,
+  });
   checkResponsesAgainstContract(app);
-  if (withWideEvents) app.use(wideEvents('api-public-read'));
-  if (securityHeaders) useSecurityHeaders(app);
+  if (asMain) configure(app);
   await app.listen(0, '127.0.0.1');
   return {
     app,

@@ -215,13 +215,21 @@ short-lived upload credentials.
   web's server sends api-public-read the website key in `X-Website-Key` (a private header, not
   for other callers); with the right key, its calls share the `website` allowance; a missing or
   wrong key is an ordinary caller. api-admin limits only requests it refuses for sign-in:
-  `RateLimits.refusals` counts a request with no sign-in as it arrives, and any other once it
-  ends, if it was answered `401`, or `403` to a caller who isn't staff (or the caller hung up and
-  isn't staff); an address over the limit is refused before anything else runs. Signed-in staff
-  are never counted. worker-enrol counts each address in `enrolments`, before the body is
-  read (its body parsers come after the limiter, `configure.ts`); that group's
-  `refusalLog: 'first'` writes only an address's first refused request in each window, without
-  the address, and withholds the rest (WES-5).
+  `RateLimits.refusals` counts a request with no sign-in as it arrives (taken back if its body is
+  refused, `400` or `413`, before sign-in is checked), and any other once it ends, if it was
+  answered `401`, or `403` to a caller who isn't staff (or the caller hung up and isn't staff); an address over the limit is refused before sign-in is checked. Signed-in staff
+  are never counted. worker-enrol counts each address in `enrolments`. **Every limit runs before
+  the request body is read**: the APIs are made with `API_OPTIONS` (`bodyParser: false`) and
+  apply `RateLimits.bodyParsers()` (options given to `RateLimitModule.forRoot`) in their app
+  module after the limiters, for every route
+  (api-user's keep the raw body for the webhook signatures; api-admin's read larger JSON and JSON
+  Merge Patch); worker-enrol adds its parsers after its limiter (`configure.ts`). So an address
+  over its limit gets the generic `500` whatever body it sends, never a `400` or `413`. **Every
+  group the APIs and worker-enrol use has `refusalLog: 'first'`** (REQ-LIM-021): an address's
+  first refused request in each window is logged (its wide event with `rate_limit.group` and
+  `outcome: "rate_limited"`, without `client.ip`; an API reads that one request's body with its
+  own parsers first, so the line shows what the caller was attempting, and a body they refuse is left out),
+  and the rest are withheld unread: no line, no span.
 - **IDs and slugs:** public queries use the slug (`GET /v1/stories/{slug}`); commands and admin
   routes use the ID.
 - **Pagination:** cursors only. `?limit=&cursor=` → `{ data, nextCursor }`, `nextCursor: null` on

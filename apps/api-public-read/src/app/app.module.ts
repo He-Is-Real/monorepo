@@ -36,7 +36,9 @@ import { websiteKeyFromSecret } from './website-key';
     LogKeysModule,
     DatabaseModule,
     // web's own server carries the website key and shares one large allowance.
+    // Nest's usual body parsers, applied after the limits (configure below).
     RateLimitModule.forRoot({
+      bodyParsers: {},
       websiteKey: {
         inject: [SecretsService],
         useFactory: websiteKeyFromSecret,
@@ -65,7 +67,10 @@ import { websiteKeyFromSecret } from './website-key';
 export class AppModule implements NestModule {
   constructor(private readonly rateLimits: RateLimits) {}
 
-  // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts).
+  // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts). Each group logs
+  // only an address's first refusal in a window, without the address (REQ-LIM-021). The body
+  // parsers come after them (libs/http body-parsers.ts: Nest's own would run first), so an
+  // address over its limit is refused before its body is read.
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(this.rateLimits.publicReads())
@@ -77,5 +82,6 @@ export class AppModule implements NestModule {
         SiteVideosController,
       );
     consumer.apply(this.rateLimits.for('health')).forRoutes(HealthController);
+    consumer.apply(...this.rateLimits.bodyParsers()).forRoutes('*');
   }
 }

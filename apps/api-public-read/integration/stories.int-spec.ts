@@ -109,7 +109,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
       },
     });
     const down = await startPublicRead(t, undefined, closed, {
-      wideEvents: true,
+      asMain: true,
     });
     try {
       const res = await fetch(`${down.url}/v1/stories/${SLUG}`);

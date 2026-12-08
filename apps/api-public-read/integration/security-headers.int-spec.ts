@@ -35,7 +35,7 @@ describe('api-public-read security headers', () => {
     const now = Date.UTC(2026, 11, 1, 12);
     ({ app, url } = await startPublicRead(t, undefined, undefined, {
       rateLimits: { now: () => now },
-      securityHeaders: true,
+      asMain: true,
     }));
   });
   afterAll(async () => {

@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -46,6 +47,7 @@ async function startApiUser() {
     .useValue('test-project')
     .compile();
   const app: INestApplication = moduleRef.createNestApplication({
+    ...API_OPTIONS,
     logger: false,
   });
   await app.listen(0, '127.0.0.1');

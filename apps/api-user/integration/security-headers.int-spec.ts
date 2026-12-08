@@ -5,6 +5,7 @@ import { newTestClerk } from '@heisreal/auth/testing';
 import { SURREAL } from '@heisreal/database';
 import { TestDatabase } from '@heisreal/database/integration-testing';
 import {
+  API_OPTIONS,
   corsOptions,
   RATE_LIMIT_CLOCK,
   RATE_LIMITS_ACTIVE,
@@ -69,6 +70,7 @@ describe('api-user security headers', () => {
       .useValue(() => Date.UTC(2026, 11, 1, 12))
       .compile();
     app = moduleRef.createNestApplication({
+      ...API_OPTIONS,
       logger: false,
       cors: corsOptions(WEBSITE),
     });

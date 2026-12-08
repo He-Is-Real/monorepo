@@ -13,6 +13,7 @@ import {
   rows,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
+import { API_OPTIONS, RATE_LIMITS_ACTIVE } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
@@ -135,8 +136,11 @@ describe('Bunny webhook: the job is written, then sent', () => {
       .useValue({ libraryId: LIBRARY, readonlyKey: async () => KEY })
       .overrideProvider(MEDIA_JOBS)
       .useValue(queue)
+      // Limits on, as on Cloud Run: the webhook has none (REQ-LIM-018).
+      .overrideProvider(RATE_LIMITS_ACTIVE)
+      .useValue(true)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false, rawBody: true });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     // Each request's wide event, as main.ts adds it: its trace id goes in the message (LG-11).
     app.use(apiUserWideEvents());
     await app.listen(0);
@@ -247,5 +251,34 @@ describe('Bunny webhook: the job is written, then sent', () => {
         orderingKey: story,
       },
     ]);
+  });
+
+  it('takes any number of notices from one address, each checked over the exact bytes Bunny signed (REQ-LIM-018)', async () => {
+    const send = (body: string, signedBody = body) =>
+      fetch(`${url}/v1/webhooks/bunny`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-forwarded-for': '203.0.113.90',
+          'x-bunnystream-signature': createHmac('sha256', KEY)
+            .update(signedBody)
+            .digest('hex'),
+          'x-bunnystream-signature-version': 'v1',
+          'x-bunnystream-signature-algorithm': 'hmac-sha256',
+        },
+        body,
+      });
+    // Spaced out as no JSON serialiser would write it: only the bytes sent match the signature.
+    const body = (i: number) =>
+      `{ "VideoLibraryId": ${LIBRARY},  "VideoGuid": "${randomUUID()}", "Status": 3, "EventId": "evt_many_${i}" }`;
+    // More than any of api-user's limits allows an address in a minute (120 reads).
+    for (let i = 0; i < 150; i++) {
+      const res = await send(body(i));
+      expect(res.status).toBe(200);
+      await res.arrayBuffer();
+    }
+    // Bytes other than the signed ones are refused.
+    const sent = body(150);
+    expect((await send(sent, sent.replace('  ', ' '))).status).toBe(401);
   });
 });

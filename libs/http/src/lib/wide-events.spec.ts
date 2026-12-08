@@ -21,6 +21,7 @@ import {
   timeExternal,
 } from '@heisreal/logging/event';
 import type { Request } from 'express';
+import { API_OPTIONS } from './body-parsers';
 import { ProblemException, ProblemFilter } from './problem.filter';
 import { RATE_LIMITS } from './rate-limit/limits';
 import {
@@ -71,13 +72,18 @@ class Probe {
   }
 }
 
-@Module({ imports: [RateLimitModule.forRoot()], controllers: [Probe] })
+// As an API sets it up: made with API_OPTIONS, the body parsers after the limits.
+@Module({
+  imports: [RateLimitModule.forRoot({ bodyParsers: {} })],
+  controllers: [Probe],
+})
 class ProbeModule implements NestModule {
   constructor(private readonly rateLimits: RateLimits) {}
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(this.rateLimits.byMethod({ write: 'accountWrites' }))
       .forRoutes(Probe);
+    consumer.apply(...this.rateLimits.bodyParsers()).forRoutes('*');
   }
 }
 
@@ -119,7 +125,7 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
       .overrideProvider(RATE_LIMIT_CLOCK)
       .useValue(() => Date.UTC(2026, 10, 24, 12))
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     app.use(wideEvents('api-user'));
     app.useGlobalFilters(new ProblemFilter());
     await app.listen(0, '127.0.0.1');
@@ -298,12 +304,20 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
     );
   });
 
-  it('gives a rate-limit refusal its reference and logs what the person was attempting', async () => {
+  it('gives a rate-limit refusal its reference and logs what the person was attempting (REQ-LIM-021)', async () => {
+    // Its own caller (Express trusts one proxy hop): exactly its allowance, then its first
+    // refusal, the one logged.
+    const caller = { 'x-forwarded-for': '203.0.113.7' };
     const limit = RATE_LIMITS.accountWrites.limit;
     for (let i = 0; i < limit; i++) {
-      await submit(100 + i, { title: 'The night', body: STORY });
+      const res = await submit(
+        100 + i,
+        { title: 'The night', body: STORY },
+        caller,
+      );
+      expect(res.status).toBe(201);
     }
-    const res = await submit(4, { title: 'The night', body: STORY });
+    const res = await submit(4, { title: 'The night', body: STORY }, caller);
     expect(res.status).toBe(500);
     const [event] = await events(ref(4));
     expect(event).toMatchObject({
@@ -313,6 +327,7 @@ describe('the request’s wide event (writing-logs skill; LG-2, LG-4, LG-9)', ()
       request: { body: expect.stringContaining(STORY) },
       debug: { plain_content: true },
     });
+    expect(JSON.stringify(event)).not.toContain('203.0.113.7');
   });
 
   it('writes a search as its own event: terms plain, who searched only as hs1: hashes, nothing joining it to the request', async () => {

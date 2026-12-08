@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -12,7 +13,6 @@ import {
 } from '@heisreal/database/integration-testing';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 
 /**
  * Joel, 2026-11-05: admins' read-only view of every story, through api-admin's real
@@ -66,9 +66,9 @@ describe('every story, for admins (api-admin)', () => {
       .useValue('test-project')
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
+      ...API_OPTIONS,
       logger: false,
     });
-    useBodyParser(app); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

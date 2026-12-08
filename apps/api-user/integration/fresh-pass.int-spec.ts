@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -286,7 +287,7 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
       .overrideProvider(BUNNY_STORAGE)
       .useValue(null)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
     await run(

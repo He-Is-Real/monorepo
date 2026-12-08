@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -87,7 +88,7 @@ describe('hearts: /v1/account/favourites', () => {
       .overrideProvider(SECRETS_PROJECT)
       .useValue('test-project')
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

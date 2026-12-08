@@ -43,6 +43,7 @@ import {
   SubmissionSettingsController,
   SubmissionSettingsModule,
 } from './submission-settings/submission-settings.controller';
+import { BODY_PARSERS } from './body-parser';
 import { signInRefusal } from './sign-in-refusal';
 import { ThemesController, ThemesModule } from './themes/themes.controller';
 
@@ -52,7 +53,8 @@ import { ThemesController, ThemesModule } from './themes/themes.controller';
     // The log keys (log-hmac, log-search-hmac) for the request's wide event (libs/http).
     LogKeysModule,
     DatabaseModule,
-    RateLimitModule.forRoot(),
+    // The body parsers it reads with, after the sign-in limit (body-parser.ts).
+    RateLimitModule.forRoot({ bodyParsers: BODY_PARSERS }),
     // Task 0.5 (Clerk holds the roles): Clerk session tokens, and every route must declare its minimum role
     // (@RequiresRole, the contract's x-required-role) or @NoRoleRequired; the app won't start
     // otherwise. Staff need an existing `user` row: api-admin's login can't create one.
@@ -84,7 +86,10 @@ export class AppModule implements NestModule {
 
   // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts):
   // signed-in staff aren't limited; only requests refused for sign-in count, per address, and an
-  // address over that gets the generic error before sign-in is checked. Health has its own.
+  // address over that gets the generic error before sign-in is checked or the body is read
+  // (REQ-LIM-007). Health has its own. Each group logs only an address's first refusal in a
+  // window, without the address (REQ-LIM-021). The body parsers come last (libs/http
+  // body-parsers.ts: Nest's own would run before any of this).
   configure(consumer: MiddlewareConsumer) {
     const limits = this.rateLimits;
     consumer
@@ -99,5 +104,6 @@ export class AppModule implements NestModule {
         ThemesController,
       );
     consumer.apply(limits.for('health')).forRoutes(HealthController);
+    consumer.apply(...limits.bodyParsers()).forRoutes('*');
   }
 }

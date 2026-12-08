@@ -86,7 +86,7 @@ describe('the public answer cache (R13)', () => {
     });
     try {
       const started = await startPublicRead(t, undefined, undefined, {
-        wideEvents: true,
+        asMain: true,
         rateLimits: { now: Date.now, websiteKey: WEBSITE_KEY_VALUE },
       });
       apps.push(started.app);
