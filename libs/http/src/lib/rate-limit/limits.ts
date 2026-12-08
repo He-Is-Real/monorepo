@@ -28,9 +28,9 @@ export interface RateLimit {
   windowMs: number;
   /**
    * `first`: of a caller's refused requests, only the first in each `windowMs` is logged, and
-   * without the caller's address; the rest write nothing (REQ-LIM-021, WES-5). Every group the
-   * APIs and worker-enrol use has it; otherwise every refused request's wide event is written.
-   * Only the services read it: web's proxy.ts counts and logs its groups (and `health`) itself.
+   * without the caller's address; the rest write nothing (REQ-LIM-021, WES-5). Every group has
+   * it; otherwise every refused request's wide event would be written. The services and web's
+   * proxy.ts read it.
    */
   refusalLog?: 'first';
 }
@@ -47,8 +47,8 @@ export const RATE_LIMITS = {
 
   // web (proxy.ts), per visitor address: page loads and server actions; the sitemap separately.
   // Static files (/_next/static, images, the icon) aren't counted.
-  webPages: { limit: 600, windowMs: MINUTE },
-  webSitemap: { limit: 2, windowMs: MINUTE },
+  webPages: { limit: 600, windowMs: MINUTE, refusalLog: 'first' },
+  webSitemap: { limit: 2, windowMs: MINUTE, refusalLog: 'first' },
 
   // api-user, per address.
   /** The account, own stories and limits, themes, the favourites list. */

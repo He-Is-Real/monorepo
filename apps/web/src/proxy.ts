@@ -1,7 +1,9 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import {
   callerKey,
+  FirstRefusals,
   RATE_LIMITS,
+  type RateLimit,
   type RateLimitGroup,
   rateLimitsActive,
   SlidingWindowCounter,
@@ -46,7 +48,9 @@ import {
  *    limit gets exactly what a crash gives: the request is rewritten to a page that fails to
  *    render, so Next answers as for any crash (its status and the site's error page, app/error.tsx), nothing
  *    that says it was a limit. Only
- *    the log says so, naming the group, never the address.
+ *    the log says so (REQ-LIM-021): a visitor's first refused request in each window is its
+ *    request event, naming the group and what was asked for, never the address; the rest write
+ *    nothing, no line and no span (`refusalLog: 'first'`, {@link FirstRefusals}).
  *
  * 4. The request's wide event (writing-logs skill, Joel 22–24 Nov 2026), started here: the
  *    path (never the query), the visitor's address and browser (plain), the page's cache policy,
@@ -83,6 +87,7 @@ export function proxy(request: NextRequest) {
   const ip = visitorAddress(request);
   const userAgent = visitorUserAgent(request);
   let search: SearchEventInput | undefined;
+  let limited: Refusal | undefined;
   try {
     event.set({
       http: { method: request.method, path: pathname },
@@ -90,7 +95,7 @@ export function proxy(request: NextRequest) {
       cache: cacheFields(pathname),
       user: { signed_in: signedIn(request) },
     });
-    const limited = rateLimited(request, ip, event);
+    limited = rateLimited(request, ip, event);
     const headers = responseHeaders();
     if (limited) {
       // Rendered by Next as a real crash, at the same URL (something-went-wrong/). Server
@@ -113,8 +118,11 @@ export function proxy(request: NextRequest) {
     event.spanName(`proxy ${request.method}`);
     // Written once the page is sent, with its route, result and whole time, and the search's
     // own event with the number of stories found (request-end.ts); at once where nothing would
-    // write them later.
-    if (!holdUntilResponse(event, request.method, traceparent, search)) {
+    // write them later. A withheld refusal is neither held nor written, so its span never ends.
+    if (
+      limited !== 'withheld' &&
+      !holdUntilResponse(event, request.method, traceparent, search)
+    ) {
       event.write();
       if (search) writeSearchEvent(search);
     }
@@ -138,6 +146,20 @@ function counter(group: RateLimitGroup): SlidingWindowCounter {
     counters.set(group, c);
   }
   return c;
+}
+
+const refusalLogs = new Map<RateLimitGroup, FirstRefusals>();
+
+/** Which of a group's refusals are logged, for a group with `refusalLog: 'first'` (all of web's). */
+function firstRefusals(group: RateLimitGroup): FirstRefusals | undefined {
+  const limit: RateLimit = RATE_LIMITS[group];
+  if (limit.refusalLog !== 'first') return undefined;
+  let f = refusalLogs.get(group);
+  if (!f) {
+    f = new FirstRefusals(limit.windowMs, serverNow);
+    refusalLogs.set(group, f);
+  }
+  return f;
 }
 
 /**
@@ -209,25 +231,36 @@ function groupOf(pathname: string): RateLimitGroup | undefined {
 }
 
 /**
- * Counts the request; whether its visitor is over the limit. The decision goes on the request's
- * event (`rate_limit.group`, `decision`), and a refusal sets `outcome: "rate_limited"`.
+ * A refused request: `logged`, its event is written (without the address); `withheld`, it
+ * writes nothing.
+ */
+type Refusal = 'logged' | 'withheld';
+
+/**
+ * Counts the request; whether its visitor is over the limit, and if so whether its event is
+ * written. The decision goes on the request's event (`rate_limit.group`, `decision`), and a
+ * refusal sets `outcome: "rate_limited"`; only a visitor's first in each window is written
+ * ({@link FirstRefusals}).
  */
 function rateLimited(
   request: NextRequest,
   ip: string | undefined,
   event: WideEvent,
-): boolean {
-  if (!rateLimitsActive()) return false;
+): Refusal | undefined {
+  if (!rateLimitsActive()) return undefined;
   const group = groupOf(request.nextUrl.pathname);
-  if (!group || !ip) return false;
+  if (!group || !ip) return undefined;
+  const key = callerKey(ip);
   const { limit } = RATE_LIMITS[group];
-  const count = Math.ceil(counter(group).hit(callerKey(ip)));
+  const count = Math.ceil(counter(group).hit(key));
   const refused = count > limit;
   event.set({
     rate_limit: { group, decision: refused ? 'refused' : 'allowed' },
   });
-  if (refused) event.setOutcome('rate_limited', { force: true });
-  return refused;
+  if (!refused) return undefined;
+  event.setOutcome('rate_limited', { force: true });
+  const log = firstRefusals(group);
+  return !log || log.mark(key, event) ? 'logged' : 'withheld';
 }
 
 /**
