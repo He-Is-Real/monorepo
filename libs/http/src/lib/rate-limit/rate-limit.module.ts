@@ -220,7 +220,8 @@ export class RateLimits implements OnModuleInit {
    * - `refusedOnArrival`: requests sure to be refused (no sign-in at all) count as they arrive,
    *   so a burst of them sent at once is cut off at the limit, not after it. When one ends,
    *   `isRefusal` still judges it: if it was answered otherwise (its body refused before sign-in
-   *   was checked), it is taken back, in the window it was counted in.
+   *   was checked), it is taken back from the window it was counted in, even when that window
+   *   has since become the previous one.
    * - `isRefusal`: every other request is judged when it ends (answered, or the caller hung up;
    *   `res.writableFinished` tells which). It may answer a promise; a rejection counts as no.
    *
@@ -263,9 +264,7 @@ export class RateLimits implements OnModuleInit {
               if (!arrived && refused) count(key);
               // Counted on arrival but answered otherwise (its body was refused, 400 or 413,
               // before sign-in was checked): not a refusal for sign-in after all (REQ-LIM-006).
-              if (arrived && !refused && counter.windowEnd(key) === window) {
-                counter.undo(key);
-              }
+              if (arrived && !refused) counter.undo(key, window);
             },
             () => undefined,
           );

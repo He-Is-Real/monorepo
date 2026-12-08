@@ -7,7 +7,13 @@ import {
   Module,
   type NestModule,
 } from '@nestjs/common';
+import type { HttpAdapterHost } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import type {
+  Request as ExpressRequest,
+  Response as ExpressResponse,
+} from 'express';
+import { EventEmitter } from 'node:events';
 import { ProblemFilter } from '../problem.filter';
 import {
   RATE_LIMIT_CLOCK,
@@ -183,5 +189,86 @@ describe('SlidingWindowCounter', () => {
     expect(counter.size).toBe(3);
     expect(counter.peek('b')).toBe(0);
     expect(counter.peek('a')).toBe(2);
+  });
+});
+
+describe('RateLimits.refusals: a request counted on arrival but not refused for sign-in', () => {
+  const LIMIT = 10; // REQ-LIM-006's number, as the rule states it
+  const START = 600_000; // a window start
+  let now = START;
+  const limits = new RateLimits(
+    {} as HttpAdapterHost,
+    () => now,
+    undefined,
+    true,
+    null,
+  );
+  // As api-admin's: no sign-in counts on arrival; when it ends, only a 401 is a refusal.
+  const middleware = limits.refusals('staffRefused', {
+    refusedOnArrival: () => true,
+    isRefusal: (_req, res) => res.statusCode === 401,
+  });
+
+  /** One request from `ip`: whether it got past the limit, and how to end it. */
+  function arrive(ip: string) {
+    const res = Object.assign(new EventEmitter(), {
+      statusCode: 200,
+      setHeader: () => undefined,
+      status: vi.fn().mockReturnThis(),
+      type: vi.fn().mockReturnThis(),
+      send: vi.fn(),
+      json: vi.fn(),
+      end: vi.fn(),
+    });
+    let passed = false;
+    middleware(
+      { ip } as ExpressRequest,
+      res as unknown as ExpressResponse,
+      () => {
+        passed = true;
+      },
+    );
+    return {
+      passed,
+      /** Answered with `status` (400: its body refused, before sign-in was checked). */
+      end: async (status: number) => {
+        res.statusCode = status;
+        res.emit('close');
+        await new Promise((resolve) => setImmediate(resolve));
+      },
+    };
+  }
+
+  it('takes it back from the window it was counted in, even once that is the previous one (REQ-LIM-006)', async () => {
+    now = START + MINUTE - 1000; // a second before the window ends
+    const requests = Array.from({ length: LIMIT }, () => arrive('203.0.113.1'));
+    expect(requests.every((r) => r.passed)).toBe(true);
+    now = START + MINUTE; // the next window: they now count in the previous one
+    for (const r of requests) await r.end(400);
+    // None counts: the whole allowance is there, a second later too.
+    now += 1000;
+    for (let i = 0; i < LIMIT; i++) {
+      const r = arrive('203.0.113.1');
+      expect(r.passed).toBe(true);
+      await r.end(401);
+    }
+    expect(arrive('203.0.113.1').passed).toBe(false);
+  });
+
+  it('takes nothing back once the window it was counted in has passed (REQ-LIM-006)', async () => {
+    now = START + 10 * MINUTE;
+    const requests = Array.from({ length: LIMIT }, () => arrive('203.0.113.2'));
+    now += 2 * MINUTE; // both windows have passed: nothing of them still counts
+    // A refusal for sign-in in this window, which must stay counted.
+    const refused = arrive('203.0.113.2');
+    await refused.end(401);
+    for (const r of requests) await r.end(400);
+    // Nothing was taken back from this window: what is left is the limit less that one.
+    for (let i = 1; i < LIMIT; i++) {
+      const r = arrive('203.0.113.2');
+      expect(r.passed).toBe(true);
+      await r.end(401);
+    }
+    expect(arrive('203.0.113.2').passed).toBe(false);
   });
 });

@@ -65,10 +65,21 @@ export class SlidingWindowCounter {
     return entry ? this.weighted(entry, at) : 0;
   }
 
-  /** Takes back one request by `key` (express-rate-limit's `decrement`). */
-  undo(key: string): void {
+  /**
+   * Takes back one request by `key` (express-rate-limit's `decrement`). `windowEnd` (from
+   * {@link windowEnd} when it was counted) says which window it was counted in: the current one,
+   * or the one before, whose count still weighs; once that has passed too, there is nothing to
+   * take back.
+   */
+  undo(key: string, windowEnd?: number): void {
     const entry = this.current(key, this.now());
-    if (entry && entry.count > 0) entry.count -= 1;
+    if (!entry) return;
+    const end = entry.start + this.windowMs;
+    if ((windowEnd ?? end) === end) {
+      if (entry.count > 0) entry.count -= 1;
+    } else if (windowEnd === entry.start && entry.previous > 0) {
+      entry.previous -= 1;
+    }
   }
 
   /** When the window the caller's newest request is in ends (ms since the epoch). */
