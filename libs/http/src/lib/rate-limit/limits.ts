@@ -67,6 +67,13 @@ export const RATE_LIMITS = {
    * number as `accountWrites`.
    */
   errorReports: { limit: 60, windowMs: MINUTE, refusalLog: 'first' },
+  /**
+   * The notices Clerk (through Svix) and Bunny Stream send (`POST /v1/webhooks/clerk` and
+   * `/v1/webhooks/bunny`), one count for both (Joel 2026-12-08, WES-6: "600 notices a minute per
+   * address, far above any real burst"). They come one per sign-up, deletion or finished video;
+   * one past the limit gets the generic error, and the sender sends it again later.
+   */
+  webhooks: { limit: 600, windowMs: MINUTE, refusalLog: 'first' },
 
   // api-admin, per address: only requests it refuses for sign-in (not signed in, a refused
   // sign-in, or not staff) count, and an address over the limit gets the generic error before

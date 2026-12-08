@@ -186,7 +186,7 @@ Bring in the 24 existing testimonies. Before that:
 - ✅ Limits on how often one visitor can ask the site and its services
 - ✅ Someone over a limit on our services is turned away before anything they sent is read; our logs note it at most once a minute, never with their address
 - ✅ The door worker machines sign in through is limited too, and can be closed quickly if it is flooded
-- ⏸ Whether the notices the sign-in service and the video host send us get a limit too; waiting for Joel
+- ✅ The notices the sign-in service and the video host send us are limited too, far above any real burst
 - ⚪ The heisreal.today domain and the real sign-in service
 - ⚪ Cloudflare's "Always Use HTTPS" turned on for the domain, so every visit uses a secure connection
 - ⚪ Stripe switched from test mode to real payments (after a Stripe tool fix)

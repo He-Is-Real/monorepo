@@ -218,7 +218,9 @@ short-lived upload credentials.
   `RateLimits.refusals` counts a request with no sign-in as it arrives (taken back if its body is
   refused, `400` or `413`, before sign-in is checked), and any other once it ends, if it was
   answered `401`, or `403` to a caller who isn't staff (or the caller hung up and isn't staff); an address over the limit is refused before sign-in is checked. Signed-in staff
-  are never counted. worker-enrol counts each address in `enrolments`. **Every limit runs before
+  are never counted. worker-enrol counts each address in `enrolments`. api-user's Clerk and Bunny
+  webhooks share one count per address, `webhooks` (REQ-LIM-018); a notice over it gets the generic
+  `500` before its signature is checked, and the sender retries it later. **Every limit runs before
   the request body is read**: the APIs are made with `API_OPTIONS` (`bodyParser: false`) and
   apply `RateLimits.bodyParsers()` (options given to `RateLimitModule.forRoot`) in their app
   module after the limiters, for every route

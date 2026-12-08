@@ -136,7 +136,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       .useValue({ libraryId: LIBRARY, readonlyKey: async () => KEY })
       .overrideProvider(MEDIA_JOBS)
       .useValue(queue)
-      // Limits on, as on Cloud Run: the webhook has none (REQ-LIM-018).
+      // Limits on, as on Cloud Run: the webhooks' 600 a minute per address (REQ-LIM-018).
       .overrideProvider(RATE_LIMITS_ACTIVE)
       .useValue(true)
       .compile();
@@ -253,7 +253,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
     ]);
   });
 
-  it('takes any number of notices from one address, each checked over the exact bytes Bunny signed (REQ-LIM-018)', async () => {
+  it('takes more notices from one address than any other limit of api-user allows, each checked over the exact bytes Bunny signed (REQ-LIM-018)', async () => {
     const send = (body: string, signedBody = body) =>
       fetch(`${url}/v1/webhooks/bunny`, {
         method: 'POST',
@@ -271,7 +271,8 @@ describe('Bunny webhook: the job is written, then sent', () => {
     // Spaced out as no JSON serialiser would write it: only the bytes sent match the signature.
     const body = (i: number) =>
       `{ "VideoLibraryId": ${LIBRARY},  "VideoGuid": "${randomUUID()}", "Status": 3, "EventId": "evt_many_${i}" }`;
-    // More than any of api-user's limits allows an address in a minute (120 reads).
+    // More than any of api-user's other limits allows an address in a minute (120 reads), well
+    // under the webhooks' 600 (the limit itself: rate-limits.int-spec.ts).
     for (let i = 0; i < 150; i++) {
       const res = await send(body(i));
       expect(res.status).toBe(200);
