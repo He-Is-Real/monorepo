@@ -32,8 +32,8 @@ Each number is per caller and per running copy of the service.
 - **REQ-LIM-015** The website does not count images, scripts and other static files. [RL-8]
 - **REQ-LIM-016** The API for signed-in people counts each caller by groups of routes (reads, ordinary changes, upload links, "Download my data", deleting, browser error reports), so a busy account can still delete its story or itself. [RL-8]
 - **REQ-LIM-017** The public API counts each caller, except the website's own server, whose calls share one large allowance. [RL-8]
-- **REQ-LIM-018** The notices the sign-in service and the video host send us have no limit; their signatures are checked. [RQ-109]
-  Why: a ceiling waits until their real bursts are known.
+- **REQ-LIM-018** The API for signed-in people allows the notices the sign-in service and the video host send us 600 a minute per address, counted apart from other requests, and checks their signatures. Past it, a notice gets the generic error and its sender sends it again later. [WES-6]
+  Why: one notice comes per sign-up, deletion or finished video, so no real burst comes near it.
 
 ## What a limited caller sees
 

@@ -21,7 +21,10 @@ import {
 import { SecretsModule } from '@heisreal/secrets';
 import { MediaUrlsModule } from '@heisreal/story-cards';
 import { AccountController, AccountModule } from './account/account.controller';
-import { ErasureModule } from './erasure/erasure.module';
+import {
+  ClerkWebhookController,
+  ErasureModule,
+} from './erasure/erasure.module';
 import { ExportController, ExportModule } from './export/export.controller';
 import {
   ErrorReportsController,
@@ -31,7 +34,10 @@ import {
   FavouritesController,
   FavouritesModule,
 } from './favourites/favourites.controller';
-import { BunnyWebhookModule } from './media/bunny-webhook';
+import {
+  BunnyWebhookController,
+  BunnyWebhookModule,
+} from './media/bunny-webhook';
 import {
   BunnyStreamModule,
   StoriesController,
@@ -85,9 +91,9 @@ export class AppModule implements NestModule {
   constructor(private readonly rateLimits: RateLimits) {}
 
   // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts), per
-  // address. The provider webhooks have none yet: their signatures are checked, and a ceiling
-  // waits until their real bursts are known (the decision document's starting table). Each group
-  // logs only an address's first refusal in a window, without the address (REQ-LIM-021).
+  // address. Clerk's and Bunny's webhooks share `webhooks` (WES-6); their signatures are checked
+  // after it, over the raw body. Each group logs only an address's first refusal in a window,
+  // without the address (REQ-LIM-021).
   //
   // The body parsers come after the limits (libs/http body-parsers.ts: Nest's own would run
   // first), so an address over its limit is refused before its body is read. They keep the raw
@@ -116,6 +122,9 @@ export class AppModule implements NestModule {
       .apply(limits.for('errorReports'))
       .forRoutes(ErrorReportsController);
     consumer.apply(limits.for('health')).forRoutes(HealthController);
+    consumer
+      .apply(limits.for('webhooks'))
+      .forRoutes(ClerkWebhookController, BunnyWebhookController);
     consumer.apply(...limits.bodyParsers()).forRoutes('*');
   }
 }

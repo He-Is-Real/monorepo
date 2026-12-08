@@ -133,5 +133,4 @@ Except: anything that reaches our servers, Bunny, a worker, other people or stor
 Every route anyone on the internet can reach limits how often each caller may use it.
 Why: one unlimited route lets one caller run up the cloud bill and flood the logs.
 Applies: every website page, API, service and route open to the internet, new ones included.
-Except: the notices the sign-in service and the video host send (REQ-LIM-018), while the owner decides whether they get a limit too.
 [WES-5]
