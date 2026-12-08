@@ -28,21 +28,22 @@ export interface RateLimit {
   windowMs: number;
   /**
    * `first`: of a caller's refused requests, only the first in each `windowMs` is logged, and
-   * without the caller's address; the rest write nothing (WES-5). Otherwise every refused
-   * request's wide event is written.
+   * without the caller's address; the rest write nothing (REQ-LIM-021, WES-5). Every group the
+   * APIs and worker-enrol use has it. Otherwise every refused request's wide event is written
+   * (only web's own groups, which proxy.ts counts and logs itself).
    */
   refusalLog?: 'first';
 }
 
 export const RATE_LIMITS = {
   // Every service's GET /health, per address.
-  health: { limit: 60, windowMs: MINUTE },
+  health: { limit: 60, windowMs: MINUTE, refusalLog: 'first' },
 
   // api-public-read. `publicReads`: per address (scripts calling it directly). `website`: web's
   // own server, which carries the website key, shares one large allowance: one visitor's
   // page makes a few reads, and web already counts each visitor (`webPages`).
-  publicReads: { limit: 120, windowMs: MINUTE },
-  website: { limit: 3000, windowMs: MINUTE },
+  publicReads: { limit: 120, windowMs: MINUTE, refusalLog: 'first' },
+  website: { limit: 3000, windowMs: MINUTE, refusalLog: 'first' },
 
   // web (proxy.ts), per visitor address: page loads and server actions; the sitemap separately.
   // Static files (/_next/static, images, the icon) aren't counted.
@@ -51,26 +52,26 @@ export const RATE_LIMITS = {
 
   // api-user, per address.
   /** The account, own stories and limits, themes, the favourites list. */
-  accountReads: { limit: 120, windowMs: MINUTE },
+  accountReads: { limit: 120, windowMs: MINUTE, refusalLog: 'first' },
   /** Drafts (create, edit, submit, back to edit), agreeing, hearts. */
-  accountWrites: { limit: 60, windowMs: MINUTE },
+  accountWrites: { limit: 60, windowMs: MINUTE, refusalLog: 'first' },
   /** Upload grants (`POST /v1/stories/{id}/upload-url`), on top of `accountWrites`. */
-  uploadGrants: { limit: 20, windowMs: HOUR },
+  uploadGrants: { limit: 20, windowMs: HOUR, refusalLog: 'first' },
   /** "Download my data". */
-  dataExport: { limit: 2, windowMs: HOUR },
+  dataExport: { limit: 2, windowMs: HOUR, refusalLog: 'first' },
   /** Deleting the account or a story: its own count, so a busy account can still delete. */
-  deletion: { limit: 10, windowMs: MINUTE },
+  deletion: { limit: 10, windowMs: MINUTE, refusalLog: 'first' },
   /**
    * The browser's error reports (`POST /v1/error-reports`), anyone, signed in or
    * not: their own count, so reports after a bad spell never use up a person's saves. The same
    * number as `accountWrites`.
    */
-  errorReports: { limit: 60, windowMs: MINUTE },
+  errorReports: { limit: 60, windowMs: MINUTE, refusalLog: 'first' },
 
   // api-admin, per address: only requests it refuses for sign-in (not signed in, a refused
   // sign-in, or not staff) count, and an address over the limit gets the generic error before
   // sign-in is checked. A signed-in moderator or admin is never counted.
-  staffRefused: { limit: 10, windowMs: MINUTE },
+  staffRefused: { limit: 10, windowMs: MINUTE, refusalLog: 'first' },
 
   // worker-enrol's one route, `POST /v1/enrolments`, per address (Joel 2026-12-07, WES-5: "all
   // public endpoints must be limited"). A real machine tries every 5 minutes; a flood logs one

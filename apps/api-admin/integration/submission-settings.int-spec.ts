@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -12,7 +13,6 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 
 /**
  * The submission limits through api-admin's real AppModule on its own
@@ -114,9 +114,9 @@ describe('submission settings (api-admin)', () => {
       .useValue('test-project')
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
+      ...API_OPTIONS,
       logger: false,
     });
-    useBodyParser(app); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

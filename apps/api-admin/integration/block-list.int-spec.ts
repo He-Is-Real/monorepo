@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -13,7 +14,6 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 import { STAFF_CLERK } from '../src/app/staff/staff-clerk';
 
 /**
@@ -107,9 +107,9 @@ describe('the block list (api-admin)', () => {
       .useValue('test-project')
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
+      ...API_OPTIONS,
       logger: false,
     });
-    useBodyParser(app);
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

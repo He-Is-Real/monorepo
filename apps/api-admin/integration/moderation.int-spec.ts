@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -20,7 +21,6 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { MediaUrls } from '@heisreal/story-cards';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 
 const VIDEO = '0f1e2d3c-4b5a-4978-8796-a5b4c3d2e1f0';
 const PICTURE = `stories/ann_video/${'a'.repeat(32)}.webp`;
@@ -164,9 +164,9 @@ describe('moderation, the read side (api-admin)', () => {
       )
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
+      ...API_OPTIONS,
       logger: false,
     });
-    useBodyParser(app); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

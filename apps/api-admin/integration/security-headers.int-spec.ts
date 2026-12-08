@@ -5,15 +5,14 @@ import { newTestClerk } from '@heisreal/auth/testing';
 import { SURREAL } from '@heisreal/database';
 import { TestDatabase } from '@heisreal/database/integration-testing';
 import {
+  API_OPTIONS,
   corsOptions,
   RATE_LIMIT_CLOCK,
   RATE_LIMITS_ACTIVE,
   useSecurityHeaders,
 } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 
 const WEBSITE = 'https://web.example';
 // REQ-LIM-009's 60 health checks a minute, as the rule states it.
@@ -71,11 +70,11 @@ describe('api-admin security headers', () => {
       .useValue(() => Date.UTC(2026, 11, 1, 12))
       .compile();
     app = moduleRef.createNestApplication({
+      ...API_OPTIONS,
       logger: false,
       cors: corsOptions(WEBSITE),
     });
     useSecurityHeaders(app);
-    useBodyParser(app as NestExpressApplication);
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

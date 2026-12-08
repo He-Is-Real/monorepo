@@ -62,7 +62,7 @@ describe('a website page and api-public-read are one timeline (LG-16)', () => {
     ).toBe(true);
     t = await TestDatabase.create();
     ({ app, url } = await startPublicRead(t, undefined, undefined, {
-      wideEvents: true,
+      asMain: true,
     }));
   });
   afterAll(async () => {

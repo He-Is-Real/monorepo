@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
@@ -149,7 +150,7 @@ describe('a database restart', () => {
         { get: async () => password } as unknown as SecretsService,
       );
       const started = await startPublicRead(t, undefined, db, {
-        wideEvents: true,
+        asMain: true,
       });
       app = started.app;
       /** The request's status and its event's `cache` group (written once the response closes). */
@@ -239,7 +240,7 @@ describe('a database restart', () => {
       .overrideProvider(SECRETS_PROJECT)
       .useValue('test-project')
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
     const base = await app.getUrl();
     return (path: string) => fetch(`${base}${path}`);

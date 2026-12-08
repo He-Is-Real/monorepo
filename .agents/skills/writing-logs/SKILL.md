@@ -154,8 +154,9 @@ long text rule below is not an option for them. Strip them out of a request body
 never by hand: hashed by default, and **the full value whenever the work ends in an error, an input
 refusal or a rate limit** (`outcome: "error"`, `"input_refused"` or `"rate_limited"`), so a failure
 can be reproduced and we see what the person was trying to do (Joel: "I want to see what users
-were attempting in detail when they hit a rate limit"). A failed story save logs its words in full
-on purpose, to see malicious input (LGG-4).
+were attempting in detail when they hit a rate limit"). The services' limiters run before the body
+is read; only a refusal that is logged (an address's first in each window, REQ-LIM-021) reads it,
+for its line. A failed story save logs its words in full on purpose, to see malicious input (LGG-4).
 The default hashing exists **only to keep log volume down** for long, many-paragraph fields such as
 story text and transcripts. It is not a privacy measure: the session id and token are keyed-hashed, other secrets are
 left out entirely (rule above), and short personal fields (email, IP, title) are simply plain

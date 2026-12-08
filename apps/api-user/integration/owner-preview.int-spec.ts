@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { randomUUID } from 'node:crypto';
 import { request } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
@@ -154,7 +155,7 @@ describe('my story: my own preview links', () => {
         ),
       )
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
     await createPeople(t, { ann: 'user_ann', bob: 'user_bob' });

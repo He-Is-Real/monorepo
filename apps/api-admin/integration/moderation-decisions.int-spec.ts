@@ -18,7 +18,7 @@ import {
   submit,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
-import { wideEvents } from '@heisreal/http';
+import { API_OPTIONS, wideEvents } from '@heisreal/http';
 import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { MediaUrls } from '@heisreal/story-cards';
@@ -29,7 +29,6 @@ import {
 } from '@heisreal/story-cards/bunny-stream';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { useBodyParser } from '../src/app/body-parser';
 import {
   PICTURE_CHECK_MS,
   STORY_FOLDERS,
@@ -217,11 +216,11 @@ describe('moderation, the decisions (api-admin)', () => {
       .useValue(300)
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({
+      ...API_OPTIONS,
       logger: false,
     });
     LOG_SINKS.splice(0, LOG_SINKS.length, sink);
     app.use(wideEvents('api-admin')); // as main.ts
-    useBodyParser(app); // as main.ts
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });

@@ -44,7 +44,8 @@ import {
     // The log keys (log-hmac, log-search-hmac) for the request's wide event (libs/http).
     LogKeysModule,
     DatabaseModule,
-    RateLimitModule.forRoot(),
+    // The body parsers, applied after the limits, keep the raw body (configure below).
+    RateLimitModule.forRoot({ bodyParsers: { rawBody: true } }),
     // Task 0.5: Clerk session tokens, verified without the network. The person's `user` row
     // is created on first use, on api-user's own login; their queries then run in their
     // own session. Every route declares its minimum role (the contract's x-required-role)
@@ -85,7 +86,13 @@ export class AppModule implements NestModule {
 
   // Rate limits (Joel 2026-11-21; groups and numbers in libs/http limits.ts), per
   // address. The provider webhooks have none yet: their signatures are checked, and a ceiling
-  // waits until their real bursts are known (the decision document's starting table).
+  // waits until their real bursts are known (the decision document's starting table). Each group
+  // logs only an address's first refusal in a window, without the address (REQ-LIM-021).
+  //
+  // The body parsers come after the limits (libs/http body-parsers.ts: Nest's own would run
+  // first), so an address over its limit is refused before its body is read. They keep the raw
+  // body: Clerk's and Bunny's webhooks are verified over the exact bytes they signed. Story edits'
+  // JSON Merge Patch is read later still, by StoriesModule (merge-patch-body.ts).
   configure(consumer: MiddlewareConsumer) {
     const limits = this.rateLimits;
     consumer
@@ -109,5 +116,6 @@ export class AppModule implements NestModule {
       .apply(limits.for('errorReports'))
       .forRoutes(ErrorReportsController);
     consumer.apply(limits.for('health')).forRoutes(HealthController);
+    consumer.apply(...limits.bodyParsers()).forRoutes('*');
   }
 }

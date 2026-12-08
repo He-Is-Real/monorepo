@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -225,7 +226,7 @@ describe('my stories: edit and delete', () => {
       .overrideProvider(STORY_MEDIA_BUDGET_MS)
       .useValue(300)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
     await createPeople(t, { moderator: 'user_mod' });

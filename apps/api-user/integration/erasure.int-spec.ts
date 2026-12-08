@@ -17,7 +17,7 @@ import {
   submit,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
-import { wideEvents } from '@heisreal/http';
+import { API_OPTIONS, wideEvents } from '@heisreal/http';
 import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
@@ -343,7 +343,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
       .overrideProvider(CLERK_BACKEND)
       .useValue(clerkApi)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false, rawBody: true });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     LOG_SINKS.splice(0, LOG_SINKS.length, sink);
     app.use(wideEvents('api-user'));
     await app.listen(0, '127.0.0.1');

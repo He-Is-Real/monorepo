@@ -1,3 +1,4 @@
+import { API_OPTIONS } from '@heisreal/http';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -106,7 +107,7 @@ describe('api-user logs a story’s title in plain (LGG-3)', () => {
       .overrideProvider(SECRETS_PROJECT)
       .useValue('test-project')
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
     LOG_SINKS.splice(0, LOG_SINKS.length, sink);
     app.use(apiUserWideEvents()); // as main.ts
     await app.listen(0, '127.0.0.1');

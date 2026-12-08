@@ -18,12 +18,14 @@ export class FirstRefusals {
 
   /**
    * On the request's event, for a refused request: the first in the window is written without
-   * the caller's address (REQ-LIM-021); any other is withheld.
+   * the caller's address (REQ-LIM-021); any other is withheld. Answers whether it is written.
    */
-  mark(key: string): void {
+  mark(key: string): boolean {
     const event = currentEvent();
-    if (this.isFirst(key)) event?.leaveOut('client.ip');
+    const first = this.isFirst(key);
+    if (first) event?.leaveOut('client.ip');
     else event?.withhold();
+    return first;
   }
 
   private isFirst(key: string): boolean {

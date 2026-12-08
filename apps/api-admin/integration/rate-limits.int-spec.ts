@@ -1,7 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import type { NestExpressApplication } from '@nestjs/platform-express';
-import { useBodyParser } from '../src/app/body-parser';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
 import { newTestClerk, type TestClerk } from '@heisreal/auth/testing';
 import { SURREAL } from '@heisreal/database';
@@ -9,9 +7,16 @@ import {
   createPeople,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
-import { RATE_LIMIT_CLOCK, RATE_LIMITS_ACTIVE } from '@heisreal/http';
+import {
+  API_OPTIONS,
+  RATE_LIMIT_CLOCK,
+  RATE_LIMITS_ACTIVE,
+} from '@heisreal/http';
+import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { AppModule } from '../src/app/app.module';
+import { JSON_BODY_LIMIT } from '../src/app/body-parser';
+import { configure } from '../src/app/configure';
 
 const MINUTE = 60_000;
 // REQ-LIM-006's number, as the rule states it (never read from the code's own table).
@@ -28,7 +33,8 @@ const GENERIC = {
  * Rate limits on api-admin (Joel 2026-11-21: "dont rate limit moderators or admins
  * themselves when authed but do rate limit unauthenticated requests strictly") through its real
  * AppModule and a real SurrealDB, on the test's clock (nothing waits on real time). Only
- * requests refused for sign-in count, per address; signed-in staff are never counted.
+ * requests refused for sign-in count, per address; signed-in staff are never counted. The app is
+ * set up as main.ts sets it up, and its wide events are kept here instead of stdout.
  */
 describe('api-admin rate limits', () => {
   let t: TestDatabase;
@@ -36,8 +42,12 @@ describe('api-admin rate limits', () => {
   let app: INestApplication;
   let url: string;
   let clock = Date.UTC(2026, 10, 21, 12);
+  const entries: Record<string, unknown>[] = [];
+  const sink: LogSink = { write: (_severity, entry) => entries.push(entry) };
+  const sinksBefore = [...LOG_SINKS];
 
   beforeAll(async () => {
+    LOG_SINKS.splice(0, LOG_SINKS.length, sink);
     t = await TestDatabase.create();
     clerk = newTestClerk(t.keys, {
       namespace: t.namespace,
@@ -68,14 +78,15 @@ describe('api-admin rate limits', () => {
       .overrideProvider(RATE_LIMIT_CLOCK)
       .useValue(() => clock)
       .compile();
-    app = moduleRef.createNestApplication({ logger: false });
-    useBodyParser(app as NestExpressApplication);
+    app = moduleRef.createNestApplication({ ...API_OPTIONS, logger: false });
+    configure(app);
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });
   afterAll(async () => {
     await app?.close();
     await t?.close();
+    LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
   });
 
   const as = (sub: string, role: string) =>
@@ -161,5 +172,91 @@ describe('api-admin rate limits', () => {
       ),
     );
     expect(parallel.map((r) => r.status)).toEqual(Array(4 * LIMIT).fill(200));
+  });
+
+  /** The start of a clock minute at least two after the last: no earlier count is left. */
+  const freshMinute = () => {
+    clock += 3 * MINUTE;
+    clock -= clock % MINUTE;
+  };
+
+  const limitedLines = () =>
+    entries.filter(
+      (e) => e['event'] === 'request' && e['outcome'] === 'rate_limited',
+    );
+
+  /** Waits for a request from another address to be logged: everything sent before it is. */
+  async function settled() {
+    const marker = '198.51.100.99';
+    // Signed-in staff: never counted, so the marker never goes over.
+    const res = await send(marker, { auth: as('user_admin', 'Admin') });
+    await res.arrayBuffer();
+    await vi.waitFor(() => {
+      const found = entries.some(
+        (e) => (e['client'] as { ip?: string } | undefined)?.ip === marker,
+      );
+      if (!found) throw new Error('not yet');
+    });
+  }
+
+  /** A block-list change (no sign-in) with this JSON body. */
+  const putWithBody = (ip: string, body: string) =>
+    fetch(`${url}/v1/admin/block-list/emails/someone%40example.com`, {
+      method: 'PUT',
+      headers: { 'x-forwarded-for': ip, 'content-type': 'application/json' },
+      body,
+    });
+
+  it("logs only an address's first refusal in each minute, naming the group and never the address (REQ-LIM-021, REQ-LIM-007)", async () => {
+    freshMinute();
+    const before = limitedLines().length;
+    const ip = '203.0.113.70';
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await send(ip)).status).toBe(401);
+    }
+    for (let i = 0; i < 5; i++) await expectGeneric(await send(ip));
+    await settled();
+    const lines = limitedLines().slice(before);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]?.['rate_limit']).toEqual({
+      group: 'staffRefused',
+      decision: 'refused',
+    });
+    expect(JSON.stringify(lines[0])).not.toContain(ip);
+
+    // A minute on, the address is still over (the last minute's refusals for sign-in still
+    // count): its first refusal in this minute is logged, the rest are not.
+    clock += MINUTE;
+    for (let i = 0; i < 3; i++) await expectGeneric(await send(ip));
+    await settled();
+    expect(limitedLines().slice(before)).toHaveLength(2);
+    expect(JSON.stringify(limitedLines().slice(before))).not.toContain(ip);
+  });
+
+  it('refuses an address over its limit before reading the body: broken and oversized bodies get only the generic error and write no line (REQ-LIM-007, REQ-LIM-021, REQ-LIM-019)', async () => {
+    freshMinute();
+    const tooLarge = 'x'.repeat(JSON_BODY_LIMIT + 1);
+    // Under the limit the body is still read: broken JSON is a 400, one over the limit a 413.
+    expect((await putWithBody('203.0.113.71', '{')).status).toBe(400);
+    expect((await putWithBody('203.0.113.71', tooLarge)).status).toBe(413);
+
+    const ip = '203.0.113.72';
+    for (let i = 0; i < LIMIT; i++) {
+      expect((await send(ip)).status).toBe(401);
+    }
+    // The first refusal is the one line this minute.
+    await expectGeneric(await send(ip));
+    await settled();
+    const before = entries.length;
+    for (const body of ['{', tooLarge]) {
+      for (let i = 0; i < 3; i++) {
+        await expectGeneric(await putWithBody(ip, body));
+      }
+    }
+    await settled();
+    // Only the marker request's own line since.
+    const since = entries.slice(before);
+    expect(since).toHaveLength(1);
+    expect(JSON.stringify(since)).not.toContain(ip);
   });
 });

@@ -1,4 +1,4 @@
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { BodyParserOptions } from '@heisreal/http';
 import { MAX_CONTENT } from './legal-documents/legal-documents.controller';
 
 /**
@@ -9,12 +9,13 @@ import { MAX_CONTENT } from './legal-documents/legal-documents.controller';
 export const JSON_BODY_LIMIT = MAX_CONTENT * 6 + 1024;
 
 /**
- * Nest's own JSON body parser, with api-admin's bounded limit. It also reads JSON Merge Patch
- * (a `PATCH` body is `application/merge-patch+json`), e.g. a block-list entry's note.
+ * api-admin's body parsers (libs/http `bodyParsers`, applied in the app module after the
+ * `staffRefused` limit): JSON with the bounded limit above, also reading JSON Merge Patch (a
+ * `PATCH` body is `application/merge-patch+json`, e.g. a block-list entry's note), and forms.
  */
-export function useBodyParser(app: NestExpressApplication): void {
-  app.useBodyParser('json', {
+export const BODY_PARSERS: BodyParserOptions = {
+  json: {
     limit: JSON_BODY_LIMIT,
     type: ['application/json', 'application/merge-patch+json'],
-  });
-}
+  },
+};

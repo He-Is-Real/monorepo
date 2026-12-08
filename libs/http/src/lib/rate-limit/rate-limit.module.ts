@@ -19,6 +19,7 @@ import {
   type Options,
   type Store,
 } from 'express-rate-limit';
+import { type BodyParserOptions, bodyParsers, readBody } from '../body-parsers';
 import { sendServerError } from '../server-error';
 import { FirstRefusals } from './first-refusals';
 import { RATE_LIMITS, type RateLimit, type RateLimitGroup } from './limits';
@@ -44,6 +45,12 @@ export const RATE_LIMITS_ACTIVE = Symbol('RATE_LIMITS_ACTIVE');
  */
 export const WEBSITE_KEY = Symbol('WEBSITE_KEY');
 export type WebsiteKey = () => Promise<string | undefined>;
+
+/**
+ * The app's body parser options (`RateLimitModule.forRoot({ bodyParsers })`), or null when the
+ * app adds its parsers itself (worker-enrol).
+ */
+export const BODY_PARSERS = Symbol('BODY_PARSERS');
 
 /** The header web's server sends the website key in, to api-public-read only. */
 export const WEBSITE_KEY_HEADER = 'x-website-key';
@@ -108,23 +115,42 @@ export interface MethodGroups {
  * with breaking or bypassing the rate limiter and being shown their progress"). Only our logs
  * say it was a limit: the request's wide event gets `rate_limit.group` and `decision`
  * (`allowed` or `refused`) and, when refused, `outcome: "rate_limited"` with its reference.
- * A group with `refusalLog: 'first'` (worker-enrol's, WES-5) writes only a caller's first refused
- * request in each window, without its address ({@link FirstRefusals}).
+ * A group with `refusalLog: 'first'` (all the APIs' and worker-enrol's, REQ-LIM-021) writes only a
+ * caller's first refused request in each window, without its address ({@link FirstRefusals}).
+ *
+ * The limiters run before the request body is read: each API is made with `API_OPTIONS` (no
+ * Nest body parsers) and applies {@link RateLimits.bodyParsers} after its limiters. Only a
+ * refusal that is logged reads the body, for its line ({@link RateLimits.refuse}).
  */
 @Injectable()
 export class RateLimits implements OnModuleInit {
   private readonly limiters = new Map<RateLimitGroup, RequestHandler>();
   private readonly now: () => number;
   private readonly active: boolean;
+  private readonly parsers?: RequestHandler[];
 
   constructor(
     private readonly adapterHost: HttpAdapterHost,
     @Optional() @Inject(RATE_LIMIT_CLOCK) now?: () => number,
     @Optional() @Inject(WEBSITE_KEY) private readonly websiteKey?: WebsiteKey,
     @Optional() @Inject(RATE_LIMITS_ACTIVE) active?: boolean,
+    @Optional() @Inject(BODY_PARSERS) parsers?: BodyParserOptions | null,
   ) {
     this.now = now ?? Date.now;
     this.active = active ?? rateLimitsActive();
+    this.parsers = parsers ? bodyParsers(parsers) : undefined;
+  }
+
+  /**
+   * The app's body parsers, for its app module to apply after every limiter, for every route
+   * (`consumer.apply(...rateLimits.bodyParsers()).forRoutes('*')`, last in `configure`). The app
+   * is made with `API_OPTIONS`, so nothing reads a body before them.
+   */
+  bodyParsers(): RequestHandler[] {
+    if (!this.parsers) {
+      throw new Error('RateLimitModule.forRoot was given no bodyParsers');
+    }
+    return this.parsers;
   }
 
   /**
@@ -216,11 +242,11 @@ export class RateLimits implements OnModuleInit {
     const { limit, windowMs } = RATE_LIMITS[group];
     const counter = new SlidingWindowCounter({ windowMs, now: this.now });
     const count = (key: string) => counter.hit(key);
+    const firstRefusals = this.firstRefusals(group);
     return (req: Request, res: Response, next: NextFunction) => {
       const key = callerKey(req.ip ?? 'unknown');
       if (counter.peek(key) >= limit) {
-        refused(group);
-        return sendServerError(res);
+        return this.refuse(group, firstRefusals, req, res);
       }
       allowed(group);
       if (refusedOnArrival(req)) {
@@ -248,13 +274,37 @@ export class RateLimits implements OnModuleInit {
     return !!key && sameKey(sent, key);
   }
 
+  /**
+   * Answers a refused request with the generic error. When its line is written (every refusal,
+   * or only the first in its window: {@link FirstRefusals}), the body is read first with the
+   * app's own parsers, so the line shows what the person was attempting (the long text rule:
+   * in full on a rate limit); a body they can't read is left out. Later refusals are answered
+   * without reading anything.
+   */
+  private refuse(
+    group: RateLimitGroup,
+    firstRefusals: FirstRefusals | undefined,
+    req: Request,
+    res: Response,
+  ): void {
+    refused(group);
+    const logged = firstRefusals?.mark(callerKey(req.ip ?? 'unknown')) ?? true;
+    if (!logged || !this.parsers) return sendServerError(res);
+    readBody(this.parsers, req, res, () => sendServerError(res));
+  }
+
+  /** Which of a group's refusals are logged, for a group with `refusalLog: 'first'`. */
+  private firstRefusals(group: RateLimitGroup): FirstRefusals | undefined {
+    const { windowMs, refusalLog }: RateLimit = RATE_LIMITS[group];
+    return refusalLog === 'first'
+      ? new FirstRefusals(windowMs, this.now)
+      : undefined;
+  }
+
   private create(group: RateLimitGroup): RequestHandler {
     if (!this.active) return (_req, _res, next) => next();
-    const { limit, windowMs, refusalLog }: RateLimit = RATE_LIMITS[group];
-    const firstRefusals =
-      refusalLog === 'first'
-        ? new FirstRefusals(windowMs, this.now)
-        : undefined;
+    const { limit, windowMs }: RateLimit = RATE_LIMITS[group];
+    const firstRefusals = this.firstRefusals(group);
     const options: Partial<Options> = {
       windowMs,
       limit,
@@ -264,11 +314,7 @@ export class RateLimits implements OnModuleInit {
       legacyHeaders: false,
       keyGenerator: (req) =>
         group === 'website' ? 'website' : callerKey(req.ip ?? 'unknown'),
-      handler: (req, res) => {
-        refused(group);
-        firstRefusals?.mark(callerKey(req.ip ?? 'unknown'));
-        sendServerError(res);
-      },
+      handler: (req, res) => this.refuse(group, firstRefusals, req, res),
     };
     const limiter = rateLimit(options);
     return (req, res, next) => {
@@ -308,7 +354,8 @@ function sameKey(a: string, b: string): boolean {
 
 /**
  * Rate limiting for an API: import `RateLimitModule.forRoot()` once in the app module; then
- * attach groups in the app module's `configure` (see {@link RateLimits}). api-public-read gives
+ * attach groups in the app module's `configure` (see {@link RateLimits}), then its
+ * `bodyParsers()`. The APIs give `bodyParsers`, their parsers' options; api-public-read also gives
  * `websiteKey`, how to read the website key.
  */
 @Global()
@@ -316,11 +363,14 @@ function sameKey(a: string, b: string): boolean {
 export class RateLimitModule {
   static forRoot({
     websiteKey,
+    bodyParsers: parsers,
   }: {
     websiteKey?: {
       inject?: FactoryProvider['inject'];
       useFactory: (...deps: never[]) => WebsiteKey;
     };
+    /** The app's body parser options, for `RateLimits.bodyParsers()` (body-parsers.ts). */
+    bodyParsers?: BodyParserOptions;
   } = {}): DynamicModule {
     return {
       module: RateLimitModule,
@@ -330,6 +380,7 @@ export class RateLimitModule {
         // runs the service, the real clock, and no website key.
         { provide: RATE_LIMITS_ACTIVE, useFactory: () => rateLimitsActive() },
         { provide: RATE_LIMIT_CLOCK, useValue: () => Date.now() },
+        { provide: BODY_PARSERS, useValue: parsers ?? null },
         websiteKey
           ? {
               provide: WEBSITE_KEY,
