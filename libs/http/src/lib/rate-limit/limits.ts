@@ -29,8 +29,8 @@ export interface RateLimit {
   /**
    * `first`: of a caller's refused requests, only the first in each `windowMs` is logged, and
    * without the caller's address; the rest write nothing (REQ-LIM-021, WES-5). Every group the
-   * APIs and worker-enrol use has it. Otherwise every refused request's wide event is written
-   * (only web's own groups, which proxy.ts counts and logs itself).
+   * APIs and worker-enrol use has it; otherwise every refused request's wide event is written.
+   * Only the services read it: web's proxy.ts counts and logs its groups (and `health`) itself.
    */
   refusalLog?: 'first';
 }
