@@ -264,7 +264,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   words' colour), `brand`, `quiet`, `faint`, `danger`, `media`. Always `aria-hidden`: the words
   beside it or the control's own name (`aria-label`, or `sr-only` words) say what it means.
   Geometry from Lucide; its licence (ISC, and MIT for the Feather-derived icons) is in
-  `src/icon.LICENSE`, which stays with the paths; a new icon is drawn in the same
+  `src/icon.LICENSE`, which stays with the paths and ships with the site as
+  `/third-party-licences.txt` (written by `web:prune`); a new icon is drawn in the same
   style, Lucide's where it has one. About's values, Next steps, the Dialog's close button, Admin
   themes' pills, the thumbnail crop's zoom buttons, "Back to the list" on a story under review.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.

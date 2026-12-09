@@ -5,7 +5,9 @@
  * its icons drawn from Feather (`check` and `plus` among them) are also under Feather's MIT
  * licence. Both notices, with their copyright lines, are in `icon.LICENSE` beside this file,
  * copied whole from https://github.com/lucide-icons/lucide/blob/0.564.0/LICENSE; keep it with
- * the paths.
+ * the paths. It ships with the site at /third-party-licences.txt (`web:prune` writes it from
+ * that file with tools/scripts/third-party-licences.mjs), because Next's minifier drops every
+ * comment from the bundles, `/*! @license` ones included.
  *
  * Lucide's names in brackets where ours differ. Mockups copy these paths into the same
  * `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

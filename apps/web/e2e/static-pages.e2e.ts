@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
@@ -172,6 +174,20 @@ test.describe('behaviour', () => {
         path,
       ).toBeNull();
     }
+  });
+
+  test('the icons’ licence ships with the site, whole (REQ-LOOK-050)', async ({
+    request,
+  }) => {
+    // The minifier drops comments, so Lucide's notices travel as a public file (web:prune).
+    const response = await request.get('/third-party-licences.txt');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toMatch(/^text\/plain/);
+    const licence = readFileSync(
+      join(__dirname, '../../../libs/web-ui/src/icon.LICENSE'),
+      'utf8',
+    ).trimEnd();
+    expect(await response.text()).toContain(licence);
   });
 
   test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {
