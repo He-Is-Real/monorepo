@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-055
+Next id: REQ-CON-057
 
 ## The four texts
 
@@ -27,6 +27,7 @@ Next id: REQ-CON-055
 - **REQ-CON-013** At the end of sharing a story, an optional, unticked box lets us share that story on social media, naming every platform; it is chosen per story. [J-2026-11-01-CON]
 - **REQ-CON-052** When a person is asked to agree to the terms of use or the testimony consent, the text starts folded under "Read the terms of use (version N)" or "Read the testimony consent (version N)"; opened, it shows that version in full. [CL4]
 - **REQ-CON-053** Whether a person opened a text or turned on its "Show what changed" switch is never kept: every visit starts folded with the switch off. [CL3]
+- **REQ-CON-055** When a person opens a text to agree to it, the text, or what changed while the switch is on, sits in a box at most half the screen high that scrolls inside itself, by keyboard too; the switch stays above it. [CL7]
 - **REQ-CON-015** The privacy notice is shown and linked next to every box. [J-2026-11-01-CON]
 - **REQ-CON-038** Nobody ticks a box for the privacy notice. [J-2026-11-01-CON]
 - **REQ-CON-039** Nobody is recorded as having read the privacy notice. [PCA-P1]
@@ -45,7 +46,8 @@ Next id: REQ-CON-055
 ## When a text changes
 
 - **REQ-CON-023** When a text changes, the person agrees again before carrying on; the opened text has a switch "Show what changed since version M", off at first, that shows what changed (the old words struck through, the new ones marked) in place of the full text. [J-2026-12-09-CON]
-- **REQ-CON-054** When a newer version of the terms of use or the testimony consent is saved while the person reads, nothing is agreed, the text folds with the switch off, the box is unticked, and they are told to tick it again to agree to the new version. [CL1]
+- **REQ-CON-054** When a newer version of the terms of use or the testimony consent is saved while a person agreeing again reads, nothing is agreed, the text folds with the switch off, the box is unticked, and they are told to tick it again to agree to the new version. [CL1]
+- **REQ-CON-056** When a newer version of the terms of use or the testimony consent is saved while a person reads it for the first time, nothing is agreed: the step starts again with the new version, folded, unticked and without a switch, and a pop-up says the text changed. [CL6]
 - **REQ-CON-024** When the testimony consent changes, a banner after sign-in asks the person to agree again; it never shows on the share page, which asks within the flow, and "Not now" hides it for that page only. [J-2026-11-01-CON]
 - **REQ-CON-025** When an upload is refused because the person hasn't agreed to the latest text, the same agree-again screen opens, and the upload carries on once they agree. [J-2026-11-01-UPL]
 - **REQ-CON-027** When the sharing text changes while someone is submitting, the submit is refused, the draft is kept, and they see the new text and decide again. [J-2026-11-01-CON]

@@ -7,24 +7,30 @@ import { foldLabel, type RedlineItem, type Segment } from '@/lib/redline';
  * re-agreeing and admins see before saving: one column at every size, in the site's reading
  * style. Added words are underlined in green, removed ones struck through in red, and neither
  * relies on colour: they are `<ins>` and `<del>`, each named for screen readers ("added",
- * "removed"). Unchanged sections and paragraphs fold into a line saying how many.
+ * "removed"). Unchanged sections and paragraphs fold into a line saying how many. `boxed={false}`
+ * drops its own box and name for a holder that has both (the folded texts' ScrollBox).
  */
 export function Redline({
   items,
   label = 'What changed',
+  boxed = true,
   className = '',
 }: {
   items: RedlineItem[];
   /** The region's name for screen readers. */
   label?: string;
+  /** Its own box and name; false inside a holder that has both. */
+  boxed?: boolean;
   className?: string;
 }) {
+  const Box = boxed ? 'section' : 'div';
   return (
-    <section
-      aria-label={label}
+    <Box
+      aria-label={boxed ? label : undefined}
       data-redline=""
       className={cn(
-        'space-y-3 rounded-xl border border-border bg-card px-4 py-4 [overflow-wrap:anywhere] sm:px-5',
+        'space-y-3 [overflow-wrap:anywhere]',
+        boxed && 'rounded-xl border border-border bg-card px-4 py-4 sm:px-5',
         textVariants({ tone: 'quiet' }),
         className,
       )}
@@ -54,7 +60,7 @@ export function Redline({
           ),
         )
       )}
-    </section>
+    </Box>
   );
 }
 

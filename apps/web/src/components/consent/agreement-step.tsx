@@ -11,6 +11,7 @@ import {
   Button,
   Checkbox,
   cn,
+  Dialog,
   Notice,
   Text,
   textVariants,
@@ -56,8 +57,10 @@ const NAME: Record<AgreementName, string> = {
  * - Nothing is ticked for the person, and nothing is sent until they tick and press Continue. The
  *   page sends back the version it showed (`POST /v1/account/agreements/{agreement}`); if a newer
  *   one was saved meanwhile (409 `agreement_version_changed`) it never sends the old one again: it
- *   reads the latest, says so, folds the text with the switch off (CL1), and the box is unticked
- *   for them to agree again. Whether the text was opened is never kept (CL3).
+ *   reads the latest and the box is unticked. Agreeing again, the step says so and folds the text
+ *   with the switch off (CL1); the first time, the step starts again as a fresh page with the new
+ *   version (no switch) and a pop-up says the text changed (CL6). Whether the text was opened is
+ *   never kept (CL3).
  * - The privacy notice is linked beside the box (8b P1: nothing to tick for it).
  */
 export function AgreementStep({
@@ -90,13 +93,14 @@ export function AgreementStep({
   const [problem, setProblem] = useState<React.ReactNode | typeof CHANGED>(
     null,
   );
-  /** A newer version was saved while the person read: the version they were shown. */
-  const [changedFrom, setChangedFrom] = useState<number | null>(null);
+  /** A newer version was saved while a first-time reader read: the pop-up saying so (CL6). */
+  const [renewed, setRenewed] = useState(false);
   /** Counts those saves: each one folds the text again with its switch off. */
   const [round, setRound] = useState(0);
   const reads = useRef(0);
   const box = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   const load = useCallback(
     async (from: number | null) => {
@@ -143,9 +147,8 @@ export function AgreementStep({
             <Button
               variant="outline"
               wrap
-              // What it compared with before: the agreed version for someone agreeing again, else
-              // the version shown before a newer one was saved (if any).
-              onClick={() => void load(agreed?.version ?? changedFrom ?? null)}
+              // What it compared with before: the agreed version for someone agreeing again.
+              onClick={() => void load(agreed?.version ?? null)}
             >
               Try again
             </Button>
@@ -187,11 +190,14 @@ export function AgreementStep({
         err.code === 'agreement_version_changed'
       ) {
         // Never the old version again: the latest, folded with the switch off, and a fresh tick.
+        // Agreeing again, the step says so (CL1); the first time, it starts again as a fresh page
+        // and a pop-up says so (CL6).
         setTicked(false);
-        setChangedFrom(latest);
+        setMissing(false);
         setRound((n) => n + 1);
-        setProblem(CHANGED);
-        void load(reAgree ? (agreed?.version ?? null) : latest);
+        if (reAgree) setProblem(CHANGED);
+        else setRenewed(true);
+        void load(agreed?.version ?? null);
         return;
       }
       setProblem(messageFor(err));
@@ -202,6 +208,7 @@ export function AgreementStep({
     <div>
       {heading(title(document, agreed, latest))}
       <form
+        ref={form}
         noValidate
         onSubmit={agree}
         data-agreement={document}
@@ -275,6 +282,31 @@ export function AgreementStep({
         <PrivacyNoticeLink className="mt-4" />
         {after}
       </form>
+      <Dialog
+        open={renewed}
+        title={changedTitle(document)}
+        onClose={() => {
+          setRenewed(false);
+          // Back to the new text, folded, to read it.
+          form.current
+            ?.querySelector<HTMLElement>('[data-folded-text] summary')
+            ?.focus();
+        }}
+        footer={
+          <Button
+            type="button"
+            onClick={(e) => e.currentTarget.closest('dialog')?.close()}
+          >
+            OK
+          </Button>
+        }
+        data-agreement-renewed=""
+      >
+        <Text>
+          We updated the {name} while you were reading. Please read version{' '}
+          {latest}, then tick the box to agree.
+        </Text>
+      </Dialog>
     </div>
   );
 }
@@ -287,13 +319,17 @@ function title(
 ): string {
   const changed =
     agreed !== null && (latest === undefined || agreed.version < latest);
-  if (document === 'terms-of-use')
-    return changed
-      ? 'Our terms of use have changed'
-      : 'Welcome to He Is Real Today';
-  return changed
-    ? 'Our testimony consent has changed'
+  if (changed) return changedTitle(document);
+  return document === 'terms-of-use'
+    ? 'Welcome to He Is Real Today'
     : 'Your story and your data';
+}
+
+/** "Our terms of use have changed": the re-agree heading, and the first-time pop-up's (CL6). */
+function changedTitle(document: AgreementName): string {
+  return document === 'terms-of-use'
+    ? 'Our terms of use have changed'
+    : 'Our testimony consent has changed';
 }
 
 /** The words above the text: what the person agreed to before, or what to read. */

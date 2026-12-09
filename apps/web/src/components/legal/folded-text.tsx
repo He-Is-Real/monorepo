@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Disclosure, Switch } from '@heisreal/web-ui';
+import { Disclosure, ScrollBox, Switch } from '@heisreal/web-ui';
 import type { RedlineItem } from '@/lib/redline';
 import { LegalHtml } from './legal-html';
 import { Redline } from './redline';
@@ -10,8 +10,9 @@ import { Redline } from './redline';
  * A text a person agrees to, folded away under "Read the <name> (version N)" (the folded-texts
  * mockups): opened, the latest version in full. When the person last saw or agreed to an older
  * version (`since`, with `changes`), a switch above the text, off at first, shows what changed
- * instead. Nothing about it is kept (CL3): a new visit, or a new key after a newer version was
- * saved meanwhile (CL1), starts folded with the switch off.
+ * instead. Either sits in a box of limited height that scrolls inside itself, so the page stays
+ * short (CL7); the switch stays above it. Nothing about it is kept (CL3): a new visit, or a new
+ * key after a newer version was saved meanwhile (CL1), starts folded with the switch off.
  */
 export function FoldedText({
   document,
@@ -54,11 +55,21 @@ export function FoldedText({
         </Switch>
       )}
       {offered && showChanges ? (
-        <Redline items={changes} label={`What changed in the ${name}`} />
+        <ScrollBox
+          key="changes"
+          label={`What changed in the ${name} since version ${since}`}
+        >
+          <Redline items={changes} boxed={false} />
+        </ScrollBox>
       ) : (
-        <div data-legal-document={document} data-legal-text-version={version}>
+        <ScrollBox
+          key="text"
+          label={`The ${name}, version ${version}`}
+          data-legal-document={document}
+          data-legal-text-version={version}
+        >
           <LegalHtml html={html} />
-        </div>
+        </ScrollBox>
       )}
     </Disclosure>
   );

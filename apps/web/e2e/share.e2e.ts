@@ -1573,7 +1573,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a newer version saved while reading is not agreed to: the text folds and the box is ticked again (stale agree) (REQ-CON-018, REQ-CON-054)', async ({
+  test('a newer version saved while reading it the first time is not agreed to: the step starts again with a pop-up saying so (REQ-CON-018, REQ-CON-056)', async ({
     page,
     request,
   }) => {
@@ -1584,22 +1584,41 @@ test.describe('behaviour', () => {
     await page.goto(SHARE);
     await page.getByRole('button', { name: 'Write my story' }).click();
     await step(page, 'Your story and your data');
+    await page.getByText('Read the testimony consent (version 3)').click();
     await tick(page, ART9);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(page.locator('[data-agreement-problem]')).toHaveText(
-      'We updated the testimony consent while you were reading. Tick the box again to agree to version 3.',
+    const popUp = page.getByRole('dialog', {
+      name: 'Our testimony consent has changed',
+    });
+    await expect(popUp).toContainText(
+      'We updated the testimony consent while you were reading. Please read version 3, then tick the box to agree.',
     );
+    await popUp.getByRole('button', { name: 'OK' }).click();
+    await expect(popUp).toBeHidden();
+    // A fresh step: the same step, folded, no switch, unticked, and no inline message.
+    await expect(
+      page.getByRole('heading', { name: 'Your story and your data' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-folded-text]')).not.toHaveAttribute(
+      'open',
+    );
+    await expect(page.locator('[data-folded-text] summary')).toBeFocused();
+    await expect(page.locator('[data-agreement-problem]')).toHaveCount(0);
     await expect(page.getByRole('checkbox')).not.toBeChecked();
-    await expect(page.locator('[data-legal-document]')).toBeHidden();
+    await page.getByText('Read the testimony consent (version 3)').click();
+    await expect(page.getByRole('switch')).toHaveCount(0);
     // Sent once, and not again on its own.
     expect(await me.agreed()).toHaveLength(1);
     await tick(page, ART9);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Prepare your story');
-    expect(await me.agreed()).toHaveLength(2);
+    expect(await me.agreed()).toEqual([
+      { document: 'testimony-consent', version: 3 },
+      { document: 'testimony-consent', version: 3 },
+    ]);
   });
 
-  test('the social media sharing box is offered unticked at the end, its text folded until opened and naming every platform, and nothing is shared without it (REQ-CON-013, REQ-CON-015, REQ-CON-016, REQ-SHR-142)', async ({
+  test('the social media sharing box is offered unticked at the end, its text folded until opened and naming every platform, and nothing is shared without it (REQ-CON-013, REQ-CON-015, REQ-CON-016, REQ-CON-055, REQ-SHR-142)', async ({
     page,
     request,
   }) => {
@@ -1616,6 +1635,11 @@ test.describe('behaviour', () => {
     await box.getByText('Read the sharing consent (version 1)').click();
     await expect(text).toBeVisible();
     await expect(box.getByRole('switch')).toHaveCount(0);
+    // In a box at most half the screen high, scrolling inside itself (REQ-CON-055).
+    await expect(text).toHaveAttribute('tabindex', '0');
+    expect((await text.boundingBox())!.height).toBeLessThanOrEqual(
+      page.viewportSize()!.height / 2 + 1,
+    );
     for (const platform of [
       'YouTube',
       'Instagram',
@@ -1655,7 +1679,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('a newer sharing consent saved meanwhile keeps the draft, shows the latest and asks again, never resending the old version (REQ-CON-027, REQ-SHR-142)', async ({
+  test('a newer sharing consent saved meanwhile keeps the draft, shows the latest and asks again, never resending the old version (REQ-CON-027, REQ-SHR-142, REQ-SHR-143)', async ({
     page,
     request,
   }) => {
@@ -1668,7 +1692,7 @@ test.describe('behaviour', () => {
     await tick(page, /sharing this story on social media/);
     await page.getByRole('button', { name: 'Submit for review' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toContainText(
-      'We updated the social media sharing consent while you were writing',
+      'We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree to version 1, and submit.',
     );
     await expect(box.getByRole('checkbox')).not.toBeChecked();
     await expect(box.locator('[data-folded-text]')).not.toHaveAttribute('open');

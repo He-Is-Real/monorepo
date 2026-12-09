@@ -40,8 +40,11 @@ export function useSharingConsent(
       live = false;
     };
   }, [calls, storyId]);
-  /** A newer sharing consent was saved meanwhile: its words and what changed, read again. */
-  async function renew() {
+  /**
+   * A newer sharing consent was saved meanwhile: its words and what changed, read again. Gives
+   * the version now shown, or null when it couldn't be read.
+   */
+  async function renew(): Promise<number | null> {
     const shown = sharing?.version ?? null;
     const latest = await agreementTexts(
       'social-media-sharing-consent',
@@ -56,6 +59,7 @@ export function useSharingConsent(
       setSince(latest.from?.version ?? null);
     }
     setRound((n) => n + 1);
+    return latest.ok ? latest.latest.version : null;
   }
   return {
     sharing,

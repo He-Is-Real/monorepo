@@ -163,6 +163,53 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  test('an opened text, and what changed, stay in a box at most half the screen high that scrolls inside itself, with the switch above it (REQ-CON-055)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: 0 });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    await form.getByText('Read the terms of use (version 2)').click();
+    const viewport = page.viewportSize()!;
+    const changes = form.getByRole('switch', {
+      name: 'Show what changed since version 0',
+    });
+    for (const [name, on] of [
+      ['The terms of use, version 2', false],
+      ['What changed in the terms of use since version 0', true],
+    ] as const) {
+      if (on) await changes.click();
+      const box = form.getByRole('region', { name, exact: true });
+      await expect(box).toBeVisible();
+      // The switch is above the box, never scrolled away with it.
+      await expect(box.getByRole('switch')).toHaveCount(0);
+      const [boxAt, switchAt] = await Promise.all([
+        box.boundingBox(),
+        changes.boundingBox(),
+      ]);
+      expect(switchAt!.y + switchAt!.height).toBeLessThanOrEqual(boxAt!.y);
+      expect(boxAt!.height).toBeLessThanOrEqual(viewport.height / 2 + 1);
+    }
+    // On a phone the whole text is taller than its box, and the keyboard scrolls it.
+    await changes.click();
+    const text = form.getByRole('region', {
+      name: 'The terms of use, version 2',
+    });
+    if (viewport.width < 480) {
+      const size = await text.evaluate((el) => ({
+        scroll: el.scrollHeight,
+        client: el.clientHeight,
+      }));
+      expect(size.scroll).toBeGreaterThan(size.client);
+      await text.focus();
+      await page.keyboard.press('PageDown');
+      await expect
+        .poll(() => text.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+    }
+  });
+
   test('a newer version saved while reading: nothing is agreed, the text folds with its switch off, and the box is unticked (REQ-CON-018, REQ-CON-054)', async ({
     page,
     request,
@@ -197,6 +244,55 @@ test.describe('behaviour', () => {
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
     await expect(page).toHaveURL(STORIES);
+    expect(await me.agreed()).toEqual([
+      { document: 'terms-of-use', version: 2 },
+      { document: 'terms-of-use', version: 2 },
+    ]);
+  });
+
+  test('a newer version saved while reading the terms for the first time: nothing is agreed, and the step starts again with a pop-up saying so (REQ-CON-018, REQ-CON-056)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(
+      page,
+      request,
+      { terms: null, staleOnce: ['terms-of-use'] },
+      'unaccepted',
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms?redirect_url=%2Fabout`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    const summary = form.getByText('Read the terms of use (version 2)');
+    await summary.click();
+    await tick(page, 'I am 18 or over and agree to the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    const popUp = page.getByRole('dialog', {
+      name: 'Our terms of use have changed',
+    });
+    await expect(popUp).toContainText(
+      'We updated the terms of use while you were reading. Please read version 2, then tick the box to agree.',
+    );
+    await popUp.getByRole('button', { name: 'OK' }).click();
+    await expect(popUp).toBeHidden();
+    // As a fresh page: folded, unticked, no inline message, and nothing to switch.
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Welcome to He Is Real Today',
+      }),
+    ).toBeVisible();
+    await expect(form.locator('[data-folded-text]')).not.toHaveAttribute(
+      'open',
+    );
+    await expect(form.locator('[data-agreement-problem]')).toHaveCount(0);
+    await expect(form.getByRole('checkbox')).not.toBeChecked();
+    await summary.click();
+    await expect(form.getByRole('switch')).toHaveCount(0);
+    expect(await me.agreed()).toHaveLength(1);
+    await tick(page, 'I am 18 or over and agree to the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    // The same step and the same way back.
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/about`);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
       { document: 'terms-of-use', version: 2 },

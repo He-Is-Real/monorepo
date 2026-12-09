@@ -76,7 +76,7 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 
 - ✅ Sign up and sign in with Google or email
 - ✅ Agree to the terms, consent and privacy texts, and agree again when they change
-- ✅ The terms and consent texts stay folded until opened; what changed shows only when asked
+- ✅ The terms and consent texts stay folded until opened, then in a short box that scrolls inside itself; what changed shows only when asked
 - ✅ A banner tells every visitor when the privacy notice has changed
 - ✅ Share a written, video or audio story, with a picture
 - ✅ Drafts save on their own, with "Save Draft and Exit"

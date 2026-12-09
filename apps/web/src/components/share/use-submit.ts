@@ -194,10 +194,7 @@ export function useSubmit(o: SubmitOptions) {
       // with what changed behind the switch, and the box unticked; the old version is never sent
       // again.
       setSocial(false);
-      await consent.renew();
-      setProblem(
-        'We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree, and submit.',
-      );
+      setProblem(sharingChanged(await consent.renew()));
     } else if (which) {
       // A newer testimony consent (or terms) was saved while they wrote: agree, then come back.
       o.onAgreementNeeded(which);
@@ -312,4 +309,13 @@ export function useSubmit(o: SubmitOptions) {
     submit,
     saveAsDraft,
   };
+}
+
+/**
+ * A newer sharing consent was saved while the person submitted: what to do, naming the version
+ * now shown when it could be read (CL5).
+ */
+function sharingChanged(version: number | null): string {
+  const which = version === null ? '' : ` to version ${version}`;
+  return `We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree${which}, and submit.`;
 }
