@@ -14,6 +14,7 @@ import { cardPlayer } from '@/app/stories/actions';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { PLAYER_ALLOW, PLAYER_MIN_HEIGHT } from './story-media';
+import { PlayerFrame } from './player-frame';
 
 // A video or audio card's media area (story-card.tsx): pressing it plays the story in place, in
 // Bunny's player, in the same box (the masonry's measured spans stay right). The player link is signed
@@ -195,7 +196,7 @@ export function CardPlayer({
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
-        <iframe
+        <PlayerFrame
           ref={frame}
           src={shown}
           title={`${kind}: ${title}`}

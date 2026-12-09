@@ -6,6 +6,7 @@ import {
   playerSrc,
 } from '@/components/stories/story-media';
 import { notKept } from '@/lib/page-cache';
+import { PlayerFrame } from '@/components/stories/player-frame';
 import { type SiteVideoKey, siteVideoLink } from '@/lib/site-videos';
 
 type Props = {
@@ -48,7 +49,7 @@ async function Player({ videoKey, title, label, keep }: Props) {
       className="relative aspect-video w-full overflow-hidden rounded-2xl bg-media"
       style={{ minHeight: PLAYER_MIN_HEIGHT }}
     >
-      <iframe
+      <PlayerFrame
         src={src}
         title={title}
         allow={PLAYER_ALLOW}

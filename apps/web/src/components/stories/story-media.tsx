@@ -1,6 +1,7 @@
 import Image from 'next/image';
 import type { CSSProperties } from 'react';
 import { audioSize, IMAGE_ALT } from '@/lib/shape';
+import { PlayerFrame } from './player-frame';
 import type { PublicStory } from '@/lib/public-stories';
 
 // api-public-read signs every media link (Bunny token auth); web shows them as given.
@@ -83,7 +84,7 @@ export function StoryMedia({
         }`}
         style={style}
       >
-        <iframe
+        <PlayerFrame
           src={src}
           title={`${isVideo ? 'Video' : 'Audio'}: ${story.title}`}
           allow={PLAYER_ALLOW}

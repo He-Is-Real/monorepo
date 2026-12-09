@@ -25,6 +25,9 @@ const card = (page: Page, title: string) =>
 const playButton = (page: Page, title: string) =>
   page.getByRole('button', { name: `Play ${title}`, exact: true });
 const media = (c: Locator) => c.locator('[data-card-media]');
+/** How many frames on the page have this player loaded now (what plays, whatever its src says). */
+const loaded = (page: Page, id: string) =>
+  page.frames().filter((f) => f.url().startsWith(embed(id))).length;
 
 /**
  * Clicks a card where a person's click would land: on `part` (the excerpt, under the title
@@ -156,6 +159,59 @@ test.describe('behaviour', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: VIDEO }),
     ).toBeVisible();
+  });
+
+  // Next keeps the last few pages mounted, hidden, so Back is instant (cacheComponents): a
+  // player left in a hidden page kept playing out of sight with no way to stop it. Checked by
+  // what each frame has loaded, not its src (a hidden frame keeps its src, unloaded).
+  test('leaving the page stops a playing card; Back comes back to the card, not the player (REQ-BRW-030)', async ({
+    page,
+  }) => {
+    await page.goto(LIST);
+    const video = card(page, VIDEO);
+    await playButton(page, VIDEO).click();
+    await expect(
+      video.locator(`iframe[title="Video: ${VIDEO}"]`),
+    ).toBeVisible();
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(1);
+
+    const audio = card(page, AUDIO);
+    await clickCardAt(
+      audio,
+      audio.getByText('Placeholder story for the card playback tests.'),
+    );
+    await expect(page).toHaveURL(/\/stories\/play-test-audio$/);
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
+
+    // One Back leaves the story page (unloading the frame added no history of its own).
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page).toHaveURL(LIST);
+    await expect(playButton(page, VIDEO)).toBeVisible();
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
+  });
+
+  test('leaving a story page stops its player, and Back loads it again unstarted (REQ-BRW-030)', async ({
+    page,
+  }) => {
+    await page.goto('/stories/play-test-video');
+    const frame = page.locator(`iframe[title="Video: ${VIDEO}"]`);
+    await expect(frame).toBeVisible();
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(1);
+
+    await page.getByRole('link', { name: 'He Is Real Today, home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
+
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page).toHaveURL(/\/stories\/play-test-video$/);
+    await expect(frame).toBeVisible();
+    await expect.poll(() => loaded(page, VIDEO_ID)).toBe(1);
+    expect(
+      page
+        .frames()
+        .find((f) => f.url().startsWith(embed(VIDEO_ID)))
+        ?.url(),
+    ).toContain('autoplay=false');
   });
 
   test('a playing card’s Close is a real target: the heart steps aside while it plays', async ({
