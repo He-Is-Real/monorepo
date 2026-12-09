@@ -49,6 +49,10 @@ async function person(
 const tick = (page: Page, label: string | RegExp) =>
   page.locator('label').filter({ hasText: label }).click();
 const CONTINUE = { name: 'Continue', exact: true } as const;
+/** Stories after agreeing; on a small screen the list may already load more (`pages=`): timing. */
+const STORIES = new RegExp(
+  `^${WEB_SIGNED_IN_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stories(\\?pages=\\d+)?$`,
+);
 
 test.describe('behaviour', () => {
   // eslint-disable-next-line no-empty-pattern
@@ -153,7 +157,7 @@ test.describe('behaviour', () => {
 
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
-    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/stories`);
+    await expect(page).toHaveURL(STORIES);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
     ]);
@@ -192,7 +196,7 @@ test.describe('behaviour', () => {
     await expect(form.locator('[data-legal-document]')).toBeVisible();
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
-    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/stories`);
+    await expect(page).toHaveURL(STORIES);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
       { document: 'terms-of-use', version: 2 },
