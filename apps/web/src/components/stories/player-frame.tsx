@@ -30,12 +30,23 @@ export function PlayerFrame({
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(true);
+  // A new frame each time the page is shown again after a cleanup unloaded the old one. Also in
+  // development, where Strict Mode runs every cleanup and setup a second time on mount: the
+  // cleanup unloads the new frame, and without a new one the player stays blank.
+  const [generation, setGeneration] = useState(0);
+  const unloaded = useRef(false);
   useLayoutEffect(() => {
+    const el = frame.current;
+    if (unloaded.current) {
+      unloaded.current = false;
+      setGeneration((g) => g + 1);
+    }
     setShown(true);
     return () => {
       // `location.replace`, not `src`: changing a loaded frame's src adds an entry to the tab's
       // history, and Back would step the frame back to its player instead of leaving the page.
-      frame.current?.contentWindow?.location.replace('about:blank');
+      el?.contentWindow?.location.replace('about:blank');
+      unloaded.current = true;
       setShown(false);
     };
   }, []);
@@ -47,5 +58,5 @@ export function PlayerFrame({
     },
     [ref],
   );
-  return shown ? <iframe {...props} ref={setRef} /> : null;
+  return shown ? <iframe key={generation} {...props} ref={setRef} /> : null;
 }
