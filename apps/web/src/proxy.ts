@@ -151,6 +151,7 @@ const PUBLIC_FILES = new Set([
   '/logo.png',
   '/og-default.png',
   '/hero-backdrop.webp',
+  '/third-party-licences.txt',
 ]);
 
 const isStaticFile = (pathname: string) =>

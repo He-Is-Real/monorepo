@@ -38,11 +38,11 @@ const pill = (page: Page, name: string) =>
 const namesIn = (page: Page, name: string, part: 'highlighted' | 'rest') =>
   zone(page, name, part).locator('[data-theme]');
 
-/** "★ Highlighted" in a theme's panel: a check box whose words are pressed. */
+/** "Highlighted" in a theme's panel: a check box whose words are pressed. */
 async function highlighted(dialog: Locator, on: boolean) {
   const box = dialog.getByRole('checkbox', { name: /Highlighted/ });
   if ((await box.isChecked()) !== on)
-    await dialog.getByText('★ Highlighted').click();
+    await dialog.getByText('Highlighted', { exact: true }).click();
   await expect(box).toBeChecked({ checked: on });
 }
 
@@ -74,7 +74,7 @@ test('/admin/themes fits with 44 px targets, and a theme’s panel, a delete and
   let dialog = await panel(page, 'Work');
   await dialog.getByLabel('Name').fill('work and money');
   // A check box now: pressing its words ticks it.
-  await dialog.getByText('★ Highlighted').click();
+  await dialog.getByText('Highlighted', { exact: true }).click();
   await expect(
     dialog.getByRole('checkbox', { name: /Highlighted/ }),
   ).toBeChecked();
@@ -118,10 +118,10 @@ test.describe('/admin/themes', () => {
         .evaluateAll((s) => s.map((x) => x.getAttribute('data-category'))),
     ).toEqual(['Feelings', 'Journeys', 'Topics', 'Other']);
     await expect(namesIn(page, 'Topics', 'highlighted')).toHaveText([
-      'Healing×',
-      'Loss×',
+      'Healing',
+      'Loss',
     ]);
-    await expect(namesIn(page, 'Topics', 'rest')).toHaveText(['Work×']);
+    await expect(namesIn(page, 'Topics', 'rest')).toHaveText(['Work']);
     // Other can't be renamed or deleted.
     await expect(
       category(page, 'Other').getByRole('button', { name: /Rename|Delete/ }),
@@ -136,9 +136,9 @@ test.describe('/admin/themes', () => {
     await expectNoHorizontalOverflow(page);
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(namesIn(page, 'Topics', 'highlighted')).toHaveText([
-      'Healing×',
-      'Loss×',
-      'Work and money×',
+      'Healing',
+      'Loss',
+      'Work and money',
     ]);
     await expect(page.locator('[data-unsaved]')).toHaveAttribute(
       'data-unsaved',
@@ -150,7 +150,7 @@ test.describe('/admin/themes', () => {
     await chooseOption(dialog.getByLabel('Category'), 'Topics');
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(namesIn(page, 'Topics', 'rest')).toHaveText([
-      'Coming to faith×',
+      'Coming to faith',
     ]);
 
     // Deleting a theme needs "delete <name>" typed (spaces at the ends and capitals don't matter).
@@ -172,7 +172,7 @@ test.describe('/admin/themes', () => {
     ).toBeVisible();
 
     // A new category, and a category deleted: its themes go to Other, not highlighted.
-    await page.getByRole('button', { name: '+ Create category' }).click();
+    await page.getByRole('button', { name: 'Create category' }).click();
     await page.getByLabel('New category’s name').fill('prayer  life');
     await page.getByLabel('New category’s name').press('Enter');
     await expect(category(page, 'Prayer life')).toBeVisible();
@@ -180,10 +180,7 @@ test.describe('/admin/themes', () => {
       .getByRole('button', { name: 'Delete category Feelings' })
       .click();
     await expect(category(page, 'Feelings')).toHaveCount(0);
-    await expect(namesIn(page, 'Other', 'rest')).toHaveText([
-      'Grief×',
-      'Hope×',
-    ]);
+    await expect(namesIn(page, 'Other', 'rest')).toHaveText(['Grief', 'Hope']);
     await expect(namesIn(page, 'Other', 'highlighted')).toHaveCount(0);
 
     // Save: what reaches beyond the page first, then the rest.
@@ -208,14 +205,11 @@ test.describe('/admin/themes', () => {
     await expect(category(page, 'Feelings')).toHaveCount(0);
     await expect(pill(page, 'Doubt')).toHaveCount(0);
     await expect(namesIn(page, 'Topics', 'highlighted')).toHaveText([
-      'Healing×',
-      'Loss×',
-      'Work and money×',
+      'Healing',
+      'Loss',
+      'Work and money',
     ]);
-    await expect(namesIn(page, 'Other', 'rest')).toHaveText([
-      'Grief×',
-      'Hope×',
-    ]);
+    await expect(namesIn(page, 'Other', 'rest')).toHaveText(['Grief', 'Hope']);
   });
 
   test('a theme’s panel is the site’s dialog: its × closes it without a change, and focus goes back to the pill', async ({
@@ -266,11 +260,11 @@ test.describe('/admin/themes', () => {
     await highlighted(dialog, false);
     await dialog.getByRole('button', { name: 'Done' }).click();
     await expect(namesIn(page, 'Topics', 'rest')).toHaveText([
-      'Healing×',
-      'Work×',
+      'Healing',
+      'Work',
     ]);
     await page.getByRole('button', { name: 'Discard' }).click();
-    await expect(namesIn(page, 'Topics', 'rest')).toHaveText(['Work×']);
+    await expect(namesIn(page, 'Topics', 'rest')).toHaveText(['Work']);
     await expect(pill(page, 'A')).toHaveCount(0);
     await expect(page.locator('[data-unsaved]')).toHaveAttribute(
       'data-unsaved',
@@ -308,7 +302,7 @@ test.describe('/admin/themes', () => {
       grief.getByRole('button', { name: 'Delete Grief' }),
     ).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: '+ Create category' }),
+      page.getByRole('button', { name: 'Create category' }),
     ).toBeDisabled();
     await expect(
       category(page, 'Topics').getByRole('button', { name: 'Rename Topics' }),
@@ -317,9 +311,9 @@ test.describe('/admin/themes', () => {
     release();
     await expect(page.locator('[data-save-status="done"]')).toBeVisible();
     await expect(namesIn(page, 'Topics', 'highlighted')).toHaveText([
-      'Healing×',
-      'Loss×',
-      'Work×',
+      'Healing',
+      'Loss',
+      'Work',
     ]);
     await expect(
       grief.getByRole('button', { name: 'Grief', exact: true }),
@@ -369,9 +363,9 @@ test.describe('/admin/themes', () => {
     });
     await page.mouse.up();
     await expect(namesIn(page, 'Topics', 'highlighted')).toHaveText([
-      'Healing×',
-      'Loss×',
-      'Work×',
+      'Healing',
+      'Loss',
+      'Work',
     ]);
 
     await pill(page, 'Loss')
@@ -419,10 +413,10 @@ test.describe('/admin/themes', () => {
     await stale.getByRole('button', { name: 'Reload' }).click();
     // Theirs is there; mine is gone, to make again.
     await expect(namesIn(mine, 'Feelings', 'highlighted')).toHaveText([
-      'Grief×',
-      'Hope×',
+      'Grief',
+      'Hope',
     ]);
-    await expect(namesIn(mine, 'Topics', 'rest')).toHaveText(['Work×']);
+    await expect(namesIn(mine, 'Topics', 'rest')).toHaveText(['Work']);
   });
 
   test('only for admins: anyone else is told so and sees no themes', async ({

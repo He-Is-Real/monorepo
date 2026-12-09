@@ -17,6 +17,11 @@
 //   capitals or italics class in a page fails. Only strings that read as class lists count (every
 //   word class-like), so ordinary words in sentences never do. A page that truly needs its own
 //   look (the styling order's last step) wraps it in an eslint-disable comment that says why.
+// - `no-emoji-icon` (Joel, 9 December 2026, REQ-LOOK-050): icons are the library's `Icon`.
+//   An emoji (Unicode's Extended_Pictographic, except (c), (R) and TM) or a symbol that is only
+//   ever an icon (ticks, crosses, stars, hearts, circular arrows, small triangles) in a string or
+//   JSX text fails. Arrows, minus and times signs pass: in a sentence they are typography
+//   ("15 → 20").
 // They read every string and template literal, so class names built in constants count too.
 
 /** Whole class names only, in any order: one look-ahead each. */
@@ -419,6 +424,15 @@ function keyOf(node) {
   return undefined;
 }
 
+/**
+ * An emoji or a symbol that only ever stands in for an icon. © ® ™ are typography; arrows,
+ * − and × are left to review, as they also sit in sentences ("15 → 20", "160 × 90"). Flags
+ * (regional-indicator letters, 🇬🇧) and keycaps (a digit, # or * then the keycap mark, 1️⃣)
+ * are emoji built from characters that are not Extended_Pictographic, so they are named here.
+ */
+const ICON_SYMBOL =
+  /\p{Regional_Indicator}{1,2}|[0-9#*]\ufe0f?\u20e3|(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}|[\u2713\u2717\u2715\u2605\u2606\u2661\u21ba\u21bb\u25b4\u25b8\u25be\u25c2\u22ee]/u;
+
 /** Calls `check(text, node)` for every string and template literal part. */
 const strings = (check) => ({
   Literal(node) {
@@ -432,6 +446,35 @@ const strings = (check) => ({
 const plugin = {
   meta: { name: '@heisreal/web-ui' },
   rules: {
+    'no-emoji-icon': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            "Icons are the line icons of @heisreal/web-ui's Icon, never an emoji or a text symbol.",
+        },
+        schema: [],
+        messages: {
+          symbol:
+            'Use Icon from @heisreal/web-ui (libs/web-ui/src/icon.tsx; add a line icon there if none fits) instead of `{{symbol}}`: no emoji or text symbol stands in for an icon (REQ-LOOK-050).',
+        },
+      },
+      create: (context) => {
+        const check = (text, node) => {
+          const hit = ICON_SYMBOL.exec(text);
+          if (hit)
+            context.report({
+              node,
+              messageId: 'symbol',
+              data: { symbol: hit[0] },
+            });
+        };
+        return {
+          ...strings(check),
+          JSXText: (node) => check(node.value, node),
+        };
+      },
+    },
     'field-look': {
       meta: {
         type: 'problem',
@@ -516,26 +559,30 @@ const NOT_PAGES = [
 ];
 
 plugin.configs = {
-  /** A website's pages: all three checks. */
+  /** A website's pages: every check. */
   pages: [
     {
       files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs'],
       ignores: NOT_PAGES,
       plugins: { '@heisreal/web-ui': plugin },
       rules: {
+        '@heisreal/web-ui/no-emoji-icon': 'error',
         '@heisreal/web-ui/field-look': 'error',
         '@heisreal/web-ui/no-raw-colour': 'error',
         '@heisreal/web-ui/no-text-look': 'error',
       },
     },
   ],
-  /** The library itself: colours only (it defines the field look). */
+  /** The library itself: colours and icons (it defines the field and text looks). */
   library: [
     {
       files: ['**/*.ts', '**/*.tsx'],
       ignores: NOT_PAGES,
       plugins: { '@heisreal/web-ui': plugin },
-      rules: { '@heisreal/web-ui/no-raw-colour': 'error' },
+      rules: {
+        '@heisreal/web-ui/no-raw-colour': 'error',
+        '@heisreal/web-ui/no-emoji-icon': 'error',
+      },
     },
   ],
 };

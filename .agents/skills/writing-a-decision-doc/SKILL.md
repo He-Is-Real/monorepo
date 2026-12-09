@@ -33,6 +33,14 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 - It ends with a recommendation that weighs cost against benefit: the cheaper option unless the benefit is concrete.
 - A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words. A question about structure has an architecture diagram.
 
+## Mockups
+
+A mockup on the page draws the site as it will look, so the owner judges the real design.
+
+- Use the theme's colours, font (DM Sans) and corner radii from `libs/web-ui/src/styles/theme.css` in the monorepo, copied into the page's CSS.
+- Draw every icon and control with the line icons in `libs/web-ui/src/icon.tsx`: copy the SVG paths into the `<svg>` its header shows.
+- Never use an emoji or a text symbol (▶, ⏸, ★, ✓, ←) for an icon or a control: the owner finds it unprofessional (look rule REQ-LOOK-050). If no icon fits, add one to the icon set in the pull request that builds the screen.
+
 ## Order and compactness
 
 - Open questions come first, the most important first.

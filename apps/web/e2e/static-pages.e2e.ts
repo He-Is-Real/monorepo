@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
@@ -124,6 +126,68 @@ test.describe('behaviour', () => {
     await expect(
       page.getByRole('button', { name: 'Can I submit anonymously?' }),
     ).toBeFocused();
+  });
+
+  test('icons are the site’s line icons in the brand colour, never emoji (REQ-LOOK-050)', async ({
+    page,
+  }) => {
+    for (const [path, icons] of [
+      ['/about', ['globe', 'handshake', 'heart']],
+      ['/next-steps', ['graduation-cap', 'church', 'message']],
+    ] as const) {
+      await page.goto(path);
+      const drawn = page.locator('main svg[data-icon]');
+      await expect(drawn).toHaveCount(icons.length);
+      for (const [i, name] of icons.entries()) {
+        const icon = drawn.nth(i);
+        await expect(icon).toHaveAttribute('data-icon', name);
+        await expect(icon).toHaveAttribute('aria-hidden', 'true');
+        await expect(icon).toBeVisible();
+        // Drawn in the theme's brand colour: its stroke is what `var(--brand)` resolves to.
+        const [stroke, brand] = await icon.evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--brand)';
+          el.parentElement?.append(probe);
+          const colours = [
+            getComputedStyle(el).stroke,
+            getComputedStyle(probe).color,
+          ];
+          probe.remove();
+          return colours;
+        });
+        expect(stroke).toBe(brand);
+      }
+    }
+    // No emoji anywhere in the words of the site's own pages (© is typography).
+    for (const path of [
+      '/about',
+      '/next-steps',
+      '/get-ready',
+      '/greatest-story',
+      '/faqs',
+      '/contact',
+    ]) {
+      await page.goto(path);
+      const text = await page.locator('body').innerText();
+      expect(
+        text.match(/(?![©®™])\p{Extended_Pictographic}/gu),
+        path,
+      ).toBeNull();
+    }
+  });
+
+  test('the icons’ licence ships with the site, whole (REQ-LOOK-050)', async ({
+    request,
+  }) => {
+    // The minifier drops comments, so Lucide's notices travel as a public file (web:prune).
+    const response = await request.get('/third-party-licences.txt');
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toMatch(/^text\/plain/);
+    const licence = readFileSync(
+      join(__dirname, '../../../libs/web-ui/src/icon.LICENSE'),
+      'utf8',
+    ).trimEnd();
+    expect(await response.text()).toContain(licence);
   });
 
   test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {

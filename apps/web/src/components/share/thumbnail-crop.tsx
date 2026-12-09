@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
-import { buttonVariants, Text } from '@heisreal/web-ui';
+import { buttonVariants, Icon, Text } from '@heisreal/web-ui';
 import { centred, clampAspect } from './picture-encode';
 
 /**
@@ -261,7 +261,7 @@ export function ThumbnailCropper({
           aria-label="Zoom out"
           onClick={() => zoomTo(zoom - ZOOM_STEP)}
         >
-          −
+          <Icon name="minus" />
         </button>
         <input
           type="range"
@@ -279,7 +279,7 @@ export function ThumbnailCropper({
           aria-label="Zoom in"
           onClick={() => zoomTo(zoom + ZOOM_STEP)}
         >
-          +
+          <Icon name="plus" />
         </button>
         <button type="button" className={secondary} onClick={centre}>
           Centre

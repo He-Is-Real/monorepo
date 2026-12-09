@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin.
 Data: none.
-Next id: REQ-LOOK-050
+Next id: REQ-LOOK-051
 
 ## Every page
 
@@ -17,6 +17,8 @@ Next id: REQ-LOOK-050
 
 ## Pieces
 
+- **REQ-LOOK-050** No emoji or text symbol stands in for an icon or a control (play, pause, record, microphone, star, arrows, ticks, crosses): every icon is one of the site's own line icons, in the theme's colours. [ICN-1]
+  Not: an arrow inside a running sentence, such as "10,000 → 12,000 characters" in the Admin limits summary; that is typography.
 - **REQ-LOOK-001** Closed, a drop-down shows the site's field and chevron; opened on a computer (a mouse or trackpad), it shows the site's own list. [U3]
 - **REQ-LOOK-035** On a computer the site's own open list shows in every browser. [RQ-140]
 - **REQ-LOOK-002** On phones and tablets, and before the page's scripts run or without them, a drop-down is the device's own picker, so forms still work. [RQ-139]
@@ -35,7 +37,7 @@ Next id: REQ-LOOK-050
   Example: "See all versions" and "How to format it" are short helpers; "Read the full version 3" is long reading.
 - **REQ-LOOK-043** Open/close sections are the browser's own open/close element: they work before the page's JavaScript loads, and Enter or Space opens and closes them. [DS-1]
 - **REQ-LOOK-010** Every check box has one look: one 22 px box, and pressing its words ticks it too. [CB-1]
-- **REQ-LOOK-011** Every switch has one look, its knob showing a ✓ when on, and is used only where pressing it changes the page at once ("Favourites only" on Stories). A choice saved later is a check box ("★ Highlighted" in the Themes panel). [SW-1]
+- **REQ-LOOK-011** Every switch has one look, its knob showing a tick when on, and is used only where pressing it changes the page at once ("Favourites only" on Stories). A choice saved later is a check box ("Highlighted" in the Themes panel). [SW-1]
 - **REQ-LOOK-012** Every set of tabs is underlined tabs. [TB-1]
 - **REQ-LOOK-013** A message that is not news (the weekly limit line, an empty list) sits in a plain grey box, not a notice. [NT-2]
 - **REQ-LOOK-014** Where the page knows why, a greyed-out button says so in a short line of its own underneath. [OT-2]

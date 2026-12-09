@@ -37,7 +37,8 @@
               "next"
             ]
           },
-          "{workspaceRoot}/tools/docker/next-web.Dockerfile"
+          "{workspaceRoot}/tools/docker/next-web.Dockerfile",
+          "{workspaceRoot}/tools/scripts/third-party-licences.mjs"
         ],
         "outputs": [
           "{workspaceRoot}/apps/web/dist"
@@ -51,6 +52,7 @@
             "cp -a .next/standalone dist",
             "cp -a .next/static dist/apps/web/.next/static",
             "if [ -d public ]; then cp -a public dist/apps/web/public; fi",
+            "node ../../tools/scripts/third-party-licences.mjs dist/apps/web/public/third-party-licences.txt",
             "cp ../../tools/docker/next-web.Dockerfile dist/Dockerfile"
           ]
         }

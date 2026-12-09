@@ -14,6 +14,7 @@ import {
   chipVariants,
   cn,
   Heading,
+  Icon,
   Input,
   Text,
   textLinkVariants,
@@ -31,7 +32,7 @@ export const Locked = createContext(false);
 /** How far (px) the mouse moves before a press on a pill becomes a drag. */
 export const DRAG_DISTANCE = 6;
 
-/** A theme's pill: the browse chip's shape, its name and its × inside. */
+/** A theme's pill: the browse chip's shape, its name and its delete cross inside. */
 const PILL = cn(
   chipVariants({ padding: 'none' }),
   textVariants({ size: 'inherit', tone: 'normal' }),
@@ -148,7 +149,8 @@ export function CategorySection({
         </div>
         <Zone
           id={`${category.id}|highlighted`}
-          label={`★ Highlighted · ${highlighted.length || 'none'}`}
+          icon="star"
+          label={`Highlighted · ${highlighted.length || 'none'}`}
           empty="Nothing highlighted: these show first wherever people choose themes."
           addLabel={`Add a highlighted theme to ${category.name}`}
           onAdd={(name) => onAdd(name, true)}
@@ -171,6 +173,7 @@ export function CategorySection({
 /** A section a pill can be dragged into: a category's Highlighted themes, or its others. */
 function Zone({
   id,
+  icon,
   label,
   empty,
   addLabel,
@@ -178,6 +181,8 @@ function Zone({
   children,
 }: {
   id: string;
+  /** Before the label (the star of Highlighted). */
+  icon?: 'star';
   label: string;
   empty?: string;
   addLabel: string;
@@ -193,7 +198,14 @@ function Zone({
       data-zone={id}
       className={`mt-2 rounded-xl border-2 p-2 ${isOver ? 'border-dashed border-brand bg-accent' : 'border-transparent'}`}
     >
-      <Text as="h3" size="small" tone="quiet" id={labelId} className="mb-2">
+      <Text
+        as="h3"
+        size="small"
+        tone="quiet"
+        id={labelId}
+        className="mb-2 flex items-center gap-1.5"
+      >
+        {icon && <Icon name={icon} tone="brand" className="size-4" />}
         {label}
       </Text>
       {children.length === 0 && empty && (
@@ -205,7 +217,6 @@ function Zone({
         {children}
         <li>
           <AddName
-            label="+"
             ariaLabel={addLabel}
             field="New theme’s name"
             onAdd={onAdd}
@@ -303,7 +314,7 @@ function Pill({
           aria-label={`Undo deleting ${theme.name}`}
           onClick={onUndo}
         >
-          ↺
+          <Icon name="undo" />
         </button>
       ) : (
         <button
@@ -312,7 +323,7 @@ function Pill({
           aria-label={`Delete ${theme.name}`}
           onClick={onDelete}
         >
-          ×
+          <Icon name="close" />
         </button>
       )}
     </span>
@@ -357,14 +368,15 @@ function NameInput({
   );
 }
 
-/** "+": a box for a new name, added on Enter. */
+/** A plus (and words, if any): a box for a new name, added on Enter. */
 export function AddName({
   label,
   ariaLabel,
   field,
   onAdd,
 }: {
-  label: string;
+  /** Words after the plus; without them, `ariaLabel` names the button. */
+  label?: string;
   ariaLabel?: string;
   field: string;
   onAdd: (name: string) => void;
@@ -388,7 +400,8 @@ export function AddName({
       aria-label={ariaLabel}
       onClick={() => setOpen(true)}
     >
-      {label === '+' ? '+' : `+ ${label}`}
+      <Icon name="plus" className="size-4" />
+      {label}
     </button>
   );
 }

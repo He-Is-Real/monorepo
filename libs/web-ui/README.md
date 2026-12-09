@@ -66,7 +66,13 @@ depends on `"@heisreal/web-ui": "workspace:*"`.
      order's last step) wraps it in `/* eslint-disable-next-line @heisreal/web-ui/no-text-look --
 why */`. Box looks (borders, corners, fills, shadows) get their check next round.
 
-   Tests, e2e and config files are skipped. `eslint/rules.test.mjs` probes both rules (the
+   - `@heisreal/web-ui/no-emoji-icon` (Joel, 9 December 2026; look rule REQ-LOOK-050): an
+     emoji (Unicode's Extended_Pictographic, except © ® ™) or a symbol that is only ever an icon
+     (✓ ✗ ✕ ★ ☆ ♡ ↺ ↻ ⋮ and the small triangles) in a string or JSX text fails; use `Icon`.
+     Arrows, − and × pass, as they also sit in sentences ("10,000 → 12,000 characters"): review
+     catches one used as an icon. The library's own code is checked too.
+
+   Tests, e2e and config files are skipped. `eslint/rules.test.mjs` probes the rules (the
    `lint-rules` target, run before `lint`).
 
 ## Colours
@@ -191,8 +197,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `Chip` and `chipVariants`: a chip you press: the browse chip everywhere (browse, a
   story's page, Share's theme picker, chosen filters, Admin themes). `chosen`: the brand outline,
   the pale brand fill, bold words and a ✓ (`ChipTick` when `asChild` puts the look on a `Link` or
-  a `label`). `add`: the dashed "+ Add" chip. A chip of several controls (an Admin theme's name and
-  ×) puts `chipVariants({ padding: 'none' })` on a wrapper.
+  a `label`). `add`: the dashed add chip (a plus `Icon` before its words). A chip of several controls (an
+  Admin theme's name and its close icon) puts `chipVariants({ padding: 'none' })` on a wrapper.
 - `Tag`: a grey label that only says something (a card's themes, "Coming soon"). Not pressable.
 - `StatusBadge`: a story's status, a dot and a word coloured by meaning (`tone`): `neutral`
   (Draft, Being edited), `brand` (Waiting for review, Sent back, Ready to send again, Needs a new
@@ -219,7 +225,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `Checkbox`: the site's check box: a 22 px box with the field edge, dark brand when
   ticked, the whole line pressable. `card` puts the line in a pale brand box (the agreement step,
   Share's sharing box; its edge turns danger with `aria-invalid`); `boxAfter` puts the box at the
-  line's end (the Themes panel's "★ Highlighted").
+  line's end (the Themes panel's Highlighted).
 - `Switch`: on/off, only where it acts at once ("Favourites only"). A ✓ in the knob when
   on, the field edge when off. `checked`, `onCheckedChange`, its words as children.
 - `Tabs` and `tabId`: underlined tabs (Consent & legal): one row, two rows of two on
@@ -248,6 +254,20 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `Quiet`: quiet context that isn't news: a plain grey box (Share's weekly limit line,
   an empty My submissions).
 - `fieldVariants`: the field look, for a control the library doesn't have yet.
+- `Icon`: the site's line icons (Joel, 9 December 2026: never an emoji or a text symbol for an
+  icon or a control). `name` picks one: media (`play`, `pause`, `stop`, `record`, `microphone`,
+  `camera`, `flip-camera`, `upload`), controls (`close`, `plus`, `minus`, `check`, `undo`,
+  `arrow-left`, `chevron-left`/`-right`/`-up`/`-down`, `star`) and pictures beside words
+  (`globe`, `handshake`, `heart`, `graduation-cap`, `church`, `message`). One style: a 24-unit
+  grid, 2-unit round strokes in the current colour (`record` is a filled dot), 20 px unless the
+  page passes a size class (`size-12`). `tone` colours it by meaning: `inherit` (default, the
+  words' colour), `brand`, `quiet`, `faint`, `danger`, `media`. Always `aria-hidden`: the words
+  beside it or the control's own name (`aria-label`, or `sr-only` words) say what it means.
+  Geometry from Lucide; its licence (ISC, and MIT for the Feather-derived icons) is in
+  `src/icon.LICENSE`, which stays with the paths and ships with the site as
+  `/third-party-licences.txt` (written by `web:prune`); a new icon is drawn in the same
+  style, Lucide's where it has one. About's values, Next steps, the Dialog's close button, Admin
+  themes' pills, the thumbnail crop's zoom buttons, "Back to the list" on a story under review.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.
 - `browserThemeColour`: the page background, light and dark, for `theme-color` meta tags.
 

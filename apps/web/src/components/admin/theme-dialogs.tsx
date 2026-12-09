@@ -5,8 +5,10 @@ import {
   Button,
   Checkbox,
   Dialog,
+  cn,
   Field,
   FieldLabel,
+  Icon,
   Input,
   Select,
   Text,
@@ -111,9 +113,13 @@ export function ThemePanel({
           boxAfter
           checked={highlighted}
           onChange={(e) => setHighlighted(e.target.checked)}
-          labelClassName={textVariants({ size: 'inherit', weight: 'bold' })}
+          labelClassName={cn(
+            'flex items-center gap-1.5',
+            textVariants({ size: 'inherit', weight: 'bold' }),
+          )}
         >
-          ★ Highlighted
+          <Icon name="star" tone="brand" className="size-4" />
+          Highlighted
         </Checkbox>
         <div className="flex flex-wrap gap-3">
           <Button type="submit" wrap>

@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { cn } from './cn';
+import { Icon } from './icon';
 
 export interface DialogProps extends Omit<
   React.ComponentProps<'dialog'>,
@@ -110,15 +111,7 @@ export function Dialog({
             onClick={() => own.current?.close()}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-secondary-text hover:text-foreground"
           >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              className="size-5 fill-none stroke-current"
-              strokeWidth="2"
-              strokeLinecap="round"
-            >
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
+            <Icon name="close" />
             <span className="sr-only">{closeLabel}</span>
           </button>
         </div>
