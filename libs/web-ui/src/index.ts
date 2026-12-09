@@ -35,6 +35,7 @@ export { Switch, type SwitchProps } from './switch';
 export { StatusBadge, Tag, type StatusTone } from './tag';
 export { Tabs, tabId, type TabItem } from './tabs';
 export { Disclosure } from './disclosure';
+export { ScrollBox } from './scroll-box';
 export { Accordion, type AccordionItem } from './accordion';
 export { Dialog, type DialogProps } from './dialog';
 export {

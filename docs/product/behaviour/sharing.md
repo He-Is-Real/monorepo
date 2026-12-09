@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-142
+Next id: REQ-SHR-144
 
 ## Contents
 
@@ -57,6 +57,8 @@ Next id: REQ-SHR-142
 - **REQ-SHR-019** The links to the person's own video, audio and picture are signed only when that one story is read (never in the list, never publicly). [J-2026-11-10-SHRb]
 - **REQ-SHR-021** "Review and submit" shows the answers as aligned rows: label, answer and its link on one line on wider screens; on phones the label and link share the top line and the answer sits under them. [RP-1]
 - **REQ-SHR-022** Each link on "Review and submit" keeps its 44 px tap area and its full name, for example "Change title". [RP-1]
+- **REQ-SHR-142** On "Review and submit", the social media sharing consent starts folded under "Read the sharing consent (version N)", and its box agrees "as set out in the sharing consent"; after a newer version is saved meanwhile it folds again, and opened offers the off-at-first switch showing what changed. [CL2]
+- **REQ-SHR-143** When a newer sharing consent is saved while someone submits, the message ends "Tick the box again if you agree to version N, and submit.", naming the version now shown. [CL5]
 - **REQ-SHR-023** On "Review and submit", an empty description reads "None added (optional)" in grey with an "Add" link, and no themes chosen reads "None chosen" with an "Add" link. [RP-2]
 - **REQ-SHR-024** On "Review and submit", the picture or thumbnail is a small picture, 120 px wide, in its row. There is no story card: the preview button (REQ-SHR-016) is the only way the step shows the result. [RP-1]
 

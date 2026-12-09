@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Checkbox, Heading, Text } from '@heisreal/web-ui';
 import { agreementTexts } from '@/app/consent/actions';
-import { LegalHtml } from '@/components/legal/legal-html';
+import { FoldedText } from '@/components/legal/folded-text';
 import { PrivacyNoticeLink } from '@/components/legal/privacy-notice-link';
-import { Redline } from '@/components/legal/redline';
 import type { RedlineItem } from '@/lib/redline';
 import type { SharingConsent as SharingText } from '@/lib/share-legal';
 import type { ShareApi } from './share-api';
 
 /**
  * The optional social media sharing consent on "Review and submit" (plan 4e): the words shown,
- * what changed when a newer version was saved meanwhile, and whether this story already allows
+ * folded away (CL2), what changed when a newer version was saved meanwhile, and whether this story already allows
  * sharing. A story sent back for changes may already allow it: said, not asked again (it can't be
  * taken back). Read once; if that fails the box is offered (ticking it again changes nothing).
  */
@@ -23,6 +22,10 @@ export function useSharingConsent(
   // The page's, or the latest after a newer one was saved meanwhile.
   const [sharing, setSharing] = useState(initial);
   const [changes, setChanges] = useState<RedlineItem[] | null>(null);
+  /** The version the page showed before a newer one was saved meanwhile. */
+  const [since, setSince] = useState<number | null>(null);
+  /** Counts those saves: each one folds the text again with its switch off (CL1). */
+  const [round, setRound] = useState(0);
   const [alreadyShared, setAlreadyShared] = useState(false);
   useEffect(() => {
     if (!storyId) return;
@@ -37,8 +40,11 @@ export function useSharingConsent(
       live = false;
     };
   }, [calls, storyId]);
-  /** A newer sharing consent was saved meanwhile: its words and what changed, read again. */
-  async function renew() {
+  /**
+   * A newer sharing consent was saved meanwhile: its words and what changed, read again. Gives
+   * the version now shown, or null when it couldn't be read.
+   */
+  async function renew(): Promise<number | null> {
     const shown = sharing?.version ?? null;
     const latest = await agreementTexts(
       'social-media-sharing-consent',
@@ -50,11 +56,16 @@ export function useSharingConsent(
         html: latest.latest.html,
       });
       setChanges(latest.redline);
+      setSince(latest.from?.version ?? null);
     }
+    setRound((n) => n + 1);
+    return latest.ok ? latest.latest.version : null;
   }
   return {
     sharing,
     changes,
+    since,
+    round,
     alreadyShared,
     /** Whether the box is offered. */
     offered: !!sharing && !alreadyShared,
@@ -81,7 +92,7 @@ export function SharingConsent({
   /** A submission whose outcome is unknown is kept. */
   kept: boolean;
 }) {
-  const { sharing, changes } = consent;
+  const { sharing, changes, since, round } = consent;
   return (
     <div className="mt-6 flex flex-col gap-3">
       <Text size="small" tone="quiet">
@@ -104,20 +115,16 @@ export function SharingConsent({
               (optional)
             </Text>
           </Heading>
-          {changes && changes.length > 0 && (
-            <Redline
-              items={changes}
-              label="What changed in the social media sharing consent"
-              className="mb-3"
-            />
-          )}
-          <section
-            aria-label={`Social media sharing consent, version ${sharing.version}`}
-            tabIndex={0}
-            className="mb-3 max-h-[40svh] overflow-y-auto rounded-lg bg-raised px-3 py-3 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:px-4"
-          >
-            <LegalHtml html={sharing.html} />
-          </section>
+          <FoldedText
+            key={round}
+            document="social-media-sharing-consent"
+            name="sharing consent"
+            version={sharing.version}
+            html={sharing.html}
+            since={changes && changes.length > 0 ? since : null}
+            changes={changes}
+            className="mb-3"
+          />
           <Checkbox
             card
             checked={social}
@@ -126,7 +133,7 @@ export function SharingConsent({
             aria-describedby={kept ? 'social-kept' : undefined}
           >
             I agree to He Is Real Today sharing this story on social media, as
-            set out above.{' '}
+            set out in the sharing consent.{' '}
             <Text as="span" size="inherit" tone="quiet">
               (Optional, for this story only.)
             </Text>

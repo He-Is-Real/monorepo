@@ -5,17 +5,15 @@ import { ErrorReference } from '@/components/errors/error-reference';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type AgreementTexts, agreementTexts } from '@/app/consent/actions';
 import { confirmAgreement } from '@/components/auth/account-bootstrap';
-import { LegalHtml } from '@/components/legal/legal-html';
+import { FoldedText } from '@/components/legal/folded-text';
 import { PrivacyNoticeLink } from '@/components/legal/privacy-notice-link';
-import { Redline } from '@/components/legal/redline';
 import {
   Button,
   Checkbox,
   cn,
-  Disclosure,
+  Dialog,
   Notice,
   Text,
-  TextLink,
   textVariants,
 } from '@heisreal/web-ui';
 import {
@@ -26,7 +24,7 @@ import {
   ApiUserUnavailable,
   NotSignedIn,
 } from '@/lib/api-user';
-import { type AgreementName, documentHref, shortDate } from '@/lib/legal-text';
+import { type AgreementName, shortDate } from '@/lib/legal-text';
 import { SomeoneElseSignedIn } from '@/lib/personal-session';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 
@@ -36,6 +34,9 @@ const KEY: Record<AgreementName, 'termsOfUse' | 'testimonyConsent'> = {
 };
 
 type Ready = Extract<AgreementTexts, { ok: true }>;
+
+/** The problem when a newer version was saved while the person read (its words need the latest). */
+const CHANGED = Symbol('changed');
 
 const NAME: Record<AgreementName, string> = {
   'terms-of-use': 'terms of use',
@@ -48,14 +49,18 @@ const NAME: Record<AgreementName, string> = {
  * changed", the testimony consent before a first story, and "Our testimony consent has changed",
  * on their own pages (/consent/terms, /consent/testimony) and inside the share flow.
  *
- * - **First time** (`agreed` null): the whole text, scrollable, and one box.
- * - **Agreed to an older version:** what changed from that version to the latest, in one redline
- *   however many versions came between, "Read the full version N", and one box.
+ * - The text starts folded under "Read the <text> (version N)" (CL4, the folded-texts mockups);
+ *   opened, it is the latest version in full.
+ * - **Agreed to an older version:** the opened text has a switch, off at first, that shows what
+ *   changed from that version to the latest instead, in one redline however many versions came
+ *   between.
  * - Nothing is ticked for the person, and nothing is sent until they tick and press Continue. The
  *   page sends back the version it showed (`POST /v1/account/agreements/{agreement}`); if a newer
  *   one was saved meanwhile (409 `agreement_version_changed`) it never sends the old one again: it
- *   reads the latest, says so, shows what changed, and the box is unticked for them to read and
- *   agree again.
+ *   reads the latest and the box is unticked. Agreeing again, the step says so and folds the text
+ *   with the switch off (CL1); the first time, the step starts again as a fresh page with the new
+ *   version (no switch) and a pop-up says the text changed (CL6). Whether the text was opened is
+ *   never kept (CL3).
  * - The privacy notice is linked beside the box (8b P1: nothing to tick for it).
  */
 export function AgreementStep({
@@ -85,12 +90,17 @@ export function AgreementStep({
   const [ticked, setTicked] = useState(false);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<React.ReactNode>(null);
-  /** A newer version was saved while the person read: the version they were shown. */
-  const [changedFrom, setChangedFrom] = useState<number | null>(null);
+  const [problem, setProblem] = useState<React.ReactNode | typeof CHANGED>(
+    null,
+  );
+  /** A newer version was saved while a first-time reader read: the pop-up saying so (CL6). */
+  const [renewed, setRenewed] = useState(false);
+  /** Counts those saves: each one folds the text again with its switch off. */
+  const [round, setRound] = useState(0);
   const reads = useRef(0);
   const box = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   const load = useCallback(
     async (from: number | null) => {
@@ -137,7 +147,8 @@ export function AgreementStep({
             <Button
               variant="outline"
               wrap
-              onClick={() => void load(changedFrom ?? agreed?.version ?? null)}
+              // What it compared with before: the agreed version for someone agreeing again.
+              onClick={() => void load(agreed?.version ?? null)}
             >
               Try again
             </Button>
@@ -178,13 +189,15 @@ export function AgreementStep({
         err instanceof ApiUserProblem &&
         err.code === 'agreement_version_changed'
       ) {
-        // Never the old version again: the latest, what changed, and a fresh tick.
+        // Never the old version again: the latest, folded with the switch off, and a fresh tick.
+        // Agreeing again, the step says so (CL1); the first time, it starts again as a fresh page
+        // and a pop-up says so (CL6).
         setTicked(false);
-        setChangedFrom(latest);
-        setProblem(
-          `We updated the ${name} while you were reading. Please read what changed, then tick the box again.`,
-        );
-        void load(reAgree ? (agreed?.version ?? null) : latest);
+        setMissing(false);
+        setRound((n) => n + 1);
+        if (reAgree) setProblem(CHANGED);
+        else setRenewed(true);
+        void load(agreed?.version ?? null);
         return;
       }
       setProblem(messageFor(err));
@@ -195,6 +208,7 @@ export function AgreementStep({
     <div>
       {heading(title(document, agreed, latest))}
       <form
+        ref={form}
         noValidate
         onSubmit={agree}
         data-agreement={document}
@@ -215,25 +229,21 @@ export function AgreementStep({
             data-agreement-problem=""
             className="mb-4 outline-none"
           >
-            {problem}
+            {problem === CHANGED
+              ? `We updated the ${name} while you were reading. Tick the box again to agree to version ${latest}.`
+              : problem}
           </Notice>
         )}
 
-        {reAgree ? (
-          <>
-            <Redline
-              items={texts.redline ?? []}
-              label={`What changed in the ${name}`}
-            />
-            <FullText version={latest} html={texts.latest.html} />
-          </>
-        ) : (
-          <WholeText
-            document={document}
-            texts={texts}
-            changed={changedFrom !== null}
-          />
-        )}
+        <FoldedText
+          key={round}
+          document={document}
+          name={name}
+          version={latest}
+          html={texts.latest.html}
+          since={texts.from?.version ?? null}
+          changes={texts.redline}
+        />
 
         <div className="mt-6">
           <Checkbox
@@ -272,6 +282,31 @@ export function AgreementStep({
         <PrivacyNoticeLink className="mt-4" />
         {after}
       </form>
+      <Dialog
+        open={renewed}
+        title={changedTitle(document)}
+        onClose={() => {
+          setRenewed(false);
+          // Back to the new text, folded, to read it.
+          form.current
+            ?.querySelector<HTMLElement>('[data-folded-text] summary')
+            ?.focus();
+        }}
+        footer={
+          <Button
+            type="button"
+            onClick={(e) => e.currentTarget.closest('dialog')?.close()}
+          >
+            OK
+          </Button>
+        }
+        data-agreement-renewed=""
+      >
+        <Text>
+          We updated the {name} while you were reading. Please read version{' '}
+          {latest}, then tick the box to agree.
+        </Text>
+      </Dialog>
     </div>
   );
 }
@@ -284,13 +319,17 @@ function title(
 ): string {
   const changed =
     agreed !== null && (latest === undefined || agreed.version < latest);
-  if (document === 'terms-of-use')
-    return changed
-      ? 'Our terms of use have changed'
-      : 'Welcome to He Is Real Today';
-  return changed
-    ? 'Our testimony consent has changed'
+  if (changed) return changedTitle(document);
+  return document === 'terms-of-use'
+    ? 'Welcome to He Is Real Today'
     : 'Your story and your data';
+}
+
+/** "Our terms of use have changed": the re-agree heading, and the first-time pop-up's (CL6). */
+function changedTitle(document: AgreementName): string {
+  return document === 'terms-of-use'
+    ? 'Our terms of use have changed'
+    : 'Our testimony consent has changed';
 }
 
 /** The words above the text: what the person agreed to before, or what to read. */
@@ -308,7 +347,7 @@ function Intro({
     <Text size="intro" tone="quiet" className="mb-4">
       You agreed to version {agreed.version} on{' '}
       <time dateTime={agreed.agreedAt}>{shortDate(agreed.agreedAt)}</time>.
-      Here’s what’s different in version {latest}.
+      Please agree to version {latest} to carry on.
     </Text>
   ) : (
     <Text size="intro" tone="quiet" className="mb-4">
@@ -319,49 +358,6 @@ function Intro({
   );
 }
 
-/**
- * The first time: the whole latest text, scrollable (after what changed, when a newer version
- * was saved while the person read), and for the terms a link to their own page.
- */
-function WholeText({
-  document,
-  texts,
-  changed,
-}: {
-  document: AgreementName;
-  texts: Ready;
-  /** A newer version was saved while the person read. */
-  changed: boolean;
-}) {
-  const name = NAME[document];
-  return (
-    <>
-      {changed && texts.redline && (
-        <Redline
-          items={texts.redline}
-          label={`What changed in the ${name}`}
-          className="mb-4"
-        />
-      )}
-      <section
-        aria-label={`The ${name}, version ${texts.latest.version}`}
-        data-legal-document={document}
-        tabIndex={0}
-        className="max-h-[50svh] overflow-y-auto rounded-xl border border-border bg-card px-4 py-4 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:px-5"
-      >
-        <LegalHtml html={texts.latest.html} />
-      </section>
-      {document === 'terms-of-use' && (
-        <p className="mt-2">
-          <TextLink kind="standalone" href={documentHref('terms-of-use')}>
-            Read the full terms
-          </TextLink>
-        </p>
-      )}
-    </>
-  );
-}
-
 /** The box's words: agreeing to `version` when re-agreeing (null the first time). */
 function boxLabel(document: AgreementName, version: number | null): string {
   if (version !== null)
@@ -369,21 +365,6 @@ function boxLabel(document: AgreementName, version: number | null): string {
   return document === 'terms-of-use'
     ? 'I am 18 or over and agree to the terms of use.'
     : `I agree to the ${NAME[document]}.`;
-}
-
-/** The latest version in full, folded away under the redline ("Read the full version N"). */
-function FullText({ version, html }: { version: number; html: string }) {
-  return (
-    <Disclosure
-      variant="long"
-      summary={`Read the full version ${version}`}
-      className="mt-2"
-    >
-      <div data-full-version={version}>
-        <LegalHtml html={html} />
-      </div>
-    </Disclosure>
-  );
 }
 
 /** What went wrong saving, for the person. */

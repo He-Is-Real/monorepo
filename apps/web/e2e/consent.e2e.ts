@@ -49,6 +49,10 @@ async function person(
 const tick = (page: Page, label: string | RegExp) =>
   page.locator('label').filter({ hasText: label }).click();
 const CONTINUE = { name: 'Continue', exact: true } as const;
+/** Stories after agreeing; on a small screen the list may already load more (`pages=`): timing. */
+const STORIES = new RegExp(
+  `^${WEB_SIGNED_IN_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stories(\\?pages=\\d+)?$`,
+);
 
 test.describe('behaviour', () => {
   // eslint-disable-next-line no-empty-pattern
@@ -59,7 +63,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('sign-up: one box for the terms, with the privacy notice, and nothing saved until it’s ticked (REQ-CON-011, REQ-CON-015, REQ-CON-016)', async ({
+  test('sign-up: one box for the terms, their text folded until opened, with the privacy notice, and nothing saved until it’s ticked (REQ-CON-011, REQ-CON-015, REQ-CON-016, REQ-CON-052)', async ({
     page,
     request,
   }) => {
@@ -77,9 +81,14 @@ test.describe('behaviour', () => {
     await expect(form).toHaveAttribute('data-agreement-version', '2');
     await expect(form.getByRole('checkbox')).toHaveCount(1);
     await expect(form.getByRole('checkbox')).not.toBeChecked();
-    await expect(form.locator('[data-legal-document]')).toContainText(
-      'in your own words',
-    );
+    // The terms start folded; opened, the whole latest text, with nothing to switch.
+    const text = form.locator('[data-legal-document="terms-of-use"]');
+    await expect(text).toBeHidden();
+    await form.getByText('Read the terms of use (version 2)').click();
+    await expect(text).toBeVisible();
+    await expect(text).toContainText('in your own words');
+    await expect(form.getByRole('switch')).toHaveCount(0);
+    await expect(form.getByRole('link', { name: /full terms/ })).toHaveCount(0);
     await expect(
       form.locator('[data-privacy-notice-link]').getByRole('link', {
         name: 'privacy notice',
@@ -98,14 +107,11 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('changed terms: the redline from the version agreed, the full text, and agreeing again (REQ-CON-018, REQ-CON-023)', async ({
+  test('changed terms: folded, the full text when opened, what changed behind a switch that starts off, and agreeing again (REQ-CON-018, REQ-CON-023, REQ-CON-053)', async ({
     page,
     request,
   }) => {
-    const me = await person(page, request, {
-      terms: 0,
-      staleOnce: ['terms-of-use'],
-    });
+    const me = await person(page, request, { terms: 0 });
     await page.goto(`${WEB_SIGNED_IN_URL}/stories`);
     await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=%2Fstories$/);
     await expect(
@@ -116,33 +122,213 @@ test.describe('behaviour', () => {
     ).toBeVisible();
     const form = page.locator('[data-agreement="terms-of-use"]');
     await expect(form).toContainText(
-      'You agreed to version 0 on 26 Oct 2026. Here’s what’s different in version 2.',
+      'You agreed to version 0 on 26 Oct 2026. Please agree to version 2 to carry on.',
     );
-    // Both later versions' words, against version 0, marked for screen readers too.
+    const text = form.locator('[data-legal-document="terms-of-use"]');
+    const changes = form.getByRole('switch', {
+      name: 'Show what changed since version 0',
+    });
+    await expect(text).toBeHidden();
+    await expect(changes).toBeHidden();
+    await form.getByText('Read the terms of use (version 2)').click();
+    // Opened: the plain latest text, and the switch off.
+    await expect(text).toContainText('in your own words');
+    await expect(changes).toHaveAttribute('aria-checked', 'false');
+    await expect(form.locator('[data-redline]')).toHaveCount(0);
+    // On: both later versions' words, against version 0, marked for screen readers too.
+    await changes.click();
+    await expect(changes).toHaveAttribute('aria-checked', 'true');
     await expect(form.locator('[data-redline] ins')).toHaveText([
       /\[added: .*and tell us if someone else uses your account.*\]/,
       /\[added: .*and in your own words.*\]/,
     ]);
-    await form.getByText('Read the full version 2').click();
-    await expect(form.locator('[data-full-version="2"]')).toContainText(
-      'in your own words',
-    );
+    await expect(text).toHaveCount(0);
     await expect(form.locator('[data-privacy-notice-link]')).toBeVisible();
 
-    // A newer version is saved while the page is open: nothing is agreed, and it says so.
+    // Nothing about it is kept: a new visit starts folded, with the switch off.
+    await page.reload();
+    await expect(
+      form.getByText('Read the terms of use (version 2)'),
+    ).toBeVisible();
+    await expect(text).toBeHidden();
+    await form.getByText('Read the terms of use (version 2)').click();
+    await expect(changes).toHaveAttribute('aria-checked', 'false');
+    await expect(text).toBeVisible();
+
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
-    await expect(form.locator('[data-agreement-problem]')).toContainText(
-      'We updated the terms of use while you were reading.',
+    await expect(page).toHaveURL(STORIES);
+    expect(await me.agreed()).toEqual([
+      { document: 'terms-of-use', version: 2 },
+    ]);
+  });
+
+  test('an opened text, and what changed, stay in a box at most half the screen high that scrolls inside itself, with the switch above it (REQ-CON-055)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: 0 });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    await form.getByText('Read the terms of use (version 2)').click();
+    const viewport = page.viewportSize()!;
+    const changes = form.getByRole('switch', {
+      name: 'Show what changed since version 0',
+    });
+    for (const [name, on] of [
+      ['The terms of use, version 2', false],
+      ['What changed in the terms of use since version 0', true],
+    ] as const) {
+      if (on) await changes.click();
+      const box = form.getByRole('region', { name, exact: true });
+      await expect(box).toBeVisible();
+      // The switch is above the box, never scrolled away with it.
+      await expect(box.getByRole('switch')).toHaveCount(0);
+      const [boxAt, switchAt] = await Promise.all([
+        box.boundingBox(),
+        changes.boundingBox(),
+      ]);
+      expect(switchAt!.y + switchAt!.height).toBeLessThanOrEqual(boxAt!.y);
+      expect(boxAt!.height).toBeLessThanOrEqual(viewport.height / 2 + 1);
+    }
+    // On a phone the whole text is taller than its box, and the keyboard scrolls it.
+    await changes.click();
+    const text = form.getByRole('region', {
+      name: 'The terms of use, version 2',
+    });
+    if (viewport.width < 480) {
+      const size = await text.evaluate((el) => ({
+        scroll: el.scrollHeight,
+        client: el.clientHeight,
+      }));
+      expect(size.scroll).toBeGreaterThan(size.client);
+      await text.focus();
+      await page.keyboard.press('PageDown');
+      await expect
+        .poll(() => text.evaluate((el) => el.scrollTop))
+        .toBeGreaterThan(0);
+    }
+  });
+
+  test('a newer version saved while reading: nothing is agreed, the text folds with its switch off, and the box is unticked (REQ-CON-018, REQ-CON-054)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, {
+      terms: 0,
+      staleOnce: ['terms-of-use'],
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/stories`);
+    await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=%2Fstories$/);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    const summary = form.getByText('Read the terms of use (version 2)');
+    const changes = form.getByRole('switch', {
+      name: 'Show what changed since version 0',
+    });
+    await summary.click();
+    await changes.click();
+    await expect(form.locator('[data-redline]')).toBeVisible();
+    await tick(page, 'I agree to version 2 of the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    await expect(form.locator('[data-agreement-problem]')).toHaveText(
+      'We updated the terms of use while you were reading. Tick the box again to agree to version 2.',
     );
     await expect(form.getByRole('checkbox')).not.toBeChecked();
+    await expect(form.locator('[data-folded-text]')).not.toHaveAttribute(
+      'open',
+    );
+    await expect(form.locator('[data-redline]')).toBeHidden();
+    await summary.click();
+    await expect(changes).toHaveAttribute('aria-checked', 'false');
+    await expect(form.locator('[data-legal-document]')).toBeVisible();
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
-    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/stories`);
+    await expect(page).toHaveURL(STORIES);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
       { document: 'terms-of-use', version: 2 },
     ]);
+  });
+
+  test('a newer version saved while reading the terms for the first time: nothing is agreed, and the step starts again with a pop-up saying so (REQ-CON-018, REQ-CON-056)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(
+      page,
+      request,
+      { terms: null, staleOnce: ['terms-of-use'] },
+      'unaccepted',
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms?redirect_url=%2Fabout`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    const summary = form.getByText('Read the terms of use (version 2)');
+    await summary.click();
+    await tick(page, 'I am 18 or over and agree to the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    const popUp = page.getByRole('dialog', {
+      name: 'Our terms of use have changed',
+    });
+    await expect(popUp).toContainText(
+      'We updated the terms of use while you were reading. Please read version 2, then tick the box to agree.',
+    );
+    await popUp.getByRole('button', { name: 'OK' }).click();
+    await expect(popUp).toBeHidden();
+    // As a fresh page: folded, unticked, no inline message, and nothing to switch.
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'Welcome to He Is Real Today',
+      }),
+    ).toBeVisible();
+    await expect(form.locator('[data-folded-text]')).not.toHaveAttribute(
+      'open',
+    );
+    await expect(form.locator('[data-agreement-problem]')).toHaveCount(0);
+    await expect(form.getByRole('checkbox')).not.toBeChecked();
+    await summary.click();
+    await expect(form.getByRole('switch')).toHaveCount(0);
+    expect(await me.agreed()).toHaveLength(1);
+    await tick(page, 'I am 18 or over and agree to the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    // The same step and the same way back.
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}/about`);
+    expect(await me.agreed()).toEqual([
+      { document: 'terms-of-use', version: 2 },
+      { document: 'terms-of-use', version: 2 },
+    ]);
+  });
+
+  test('a newer version saved while reading, then the texts fail to load: trying again still compares with the agreed version (REQ-CON-023, REQ-CON-054)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: 0, staleOnce: ['terms-of-use'] });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    await expect(form).toBeVisible();
+    // The texts are a server action (a POST with a Next-Action header): fail them until let through.
+    let failing = true;
+    await page.route('**/consent/terms*', (route) =>
+      failing &&
+      route.request().method() === 'POST' &&
+      route.request().headers()['next-action'] !== undefined
+        ? route.abort()
+        : route.fallback(),
+    );
+    await tick(page, 'I agree to version 2 of the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable).toBeVisible();
+    failing = false;
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(form).toContainText(
+      'You agreed to version 0 on 26 Oct 2026. Please agree to version 2 to carry on.',
+    );
+    await form.getByText('Read the terms of use (version 2)').click();
+    await expect(
+      form.getByRole('switch', { name: 'Show what changed since version 0' }),
+    ).toHaveAttribute('aria-checked', 'false');
   });
 
   test('changed testimony consent: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024)', async ({
@@ -172,7 +358,11 @@ test.describe('behaviour', () => {
       }),
     ).toBeVisible();
     const form = page.locator('[data-agreement="testimony-consent"]');
-    await expect(form).toContainText('Here’s what’s different in version 3.');
+    await expect(form).toContainText('Please agree to version 3 to carry on.');
+    await form.getByText('Read the testimony consent (version 3)').click();
+    await form
+      .getByRole('switch', { name: 'Show what changed since version 1' })
+      .click();
     await expect(form.locator('[data-redline] ins')).toHaveCount(2);
     await expect(form.locator('[data-redline]')).toContainText(
       '[added: , from your profile]',
@@ -441,6 +631,12 @@ test.describe('layout', () => {
         await expect(page.locator('[data-preview]')).toBeVisible();
       } else {
         await expect(page.locator('[data-agreement]')).toBeVisible();
+        // Opened, and for a changed text with what changed shown, it still fits.
+        await page.locator('[data-folded-text] summary').click();
+        if (name !== 'first terms') await page.getByRole('switch').click();
+        await expect(page.locator('[data-folded-text]')).toHaveAttribute(
+          'open',
+        );
       }
       await expectNoHorizontalOverflow(page);
       await expectAllTargets(page);

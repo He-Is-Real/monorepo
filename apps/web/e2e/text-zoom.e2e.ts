@@ -36,10 +36,14 @@ const PAGES = [
 
 // eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => {
-  // The limits page's save bar is also checked on the shortest screen (Codex review of #237).
+  // The limits page's save bar is also checked on the shortest screen (Codex review of #237),
+  // and the opened legal texts' reading width on a landscape phone, where the wider insets
+  // from `sm` start (review of #428, round 4).
   const devices = info.title.includes('/admin/limits')
     ? ['phone-320', 'phone-320-landscape']
-    : ['phone-320'];
+    : info.title.includes('readably wide')
+      ? ['phone-320', 'iphone-se-landscape']
+      : ['phone-320'];
   test.skip(!devices.includes(info.project.name), 'the smallest phone');
 });
 
@@ -163,6 +167,51 @@ test('200% text: /admin/limits with its save bar and confirmation fits on the sm
   await expectNoHorizontalOverflow(page);
 });
 
+/**
+ * How wide the opened text's lines are: the inside of its scroll box, less its padding. With
+ * text at 200% the box's padding and the panel's indent stack up; below this the words break
+ * into fragments. Measured on the folded texts, /consent and Share's sharing box: on a 320 px
+ * phone 104 and 70 px with rem insets, 216 and 182 px with px insets; on a 667 px landscape
+ * phone, where the wider insets start, 339 and 143 px with rem insets, 421 and 225 px in px.
+ */
+const READABLE_WIDTH = 180;
+async function expectReadableWidth(page: import('@playwright/test').Page) {
+  const box = page.locator('[data-folded-text] [data-slot="scroll-box"]');
+  await expect(box).toBeVisible();
+  const width = await box.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return (
+      el.clientWidth -
+      parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)
+    );
+  });
+  expect(width, 'the opened text’s reading width').toBeGreaterThanOrEqual(
+    READABLE_WIDTH,
+  );
+}
+
+/**
+ * A person of their own at the stub api-user, never shared with a repeat (the prefix keeps their
+ * role), with text at 200%.
+ */
+async function asPerson(
+  page: import('@playwright/test').Page,
+  request: import('@playwright/test').APIRequestContext,
+  prefix: string,
+  seed: object,
+) {
+  const session = `${prefix}-${randomUUID()}`;
+  await request.post(`${STUB_USER_URL}/__e2e/sessions/${session}`, {
+    data: seed,
+  });
+  await enlarge(page);
+  await page.addInitScript(
+    (s) => window.localStorage.setItem('e2e-session', s),
+    session,
+  );
+}
+
 // Plan 4e: the agreement steps (first time and with a redline) and /admin/consent with its
 // confirmation, each as its own person at the stub api-user.
 for (const [name, seed, path, prefix] of [
@@ -174,31 +223,90 @@ for (const [name, seed, path, prefix] of [
     '/consent/testimony',
     'text-zoom-testimony',
   ],
-  ['admin consent', {}, '/admin/consent', 'admin-text-zoom-consent'],
 ] as const) {
-  test(`200% text: ${path} (${name}) fits on a 320 px phone`, async ({
+  test(`200% text: ${path} (${name}) fits on a phone, the opened text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
     page,
     request,
   }) => {
-    // A session of its own, never shared with a repeat; the prefix keeps its role.
-    const session = `${prefix}-${randomUUID()}`;
-    await request.post(`${STUB_USER_URL}/__e2e/sessions/${session}`, {
-      data: seed,
-    });
-    await enlarge(page);
-    await page.addInitScript(
-      (s) => window.localStorage.setItem('e2e-session', s),
-      session,
-    );
+    await asPerson(page, request, prefix, seed);
     await page.goto(`${WEB_SIGNED_IN_URL}${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    if (path === '/admin/consent') {
-      await page.getByRole('textbox').fill('A new version.');
-      await page.getByRole('button', { name: /^Save as version/ }).click();
-      await expect(page.getByRole('alertdialog')).toBeVisible();
-    } else {
-      await expect(page.locator('[data-agreement]')).toBeVisible();
+    await expect(page.locator('[data-agreement]')).toBeVisible();
+    // Opened, and for a changed text with what changed shown, it still fits, and its lines
+    // stay wide enough to read.
+    await page.locator('[data-folded-text] summary').click();
+    await expect(page.locator('[data-folded-text]')).toHaveAttribute('open');
+    await expectReadableWidth(page);
+    if (name !== 'first terms') {
+      await page.getByRole('switch').click();
+      await expect(page.locator('[data-redline]')).toBeVisible();
+      await expectReadableWidth(page);
     }
+    await expectNoHorizontalOverflow(page);
+  });
+}
+
+test('200% text: /admin/consent (admin consent) fits on a 320 px phone', async ({
+  page,
+  request,
+}) => {
+  await asPerson(page, request, 'admin-text-zoom-consent', {});
+  await page.goto(`${WEB_SIGNED_IN_URL}/admin/consent`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.getByRole('textbox').fill('A new version.');
+  await page.getByRole('button', { name: /^Save as version/ }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});
+
+// The same texts inside Share: the testimony consent before a first story, and the optional
+// sharing box on the Review step (REQ-SHR-142), opened at 200% text on the smallest phone and a
+// landscape phone.
+for (const where of ['testimony consent', 'sharing box'] as const) {
+  test(`200% text: Share's ${where}, opened, fits on a phone with its text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
+    page,
+    request,
+  }) => {
+    await asPerson(
+      page,
+      request,
+      'text-zoom-share',
+      where === 'testimony consent'
+        ? {}
+        : {
+            testimony: 3,
+            stories: [
+              {
+                id: 'zoomed',
+                title: 'Almost there',
+                body: 'I was lost for years, and I did not think anyone could reach me. '.repeat(
+                  5,
+                ),
+                primaryFormat: 'written',
+                themeIds: ['hope'],
+              },
+            ],
+          },
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/share`);
+    if (where === 'testimony consent') {
+      await page.getByRole('button', { name: 'Write my story' }).click();
+      await expect(
+        page.locator('[data-agreement="testimony-consent"]'),
+      ).toBeVisible();
+    } else {
+      await page
+        .getByRole('button', { name: 'Continue “Almost there”' })
+        .click();
+      for (let i = 0; i < 2; i++)
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+      await expect(page.locator('[data-sharing-box]')).toBeVisible();
+    }
+    await page.locator('[data-folded-text] summary').click();
+    await expect(page.locator('[data-folded-text]')).toHaveAttribute('open');
+    await expectReadableWidth(page);
     await expectNoHorizontalOverflow(page);
   });
 }

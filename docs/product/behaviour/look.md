@@ -34,7 +34,7 @@ Next id: REQ-LOOK-051
 - **REQ-LOOK-008** Every delete for good (an Admin's Delete on the moderation review page, "Delete my account" on Your data, Delete on My submissions) sits in a red-outlined "Danger zone" box with a warning sign, one look everywhere. [DL-2]
 - **REQ-LOOK-042** A delete-for-good button is solid danger red with a bin icon and says "Delete", or "Delete my account". Reject stays a plain red button among the moderation decisions. [DL-1]
 - **REQ-LOOK-009** Every open/close section has one look: closed, it is link-coloured underlined words after a small triangle that turns down when open. Open, a short helper hangs from a grey bar on its left, and long reading sits in a light panel with a fine edge. [DS-1]
-  Example: "See all versions" and "How to format it" are short helpers; "Read the full version 3" is long reading.
+  Example: "See all versions" and "How to format it" are short helpers; "Read the terms of use (version 3)" is long reading.
 - **REQ-LOOK-043** Open/close sections are the browser's own open/close element: they work before the page's JavaScript loads, and Enter or Space opens and closes them. [DS-1]
 - **REQ-LOOK-010** Every check box has one look: one 22 px box, and pressing its words ticks it too. [CB-1]
 - **REQ-LOOK-011** Every switch has one look, its knob showing a tick when on, and is used only where pressing it changes the page at once ("Favourites only" on Stories). A choice saved later is a check box ("Highlighted" in the Themes panel). [SW-1]

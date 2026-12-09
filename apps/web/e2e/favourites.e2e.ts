@@ -612,6 +612,10 @@ test.describe('hearts', () => {
           name: 'Our terms of use have changed',
         }),
       ).toBeVisible();
+      await page.getByText(/^Read the .* \(version \d+\)$/).click();
+      await page
+        .getByRole('switch', { name: /^Show what changed since/ })
+        .click();
       await expect(page.locator('[data-redline] ins').first()).toBeVisible();
       await page
         .locator('label')
