@@ -237,7 +237,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `Disclosure`: an open/close section on the native `<details>`: closed, link
   words with a solid triangle; open, `variant` `short` (default; the content hangs from a grey
   bar: "See all versions", "How to format it") or `long` (words and content in a light panel:
-  "Read the full version 3"). `summary` is the words to press.
+  "Read the terms of use (version 3)"). `summary` is the words to press.
 - `Notice`: something that just happened or needs attention: a tinted box, the whole
   box rounded, a 4 px bar on the left and the kind's plain icon. `kind`: `danger` (it went
   wrong), `warning` (needs a second look), `success` (done), `info` (worth knowing); `title`: a

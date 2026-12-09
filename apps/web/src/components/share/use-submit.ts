@@ -190,12 +190,13 @@ export function useSubmit(o: SubmitOptions) {
       err instanceof ApiUserProblem &&
       err.code === 'agreement_version_changed'
     ) {
-      // A newer sharing consent was saved meanwhile: nothing was submitted. Its words and what
-      // changed, and the box unticked; the old version is never sent again.
+      // A newer sharing consent was saved meanwhile: nothing was submitted. Its words, folded
+      // with what changed behind the switch, and the box unticked; the old version is never sent
+      // again.
       setSocial(false);
       await consent.renew();
       setProblem(
-        'We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Read what changed below, tick the box again if you agree, and submit.',
+        'We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree, and submit.',
       );
     } else if (which) {
       // A newer testimony consent (or terms) was saved while they wrote: agree, then come back.

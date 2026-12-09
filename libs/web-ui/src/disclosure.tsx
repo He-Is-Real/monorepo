@@ -11,7 +11,7 @@ import { cn } from './cn';
  * - `short` (default): the content hangs from a grey bar on its left (short helpers: "See all
  *   versions", "How to format it").
  * - `long`: the words and the content sit together in a light panel with a fine edge (long
- *   reading: "Read the full version 3").
+ *   reading: "Read the terms of use (version 3)").
  */
 function Disclosure({
   summary,

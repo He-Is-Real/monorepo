@@ -934,6 +934,10 @@ test.describe('behaviour', () => {
         .getByLabel('Choose a file')
         .setInputFiles(clip(info.outputPath('clip.mp4')));
       await step(page, again.heading);
+      await page.getByText(/^Read the .* \(version \d+\)$/).click();
+      await page
+        .getByRole('switch', { name: /^Show what changed since/ })
+        .click();
       await expect(page.locator('[data-redline] ins').first()).toBeVisible();
       await page.locator('label').filter({ hasText: again.box }).click();
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
