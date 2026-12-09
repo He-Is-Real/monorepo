@@ -7,6 +7,8 @@ import { cn } from './cn';
  * to turn the page into a long page"): at most half the screen's height, on the card colour with
  * a fine edge. It is a `<section>` named by `label` ("The terms of use, version 3") that Tab
  * reaches, so the arrow keys and Page Up/Down scroll it; its focus is the site's one outline.
+ * Its padding on phones is in px, not rem, so text at 200% doesn't double it and squeeze the
+ * lines (as `Checkbox` and `Switch` do).
  * Pass layout classes only.
  */
 function ScrollBox({
@@ -23,7 +25,7 @@ function ScrollBox({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'max-h-[50svh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card px-4 py-4 [overflow-wrap:anywhere] sm:px-5',
+        'max-h-[50svh] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-[12px] [overflow-wrap:anywhere] sm:px-5 sm:py-4',
         className,
       )}
       {...props}
