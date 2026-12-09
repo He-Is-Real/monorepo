@@ -11,9 +11,9 @@ import { cn } from './cn';
  * - `short` (default): the content hangs from a grey bar on its left (short helpers: "See all
  *   versions", "How to format it").
  * - `long`: the words and the content sit together in a light panel with a fine edge (long
- *   reading: "Read the terms of use (version 3)"). On phones the content keeps a thin px inset
- *   instead of hanging under the words, so with text at 200% the reading keeps its width; from
- *   `sm` it lines up under the words.
+ *   reading: "Read the terms of use (version 3)"). On phones the content keeps a thin inset
+ *   instead of hanging under the words; from `sm` it lines up under the words. Both insets are
+ *   in px, not rem, so text at 200% doesn't double them and the reading keeps its width.
  */
 function Disclosure({
   summary,
@@ -62,7 +62,7 @@ function Disclosure({
         data-disclosure-content=""
         className={cn(
           long
-            ? 'px-[6px] pb-[6px] sm:px-3 sm:pb-3 sm:pl-[1.875rem]'
+            ? 'px-[6px] pb-[6px] sm:px-[12px] sm:pb-[12px] sm:pl-[30px]'
             : 'mt-0.5 mb-1.5 ml-[3px] border-l-4 border-input py-1 pl-3.5 dark:border-faint',
           contentClassName,
         )}

@@ -36,10 +36,14 @@ const PAGES = [
 
 // eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => {
-  // The limits page's save bar is also checked on the shortest screen (Codex review of #237).
+  // The limits page's save bar is also checked on the shortest screen (Codex review of #237),
+  // and the opened legal texts' reading width on a landscape phone, where the wider insets
+  // from `sm` start (review of #428, round 4).
   const devices = info.title.includes('/admin/limits')
     ? ['phone-320', 'phone-320-landscape']
-    : ['phone-320'];
+    : info.title.includes('readably wide')
+      ? ['phone-320', 'iphone-se-landscape']
+      : ['phone-320'];
   test.skip(!devices.includes(info.project.name), 'the smallest phone');
 });
 
@@ -165,9 +169,10 @@ test('200% text: /admin/limits with its save bar and confirmation fits on the sm
 
 /**
  * How wide the opened text's lines are: the inside of its scroll box, less its padding. With
- * text at 200% on a 320 px phone the box's padding and the panel's indent stack up; below this
- * the words break into fragments (measured on the folded texts: 104 px on /consent and 70 px in Share before the insets
- * moved to px, 216 px and 182 px after).
+ * text at 200% the box's padding and the panel's indent stack up; below this the words break
+ * into fragments. Measured on the folded texts, /consent and Share's sharing box: on a 320 px
+ * phone 104 and 70 px with rem insets, 216 and 182 px with px insets; on a 667 px landscape
+ * phone, where the wider insets start, 339 and 143 px with rem insets, 421 and 225 px in px.
  */
 const READABLE_WIDTH = 180;
 async function expectReadableWidth(page: import('@playwright/test').Page) {
@@ -219,7 +224,7 @@ for (const [name, seed, path, prefix] of [
     'text-zoom-testimony',
   ],
 ] as const) {
-  test(`200% text: ${path} (${name}) fits on a 320 px phone, the opened text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
+  test(`200% text: ${path} (${name}) fits on a phone, the opened text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
     page,
     request,
   }) => {
@@ -255,9 +260,10 @@ test('200% text: /admin/consent (admin consent) fits on a 320 px phone', async (
 });
 
 // The same texts inside Share: the testimony consent before a first story, and the optional
-// sharing box on the Review step (REQ-SHR-142), opened at 200% text on the smallest phone.
+// sharing box on the Review step (REQ-SHR-142), opened at 200% text on the smallest phone and a
+// landscape phone.
 for (const where of ['testimony consent', 'sharing box'] as const) {
-  test(`200% text: Share's ${where}, opened, fits on a 320 px phone with its text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
+  test(`200% text: Share's ${where}, opened, fits on a phone with its text readably wide (REQ-LOOK-036, REQ-CON-055)`, async ({
     page,
     request,
   }) => {
