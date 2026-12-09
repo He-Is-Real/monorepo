@@ -1,5 +1,5 @@
 import { cacheLife } from 'next/cache';
-import { Heading, Quote, Text } from '@heisreal/web-ui';
+import { Heading, Icon, type IconName, Quote, Text } from '@heisreal/web-ui';
 import { ButtonLink } from '@/components/page/button-link';
 import { RaisedBand } from '@/components/page/card';
 import { WideColumn, PageHeader } from '@/components/page/page-header';
@@ -17,19 +17,19 @@ export function generateMetadata() {
   });
 }
 
-const VALUES = [
+const VALUES: { icon: IconName; title: string; text: string }[] = [
   {
-    icon: '🌍',
+    icon: 'globe',
     title: 'Open to everyone',
     text: 'Not affiliated with any particular Christian denomination. Everyone’s story is welcome.',
   },
   {
-    icon: '🤝',
+    icon: 'handshake',
     title: 'No pressure',
     text: 'Not a preaching platform. A human space: honest stories designed to make you feel safe, not targeted.',
   },
   {
-    icon: '💛',
+    icon: 'heart',
     title: 'Not for profit',
     text: 'A UK-based not-for-profit organisation. Charity registration pending in England and Wales.',
   },
@@ -106,13 +106,11 @@ function AboutContent({ keep }: { keep: boolean }) {
           <ul className="grid gap-10 sm:grid-cols-3">
             {VALUES.map((v) => (
               <li key={v.title} className="text-center">
-                <div
-                  aria-hidden="true"
-                  // eslint-disable-next-line @heisreal/web-ui/no-text-look -- sizes the value's emoji icon, not text
-                  className="mb-4 text-5xl"
-                >
-                  {v.icon}
-                </div>
+                <Icon
+                  name={v.icon}
+                  tone="brand"
+                  className="mx-auto mb-4 size-12"
+                />
                 <Heading level={3} className="mb-3">
                   {v.title}
                 </Heading>

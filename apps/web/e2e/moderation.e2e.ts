@@ -224,7 +224,7 @@ test.describe('moderation', () => {
     await expect(history.nth(2)).toContainText('Sent again by the person');
 
     // A video plays in Bunny's player with its speed menu on.
-    await page.getByRole('link', { name: '← Back to the list' }).click();
+    await page.getByRole('link', { name: 'Back to the list' }).click();
     await page
       .locator('[data-list-item="mod_video"]')
       .getByRole('link')

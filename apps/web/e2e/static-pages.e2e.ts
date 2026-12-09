@@ -126,6 +126,54 @@ test.describe('behaviour', () => {
     ).toBeFocused();
   });
 
+  test('icons are the site’s line icons in the brand colour, never emoji (REQ-LOOK-050)', async ({
+    page,
+  }) => {
+    for (const [path, icons] of [
+      ['/about', ['globe', 'handshake', 'heart']],
+      ['/next-steps', ['graduation-cap', 'church', 'message']],
+    ] as const) {
+      await page.goto(path);
+      const drawn = page.locator('main svg[data-icon]');
+      await expect(drawn).toHaveCount(icons.length);
+      for (const [i, name] of icons.entries()) {
+        const icon = drawn.nth(i);
+        await expect(icon).toHaveAttribute('data-icon', name);
+        await expect(icon).toHaveAttribute('aria-hidden', 'true');
+        await expect(icon).toBeVisible();
+        // Drawn in the theme's brand colour: its stroke is what `var(--brand)` resolves to.
+        const [stroke, brand] = await icon.evaluate((el) => {
+          const probe = document.createElement('span');
+          probe.style.color = 'var(--brand)';
+          el.parentElement?.append(probe);
+          const colours = [
+            getComputedStyle(el).stroke,
+            getComputedStyle(probe).color,
+          ];
+          probe.remove();
+          return colours;
+        });
+        expect(stroke).toBe(brand);
+      }
+    }
+    // No emoji anywhere in the words of the site's own pages (© is typography).
+    for (const path of [
+      '/about',
+      '/next-steps',
+      '/get-ready',
+      '/greatest-story',
+      '/faqs',
+      '/contact',
+    ]) {
+      await page.goto(path);
+      const text = await page.locator('body').innerText();
+      expect(
+        text.match(/(?![©®™])\p{Extended_Pictographic}/gu),
+        path,
+      ).toBeNull();
+    }
+  });
+
   test('Contact collects nothing (REQ-CON-037)', async ({ page }) => {
     await page.goto('/contact');
     await expect(

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { StorySummary } from '@/lib/browse';
 import { cardLabel } from '@/lib/card-label';
 import { cardMedia, NewBadge, StoryCard } from './story-card';
-import { Card, Heading, Text } from '@heisreal/web-ui';
+import { Card, Heading, Icon, Text } from '@heisreal/web-ui';
 
 /** The small list's picture slot, in px: each picture fits inside it at its own shape. */
 const THUMB = { width: 64, height: 80 } as const;
@@ -75,7 +75,7 @@ export function RelatedStories({ stories }: { stories: StorySummary[] }) {
                             // eslint-disable-next-line @heisreal/web-ui/no-text-look -- as above
                             <span className="font-semibold text-link">Aa</span>
                           ) : (
-                            '▶'
+                            <Icon name="play" className="size-4" />
                           )}
                         </span>
                       )}

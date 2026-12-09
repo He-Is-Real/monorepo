@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Icon } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import { connection } from 'next/server';
 import { AdminPage } from '@/components/admin/admin-page';
@@ -34,8 +35,9 @@ export default async function ModerationReviewPage({ params }: Props) {
       width="story"
       header={
         <p className="mb-6">
-          <TextLink kind="standalone" href="/moderation">
-            ← Back to the list
+          <TextLink kind="standalone" href="/moderation" className="gap-1.5">
+            <Icon name="arrow-left" />
+            Back to the list
           </TextLink>
         </p>
       }

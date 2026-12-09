@@ -47,3 +47,4 @@ export {
   textVariants,
 } from './text';
 export { proseClasses } from './prose';
+export { Icon, type IconName, type IconProps } from './icon';

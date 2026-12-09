@@ -1,6 +1,6 @@
 import { cacheLife } from 'next/cache';
 import { ButtonLink } from '@/components/page/button-link';
-import { Card, Heading, Text } from '@heisreal/web-ui';
+import { Card, Heading, Icon, type IconName, Text } from '@heisreal/web-ui';
 import {
   NarrowColumn,
   PageHeader,
@@ -20,9 +20,16 @@ export function generateMetadata() {
   });
 }
 
-const STEPS = [
+const STEPS: {
+  icon: IconName;
+  title: string;
+  text: string;
+  href: string;
+  action: string;
+  domain?: string;
+}[] = [
   {
-    icon: '🎓',
+    icon: 'graduation-cap',
     title: 'Try the Alpha Course',
     text: 'A series of sessions exploring the Christian faith in a friendly, open environment. No pressure, no follow-up you don’t want.',
     href: 'https://alpha.org/',
@@ -30,7 +37,7 @@ const STEPS = [
     domain: 'alpha.org',
   },
   {
-    icon: '⛪',
+    icon: 'church',
     title: 'Find a church near you',
     text: 'There are spaces where it’s OK to ask questions and not have everything figured out. A local church can be one of those places.',
     href: 'https://www.achurchnearyou.com/',
@@ -38,7 +45,7 @@ const STEPS = [
     domain: 'achurchnearyou.com',
   },
   {
-    icon: '💬',
+    icon: 'message',
     title: 'Ask us a question',
     text: 'Got a question? Send us a message and a real person will get back to you. No judgement. No agenda.',
     href: '/contact',
@@ -70,12 +77,12 @@ function NextStepsContent({ keep }: { keep: boolean }) {
           {STEPS.map((step) => (
             <li key={step.title}>
               <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:gap-7 sm:p-8">
-                <div
-                  aria-hidden="true"
-                  // eslint-disable-next-line @heisreal/web-ui/no-text-look -- sizes the step's emoji icon, not text
-                  className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-surface text-2xl sm:size-20 sm:rounded-xl sm:text-4xl"
-                >
-                  {step.icon}
+                <div className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-surface sm:size-20 sm:rounded-xl">
+                  <Icon
+                    name={step.icon}
+                    tone="brand"
+                    className="size-6 sm:size-10"
+                  />
                 </div>
                 <div className="min-w-0 flex-1">
                   <Heading level={2} size="sub" className="mb-2">

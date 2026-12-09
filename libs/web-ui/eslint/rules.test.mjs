@@ -181,6 +181,39 @@ describe('no-raw-colour', () => {
     ));
 });
 
+describe('no-emoji-icon (REQ-LOOK-050)', () => {
+  const rules = (code) => ruleHits(code, 'no-emoji-icon');
+  const hit = ['@heisreal/web-ui/no-emoji-icon'];
+  for (const [what, code] of [
+    [
+      'an emoji in JSX text',
+      'export const P = () => <p>💛 Not for profit</p>;',
+    ],
+    ['an emoji in a constant', "export const V = [{ icon: '🌍' }];"],
+    ['an emoji in a prop', 'export const P = () => <p title="⛪">x</p>;'],
+    ['a play symbol', "export const P = () => <span>{'▶'}</span>;"],
+    [
+      'a star in a template literal',
+      'export const L = (n) => `★ Highlighted · ${n}`;',
+    ],
+    ['a tick', 'export const P = () => <span>✓ </span>;'],
+    ['a circular arrow', 'export const P = () => <button>↺</button>;'],
+  ])
+    it(`fails on ${what}`, async () =>
+      assert.deepEqual(await rules(code), hit));
+
+  for (const [what, code] of [
+    [
+      'an arrow in a sentence',
+      "export const S = 'Longest story: 10,000 → 12,000 characters';",
+    ],
+    ['the copyright sign', 'export const P = () => <p>© He Is Real Today</p>;'],
+    ['a times sign in a size', "export const S = '160 × 90';"],
+    ['an ellipsis and a middle dot', "export const S = 'Loading… · v2';"],
+  ])
+    it(`passes ${what}`, async () => assert.deepEqual(await rules(code), []));
+});
+
 describe('field-look', () => {
   const rules = (code) => ruleHits(code, 'field-look');
   it('fails on a copied field look', async () =>

@@ -1,6 +1,6 @@
 'use client';
 
-import { buttonVariants, Tabs, tabId, Text } from '@heisreal/web-ui';
+import { buttonVariants, Icon, Tabs, tabId, Text } from '@heisreal/web-ui';
 import { DropZone } from './drop-zone';
 import type { Photo, Prepared } from './picture-file';
 import type { Phase, Shown } from './picture-state';
@@ -305,7 +305,10 @@ export function PictureStatus({
       )}
       {phase.at === 'done' && !pending && phase.arrived && (
         <Text size="small" weight="bold" role="status">
-          <span aria-hidden="true">✓ </span>
+          <Icon
+            name="check"
+            className="mr-1 inline-block size-4 align-[-0.125em]"
+          />
           {noun[0].toUpperCase()}
           {noun.slice(1)} added. You can continue.
         </Text>
