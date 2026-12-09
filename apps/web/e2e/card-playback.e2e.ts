@@ -183,11 +183,17 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(/\/stories\/play-test-audio$/);
     await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
 
-    // One Back leaves the story page (unloading the frame added no history of its own).
+    // One Back leaves the story page (unloading the frame added no history of its own), and the
+    // card's player isn't asked for again, not even for a moment.
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().startsWith(embed(VIDEO_ID))) asked.push(r.url());
+    });
     await page.goBack({ waitUntil: 'commit' });
     await expect(page).toHaveURL(LIST);
     await expect(playButton(page, VIDEO)).toBeVisible();
     await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
+    expect(asked).toEqual([]);
   });
 
   test('leaving a story page stops its player, and Back loads it again unstarted (REQ-BRW-030)', async ({
