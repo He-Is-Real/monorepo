@@ -36,13 +36,14 @@ export function PlayerFrame({
   const [generation, setGeneration] = useState(0);
   const unloaded = useRef(false);
   useLayoutEffect(() => {
-    const el = frame.current;
     if (unloaded.current) {
       unloaded.current = false;
       setGeneration((g) => g + 1);
     }
     setShown(true);
     return () => {
+      // The frame now, not one read at setup: after a reveal it is a new frame (its key).
+      const el = frame.current;
       // `location.replace`, not `src`: changing a loaded frame's src adds an entry to the tab's
       // history, and Back would step the frame back to its player instead of leaving the page.
       el?.contentWindow?.location.replace('about:blank');
