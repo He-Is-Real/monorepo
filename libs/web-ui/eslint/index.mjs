@@ -426,10 +426,12 @@ function keyOf(node) {
 
 /**
  * An emoji or a symbol that only ever stands in for an icon. © ® ™ are typography; arrows,
- * − and × are left to review, as they also sit in sentences ("15 → 20", "160 × 90").
+ * − and × are left to review, as they also sit in sentences ("15 → 20", "160 × 90"). Flags
+ * (regional-indicator letters, 🇬🇧) and keycaps (a digit, # or * then the keycap mark, 1️⃣)
+ * are emoji built from characters that are not Extended_Pictographic, so they are named here.
  */
 const ICON_SYMBOL =
-  /(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}|[\u2713\u2717\u2715\u2605\u2606\u2661\u21ba\u21bb\u25b4\u25b8\u25be\u25c2\u22ee]/u;
+  /\p{Regional_Indicator}{1,2}|[0-9#*]\ufe0f?\u20e3|(?![\u00a9\u00ae\u2122])\p{Extended_Pictographic}|[\u2713\u2717\u2715\u2605\u2606\u2661\u21ba\u21bb\u25b4\u25b8\u25be\u25c2\u22ee]/u;
 
 /** Calls `check(text, node)` for every string and template literal part. */
 const strings = (check) => ({

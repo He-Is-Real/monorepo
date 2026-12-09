@@ -198,6 +198,10 @@ describe('no-emoji-icon (REQ-LOOK-050)', () => {
     ],
     ['a tick', 'export const P = () => <span>✓ </span>;'],
     ['a circular arrow', 'export const P = () => <button>↺</button>;'],
+    ['a flag', "export const L = [{ flag: '🇬🇧', name: 'English' }];"],
+    ['a flag in JSX text', 'export const P = () => <p>🇬🇧 English</p>;'],
+    ['a keycap digit', 'export const P = () => <li>1️⃣ Record</li>;'],
+    ['a keycap hash', "export const S = '#️⃣ Topics';"],
   ])
     it(`fails on ${what}`, async () =>
       assert.deepEqual(await rules(code), hit));
@@ -210,6 +214,12 @@ describe('no-emoji-icon (REQ-LOOK-050)', () => {
     ['the copyright sign', 'export const P = () => <p>© He Is Real Today</p>;'],
     ['a times sign in a size', "export const S = '160 × 90';"],
     ['an ellipsis and a middle dot', "export const S = 'Loading… · v2';"],
+    ['the registered and trade mark signs', "export const S = 'Name® and Name™';"],
+    [
+      'arrows in a sentence in JSX text',
+      'export const P = () => <p>Limits went from 15 → 20 and 9 ← 3</p>;',
+    ],
+    ['plain digits, a hash and a star', "export const S = 'Step 1 of 3, #2, 4*5';"],
   ])
     it(`passes ${what}`, async () => assert.deepEqual(await rules(code), []));
 });

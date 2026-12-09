@@ -263,7 +263,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   page passes a size class (`size-12`). `tone` colours it by meaning: `inherit` (default, the
   words' colour), `brand`, `quiet`, `faint`, `danger`, `media`. Always `aria-hidden`: the words
   beside it or the control's own name (`aria-label`, or `sr-only` words) say what it means.
-  Geometry from Lucide (ISC licence, in the file's header); a new icon is drawn in the same
+  Geometry from Lucide; its licence (ISC, and MIT for the Feather-derived icons) is in
+  `src/icon.LICENSE`, which stays with the paths; a new icon is drawn in the same
   style, Lucide's where it has one. About's values, Next steps, the Dialog's close button, Admin
   themes' pills, the thumbnail crop's zoom buttons, "Back to the list" on a story under review.
 - `cn`: class names, with later Tailwind utilities overriding earlier ones.

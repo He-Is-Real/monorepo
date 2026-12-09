@@ -1,21 +1,11 @@
 /*
  * The site's icons: one line style, never an emoji or a text symbol (look rule REQ-LOOK-050).
  *
- * Geometry copied from Lucide 0.564 (https://lucide.dev), under its ISC licence:
- *
- *   Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2026 as part of Feather
- *   (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2026.
- *
- *   Permission to use, copy, modify, and/or distribute this software for any purpose with or
- *   without fee is hereby granted, provided that the above copyright notice and this permission
- *   notice appear in all copies.
- *
- *   THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS
- *   SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL
- *   THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY
- *   DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF
- *   CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE
- *   OR PERFORMANCE OF THIS SOFTWARE.
+ * Geometry copied from Lucide 0.564 (https://lucide.dev). Lucide is under the ISC licence, and
+ * its icons drawn from Feather (`check` and `plus` among them) are also under Feather's MIT
+ * licence. Both notices, with their copyright lines, are in `icon.LICENSE` beside this file,
+ * copied whole from https://github.com/lucide-icons/lucide/blob/0.564.0/LICENSE; keep it with
+ * the paths.
  *
  * Lucide's names in brackets where ours differ. Mockups copy these paths into the same
  * `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
