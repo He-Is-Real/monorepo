@@ -1,8 +1,9 @@
-import { currentEvent } from '@heisreal/logging/event';
+import { currentEvent, type WideEvent } from '@heisreal/logging/event';
 import { DEFAULT_MAX_KEYS } from './sliding-window';
 
 /**
- * Which refusals are logged for a group with `refusalLog: 'first'` (WES-5): a caller's first in
+ * Which refusals are logged for a group with `refusalLog: 'first'` (WES-5), in the services
+ * and web's proxy (apps/web/src/proxy.ts): a caller's first in
  * each window, then nothing until the window has passed. Kept in memory per running copy, at
  * most `maxKeys` callers (the least recently logged goes first), no timers.
  */
@@ -19,9 +20,10 @@ export class FirstRefusals {
   /**
    * On the request's event, for a refused request: the first in the window is written without
    * the caller's address (REQ-LIM-021); any other is withheld. Answers whether it is written.
+   * `event`: the current request's (the services'); web's proxy, which runs outside one, passes
+   * its own.
    */
-  mark(key: string): boolean {
-    const event = currentEvent();
+  mark(key: string, event: WideEvent | undefined = currentEvent()): boolean {
     const first = this.isFirst(key);
     if (first) event?.leaveOut('client.ip');
     else event?.withhold();

@@ -115,7 +115,7 @@ export interface MethodGroups {
  * with breaking or bypassing the rate limiter and being shown their progress"). Only our logs
  * say it was a limit: the request's wide event gets `rate_limit.group` and `decision`
  * (`allowed` or `refused`) and, when refused, `outcome: "rate_limited"` with its reference.
- * A group with `refusalLog: 'first'` (all the APIs' and worker-enrol's, REQ-LIM-021) writes only a
+ * A group with `refusalLog: 'first'` (every group, REQ-LIM-021) writes only a
  * caller's first refused request in each window, without its address ({@link FirstRefusals}).
  *
  * The limiters run before the request body is read: each API is made with `API_OPTIONS` (no
