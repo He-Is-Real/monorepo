@@ -199,6 +199,38 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  test('a newer version saved while reading, then the texts fail to load: trying again still compares with the agreed version (REQ-CON-023, REQ-CON-054)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: 0, staleOnce: ['terms-of-use'] });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const form = page.locator('[data-agreement="terms-of-use"]');
+    await expect(form).toBeVisible();
+    // The texts are a server action (a POST with a Next-Action header): fail them until let through.
+    let failing = true;
+    await page.route('**/consent/terms*', (route) =>
+      failing &&
+      route.request().method() === 'POST' &&
+      route.request().headers()['next-action'] !== undefined
+        ? route.abort()
+        : route.fallback(),
+    );
+    await tick(page, 'I agree to version 2 of the terms of use.');
+    await page.getByRole('button', CONTINUE).click();
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable).toBeVisible();
+    failing = false;
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(form).toContainText(
+      'You agreed to version 0 on 26 Oct 2026. Please agree to version 2 to carry on.',
+    );
+    await form.getByText('Read the terms of use (version 2)').click();
+    await expect(
+      form.getByRole('switch', { name: 'Show what changed since version 0' }),
+    ).toHaveAttribute('aria-checked', 'false');
+  });
+
   test('changed testimony consent: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024)', async ({
     page,
     request,

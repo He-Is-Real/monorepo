@@ -143,7 +143,9 @@ export function AgreementStep({
             <Button
               variant="outline"
               wrap
-              onClick={() => void load(changedFrom ?? agreed?.version ?? null)}
+              // What it compared with before: the agreed version for someone agreeing again, else
+              // the version shown before a newer one was saved (if any).
+              onClick={() => void load(agreed?.version ?? changedFrom ?? null)}
             >
               Try again
             </Button>

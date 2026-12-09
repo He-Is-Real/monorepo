@@ -198,6 +198,10 @@ for (const [name, seed, path, prefix] of [
       await expect(page.getByRole('alertdialog')).toBeVisible();
     } else {
       await expect(page.locator('[data-agreement]')).toBeVisible();
+      // Opened, and for a changed text with what changed shown, it still fits.
+      await page.locator('[data-folded-text] summary').click();
+      if (name !== 'first terms') await page.getByRole('switch').click();
+      await expect(page.locator('[data-folded-text]')).toHaveAttribute('open');
     }
     await expectNoHorizontalOverflow(page);
   });

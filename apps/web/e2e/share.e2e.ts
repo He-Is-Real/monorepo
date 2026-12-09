@@ -1662,12 +1662,14 @@ test.describe('behaviour', () => {
     const me = await atReview(page, request, 'stale', {
       staleOnce: ['social-media-sharing-consent'],
     });
+    const box = page.locator('[data-sharing-box]');
+    await box.getByText('Read the sharing consent (version 1)').click();
+    await expect(box.locator('[data-folded-text]')).toHaveAttribute('open');
     await tick(page, /sharing this story on social media/);
     await page.getByRole('button', { name: 'Submit for review' }).click();
     await expect(page.getByRole('main').getByRole('alert')).toContainText(
       'We updated the social media sharing consent while you were writing',
     );
-    const box = page.locator('[data-sharing-box]');
     await expect(box.getByRole('checkbox')).not.toBeChecked();
     await expect(box.locator('[data-folded-text]')).not.toHaveAttribute('open');
     expect(await me.stories()).toMatchObject([
