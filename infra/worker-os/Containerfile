@@ -105,6 +105,17 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
 # program, which Fedora doesn't package: its release binary for this processor, pinned by
 # version and checksum (https://github.com/cloudflare/cloudflared/releases). sshd, sudo, jq,
 # curl and openssl come with the base. Nothing here runs until the machine is enrolled.
+#
+# SELinux is enforcing on the machines but off in this build, so sshd -T cannot see what the
+# policy forbids: a host key sshd may not read stops sshd ("no hostkeys available"). The last
+# lines ask the image's own policy, for each file sshd reads, with the type the image's file
+# labels give its path (matchpathcon): may sshd's domain (sshd_t) open and read it? For the host
+# key also: may the certificate agent's domain (what systemd runs node as) still read and
+# replace it, and may shell-ca's domain relabel it? Only rules that hold whatever the booleans
+# are count: sesearch ends a rule under a boolean with "[ bool ]:True" or ":False", which names
+# its branch, not whether it is on. Our labels are in
+# /usr/lib/worker-os/selinux/worker-os.cil. setools (sesearch), which the base lacks, goes into
+# a throwaway root on the /tmp tmpfs, so nothing of it stays in the image.
 ARG CLOUDFLARED_VERSION=2026.12.0
 ARG CLOUDFLARED_SHA256_AMD64=55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef
 ARG CLOUDFLARED_SHA256_ARM64=113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373
@@ -129,6 +140,9 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     bash -n /usr/libexec/worker-os/shell-ca /usr/libexec/worker-os/shell-session \
       /usr/libexec/worker-os/tunnel-token /etc/profile.d/worker-shell-log.sh; \
     systemctl enable sshd.service worker-shell.path worker-tunnel-token.timer; \
+    semodule -n -i /usr/lib/worker-os/selinux/worker-os.cil; \
+    semodule -l | grep -qx worker-os; \
+    rm -f /etc/selinux/targeted/semanage.*.LOCK; \
     mkdir -p /var/lib/worker-identity /run/worker-shell; \
     openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out /var/lib/worker-identity/machine-key.pem; \
     chmod 0600 /var/lib/worker-identity/machine-key.pem; \
@@ -145,6 +159,33 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     grep -qix 'forcecommand /usr/libexec/worker-os/shell-session' /tmp/sshd.txt; \
     grep -qix 'disableforwarding yes' /tmp/sshd.txt; \
     grep -qix 'loglevel VERBOSE' /tmp/sshd.txt; \
-    grep -qix 'hostkey /var/lib/worker-identity/machine-key.pem' /tmp/sshd.txt
+    grep -qix 'hostkey /var/lib/worker-identity/machine-key.pem' /tmp/sshd.txt; \
+    dnf -y -q --installroot=/tmp/setools --releasever="$(rpm -E %fedora)" --use-host-config \
+      --setopt=install_weak_deps=False install setools-console; \
+    cp /etc/selinux/targeted/policy/policy.* /tmp/setools/policy; \
+    type_of() { matchpathcon -n "$1" | cut -d: -f3; }; \
+    may() { [ -n "$1" ] && [ -n "$2" ] \
+      && chroot /tmp/setools sesearch -A -s "$1" -t "$2" -c "$3" -p "$4" /policy | grep -v '\]:[A-Za-z]*$' | grep -q . \
+      || { echo "SELinux: ${1:-?} may not $4 $3 of type ${2:-?}" >&2; denied=1; }; }; \
+    domain_of() { t="$(type_of "$(readlink -f "$1")")"; [ -n "$t" ] || return 0; \
+      chroot /tmp/setools sesearch -T -s init_t -t "$t" -c process /policy | grep -v '\]:[A-Za-z]*$' \
+      | awk '{ sub(/;$/, "", $4); print $4 }'; }; \
+    denied=0; \
+    key="$(awk 'tolower($1) == "hostkey" { print $2 }' /tmp/sshd.txt)"; \
+    test "$key" = /var/lib/worker-identity/machine-key.pem; \
+    ca="$(awk 'tolower($1) == "trustedusercakeys" { print $2 }' /tmp/sshd.txt)"; \
+    principals="$(awk 'tolower($1) == "authorizedprincipalsfile" { print $2 }' /tmp/sshd.txt | sed 's/%u/developer/')"; \
+    test -n "$ca"; test -s "$principals"; \
+    for f in "$key" "$ca" "$principals"; do \
+      for p in getattr open read; do may sshd_t "$(type_of "$f")" file "$p"; done; \
+    done; \
+    agent="$(domain_of /usr/bin/node-24)"; test -n "$agent"; \
+    for p in read write unlink rename; do may "$agent" "$(type_of "$key")" file "$p"; done; \
+    shellca="$(domain_of /usr/libexec/worker-os/shell-ca)"; test -n "$shellca"; \
+    may "$shellca" "$(type_of "$key")" file relabelto; \
+    may "$shellca" var_lib_t file relabelfrom; \
+    may "$shellca" var_run_t file relabelfrom; \
+    may "$shellca" "$(type_of "$ca")" file relabelto; \
+    test "$denied" = 0
 
 RUN bootc container lint --fatal-warnings
