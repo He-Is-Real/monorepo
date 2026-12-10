@@ -302,6 +302,149 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     expect(lastEvent()['outcome']).toBe('refused');
   });
 
+  it('reads the token in every form Cloud Run may deliver it: the Bearer scheme in any case, any number of spaces, or no scheme (WES-3)', async () => {
+    // The caller sends `Bearer <token>`. Google documents that Cloud Run removes the signature,
+    // not how it writes the header around the token (dev, 2026-12-10: every certificate refused
+    // while only `Bearer ` exactly was read).
+    const key = throwaway('delivered');
+    const stripped = token({ email: OWNER, email_verified: true });
+    for (const [name, value] of [
+      ['Authorization', `Bearer ${stripped}`],
+      ['Authorization', `bearer ${stripped}`],
+      ['Authorization', `BEARER  ${stripped}`],
+      ['Authorization', `bEaReR    ${stripped}`],
+      ['Authorization', stripped],
+      ['X-Serverless-Authorization', `bearer ${stripped}`],
+      ['X-Serverless-Authorization', stripped],
+    ] as const) {
+      const res = await post({ publicKey: key.publicKey }, { [name]: value });
+      expect(res.status).toBe(201);
+    }
+    expect(signs).toBe(7);
+  });
+
+  it('still refuses any other form: a tab, another separator, another scheme, more or fewer segments (WES-3)', async () => {
+    const key = throwaway('malformed');
+    const stripped = token({ email: OWNER, email_verified: true });
+    const [h, p] = stripped.split('.');
+    for (const value of [
+      `bearer\t${stripped}`,
+      `Bearer:${stripped}`,
+      `Bearer,${stripped}`,
+      `Basic ${stripped}`,
+      `Token ${stripped}`,
+      `Bearer ${h}.${p}`,
+      `Bearer ${h}.${p}.`,
+      `Bearer ${stripped}.extra`,
+      `Bearer ${h}.${p}.SIGNATURE_REMOVED_BY_GOOGLE!`,
+    ]) {
+      const res = await post(
+        { publicKey: key.publicKey },
+        { Authorization: value },
+      );
+      expect(res.status).toBe(403);
+    }
+    expect(signs).toBe(0);
+  });
+
+  it('trusts a token without its signature, in any accepted form, only on Cloud Run (WES-3)', async () => {
+    config.onCloudRun = false;
+    const key = throwaway('off-run-forms');
+    const stripped = token({ email: OWNER, email_verified: true });
+    for (const value of [
+      `bearer ${stripped}`,
+      `BEARER  ${stripped}`,
+      stripped,
+    ]) {
+      const res = await post(
+        { publicKey: key.publicKey },
+        { Authorization: value },
+      );
+      expect(res.status).toBe(403);
+    }
+    expect(verified).toHaveLength(0);
+    expect(signs).toBe(0);
+  });
+
+  it('logs the identity header’s shape on a refusal, in fixed words and counts, never the token or email (WES-3)', async () => {
+    const key = throwaway('shapes');
+    const stripped = token({ email: OWNER, email_verified: false });
+    const [h, p] = stripped.split('.');
+    const cases: [Record<string, string>, string][] = [
+      [{}, 'header=neither'],
+      [
+        { Authorization: `bearer  ${stripped}` },
+        'header=authorization scheme=bearer spaces=2 tab=no segments=3 signature_removed=yes length=1-499',
+      ],
+      [
+        { 'X-Serverless-Authorization': stripped, Authorization: 'x' },
+        'header=both scheme=none spaces=0 tab=no segments=3 signature_removed=yes length=1-499',
+      ],
+      [
+        { Authorization: `Basic\t${h}.${p}` },
+        'header=authorization scheme=basic spaces=0 tab=yes segments=2 signature_removed=no length=1-499',
+      ],
+      [
+        { Authorization: `Weird ${'a.'.repeat(600)}a` },
+        'header=authorization scheme=other spaces=1 tab=no segments=9+ signature_removed=no length=1000-1999',
+      ],
+    ];
+    for (const [headers, shape] of cases) {
+      await post({ publicKey: key.publicKey }, headers);
+      const event = lastEvent();
+      expect(event.outcome).toBe('refused');
+      expect(event.ssh_certificate?.['identity_header']).toBe(shape);
+      const line = logs.at(-1) ?? '';
+      expect(line).not.toContain(p);
+      expect(line).not.toContain(OWNER);
+    }
+    expect(unlistedLogFields(entries())).toEqual([]);
+    // A certificate's event has no shape: it is written only when refusing.
+    await post(
+      { publicKey: key.publicKey },
+      { Authorization: checkedBy(OWNER) },
+    );
+    expect(lastEvent().ssh_certificate?.['identity_header']).toBeUndefined();
+  });
+
+  it('logs why it refused a caller, in its own words, never what they sent (WES-3)', async () => {
+    const key = throwaway('reasons');
+    const cases: [Record<string, string>, string][] = [
+      [{}, 'no identity token'],
+      [{ Authorization: 'Basic abc' }, 'identity token is not a JWT'],
+      [{ Authorization: checkedBy(OWNER, false) }, 'no verified Google email'],
+      [
+        { Authorization: checkedBy('someone@example.org') },
+        'not an allowed caller',
+      ],
+    ];
+    for (const [headers, message] of cases) {
+      await post({ publicKey: key.publicKey }, headers);
+      expect(lastEvent().error).toMatchObject({
+        code: 'shell_refused',
+        message,
+      });
+    }
+    config.onCloudRun = false;
+    await post(
+      { publicKey: key.publicKey },
+      { Authorization: checkedBy(OWNER) },
+    );
+    expect(lastEvent().error?.['message']).toBe(
+      'signature removed, but not running on Cloud Run',
+    );
+    config.onCloudRun = true;
+    await post(
+      { publicKey: key.publicKey },
+      {
+        Authorization: `Bearer ${token({ email: OWNER, email_verified: true }, 'bad-signature')}`,
+      },
+    );
+    expect(lastEvent().error?.['message']).toBe(
+      'identity token does not verify',
+    );
+  });
+
   it('reads who called from the header Cloud Run checked, not from a second one the caller added (WES-3)', async () => {
     const key = throwaway('serverless');
     const res = await post(

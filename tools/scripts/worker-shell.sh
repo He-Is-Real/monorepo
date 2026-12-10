@@ -121,7 +121,15 @@ status="$(jq -n --arg k "$(cat "$work/key.pub")" '{publicKey: $k}' |
 unset id_token
 case "$status" in
 201) ;;
-401 | 403) die "shell-signer refused you ($status): your account is not in shell_signer.callers (gcp root)" ;;
+# Two places refuse. Cloud Run's IAM (no run.invoker) answers in HTML before shell-signer runs,
+# so shell-signer's log has no line for it; shell-signer itself answers JSON `shell_refused`, and
+# its request line says why (docs/runbooks/worker-os.md, "When it doesn't work").
+401 | 403)
+  if jq -e '.code == "shell_refused"' "$work/reply.json" > /dev/null 2>&1; then
+    die "shell-signer refused you ($status): its request log line says why (error.message, ssh_certificate.identity_header)"
+  fi
+  die "Cloud Run refused you ($status) before shell-signer ran: your gcloud account needs run.invoker, given only to shell_signer.callers (gcp root)"
+  ;;
 *) die "shell-signer answered $status" ;;
 esac
 jq -er '.certificate | strings' "$work/reply.json" > "$work/key-cert.pub" || die 'shell-signer sent no certificate'
