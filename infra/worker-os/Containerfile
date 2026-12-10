@@ -15,7 +15,13 @@
 # A new Fedora release is a new tag and digest here, as an ordinary pull request. Take the
 # digest of the multi-platform index (`skopeo inspect --raw docker://<tag> | sha256sum`), never
 # of one platform, so both images keep the same base.
-FROM quay.io/fedora/fedora-bootc:45@sha256:c5e2a2363fa22d330b07f223c0c88354bf9964cd0692e9c5e6b5b83ff2f1f2cd
+#
+# Pulled from Fedora's own registry, not quay.io/fedora: Fedora rebuilds the tag about once a
+# day, and quay.io stops serving a digest within hours of the tag moving on, which breaks the
+# build, while registry.fedoraproject.org keeps serving old digests. Same images, same digests.
+# Tag 45 (Fedora 45, the current stable release; `latest` points at it too), index digest taken
+# 2026-12-10.
+FROM registry.fedoraproject.org/fedora-bootc:45@sha256:34955621fd9ea2d0a5601c6590ccbc34695f2f50090678cfe8d34e2e7b1897b7
 
 # Set by the builder from --platform.
 ARG TARGETARCH
