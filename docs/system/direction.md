@@ -61,7 +61,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 - **REQ-DIR-021** Tests check behaviour, at the highest level that can see it; few unit tests. [BE-2]
 - **REQ-DIR-022** A test gives the same result on a developer's machine and in CI. [BE-2]
 - **REQ-DIR-023** Scale tests run only on a developer's machine. [BE-2]
-- **REQ-DIR-024** No Safari or Apple-device testing. [BE-2]
+- **REQ-DIR-024** No Safari, WebKit or Apple-device testing in automated tests, pipelines or pull requests. The one exception is the manual tests on one real iPhone before each release. [BR15]
 
 ## Accepted risks
 
