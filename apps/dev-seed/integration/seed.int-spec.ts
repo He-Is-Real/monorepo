@@ -220,6 +220,22 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     });
   });
 
+  it('every dev database’s latest privacy notice says a browser recording stays on the device until used, kept across resets (BR17, REQ-CON-057)', async () => {
+    const reader = await t.service('api_public_read');
+    const latest = () =>
+      rows<string>(
+        reader,
+        `SELECT VALUE content FROM ONLY fn::legal::latest('privacyNotice')`,
+      );
+    // The notice wraps its lines, so compare the words.
+    const words = (text: string) => text.replace(/\s+/g, ' ');
+    const line =
+      'If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file.';
+    expect(words(String(await latest()))).toContain(line);
+    await reset(seeder, vars());
+    expect(words(String(await latest()))).toContain(line);
+  });
+
   it('every fixture person agreed to the latest terms and testimony consent, kept across resets (plan 4e)', async () => {
     const migrator = await t.migrator();
     const agreed = () =>
