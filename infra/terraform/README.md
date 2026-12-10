@@ -845,7 +845,8 @@ plan.
 1. Cloudflare dashboard → Zero Trust. Choose a team name (it becomes
    `<team name>.cloudflareaccess.com`; developers type it when they enrol the Cloudflare One
    Client), then the **Free** plan (£0, up to 50 users). Cloudflare may ask for a payment card
-   even for the free plan; nothing is charged on it.
+   even for the free plan; nothing is charged on it. Done for dev on 2026-12-10: account
+   `bb383095f49cff24dfb72b166e58aa7c`, team `holy-pine-4dfd`, plan "Teams Free Base" (£0).
 2. My Profile → API Tokens → Create Token → Create Custom Token, named `heisreal-terraform`,
    with these **Account** permissions on the He Is Real account only: Cloudflare Tunnel: Edit;
    Zero Trust: Edit; Access: Apps and Policies: Edit; Access: Organizations, Identity Providers,
