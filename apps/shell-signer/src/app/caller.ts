@@ -52,7 +52,9 @@ function claimsOf(payload: string): Record<string, unknown> | null {
 export type Refusal =
   | 'no identity token'
   | 'identity token is not a JWT'
+  | 'X-Serverless-Authorization is malformed'
   | 'signature removed, but not running on Cloud Run'
+  | 'signature removed, but no Bearer scheme'
   | 'identity token does not verify'
   | 'no verified Google email';
 
@@ -60,11 +62,13 @@ export type Refusal =
  * The token, with or without a `Bearer` scheme: the scheme in any case, then one or more spaces
  * (RFC 7235), or a bare three-part JWT. The caller sends `Bearer <token>`; what Cloud Run passes
  * on after removing the signature is documented only as far as the signature (dev, 2026-12-10:
- * every request refused while this pinned `Bearer ` exactly), so every form a front end could
- * plausibly write is read. Still strict: no tab or line break, no other scheme, three base64url
- * segments.
+ * every request refused while this pinned `Bearer ` exactly). Still strict: no tab or line
+ * break, no other scheme, three base64url segments. A bare JWT counts only with a signature
+ * that verifies: a token without its signature is trusted only in the `Bearer` form (see
+ * identify), so a scheme-less one Cloud Run might pass through unchecked can never name the
+ * caller.
  */
-const JWT = /^(?:[Bb][Ee][Aa][Rr][Ee][Rr] +)?([\w-]+)\.([\w-]+)\.([\w-]+)$/;
+const JWT = /^([Bb][Ee][Aa][Rr][Ee][Rr] +)?([\w-]+)\.([\w-]+)\.([\w-]+)$/;
 
 type Headers = {
   authorization?: string;
@@ -143,14 +147,27 @@ async function identify(
   onCloudRun: boolean,
 ): Promise<{ email: string } | { refused: Refusal }> {
   const serverless = headers['x-serverless-authorization'];
-  if (Array.isArray(serverless))
-    return { refused: 'identity token is not a JWT' };
-  const authorization = serverless ?? headers.authorization;
-  if (!authorization) return { refused: 'no identity token' };
-  const match = JWT.exec(authorization);
+  // When sent, it is the header Cloud Run checked: malformed means refused, never a fall back to
+  // Authorization (the caller's own, unchecked).
+  if (serverless !== undefined) {
+    const match = typeof serverless === 'string' && JWT.exec(serverless);
+    if (!match) return { refused: 'X-Serverless-Authorization is malformed' };
+    return claimsFrom(match, verify, onCloudRun);
+  }
+  if (!headers.authorization) return { refused: 'no identity token' };
+  const match = JWT.exec(headers.authorization);
   if (!match) return { refused: 'identity token is not a JWT' };
-  const [, header, payload, signature] = match as unknown as [
+  return claimsFrom(match, verify, onCloudRun);
+}
+
+async function claimsFrom(
+  match: RegExpExecArray,
+  verify: IdTokenVerifier,
+  onCloudRun: boolean,
+): Promise<{ email: string } | { refused: Refusal }> {
+  const [, scheme, header, payload, signature] = match as unknown as [
     string,
+    string | undefined,
     string,
     string,
     string,
@@ -159,6 +176,7 @@ async function identify(
   if (signature === REMOVED) {
     if (!onCloudRun)
       return { refused: 'signature removed, but not running on Cloud Run' };
+    if (!scheme) return { refused: 'signature removed, but no Bearer scheme' };
     claims = claimsOf(payload);
   } else {
     try {

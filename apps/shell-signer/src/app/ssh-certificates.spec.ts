@@ -302,7 +302,7 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
     expect(lastEvent()['outcome']).toBe('refused');
   });
 
-  it('reads the token in every form Cloud Run may deliver it: the Bearer scheme in any case, any number of spaces, or no scheme (WES-3)', async () => {
+  it('reads the token in every Bearer form Cloud Run may deliver it: the scheme in any case, any number of spaces (WES-3)', async () => {
     // The caller sends `Bearer <token>`. Google documents that Cloud Run removes the signature,
     // not how it writes the header around the token (dev, 2026-12-10: every certificate refused
     // while only `Bearer ` exactly was read).
@@ -313,14 +313,77 @@ describe('POST /v1/ssh-certificates (a developer asks for a 10-minute shell cert
       ['Authorization', `bearer ${stripped}`],
       ['Authorization', `BEARER  ${stripped}`],
       ['Authorization', `bEaReR    ${stripped}`],
-      ['Authorization', stripped],
       ['X-Serverless-Authorization', `bearer ${stripped}`],
-      ['X-Serverless-Authorization', stripped],
     ] as const) {
       const res = await post({ publicKey: key.publicKey }, { [name]: value });
       expect(res.status).toBe(201);
     }
-    expect(signs).toBe(7);
+    expect(signs).toBe(5);
+  });
+
+  it('takes a token with no scheme only when its signature verifies, never one without its signature (WES-3)', async () => {
+    const key = throwaway('bare');
+    const signed = token(
+      { email: OWNER, email_verified: true },
+      'real-signature',
+    );
+    const good = await post(
+      { publicKey: key.publicKey },
+      { Authorization: signed },
+    );
+    expect(good.status).toBe(201);
+    expect(verified).toEqual([signed]);
+    const stripped = token({ email: OWNER, email_verified: true });
+    for (const name of ['Authorization', 'X-Serverless-Authorization']) {
+      const res = await post(
+        { publicKey: key.publicKey },
+        { [name]: stripped },
+      );
+      expect(res.status).toBe(403);
+      expect(lastEvent().error?.['message']).toBe(
+        'signature removed, but no Bearer scheme',
+      );
+    }
+    expect(signs).toBe(1);
+  });
+
+  it('refuses a forged token without its signature or scheme in X-Serverless-Authorization, even beside a valid one in Authorization (WES-3)', async () => {
+    // If Cloud Run checked only the Bearer form and passed anything else through, this would name
+    // whoever the forger chose.
+    const key = throwaway('forged');
+    const res = await post(
+      { publicKey: key.publicKey },
+      {
+        Authorization: `Bearer ${token({ email: OWNER, email_verified: true }, 'real-signature')}`,
+        'X-Serverless-Authorization': token({
+          email: OWNER,
+          email_verified: true,
+        }),
+      },
+    );
+    expect(res.status).toBe(403);
+    expect(lastEvent().error?.['message']).toBe(
+      'signature removed, but no Bearer scheme',
+    );
+    expect(signs).toBe(0);
+  });
+
+  it('refuses a malformed X-Serverless-Authorization without falling back to Authorization (WES-3)', async () => {
+    const key = throwaway('malformed-serverless');
+    for (const serverless of ['', 'Basic abc', 'Bearer not-a-token']) {
+      const res = await post(
+        { publicKey: key.publicKey },
+        {
+          Authorization: checkedBy(OWNER),
+          'X-Serverless-Authorization': serverless,
+        },
+      );
+      expect(res.status).toBe(403);
+      expect(lastEvent().error?.['message']).toBe(
+        'X-Serverless-Authorization is malformed',
+      );
+    }
+    expect(signs).toBe(0);
   });
 
   it('still refuses any other form: a tab, another separator, another scheme, more or fewer segments (WES-3)', async () => {
