@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Icon, Text } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
 import { primary } from '../step-layout';
@@ -26,6 +26,8 @@ export interface Recording {
  * The recorder lets the recording go only once its upload has started: from there the upload
  * panel keeps it (Retry, resume) and asks before leaving. Until then a refusal (no title, a save
  * or upload request that fails, a limit) leaves it at the review, with the panel's reason below.
+ * The panel's own "Try again" for a recording comes back here (`again`), so every start of its
+ * upload closes the review, and one take never starts two uploads.
  */
 export function RecordPanel({
   format,
@@ -33,6 +35,7 @@ export function RecordPanel({
   off,
   onOpen,
   onRecording,
+  again,
   onFile,
   children,
 }: {
@@ -45,6 +48,8 @@ export function RecordPanel({
   onOpen: (open: boolean) => void;
   /** Answers true once the recording's upload has started; false keeps it at the review. */
   onRecording: (recording: Recording) => Promise<boolean>;
+  /** Set to "Use this" for the recording at the review (null while there is none): the panel's Try again. */
+  again: React.RefObject<(() => void) | null>;
   onFile: (file: File | undefined) => void;
   /** The file chooser, shown while the recorder is closed. */
   children: React.ReactNode;
@@ -55,6 +60,8 @@ export function RecordPanel({
   const open = stage.at !== 'off';
   /** "Use this" was chosen and its upload is starting. */
   const [using, setUsing] = useState(false);
+  /** The same, at once: a second "Use this" or Try again while one is starting does nothing. */
+  const starting = useRef(false);
 
   const held =
     stage.at === 'recording' || stage.at === 'paused'
@@ -70,17 +77,25 @@ export function RecordPanel({
 
   /** "Use this": the recorder lets the recording go once its upload has started. */
   const use = async (file: File, seconds: number) => {
+    if (starting.current) return;
+    starting.current = true;
     setUsing(true);
     const started = await onRecording({
       file,
       seconds,
       contentType: file.type,
     }).catch(() => false);
+    starting.current = false;
     setUsing(false);
     if (!started) return;
     guard.hold('recorder', null);
     recorder.close();
   };
+  useEffect(() => {
+    again.current =
+      stage.at === 'review' ? () => void use(stage.file, stage.seconds) : null;
+  });
+  useEffect(() => () => void (again.current = null), [again]);
 
   /** A file from one of the recorder's screens: the recorder closes and the file goes on. */
   const fromScreen = (file: File | undefined) => {

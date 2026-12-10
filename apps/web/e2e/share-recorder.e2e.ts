@@ -381,6 +381,51 @@ test.describe('behaviour', () => {
     expect((await me.uploads()).videos).toMatchObject([{ done: true }]);
   });
 
+  test('a recording refused for newer terms, then “Try again” after going back, uploads once and the review closes (REQ-SHR-145, REQ-CON-025)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saved',
+    );
+    await me.agreements({ terms: 1 });
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    const review = recorderScreen(page, 'review');
+    const use = page.getByRole('button', { name: 'Use this video' });
+    await use.click();
+    await step(page, 'Our terms of use have changed');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await step(page, 'Upload your video');
+    // Not agreed: the recording stays at its review, with the reason and Try again.
+    await expect(review).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await step(page, 'Our terms of use have changed');
+    await page
+      .locator('label')
+      .filter({ hasText: /I agree to version 2 of the terms of use/ })
+      .click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    // The upload started: the review is gone and the upload's own status shows.
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    await expect(review).toBeHidden();
+    await expect(use).toBeHidden();
+    await expect(
+      page.getByRole('button', { name: 'Record now' }),
+    ).toBeVisible();
+    const { requests, videos } = await me.uploads();
+    // Two refused requests (Use this, Try again), then the one after agreeing: one video.
+    expect(requests).toBe(3);
+    expect(videos).toHaveLength(1);
+    expect(videos[0]).toMatchObject({ done: true });
+    expect(videos[0].received).toBe(videos[0].length);
+  });
+
+  // Continue asking is built but awaits the owner's answer to BR19 (not yet in REQ-SHR-152).
   test('“Continue” with a new recording at its review asks first: Stay keeps it, Leave goes on to Details (REQ-SHR-152)', async ({
     page,
     request,

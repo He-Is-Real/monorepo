@@ -139,6 +139,8 @@ export function UploadPanel({
    * this tab, so leaving before it's uploaded asks first (BR6).
    */
   const [recorded, setRecorded] = useState<number | null>(null);
+  /** The recorder's "Use this" for the recording at its review, for Try again. */
+  const recordingAgain = useRef<(() => void) | null>(null);
   const maxBytes =
     format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
   const noun = format === 'audio' ? 'audio file' : 'video';
@@ -185,6 +187,8 @@ export function UploadPanel({
       contentType: string,
       facts: MediaFacts,
       gone: () => boolean,
+      /** How Try again sends it: a recording goes back through the recorder's "Use this". */
+      again?: () => void,
       asked = 0,
     ): Promise<boolean> => {
       /** The link was refused: said plainly, or the person is asked to agree first (plan 4e). */
@@ -204,7 +208,7 @@ export function UploadPanel({
         // video made before the refusal carries on rather than being made (and counted) again.
         if (asked < AGREE_ASKS && (await agreeAgain(which))) {
           if (gone()) return false;
-          return run(file, contentType, facts, gone, asked + 1);
+          return run(file, contentType, facts, gone, again, asked + 1);
         }
         if (gone()) return false;
         setPhase({ at: 'idle' });
@@ -214,7 +218,9 @@ export function UploadPanel({
             <button
               type="button"
               className={textLinkVariants({ kind: 'standalone' })}
-              onClick={() => void run(file, contentType, facts, begin())}
+              onClick={() =>
+                again ? again() : void run(file, contentType, facts, begin())
+              }
             >
               Try again
             </button>
@@ -341,7 +347,10 @@ export function UploadPanel({
     const gone = begin();
     const facts = await readMediaFacts(file, format);
     if (gone()) return false;
-    return run(file, contentType, { ...facts, seconds }, gone);
+    return run(file, contentType, { ...facts, seconds }, gone, () => {
+      setProblem(null);
+      recordingAgain.current?.();
+    });
   }
 
   useHoldRecording(recorded, phase.at);
@@ -397,6 +406,7 @@ export function UploadPanel({
         off={busy || held}
         onOpen={setRecorderOpen}
         onRecording={takeRecording}
+        again={recordingAgain}
         onFile={(file) => void choose(file)}
       >
         <FileChooser

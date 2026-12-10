@@ -63,6 +63,16 @@ export async function person(
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
       ).json()) as { requests: number; videos: Upload[] },
+    /** Sets which versions this person agreed to, so a newer one asks again. */
+    agreements: async (set: { terms?: number; testimony?: number }) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/agreements`,
+            { data: set },
+          )
+        ).status(),
+      ).toBe(204),
   };
 }
 
