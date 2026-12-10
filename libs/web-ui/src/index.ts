@@ -49,3 +49,8 @@ export {
 } from './text';
 export { proseClasses } from './prose';
 export { Icon, type IconName, type IconProps } from './icon';
+export {
+  CameraFrame,
+  type CameraFrameProps,
+  cameraButtonVariants,
+} from './camera-frame';

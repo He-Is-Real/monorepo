@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-09
+Where the build is, in plain words. **Last updated:** 2026-12-10
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -42,7 +42,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Real stories             | ⚪     | The 24 existing testimonies brought in                       |
 | Go live                  | ⚪     | The real heisreal.today site replaces Squarespace            |
 | Emails                   | ⚪     | Confirmation and result emails to storytellers               |
-| Recording in the browser | ⚪     | Record a video or audio story straight in the browser        |
+| Recording in the browser | 🟡     | Record a video or audio story straight in the browser        |
 | Media work               | ⚪     | A "media" staff group for trusted uploaders                  |
 | Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
 | Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
@@ -214,9 +214,13 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Submission confirmations, moderation results and the draft-deletion reminder. Public sharing
   doesn't open until these work.
 
-## Recording in the browser ⚪
+## Recording in the browser 🟡
 
-- ⚪ Record video or audio on the share page instead of uploading a file
+- 🟡 Record video or audio on the share page, on a phone or a computer, then upload it like a file;
+  built, waiting for review and for Joel's check on a real iPhone and Android phone
+- ⚪ The privacy notice line about recordings staying on the device; waits for an Admin to save
+  the new version of the privacy notice
+- ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪
 

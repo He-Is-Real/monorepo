@@ -30,6 +30,7 @@ import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
 import { goToStep, StepNav, stepOrder, useStepNav } from './step-nav';
+import { LeaveGuardProvider, useLeaveGuard } from './recorder/leave-guard';
 import { usePictureGate } from './story-picture';
 import type { FileState } from './upload-panel';
 import { AgreeAgain } from './upload-request';
@@ -72,13 +73,11 @@ export function ShareFlow({
   }
   if (auth.state === 'signed-out') return <SignInFirst />;
   // A new person starts afresh (nothing of the previous one's carries over).
+  // The recorder's "Leave without your recording?" (BR6) covers the whole flow.
   return (
-    <SignedInFlow
-      key={auth.owner}
-      api={auth.api}
-      owner={auth.owner}
-      legal={legal}
-    />
+    <LeaveGuardProvider key={auth.owner}>
+      <SignedInFlow api={auth.api} owner={auth.owner} legal={legal} />
+    </LeaveGuardProvider>
   );
 }
 
@@ -108,6 +107,7 @@ function SignedInFlow({
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
   const { step, setStep, go, moved } = nav;
+  const guard = useLeaveGuard();
   /** Where to go back to after the consent step, when a save or submission asked for it. */
   const resumeAt = useRef<Step | null>(null);
   /** A story is under way (started, or a draft carried on): the steps after Choose can open. */
@@ -406,7 +406,7 @@ function SignedInFlow({
             checks={nav.checksFor('write')}
             refreshLimits={refreshLimits}
             onNext={() => go(after('write'))}
-            onBack={() => go(before('write'))}
+            onBack={() => guard.ask(() => go(before('write')))}
           />
         );
       case 'details':
@@ -450,7 +450,7 @@ function SignedInFlow({
             step={step}
             format={draft.format}
             disabled={!!agreeing}
-            onChoose={(s) => void goTo(s)}
+            onChoose={(s) => guard.ask(() => void goTo(s))}
           />
         )}
         {nav.navProblem && (

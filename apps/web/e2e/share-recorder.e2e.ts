@@ -1,0 +1,321 @@
+import { expect, test } from './policy-watch';
+import { BEHAVIOUR_DEVICES } from './devices';
+import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
+import {
+  FAKE_MEDIA,
+  frame,
+  imitate,
+  person,
+  recorderScreen,
+  startRecording,
+  step,
+  timer,
+  toUpload,
+} from './recorder';
+
+// The share page's recorder (BR1 B: our own recorder in the page, video and audio), on
+// Chromium's fake camera and microphone, against the stub api-user and its stand-in for Bunny's
+// TUS server. Each test is its own person. The iPhone-style failures are in
+// share-recorder-apple.e2e.ts; a real phone is the manual list's
+// (docs/runbooks/manual-release-tests.md).
+
+test.use(FAKE_MEDIA);
+
+test('the recorder fits the screen from the way in to the review, with 44 px targets', async ({
+  page,
+  request,
+}, info) => {
+  await person(page, request);
+  await imitate(page);
+  await toUpload(page);
+  const fits = async (name: string) => {
+    await expectNoHorizontalOverflow(page);
+    await expectAllTargets(page);
+    await shots(page, info.project.name, 'light', `share-recorder-${name}`, {
+      signedIn: true,
+    });
+  };
+  await expect(page.getByRole('button', { name: 'Record now' })).toBeVisible();
+  await fits('entry');
+  await page.getByRole('button', { name: 'Record now' }).click();
+  await expect(recorderScreen(page, 'intro')).toBeVisible();
+  await fits('intro');
+  await page.getByRole('button', { name: 'Turn on camera' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Record', exact: true }),
+  ).toBeEnabled();
+  await fits('ready');
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(timer(page)).toContainText('0:01');
+  await fits('recording');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(recorderScreen(page, 'review')).toBeVisible();
+  await fits('review');
+});
+
+test.describe('behaviour', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'one phone and one desktop',
+    );
+  });
+
+  test('a video recorded in the page uploads like a chosen file after “Use this”, with the length the recorder timed (REQ-SHR-144, REQ-SHR-145, REQ-SHR-146, REQ-SHR-147)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    const review = recorderScreen(page, 'review');
+    await expect(review).toBeVisible();
+    const shown = await review
+      .getByText(/^Your recording, \d+:\d\d$/)
+      .innerText();
+    const seconds = Number(/(\d+):(\d\d)$/.exec(shown)?.[2]);
+    // Nothing is asked for or sent before "Use this".
+    expect((await me.uploads()).requests).toBe(0);
+    await page.getByRole('button', { name: 'Use this video' }).click();
+    // MP4 in Chromium; WebM in a local Firefox run.
+    await expect(
+      page.getByText(/^Uploaded: Recording .+\.(mp4|webm)/),
+    ).toBeVisible();
+    const { requests, videos } = await me.uploads();
+    expect(requests).toBe(1);
+    expect(videos).toMatchObject([{ durationSeconds: seconds, done: true }]);
+    expect(videos[0].contentType).toMatch(/^video\/(mp4|webm)$/);
+    expect(videos[0].received).toBe(videos[0].length);
+    expect(seconds).toBeGreaterThanOrEqual(1);
+  });
+
+  test('“Record again” lets the take go and counts nothing; only “Use this” uploads (REQ-SHR-145)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.getByRole('button', { name: 'Record again' }).click();
+    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await expect(timer(page)).toContainText('0:01');
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
+    await page.getByRole('button', { name: 'Use this video' }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    expect((await me.uploads()).videos).toHaveLength(1);
+  });
+
+  test('while recording only the camera, the timer, the time left and the buttons show; Flip goes once recording starts (REQ-SHR-148, REQ-SHR-153)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    // A second camera, so Flip is offered before recording.
+    await page.addInitScript(() => {
+      const md = navigator.mediaDevices;
+      const real = md.enumerateDevices.bind(md);
+      md.enumerateDevices = async () => {
+        const all = await real();
+        const cam = all.find((d) => d.kind === 'videoinput');
+        return cam ? [...all, cam] : all;
+      };
+    });
+    await imitate(page);
+    await toUpload(page);
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    const preview = page.locator('[data-recorder-preview]');
+    // The front camera first, its preview mirrored.
+    await expect(preview).toHaveAttribute('data-mirrored', 'true');
+    expect(
+      await page.evaluate(
+        () =>
+          (
+            (window as unknown as { __constraints: MediaStreamConstraints[] })
+              .__constraints[0].video as MediaTrackConstraints
+          ).facingMode,
+      ),
+    ).toEqual({ ideal: 'user' });
+    await page.getByRole('button', { name: 'Flip camera' }).click();
+    await expect(preview).toHaveAttribute('data-mirrored', 'false');
+    await page.getByRole('button', { name: 'Flip camera' }).click();
+    await expect(preview).toHaveAttribute('data-mirrored', 'true');
+    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await expect(timer(page)).toContainText('0:01');
+    await expect(page.getByRole('button', { name: 'Flip camera' })).toHaveCount(
+      0,
+    );
+    const f = frame(page);
+    await expect(f.getByRole('button')).toHaveText(['Pause', 'Stop']);
+    await expect(f).toContainText(/14:5\d left/);
+    // Nothing else of the step shows over the camera.
+    await expect(f.getByRole('heading')).toHaveCount(0);
+  });
+
+  test('a video recording asks for 1080p at 8 Mbps (REQ-SHR-151)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    const asked = await page.evaluate(() => {
+      const w = window as unknown as {
+        __constraints: MediaStreamConstraints[];
+        __recorderOptions: MediaRecorderOptions;
+      };
+      return {
+        video: w.__constraints[0].video,
+        bits: w.__recorderOptions.videoBitsPerSecond,
+      };
+    });
+    expect(asked).toMatchObject({
+      video: { width: { ideal: 1920 }, height: { ideal: 1080 } },
+      bits: 8_000_000,
+    });
+  });
+
+  test('pausing and resuming keeps one recording, and the timer leaves out the pause (REQ-SHR-149)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await page.clock.install();
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.getByText('Paused.', { exact: true })).toBeVisible();
+    const before = await timer(page).innerText();
+    await page.clock.fastForward('05:00');
+    await expect(timer(page)).toHaveText(before);
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.getByRole('button', { name: 'Use this video' }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    const { videos } = await me.uploads();
+    expect(videos).toHaveLength(1);
+    expect(videos[0].durationSeconds).toBeLessThan(60);
+  });
+
+  test('a minute before the limit a note shows, and at the limit it stops by itself and goes to the review (REQ-SHR-150)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, { mediaMaxSeconds: 120 });
+    await imitate(page);
+    await page.clock.install();
+    await toUpload(page);
+    await startRecording(page);
+    await expect(frame(page)).toContainText('1:5');
+    await page.clock.fastForward('01:00');
+    await expect(
+      page.getByText('1 minute left. Recording stops at 2:00.'),
+    ).toBeVisible();
+    await page.clock.fastForward('01:00');
+    const review = recorderScreen(page, 'review');
+    await expect(review).toBeVisible();
+    await expect(review).toContainText('Recording stopped at your time limit.');
+    await expect(review).toContainText('Your recording, 2:00');
+    await page.getByRole('button', { name: 'Use this video' }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    expect((await me.uploads()).videos[0].durationSeconds).toBe(120);
+  });
+
+  test('an audio story records sound alone (M4A, or Ogg in Firefox) and uploads it after “Use this” (REQ-SHR-144, REQ-SHR-147, REQ-SHR-148)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page, 'Audio');
+    await startRecording(page, 'microphone');
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { __constraints: MediaStreamConstraints[] })
+            .__constraints[0],
+      ),
+    ).toEqual({ audio: true, video: false });
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page.getByRole('button', { name: 'Use this recording' }).click();
+    // M4A in Chromium; Ogg in a local Firefox run, never WebM.
+    await expect(
+      page.getByText(/^Uploaded: Recording .+\.(m4a|ogg)/),
+    ).toBeVisible();
+    const { videos } = await me.uploads();
+    expect(videos).toMatchObject([{ done: true }]);
+    expect(videos[0].contentType).toMatch(/^audio\/(mp4|ogg)$/);
+  });
+
+  test('a browser that records audio only as WebM gets the other ways in, never a WebM recording (REQ-SHR-147, REQ-SHR-155)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page, { types: ['audio/webm', 'audio/webm;codecs=opus'] });
+    await toUpload(page, 'Audio');
+    await page.getByRole('button', { name: 'Record now' }).click();
+    const blocked = recorderScreen(page, 'blocked');
+    await expect(blocked).toHaveAttribute('data-problem', 'unsupported');
+    await expect(blocked.getByText('Choose a file')).toBeVisible();
+    await expect(
+      blocked.getByText('Use your voice recorder app instead'),
+    ).toBeVisible();
+  });
+
+  test('leaving with a recording asks first: Stay keeps it, Leave goes (REQ-SHR-152, REQ-SHR-053)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    // Back.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(
+      'hasn’t been sent. If you leave, it’s lost.',
+    );
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    // Save Draft and Exit.
+    await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    // A link in the header.
+    await page.locator('header a').first().click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    // Closing or reloading: the browser's own question.
+    const asked = new Promise<string>((resolve) =>
+      page.once('dialog', (d) => {
+        resolve(d.type());
+        void d.dismiss();
+      }),
+    );
+    await page.close({ runBeforeUnload: true });
+    expect(await asked).toBe('beforeunload');
+    expect(page.isClosed()).toBe(false);
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    // Back, then Leave: the step before.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Leave' }).click();
+    await step(page, 'Prepare your story');
+  });
+});

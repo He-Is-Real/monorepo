@@ -10,10 +10,12 @@ import { type MediaFacts, readMediaFacts } from '@/lib/video-shape';
 import { formatWhen, uploadsState } from './allowance';
 import {
   checkFile,
-  contentTypeOf,
+  formatBytes,
   formatMinutes,
   type UploadFormat,
 } from './media-file';
+import { useLeaveGuard } from './recorder/leave-guard';
+import { RecordPanel, type Recording } from './recorder/record-panel';
 import type { ShareApi, SubmissionLimits, UploadTarget } from './share-api';
 import { readKept, uploadRefusal, useUploadLink } from './upload-link';
 import {
@@ -127,8 +129,16 @@ export function UploadPanel({
   const current = useRef<{
     file: File;
     draftId: string;
+    contentType: string;
     facts: MediaFacts;
   } | null>(null);
+  /** The recorder is open: it stands in for the chooser and the file's status. */
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  /**
+   * The file being uploaded is a recording made here (its length in seconds): it exists only in
+   * this tab, so leaving before it's uploaded asks first (BR6).
+   */
+  const [recorded, setRecorded] = useState<number | null>(null);
   const maxBytes =
     format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
   const noun = format === 'audio' ? 'audio file' : 'video';
@@ -227,7 +237,7 @@ export function UploadPanel({
         return;
       }
       const { target, draftId: id } = link;
-      current.current = { file, draftId: id, facts };
+      current.current = { file, draftId: id, contentType, facts };
       onVideo?.(file, facts);
       // The same bytes every time for the same file, so a resume carries on where it stopped.
       const body = await stripMediaMetadata(file);
@@ -275,6 +285,7 @@ export function UploadPanel({
       return;
     }
     setCancelled(false);
+    setRecorded(null);
     if (phase.at === 'uploading') upload.current?.abort();
     const checked = checkFile(file, format, maxBytes);
     if ('problem' in checked) {
@@ -296,6 +307,35 @@ export function UploadPanel({
     await run(file, checked.contentType, facts, gone);
   }
 
+  /**
+   * "Use this" on the recorder's review (BR1): the recording goes the way a chosen file does,
+   * with the length the recorder timed (a recorded file often has none in it) and its own type.
+   */
+  async function takeRecording({ file, seconds, contentType }: Recording) {
+    const until = uploadsState(limits).until;
+    if (until) {
+      setProblem(
+        `You’ve started as many uploads as you can for now. Your story is saved: you can upload your ${noun} from ${formatWhen(until)}.`,
+      );
+      return;
+    }
+    if (file.size > maxBytes) {
+      setProblem(
+        `Your recording is ${formatBytes(file.size)}. The most you can upload is ${formatBytes(maxBytes)}: please record a shorter one.`,
+      );
+      return;
+    }
+    setCancelled(false);
+    setRecorded(seconds);
+    setPhase({ at: 'checking', name: file.name });
+    const gone = begin();
+    const facts = await readMediaFacts(file, format);
+    if (gone()) return;
+    await run(file, contentType, { ...facts, seconds }, gone);
+  }
+
+  useHoldRecording(recorded, phase.at);
+
   function pause() {
     void upload.current?.abort();
     setPhase((p) => (p.at === 'uploading' ? { ...p, at: 'paused' } : p));
@@ -304,15 +344,13 @@ export function UploadPanel({
   function carryOn() {
     const c = current.current;
     if (!c) return;
-    const contentType = contentTypeOf(c.file, format);
     // Carrying on sends no length again (the link is for the same video).
-    if (contentType)
-      void run(
-        c.file,
-        contentType,
-        { ...c.facts, seconds: undefined },
-        begin(),
-      );
+    void run(
+      c.file,
+      c.contentType,
+      { ...c.facts, seconds: undefined },
+      begin(),
+    );
   }
 
   function cancel() {
@@ -323,6 +361,7 @@ export function UploadPanel({
     if (c) remember(c.draftId, null);
     current.current = null;
     setCancelled(true);
+    setRecorded(null);
     setPhase({ at: 'idle' });
     setProblem(null);
     setNotice(
@@ -342,24 +381,35 @@ export function UploadPanel({
 
   return (
     <div data-upload-phase={phase.at}>
-      <FileChooser
+      <RecordPanel
         format={format}
-        limits={limits}
-        noun={noun}
-        another={phase.at === 'done'}
+        maxSeconds={limits.maxDurationSeconds}
         off={busy || held}
-        fileInput={fileInput}
+        onOpen={setRecorderOpen}
+        onRecording={(r) => void takeRecording(r)}
         onFile={(file) => void choose(file)}
-      />
-      <UploadStatus
-        phase={phase}
-        kept={kept}
-        earlier={hasEarlierFile && !kept && !cancelled}
-        noun={noun}
-        pause={pause}
-        carryOn={carryOn}
-        cancel={cancel}
-      />
+      >
+        <FileChooser
+          format={format}
+          limits={limits}
+          noun={noun}
+          another={phase.at === 'done'}
+          off={busy || held}
+          fileInput={fileInput}
+          onFile={(file) => void choose(file)}
+        />
+      </RecordPanel>
+      <div hidden={recorderOpen}>
+        <UploadStatus
+          phase={phase}
+          kept={kept}
+          earlier={hasEarlierFile && !kept && !cancelled}
+          noun={noun}
+          pause={pause}
+          carryOn={carryOn}
+          cancel={cancel}
+        />
+      </div>
       {notice && (
         <Text size="small" tone="quiet" className="mt-4" role="status">
           {notice}
@@ -372,6 +422,16 @@ export function UploadPanel({
       )}
     </div>
   );
+}
+
+/** A recording uploading (or stopped part way) is only on this device until it's done (BR6). */
+function useHoldRecording(recorded: number | null, at: Phase['at']) {
+  const guard = useLeaveGuard();
+  const atRisk = recorded !== null && at !== 'done' && at !== 'idle';
+  useEffect(() => {
+    guard.hold('upload', atRisk ? recorded : null);
+  }, [guard, atRisk, recorded]);
+  useEffect(() => () => guard.hold('upload', null), [guard]);
 }
 
 /** The TUS upload of the file's bytes straight to Bunny Stream, with the link api-user signed. */

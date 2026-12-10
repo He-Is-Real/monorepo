@@ -7,8 +7,8 @@ live; a test marked planned joins the run once its feature is built. [BR11]
 ## Contents
 
 - How to run and add tests
-- Browser recording (planned)
-- Browser recording on iPhone (planned)
+- Browser recording
+- Browser recording on iPhone
 - Frozen iPhone code
 - Not on this list
 
@@ -24,15 +24,15 @@ live; a test marked planned joins the run once its feature is built. [BR11]
 - When a planned feature is built, its pull request changes the status to `live` and puts the
   feature's REQ ids in "Covers".
 
-## Browser recording (planned)
+## Browser recording
 
 Every test in this section:
 
-- **Status:** planned: browser recording.
+- **Status:** live.
 - **Devices:** a real Android phone in Chrome and one real iPhone in Safari, signed in on dev.
   Every iPhone browser uses Safari's engine, so Safari stands for them all.
-- **Covers:** recording a video story in the page on the share step's "Record now". The REQ ids are
-  added when it is built.
+- **Covers:** recording a video or audio story in the page with the upload step's "Record now":
+  REQ-SHR-144 to REQ-SHR-157.
 - **Time:** about 45 minutes, with both phones side by side; the 15-minute test runs on both at once.
 
 The iPhone checks are done by the owner by hand [BR15]. PRIN-10 and REQ-DIR-024 are unchanged: no
@@ -70,10 +70,13 @@ Safari or WebKit testing is added anywhere.
     choose Record now. Pass: the camera-blocked screen offers Try again, "Use your camera app
     instead" and "Choose a file"; the camera app records a clip that uploads like a chosen file.
     Allow the camera again afterwards. [BR13]
+12. **Audio.** Start an audio story and choose Record now, allow the microphone, talk for about 30
+    seconds, Stop, then Use this recording. Pass: the review plays the sound back, and the upload
+    finishes; on dev a Moderator hears it with the length shown at the review. [BR2]
 
-## Browser recording on iPhone (planned)
+## Browser recording on iPhone
 
-Status and what it covers are as in the section above. Run tests 1 to 11 on the iPhone in Safari,
+Status and what it covers are as in the section above. Run tests 1 to 12 on the iPhone in Safari,
 and check these places with extra care, where iPhones differ most from Android. A failure here
 stops the release like any other.
 
@@ -96,11 +99,14 @@ stops the release like any other.
 
 Code in the recorder that handles iPhones is frozen once these tests pass. [BR15]
 
-- It sits in files or blocks marked with an `IPHONE-FROZEN` comment, with this file's path beside it.
+- It sits in files or blocks marked with an `IPHONE-FROZEN` comment, with this file's path beside it:
+  the three files in `apps/web/src/components/share/recorder/iphone/` (what pauses or ends a
+  recording when the camera goes, the muted inline preview, and the recording itself).
+- Its Chromium imitations are `apps/web/e2e/share-recorder-apple.e2e.ts`; they run on every pull
+  request but prove only our reaction, not the iPhone's behaviour.
 - Change it only when no change elsewhere will do, and say why in the pull request.
 - A pull request that changes it says so in its body, and the iPhone tests above run again before
   the next release.
-- The pull request that builds the recorder adds the marks.
 
 ## Not on this list
 

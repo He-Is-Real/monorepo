@@ -15,6 +15,7 @@ import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
 import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
 import { type PictureGate, useEarlierPicture } from './story-picture';
+import { useLeaveGuard } from './recorder/leave-guard';
 import { type FileState, UploadPanel } from './upload-panel';
 import type { Draft } from './use-draft';
 
@@ -94,7 +95,13 @@ export function MediaStep({
     return { draftId: id, version };
   };
 
-  const exit = useSaveAndExit(draft, picture);
+  const guard = useLeaveGuard();
+  const saveAndExit = useSaveAndExit(draft, picture);
+  // BR6: a recording only on this device is asked about before leaving.
+  const exit = {
+    ...saveAndExit,
+    saveAndExit: async () => guard.ask(() => void saveAndExit.saveAndExit()),
+  };
   const video = format === 'video';
   return (
     <form

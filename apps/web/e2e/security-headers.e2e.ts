@@ -21,8 +21,11 @@ function expectSecurityHeaders(res: APIResponse, path: string) {
     'same-origin-allow-popups',
   );
   const permissions = h['permissions-policy'] ?? '';
-  for (const off of ['camera=()', 'microphone=()', 'geolocation=()', 'usb=()'])
+  for (const off of ['geolocation=()', 'usb=()'])
     expect(permissions, where).toContain(off);
+  // The share page's recorder (BR1): our own pages only, never a frame.
+  for (const self of ['camera=(self)', 'microphone=(self)'])
+    expect(permissions, where).toContain(self);
   // What the Bunny player frames are given through `allow` stays at its default.
   for (const kept of [
     'fullscreen',
