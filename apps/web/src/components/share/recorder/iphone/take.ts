@@ -70,9 +70,12 @@ export function startTake(
   let ended = false;
   /** The recorder said it stopped: every piece it had is handed over. */
   let stopped = false;
+  /** The one wait for a recorder that stopped by itself (`stopOrEnd`), cleared when the take ends. */
+  let lastPiece: number | undefined;
   const end = () => {
     if (ended) return;
     ended = true;
+    window.clearTimeout(lastPiece);
     const kept = pieces;
     pieces = [];
     if (kept.length === 0) {
@@ -104,7 +107,7 @@ export function startTake(
       // It stopped by itself (the camera taken away): its last piece and `stop` may still be on
       // their way, so the take ends with them. Should `stop` never come, it ends with what it has.
       if (stopped) end();
-      else window.setTimeout(end, LAST_PIECE_MS);
+      else lastPiece ??= window.setTimeout(end, LAST_PIECE_MS);
       return;
     }
     try {

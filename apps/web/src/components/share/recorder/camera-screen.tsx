@@ -205,6 +205,7 @@ export function ReviewScreen({
   file,
   seconds,
   ended,
+  using,
   onUse,
 }: {
   recorder: Recorder;
@@ -212,6 +213,8 @@ export function ReviewScreen({
   file: File;
   seconds: number;
   ended: Ended;
+  /** "Use this" was chosen and its upload is starting: both buttons wait. */
+  using: boolean;
   onUse: () => void;
 }) {
   const focus = useFocusOnChange('review');
@@ -231,11 +234,22 @@ export function ReviewScreen({
         note={ENDED[ended] && <span role="status">{ENDED[ended]}</span>}
         controls={
           <>
-            <button ref={focus} type="button" className={main} onClick={onUse}>
+            <button
+              ref={focus}
+              type="button"
+              className={main}
+              disabled={using}
+              onClick={onUse}
+            >
               <Icon name="check" />
               Use this {video ? 'video' : 'recording'}
             </button>
-            <button type="button" className={quiet} onClick={recorder.again}>
+            <button
+              type="button"
+              className={quiet}
+              disabled={using}
+              onClick={recorder.again}
+            >
               <Icon name="undo" />
               Record again
             </button>

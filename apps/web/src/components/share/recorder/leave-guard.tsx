@@ -13,7 +13,7 @@ import { Dialog, Text } from '@heisreal/web-ui';
 import { primary, secondary } from '../step-layout';
 
 /**
- * "Leave without your recording?" (BR6, REQ-SHR-151): while a recording is only on this device
+ * "Leave without your recording?" (BR6, REQ-SHR-152): while a recording is only on this device
  * (being recorded, at its review, or uploading after "Use this"), the ways off the upload step
  * (Back, the steps at the top, Continue, "Save Draft and Exit") ask first, and closing or
  * reloading the page brings the browser's own question. The one exception to REQ-SHR-053.
@@ -46,9 +46,16 @@ export function LeaveGuardProvider({
 }) {
   const held = useRef(new Map<string, number>());
   const [holding, setHolding] = useState(false);
-  const [asking, setAsking] = useState<{ leave: () => void } | null>(null);
+  /** `unloads`: leaving loads another page (a link), rather than moving within this one. */
+  const [asking, setAsking] = useState<{
+    leave: () => void;
+    unloads?: boolean;
+  } | null>(null);
   const stay = useRef<HTMLButtonElement>(null);
-  /** The person chose Leave: the browser's own question isn't asked on top. */
+  /**
+   * The person chose Leave by a link: the browser's own question isn't asked on top. Until the
+   * page goes, anything they do here again brings the question back.
+   */
   const leaving = useRef(false);
 
   const longest = () => Math.max(0, ...held.current.values());
@@ -91,13 +98,21 @@ export function LeaveGuardProvider({
       e.preventDefault();
       e.stopPropagation();
       const href = a.href;
-      setAsking({ leave: () => window.location.assign(href) });
+      setAsking({ leave: () => window.location.assign(href), unloads: true });
+    };
+    // Still here (the link didn't load a page): the question is back.
+    const stayed = () => {
+      leaving.current = false;
     };
     window.addEventListener('beforeunload', ask);
     document.addEventListener('click', link, true);
+    document.addEventListener('pointerdown', stayed, true);
+    document.addEventListener('keydown', stayed, true);
     return () => {
       window.removeEventListener('beforeunload', ask);
       document.removeEventListener('click', link, true);
+      document.removeEventListener('pointerdown', stayed, true);
+      document.removeEventListener('keydown', stayed, true);
     };
   }, [holding]);
 
@@ -117,10 +132,11 @@ export function LeaveGuardProvider({
               type="button"
               className={secondary}
               onClick={() => {
+                // Nothing is let go here: a move within the page that happens takes the recorder
+                // and the upload off the page, which let go themselves; one that doesn't (the
+                // step already showing, a save that fails) keeps them, and the question.
                 const leave = asking?.leave;
-                held.current.clear();
-                leaving.current = true;
-                setHolding(false);
+                if (asking?.unloads) leaving.current = true;
                 setAsking(null);
                 leave?.();
               }}

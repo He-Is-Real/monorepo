@@ -167,8 +167,10 @@ const isStaticFile = (pathname: string) =>
  * The Permissions-Policy switches off device features no page uses. Full screen, picture in
  * picture, encrypted media and autoplay are left out on purpose: their default lets the Bunny
  * player frames have them through their `allow` attribute, and clipboard writes (Copy link) are
- * left at their default too. The camera and microphone are allowed to our own pages only
- * (`(self)`), for the share page's recorder (BR1); no frame gets them. Every page, not only /share:
+ * left at their default too. The camera and microphone are allowed to our own site only
+ * (`(self)`), for the share page's recorder (BR1), never to other sites' embedded content (the
+ * Bunny player's frames, Stripe's, Cloudflare's), even when a frame asks for them through `allow`;
+ * a frame of our own pages would inherit them. Every page, not only /share:
  * the policy is the first page's, and the site moves to /share without loading a new one. No HSTS: Cloudflare's "Always Use HTTPS" forces HTTPS (HDR-5); X-Powered-By is off in next.config.js.
  */
 const SECURITY_HEADERS: Record<string, string> = {

@@ -186,9 +186,9 @@ export function UploadPanel({
       facts: MediaFacts,
       gone: () => boolean,
       asked = 0,
-    ): Promise<void> => {
+    ): Promise<boolean> => {
       /** The link was refused: said plainly, or the person is asked to agree first (plan 4e). */
-      const refused = async (err: unknown): Promise<void> => {
+      const refused = async (err: unknown): Promise<boolean> => {
         const which = agreementFirst(err);
         if (!which) {
           setPhase({ at: 'idle' });
@@ -198,15 +198,15 @@ export function UploadPanel({
             err.code === 'upload_limit_reached'
           )
             onCounted();
-          return;
+          return false;
         }
         // Once they agree, the same file is asked for again: a kept request is replayed, so a
         // video made before the refusal carries on rather than being made (and counted) again.
         if (asked < AGREE_ASKS && (await agreeAgain(which))) {
-          if (gone()) return;
+          if (gone()) return false;
           return run(file, contentType, facts, gone, asked + 1);
         }
-        if (gone()) return;
+        if (gone()) return false;
         setPhase({ at: 'idle' });
         setProblem(
           <>
@@ -220,6 +220,7 @@ export function UploadPanel({
             </button>
           </>,
         );
+        return false;
       };
       setProblem(null);
       setNotice(null);
@@ -228,20 +229,20 @@ export function UploadPanel({
       try {
         link = await linkFor(file, contentType, facts.seconds, gone);
       } catch (err) {
-        if (gone()) return;
+        if (gone()) return false;
         return refused(err);
       }
-      if (gone()) return;
+      if (gone()) return false;
       if (!link) {
         setPhase({ at: 'idle' });
-        return;
+        return false;
       }
       const { target, draftId: id } = link;
       current.current = { file, draftId: id, contentType, facts };
       onVideo?.(file, facts);
       // The same bytes every time for the same file, so a resume carries on where it stopped.
       const body = await stripMediaMetadata(file);
-      if (gone()) return;
+      if (gone()) return false;
       const tus = tusUpload({
         body,
         file,
@@ -257,9 +258,12 @@ export function UploadPanel({
       upload.current = tus;
       setPhase({ at: 'uploading', name: file.name, sent: 0, total: file.size });
       const previous = await tus.findPreviousUploads().catch(() => []);
-      if (gone()) return;
+      if (gone()) return false;
       if (previous[0]) tus.resumeFromPreviousUpload(previous[0]);
       tus.start();
+      // From here a failure is the upload's own: it shows with Retry, and carries on from where
+      // it stopped.
+      return true;
     },
     [agreeAgain, begin, linkFor, noun, onCounted, onVideo, owner, remember],
   );
@@ -310,28 +314,34 @@ export function UploadPanel({
   /**
    * "Use this" on the recorder's review (BR1): the recording goes the way a chosen file does,
    * with the length the recorder timed (a recorded file often has none in it) and its own type.
+   * True once its upload has started; false when it couldn't (no title, the save or the
+   * request refused, a limit), with the reason shown, so the recorder keeps it to try again.
    */
-  async function takeRecording({ file, seconds, contentType }: Recording) {
+  async function takeRecording({
+    file,
+    seconds,
+    contentType,
+  }: Recording): Promise<boolean> {
     const until = uploadsState(limits).until;
     if (until) {
       setProblem(
         `You’ve started as many uploads as you can for now. Your story is saved: you can upload your ${noun} from ${formatWhen(until)}.`,
       );
-      return;
+      return false;
     }
     if (file.size > maxBytes) {
       setProblem(
         `Your recording is ${formatBytes(file.size)}. The most you can upload is ${formatBytes(maxBytes)}: please record a shorter one.`,
       );
-      return;
+      return false;
     }
     setCancelled(false);
     setRecorded(seconds);
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
     const facts = await readMediaFacts(file, format);
-    if (gone()) return;
-    await run(file, contentType, { ...facts, seconds }, gone);
+    if (gone()) return false;
+    return run(file, contentType, { ...facts, seconds }, gone);
   }
 
   useHoldRecording(recorded, phase.at);
@@ -386,7 +396,7 @@ export function UploadPanel({
         maxSeconds={limits.maxDurationSeconds}
         off={busy || held}
         onOpen={setRecorderOpen}
-        onRecording={(r) => void takeRecording(r)}
+        onRecording={takeRecording}
         onFile={(file) => void choose(file)}
       >
         <FileChooser

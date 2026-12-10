@@ -405,7 +405,7 @@ function SignedInFlow({
             picture={picture}
             checks={nav.checksFor('write')}
             refreshLimits={refreshLimits}
-            onNext={() => go(after('write'))}
+            onNext={() => guard.ask(() => go(after('write')))}
             onBack={() => guard.ask(() => go(before('write')))}
           />
         );

@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { expect, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
@@ -317,5 +318,130 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await dialog.getByRole('button', { name: 'Leave' }).click();
     await step(page, 'Prepare your story');
+  });
+
+  test('a recording whose upload can’t start stays at its review with the reason, still asked about before leaving, and “Use this” again sends it (REQ-SHR-145, REQ-SHR-152)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    const review = recorderScreen(page, 'review');
+    await expect(review).toBeVisible();
+    const use = page.getByRole('button', { name: 'Use this video' });
+    // No title: the story can't be saved, so nothing can be sent yet.
+    await page.getByLabel('Title').fill('');
+    await use.click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
+    ).toBeVisible();
+    await expect(review).toBeVisible();
+    // api-user refuses the upload request (a fault on our side).
+    await page.getByLabel('Title').fill('Recorded in the page');
+    const uploadUrl = /\/v1\/stories\/[^/]+\/upload-url$/;
+    await page.route(uploadUrl, (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Internal Server Error',
+          status: 500,
+        }),
+      }),
+    );
+    await use.click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Please try again' }),
+    ).toBeVisible();
+    await expect(review).toBeVisible();
+    expect((await me.uploads()).videos).toHaveLength(0);
+    // The recording is still only on this device: leaving still asks.
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    const asked = new Promise<string>((resolve) =>
+      page.once('dialog', (d) => {
+        resolve(d.type());
+        void d.dismiss();
+      }),
+    );
+    await page.close({ runBeforeUnload: true });
+    expect(await asked).toBe('beforeunload');
+    // Once api-user answers again, the same recording goes.
+    await page.unroute(uploadUrl);
+    await use.click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    expect((await me.uploads()).videos).toMatchObject([{ done: true }]);
+  });
+
+  test('“Continue” with a new recording at its review asks first: Stay keeps it, Leave goes on to Details (REQ-SHR-152)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    // A file first, so the step is complete and Continue can go on.
+    const path = info.outputPath('chosen.mp4');
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: /)).toBeVisible();
+    // Then a recording to replace it, left at its review.
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Leave' }).click();
+    await step(page, 'Add some details');
+  });
+
+  test('Leave on a way out that goes nowhere (the step already showing) keeps the recording and the question (REQ-SHR-152)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    await page
+      .getByRole('navigation', { name: 'Steps' })
+      .locator('[aria-current="step"]')
+      .click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Leave' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    // Still asked: Back, and closing the page.
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    const asked = new Promise<string>((resolve) =>
+      page.once('dialog', (d) => {
+        resolve(d.type());
+        void d.dismiss();
+      }),
+    );
+    await page.close({ runBeforeUnload: true });
+    expect(await asked).toBe('beforeunload');
+    expect(page.isClosed()).toBe(false);
   });
 });

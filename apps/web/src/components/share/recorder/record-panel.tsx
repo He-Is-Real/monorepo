@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon, Text } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
 import { primary } from '../step-layout';
@@ -22,6 +22,10 @@ export interface Recording {
  * upload panel, which uploads it as it does a chosen file (BR1: same checks, limits and upload).
  * A file from the camera app or "Choose a file" on any of its screens goes the same way as a
  * chosen file (BR13). While a recording is only on this device, leaving asks first (BR6).
+ *
+ * The recorder lets the recording go only once its upload has started: from there the upload
+ * panel keeps it (Retry, resume) and asks before leaving. Until then a refusal (no title, a save
+ * or upload request that fails, a limit) leaves it at the review, with the panel's reason below.
  */
 export function RecordPanel({
   format,
@@ -39,7 +43,8 @@ export function RecordPanel({
   off: boolean;
   /** Whether the recorder is open (the panel hides its chooser and status meanwhile). */
   onOpen: (open: boolean) => void;
-  onRecording: (recording: Recording) => void;
+  /** Answers true once the recording's upload has started; false keeps it at the review. */
+  onRecording: (recording: Recording) => Promise<boolean>;
   onFile: (file: File | undefined) => void;
   /** The file chooser, shown while the recorder is closed. */
   children: React.ReactNode;
@@ -48,6 +53,8 @@ export function RecordPanel({
   const { stage } = recorder;
   const guard = useLeaveGuard();
   const open = stage.at !== 'off';
+  /** "Use this" was chosen and its upload is starting. */
+  const [using, setUsing] = useState(false);
 
   const held =
     stage.at === 'recording' || stage.at === 'paused'
@@ -60,6 +67,20 @@ export function RecordPanel({
   }, [guard, held]);
   useEffect(() => () => guard.hold('recorder', null), [guard]);
   useEffect(() => onOpen(open), [onOpen, open]);
+
+  /** "Use this": the recorder lets the recording go once its upload has started. */
+  const use = async (file: File, seconds: number) => {
+    setUsing(true);
+    const started = await onRecording({
+      file,
+      seconds,
+      contentType: file.type,
+    }).catch(() => false);
+    setUsing(false);
+    if (!started) return;
+    guard.hold('recorder', null);
+    recorder.close();
+  };
 
   /** A file from one of the recorder's screens: the recorder closes and the file goes on. */
   const fromScreen = (file: File | undefined) => {
@@ -130,16 +151,8 @@ export function RecordPanel({
           file={stage.file}
           seconds={stage.seconds}
           ended={stage.ended}
-          onUse={() => {
-            const recording = {
-              file: stage.file,
-              seconds: stage.seconds,
-              contentType: stage.file.type,
-            };
-            guard.hold('recorder', null);
-            recorder.close();
-            onRecording(recording);
-          }}
+          using={using}
+          onUse={() => void use(stage.file, stage.seconds)}
         />
       );
     default:

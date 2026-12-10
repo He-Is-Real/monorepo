@@ -290,7 +290,7 @@ test('a browser with no recorder offers the camera app and “Choose a file”, 
   await expect(blocked.getByText('Choose a file')).toBeVisible();
 });
 
-test('inside Instagram’s browser, “Record now” says to open Safari or Chrome; choosing a file works with no message (REQ-SHR-154)', async ({
+test('inside Instagram’s browser, “Record now” says to open Safari or Chrome; choosing a file works with no message; the camera app is offered (REQ-SHR-154, REQ-SHR-155)', async ({
   page,
   request,
 }) => {
@@ -319,6 +319,10 @@ test('inside Instagram’s browser, “Record now” says to open Safari or Chro
   await expect(inApp.getByRole('status')).toContainText(
     /Link copied\.|Copy this link/,
   );
+  // The camera app instead (BR13): it works inside these apps.
+  const app = inApp.getByLabel('Use your camera app instead');
+  await expect(app).toHaveAttribute('capture', 'user');
+  await expect(inApp.getByLabel('Choose a file')).toHaveCount(1);
   // The camera was never asked for.
   expect(
     await page.evaluate(

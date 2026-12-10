@@ -154,7 +154,10 @@ export function Intro({
   );
 }
 
-/** Inside Instagram, Facebook or WhatsApp (BR9, mockup 8): open the page in a browser to record. */
+/**
+ * Inside Instagram, Facebook or WhatsApp (BR9, mockup 8): open the page in a browser to record,
+ * or the other ways in (BR13: the camera app works there, as it does wherever the recorder can't).
+ */
 export function InAppBrowser({
   format,
   onFile,
@@ -191,9 +194,7 @@ export function InAppBrowser({
         >
           Copy the link
         </button>
-        <FileButton format={format} onFile={onFile}>
-          Choose a file instead
-        </FileButton>
+        <OtherWays format={format} onFile={onFile} />
         <button type="button" className={secondary} onClick={onBack}>
           Back
         </button>

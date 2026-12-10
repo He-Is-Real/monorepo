@@ -121,7 +121,7 @@ Next id: REQ-SHR-158
 - **REQ-SHR-149** The person can pause and resume a recording; it stays one file, and the timer does not count the pauses. [BR4]
 - **REQ-SHR-150** One minute before the person's longest recording, a note says "1 minute left"; at the limit the recording stops by itself and goes to the review. [BR5]
 - **REQ-SHR-151** A video recording asks for 1080p, or the camera's best below it, at 8 Mbps. [BR7]
-- **REQ-SHR-152** While a recording is only on the device (recording, at its review, or uploading after "Use this"), Back, the steps at the top, "Save Draft and Exit" and the site's links ask "Leave without your recording?", and closing or reloading the page brings the browser's own question. [BR6]
+- **REQ-SHR-152** While a recording is only on the device (recording, at its review, or uploading after "Use this"), Back, the steps at the top, "Continue", "Save Draft and Exit" and the site's links ask "Leave without your recording?", and closing or reloading the page brings the browser's own question. [BR6]
 - **REQ-SHR-153** The front camera opens first; its preview is mirrored and the recording is not; Flip changes camera only before recording starts. [BR10]
 - **REQ-SHR-154** In the Instagram, Facebook or WhatsApp browser, "Record now" shows how to open the page in Safari or Chrome, with "Copy the link"; choosing a file there works with no message. [BR9]
 - **REQ-SHR-155** When the recorder can't start, or stops with nothing kept, the page says why and offers "Use your camera app instead" and "Choose a file", with "Try again" where allowing the camera could help. [BR13]
