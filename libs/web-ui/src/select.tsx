@@ -45,8 +45,12 @@ export interface SelectProps extends Pick<
   wrapperClassName?: string;
 }
 
-/** The U3 rule (Joel, 2026-10-24): touch screens keep their own picker. */
-const TOUCH = '(hover: none), (pointer: coarse)';
+/**
+ * A phone or tablet: no hover, or a finger as the main pointer. The U3 rule (Joel, 2026-10-24):
+ * touch screens keep their own picker. The share page's recorder asks the same (BR18).
+ */
+export const TOUCH_SCREEN = '(hover: none), (pointer: coarse)';
+const TOUCH = TOUCH_SCREEN;
 
 const subscribe = (onChange: () => void) => {
   const query = matchMedia(TOUCH);

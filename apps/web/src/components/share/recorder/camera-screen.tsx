@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   CameraFrame,
   cameraButtonVariants,
+  Field,
+  FieldLabel,
   Icon,
+  Select,
   Text,
 } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
@@ -82,6 +85,51 @@ function liveNote(
   return null;
 }
 
+/**
+ * On a computer, before recording: the Camera and Microphone lists (BR18, mockup 12). Picking one
+ * turns the preview over to it; the lists wait while it turns on. Sound alone has the Microphone
+ * list only.
+ */
+function DeviceLists({
+  recorder,
+  format,
+}: {
+  recorder: Recorder;
+  format: UploadFormat;
+}) {
+  const { devices, stage } = recorder;
+  if (!devices) return null;
+  const lists = [
+    ...(format === 'video'
+      ? [{ which: 'camera' as const, label: 'Camera', items: devices.cameras }]
+      : []),
+    {
+      which: 'microphone' as const,
+      label: 'Microphone',
+      items: devices.microphones,
+    },
+  ].filter((l) => l.items.length > 0);
+  if (lists.length === 0) return null;
+  return (
+    <div className="mt-4 grid gap-4 sm:grid-cols-2" data-recorder="devices">
+      {lists.map((l) => (
+        <Field key={l.which}>
+          <div className="min-w-0">
+            <FieldLabel>{l.label}</FieldLabel>
+            <Select
+              wrapperClassName="w-full"
+              options={l.items.map((d) => ({ value: d.id, label: d.label }))}
+              value={devices.using[l.which] ?? l.items[0].id}
+              disabled={stage.at !== 'ready'}
+              onValueChange={(id) => recorder.choose(l.which, id)}
+            />
+          </div>
+        </Field>
+      ))}
+    </div>
+  );
+}
+
 /** The camera on: Ready, Recording or Paused (and Starting, while the browser asks). */
 export function LiveScreen({
   recorder,
@@ -113,80 +161,91 @@ export function LiveScreen({
   );
   const note = liveNote(recorder, format, maxSeconds);
   return (
-    <CameraFrame
-      label={video ? 'Camera' : 'Microphone'}
-      fill={video}
-      top={top}
-      note={note && <span role="status">{note}</span>}
-      controls={
-        <>
-          {(stage.at === 'ready' || stage.at === 'starting') && (
-            <>
-              <button type="button" className={quiet} onClick={recorder.close}>
-                <Icon name="arrow-left" />
-                Back
-              </button>
-              <button
-                ref={focus}
-                type="button"
-                className={main}
-                disabled={stage.at !== 'ready'}
-                onClick={recorder.record}
-              >
-                <Icon name="record" tone="danger" />
-                Record
-              </button>
-              {recorder.flippable && (
+    <div>
+      <CameraFrame
+        label={video ? 'Camera' : 'Microphone'}
+        fill={video}
+        top={top}
+        note={note && <span role="status">{note}</span>}
+        controls={
+          <>
+            {(stage.at === 'ready' || stage.at === 'starting') && (
+              <>
                 <button
                   type="button"
                   className={quiet}
-                  aria-label="Flip camera"
-                  onClick={recorder.flip}
+                  onClick={recorder.close}
                 >
-                  <Icon name="flip-camera" />
+                  <Icon name="arrow-left" />
+                  Back
                 </button>
-              )}
-            </>
-          )}
-          {stage.at === 'recording' && (
-            <>
-              <button type="button" className={quiet} onClick={recorder.pause}>
-                <Icon name="pause" />
-                Pause
-              </button>
-              <button
-                ref={focus}
-                type="button"
-                className={main}
-                onClick={recorder.stop}
-              >
-                <Icon name="stop" />
-                Stop
-              </button>
-            </>
-          )}
-          {stage.at === 'paused' && (
-            <>
-              <button
-                ref={focus}
-                type="button"
-                className={main}
-                onClick={recorder.resume}
-              >
-                <Icon name="record" tone="danger" />
-                Resume
-              </button>
-              <button type="button" className={quiet} onClick={recorder.stop}>
-                <Icon name="stop" />
-                Stop
-              </button>
-            </>
-          )}
-        </>
-      }
-    >
-      <Live recorder={recorder} format={format} />
-    </CameraFrame>
+                <button
+                  ref={focus}
+                  type="button"
+                  className={main}
+                  disabled={stage.at !== 'ready'}
+                  onClick={recorder.record}
+                >
+                  <Icon name="record" tone="danger" />
+                  Record
+                </button>
+                {recorder.flippable && (
+                  <button
+                    type="button"
+                    className={quiet}
+                    aria-label="Flip camera"
+                    onClick={recorder.flip}
+                  >
+                    <Icon name="flip-camera" />
+                  </button>
+                )}
+              </>
+            )}
+            {stage.at === 'recording' && (
+              <>
+                <button
+                  type="button"
+                  className={quiet}
+                  onClick={recorder.pause}
+                >
+                  <Icon name="pause" />
+                  Pause
+                </button>
+                <button
+                  ref={focus}
+                  type="button"
+                  className={main}
+                  onClick={recorder.stop}
+                >
+                  <Icon name="stop" />
+                  Stop
+                </button>
+              </>
+            )}
+            {stage.at === 'paused' && (
+              <>
+                <button
+                  ref={focus}
+                  type="button"
+                  className={main}
+                  onClick={recorder.resume}
+                >
+                  <Icon name="record" tone="danger" />
+                  Resume
+                </button>
+                <button type="button" className={quiet} onClick={recorder.stop}>
+                  <Icon name="stop" />
+                  Stop
+                </button>
+              </>
+            )}
+          </>
+        }
+      >
+        <Live recorder={recorder} format={format} />
+      </CameraFrame>
+      <DeviceLists recorder={recorder} format={format} />
+    </div>
   );
 }
 

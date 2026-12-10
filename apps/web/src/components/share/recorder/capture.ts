@@ -1,9 +1,9 @@
 import type { UploadFormat } from '../media-file';
 
 /**
- * Turning on the camera and microphone (BR7, BR10, BR13): the front camera first, asking for
- * 1080p (the camera's best below it otherwise: `ideal`, never `exact`, so no camera is refused
- * for its size). A refusal comes back as one of a few plain kinds, each with its own words on the
+ * Turning on the camera and microphone (BR7, BR10, BR13, BR18): the front camera first, or on a
+ * computer the camera and microphone picked from the lists, asking for 1080p (the camera's best
+ * below it otherwise: `ideal`, never `exact`, so no camera is refused for its size). A refusal comes back as one of a few plain kinds, each with its own words on the
  * camera-blocked screen and the same ways out (the camera app, "Choose a file").
  */
 
@@ -20,21 +20,33 @@ export type CameraProblem =
   /** This browser can't record here (no recorder, or no type we take). */
   | 'unsupported';
 
+/** The camera and microphone the person picked from the lists (BR18); unset: the browser's own. */
+export interface Chosen {
+  camera?: string;
+  microphone?: string;
+}
+
 function constraints(
   kind: UploadFormat,
   facing: Facing,
   loose: boolean,
+  chosen: Chosen,
 ): MediaStreamConstraints {
-  if (kind === 'audio') return { audio: true, video: false };
+  const audio: MediaTrackConstraints | true = chosen.microphone
+    ? { deviceId: { exact: chosen.microphone } }
+    : true;
+  if (kind === 'audio') return { audio, video: false };
+  // A picked camera is asked for by its id; otherwise by the side it faces (BR10).
+  const which: MediaTrackConstraints = chosen.camera
+    ? { deviceId: { exact: chosen.camera } }
+    : { facingMode: { ideal: facing } };
   return {
-    audio: true,
+    audio,
     video: loose
-      ? true
-      : {
-          facingMode: { ideal: facing },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-        },
+      ? chosen.camera
+        ? which
+        : true
+      : { ...which, width: { ideal: 1920 }, height: { ideal: 1080 } },
   };
 }
 
@@ -67,11 +79,12 @@ export function cameraProblem(err: unknown): CameraProblem {
 export async function openCapture(
   kind: UploadFormat,
   facing: Facing,
+  chosen: Chosen = {},
 ): Promise<MediaStream | CameraProblem> {
   if (!navigator.mediaDevices?.getUserMedia) return 'unsupported';
   try {
     return await navigator.mediaDevices.getUserMedia(
-      constraints(kind, facing, false),
+      constraints(kind, facing, false, chosen),
     );
   } catch (err) {
     const problem = cameraProblem(err);
@@ -80,7 +93,7 @@ export async function openCapture(
   }
   try {
     return await navigator.mediaDevices.getUserMedia(
-      constraints(kind, facing, true),
+      constraints(kind, facing, true, chosen),
     );
   } catch (err) {
     return cameraProblem(err);
@@ -95,6 +108,54 @@ export async function canFlip(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** One camera or microphone in a list (BR18). */
+export interface Device {
+  id: string;
+  label: string;
+}
+
+/**
+ * The cameras and microphones this computer has, for the lists (BR18). Asked only once the camera
+ * or microphone is allowed: before that the browser gives no names. A device with no name is
+ * numbered ("Camera 2").
+ */
+export async function listDevices(): Promise<{
+  cameras: Device[];
+  microphones: Device[];
+}> {
+  let all: MediaDeviceInfo[] = [];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    // No lists: the browser's own camera and microphone stay.
+  }
+  const of = (kind: MediaDeviceKind, noun: string): Device[] => {
+    const ids = all
+      .filter((d) => d.kind === kind && d.deviceId)
+      .map((d) => d.deviceId);
+    return [...new Set(ids)].map((id, i) => ({
+      id,
+      label:
+        all.find((d) => d.kind === kind && d.deviceId === id && d.label)
+          ?.label || `${noun} ${i + 1}`,
+    }));
+  };
+  return {
+    cameras: of('videoinput', 'Camera'),
+    microphones: of('audioinput', 'Microphone'),
+  };
+}
+
+/** The camera and microphone the stream is using, by device id. */
+export function inUse(stream: MediaStream): Chosen {
+  const id = (t: MediaStreamTrack | undefined) =>
+    t?.getSettings().deviceId || undefined;
+  return {
+    camera: id(stream.getVideoTracks()[0]),
+    microphone: id(stream.getAudioTracks()[0]),
+  };
 }
 
 /** Every track of the stream stopped: the camera light goes off. */

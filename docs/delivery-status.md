@@ -218,8 +218,8 @@ Bring in the 24 existing testimonies. Before that:
 
 - 🟡 Record video or audio on the share page, on a phone or a computer, then upload it like a file;
   built, waiting for review and for Joel's check on a real iPhone and Android phone
-- ⚪ The privacy notice line about recordings staying on the device; waits for an Admin to save
-  the new version of the privacy notice
+- ✅ The privacy notice says a recording stays on the device until it is used
+- 🟡 On a computer, choose which camera and microphone to record with; built, waiting for review
 - ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪

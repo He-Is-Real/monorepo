@@ -9,6 +9,7 @@ live; a test marked planned joins the run once its feature is built. [BR11]
 - How to run and add tests
 - Browser recording
 - Browser recording on iPhone
+- Browser recording on a computer
 - Frozen iPhone code
 - Not on this list
 
@@ -94,6 +95,23 @@ stops the release like any other.
 - **When the recorder can't start.** Besides test 11, refuse the camera when first asked, and try
   on an iPhone whose system is too old for the recorder if one is to hand. Pass: each time the page
   offers "Use your camera app instead" and "Choose a file", and both lead to an upload. [BR13]
+
+## Browser recording on a computer
+
+- **Status:** live.
+- **Devices:** a computer in Chrome with a second camera or microphone plugged in (a USB webcam or
+  a headset), signed in on dev.
+- **Covers:** the Camera and Microphone lists, REQ-SHR-158 to REQ-SHR-160. Chromium's fake devices
+  prove the switching in the automated tests; real devices can be slow or busy when switched.
+- **Time:** about 5 minutes.
+
+13. **Camera and Microphone lists.** Choose Record now and turn on the camera. Pass: the Camera
+    and Microphone lists name the real devices. Pick the other camera, then the other microphone.
+    Pass: the preview changes to that camera within a few seconds, and the first camera's light
+    goes off. Record about 10 seconds, Stop, and play it back. Pass: the picture and sound are from
+    the picked camera and microphone. Unplug the picked camera, then choose Record again. Pass:
+    the recorder turns on the computer's other camera, or offers the ways out if there is none.
+    [BR18]
 
 ## Frozen iPhone code
 

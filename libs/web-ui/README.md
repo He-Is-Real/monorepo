@@ -147,6 +147,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   native `<select>` (forms work without JavaScript; touch screens keep their own picker).
   Options are passed as `options={[{ value, label }]}`; `onValueChange` reports a choice;
   `submitOnChange` submits the surrounding form once the new value is in it.
+  `TOUCH_SCREEN` is its media query for a phone or tablet; the share page's recorder uses it to
+  show Flip there and the Camera and Microphone lists on a computer.
 - `Input`: the site's text box (Joel, 20 November 2026): one look in two sizes. `size`
   `compact` (default; small text, for a search box beside drop-downs) or `standard` (normal text,
   everywhere people type: Share, admin forms, "Delete my account"). The theme-naming box keeps its

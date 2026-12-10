@@ -1,11 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { TOUCH_SCREEN } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
 import {
   type CameraProblem,
   canFlip,
+  type Chosen,
+  type Device,
   type Facing,
+  inUse,
+  listDevices,
   openCapture,
   stopCapture,
 } from './capture';
@@ -48,6 +53,18 @@ const NOTE_BEFORE_MS = 60_000;
 /** It stops just short of the limit, so the file is never over it once encoded. */
 const STOP_BEFORE_MS = 500;
 
+/**
+ * The camera and microphone picked from the lists (BR18), kept for this visit only: in memory, so
+ * a reload or a new tab starts with the browser's own again, and nothing is stored.
+ */
+let picked: Chosen = {};
+
+/** The lists on a computer: a phone or tablet gets Flip instead (BR10, BR18). */
+const touchScreen = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia(TOUCH_SCREEN).matches;
+
 /** "Recording 10 Dec 2026 14.03.mp4": the recorded file's name, as the upload shows it. */
 function takeName(format: RecordingFormat): string {
   const when = new Intl.DateTimeFormat('en-GB', {
@@ -66,7 +83,8 @@ function takeName(format: RecordingFormat): string {
 /**
  * The recorder in the page (BR1 B): the camera (or microphone), one take at a time held in
  * memory, its own clock (the length sent with the upload, BR1), pause and resume as one file
- * (BR4), the limit's note and stop (BR5), Flip before recording (BR10), and what happens when
+ * (BR4), the limit's note and stop (BR5), Flip before recording (BR10) or on a computer the
+ * camera and microphone lists (BR18), and what happens when
  * the camera is taken away (BR15). Nothing is sent from here: the review's "Use this" hands the
  * file to the upload panel.
  */
@@ -75,6 +93,12 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
   const [live, setLive] = useState<MediaStream | null>(null);
   const [facing, setFacing] = useState<Facing>('user');
   const [flippable, setFlippable] = useState(false);
+  /** The lists (BR18): null on a phone or tablet, or until the camera is on. */
+  const [devices, setDevices] = useState<{
+    cameras: Device[];
+    microphones: Device[];
+    using: Chosen;
+  } | null>(null);
   const [, setTick] = useState(0);
   const stream = useRef<MediaStream | null>(null);
   const take = useRef<Take | null>(null);
@@ -136,7 +160,14 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       release();
       setStage({ at: 'starting' });
       const mine = ++run.current;
-      const got = await openCapture(kind, side);
+      const touch = touchScreen();
+      const choice = touch ? {} : picked;
+      let got = await openCapture(kind, side, choice);
+      if (got === 'missing' && (choice.camera || choice.microphone)) {
+        // A picked camera or microphone that has gone (unplugged): the browser's own instead.
+        picked = {};
+        if (mine === run.current) got = await openCapture(kind, side);
+      }
       if (mine !== run.current) {
         if (typeof got !== 'string') stopCapture(got);
         return;
@@ -149,9 +180,26 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       setLive(got);
       setFacing(side);
       setStage({ at: 'ready' });
-      if (kind === 'video') setFlippable(await canFlip());
+      if (touch) {
+        if (kind === 'video') setFlippable(await canFlip());
+        return;
+      }
+      const found = await listDevices();
+      if (mine !== run.current) return;
+      setDevices({ ...found, using: inUse(got) });
     },
     [facing, kind, release],
+  );
+
+  /** A camera or microphone picked from a list (BR18): the preview changes to it, before recording only. */
+  const choose = useCallback(
+    (which: keyof Chosen, id: string) => {
+      if (stage.at !== 'ready' || devices?.using[which] === id) return;
+      picked = { ...picked, [which]: id };
+      setDevices((d) => d && { ...d, using: { ...d.using, [which]: id } });
+      void turnOn();
+    },
+    [stage.at, devices, turnOn],
   );
 
   /** The take's end: to the review, or to the other ways in when nothing could be kept. */
@@ -250,8 +298,14 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
     stage,
     live,
     facing,
-    /** Flip is offered only before recording, with a second camera (BR10). */
+    /** Flip is offered only before recording, with a second camera, on a phone or tablet (BR10). */
     flippable: flippable && at === 'ready',
+    /**
+     * On a computer, the Camera and Microphone lists (BR18), with what is in use: shown before
+     * recording only, waiting while the camera turns on. Null on a phone or tablet.
+     */
+    devices: at === 'ready' || at === 'starting' ? devices : null,
+    choose,
     /** Recorded so far, in whole seconds. */
     seconds: Math.floor(elapsed / 1000),
     /** The 1-minute note (BR5). */

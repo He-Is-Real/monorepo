@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-158
+Next id: REQ-SHR-161
 
 ## Contents
 
@@ -130,6 +130,9 @@ Next id: REQ-SHR-158
 - **REQ-SHR-155** When the recorder can't start, or stops with nothing kept, the page says why and offers "Use your camera app instead" and "Choose a file", with "Try again" where allowing the camera could help. [BR13]
 - **REQ-SHR-156** When the page is hidden while recording (switching app, locking the screen), the recording pauses and "Resume" carries on the same file. [BR15]
 - **REQ-SHR-157** When the camera or microphone stops for good while recording, or the browser's recorder fails, the recording ends and what was recorded so far goes to the review. [BR15]
+- **REQ-SHR-158** On a computer, once the camera or microphone is allowed and before recording, the recorder shows a "Camera" list and a "Microphone" list of the computer's devices ("Microphone" alone for an audio story); a phone or tablet has Flip instead. [BR18]
+- **REQ-SHR-159** When the person picks a camera or microphone from a list, the preview switches to it; the lists are hidden while recording and at the review. [BR18]
+- **REQ-SHR-160** The picked camera and microphone stay picked for the visit, through "Record again" and reopening the recorder; nothing is stored, so loading the page again starts with the browser's own. [BR18]
 
 ## Upload limits
 

@@ -116,7 +116,10 @@ test.describe('behaviour', () => {
   test('while recording only the camera, the timer, the time left and the buttons show; Flip goes once recording starts (REQ-SHR-148, REQ-SHR-153)', async ({
     page,
     request,
-  }) => {
+  }, info) => {
+    // Flip is a phone's or tablet's; a computer has the Camera and Microphone lists instead
+    // (share-recorder-devices.e2e.ts).
+    test.skip(info.project.name !== 'phone-320', 'phones and tablets only');
     await person(page, request);
     // A second camera, so Flip is offered before recording.
     await page.addInitScript(() => {
@@ -148,6 +151,7 @@ test.describe('behaviour', () => {
     await expect(preview).toHaveAttribute('data-mirrored', 'false');
     await page.getByRole('button', { name: 'Flip camera' }).click();
     await expect(preview).toHaveAttribute('data-mirrored', 'true');
+    await expect(recorderScreen(page, 'devices')).toHaveCount(0);
     await page.getByRole('button', { name: 'Record', exact: true }).click();
     await expect(timer(page)).toContainText('0:01');
     await expect(page.getByRole('button', { name: 'Flip camera' })).toHaveCount(
