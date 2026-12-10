@@ -53,11 +53,14 @@ owner is asked to confirm them as the exception.
 7. **A full 15 minutes.** Record without stopping. Pass: a note shows at 1 minute left; recording
    stops by itself at 15:00 and goes to the review; Use this uploads it. Write down the file size,
    the upload time and the connection (Wi-Fi or mobile data).
-8. **Front camera and mirroring.** Choose Record now. Pass: the front camera opens first; the
-   preview is mirrored (raise your right hand and it rises on the right of the screen); the
-   recording plays the right way round (writing held up to the camera reads normally).
-9. **Flip.** Before recording, press Flip, then Flip again. Pass: it switches to the back camera
-   and back; Flip is hidden while recording.
+8. **Front camera and mirroring.** Pass criteria awaiting BR10 (the owner's answer on front camera
+   and mirroring); the text that follows is the recommendation. Choose Record now. Pass: the front
+   camera opens first; the preview is mirrored (raise your right hand and it rises on the right of
+   the screen); the recording plays the right way round (writing held up to the camera reads
+   normally).
+9. **Flip.** Pass criteria awaiting BR10 (the owner's answer on front camera and mirroring); the
+   text that follows is the recommendation. Before recording, press Flip, then Flip again. Pass: it
+   switches to the back camera and back; Flip is hidden while recording.
 10. **Instagram, Facebook and WhatsApp browsers.** Send yourself the dev share link in each app and
     open it from there. Choose a video first. Pass: no message, and the file uploads as usual.
     Then choose Record now. Pass: the message to open the page in Safari or Chrome shows, Copy the
