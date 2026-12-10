@@ -111,7 +111,9 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
 # lines ask the image's own policy, for each file sshd reads, with the type the image's file
 # labels give its path (matchpathcon): may sshd's domain (sshd_t) open and read it? For the host
 # key also: may the certificate agent's domain (what systemd runs node as) still read and
-# replace it, and may shell-ca's domain relabel it? Our labels are in
+# replace it, and may shell-ca's domain relabel it? Only rules that hold whatever the booleans
+# are count: sesearch ends a rule under a boolean with "[ bool ]:True" or ":False", which names
+# its branch, not whether it is on. Our labels are in
 # /usr/lib/worker-os/selinux/worker-os.cil. setools (sesearch), which the base lacks, goes into
 # a throwaway root on the /tmp tmpfs, so nothing of it stays in the image.
 ARG CLOUDFLARED_VERSION=2026.12.0
@@ -162,9 +164,11 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
       --setopt=install_weak_deps=False install setools-console; \
     cp /etc/selinux/targeted/policy/policy.* /tmp/setools/policy; \
     type_of() { matchpathcon -n "$1" | cut -d: -f3; }; \
-    may() { chroot /tmp/setools sesearch -A -s "$1" -t "$2" -c "$3" -p "$4" /policy | grep -v ':False$' | grep -q . \
-      || { echo "SELinux: $1 may not $4 $3 of type $2" >&2; denied=1; }; }; \
-    domain_of() { chroot /tmp/setools sesearch -T -s init_t -t "$(type_of "$(readlink -f "$1")")" -c process /policy \
+    may() { [ -n "$1" ] && [ -n "$2" ] \
+      && chroot /tmp/setools sesearch -A -s "$1" -t "$2" -c "$3" -p "$4" /policy | grep -v '\]:[A-Za-z]*$' | grep -q . \
+      || { echo "SELinux: ${1:-?} may not $4 $3 of type ${2:-?}" >&2; denied=1; }; }; \
+    domain_of() { t="$(type_of "$(readlink -f "$1")")"; [ -n "$t" ] || return 0; \
+      chroot /tmp/setools sesearch -T -s init_t -t "$t" -c process /policy | grep -v '\]:[A-Za-z]*$' \
       | awk '{ sub(/;$/, "", $4); print $4 }'; }; \
     denied=0; \
     key="$(awk 'tolower($1) == "hostkey" { print $2 }' /tmp/sshd.txt)"; \
