@@ -139,6 +139,7 @@ Nx generators (`pnpm nx g ...`).
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
 | Worker machines, their OS image            | `docs/runbooks/worker-os.md`                                                                                 |
+| Manual tests before a release              | `docs/runbooks/manual-release-tests.md`                                                                      |
 
 In a new clone run `mise trust` once; if `pnpm docs:check` cannot run, `node tools/scripts/docs-check.mjs` gives the same check.
 
