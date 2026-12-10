@@ -847,10 +847,14 @@ plan.
    Client), then the **Free** plan (£0, up to 50 users). Cloudflare may ask for a payment card
    even for the free plan; nothing is charged on it. Done for dev on 2026-12-10: account
    `bb383095f49cff24dfb72b166e58aa7c`, team `holy-pine-4dfd`, plan "Teams Free Base" (£0).
-2. My Profile → API Tokens → Create Token → Create Custom Token, named `heisreal-terraform`,
-   with these **Account** permissions on the He Is Real account only: Cloudflare Tunnel: Edit;
-   Zero Trust: Edit; Access: Apps and Policies: Edit; Access: Organizations, Identity Providers,
-   and Groups: Edit. No zone permissions. No expiry, or a long one with a note to renew.
+2. The He Is Real account → Manage Account → Account API Tokens → Create Token → Custom, named
+   `heisreal-terraform`. An account token, not one under My Profile, so it keeps working whoever
+   leaves. Account permissions on the He Is Real account only, all Edit (the dashboard may split
+   Access into Apps, Policies, Identity Providers, Organizations and Groups): Cloudflare Tunnel;
+   Zero Trust; Access: Apps and Policies; Access: Organizations, Identity Providers, and Groups.
+   No zone permissions, no IP filter (tf-deployer runs from GitHub and developers' machines), no
+   expiry. Done for dev on 2026-12-10 (Joel); bootstrap and the cloudflare root applied the same
+   day.
 3. Apply bootstrap (`TF_SH_IDENTITY=self`, as always), then add the token as the secret's first
    version without it touching the shell history:
    `read -rsp 'Cloudflare token: ' k && printf %s "$k" | gcloud secrets versions add cloudflare-api-token --project heisreal-dev --data-file=- && unset k`.
