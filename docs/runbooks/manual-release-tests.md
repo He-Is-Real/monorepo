@@ -35,8 +35,8 @@ Every test in this section:
   added when it is built.
 - **Time:** about 45 minutes, with both phones side by side; the 15-minute test runs on both at once.
 
-These tests on the iPhone are the one exception to PRIN-10 and REQ-DIR-024 [BR15]. No Safari or
-WebKit runs in automated tests, pipelines or on pull requests.
+The iPhone checks are done by the owner by hand [BR15]. PRIN-10 and REQ-DIR-024 are unchanged: no
+Safari or WebKit testing is added anywhere.
 
 1. **Record.** Choose Record now, allow the camera and microphone, talk for about 30 seconds, then
    Stop. Pass: the review shows the recording with picture and sound, and its length matches the

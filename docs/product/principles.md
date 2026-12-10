@@ -95,9 +95,8 @@ Applies: pipelines, logging in pipelines, secret handling.
 
 Never test in Safari or WebKit, or on macOS or iOS, by machine or by hand. Chromium across the device list is the bar.
 Why: a trial found no Safari-only fault, cost time on every web pull request and cannot copy a real iPhone.
-Applies: automated tests, pipelines, pull requests, review findings and release checks.
-Except: the manual tests on one real iPhone before each release (`docs/runbooks/manual-release-tests.md`).
-[BR15]
+Applies: test plans, pipelines, review findings and release checks.
+[PL-MARKS]
 
 ## PRIN-11 No framework workarounds
 
