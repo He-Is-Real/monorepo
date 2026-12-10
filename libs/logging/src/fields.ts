@@ -163,6 +163,8 @@ export const LOG_FIELDS: readonly string[] = [
   'since',
   // shell-signer: each 10-minute shell certificate (CWA-8l). Never the certificate itself.
   'ssh_certificate.environment',
+  // On a refusal only: the identity header's shape in fixed words and counts, never its value.
+  'ssh_certificate.identity_header',
   'ssh_certificate.serial',
   'ssh_certificate.valid_before',
   'stack_trace',

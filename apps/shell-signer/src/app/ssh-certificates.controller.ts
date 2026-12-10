@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { requestEvent } from '@heisreal/http';
 import { randomInt, type KeyObject } from 'node:crypto';
-import { callerEmail, type IdTokenVerifier } from './caller';
+import { callerIdentity, type IdTokenVerifier } from './caller';
 import {
   AUTHORITY,
   CLOCK_SKEW_MS,
@@ -77,6 +77,41 @@ export class SshCertificatesController {
     @Inject(VERIFIER) private readonly verify: IdTokenVerifier,
   ) {}
 
+  /**
+   * The caller's email when it is on the list; otherwise logs why not and refuses. The reason
+   * and the header's shape are for us (the logs); the caller only learns "refused".
+   */
+  private async allowedCaller(
+    headers: Record<string, string | string[] | undefined>,
+  ): Promise<string> {
+    const event = requestEvent();
+    const caller = await callerIdentity(
+      {
+        authorization:
+          typeof headers['authorization'] === 'string'
+            ? headers['authorization']
+            : undefined,
+        'x-serverless-authorization': headers['x-serverless-authorization'],
+      },
+      this.verify,
+      this.config.onCloudRun,
+    );
+    if ('email' in caller) {
+      event?.set({ user: { email: caller.email } });
+      if (this.config.callers.has(caller.email)) return caller.email;
+    }
+    event?.set({ ssh_certificate: { identity_header: caller.shape } });
+    event?.fail(
+      {
+        type: 'refused',
+        code: 'shell_refused',
+        message: 'refused' in caller ? caller.refused : 'not an allowed caller',
+      },
+      'refused',
+    );
+    throw problem(HttpStatus.FORBIDDEN, 'shell_refused', 'Forbidden');
+  }
+
   @Post()
   @HttpCode(HttpStatus.CREATED)
   async issue(
@@ -88,30 +123,7 @@ export class SshCertificatesController {
       action: 'ssh_certificate.issue',
       ssh_certificate: { environment: this.config.environment },
     });
-    const email = await callerEmail(
-      {
-        authorization:
-          typeof headers['authorization'] === 'string'
-            ? headers['authorization']
-            : undefined,
-        'x-serverless-authorization': headers['x-serverless-authorization'],
-      },
-      this.verify,
-      this.config.onCloudRun,
-    );
-    if (email) event?.set({ user: { email } });
-    if (!email || !this.config.callers.has(email)) {
-      // The reason is for us (the logs); the caller only learns "refused".
-      event?.fail(
-        {
-          type: 'refused',
-          code: 'shell_refused',
-          message: email ? 'not an allowed caller' : 'no verified Google email',
-        },
-        'refused',
-      );
-      throw problem(HttpStatus.FORBIDDEN, 'shell_refused', 'Forbidden');
-    }
+    const email = await this.allowedCaller(headers);
     const publicKey = parse(body);
     if (!publicKey) {
       event?.fail({ type: 'validation', code: 'bad_request' }, 'input_refused');
