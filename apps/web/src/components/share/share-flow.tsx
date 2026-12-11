@@ -81,6 +81,13 @@ export function ShareFlow({
   );
 }
 
+/**
+ * The step a draft opens at, from what `draft.load` answered: its upload or writing step, "Thank
+ * you" when it was submitted meanwhile, or none when the load was overtaken (`null`).
+ */
+const openAt = (editable: boolean | null): Step | null =>
+  editable === null ? null : editable ? 'write' : 'done';
+
 type Loaded =
   | { state: 'loading' }
   | { state: 'failed' }
@@ -222,8 +229,8 @@ function SignedInFlow({
           try {
             // Already submitted (a lost answer that went through): say so.
             setStarted(true);
-            const editable = await draft.load(id);
-            if (visit.current === mine) setStep(editable ? 'write' : 'done');
+            const next = openAt(await draft.load(id));
+            if (visit.current === mine && next) setStep(next);
           } catch (err) {
             if (visit.current !== mine) return;
             // Not theirs, or gone: nothing to retry; offer a new story instead.
@@ -381,7 +388,8 @@ function SignedInFlow({
                 go('consent');
                 return;
               }
-              go((await draft.load(id)) ? 'write' : 'done');
+              const next = openAt(await draft.load(id));
+              if (next) go(next);
             }}
           />
         );
@@ -397,9 +405,12 @@ function SignedInFlow({
               <StepHeading heading={heading}>{text}</StepHeading>
             )}
             onAgreed={async (testimonyConsent) => {
+              // Agreed once for the account (REQ-CON-012): nothing later in this visit asks again
+              // (REQ-SHR-003), until a save says a newer version needs agreeing (`askAgreement`).
               setLoaded({
                 ...loaded,
                 account: { ...account, testimonyConsent },
+                askConsent: false,
               });
               const back = resumeAt.current;
               resumeAt.current = null;
@@ -413,7 +424,8 @@ function SignedInFlow({
                 'draft',
               );
               if (id && id !== draft.draftId) {
-                go((await draft.load(id)) ? 'write' : 'done');
+                const next = openAt(await draft.load(id));
+                if (next) go(next);
               } else go(after('consent'));
             }}
             after={

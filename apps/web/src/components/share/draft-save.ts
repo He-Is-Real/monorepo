@@ -17,7 +17,9 @@ import {
   writeStored,
 } from './draft-storage';
 import {
+  fieldsOf,
   mergePatch,
+  type MyStory,
   normalise,
   type ShareApi,
   type StoryFields,
@@ -30,6 +32,29 @@ import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
  * changed as a merge patch at its version, in at most the retries rule's three rounds. A `412`
  * gets the draft's one check (REQ-SAV-001, KC-24) and, only if nothing changed, one more try.
  */
+
+/**
+ * KC-24: whether the story as read now has exactly what this page last saved (title, text,
+ * description, first name and themes, the themes in any order) and the picture it last knew.
+ * A yes/no answer for the whole story, never field by field.
+ */
+export function unchangedSince(
+  story: MyStory,
+  saved: StoryFields,
+  picture: string | null | undefined,
+): boolean {
+  const now = fieldsOf(story);
+  const words = (f: StoryFields) =>
+    JSON.stringify({
+      ...normalise(f),
+      themeIds: [...f.themeIds].sort(),
+    });
+  return (
+    picture !== undefined &&
+    words(now) === words(saved) &&
+    (story.image?.path ?? null) === picture
+  );
+}
 
 /** A written story needs its title and text; a video or audio story its title. */
 export const canCreate = (f: StoryFields, format: StoryFormat = 'written') =>
@@ -99,8 +124,13 @@ export async function saveDraft({
 }: SaveContext): Promise<boolean> {
   // Another draft opened while this save waited for its answer: what the answer says belongs
   // to the draft this save started on, kept in its copy on this device, never to the one open.
+  // Both the generation and the draft's id must still be this save's (Codex #438 round 2).
   const gen = generation.current;
-  const moved = () => generation.current !== gen;
+  /** The draft this save is for: none yet for a new story, until its create answers. */
+  let own = state.current.draftId;
+  const moved = () =>
+    generation.current !== gen ||
+    (own !== null && state.current.draftId !== own);
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
@@ -132,7 +162,9 @@ export async function saveDraft({
     // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
     // visit by this person replays the create and recovers the draft.
     if (!alive.current) return false;
-    if (moved()) return keepCreated(owner, s, created, sent);
+    if (moved() || state.current.draftId !== null)
+      return keepCreated(owner, s, created, sent);
+    own = created.id;
     removeStored(owner, null);
     commit({
       draftId: created.id,

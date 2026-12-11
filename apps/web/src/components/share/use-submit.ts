@@ -102,7 +102,8 @@ export function useSubmit(o: SubmitOptions) {
         settle(tried.draftId);
         return outcome === 'submitted';
       }
-      const done = storyMoved(err) && !(await draft.load(tried.draftId));
+      const done =
+        storyMoved(err) && (await draft.load(tried.draftId)) === false;
       settle(tried.draftId);
       return done;
     }
@@ -272,6 +273,8 @@ export function useSubmit(o: SubmitOptions) {
     const editable = await draft
       .load(draftId)
       .catch((e: unknown) => ({ failed: e }));
+    // Overtaken: another draft or a new story was opened meanwhile; this one is left as it is.
+    if (editable === null) return;
     if (typeof editable !== 'boolean') {
       setProblem(failure(editable.failed, 'Your story is saved.'));
       return;

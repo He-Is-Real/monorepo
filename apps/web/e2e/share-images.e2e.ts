@@ -553,7 +553,7 @@ test.describe('behaviour', () => {
     await expect(page.getByText('Uploading your picture…')).toBeVisible();
 
     // Forward: the step's own rule, as Continue says it.
-    await stepButton(/^6\. Review/).click();
+    await stepButton(/^\d\. Review/).click();
     await expect(
       alert(page, 'Your picture is still uploading. Wait for it to finish'),
     ).toBeVisible();
@@ -566,7 +566,7 @@ test.describe('behaviour', () => {
       'requestfailed',
       (r) => r.method() === 'PUT' && r.url().includes('/__s3/'),
     );
-    await stepButton(/^3\. Prepare/).click();
+    await stepButton(/^\d\. Prepare/).click();
     await step(page, 'Prepare your story');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await expect(page.getByText('Uploading your picture…')).toHaveCount(0);
@@ -574,7 +574,7 @@ test.describe('behaviour', () => {
     release();
 
     // The story has that picture without its file: forward stops at its step until it's added.
-    await stepButton(/^6\. Review/).click();
+    await stepButton(/^\d\. Review/).click();
     await step(page, 'Write your story');
     await expect(page.getByText('didn’t finish uploading')).toBeVisible();
   });
