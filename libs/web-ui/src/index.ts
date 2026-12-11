@@ -18,7 +18,12 @@ export {
   type RadioOption,
 } from './radio-group';
 export { SearchBox, type SearchBoxProps } from './search-box';
-export { Select, type SelectOption, type SelectProps } from './select';
+export {
+  Select,
+  type SelectOption,
+  type SelectProps,
+  TOUCH_SCREEN,
+} from './select';
 export { Textarea, type TextareaProps } from './textarea';
 export { Checkbox, type CheckboxProps } from './checkbox';
 export { Chip, ChipTick, chipVariants } from './chip';
@@ -49,3 +54,8 @@ export {
 } from './text';
 export { proseClasses } from './prose';
 export { Icon, type IconName, type IconProps } from './icon';
+export {
+  CameraFrame,
+  type CameraFrameProps,
+  cameraButtonVariants,
+} from './camera-frame';

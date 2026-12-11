@@ -35,7 +35,10 @@ export const IMAGE_LIMITS = {
   maxSide: 4096,
 };
 
-/** Video MP4/MOV/WebM, audio MP3/M4A/WAV (browsers name some of them two ways); images WebP. */
+/**
+ * Video MP4/MOV/WebM, audio MP3/M4A/WAV (browsers name some of them two ways) and Ogg (BR2: what
+ * Firefox records in the share page's recorder); images WebP.
+ */
 export const CONTENT_TYPES: Record<UploadRequest['format'], readonly string[]> =
   {
     image: ['image/webp'],
@@ -47,6 +50,7 @@ export const CONTENT_TYPES: Record<UploadRequest['format'], readonly string[]> =
       'audio/wav',
       'audio/x-wav',
       'audio/wave',
+      'audio/ogg',
     ],
   };
 
@@ -55,7 +59,7 @@ const contentTypeName = (format: unknown) =>
   format === 'image'
     ? 'a WebP image'
     : format === 'audio'
-      ? 'an MP3, M4A or WAV file'
+      ? 'an MP3, M4A, WAV or Ogg file'
       : 'an MP4, MOV or WebM file';
 
 const IMAGE_FIELDS = [

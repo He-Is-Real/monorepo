@@ -1344,7 +1344,8 @@ components:
           type: string
           description: |
             Video: `video/mp4`, `video/quicktime` or `video/webm`. Audio: `audio/mpeg`, `audio/mp4`,
-            `audio/x-m4a`, `audio/wav`, `audio/x-wav` or `audio/wave` (MP4/MOV/WebM, MP3/M4A/WAV). Image: `image/webp`.
+            `audio/x-m4a`, `audio/wav`, `audio/x-wav`, `audio/wave` or `audio/ogg` (MP4/MOV/WebM, MP3/M4A/WAV/Ogg;
+            Ogg is what Firefox records in the share page's recorder). Image: `image/webp`.
           example: video/mp4
         fileSizeBytes:
           type: integer

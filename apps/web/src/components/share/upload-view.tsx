@@ -85,6 +85,7 @@ export function UploadStatus({
   phase,
   kept,
   earlier,
+  recording,
   noun,
   pause,
   carryOn,
@@ -94,6 +95,11 @@ export function UploadStatus({
   kept: Kept | null;
   /** The story has a file from earlier, and nothing here replaced it. */
   earlier: boolean;
+  /**
+   * The story's file is a recording made here that hasn't uploaded: only this tab has it, so
+   * when it stops before uploading, Try again sends it again (choosing it again isn't possible).
+   */
+  recording: boolean;
   noun: string;
   pause: () => void;
   carryOn: () => void;
@@ -101,7 +107,23 @@ export function UploadStatus({
 }) {
   return (
     <>
-      {kept && !kept.done && phase.at === 'idle' && (
+      {recording && phase.at === 'idle' && (
+        <div className="mt-4">
+          <Text size="small" tone="normal" role="status">
+            Your recording hasn’t finished uploading, and it’s only on this
+            device until it has.
+          </Text>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" className={primary} onClick={carryOn}>
+              Try again
+            </button>
+            <button type="button" className={secondary} onClick={cancel}>
+              Cancel upload
+            </button>
+          </div>
+        </div>
+      )}
+      {!recording && kept && !kept.done && phase.at === 'idle' && (
         <Text size="small" tone="normal" className="mt-4" role="status">
           Your upload of “{kept.name}” didn’t finish. Choose the same file again
           to carry on from where it stopped.

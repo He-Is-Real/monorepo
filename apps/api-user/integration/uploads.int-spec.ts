@@ -728,6 +728,19 @@ describe('video and audio uploads', () => {
     expect((await submit('dan', id, 2)).status).toBe(200);
   });
 
+  it('an audio story takes an Ogg recording, as Firefox records one in the page (REQ-SHR-147)', async () => {
+    await person('oli');
+    const id = await draft('oli', 'audio');
+    const res = await upload('oli', id, 1, {
+      format: 'audio',
+      contentType: 'audio/ogg',
+      fileSizeBytes: 900_000,
+      durationSeconds: 61,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.headers.VideoId).toEqual(expect.any(String));
+  });
+
   it('an upload whose database answer is lost keeps its video, and a retry with the same key replays it without counting another (Codex #133, 1; REQ-SAV-003)', async () => {
     await person('fay');
     const id = await draft('fay');

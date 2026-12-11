@@ -90,10 +90,13 @@ export function StepActions({
   draft,
   exit,
   onBack,
+  continueOff = false,
 }: {
   draft: Draft;
   exit: SaveAndExit;
   onBack: () => void;
+  /** Continue is greyed out (BR19: a recording not yet uploaded). */
+  continueOff?: boolean;
 }) {
   return (
     <Actions>
@@ -103,7 +106,7 @@ export function StepActions({
         </button>
         <SaveAndExitButton exit={exit} saving={draft.status === 'saving'} />
       </div>
-      <button type="submit" className={primary}>
+      <button type="submit" className={primary} disabled={continueOff}>
         Continue
       </button>
     </Actions>

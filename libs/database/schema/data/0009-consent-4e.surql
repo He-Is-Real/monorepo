@@ -22,7 +22,8 @@
 -- G18; m3-plan-and-m2-extras.html, "Legal text changes"; dev wiped again, reset m3-block-list);
 -- and for the email each story is sent with (EM-1 B, Joel 2026-11-17; dev wiped again, reset
 -- sender-staff-emails); and for the block list's notes (BN-6 A, Joel 2026-11-22; dev wiped again,
--- reset block-list-notes).
+-- reset block-list-notes); and for recording in the browser (BR12, BR17, Joel 2026-12-10; dev wiped
+-- again, reset browser-recording-privacy).
 -- The old data scripts 0001, 0003, 0005 and 0007 wrote that machinery's rows and could no longer
 -- run on a fresh database, so they left the bundle (as 0002 did, D44): databases that applied
 -- them keep their _migration rows (the runner warns that the scripts are gone).
@@ -178,7 +179,9 @@ use it for advertising.
 - **Your stories.** What you write, record or upload (text, video, audio and pictures), the
   themes you choose, the name you choose to show, and where each story is in review, with our
   moderators’ notes to you. While a story is a draft, you and a small number of our admins (for
-  support and safety) can see it; once you submit it, our moderators review it.
+  support and safety) can see it; once you submit it, our moderators review it. If you record in
+  the browser, the recording stays on your device until you choose to use it, then it is uploaded
+  like a file.
 - **Your agreements.** Which version of the terms of use and the testimony consent you agreed
   to, and when; and, for each story, whether you agreed to social media sharing.
 - **Favourites.** The stories you heart while signed in.

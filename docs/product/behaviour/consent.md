@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-057
+Next id: REQ-CON-058
 
 ## The four texts
 
@@ -19,6 +19,7 @@ Next id: REQ-CON-057
 - **REQ-CON-008** The privacy notice lists the email each story is sent with under what we collect, our legitimate interest and how long we keep it (as long as the story). [EM-1]
 - **REQ-CON-009** The privacy notice's block list line under what we collect includes "and a short note on why". [BN-6]
 - **REQ-CON-010** The privacy notice is written to the people who use the site and doesn't cover staff, so staff members' emails on their actions aren't in it. [EM-1]
+- **REQ-CON-057** The privacy notice says: "If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file." [BR12]
 
 ## Agreeing
 

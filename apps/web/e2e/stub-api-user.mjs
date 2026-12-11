@@ -1819,6 +1819,7 @@ const UPLOAD_TYPES = {
     'audio/wav',
     'audio/x-wav',
     'audio/wave',
+    'audio/ogg',
   ],
 };
 /** The stub's stand-in for sha256(libraryId + key + expires + videoId). */
@@ -2422,6 +2423,9 @@ async function handleShare(req, res, path, url, s) {
         received: 0,
         done: false,
         deleted: false,
+        // What the request said of the file (the recorder's own type and length, BR1, BR2).
+        contentType: b.contentType,
+        durationSeconds: b.durationSeconds ?? null,
       });
       s.uploadTimes.push({ at: Date.now(), image: false });
       st.videoId = videoId;

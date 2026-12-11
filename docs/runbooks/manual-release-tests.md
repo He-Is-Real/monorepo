@@ -7,8 +7,9 @@ live; a test marked planned joins the run once its feature is built. [BR11]
 ## Contents
 
 - How to run and add tests
-- Browser recording (planned)
-- Browser recording on iPhone (planned)
+- Browser recording
+- Browser recording on iPhone
+- Browser recording on a computer
 - Frozen iPhone code
 - Not on this list
 
@@ -24,15 +25,15 @@ live; a test marked planned joins the run once its feature is built. [BR11]
 - When a planned feature is built, its pull request changes the status to `live` and puts the
   feature's REQ ids in "Covers".
 
-## Browser recording (planned)
+## Browser recording
 
 Every test in this section:
 
-- **Status:** planned: browser recording.
+- **Status:** live.
 - **Devices:** a real Android phone in Chrome and one real iPhone in Safari, signed in on dev.
   Every iPhone browser uses Safari's engine, so Safari stands for them all.
-- **Covers:** recording a video story in the page on the share step's "Record now". The REQ ids are
-  added when it is built.
+- **Covers:** recording a video or audio story in the page with the upload step's "Record now":
+  REQ-SHR-144 to REQ-SHR-157.
 - **Time:** about 45 minutes, with both phones side by side; the 15-minute test runs on both at once.
 
 The iPhone checks are done by the owner by hand [BR15]. PRIN-10 and REQ-DIR-024 are unchanged: no
@@ -50,11 +51,11 @@ Safari or WebKit testing is added anywhere.
    for switching app. If the phone asks for the camera again, allowing it carries on.
 5. **Retake.** At the review, choose Record again and record a second take. Pass: the first take is
    gone, the second is shown, and nothing was uploaded or counted towards the weekly uploads.
-6. **Use this.** At the review, choose Use this video and submit the story. Pass: the upload shows
+6. **Use and upload this file.** At the review, choose Use and upload this file and submit the story. Pass: the upload shows
    its progress and finishes; on dev the story waits for review, and a Moderator can play it with
    sound, upright, with the length shown at the review.
 7. **A full 15 minutes.** Record without stopping. Pass: a note shows at 1 minute left; recording
-   stops by itself at 15:00 and goes to the review; Use this uploads it. Write down the file size,
+   stops by itself at 15:00 and goes to the review; Use and upload this file uploads it. Write down the file size,
    the upload time and the connection (Wi-Fi or mobile data).
 8. **Front camera and mirroring.** Choose Record now. Pass: the front
    camera opens first; the preview is mirrored (raise your right hand and it rises on the right of
@@ -70,10 +71,13 @@ Safari or WebKit testing is added anywhere.
     choose Record now. Pass: the camera-blocked screen offers Try again, "Use your camera app
     instead" and "Choose a file"; the camera app records a clip that uploads like a chosen file.
     Allow the camera again afterwards. [BR13]
+12. **Audio.** Start an audio story and choose Record now, allow the microphone, talk for about 30
+    seconds, Stop, then Use and upload this file. Pass: the review plays the sound back, and the upload
+    finishes; on dev a Moderator hears it with the length shown at the review. [BR2]
 
-## Browser recording on iPhone (planned)
+## Browser recording on iPhone
 
-Status and what it covers are as in the section above. Run tests 1 to 11 on the iPhone in Safari,
+Status and what it covers are as in the section above. Run tests 1 to 12 on the iPhone in Safari,
 and check these places with extra care, where iPhones differ most from Android. A failure here
 stops the release like any other.
 
@@ -92,15 +96,35 @@ stops the release like any other.
   on an iPhone whose system is too old for the recorder if one is to hand. Pass: each time the page
   offers "Use your camera app instead" and "Choose a file", and both lead to an upload. [BR13]
 
+## Browser recording on a computer
+
+- **Status:** live.
+- **Devices:** a computer in Chrome with a second camera or microphone plugged in (a USB webcam or
+  a headset), signed in on dev.
+- **Covers:** the Camera and Microphone lists, REQ-SHR-158 to REQ-SHR-160. Chromium's fake devices
+  prove the switching in the automated tests; real devices can be slow or busy when switched.
+- **Time:** about 5 minutes.
+
+13. **Camera and Microphone lists.** Choose Record now and turn on the camera. Pass: the Camera
+    and Microphone lists name the real devices. Pick the other camera, then the other microphone.
+    Pass: the preview changes to that camera within a few seconds, and the first camera's light
+    goes off. Record about 10 seconds, Stop, and play it back. Pass: the picture and sound are from
+    the picked camera and microphone. Unplug the picked camera, then choose Record again. Pass:
+    the recorder turns on the computer's other camera, or offers the ways out if there is none.
+    [BR18]
+
 ## Frozen iPhone code
 
 Code in the recorder that handles iPhones is frozen once these tests pass. [BR15]
 
-- It sits in files or blocks marked with an `IPHONE-FROZEN` comment, with this file's path beside it.
+- It sits in files or blocks marked with an `IPHONE-FROZEN` comment, with this file's path beside it:
+  the three files in `apps/web/src/components/share/recorder/iphone/` (what pauses or ends a
+  recording when the camera goes, the muted inline preview, and the recording itself).
+- Its Chromium imitations are `apps/web/e2e/share-recorder-apple.e2e.ts`; they run on every pull
+  request but prove only our reaction, not the iPhone's behaviour.
 - Change it only when no change elsewhere will do, and say why in the pull request.
 - A pull request that changes it says so in its body, and the iPhone tests above run again before
   the next release.
-- The pull request that builds the recorder adds the marks.
 
 ## Not on this list
 

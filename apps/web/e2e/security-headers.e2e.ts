@@ -21,8 +21,11 @@ function expectSecurityHeaders(res: APIResponse, path: string) {
     'same-origin-allow-popups',
   );
   const permissions = h['permissions-policy'] ?? '';
-  for (const off of ['camera=()', 'microphone=()', 'geolocation=()', 'usb=()'])
+  for (const off of ['geolocation=()', 'usb=()'])
     expect(permissions, where).toContain(off);
+  // The share page's recorder (BR1): our own site only, never other sites' embedded content.
+  for (const self of ['camera=(self)', 'microphone=(self)'])
+    expect(permissions, where).toContain(self);
   // What the Bunny player frames are given through `allow` stays at its default.
   for (const kept of [
     'fullscreen',
@@ -132,6 +135,41 @@ test('the page policy names only the sites the pages use, with this environmentâ
   expect(res.headers()['content-security-policy-report-only']).not.toMatch(
     /report-(uri|to)/,
   );
+});
+
+test('our own pages may use the camera and microphone; another siteâ€™s frame in them may not, even when asked for (BR1)', async ({
+  page,
+}) => {
+  // A frame from the Bunny player's address (the page policy allows it), answered here.
+  const player = `http://127.0.0.1:${STUB_PORT}/embed/camera-check`;
+  await page.route(player, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><title>player</title>',
+    }),
+  );
+  await page.goto('/');
+  type Policy = { featurePolicy: { allowsFeature: (f: string) => boolean } };
+  const allows = () =>
+    ['camera', 'microphone'].map((f) =>
+      (document as unknown as Policy).featurePolicy.allowsFeature(f),
+    );
+  expect(await page.evaluate(allows)).toEqual([true, true]);
+  await page.evaluate(
+    (src) =>
+      new Promise<void>((resolve) => {
+        const f = document.createElement('iframe');
+        // The frame asks for both: the page's Permissions-Policy still says no.
+        f.allow = 'camera *; microphone *';
+        f.src = src;
+        f.onload = () => resolve();
+        document.body.append(f);
+      }),
+    player,
+  );
+  const frame = page.frame({ url: player });
+  expect(frame).not.toBeNull();
+  expect(await frame?.evaluate(allows)).toEqual([false, false]);
 });
 
 test.describe('framed', () => {

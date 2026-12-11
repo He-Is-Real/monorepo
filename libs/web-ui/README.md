@@ -147,6 +147,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   native `<select>` (forms work without JavaScript; touch screens keep their own picker).
   Options are passed as `options={[{ value, label }]}`; `onValueChange` reports a choice;
   `submitOnChange` submits the surrounding form once the new value is in it.
+  `TOUCH_SCREEN` is its media query for a phone or tablet; the share page's recorder uses it to
+  show Flip there and the Camera and Microphone lists on a computer.
 - `Input`: the site's text box (Joel, 20 November 2026): one look in two sizes. `size`
   `compact` (default; small text, for a search box beside drop-downs) or `standard` (normal text,
   everywhere people type: Share, admin forms, "Delete my account"). The theme-naming box keeps its
@@ -258,6 +260,12 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
 - `Quiet`: quiet context that isn't news: a plain grey box (Share's weekly limit line,
   an empty My submissions).
 - `fieldVariants`: the field look, for a control the library doesn't have yet.
+- `CameraFrame` and `cameraButtonVariants`: the share page's recorder (Joel, 10 December 2026,
+  BR3): the camera's picture on the media black, the timer over its top edge, a note and the
+  buttons below it, in white. On a phone (under 640 px) it fills the screen inside the safe areas;
+  from 640 px it is a 16:9 box in the page. `fill={false}` for sound alone (a box in the page).
+  Its buttons are `cameraButtonVariants({ kind })`: `main` white (Record, Stop), `quiet` a white
+  outline (Pause, Flip, Back).
 - `Icon`: the site's line icons (Joel, 9 December 2026: never an emoji or a text symbol for an
   icon or a control). `name` picks one: media (`play`, `pause`, `stop`, `record`, `microphone`,
   `camera`, `flip-camera`, `upload`), controls (`close`, `plus`, `minus`, `check`, `undo`,

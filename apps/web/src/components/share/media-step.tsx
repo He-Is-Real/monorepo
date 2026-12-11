@@ -15,6 +15,7 @@ import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
 import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
 import { type PictureGate, useEarlierPicture } from './story-picture';
+import { useLeaveGuard } from './recorder/leave-guard';
 import { type FileState, UploadPanel } from './upload-panel';
 import type { Draft } from './use-draft';
 
@@ -94,14 +95,23 @@ export function MediaStep({
     return { draftId: id, version };
   };
 
-  const exit = useSaveAndExit(draft, picture);
+  const guard = useLeaveGuard();
+  // BR19: from "Record now" until the recording has uploaded, Continue waits, so it never leaves
+  // a recording behind.
+  const [recordingBusy, setRecordingBusy] = useState(false);
+  const saveAndExit = useSaveAndExit(draft, picture);
+  // BR6: a recording only on this device is asked about before leaving.
+  const exit = {
+    ...saveAndExit,
+    saveAndExit: async () => guard.ask(() => void saveAndExit.saveAndExit()),
+  };
   const video = format === 'video';
   return (
     <form
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!check()) return;
+        if (recordingBusy || !check()) return;
         if (await picture.ready(draft.flush)) onNext();
       }}
     >
@@ -140,6 +150,7 @@ export function MediaStep({
             onCounted={refreshLimits}
             onVideo={video ? thumbnail.onVideo : undefined}
             onReplaced={video ? thumbnail.onReplaced : undefined}
+            onRecordingBusy={setRecordingBusy}
           />
         </div>
         {/* An audio story's picture, or (Joel, 2026-10-30) a video's own thumbnail once the
@@ -163,7 +174,12 @@ export function MediaStep({
           {problem ?? picture.problem}
         </Text>
       )}
-      <StepActions draft={draft} exit={exit} onBack={onBack} />
+      <StepActions
+        draft={draft}
+        exit={exit}
+        onBack={onBack}
+        continueOff={recordingBusy}
+      />
       <Text size="small" tone="quiet" className="mt-4">
         Your {noun} goes straight to our video host in Frankfurt. Only our team
         sees it until your story is approved.

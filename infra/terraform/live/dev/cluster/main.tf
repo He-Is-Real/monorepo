@@ -138,7 +138,10 @@ module "cluster" {
   # link is gone (Joel 2026-11-29, NA-2: imports deferred); wiped again, no migration.
   # trim-story-text: a written story's edge spaces and invisible characters are trimmed when it is
   # sent (Joel 2026-11-29, ZW-1); functions and events changed, wiped again, no migration.
-  dev_database_reset = "trim-story-text"
+  # browser-recording-privacy: version 0 of the privacy notice edited in place: a recording made
+  # in the browser stays on the device until used (BR12, BR17 Joel 2026-12-10: "update the privacy
+  # notice in the default dev db data"); data/0009 changed, so wiped again, no migration.
+  dev_database_reset = "browser-recording-privacy"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

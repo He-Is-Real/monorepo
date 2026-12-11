@@ -42,7 +42,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Real stories             | ⚪     | The 24 existing testimonies brought in                       |
 | Go live                  | ⚪     | The real heisreal.today site replaces Squarespace            |
 | Emails                   | ⚪     | Confirmation and result emails to storytellers               |
-| Recording in the browser | ⚪     | Record a video or audio story straight in the browser        |
+| Recording in the browser | 🟡     | Record a video or audio story straight in the browser        |
 | Media work               | ⚪     | A "media" staff group for trusted uploaders                  |
 | Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
 | Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
@@ -214,9 +214,15 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Submission confirmations, moderation results and the draft-deletion reminder. Public sharing
   doesn't open until these work.
 
-## Recording in the browser ⚪
+## Recording in the browser 🟡
 
-- ⚪ Record video or audio on the share page instead of uploading a file
+- 🟡 Record video or audio on the share page, on a phone or a computer, then upload it like a file;
+  built, waiting for review and for Joel's check on a real iPhone and Android phone
+- ✅ The privacy notice says a recording stays on the device until it is used
+- 🟡 On a computer, choose which camera and microphone to record with; built, waiting for review
+- 🟡 Choosing to record after uploading a file keeps that file until "Use and upload this file",
+  also after a reload; Continue waits until the recording has uploaded; built, waiting for review
+- ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪
 
