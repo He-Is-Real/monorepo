@@ -109,9 +109,10 @@ export interface Draft {
   /**
    * A new story (Choose's start, in its format; or a visit to the page that carries on no draft).
    * A story not created yet keeps what was typed; a draft already on the server is saved and
-   * left as it is, to carry on from "Your drafts", and a new, empty story starts.
+   * left as it is, to carry on from "Your drafts", and a new, empty story starts. False (nothing
+   * changed) when another draft or new story was asked for while that save was under way.
    */
-  startNew: (format?: StoryFormat) => Promise<void>;
+  startNew: (format?: StoryFormat) => Promise<boolean>;
   fields: StoryFields;
   status: SaveStatus;
   /**
@@ -231,6 +232,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    */
   const alive = useRef(true);
   const generation = useRef(0);
+  /** Steps on with each `load` and `startNew`: an overtaken `startNew` does nothing. */
+  const intent = useRef(0);
 
   const commit = useCallback(
     (next: Stored) => {
@@ -336,6 +339,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             state,
             alive,
             conflict,
+            generation,
             commit,
             setStatus,
             stop,
@@ -357,6 +361,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       let ok = false;
       do {
         again.current = false;
+        // Another draft opened meanwhile: this save's refusal isn't the open draft's to show
+        // (a save the open draft asked for still goes: the loop's condition).
+        const gen = generation.current;
         try {
           ok = await saveOnce();
           setError(null);
@@ -364,6 +371,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           setAgreementNeeded(null);
         } catch (err) {
           ok = false;
+          if (generation.current !== gen) continue;
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
             // No attempt to keep the choice; the person chooses again.
             commit({
@@ -440,6 +448,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const load = useCallback(
     async (id: string): Promise<boolean> => {
       if (!api) return false;
+      intent.current++;
       if (id !== state.current.draftId) {
         generation.current++;
         conflict.current = false;
@@ -552,16 +561,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   const startNew = useCallback(
-    async (format?: StoryFormat) => {
+    async (format?: StoryFormat): Promise<boolean> => {
+      const mine = ++intent.current;
       if (!state.current.draftId) {
         if (format) commit({ ...state.current, format });
-        return;
+        return true;
       }
-      // What's typed reaches the server first; if it can't, it stays on this device under the
-      // draft's id, and carrying on with that draft later saves it.
-      if (running.current || dirty(state.current)) await flush();
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
+      // What's typed reaches the server first (the save waiting to start, too); if it can't, it
+      // stays on this device under the draft's id, and carrying on with that draft saves it.
+      await flush();
+      if (intent.current !== mine || !alive.current) return false; // overtaken meanwhile
       generation.current++;
       conflict.current = false;
       unread.current = false;
@@ -581,6 +590,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         createSent: null,
         format: format ?? 'written',
       });
+      return true;
     },
     [commit, flush],
   );

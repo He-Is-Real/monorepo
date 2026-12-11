@@ -6,6 +6,7 @@ import {
   expect,
   type Page,
   test,
+  type TestInfo,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
@@ -116,6 +117,7 @@ async function person(
         id: string;
         version: number;
         status: string;
+        title: string;
         description: string;
         primaryFormat: string;
         media: unknown[];
@@ -150,6 +152,78 @@ async function toUpload(page: Page, format: 'Video' | 'Audio' = 'Video') {
 function clip(path: string, bytes = 256 * 1024) {
   writeFileSync(path, Buffer.alloc(bytes, 7));
   return path;
+}
+
+/**
+ * Every save of a draft (its merge patch) waits from now until `release`; `reached` settles once
+ * the first one is waiting.
+ */
+async function holdSaves(page: Page) {
+  let release = () => undefined as void;
+  const released = new Promise<void>((r) => (release = r));
+  let reach = () => undefined as void;
+  const reached = new Promise<void>((r) => (reach = r));
+  await page.route('**/v1/stories/*', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    reach();
+    await released;
+    return route.continue();
+  });
+  return { reached, release };
+}
+
+/** Follows the site's own link (a phone's is in the menu), so Next keeps the share page's state. */
+async function follow(page: Page, name: 'About' | 'Share your story') {
+  const menu = page.getByRole('button', { name: 'Menu' });
+  if (await menu.isVisible()) await menu.click();
+  await page
+    .getByRole('banner')
+    .getByRole('link', { name, exact: true })
+    .click();
+}
+
+/** Continue on a draft in Choose's list: through the testimony consent when this visit asks it. */
+async function carryOn(page: Page, title: string, heading: string) {
+  await page.getByRole('button', { name: `Continue “${title}”` }).click();
+  const consent = page.getByRole('heading', {
+    level: 2,
+    name: 'Your story and your data',
+  });
+  const open = page.getByRole('heading', { level: 2, name: heading });
+  await expect(consent.or(open)).toBeVisible();
+  if (await consent.isVisible()) {
+    await page.locator('label').filter({ hasText: ART9 }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  }
+  await step(page, heading);
+}
+
+/** After a start on Choose: the testimony consent when this visit asks for it, then Prepare. */
+async function toPrepare(page: Page) {
+  const consent = page.getByRole('heading', {
+    level: 2,
+    name: 'Your story and your data',
+  });
+  const prepare = page.getByRole('heading', {
+    level: 2,
+    name: 'Prepare your story',
+  });
+  await expect(consent.or(prepare)).toBeVisible();
+  if (await consent.isVisible()) {
+    await page.locator('label').filter({ hasText: ART9 }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  }
+  await step(page, 'Prepare your story');
+}
+
+/** An audio draft with its title and file, open on its upload step. */
+async function audioDraft(page: Page, info: TestInfo) {
+  await toUpload(page, 'Audio');
+  await page.getByLabel('Title').fill('My testimony, spoken');
+  await page
+    .getByLabel('Choose a file')
+    .setInputFiles(clip(info.outputPath('spoken.mp3')));
+  await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
 }
 
 const phase = (page: Page) => page.locator('[data-upload-phase]');
@@ -560,6 +634,125 @@ test.describe('behaviour', () => {
       ['audio', 'editing', 1],
       ['video', 'editing', 1],
     ]);
+  });
+
+  // Codex review of PR 438: the page shown again while the audio draft's edit was still saving.
+  test('back on the share page by its link while an edit is saving, the new story waits for the save and the address names no draft (REQ-SHR-001, REQ-SAV-001)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await audioDraft(page, info);
+    const hold = await holdSaves(page);
+    await page.getByLabel('Title').fill('My testimony, spoken again');
+    await hold.reached;
+    await follow(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await follow(page, 'Share your story');
+    hold.release();
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'How would you like to share?',
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: 'Continue “My testimony, spoken again”',
+      }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/share$/);
+    expect((await me.stories()).map((s) => s.title)).toEqual([
+      'My testimony, spoken again',
+    ]);
+    // A reload starts at Choose again: no draft is named to resume.
+    await page.reload();
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'How would you like to share?',
+      }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/share$/);
+  });
+
+  test('while a new story waits for the open draft to save, Choose takes nothing else; then the new story starts (REQ-SHR-001, REQ-SAV-001)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await audioDraft(page, info);
+    const hold = await holdSaves(page);
+    await page.getByLabel('Title').fill('My testimony, spoken again');
+    await hold.reached;
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await step(page, 'How would you like to share?');
+    await page
+      .locator('label')
+      .filter({ hasText: 'Upload a video file' })
+      .click();
+    const start = page.getByRole('button', { name: 'Share my video' });
+    await start.click();
+    await expect(start).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /^Continue “/ }).first(),
+    ).toBeDisabled();
+    hold.release();
+    await toPrepare(page);
+    await page.getByRole('button', { name: 'Upload my video' }).click();
+    await step(page, 'Upload your video');
+    await expect(page.getByLabel('Title')).toHaveValue('');
+    expect((await me.stories()).map((s) => s.title)).toEqual([
+      'My testimony, spoken again',
+    ]);
+  });
+
+  test('a save of one draft answered after another draft was opened stays with its own draft (REQ-SAV-001)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await audioDraft(page, info);
+    // A second draft, a video story with its title.
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await step(page, 'How would you like to share?');
+    await page
+      .locator('label')
+      .filter({ hasText: 'Upload a video file' })
+      .click();
+    await page.getByRole('button', { name: 'Share my video' }).click();
+    await toPrepare(page);
+    await page.getByRole('button', { name: 'Upload my video' }).click();
+    await step(page, 'Upload your video');
+    await page.getByLabel('Title').fill('Twenty years of searching');
+    await expect.poll(async () => (await me.stories()).length).toBe(2);
+    // Back to the audio draft, whose edit is still saving when the video draft is opened.
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await carryOn(page, 'My testimony, spoken', 'Upload your audio file');
+    const hold = await holdSaves(page);
+    await page.getByLabel('Title').fill('My testimony, spoken again');
+    await hold.reached;
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await carryOn(page, 'Twenty years of searching', 'Upload your video');
+    await expect(page.getByLabel('Title')).toHaveValue(
+      'Twenty years of searching',
+    );
+    hold.release();
+    const titles = async () =>
+      (await me.stories()).map((s) => [s.primaryFormat, s.title]).sort();
+    await expect.poll(titles).toEqual([
+      ['audio', 'My testimony, spoken again'],
+      ['video', 'Twenty years of searching'],
+    ]);
+    // The video draft still saves as itself.
+    await page.getByLabel('Title').fill('Twenty years of searching, found');
+    await expect.poll(titles).toEqual([
+      ['audio', 'My testimony, spoken again'],
+      ['video', 'Twenty years of searching, found'],
+    ]);
+    await expect(page.getByLabel('Title')).toHaveValue(
+      'Twenty years of searching, found',
+    );
   });
 
   test('another file replaces the first, dropped onto the page (REQ-SHR-051)', async ({

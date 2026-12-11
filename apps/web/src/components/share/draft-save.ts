@@ -11,8 +11,10 @@ import { MAX_TRIES } from '@/lib/retries';
 import {
   dirty,
   forgetSubmitted,
+  readStored,
   removeStored,
   type Stored,
+  writeStored,
 } from './draft-storage';
 import {
   mergePatch,
@@ -42,11 +44,44 @@ export interface SaveContext {
   alive: MutableRefObject<boolean>;
   /** Latched when the story changed elsewhere: nothing is written until Reload. */
   conflict: MutableRefObject<boolean>;
+  /** The draft hook's generation: it steps on when another draft (or a new story) is opened. */
+  generation: MutableRefObject<number>;
   commit: (next: Stored) => void;
   setStatus: (status: SaveStatus) => void;
   /** Asks to reload (a second `412` in a row). */
   stop: () => void;
   whenStale: () => Promise<StaleOutcome>;
+}
+
+/** A draft no longer open: its copy on this device, kept only while the server lacks some of it. */
+function keep(owner: string, s: Stored) {
+  if (dirty(s)) writeStored(owner, s);
+  else removeStored(owner, s.draftId);
+}
+
+/** Something typed in a story not created yet. */
+const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
+
+/** A new draft created after another draft was opened: kept on this device under its id. */
+function keepCreated(
+  owner: string,
+  s: Stored,
+  created: { id: string; version: number },
+  sent: StoryFields,
+): false {
+  const kept = readStored(owner, null) ?? s;
+  removeStored(owner, null);
+  keep(owner, {
+    ...kept,
+    draftId: created.id,
+    version: created.version,
+    saved: sent,
+    createKey: null,
+    createSent: null,
+    format: s.format,
+    picture: null,
+  });
+  return false;
 }
 
 /** Saves what's on this device; true when the server has it all. Throws a refusal to show. */
@@ -56,22 +91,23 @@ export async function saveDraft({
   state,
   alive,
   conflict,
+  generation,
   commit,
   setStatus,
   stop,
   whenStale,
 }: SaveContext): Promise<boolean> {
+  // Another draft opened while this save waited for its answer: what the answer says belongs
+  // to the draft this save started on, kept in its copy on this device, never to the one open.
+  const gen = generation.current;
+  const moved = () => generation.current !== gen;
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
    */
   const create = async (s: Stored): Promise<boolean | 'next'> => {
     if (!canCreate(s.local, s.format)) {
-      setStatus(
-        s.local.title || s.local.body || s.local.description
-          ? 'unsaved'
-          : 'idle',
-      );
+      setStatus(begun(s.local) ? 'unsaved' : 'idle');
       return false;
     }
     // One create per key, with exactly the body first sent under it.
@@ -96,6 +132,7 @@ export async function saveDraft({
     // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
     // visit by this person replays the create and recovers the draft.
     if (!alive.current) return false;
+    if (moved()) return keepCreated(owner, s, created, sent);
     removeStored(owner, null);
     commit({
       draftId: created.id,
@@ -166,14 +203,19 @@ export async function saveDraft({
       const sent = normalise(s.local);
       const { version } = await api.edit(draftId, s.version ?? 0, patch);
       if (!alive.current) return false;
-      const saved = { ...state.current.saved };
+      const mine = moved() ? (readStored(owner, draftId) ?? s) : state.current;
+      const saved = { ...mine.saved };
       for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
         (saved as Record<string, unknown>)[k] = sent[k];
+      }
+      if (moved()) {
+        keep(owner, { ...mine, draftId, version, saved });
+        return false;
       }
       commit({ ...state.current, version, saved });
       return 'next';
     } catch (err) {
-      if (!alive.current) return false;
+      if (!alive.current || moved()) return false;
       return refused(err, draftId, retried);
     }
   };
@@ -182,7 +224,7 @@ export async function saveDraft({
   let retried = false;
   // A create, the save of what changed since, then "saved": the retries rule's three rounds.
   for (let round = 0; round < MAX_TRIES; round++) {
-    if (!alive.current || conflict.current) return false;
+    if (!alive.current || conflict.current || moved()) return false;
     const s = state.current;
     const step = s.draftId
       ? await save(s, s.draftId, retried)

@@ -112,6 +112,13 @@ function SignedInFlow({
   const resumeAt = useRef<Step | null>(null);
   /** The draft id this visit's address holds (?draft=…), so it's written only when it changes. */
   const addressed = useRef<string | null>(null);
+  /**
+   * New stories being started (`newStory`): until the last draft is put away, the address keeps
+   * no draft's id (it would still read the last draft's, while its unsaved edits save).
+   */
+  const resetting = useRef(0);
+  /** Steps on with each `start`: an earlier one still waiting leaves the page to the latest. */
+  const visit = useRef(0);
   /** A story is under way (started, or a draft carried on): the steps after Choose can open. */
   const [started, setStarted] = useState(false);
   // The upload step's file and picture, kept here so the steps at the top can tell whether that
@@ -144,13 +151,44 @@ function SignedInFlow({
     heading.current?.scrollIntoView({ block: 'start' });
   }, [step]);
 
+  const { startNew } = draft;
+  /**
+   * A new story (in `format`, or written), the open draft saved and put away first. Answers
+   * false, changing nothing, when something else opened meanwhile.
+   *
+   * Always a new story for now, whatever the open draft's format: whether starting the open
+   * draft's own format carries it on instead is the owner's question BR24 (that would be a check
+   * of `draft.format` against `format` here, before `startNew`).
+   */
+  const newStory = useCallback(
+    async (format?: Parameters<typeof startNew>[0]) => {
+      resetting.current++;
+      try {
+        if (!(await startNew(format))) return false;
+        // The address no longer names the draft before (a reload, and the consent step, read it).
+        addressed.current = null;
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('draft')) {
+          url.searchParams.delete('draft');
+          window.history.replaceState(window.history.state, '', url);
+        }
+        return true;
+      } finally {
+        resetting.current--;
+      }
+    },
+    [startNew],
+  );
+
   const start = useCallback(async () => {
+    const mine = ++visit.current;
     // Read before anything else runs: the page can come back from an earlier visit with its
     // last story still on it (Next keeps a page's state between visits), and only the address
     // says whether this visit carries on a draft (?draft=…) or starts at Choose.
     const id = new URLSearchParams(window.location.search).get('draft');
     addressed.current = id;
-    if (!id) void draft.startNew();
+    // Put away first, so the drafts listed have its last edits.
+    const fresh = id ? null : newStory();
     setLoaded({ state: 'loading' });
     setStep('choose');
     setStarted(false);
@@ -158,12 +196,15 @@ function SignedInFlow({
     resetPicture();
     setMissingDraft(false);
     try {
+      await fresh;
+      if (visit.current !== mine) return;
       const [account, limits, themes, drafts] = await Promise.all([
         calls.account(),
         calls.limits(),
         calls.themes(),
         calls.openDrafts(),
       ]);
+      if (visit.current !== mine) return;
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
       setLoaded({
@@ -181,8 +222,10 @@ function SignedInFlow({
           try {
             // Already submitted (a lost answer that went through): say so.
             setStarted(true);
-            setStep((await draft.load(id)) ? 'write' : 'done');
+            const editable = await draft.load(id);
+            if (visit.current === mine) setStep(editable ? 'write' : 'done');
           } catch (err) {
+            if (visit.current !== mine) return;
             // Not theirs, or gone: nothing to retry; offer a new story instead.
             if (!(err instanceof ApiUserProblem && err.status === 404))
               throw err;
@@ -192,9 +235,9 @@ function SignedInFlow({
         }
       }
     } catch {
-      setLoaded({ state: 'failed' });
+      if (visit.current === mine) setLoaded({ state: 'failed' });
     }
-  }, [calls]);
+  }, [calls, newStory]);
 
   useEffect(() => {
     void start();
@@ -272,7 +315,7 @@ function SignedInFlow({
   useEffect(() => {
     // The id now: a visit that starts afresh has just put the last draft away (`start`).
     const id = draft.current().draftId;
-    if (!id || addressed.current === id) return;
+    if (!id || resetting.current || addressed.current === id) return;
     addressed.current = id;
     const url = new URL(window.location.href);
     if (url.searchParams.get('draft') === id) return;
@@ -327,10 +370,7 @@ function SignedInFlow({
             heading={heading}
             drafts={drafts}
             onStart={async (format) => {
-              await draft.startNew(format);
-              // The address no longer names the draft before (the consent step reads it).
-              addressed.current = null;
-              window.history.replaceState(window.history.state, '', '/share');
+              if (!(await newStory(format))) return;
               startStory();
               go(after('choose'));
             }}
@@ -372,7 +412,7 @@ function SignedInFlow({
               const id = new URLSearchParams(window.location.search).get(
                 'draft',
               );
-              if (id && !draft.draftId) {
+              if (id && id !== draft.draftId) {
                 go((await draft.load(id)) ? 'write' : 'done');
               } else go(after('consent'));
             }}
