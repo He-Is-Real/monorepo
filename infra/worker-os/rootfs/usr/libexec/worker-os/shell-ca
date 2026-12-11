@@ -24,5 +24,29 @@ if [ ! -s "$identity/machine-key.pem" ]; then
   exit 1
 fi
 install -d -m 0755 /run/worker-shell
-install -m 0644 "$ca" /run/worker-shell/shell-ca.pub.new
+install -Z -m 0644 "$ca" /run/worker-shell/shell-ca.pub.new
 mv -f /run/worker-shell/shell-ca.pub.new /run/worker-shell/shell-ca.pub
+
+# SELinux (enforcing on the machines): sshd may read the host key and the shell-ca copy only
+# when they carry the type the image's file labels give them (sshd_key_t,
+# /usr/lib/worker-os/selinux/worker-os.cil). The copy gets it as it is made (install -Z). The
+# key is made with its folder's type, and a machine updated from an image without those labels
+# keeps the old type, so it is relabelled here at every start. Then the types themselves decide:
+# without restorecon a key already labelled still works, and any other type stops sshd here with
+# a clear line instead of sshd's "no hostkeys available". With SELinux off (no /sys/fs/selinux)
+# the types mean nothing and install -Z sets none.
+if [ -e /sys/fs/selinux/enforce ]; then
+  files=("$identity/machine-key.pem" /run/worker-shell/shell-ca.pub)
+  if command -v restorecon >/dev/null; then
+    restorecon "${files[@]}"
+  else
+    echo "worker-shell: no restorecon; checking the files' SELinux types as they are" >&2
+  fi
+  for file in "${files[@]}"; do
+    type="$(stat -c %C "$file" | cut -d: -f3)" || type=
+    if [ "$type" != sshd_key_t ]; then
+      echo "worker-shell: $file has SELinux type ${type:-unknown}, not sshd_key_t; sshd could not read it; no shell" >&2
+      exit 1
+    fi
+  done
+fi
