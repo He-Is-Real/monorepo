@@ -204,7 +204,9 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
 # ostree alone; the EFI partition stays unmounted, as bootupd mounts it itself. ostree 2026.7
 # fixes this in ostree (https://github.com/bootc-dev/bootc/issues/2402,
 # https://github.com/ostreedev/ostree/pull/3690); Fedora 45 ships 2026.4. The mask can go once
-# the base has 2026.7 or newer. The check fails the build if systemd stops treating it as masked.
+# the base has 2026.7 or newer. The check runs no generator: it fails the build if systemd no
+# longer reads the unit as masked or ostree's generator is gone, not if a generator starts putting
+# the automount somewhere a mask in /usr/lib cannot reach; only a booted machine shows that.
 RUN set -eux; \
     ln -s /dev/null /usr/lib/systemd/system/boot.automount; \
     test "$(systemctl --root=/ is-enabled boot.automount || true)" = masked; \
