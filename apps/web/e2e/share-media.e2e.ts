@@ -190,6 +190,48 @@ async function holdReads(page: Page, id: string) {
   return { reached, release };
 }
 
+/**
+ * The browser's clock, installed before the page loads (call before any navigation). It runs as
+ * usual until `pause`; then a pause in typing (the draft's autosave waits 1.2 s) passes only
+ * when `typingPause` says so, so no race below depends on timing or machine load.
+ */
+async function controlledClock(page: Page) {
+  await page.clock.install();
+  return {
+    /** Stops the clock just ahead of the page's time (read again if that has passed already). */
+    pause: async () => {
+      for (;;) {
+        const at = await page.evaluate(() => Date.now() + 50);
+        try {
+          await page.clock.pauseAt(at);
+          return;
+        } catch (err) {
+          if (!String(err).includes('Cannot fast-forward to the past'))
+            throw err;
+        }
+      }
+    },
+    /** The autosave's wait after the last edit (use-draft.ts, DEBOUNCE_MS), passed at once. */
+    typingPause: () => page.clock.runFor(1200),
+    resume: () => page.clock.resume(),
+  };
+}
+
+/**
+ * The page has run every task already queued (each hop is a message, which the paused clock
+ * doesn't hold), React's render included.
+ */
+const settled = (page: Page) =>
+  page.evaluate(async () => {
+    for (let i = 0; i < 20; i++) {
+      await new Promise<void>((done) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => done();
+        channel.port2.postMessage(null);
+      });
+    }
+  });
+
 /** A second draft, a video story with its title, made from Choose; then both drafts are listed. */
 async function videoDraft(
   page: Page,
@@ -638,10 +680,14 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
+    const clock = await controlledClock(page);
     await audioDraft(page, info);
     const hold = await holdSaves(page);
+    await clock.pause();
     await page.getByLabel('Title').fill('My testimony, spoken again');
+    await clock.typingPause();
     await hold.reached;
+    await clock.resume();
     await follow(page, 'About');
     await expect(page).toHaveURL(/\/about$/);
     await follow(page, 'Share your story');
@@ -677,10 +723,14 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
+    const clock = await controlledClock(page);
     await audioDraft(page, info);
     const hold = await holdSaves(page);
+    await clock.pause();
     await page.getByLabel('Title').fill('My testimony, spoken again');
+    await clock.typingPause();
     await hold.reached;
+    await clock.resume();
     await page.getByRole('button', { name: '1. Choose' }).click();
     await step(page, 'How would you like to share?');
     await page
@@ -708,14 +758,18 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
+    const clock = await controlledClock(page);
     await audioDraft(page, info);
     await videoDraft(page, me);
     // Back to the audio draft, whose edit is still saving when the video draft is opened.
     await page.getByRole('button', { name: '1. Choose' }).click();
     await carryOn(page, 'My testimony, spoken', 'Upload your audio file');
     const hold = await holdSaves(page);
+    await clock.pause();
     await page.getByLabel('Title').fill('My testimony, spoken again');
+    await clock.typingPause();
     await hold.reached;
+    await clock.resume();
     await page.getByRole('button', { name: '1. Choose' }).click();
     await carryOn(page, 'Twenty years of searching', 'Upload your video');
     await expect(page.getByLabel('Title')).toHaveValue(
@@ -763,6 +817,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
+    const clock = await controlledClock(page);
     await audioDraft(page, info);
     await videoDraft(page, me);
     const video = (await me.stories()).find((s) => s.primaryFormat === 'video');
@@ -774,7 +829,9 @@ test.describe('behaviour', () => {
     await step(page, 'Upload your audio file');
     const saves = await holdSaves(page);
     const reads = await holdReads(page, video!.id);
-    // Edited, then the video draft opened before the edit's pause in typing is over.
+    // Edited, then the video draft opened before the edit's pause in typing is over: the clock
+    // stays paused, so only opening the other draft starts the save.
+    await clock.pause();
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await page.getByRole('button', { name: '1. Choose' }).click();
     await step(page, 'How would you like to share?');
@@ -795,6 +852,7 @@ test.describe('behaviour', () => {
       ['audio', 'My testimony, spoken again'],
       ['video', 'Twenty years of searching'],
     ]);
+    await clock.resume();
     // The video draft still saves as itself, with no "changed in another tab".
     await page.getByLabel('Title').fill('Twenty years of searching, found');
     await expect.poll(titles).toEqual([
@@ -804,6 +862,77 @@ test.describe('behaviour', () => {
     await expect(page.getByText(/changed in another tab/)).toHaveCount(0);
     await expect(page.getByLabel('Title')).toHaveValue(
       'Twenty years of searching, found',
+    );
+  });
+
+  // Codex review of PR 438, round 3: the edit's save, started as the other draft is opened, is
+  // refused (the draft changed in another tab), and the check's read of it answers only after
+  // the other draft is on the page. That draft never changed: it is not asked to reload.
+  test('a draft changed in another tab, found out only after another draft was opened, asks that other draft for nothing (REQ-SAV-001)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    const clock = await controlledClock(page);
+    await audioDraft(page, info);
+    await videoDraft(page, me);
+    const stories = await me.stories();
+    const audio = stories.find((s) => s.primaryFormat === 'audio')!;
+    const video = stories.find((s) => s.primaryFormat === 'video')!;
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await carryOn(page, 'My testimony, spoken', 'Upload your audio file');
+    // Another tab changes the audio draft.
+    await me.editElsewhere(audio.id, audio.version, {
+      title: 'Spoken, from the other tab',
+    });
+    const audioReads = await holdReads(page, audio.id);
+    const videoReads = await holdReads(page, video.id);
+    await clock.pause();
+    await page.getByLabel('Title').fill('My testimony, spoken again');
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await step(page, 'How would you like to share?');
+    await page
+      .getByRole('button', { name: 'Continue “Twenty years of searching”' })
+      .click();
+    // The audio draft's save was refused (412); its check's read and the video draft's read wait.
+    await audioReads.reached;
+    await videoReads.reached;
+    videoReads.release();
+    await step(page, 'Upload your video');
+    const checked = page.waitForResponse(
+      (r) =>
+        r.url().endsWith(`/v1/account/stories/${audio.id}`) &&
+        r.request().method() === 'GET',
+    );
+    audioReads.release();
+    // The check's answer has reached the page, and the page has run what follows it.
+    await (await checked).finished();
+    await settled(page);
+    await clock.resume();
+    await expect(page.getByText(/changed in another tab/)).toHaveCount(0);
+    await expect(page.getByLabel('Title')).toHaveValue(
+      'Twenty years of searching',
+    );
+    // The video draft still saves as itself.
+    await page.getByLabel('Title').fill('Twenty years of searching, found');
+    const titles = async () =>
+      (await me.stories()).map((s) => [s.primaryFormat, s.title]).sort();
+    await expect.poll(titles).toEqual([
+      ['audio', 'Spoken, from the other tab'],
+      ['video', 'Twenty years of searching, found'],
+    ]);
+    await expect(page.getByText(/changed in another tab/)).toHaveCount(0);
+    await expect(page.getByLabel('Title')).toHaveValue(
+      'Twenty years of searching, found',
+    );
+    // The audio draft, carried on, is the one asked to reload: its edit is still on this device.
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await carryOn(page, 'Spoken, from the other tab', 'Upload your audio file');
+    await expect(
+      alert(page, 'This story was changed in another tab or window.'),
+    ).toBeVisible();
+    await expect(page.getByLabel('Title')).toHaveValue(
+      'My testimony, spoken again',
     );
   });
 

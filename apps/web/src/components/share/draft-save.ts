@@ -25,6 +25,7 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
 
 /**
@@ -84,6 +85,22 @@ function keep(owner: string, s: Stored) {
   else removeStored(owner, s.draftId);
 }
 
+const withoutCreate = (s: Stored): Stored => ({
+  ...s,
+  createKey: null,
+  createSent: null,
+});
+
+/**
+ * A create refused for a story no longer open: its own copy (kept under no id, as a story not
+ * created yet) forgets the key, so carrying it on makes a new create.
+ */
+function forgetCreate(owner: string, createKey: string) {
+  const kept = readStored(owner, null);
+  if (kept && kept.createKey === createKey)
+    writeStored(owner, withoutCreate(kept));
+}
+
 /** Something typed in a story not created yet. */
 const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
 
@@ -122,15 +139,18 @@ export async function saveDraft({
   stop,
   whenStale,
 }: SaveContext): Promise<boolean> {
-  // Another draft opened while this save waited for its answer: what the answer says belongs
-  // to the draft this save started on, kept in its copy on this device, never to the one open.
-  // Both the generation and the draft's id must still be this save's (Codex #438 round 2).
-  const gen = generation.current;
-  /** The draft this save is for: none yet for a new story, until its create answers. */
-  let own = state.current.draftId;
-  const moved = () =>
-    generation.current !== gen ||
-    (own !== null && state.current.draftId !== own);
+  // Another draft opened while this save waited for an answer: what the answer says belongs to
+  // the draft this save started for, kept in its copy on this device, never to the one open.
+  // Every write after an await asks `moved()` first (draft-token.ts; Codex #438 rounds 2 and 3).
+  const open: OpenDraft = { state, generation, alive };
+  /** The draft this save is for: no id yet for a new story, until its create answers. */
+  const token = tokenOf(open);
+  const moved = () => !isCurrent(open, token);
+  /** A create refused for good: the next try is a new create, for the open draft or its own copy. */
+  const dropCreate = (createKey: string) => {
+    if (!moved()) commit(withoutCreate(state.current));
+    else forgetCreate(owner, createKey);
+  };
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
@@ -155,7 +175,7 @@ export async function saveDraft({
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
-        commit({ ...state.current, createKey: null, createSent: null });
+        dropCreate(createKey);
       }
       throw err;
     }
@@ -164,7 +184,7 @@ export async function saveDraft({
     if (!alive.current) return false;
     if (moved() || state.current.draftId !== null)
       return keepCreated(owner, s, created, sent);
-    own = created.id;
+    token.id = created.id; // the same draft, now with its id
     removeStored(owner, null);
     commit({
       draftId: created.id,
@@ -197,7 +217,8 @@ export async function saveDraft({
         return false;
       }
       const outcome = await whenStale();
-      return alive.current && outcome === 'same' ? 'again' : false;
+      // `same` only while this draft is open (the check answers `overtaken` otherwise).
+      return outcome === 'same' && !moved() ? 'again' : false;
     }
     if (err instanceof ApiUserProblem && err.code === 'story_locked') {
       // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
@@ -205,10 +226,11 @@ export async function saveDraft({
       const story = await api.story(draftId);
       if (!alive.current) return false;
       if (story.status !== 'editing') {
-        forgetSubmitted(owner, draftId);
-        setStatus('submitted');
+        forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
+        if (!moved()) setStatus('submitted');
         return false;
       }
+      if (moved()) return false;
     }
     throw err;
   };
@@ -268,7 +290,7 @@ export async function saveDraft({
     }
     if (step !== 'next') return step;
   }
-  return !dirty(state.current);
+  return !moved() && !dirty(state.current);
 }
 
 /**
