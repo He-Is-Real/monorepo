@@ -11,16 +11,21 @@ import { MAX_TRIES } from '@/lib/retries';
 import {
   dirty,
   forgetSubmitted,
+  readStored,
   removeStored,
   type Stored,
+  writeStored,
 } from './draft-storage';
 import {
+  fieldsOf,
   mergePatch,
+  type MyStory,
   normalise,
   type ShareApi,
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
 
 /**
@@ -28,6 +33,29 @@ import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
  * changed as a merge patch at its version, in at most the retries rule's three rounds. A `412`
  * gets the draft's one check (REQ-SAV-001, KC-24) and, only if nothing changed, one more try.
  */
+
+/**
+ * KC-24: whether the story as read now has exactly what this page last saved (title, text,
+ * description, first name and themes, the themes in any order) and the picture it last knew.
+ * A yes/no answer for the whole story, never field by field.
+ */
+export function unchangedSince(
+  story: MyStory,
+  saved: StoryFields,
+  picture: string | null | undefined,
+): boolean {
+  const now = fieldsOf(story);
+  const words = (f: StoryFields) =>
+    JSON.stringify({
+      ...normalise(f),
+      themeIds: [...f.themeIds].sort(),
+    });
+  return (
+    picture !== undefined &&
+    words(now) === words(saved) &&
+    (story.image?.path ?? null) === picture
+  );
+}
 
 /** A written story needs its title and text; a video or audio story its title. */
 export const canCreate = (f: StoryFields, format: StoryFormat = 'written') =>
@@ -42,11 +70,60 @@ export interface SaveContext {
   alive: MutableRefObject<boolean>;
   /** Latched when the story changed elsewhere: nothing is written until Reload. */
   conflict: MutableRefObject<boolean>;
+  /** The draft hook's generation: it steps on when another draft (or a new story) is opened. */
+  generation: MutableRefObject<number>;
   commit: (next: Stored) => void;
   setStatus: (status: SaveStatus) => void;
   /** Asks to reload (a second `412` in a row). */
   stop: () => void;
   whenStale: () => Promise<StaleOutcome>;
+}
+
+/** A draft no longer open: its copy on this device, kept only while the server lacks some of it. */
+function keep(owner: string, s: Stored) {
+  if (dirty(s)) writeStored(owner, s);
+  else removeStored(owner, s.draftId);
+}
+
+const withoutCreate = (s: Stored): Stored => ({
+  ...s,
+  createKey: null,
+  createSent: null,
+});
+
+/**
+ * A create refused for a story no longer open: its own copy (kept under no id, as a story not
+ * created yet) forgets the key, so carrying it on makes a new create.
+ */
+function forgetCreate(owner: string, createKey: string) {
+  const kept = readStored(owner, null);
+  if (kept && kept.createKey === createKey)
+    writeStored(owner, withoutCreate(kept));
+}
+
+/** Something typed in a story not created yet. */
+const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
+
+/** A new draft created after another draft was opened: kept on this device under its id. */
+function keepCreated(
+  owner: string,
+  s: Stored,
+  created: { id: string; version: number },
+  sent: StoryFields,
+): false {
+  const kept = readStored(owner, null) ?? s;
+  removeStored(owner, null);
+  keep(owner, {
+    ...kept,
+    draftId: created.id,
+    version: created.version,
+    saved: sent,
+    createKey: null,
+    createSent: null,
+    format: s.format,
+    picture: null,
+  });
+  return false;
 }
 
 /** Saves what's on this device; true when the server has it all. Throws a refusal to show. */
@@ -56,22 +133,31 @@ export async function saveDraft({
   state,
   alive,
   conflict,
+  generation,
   commit,
   setStatus,
   stop,
   whenStale,
 }: SaveContext): Promise<boolean> {
+  // Another draft opened while this save waited for an answer: what the answer says belongs to
+  // the draft this save started for, kept in its copy on this device, never to the one open.
+  // Every write after an await asks `moved()` first (draft-token.ts; Codex #438 rounds 2 and 3).
+  const open: OpenDraft = { state, generation, alive };
+  /** The draft this save is for: no id yet for a new story, until its create answers. */
+  const token = tokenOf(open);
+  const moved = () => !isCurrent(open, token);
+  /** A create refused for good: the next try is a new create, for the open draft or its own copy. */
+  const dropCreate = (createKey: string) => {
+    if (!moved()) commit(withoutCreate(state.current));
+    else forgetCreate(owner, createKey);
+  };
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
    */
   const create = async (s: Stored): Promise<boolean | 'next'> => {
     if (!canCreate(s.local, s.format)) {
-      setStatus(
-        s.local.title || s.local.body || s.local.description
-          ? 'unsaved'
-          : 'idle',
-      );
+      setStatus(begun(s.local) ? 'unsaved' : 'idle');
       return false;
     }
     // One create per key, with exactly the body first sent under it.
@@ -89,13 +175,16 @@ export async function saveDraft({
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
-        commit({ ...state.current, createKey: null, createSent: null });
+        dropCreate(createKey);
       }
       throw err;
     }
     // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
     // visit by this person replays the create and recovers the draft.
     if (!alive.current) return false;
+    if (moved() || state.current.draftId !== null)
+      return keepCreated(owner, s, created, sent);
+    token.id = created.id; // the same draft, now with its id
     removeStored(owner, null);
     commit({
       draftId: created.id,
@@ -128,7 +217,8 @@ export async function saveDraft({
         return false;
       }
       const outcome = await whenStale();
-      return alive.current && outcome === 'same' ? 'again' : false;
+      // `same` only while this draft is open (the check answers `overtaken` otherwise).
+      return outcome === 'same' && !moved() ? 'again' : false;
     }
     if (err instanceof ApiUserProblem && err.code === 'story_locked') {
       // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
@@ -136,10 +226,11 @@ export async function saveDraft({
       const story = await api.story(draftId);
       if (!alive.current) return false;
       if (story.status !== 'editing') {
-        forgetSubmitted(owner, draftId);
-        setStatus('submitted');
+        forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
+        if (!moved()) setStatus('submitted');
         return false;
       }
+      if (moved()) return false;
     }
     throw err;
   };
@@ -166,14 +257,19 @@ export async function saveDraft({
       const sent = normalise(s.local);
       const { version } = await api.edit(draftId, s.version ?? 0, patch);
       if (!alive.current) return false;
-      const saved = { ...state.current.saved };
+      const mine = moved() ? (readStored(owner, draftId) ?? s) : state.current;
+      const saved = { ...mine.saved };
       for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
         (saved as Record<string, unknown>)[k] = sent[k];
+      }
+      if (moved()) {
+        keep(owner, { ...mine, draftId, version, saved });
+        return false;
       }
       commit({ ...state.current, version, saved });
       return 'next';
     } catch (err) {
-      if (!alive.current) return false;
+      if (!alive.current || moved()) return false;
       return refused(err, draftId, retried);
     }
   };
@@ -182,7 +278,7 @@ export async function saveDraft({
   let retried = false;
   // A create, the save of what changed since, then "saved": the retries rule's three rounds.
   for (let round = 0; round < MAX_TRIES; round++) {
-    if (!alive.current || conflict.current) return false;
+    if (!alive.current || conflict.current || moved()) return false;
     const s = state.current;
     const step = s.draftId
       ? await save(s, s.draftId, retried)
@@ -194,7 +290,7 @@ export async function saveDraft({
     }
     if (step !== 'next') return step;
   }
-  return !dirty(state.current);
+  return !moved() && !dirty(state.current);
 }
 
 /**
