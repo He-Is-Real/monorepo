@@ -137,12 +137,16 @@ export function UploadPanel({
     draftId: string;
     contentType: string;
     facts: MediaFacts;
+    /** A recording made here: its length in seconds. */
+    recording: number | null;
   } | null>(null);
   /** The recorder is open: it stands in for the chooser and the file's status. */
   const [recorderOpen, setRecorderOpen] = useState(false);
   /**
-   * The file being uploaded is a recording made here (its length in seconds): it exists only in
-   * this tab, so leaving before it's uploaded asks first (BR6).
+   * The story's file is a recording made here (its length in seconds), from the moment its upload
+   * gets a link until another file replaces it or it's cancelled: it exists only in this tab, so
+   * until it has uploaded, leaving asks first (BR6) and Continue waits (BR19), even while a
+   * refused resume leaves the panel idle.
    */
   const [recorded, setRecorded] = useState<number | null>(null);
   /** The recorder's "Use and upload this file" for the recording at its review, for Try again. */
@@ -193,8 +197,13 @@ export function UploadPanel({
       contentType: string,
       facts: MediaFacts,
       gone: () => boolean,
-      /** How Try again sends it: a recording goes back through the recorder's "Use and upload this file". */
-      again?: () => void,
+      /**
+       * How Try again sends it: a recording at the recorder's review goes back through its "Use
+       * and upload this file"; null when the panel's status already offers it (a held recording).
+       */
+      again: (() => void) | null | undefined,
+      /** The file is a recording made here (its length in seconds). */
+      recording: number | null,
       asked = 0,
     ): Promise<boolean> => {
       /** The link was refused: said plainly, or the person is asked to agree first (plan 4e). */
@@ -214,22 +223,44 @@ export function UploadPanel({
         // video made before the refusal carries on rather than being made (and counted) again.
         if (asked < AGREE_ASKS && (await agreeAgain(which))) {
           if (gone()) return false;
-          return run(file, contentType, facts, gone, again, asked + 1);
+          return run(
+            file,
+            contentType,
+            facts,
+            gone,
+            again,
+            recording,
+            asked + 1,
+          );
         }
         if (gone()) return false;
         setPhase({ at: 'idle' });
         setProblem(
           <>
-            {agreeFirstMessage(which, `upload your ${noun}`)}{' '}
-            <button
-              type="button"
-              className={textLinkVariants({ kind: 'standalone' })}
-              onClick={() =>
-                again ? again() : void run(file, contentType, facts, begin())
-              }
-            >
-              Try again
-            </button>
+            {agreeFirstMessage(which, `upload your ${noun}`)}
+            {again !== null && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  className={textLinkVariants({ kind: 'standalone' })}
+                  onClick={() =>
+                    again
+                      ? again()
+                      : void run(
+                          file,
+                          contentType,
+                          facts,
+                          begin(),
+                          undefined,
+                          recording,
+                        )
+                  }
+                >
+                  Try again
+                </button>
+              </>
+            )}
           </>,
         );
         return false;
@@ -250,7 +281,9 @@ export function UploadPanel({
         return false;
       }
       const { target, draftId: id } = link;
-      current.current = { file, draftId: id, contentType, facts };
+      current.current = { file, draftId: id, contentType, facts, recording };
+      // From here this file is the story's: a recording is held until it has uploaded.
+      setRecorded(recording);
       onVideo?.(file, facts);
       // The same bytes every time for the same file, so a resume carries on where it stopped.
       const body = await stripMediaMetadata(file);
@@ -301,7 +334,6 @@ export function UploadPanel({
       return;
     }
     setCancelled(false);
-    setRecorded(null);
     if (phase.at === 'uploading') upload.current?.abort();
     const checked = checkFile(file, format, maxBytes);
     if ('problem' in checked) {
@@ -320,7 +352,7 @@ export function UploadPanel({
       );
       return;
     }
-    await run(file, checked.contentType, facts, gone);
+    await run(file, checked.contentType, facts, gone, undefined, null);
   }
 
   /**
@@ -348,15 +380,21 @@ export function UploadPanel({
       return false;
     }
     setCancelled(false);
-    setRecorded(seconds);
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
     const facts = await readMediaFacts(file, format);
     if (gone()) return false;
-    return run(file, contentType, { ...facts, seconds }, gone, () => {
-      setProblem(null);
-      recordingAgain.current?.();
-    });
+    return run(
+      file,
+      contentType,
+      { ...facts, seconds },
+      gone,
+      () => {
+        setProblem(null);
+        recordingAgain.current?.();
+      },
+      seconds,
+    );
   }
 
   useHoldRecording(recorded, phase.at, recorderOpen, onRecordingBusy);
@@ -369,12 +407,15 @@ export function UploadPanel({
   function carryOn() {
     const c = current.current;
     if (!c) return;
-    // Carrying on sends no length again (the link is for the same video).
+    // Carrying on sends no length again (the link is for the same video). A held recording's
+    // Try again is the status's own, so a refusal's message doesn't offer a second one.
     void run(
       c.file,
       c.contentType,
       { ...c.facts, seconds: undefined },
       begin(),
+      c.recording === null ? undefined : null,
+      c.recording,
     );
   }
 
@@ -430,6 +471,7 @@ export function UploadPanel({
           phase={phase}
           kept={kept}
           earlier={hasEarlierFile && !kept && !cancelled}
+          recording={recorded !== null}
           noun={noun}
           pause={pause}
           carryOn={carryOn}
@@ -451,8 +493,9 @@ export function UploadPanel({
 }
 
 /**
- * A recording uploading (or stopped part way) is only on this device until it's done (BR6).
- * BR19: the step hears whether the recorder is open or such an upload is unfinished.
+ * A recording uploading, stopped part way, or refused on carrying on (the panel idle) is only on
+ * this device until it's done (BR6). BR19: the step hears whether the recorder is open or such an
+ * upload is unfinished.
  */
 function useHoldRecording(
   recorded: number | null,
@@ -461,7 +504,7 @@ function useHoldRecording(
   onRecordingBusy: ((busy: boolean) => void) | undefined,
 ) {
   const guard = useLeaveGuard();
-  const atRisk = recorded !== null && at !== 'done' && at !== 'idle';
+  const atRisk = recorded !== null && at !== 'done';
   useEffect(() => {
     guard.hold('upload', atRisk ? recorded : null);
   }, [guard, atRisk, recorded]);

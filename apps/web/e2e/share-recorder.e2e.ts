@@ -497,6 +497,97 @@ test.describe('behaviour', () => {
     ).toHaveCount(0);
   });
 
+  test('a recording whose resume is refused stays held: Continue greyed out, leaving asks, and Try again sends the recording (REQ-SHR-161, REQ-SHR-152)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    await me.tus({ hold: true });
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    const phase = page.locator('[data-upload-phase]');
+    await expect(phase).toHaveAttribute('data-upload-phase', 'uploading');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(phase).toHaveAttribute('data-upload-phase', 'paused');
+
+    // No title: Resume can't save the story, so the upload can't carry on yet.
+    await page.getByLabel('Title').fill('');
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
+    ).toBeVisible();
+    await expect(phase).toHaveAttribute('data-upload-phase', 'idle');
+    // The recording is still only on this device: held, with its own Try again.
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeDisabled();
+    await expect(
+      page.getByText(
+        'Your recording hasn’t finished uploading, and it’s only on this device until it has.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText(/Choose the same file again/)).toHaveCount(0);
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    await expect(dialog).toBeHidden();
+    await expect(next).toBeDisabled();
+
+    // Try again before a title is refused the same way, and stays held.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
+    ).toBeVisible();
+    await expect(next).toBeDisabled();
+
+    // With a title, Try again carries the same recording on to the end.
+    await page.getByLabel('Title').fill('Recorded in the page');
+    await me.tus({ hold: false });
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    await expect(next).toBeEnabled();
+    const { videos } = await me.uploads();
+    expect(videos).toHaveLength(1);
+    expect(videos[0]).toMatchObject({ done: true });
+    expect(videos[0].received).toBe(videos[0].length);
+    await next.click();
+    await step(page, 'Add some details');
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('cancelling a held recording’s upload lets it go: Continue and leaving are free again (REQ-SHR-161, REQ-SHR-152)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await me.tus({ hold: true });
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByLabel('Title').fill('');
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+    await expect(page.getByText(/^Upload cancelled/)).toBeVisible();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Leave without your recording?' }),
+    ).toHaveCount(0);
+  });
+
   test('closing the recorder with nothing recorded gives Continue back (REQ-SHR-161)', async ({
     page,
     request,
