@@ -4,7 +4,7 @@ import { cn } from './cn';
 
 /**
  * A button on the camera frame (over the media black): `main` is white with black words (Record,
- * Stop, Use this), `quiet` an outline in white (Pause, Flip, Back). 44 px tall, the site's focus
+ * Stop, Use and upload this file), `quiet` an outline in white (Pause, Flip, Back). 44 px tall, the site's focus
  * ring, an `Icon` before the words.
  */
 export const cameraButtonVariants = cva(

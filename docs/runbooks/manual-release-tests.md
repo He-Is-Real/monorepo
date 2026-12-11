@@ -51,11 +51,11 @@ Safari or WebKit testing is added anywhere.
    for switching app. If the phone asks for the camera again, allowing it carries on.
 5. **Retake.** At the review, choose Record again and record a second take. Pass: the first take is
    gone, the second is shown, and nothing was uploaded or counted towards the weekly uploads.
-6. **Use this.** At the review, choose Use this video and submit the story. Pass: the upload shows
+6. **Use and upload this file.** At the review, choose Use and upload this file and submit the story. Pass: the upload shows
    its progress and finishes; on dev the story waits for review, and a Moderator can play it with
    sound, upright, with the length shown at the review.
 7. **A full 15 minutes.** Record without stopping. Pass: a note shows at 1 minute left; recording
-   stops by itself at 15:00 and goes to the review; Use this uploads it. Write down the file size,
+   stops by itself at 15:00 and goes to the review; Use and upload this file uploads it. Write down the file size,
    the upload time and the connection (Wi-Fi or mobile data).
 8. **Front camera and mirroring.** Choose Record now. Pass: the front
    camera opens first; the preview is mirrored (raise your right hand and it rises on the right of
@@ -72,7 +72,7 @@ Safari or WebKit testing is added anywhere.
     instead" and "Choose a file"; the camera app records a clip that uploads like a chosen file.
     Allow the camera again afterwards. [BR13]
 12. **Audio.** Start an audio story and choose Record now, allow the microphone, talk for about 30
-    seconds, Stop, then Use this recording. Pass: the review plays the sound back, and the upload
+    seconds, Stop, then Use and upload this file. Pass: the review plays the sound back, and the upload
     finishes; on dev a Moderator hears it with the length shown at the review. [BR2]
 
 ## Browser recording on iPhone

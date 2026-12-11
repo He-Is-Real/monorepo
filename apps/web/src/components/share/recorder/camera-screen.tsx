@@ -257,7 +257,7 @@ const ENDED: Record<Ended, string | null> = {
     'Recording stopped early because of a problem in the browser. Here’s what was recorded.',
 };
 
-/** The review before anything is sent (mockup 5): play it, then Use this or Record again. */
+/** The review before anything is sent (mockup 5): play it, then "Use and upload this file" or Record again. */
 export function ReviewScreen({
   recorder,
   format,
@@ -272,7 +272,7 @@ export function ReviewScreen({
   file: File;
   seconds: number;
   ended: Ended;
-  /** "Use this" was chosen and its upload is starting: both buttons wait. */
+  /** "Use and upload this file" was chosen and its upload is starting: both buttons wait. */
   using: boolean;
   onUse: () => void;
 }) {
@@ -301,7 +301,7 @@ export function ReviewScreen({
               onClick={onUse}
             >
               <Icon name="check" />
-              Use this {video ? 'video' : 'recording'}
+              Use and upload this file
             </button>
             <button
               type="button"

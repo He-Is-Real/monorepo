@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-163
+Next id: REQ-SHR-164
 
 ## Contents
 
@@ -114,14 +114,14 @@ Next id: REQ-SHR-163
 ## Recording in the browser
 
 - **REQ-SHR-144** On a video or audio story's upload step, on a phone or a computer, the person can record in the page with "Record now" as well as choose a file. [BR1]
-- **REQ-SHR-145** A recording stays on the device until the person chooses "Use this"; it then uploads as a chosen file does, with the same checks, limits and review, so a retake counts towards no limit. [BR1]
+- **REQ-SHR-145** A recording stays on the device until the person chooses "Use and upload this file"; it then uploads as a chosen file does, with the same checks, limits and review, so a retake counts towards no limit. [BR1]
 - **REQ-SHR-146** The recorder measures the recording's length itself and sends it with the upload, as a chosen file's length is sent. [BR1]
 - **REQ-SHR-147** A video recording is an MP4 file, or WebM where the browser records no MP4; an audio recording is an M4A file, or Ogg where the browser records no M4A, and never WebM. The server takes Ogg audio. [BR2]
 - **REQ-SHR-148** While recording, the screen shows only the camera's picture (a microphone for sound alone), the timer, the time left and the buttons. [BR3]
 - **REQ-SHR-149** The person can pause and resume a recording; it stays one file, and the timer does not count the pauses. [BR4]
 - **REQ-SHR-150** One minute before the person's longest recording, a note says "1 minute left"; at the limit the recording stops by itself and goes to the review. [BR5]
 - **REQ-SHR-151** A video recording asks for 1080p, or the camera's best below it, at 8 Mbps. [BR7]
-- **REQ-SHR-152** While a recording is only on the device (recording, at its review, or uploading after "Use this"), Back, the steps at the top, "Save Draft and Exit" and the site's links ask "Leave without your recording?", and closing or reloading the page brings the browser's own question. [BR6]
+- **REQ-SHR-152** While a recording is only on the device (recording, at its review, or uploading after "Use and upload this file"), Back, the steps at the top, "Save Draft and Exit" and the site's links ask "Leave without your recording?", and closing or reloading the page brings the browser's own question. [BR6]
 
 - **REQ-SHR-153** The front camera opens first; its preview is mirrored and the recording is not; Flip changes camera only before recording starts. [BR10]
 - **REQ-SHR-154** In the Instagram, Facebook or WhatsApp browser, "Record now" shows how to open the page in Safari or Chrome, with "Copy the link"; choosing a file there works with no message. [BR9]
@@ -131,8 +131,8 @@ Next id: REQ-SHR-163
 - **REQ-SHR-158** On a computer, once the camera or microphone is allowed and before recording, the recorder shows a "Camera" list and a "Microphone" list of the computer's devices ("Microphone" alone for an audio story); a phone or tablet has Flip instead. [BR18]
 - **REQ-SHR-159** When the person picks a camera or microphone from a list, the preview switches to it; the lists are hidden while recording and at the review. [BR18]
 - **REQ-SHR-160** The picked camera and microphone stay picked for the visit, through "Record again" and reopening the recorder; nothing is stored, so loading the page again starts with the browser's own. [BR18]
-- **REQ-SHR-161** From "Record now" until the recording's upload has finished, the upload step's Continue is greyed out; closing the recorder with nothing recorded gives it back. [BR19]
-- **REQ-SHR-162** When the story already has an uploaded video or audio file and the person chooses "Record now", that file is removed from the story; the uploads it counted stay counted. (planned) [BR19]
+- **REQ-SHR-161** From "Record now" until "Use and upload this file" is pressed and that upload has finished, the upload step's Continue is greyed out; closing the recorder with nothing recorded gives it back. [BR19]
+- **REQ-SHR-163** From "Record now" until "Use and upload this file" is pressed, the story keeps its earlier uploaded video or audio file, also after the page reloads or closes; pressing it replaces that file (REQ-SHR-051). [BR21]
 
 ## Upload limits
 

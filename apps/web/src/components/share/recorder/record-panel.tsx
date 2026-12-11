@@ -9,7 +9,7 @@ import { useLeaveGuard } from './leave-guard';
 import { useRecorder } from './use-recorder';
 import { Blocked, InAppBrowser, Intro } from './ways-out';
 
-/** What "Use this" hands the upload panel: the file, its length as the recorder timed it, its type. */
+/** What "Use and upload this file" hands the upload panel: the file, its length as the recorder timed it, its type. */
 export interface Recording {
   file: File;
   seconds: number;
@@ -18,7 +18,7 @@ export interface Recording {
 
 /**
  * The second way in on the upload step (BR1 B, mockup 1): "Record now" opens the recorder in the
- * page; while it's open it stands in for the file chooser. "Use this" hands the recording to the
+ * page; while it's open it stands in for the file chooser. "Use and upload this file" hands the recording to the
  * upload panel, which uploads it as it does a chosen file (BR1: same checks, limits and upload).
  * A file from the camera app or "Choose a file" on any of its screens goes the same way as a
  * chosen file (BR13). While a recording is only on this device, leaving asks first (BR6).
@@ -48,7 +48,7 @@ export function RecordPanel({
   onOpen: (open: boolean) => void;
   /** Answers true once the recording's upload has started; false keeps it at the review. */
   onRecording: (recording: Recording) => Promise<boolean>;
-  /** Set to "Use this" for the recording at the review (null while there is none): the panel's Try again. */
+  /** Set to "Use and upload this file" for the recording at the review (null while there is none): the panel's Try again. */
   again: React.RefObject<(() => void) | null>;
   onFile: (file: File | undefined) => void;
   /** The file chooser, shown while the recorder is closed. */
@@ -58,9 +58,9 @@ export function RecordPanel({
   const { stage } = recorder;
   const guard = useLeaveGuard();
   const open = stage.at !== 'off';
-  /** "Use this" was chosen and its upload is starting. */
+  /** "Use and upload this file" was chosen and its upload is starting. */
   const [using, setUsing] = useState(false);
-  /** The same, at once: a second "Use this" or Try again while one is starting does nothing. */
+  /** The same, at once: a second "Use and upload this file" or Try again while one is starting does nothing. */
   const starting = useRef(false);
 
   const held =
@@ -75,7 +75,7 @@ export function RecordPanel({
   useEffect(() => () => guard.hold('recorder', null), [guard]);
   useEffect(() => onOpen(open), [onOpen, open]);
 
-  /** "Use this": the recorder lets the recording go once its upload has started. */
+  /** "Use and upload this file": the recorder lets the recording go once its upload has started. */
   const use = async (file: File, seconds: number) => {
     if (starting.current) return;
     starting.current = true;

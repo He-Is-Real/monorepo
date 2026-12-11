@@ -54,7 +54,7 @@ test('an iPhone-style recorder (MP4 only) records an MP4 that uploads (REQ-SHR-1
   await toUpload(page);
   await startRecording(page);
   await page.getByRole('button', { name: 'Stop' }).click();
-  await page.getByRole('button', { name: 'Use this video' }).click();
+  await page.getByRole('button', { name: 'Use and upload this file' }).click();
   await uploaded(page);
   expect((await me.uploads()).videos).toMatchObject([
     { contentType: 'video/mp4', done: true },
@@ -78,7 +78,7 @@ test('the page hidden while recording (app switch, lock) pauses it; Resume carri
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
-  await page.getByRole('button', { name: 'Use this video' }).click();
+  await page.getByRole('button', { name: 'Use and upload this file' }).click();
   await uploaded(page);
   const { videos } = await me.uploads();
   expect(videos).toHaveLength(1);
@@ -104,7 +104,7 @@ test('the camera cut for good while recording keeps what was recorded and goes t
   await expect(review).toContainText(
     'Your camera or microphone stopped, so the recording ended there.',
   );
-  await page.getByRole('button', { name: 'Use this video' }).click();
+  await page.getByRole('button', { name: 'Use and upload this file' }).click();
   await uploaded(page);
   expect((await me.uploads()).videos).toMatchObject([{ done: true }]);
 });
@@ -160,7 +160,7 @@ test('the browser’s recorder failing part way keeps what was recorded (REQ-SHR
   await expect(recorderScreen(page, 'review')).toContainText(
     'Recording stopped early because of a problem in the browser.',
   );
-  await page.getByRole('button', { name: 'Use this video' }).click();
+  await page.getByRole('button', { name: 'Use and upload this file' }).click();
   await uploaded(page);
   expect((await me.uploads()).videos).toHaveLength(1);
 });

@@ -136,8 +136,7 @@ export function Intro({
         </li>
         <li>
           <Text as="span">
-            Nothing is sent until you choose Use this{' '}
-            {video ? 'video' : 'recording'}.
+            Nothing is sent until you choose Use and upload this file.
           </Text>
         </li>
       </ul>

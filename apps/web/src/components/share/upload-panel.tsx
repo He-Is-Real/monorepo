@@ -145,7 +145,7 @@ export function UploadPanel({
    * this tab, so leaving before it's uploaded asks first (BR6).
    */
   const [recorded, setRecorded] = useState<number | null>(null);
-  /** The recorder's "Use this" for the recording at its review, for Try again. */
+  /** The recorder's "Use and upload this file" for the recording at its review, for Try again. */
   const recordingAgain = useRef<(() => void) | null>(null);
   const maxBytes =
     format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
@@ -193,7 +193,7 @@ export function UploadPanel({
       contentType: string,
       facts: MediaFacts,
       gone: () => boolean,
-      /** How Try again sends it: a recording goes back through the recorder's "Use this". */
+      /** How Try again sends it: a recording goes back through the recorder's "Use and upload this file". */
       again?: () => void,
       asked = 0,
     ): Promise<boolean> => {
@@ -324,7 +324,7 @@ export function UploadPanel({
   }
 
   /**
-   * "Use this" on the recorder's review (BR1): the recording goes the way a chosen file does,
+   * "Use and upload this file" on the recorder's review (BR1): the recording goes the way a chosen file does,
    * with the length the recorder timed (a recorded file often has none in it) and its own type.
    * True once its upload has started; false when it couldn't (no title, the save or the
    * request refused, a limit), with the reason shown, so the recorder keeps it to try again.

@@ -85,7 +85,7 @@ function takeName(format: RecordingFormat): string {
  * memory, its own clock (the length sent with the upload, BR1), pause and resume as one file
  * (BR4), the limit's note and stop (BR5), Flip before recording (BR10) or on a computer the
  * camera and microphone lists (BR18), and what happens when
- * the camera is taken away (BR15). Nothing is sent from here: the review's "Use this" hands the
+ * the camera is taken away (BR15). Nothing is sent from here: the review's "Use and upload this file" hands the
  * file to the upload panel.
  */
 export function useRecorder(kind: UploadFormat, maxSeconds: number) {

@@ -63,7 +63,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('a video recorded in the page uploads like a chosen file after “Use this”, with the length the recorder timed (REQ-SHR-144, REQ-SHR-145, REQ-SHR-146, REQ-SHR-147)', async ({
+  test('a video recorded in the page uploads like a chosen file after “Use and upload this file”, with the length the recorder timed (REQ-SHR-144, REQ-SHR-145, REQ-SHR-146, REQ-SHR-147)', async ({
     page,
     request,
   }) => {
@@ -78,9 +78,11 @@ test.describe('behaviour', () => {
       .getByText(/^Your recording, \d+:\d\d$/)
       .innerText();
     const seconds = Number(/(\d+):(\d\d)$/.exec(shown)?.[2]);
-    // Nothing is asked for or sent before "Use this".
+    // Nothing is asked for or sent before "Use and upload this file".
     expect((await me.uploads()).requests).toBe(0);
-    await page.getByRole('button', { name: 'Use this video' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     // MP4 in Chromium; WebM in a local Firefox run.
     await expect(
       page.getByText(/^Uploaded: Recording .+\.(mp4|webm)/),
@@ -93,7 +95,7 @@ test.describe('behaviour', () => {
     expect(seconds).toBeGreaterThanOrEqual(1);
   });
 
-  test('“Record again” lets the take go and counts nothing; only “Use this” uploads (REQ-SHR-145)', async ({
+  test('“Record again” lets the take go and counts nothing; only “Use and upload this file” uploads (REQ-SHR-145)', async ({
     page,
     request,
   }) => {
@@ -108,7 +110,9 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(recorderScreen(page, 'review')).toBeVisible();
     expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
-    await page.getByRole('button', { name: 'Use this video' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
     expect((await me.uploads()).videos).toHaveLength(1);
   });
@@ -204,7 +208,9 @@ test.describe('behaviour', () => {
     await expect(timer(page)).toHaveText(before);
     await page.getByRole('button', { name: 'Resume' }).click();
     await page.getByRole('button', { name: 'Stop' }).click();
-    await page.getByRole('button', { name: 'Use this video' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
     const { videos } = await me.uploads();
     expect(videos).toHaveLength(1);
@@ -230,12 +236,14 @@ test.describe('behaviour', () => {
     await expect(review).toBeVisible();
     await expect(review).toContainText('Recording stopped at your time limit.');
     await expect(review).toContainText('Your recording, 2:00');
-    await page.getByRole('button', { name: 'Use this video' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
     expect((await me.uploads()).videos[0].durationSeconds).toBe(120);
   });
 
-  test('an audio story records sound alone (M4A, or Ogg in Firefox) and uploads it after “Use this” (REQ-SHR-144, REQ-SHR-147, REQ-SHR-148)', async ({
+  test('an audio story records sound alone (M4A, or Ogg in Firefox) and uploads it after “Use and upload this file” (REQ-SHR-144, REQ-SHR-147, REQ-SHR-148)', async ({
     page,
     request,
   }) => {
@@ -251,7 +259,9 @@ test.describe('behaviour', () => {
       ),
     ).toEqual({ audio: true, video: false });
     await page.getByRole('button', { name: 'Stop' }).click();
-    await page.getByRole('button', { name: 'Use this recording' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     // M4A in Chromium; Ogg in a local Firefox run, never WebM.
     await expect(
       page.getByText(/^Uploaded: Recording .+\.(m4a|ogg)/),
@@ -324,7 +334,7 @@ test.describe('behaviour', () => {
     await step(page, 'Prepare your story');
   });
 
-  test('a recording whose upload can’t start stays at its review with the reason, still asked about before leaving, and “Use this” again sends it (REQ-SHR-145, REQ-SHR-152)', async ({
+  test('a recording whose upload can’t start stays at its review with the reason, still asked about before leaving, and “Use and upload this file” again sends it (REQ-SHR-145, REQ-SHR-152)', async ({
     page,
     request,
   }) => {
@@ -335,7 +345,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Stop' }).click();
     const review = recorderScreen(page, 'review');
     await expect(review).toBeVisible();
-    const use = page.getByRole('button', { name: 'Use this video' });
+    const use = page.getByRole('button', { name: 'Use and upload this file' });
     // No title: the story can't be saved, so nothing can be sent yet.
     await page.getByLabel('Title').fill('');
     await use.click();
@@ -400,7 +410,7 @@ test.describe('behaviour', () => {
     await startRecording(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     const review = recorderScreen(page, 'review');
-    const use = page.getByRole('button', { name: 'Use this video' });
+    const use = page.getByRole('button', { name: 'Use and upload this file' });
     await use.click();
     await step(page, 'Our terms of use have changed');
     await page.getByRole('button', { name: 'Back' }).click();
@@ -422,7 +432,7 @@ test.describe('behaviour', () => {
       page.getByRole('button', { name: 'Record now' }),
     ).toBeVisible();
     const { requests, videos } = await me.uploads();
-    // Two refused requests (Use this, Try again), then the one after agreeing: one video.
+    // Two refused requests (Use and upload this file, Try again), then the one after agreeing: one video.
     expect(requests).toBe(3);
     expect(videos).toHaveLength(1);
     expect(videos[0]).toMatchObject({ done: true });
@@ -465,9 +475,11 @@ test.describe('behaviour', () => {
       page.getByRole('heading', { level: 2, name: 'Add some details' }),
     ).toHaveCount(0);
 
-    // Use this, with the upload held part way: still greyed out.
+    // Use and upload this file, with the upload held part way: still greyed out.
     await me.tus({ hold: true });
-    await page.getByRole('button', { name: 'Use this video' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
     await expect(recorderScreen(page, 'review')).toBeHidden();
     await expect(page.locator('[data-upload-phase]')).toHaveAttribute(
       'data-upload-phase',
@@ -503,6 +515,49 @@ test.describe('behaviour', () => {
       .getByRole('button', { name: 'Back' })
       .click();
     await expect(next).toBeEnabled();
+  });
+
+  test('after “Record now”, a reload before “Use and upload this file” leaves the earlier uploaded file on the story (REQ-SHR-163)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    const path = info.outputPath('chosen.mp4');
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: chosen\.mp4/)).toBeVisible();
+    const before = await me.uploads();
+    expect(before.requests).toBe(1);
+    expect(before.videos).toEqual([
+      expect.objectContaining({ done: true, deleted: false }),
+    ]);
+
+    // Record now, a take at the review: nothing asked for, nothing removed.
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    expect(await me.uploads()).toMatchObject({
+      requests: 1,
+      videos: [{ id: before.videos[0].id, done: true, deleted: false }],
+    });
+
+    // The page reloads (the browser's question answered Leave): the take is gone, the file stays.
+    page.on('dialog', (d) => void d.accept());
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Upload your video' }),
+    ).toBeVisible();
+    await expect(page.getByText(/^Uploaded: chosen\.mp4/)).toBeVisible();
+    expect(await me.uploads()).toMatchObject({
+      requests: 1,
+      videos: [{ id: before.videos[0].id, done: true, deleted: false }],
+    });
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeEnabled();
+    await next.click();
+    await step(page, 'Add some details');
   });
 
   test('Leave on a way out that goes nowhere (the step already showing) keeps the recording and the question (REQ-SHR-152)', async ({

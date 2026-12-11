@@ -220,8 +220,8 @@ Bring in the 24 existing testimonies. Before that:
   built, waiting for review and for Joel's check on a real iPhone and Android phone
 - ✅ The privacy notice says a recording stays on the device until it is used
 - 🟡 On a computer, choose which camera and microphone to record with; built, waiting for review
-- ⚪ Choosing to record after uploading a file removes that file; waits for Joel to approve a
-  small server change
+- 🟡 Choosing to record after uploading a file keeps that file until "Use and upload this file",
+  also after a reload; Continue waits until the recording has uploaded; built, waiting for review
 - ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪
