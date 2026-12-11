@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { expect, test } from './policy-watch';
+import { expect, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
 import {
@@ -580,8 +580,210 @@ test.describe('behaviour', () => {
     await page.getByLabel('Title').fill('');
     await page.getByRole('button', { name: 'Resume' }).click();
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeDisabled();
     await page.getByRole('button', { name: 'Cancel upload' }).click();
     await expect(page.getByText(/^Upload cancelled/)).toBeVisible();
+    await expect(next).toBeEnabled();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Leave without your recording?' }),
+    ).toHaveCount(0);
+  });
+
+  test('a recording that has uploaded isn’t held again when a replacement file is refused: Continue stays on, leaving doesn’t ask, and it isn’t sent again (REQ-SHR-161, REQ-SHR-152)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeEnabled();
+
+    // No title: another file can't be sent, so the panel is left idle.
+    await page.getByLabel('Title').fill('');
+    const path = info.outputPath('chosen.mp4');
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose another file').setInputFiles(path);
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-upload-phase]')).toHaveAttribute(
+      'data-upload-phase',
+      'idle',
+    );
+    // The recording has uploaded: nothing is held.
+    await expect(next).toBeEnabled();
+    await expect(page.getByText(/hasn’t finished uploading/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    await page.getByLabel('Title').fill('Recorded in the page');
+    const { requests, videos } = await me.uploads();
+    expect(requests).toBe(1);
+    expect(videos).toMatchObject([{ done: true }]);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await expect(
+      page.getByRole('dialog', { name: 'Leave without your recording?' }),
+    ).toHaveCount(0);
+  });
+
+  test('a recording whose link has run out is refused on resuming for newer terms: not agreeing keeps it held with one Try again, and agreeing then finishes the same video (REQ-SHR-161, REQ-CON-025)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saved',
+    );
+    // The link runs out within the minutes a resume renews it in.
+    await page.route(/\/v1\/stories\/[^/]+\/upload-url$/, async (route) => {
+      const res = await route.fetch();
+      if (!res.ok()) return route.fulfill({ response: res });
+      const json = await res.json();
+      json.expiresAt = new Date(Date.now() + 60_000).toISOString();
+      return route.fulfill({ response: res, json });
+    });
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await me.tus({ hold: true });
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    const phase = page.locator('[data-upload-phase]');
+    await expect(phase).toHaveAttribute('data-upload-phase', 'uploading');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(phase).toHaveAttribute('data-upload-phase', 'paused');
+
+    // Newer terms: the resume's fresh link is refused until they're agreed.
+    await me.agreements({ terms: 1 });
+    await page.getByRole('button', { name: 'Resume' }).click();
+    await step(page, 'Our terms of use have changed');
+    await page.getByRole('button', { name: 'Back' }).click();
+    await step(page, 'Upload your video');
+    await expect(phase).toHaveAttribute('data-upload-phase', 'idle');
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'terms of use' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        'Your recording hasn’t finished uploading, and it’s only on this device until it has.',
+      ),
+    ).toBeVisible();
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeDisabled();
+    const tryAgain = page.getByRole('button', { name: 'Try again' });
+    await expect(tryAgain).toHaveCount(1);
+
+    await me.tus({ hold: false });
+    await tryAgain.click();
+    await step(page, 'Our terms of use have changed');
+    await page
+      .locator('label')
+      .filter({ hasText: /I agree to version 2 of the terms of use/ })
+      .click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    await expect(next).toBeEnabled();
+    const { videos } = await me.uploads();
+    expect(videos).toHaveLength(1);
+    expect(videos[0]).toMatchObject({ done: true });
+    expect(videos[0].received).toBe(videos[0].length);
+  });
+
+  /** A recording held after its resume was refused (no title), then another file refused too. */
+  async function heldThenReplacementRefused(
+    page: Page,
+    me: Awaited<ReturnType<typeof person>>,
+    path: string,
+  ) {
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await me.tus({ hold: true });
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await page.getByLabel('Title').fill('');
+    await page.getByRole('button', { name: 'Resume' }).click();
+    const held = page.getByText(
+      'Your recording hasn’t finished uploading, and it’s only on this device until it has.',
+    );
+    await expect(held).toBeVisible();
+    // Another file, still with no title: refused before anything is sent.
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Give your story a title' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-upload-phase]')).toHaveAttribute(
+      'data-upload-phase',
+      'idle',
+    );
+    // The recording is still the story's, and still held.
+    await expect(held).toBeVisible();
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeDisabled();
+    const dialog = page.getByRole('dialog', {
+      name: 'Leave without your recording?',
+    });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    await expect(dialog).toBeHidden();
+    return next;
+  }
+
+  test('a refused replacement file leaves a held recording held, and Try again then finishes the recording (REQ-SHR-161, REQ-SHR-152)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    const next = await heldThenReplacementRefused(
+      page,
+      me,
+      info.outputPath('chosen.mp4'),
+    );
+    await page.getByLabel('Title').fill('Recorded in the page');
+    await me.tus({ hold: false });
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    await expect(next).toBeEnabled();
+    const { requests, videos } = await me.uploads();
+    expect(requests).toBe(1);
+    expect(videos).toHaveLength(1);
+    expect(videos[0]).toMatchObject({ done: true });
+    expect(videos[0].received).toBe(videos[0].length);
+  });
+
+  test('a refused replacement file leaves a held recording held, and Cancel upload then lets it go (REQ-SHR-161, REQ-SHR-152)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    const next = await heldThenReplacementRefused(
+      page,
+      me,
+      info.outputPath('chosen.mp4'),
+    );
+    await page.getByRole('button', { name: 'Cancel upload' }).click();
+    await expect(page.getByText(/^Upload cancelled/)).toBeVisible();
+    await expect(next).toBeEnabled();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(
       page.getByRole('dialog', { name: 'Leave without your recording?' }),

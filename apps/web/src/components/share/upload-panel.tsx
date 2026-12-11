@@ -144,9 +144,9 @@ export function UploadPanel({
   const [recorderOpen, setRecorderOpen] = useState(false);
   /**
    * The story's file is a recording made here (its length in seconds), from the moment its upload
-   * gets a link until another file replaces it or it's cancelled: it exists only in this tab, so
-   * until it has uploaded, leaving asks first (BR6) and Continue waits (BR19), even while a
-   * refused resume leaves the panel idle.
+   * gets a link until it has uploaded, another file's upload replaces it, or it's cancelled: it
+   * exists only in this tab, so meanwhile leaving asks first (BR6) and Continue waits (BR19), even
+   * while a refusal (a resume, or a replacement file) leaves the panel idle.
    */
   const [recorded, setRecorded] = useState<number | null>(null);
   /** The recorder's "Use and upload this file" for the recording at its review, for Try again. */
@@ -298,6 +298,12 @@ export function UploadPanel({
         onSuccess: () => {
           const k = readKept(owner, id);
           if (k) remember(id, { ...k, done: true });
+          // Uploaded: the recording is no longer only on this device, so a later refusal (a
+          // replacement file refused) doesn't hold it again or offer to send it again.
+          if (current.current?.file === file) {
+            current.current = { ...current.current, recording: null };
+            setRecorded(null);
+          }
         },
       });
       upload.current = tus;
