@@ -50,7 +50,9 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 - **Updates** (CWA-8c, CWA-14, CWA-15, CWA-16): the base's `bootc-fetch-apply-updates.timer` checks
   the registry every 15 minutes, on the quarter hour. When the dev tag points at a new image, the
   machine downloads it and restarts into it. The check waits for the network and the clock, and
-  does not run if the clock could not be set; the next quarter hour tries again.
+  does not run if the clock could not be set; the next quarter hour tries again. The image masks
+  `boot.automount`, which would otherwise stop every update from applying ("When an update does
+  not apply").
 - **Hardening** (CWB-2), the parts that stand alone: a firewall that lets nothing in, stricter kernel
   settings, and a short list of blocked drivers. Each file says why.
 - **Console** (CWA-36, CWA-37, CWA-43), both images: the console on the machine's screen and
@@ -246,6 +248,16 @@ sequenceDiagram
     M->>M: restart into the new image; the old one stays in the boot menu
   end
 ```
+
+### When an update does not apply
+
+`sudo bootc status` shows what runs ("Booted image" and its "Version") and what waits for the next
+restart ("Staged image"). An update that downloaded but did not apply shows the old version as
+booted. `journalctl -b -1 -u ostree-finalize-staged` shows why, from the start before.
+
+| What you see                                                                                                                                                  | Means, and what to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `error: Remounting /boot read-write: Invalid argument` from `ostree-finalize-staged`; the machine restarts every 15 minutes and comes back on the old version | The machine runs an image from before the mask: `systemctl is-enabled boot.automount` says `generated`, not `masked`. systemd puts an automount for the unused EFI partition on `/boot`; it lets go 2 minutes after `/boot` was last used, and then the step that writes the new image's boot entry at shutdown fails. That step runs from the old image, so a newer image cannot fix it by itself. At the machine's console or shell, run `sudo systemctl stop boot.automount && sudo systemctl start boot.mount`: the first takes the automount away until the next restart (and `/boot` with it), the second puts `/boot` back, and the next check, within 15 minutes, then applies the update. Both are needed: with `/boot` missing, the check fails with the same error. Writing the disk file again also works, but gives the machine a new key, so its OpenTofu line must be replaced ("Enrolment"). |
 
 ## Build the images on your machine
 

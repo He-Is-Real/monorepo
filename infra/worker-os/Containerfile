@@ -194,4 +194,22 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     may "$shellca" "$(type_of "$ca")" file relabelto; \
     test "$denied" = 0
 
+# A machine takes a new image at its next restart (CWA-13, CWA-15). /boot is a folder of the root file
+# system, which ostree's generator bind-mounts on /boot. Booted by GRUB through EFI, so on both
+# the PC and the Pi (U-Boot), systemd-gpt-auto-generator also finds the unused EFI partition and
+# puts boot.automount on /boot, on top of that mount. Two minutes after /boot was last used the
+# automount lets go, and at shutdown ostree-finalize-staged fails with "Remounting /boot
+# read-write: Invalid argument": the machine restarts into the old image and the staged one is
+# dropped. Masking the generated unit (/usr/lib comes before generator.late) leaves /boot to
+# ostree alone; the EFI partition stays unmounted, as bootupd mounts it itself. ostree 2026.7
+# fixes this in ostree (https://github.com/bootc-dev/bootc/issues/2402,
+# https://github.com/ostreedev/ostree/pull/3690); Fedora 45 ships 2026.4. The mask can go once
+# the base has 2026.7 or newer. The check runs no generator: it fails the build if systemd no
+# longer reads the unit as masked or ostree's generator is gone, not if a generator starts putting
+# the automount somewhere a mask in /usr/lib cannot reach; only a booted machine shows that.
+RUN set -eux; \
+    ln -s /dev/null /usr/lib/systemd/system/boot.automount; \
+    test "$(systemctl --root=/ is-enabled boot.automount || true)" = masked; \
+    test -x /usr/lib/systemd/system-generators/ostree-system-generator
+
 RUN bootc container lint --fatal-warnings
