@@ -466,6 +466,102 @@ test.describe('behaviour', () => {
     );
   });
 
+  // Joel's report (2026-12-11): an audio story saved as a draft, then a new video story with
+  // that draft still on the page from the visit before, wouldn't take a video file.
+  test('after “Save Draft and Exit” on an audio story, “New story” starts at Choose and a new video story takes a video (REQ-SHR-001, REQ-SHR-003)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toUpload(page, 'Audio');
+    await page.getByLabel('Title').fill('My testimony, spoken');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('spoken.mp3')));
+    await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+    await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+    await expect(page).toHaveURL(/\/account/);
+    // A link, so the page keeps what it had (Next keeps a page's state between visits).
+    await page.getByRole('link', { name: 'New story' }).click();
+    await expect(
+      page.getByRole('heading', {
+        level: 2,
+        name: 'How would you like to share?',
+      }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/share$/);
+    await page
+      .locator('label')
+      .filter({ hasText: 'Upload a video file' })
+      .click();
+    await page.getByRole('button', { name: 'Share my video' }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Upload my video' }).click();
+    await step(page, 'Upload your video');
+    await expect(page.getByLabel('Title')).toHaveValue('');
+    await page.getByLabel('Title').fill('Twenty years of searching');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('clip.mp4')));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    const stories = await me.stories();
+    expect(
+      stories.map((s) => [s.primaryFormat, s.status, s.media.length]).sort(),
+    ).toEqual([
+      ['audio', 'editing', 1],
+      ['video', 'editing', 1],
+    ]);
+  });
+
+  test('back on Choose from an audio draft, “Share my video” starts a new video story and leaves the draft as it was (REQ-SHR-001, REQ-SHR-003)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toUpload(page, 'Audio');
+    await page.getByLabel('Title').fill('My testimony, spoken');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('spoken.mp3')));
+    await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await step(page, 'How would you like to share?');
+    await page
+      .locator('label')
+      .filter({ hasText: 'Upload a video file' })
+      .click();
+    await page.getByRole('button', { name: 'Share my video' }).click();
+    // This visit asks for the testimony consent again (the page read it before agreeing).
+    const consent = page.getByRole('heading', {
+      level: 2,
+      name: 'Your story and your data',
+    });
+    const prepare = page.getByRole('heading', {
+      level: 2,
+      name: 'Prepare your story',
+    });
+    await expect(consent.or(prepare)).toBeVisible();
+    if (await consent.isVisible()) {
+      await page.locator('label').filter({ hasText: ART9 }).click();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    }
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Upload my video' }).click();
+    await step(page, 'Upload your video');
+    await page.getByLabel('Title').fill('Twenty years of searching');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('clip.mp4')));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    const stories = await me.stories();
+    expect(
+      stories.map((s) => [s.primaryFormat, s.status, s.media.length]).sort(),
+    ).toEqual([
+      ['audio', 'editing', 1],
+      ['video', 'editing', 1],
+    ]);
+  });
+
   test('another file replaces the first, dropped onto the page (REQ-SHR-051)', async ({
     page,
     request,

@@ -106,8 +106,12 @@ export interface Draft {
   version: number | null;
   /** Written, video or audio: chosen at the start, or the loaded draft's. */
   format: StoryFormat;
-  /** The format of a draft not created yet (Choose). */
-  setFormat: (format: StoryFormat) => void;
+  /**
+   * A new story (Choose's start, in its format; or a visit to the page that carries on no draft).
+   * A story not created yet keeps what was typed; a draft already on the server is saved and
+   * left as it is, to carry on from "Your drafts", and a new, empty story starts.
+   */
+  startNew: (format?: StoryFormat) => Promise<void>;
   fields: StoryFields;
   status: SaveStatus;
   /**
@@ -547,11 +551,38 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [owner],
   );
 
-  const setFormat = useCallback(
-    (format: StoryFormat) => {
-      if (!state.current.draftId) commit({ ...state.current, format });
+  const startNew = useCallback(
+    async (format?: StoryFormat) => {
+      if (!state.current.draftId) {
+        if (format) commit({ ...state.current, format });
+        return;
+      }
+      // What's typed reaches the server first; if it can't, it stays on this device under the
+      // draft's id, and carrying on with that draft later saves it.
+      if (running.current || dirty(state.current)) await flush();
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      generation.current++;
+      conflict.current = false;
+      unread.current = false;
+      again.current = false;
+      setError(null);
+      setErrorReference(null);
+      setNoAnswer(false);
+      setAgreementNeeded(null);
+      setSubmittedBefore(false);
+      setStatus('idle');
+      commit({
+        draftId: null,
+        version: null,
+        saved: EMPTY_FIELDS,
+        local: EMPTY_FIELDS,
+        createKey: null,
+        createSent: null,
+        format: format ?? 'written',
+      });
     },
-    [commit],
+    [commit, flush],
   );
 
   const knowPicture = useCallback(
@@ -577,7 +608,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     generation: generation.current,
     version: state.current.version,
     format: state.current.format ?? 'written',
-    setFormat,
+    startNew,
     fields: state.current.local,
     status,
     submittedBefore,

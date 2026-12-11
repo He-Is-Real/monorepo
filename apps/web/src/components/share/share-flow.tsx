@@ -110,6 +110,8 @@ function SignedInFlow({
   const guard = useLeaveGuard();
   /** Where to go back to after the consent step, when a save or submission asked for it. */
   const resumeAt = useRef<Step | null>(null);
+  /** The draft id this visit's address holds (?draft=…), so it's written only when it changes. */
+  const addressed = useRef<string | null>(null);
   /** A story is under way (started, or a draft carried on): the steps after Choose can open. */
   const [started, setStarted] = useState(false);
   // The upload step's file and picture, kept here so the steps at the top can tell whether that
@@ -143,7 +145,18 @@ function SignedInFlow({
   }, [step]);
 
   const start = useCallback(async () => {
+    // Read before anything else runs: the page can come back from an earlier visit with its
+    // last story still on it (Next keeps a page's state between visits), and only the address
+    // says whether this visit carries on a draft (?draft=…) or starts at Choose.
+    const id = new URLSearchParams(window.location.search).get('draft');
+    addressed.current = id;
+    if (!id) void draft.startNew();
     setLoaded({ state: 'loading' });
+    setStep('choose');
+    setStarted(false);
+    setFile('none');
+    resetPicture();
+    setMissingDraft(false);
     try {
       const [account, limits, themes, drafts] = await Promise.all([
         calls.account(),
@@ -162,7 +175,6 @@ function SignedInFlow({
         askConsent,
       });
       // Resuming a draft (?draft=…, kept in the address after it was created).
-      const id = new URLSearchParams(window.location.search).get('draft');
       if (id && account.termsOfUse.upToDate) {
         if (askConsent) setStep('consent');
         else {
@@ -255,12 +267,16 @@ function SignedInFlow({
   const again = useAgreeAgain(calls, heading);
   const { agreeing } = again;
 
-  // The draft's id in the address once it exists, so a reload resumes it.
+  // The draft's id in the address once it exists, so a reload resumes it. Only when the id
+  // changes: coming back to the page by a link to /share starts at Choose, not at the last draft.
   useEffect(() => {
-    if (!draft.draftId) return;
+    // The id now: a visit that starts afresh has just put the last draft away (`start`).
+    const id = draft.current().draftId;
+    if (!id || addressed.current === id) return;
+    addressed.current = id;
     const url = new URL(window.location.href);
-    if (url.searchParams.get('draft') === draft.draftId) return;
-    url.searchParams.set('draft', draft.draftId);
+    if (url.searchParams.get('draft') === id) return;
+    url.searchParams.set('draft', id);
     window.history.replaceState(window.history.state, '', url);
   }, [draft.draftId]);
 
@@ -310,8 +326,11 @@ function SignedInFlow({
           <ChooseStep
             heading={heading}
             drafts={drafts}
-            onStart={(format) => {
-              draft.setFormat(format);
+            onStart={async (format) => {
+              await draft.startNew(format);
+              // The address no longer names the draft before (the consent step reads it).
+              addressed.current = null;
+              window.history.replaceState(window.history.state, '', '/share');
               startStory();
               go(after('choose'));
             }}
