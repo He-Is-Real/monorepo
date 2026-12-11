@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-161
+Next id: REQ-SHR-163
 
 ## Contents
 
@@ -123,8 +123,6 @@ Next id: REQ-SHR-161
 - **REQ-SHR-151** A video recording asks for 1080p, or the camera's best below it, at 8 Mbps. [BR7]
 - **REQ-SHR-152** While a recording is only on the device (recording, at its review, or uploading after "Use this"), Back, the steps at the top, "Save Draft and Exit" and the site's links ask "Leave without your recording?", and closing or reloading the page brings the browser's own question. [BR6]
 
-<!-- Awaiting BR19 (not approved): "Continue" asks the same question in the code; add it to REQ-SHR-152 with a BR19 row once the owner answers, or remove it from the code. -->
-
 - **REQ-SHR-153** The front camera opens first; its preview is mirrored and the recording is not; Flip changes camera only before recording starts. [BR10]
 - **REQ-SHR-154** In the Instagram, Facebook or WhatsApp browser, "Record now" shows how to open the page in Safari or Chrome, with "Copy the link"; choosing a file there works with no message. [BR9]
 - **REQ-SHR-155** When the recorder can't start, or stops with nothing kept, the page says why and offers "Use your camera app instead" and "Choose a file", with "Try again" where allowing the camera could help. [BR13]
@@ -133,6 +131,8 @@ Next id: REQ-SHR-161
 - **REQ-SHR-158** On a computer, once the camera or microphone is allowed and before recording, the recorder shows a "Camera" list and a "Microphone" list of the computer's devices ("Microphone" alone for an audio story); a phone or tablet has Flip instead. [BR18]
 - **REQ-SHR-159** When the person picks a camera or microphone from a list, the preview switches to it; the lists are hidden while recording and at the review. [BR18]
 - **REQ-SHR-160** The picked camera and microphone stay picked for the visit, through "Record again" and reopening the recorder; nothing is stored, so loading the page again starts with the browser's own. [BR18]
+- **REQ-SHR-161** From "Record now" until the recording's upload has finished, the upload step's Continue is greyed out; closing the recorder with nothing recorded gives it back. [BR19]
+- **REQ-SHR-162** When the story already has an uploaded video or audio file and the person chooses "Record now", that file is removed from the story; the uploads it counted stay counted. (planned) [BR19]
 
 ## Upload limits
 

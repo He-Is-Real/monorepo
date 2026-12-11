@@ -90,6 +90,7 @@ export function UploadPanel({
   onCounted,
   onVideo,
   onReplaced,
+  onRecordingBusy,
 }: {
   calls: ShareApi;
   owner: string;
@@ -120,6 +121,11 @@ export function UploadPanel({
   onVideo?: (file: File, facts: MediaFacts) => void;
   /** A new file replaced the story's (not carrying on with the same one), which takes the thumbnail off. */
   onReplaced?: () => void;
+  /**
+   * BR19: true from "Record now" until the recording's upload has finished (the recorder open,
+   * or its upload under way, paused or stopped by an error); the step's Continue waits meanwhile.
+   */
+  onRecordingBusy?: (busy: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ at: 'idle' });
   const [problem, setProblem] = useState<React.ReactNode>(null);
@@ -353,7 +359,7 @@ export function UploadPanel({
     });
   }
 
-  useHoldRecording(recorded, phase.at);
+  useHoldRecording(recorded, phase.at, recorderOpen, onRecordingBusy);
 
   function pause() {
     void upload.current?.abort();
@@ -444,14 +450,24 @@ export function UploadPanel({
   );
 }
 
-/** A recording uploading (or stopped part way) is only on this device until it's done (BR6). */
-function useHoldRecording(recorded: number | null, at: Phase['at']) {
+/**
+ * A recording uploading (or stopped part way) is only on this device until it's done (BR6).
+ * BR19: the step hears whether the recorder is open or such an upload is unfinished.
+ */
+function useHoldRecording(
+  recorded: number | null,
+  at: Phase['at'],
+  recorderOpen: boolean,
+  onRecordingBusy: ((busy: boolean) => void) | undefined,
+) {
   const guard = useLeaveGuard();
   const atRisk = recorded !== null && at !== 'done' && at !== 'idle';
   useEffect(() => {
     guard.hold('upload', atRisk ? recorded : null);
   }, [guard, atRisk, recorded]);
   useEffect(() => () => guard.hold('upload', null), [guard]);
+  const busy = recorderOpen || atRisk;
+  useEffect(() => onRecordingBusy?.(busy), [onRecordingBusy, busy]);
 }
 
 /** The TUS upload of the file's bytes straight to Bunny Stream, with the link api-user signed. */

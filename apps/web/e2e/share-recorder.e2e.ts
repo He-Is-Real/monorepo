@@ -429,12 +429,11 @@ test.describe('behaviour', () => {
     expect(videos[0].received).toBe(videos[0].length);
   });
 
-  // Continue asking is built but awaits the owner's answer to BR19 (not yet in REQ-SHR-152).
-  test('“Continue” with a new recording at its review asks first: Stay keeps it, Leave goes on to Details (REQ-SHR-152)', async ({
+  test('from “Record now” until the recording has uploaded, Continue is greyed out (REQ-SHR-161)', async ({
     page,
     request,
   }, info) => {
-    await person(page, request);
+    const me = await person(page, request);
     await imitate(page);
     await toUpload(page);
     // A file first, so the step is complete and Continue can go on.
@@ -442,20 +441,68 @@ test.describe('behaviour', () => {
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
     await page.getByLabel('Choose a file').setInputFiles(path);
     await expect(page.getByText(/^Uploaded: /)).toBeVisible();
-    // Then a recording to replace it, left at its review.
-    await startRecording(page);
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await expect(next).toBeEnabled();
+
+    // Record now: the recorder is open, before and while recording, and at the review.
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await expect(next).toBeDisabled();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeEnabled();
+    await expect(next).toBeDisabled();
+    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await expect(timer(page)).toContainText('0:01');
+    await expect(next).toBeDisabled();
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(recorderScreen(page, 'review')).toBeVisible();
-    const dialog = page.getByRole('dialog', {
-      name: 'Leave without your recording?',
-    });
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: 'Stay' }).last().click();
+    await expect(next).toBeDisabled();
+    // Enter in the title doesn't go on either.
+    await page.getByLabel('Title').press('Enter');
     await expect(recorderScreen(page, 'review')).toBeVisible();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Leave' }).click();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Add some details' }),
+    ).toHaveCount(0);
+
+    // Use this, with the upload held part way: still greyed out.
+    await me.tus({ hold: true });
+    await page.getByRole('button', { name: 'Use this video' }).click();
+    await expect(recorderScreen(page, 'review')).toBeHidden();
+    await expect(page.locator('[data-upload-phase]')).toHaveAttribute(
+      'data-upload-phase',
+      'uploading',
+    );
+    await expect(next).toBeDisabled();
+    // Once it has uploaded, Continue goes on with no question.
+    await me.tus({ hold: false });
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    await expect(next).toBeEnabled();
+    await next.click();
     await step(page, 'Add some details');
+    await expect(
+      page.getByRole('dialog', { name: 'Leave without your recording?' }),
+    ).toHaveCount(0);
+  });
+
+  test('closing the recorder with nothing recorded gives Continue back (REQ-SHR-161)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    const path = info.outputPath('chosen.mp4');
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: /)).toBeVisible();
+    const next = page.getByRole('button', { name: 'Continue', exact: true });
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await expect(next).toBeDisabled();
+    await recorderScreen(page, 'intro')
+      .getByRole('button', { name: 'Back' })
+      .click();
+    await expect(next).toBeEnabled();
   });
 
   test('Leave on a way out that goes nowhere (the step already showing) keeps the recording and the question (REQ-SHR-152)', async ({

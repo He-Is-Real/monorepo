@@ -15,9 +15,9 @@ import { primary, secondary } from '../step-layout';
 /**
  * "Leave without your recording?" (BR6, REQ-SHR-152): while a recording is only on this device
  * (being recorded, at its review, or uploading after "Use this"), the ways off the upload step
- * (Back, the steps at the top, Continue, "Save Draft and Exit") ask first, and closing or
- * reloading the page brings the browser's own question. The one exception to REQ-SHR-053.
- * Continue asking too awaits the owner's answer to BR19; it is not in REQ-SHR-152 until then.
+ * (Back, the steps at the top, "Save Draft and Exit") ask first, and closing or reloading the
+ * page brings the browser's own question. The one exception to REQ-SHR-053. Continue needs no
+ * question: it waits, greyed out, until the recording has uploaded (BR19).
  *
  * The recorder and the upload panel each say what they hold (`hold`); the flow asks before it
  * moves (`ask`).

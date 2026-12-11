@@ -63,6 +63,15 @@ export async function person(
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
       ).json()) as { requests: number; videos: Upload[] },
+    /** What the TUS server does with the next PATCHes: hold them until told otherwise. */
+    tus: async (set: { hold: boolean }) =>
+      expect(
+        (
+          await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}/tus`, {
+            data: set,
+          })
+        ).status(),
+      ).toBe(204),
     /** Sets which versions this person agreed to, so a newer one asks again. */
     agreements: async (set: { terms?: number; testimony?: number }) =>
       expect(
