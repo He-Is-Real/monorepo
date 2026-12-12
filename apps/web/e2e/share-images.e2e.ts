@@ -881,6 +881,47 @@ test.describe('behaviour', () => {
     await expect(page.locator('[data-picture-preview]')).toBeVisible();
   });
 
+  test('Remove picture refused because another tab changed the story asks to reload and takes nothing off; Reload keeps the picture (REQ-SAV-001, REQ-ERR-016)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await written(page);
+    await choose(page, 900, 1200);
+    await expect(page.getByText('Picture added.')).toBeVisible();
+    const [first] = (await me.uploads()).images;
+    const patches: { body: string; status: number }[] = [];
+    page.on('response', (r) => {
+      if (r.request().method() === 'PATCH')
+        patches.push({
+          body: r.request().postData() ?? '',
+          status: r.status(),
+        });
+    });
+
+    // Another tab saves a new title; this tab, with nothing typed since, doesn't know yet.
+    await me.editElsewhere(first.story, { title: 'From the other tab' });
+    await page.getByRole('button', { name: 'Remove picture' }).click();
+
+    // The removal is sent once at this tab's version, refused, and never sent again.
+    await expect(
+      alert(
+        page,
+        'This story was changed in another tab or window. Reload to see the latest version.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByText('Picture removed.')).toHaveCount(0);
+    expect(patches).toEqual([
+      { body: expect.stringContaining('image'), status: 412 },
+    ]);
+
+    // Reload: the other tab's title, and the picture still on the story.
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(page.locator('[data-picture-preview]')).toBeVisible();
+    expect(patches).toHaveLength(1);
+  });
+
   test('a picture request refused because another tab changed the story asks to reload, and nothing is asked again at the newer version (REQ-SAV-001)', async ({
     page,
     request,
