@@ -2,8 +2,12 @@
  * The browser's small error reports (Joel 22–24 Nov 2026): when the page crashes
  * in the browser (`browser_crash`), or one of its calls to our APIs got no answer
  * (`no_answer`: offline, a timeout), it tells api-user the reference it showed, the page's path
- * and the kind (`POST /v1/error-reports`, which writes one log line). Server errors are never
- * reported from here: anyone can read their own network traffic, so the servers log those.
+ * and the kind (`POST /v1/error-reports`, which writes one log line). A player frame left in a
+ * hidden page is reported the same way (CPF3 A, Joel 2026-12-11; player-frame.tsx): still there
+ * after its time ran out (`player_lingered`), or loading a player again after it was blanked
+ * (`player_restored`). Nobody is shown a reference for those, so each report makes a new one.
+ * Server errors are never reported from here: anyone can read their own network traffic, so the
+ * servers log those.
  *
  * Held in this page's memory only, never the browser's storage (device storage law), and
  * dropped if the page closes first. A "no answer" report waits until the connection is back:
@@ -11,10 +15,12 @@
  * report is tried three times at most (the retries rule), then dropped: an outage longer
  * than about a minute and a half goes unreported (low stakes; the servers log their own side).
  */
+import { newReference } from './reference';
 import { MAX_TRIES } from './retries';
 
 /** What went wrong (api-user's `ErrorReport.kind`). */
-export type ErrorReportKind = 'browser_crash' | 'no_answer';
+export type ErrorReportKind =
+  'browser_crash' | 'no_answer' | 'player_lingered' | 'player_restored';
 
 export interface ErrorReport {
   reference: string;
@@ -65,6 +71,17 @@ export function reportBrowserCrash(reference: string): void {
 export function reportNoAnswer(reference: string): void {
   add({ reference, route: currentRoute(), kind: 'no_answer' });
   schedule();
+}
+
+/**
+ * A player frame stayed in its hidden page, or loaded a player again: report it now, under a new
+ * reference. The report never holds the player's address (a signed URL).
+ */
+export function reportPlayer(
+  kind: 'player_lingered' | 'player_restored',
+): void {
+  add({ reference: newReference(), route: currentRoute(), kind });
+  void flushErrorReports();
 }
 
 function schedule(): void {

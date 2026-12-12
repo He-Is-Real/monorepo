@@ -71,14 +71,14 @@ fields it has seen; the full list is `libs/logging/src/fields.ts`), so check the
 
 ## The events
 
-| `event`        | One per                                      | Has `ref`                     |
-| -------------- | -------------------------------------------- | ----------------------------- |
-| `request`      | API or website request                       | yes                           |
-| `job`          | media job at the worker; call to the writer  | yes                           |
-| `search`       | search (terms plain, who searched hashed)    | **no**, nothing joins it      |
-| `error`        | unexpected error, the moment it happens      | yes, with `stack_trace`       |
-| `error_report` | browser crash or "no answer" (website build) | yes                           |
-| (none)         | start-up, background work                    | no (`ref` if after a request) |
+| `event`        | One per                                     | Has `ref`                     |
+| -------------- | ------------------------------------------- | ----------------------------- |
+| `request`      | API or website request                      | yes                           |
+| `job`          | media job at the worker; call to the writer | yes                           |
+| `search`       | search (terms plain, who searched hashed)   | **no**, nothing joins it      |
+| `error`        | unexpected error, the moment it happens     | yes, with `stack_trace`       |
+| `error_report` | browser crash, "no answer" or stuck player  | yes                           |
+| (none)         | start-up, background work                   | no (`ref` if after a request) |
 
 Main fields: `ref`, `service.name`, `http.route`, `http.status_code`, `http.duration_ms`,
 `outcome` (`ok`, `input_refused`, `not_found`, `rate_limited`, `restarting`, `refused`, `error`),

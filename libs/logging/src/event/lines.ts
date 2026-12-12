@@ -143,11 +143,26 @@ export function writeErrorLine(
 }
 
 /** What a browser's error report says went wrong. */
-export type ErrorReportKind = 'browser_crash' | 'no_answer';
+export type ErrorReportKind =
+  'browser_crash' | 'no_answer' | 'player_lingered' | 'player_restored';
+
+/**
+ * A player frame left in a hidden page is an ERROR (CPF3 A, Joel 2026-12-11): a person may hear
+ * or see a story they left. The others stay WARNING.
+ */
+const ERROR_REPORT_SEVERITY: Record<ErrorReportKind, 'WARNING' | 'ERROR'> = {
+  browser_crash: 'WARNING',
+  no_answer: 'WARNING',
+  player_lingered: 'ERROR',
+  player_restored: 'ERROR',
+};
 
 export interface ErrorReportInput {
   service: ServiceFields | string;
-  /** The reference the person was shown: a UUID v7 the browser made. */
+  /**
+   * A UUID v7 the browser made: the reference the person was shown, or for a player report
+   * (shown to nobody) a new one for that report.
+   */
   reference: string;
   /** The page's path, never its query (which can hold search words). */
   route: string;
@@ -159,8 +174,9 @@ export interface ErrorReportInput {
  * The browser's small report of a failure the servers couldn't see (Joel 22–24 Nov
  * 2026): `event: "error_report"` with the person's reference as its `ref` (and the trace field),
  * so searching the reference finds it; the page's route and the kind (`browser_crash`,
- * `no_answer`); who sent it, plain like every request's `client`. Nothing else: the browser
- * never sends details of an error. Never throws.
+ * `no_answer`, `player_lingered`, `player_restored`); who sent it, plain like every request's
+ * `client`. Nothing else: the browser never sends details of an error. WARNING, except the two
+ * player kinds at ERROR (`ERROR_REPORT_SEVERITY`). Never throws.
  */
 export function writeErrorReport(
   input: ErrorReportInput,
@@ -189,9 +205,10 @@ export function writeErrorReport(
         device: kind.device,
       },
     });
+    const severity = ERROR_REPORT_SEVERITY[input.kind];
     emit(
-      'WARNING',
-      logEntry('WARNING', `browser reported ${input.kind}`, fields, now),
+      severity,
+      logEntry(severity, `browser reported ${input.kind}`, fields, now),
     );
   } catch {
     countFailedLogWrite();

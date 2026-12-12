@@ -182,6 +182,13 @@ test.describe('behaviour', () => {
     );
     await expect(page).toHaveURL(/\/stories\/play-test-audio$/);
     await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
+    // The blanked frame leaves the hidden page in React's next, lower-priority render. Until then
+    // Back would put the player back in it (the tab's history remembers each frame's page). It
+    // has 1 s, the time after which the website reports it (CPF2 A, Joel 2026-12-12).
+    await expect(page.locator(`iframe[title="Video: ${VIDEO}"]`)).toHaveCount(
+      0,
+      { timeout: 1_000 },
+    );
 
     // One Back leaves the story page (unloading the frame added no history of its own), and the
     // card's player isn't asked for again, not even for a moment.

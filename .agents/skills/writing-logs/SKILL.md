@@ -76,7 +76,11 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
     details of a server-side error: anyone can read their own network traffic. Only failures the
     servers can't see send a small `error_report` (reference, route, kind) to api-user: a crash in
     our JavaScript (`kind: "browser_crash"`), and a request that got no answer (offline, timeout;
-    `kind: "no_answer"`, Joel 24 Nov), sent once the page can reach us again. Held in
+    `kind: "no_answer"`, Joel 24 Nov), sent once the page can reach us again; both at WARNING.
+    A player frame left in a page the person moved away from is sent at once, at ERROR (CPF3 A,
+    Joel 2026-12-11): still there 1 s after (`kind: "player_lingered"`), or loading its player
+    again (`kind: "player_restored"`), each under a new UUID v7 reference, never with the
+    player's address (a signed URL). Held in
     memory only, never the browser's storage; if the page closes first, nothing is sent.
 11. **Deployment details on every entry (Joel 24 Nov).** Every line carries the `service`
     group: `name`, `version` (the git commit the image was built from), `revision`, `env`, and on

@@ -25,6 +25,8 @@ const ROUTE = /^\/[^?#\s]{0,299}$/;
 const KINDS: ReadonlySet<string> = new Set<ErrorReportKind>([
   'browser_crash',
   'no_answer',
+  'player_lingered',
+  'player_restored',
 ]);
 const FIELDS: ReadonlySet<string> = new Set(['reference', 'route', 'kind']);
 
@@ -68,21 +70,26 @@ function parseReport(body: unknown): {
     throw invalid('/route', "the page's path");
   }
   if (typeof kind !== 'string' || !KINDS.has(kind)) {
-    throw invalid('/kind', 'browser_crash or no_answer');
+    throw invalid(
+      '/kind',
+      'browser_crash, no_answer, player_lingered or player_restored',
+    );
   }
   return { reference, route, kind: kind as ErrorReportKind };
 }
 
 /**
  * `POST /v1/error-reports` (Joel 22–24 Nov 2026): the browser's small report of a
- * failure our servers couldn't see, a crash in our JavaScript or a call that got no answer. It
- * writes one `event: "error_report"` line with the person's reference, and stores nothing,
+ * failure our servers couldn't see, a crash in our JavaScript or a call that got no answer, and
+ * (CPF3 A, Joel 2026-12-11) a player frame left in a hidden page: still there after 1 s, or
+ * loading its player again. It writes one `event: "error_report"` line with the report's
+ * reference (WARNING; ERROR for the two player kinds), and stores nothing,
  * so it answers while the database is restarting too.
  * Anyone may send one, signed in or not; it's rate-limited per address (`errorReports`). Server
  * errors are never reported this way: the servers log those themselves.
  */
 @NoRoleRequired(
-  'The browser reports its own crashes and unanswered calls, signed in or not; ids only',
+  'The browser reports its own crashes, unanswered calls and stuck players, signed in or not; ids only',
 )
 @AvailableWithoutDatabase()
 @Controller(ERROR_REPORTS_PATH.slice(1))

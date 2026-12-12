@@ -101,6 +101,44 @@ describe('api-user error reports', () => {
     ]);
   });
 
+  // A player frame left in a hidden page (CPF3 A, Joel 2026-12-11): ERROR, with nothing but the
+  // report's own reference, the page and the kind (never the player's signed address).
+  it.each(['player_lingered', 'player_restored'])(
+    'writes %s at ERROR, with only the reference, the page and the kind',
+    async (kind) => {
+      const reference = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d259';
+      const trace = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d204';
+      const res = await send(
+        { reference, route: '/stories/a-story', kind },
+        trace,
+      );
+      expect(res.status).toBe(204);
+      expect(reports()).toEqual([
+        expect.objectContaining({
+          severity: 'ERROR',
+          ref: reference,
+          message: `browser reported ${kind}`,
+          report: { route: '/stories/a-story', kind },
+        }),
+      ]);
+      // The request's own event keeps no body, as for every report.
+      expect((await requestEvent(trace))['request']).toBeUndefined();
+      expect(JSON.stringify(lines)).not.toMatch(/token=|\/embed\//);
+    },
+  );
+
+  it('keeps a crash and a call with no answer at WARNING', async () => {
+    for (const kind of ['browser_crash', 'no_answer']) {
+      const res = await send({
+        reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25a',
+        route: '/',
+        kind,
+      });
+      expect(res.status).toBe(204);
+    }
+    expect(reports().map((l) => l['severity'])).toEqual(['WARNING', 'WARNING']);
+  });
+
   it('refuses anything but a reference, a path and a known kind', async () => {
     for (const body of [
       { reference: 'not-a-uuid', route: '/', kind: 'browser_crash' },

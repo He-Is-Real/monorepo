@@ -1082,8 +1082,11 @@ paths:
         Browser error reports (Joel, 22 and 24 Nov 2026; `project/context/research/logging.html`). When the
         page crashes in the browser (`browser_crash`), or one of its calls got no answer (`no_answer`,
         sent once the page can reach us again), the browser sends the reference it showed the person,
-        the page's path and the kind. api-user writes one `event: "error_report"` log line with that
-        reference and stores nothing. Server errors are never reported this way: the servers log
+        the page's path and the kind. A player frame left in a page the person moved away from is
+        reported too (CPF3 A, Joel 2026-12-11): still there 1 s after (`player_lingered`), or loading
+        its player again (`player_restored`), each under a new reference. api-user writes one
+        `event: "error_report"` log line with that reference (WARNING; ERROR for the two player
+        kinds) and stores nothing. Server errors are never reported this way: the servers log
         them. No sign-in needed (no `Authorization`); rate-limited per address like other public
         calls, and a limited caller gets the generic `500`. It answers while the database is
         restarting too.
