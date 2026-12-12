@@ -2,9 +2,9 @@
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
 Data: a story file's transcript (planned); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-014
+Next id: REQ-TRN-015
 
-The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
+The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: the fillers, the languages, every number, the limits and the set of rule ids. Change both in one pull request.
 
 ## The transcript step
 
@@ -16,18 +16,19 @@ The transcript step turns the speech recognition's timed segments into the trans
   Example: a segment that was only "Uh.".
 - **REQ-TRN-004** When the transcript step starts a paragraph, or a segment follows one ending in `.`, `?` or `!`, it capitalises that segment's first letter. [TC6]
 - **REQ-TRN-005** When a segment ends in `.`, `?` or `!`, the transcript step ends the paragraph there if it has at least 40 words and the next segment starts at least 0.4 seconds later, or if it has at least 100 words. [TC6]
-- **REQ-TRN-006** When the transcript step makes a paragraph, the paragraph's start time is its first segment's start time. [TC6]
-- **REQ-TRN-007** When the transcript step writes a transcript, each paragraph starts with its start time rounded down to the second, as `[m:ss]` under an hour and `[h:mm:ss]` from an hour, then one space. One blank line separates paragraphs. [TC1]
-  Example: `[0:05] Hello, my name is…`, `[59:59] And so…` and `[1:02:05] He was there…`.
+- **REQ-TRN-006** When the transcript step makes a paragraph, the paragraph's start is its first segment's start in whole milliseconds from the start of the file, rounded down. [TC1]
+- **REQ-TRN-007** When the transcript step finishes, it gives a list of paragraphs, each with its start in milliseconds and its text on one line, starts strictly increasing. That list is the planned shape of a story file's transcript. [TC1]
+  Not: times written into the text, such as `[1:47] And so…`.
 - **REQ-TRN-008** The transcript step changes no other word: it adds, reorders and corrects none, keeps repeated and misheard words, and uses no language model. [TC6]
   Example: "and and and" stays, and so does a misheard name.
+- **REQ-TRN-009** When a segment would take a paragraph past 10,000 characters, the transcript step starts a new paragraph before it. A transcript over 5,000 paragraphs or 200,000 characters in all is refused whole, never cut. [TC1]
 
 These rules are revisited when more stories come through.
 
 ## Where the transcript and captions go
 
-- **REQ-TRN-009** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. (planned) [TC4]
-- **REQ-TRN-010** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. (planned) [TC5]
-- **REQ-TRN-011** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. (planned) [TC3]
-- **REQ-TRN-012** When the system transcribes a file, it uploads captions keeping every word to the video host as WebVTT; our database never stores captions, and the video host's own transcription stays off. (planned) [TC2]
-- **REQ-TRN-013** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. (planned) [TC1]
+- **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. (planned) [TC4]
+- **REQ-TRN-011** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. (planned) [TC5]
+- **REQ-TRN-012** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. (planned) [TC3]
+- **REQ-TRN-013** When the system transcribes a file, it uploads captions keeping every word to the video host as WebVTT; our database never stores captions, and the video host's own transcription stays off. (planned) [TC2]
+- **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. (planned) [TC1]
