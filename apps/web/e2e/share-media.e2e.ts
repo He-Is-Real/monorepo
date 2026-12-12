@@ -277,6 +277,47 @@ async function audioDraft(page: Page, info: TestInfo) {
   await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
 }
 
+type Person = Awaited<ReturnType<typeof person>>;
+interface Draft {
+  id: string;
+  title: string;
+  /** Its one file at the video host. */
+  video: string;
+}
+
+/** The person's one story, an audio draft with its file uploaded: what it is now. */
+async function openDraft(me: Person): Promise<Draft> {
+  const [story] = await me.stories();
+  const files = (await me.uploads()).videos.filter((v) => v.story === story.id);
+  expect(files.map((v) => [v.done, v.deleted])).toEqual([[true, false]]);
+  return { id: story.id, title: story.title, video: files[0].id };
+}
+
+/**
+ * The draft is as it was (same story, title and file, still a draft with that file), and its
+ * Continue on Choose still opens it.
+ */
+async function draftKept(page: Page, me: Person, draft: Draft) {
+  const story = (await me.stories()).find((s) => s.id === draft.id);
+  expect(
+    story && [
+      story.primaryFormat,
+      story.status,
+      story.title,
+      story.media.length,
+    ],
+  ).toEqual(['audio', 'editing', draft.title, 1]);
+  const files = (await me.uploads()).videos.filter((v) => v.story === draft.id);
+  expect(files.map((v) => [v.id, v.done, v.deleted])).toEqual([
+    [draft.video, true, false],
+  ]);
+  await page.getByRole('button', { name: '1. Choose' }).click();
+  await carryOn(page, draft.title, 'Upload your audio file');
+  await expect(page.getByLabel('Title')).toHaveValue(draft.title);
+  // Its own file, as uploaded earlier in this visit.
+  await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+}
+
 const phase = (page: Page) => page.locator('[data-upload-phase]');
 /** The page's alert saying this (Next.js keeps an empty route announcer alert too). */
 const alert = (page: Page, text: string) =>
@@ -643,12 +684,8 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page, 'Audio');
-    await page.getByLabel('Title').fill('My testimony, spoken');
-    await page
-      .getByLabel('Choose a file')
-      .setInputFiles(clip(info.outputPath('spoken.mp3')));
-    await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+    await audioDraft(page, info);
+    const draft = await openDraft(me);
     await page.getByRole('button', { name: '1. Choose' }).click();
     await step(page, 'How would you like to share?');
     await page
@@ -660,18 +697,50 @@ test.describe('behaviour', () => {
     await step(page, 'Prepare your story');
     await page.getByRole('button', { name: 'Upload my video' }).click();
     await step(page, 'Upload your video');
+    await expect(page.getByLabel('Title')).toHaveValue('');
     await page.getByLabel('Title').fill('Twenty years of searching');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
     await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
-    const stories = await me.stories();
+    const video = (await me.stories()).filter((s) => s.id !== draft.id);
     expect(
-      stories.map((s) => [s.primaryFormat, s.status, s.media.length]).sort(),
-    ).toEqual([
-      ['audio', 'editing', 1],
-      ['video', 'editing', 1],
-    ]);
+      video.map((s) => [s.primaryFormat, s.status, s.title, s.media.length]),
+    ).toEqual([['video', 'editing', 'Twenty years of searching', 1]]);
+    await draftKept(page, me, draft);
+  });
+
+  test('back on Choose from an audio draft, “Share my audio” starts a new audio story and leaves the draft as it was (REQ-SHR-001, REQ-SHR-164)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await audioDraft(page, info);
+    const draft = await openDraft(me);
+    await page.getByRole('button', { name: '1. Choose' }).click();
+    await step(page, 'How would you like to share?');
+    await page
+      .locator('label')
+      .filter({ hasText: 'Upload an audio file' })
+      .click();
+    await page.getByRole('button', { name: 'Share my audio' }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Upload my audio file' }).click();
+    await step(page, 'Upload your audio file');
+    // A new story: nothing carried over from the draft.
+    await expect(page.getByLabel('Title')).toHaveValue('');
+    await expect(page.getByText(/^Uploaded: /)).toHaveCount(0);
+    await expect(page.getByText(/^This story already has/)).toHaveCount(0);
+    await page.getByLabel('Title').fill('A second testimony');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('second.mp3')));
+    await expect(page.getByText(/^Uploaded: second\.mp3/)).toBeVisible();
+    const fresh = (await me.stories()).filter((s) => s.id !== draft.id);
+    expect(
+      fresh.map((s) => [s.primaryFormat, s.status, s.title, s.media.length]),
+    ).toEqual([['audio', 'editing', 'A second testimony', 1]]);
+    await draftKept(page, me, draft);
   });
 
   // Codex review of PR 438: the page shown again while the audio draft's edit was still saving.
