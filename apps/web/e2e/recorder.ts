@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type APIRequestContext, expect, type Page } from './policy-watch';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from './policy-watch';
+import { DEVICES } from './devices';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // What the share page's recorder tests share (share-recorder.e2e.ts, and the iPhone-style
@@ -112,13 +118,21 @@ export async function toUpload(
   await page.getByLabel('Title').fill('Recorded in the page');
 }
 
+/** Chrome on an Android phone: a browser that opens the camera app from `capture`. */
+export const ANDROID_CHROME =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
 /** How this Chromium is made to behave, from the page's first script. */
 export interface Imitation {
   /** The types MediaRecorder says it records (`isTypeSupported`); all of Chromium's when unset. */
   types?: string[];
   /** No MediaRecorder at all (an old browser). */
   noRecorder?: boolean;
-  /** The browser's user agent (an in-app browser). */
+  /**
+   * The browser's user agent (an in-app browser, a touch-screen computer). Unset: Chrome on an
+   * Android phone on a touch project (headless Chromium keeps its desktop one there), Chromium's
+   * own on a computer.
+   */
   userAgent?: string;
   /**
    * What the browser says this site's camera and microphone setting is
@@ -130,35 +144,55 @@ export interface Imitation {
 /**
  * Makes this Chromium behave as `as` says, and keeps hooks a test reaches with `page.evaluate`:
  * `__gumError` (getUserMedia refuses with that error's name while set), `__constraints` (what it
- * was asked for), `__inClick` (for each call, whether it came straight from the person's click:
- * the browser's user activation), `__streams` (what it gave), `__recorders` and `__recorderOptions` (each
+ * was asked for), `__inClick` (for each call, whether the person's click or key press was still
+ * live: the browser's user activation), `__calls` (in order, each call to getUserMedia `gum`,
+ * `permissions.query` `query` and `enumerateDevices` `enumerate`), `__streams` (what it gave), `__recorders` and `__recorderOptions` (each
  * MediaRecorder and its options) and `__noMemory` (putting a recording together fails, as on a
  * phone short of memory).
  */
 export async function imitate(page: Page, as: Imitation = {}) {
+  const touch = DEVICES.find(
+    (d) => d.name === test.info().project.name,
+  )?.mobile;
+  if (touch && !as.userAgent) as = { ...as, userAgent: ANDROID_CHROME };
   await page.addInitScript((as: Imitation) => {
     const w = window as unknown as Record<string, unknown>;
     w['__constraints'] = [];
     w['__inClick'] = [];
+    w['__calls'] = [];
+    const log = (call: string) => (w['__calls'] as string[]).push(call);
     w['__streams'] = [];
     w['__recorders'] = [];
     if (as.userAgent) {
+      const ua = as.userAgent;
       Object.defineProperty(Navigator.prototype, 'userAgent', {
-        get: () => as.userAgent,
+        get: () => ua,
+      });
+      // A Chromium browser's client hints agree with its user agent.
+      Object.defineProperty(Navigator.prototype, 'userAgentData', {
+        get: () => ({ mobile: /\bMobile\b/.test(ua) }),
       });
     }
     const permission = as.permission;
-    if (permission && navigator.permissions) {
+    if (navigator.permissions) {
       const query = navigator.permissions.query.bind(navigator.permissions);
-      navigator.permissions.query = (d: PermissionDescriptor) =>
-        ['camera', 'microphone'].includes(d.name)
+      navigator.permissions.query = (d: PermissionDescriptor) => {
+        log('query');
+        return permission && ['camera', 'microphone'].includes(d.name)
           ? Promise.resolve({ state: permission } as PermissionStatus)
           : query(d);
+      };
     }
     const md = navigator.mediaDevices;
     if (md) {
+      const enumerate = md.enumerateDevices.bind(md);
+      md.enumerateDevices = () => {
+        log('enumerate');
+        return enumerate();
+      };
       const real = md.getUserMedia.bind(md);
       md.getUserMedia = async (c?: MediaStreamConstraints) => {
+        log('gum');
         (w['__constraints'] as unknown[]).push(c);
         (w['__inClick'] as boolean[]).push(navigator.userActivation.isActive);
         const error = w['__gumError'] as string | undefined;
@@ -195,6 +229,27 @@ export async function imitate(page: Page, as: Imitation = {}) {
     };
   }, as);
 }
+
+/** From here on, the camera calls are counted afresh. */
+export const clearCalls = (page: Page) =>
+  page.evaluate(() => {
+    const w = window as unknown as { __inClick: boolean[]; __calls: string[] };
+    w.__inClick = [];
+    w.__calls = [];
+  });
+
+/**
+ * The page's calls since `clearCalls`, in order: getUserMedia `gum`, `permissions.query` `query`
+ * and `enumerateDevices` `enumerate`.
+ */
+export const order = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __calls: string[] }).__calls);
+
+/** For each getUserMedia call since `clearCalls`, whether the person's click or key press was live. */
+export const inClick = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __inClick: boolean[] }).__inClick,
+  );
 
 /** The page's last camera or microphone stream's tracks end, as on a locked iPhone. */
 export async function cutCamera(page: Page) {

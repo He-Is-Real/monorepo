@@ -5,15 +5,16 @@ import { Heading, Icon, Notice, Text } from '@heisreal/web-ui';
 import { ACCEPT, type UploadFormat } from '../media-file';
 import { primary, secondary } from '../step-layout';
 import type { CameraProblem } from './capture';
-import { touchScreen } from './touch-screen';
+import { opensCameraApp } from './camera-app';
 
 /**
  * The recorder's screens around the camera: before asking for it (mockup 2), inside Instagram,
  * Facebook or WhatsApp (BR9, mockup 8), and the camera-blocked screen (BR13, mockup 7). Every
  * one of them has a way to a file: "Choose a file", and where the recorder can't run, on a phone
  * or tablet, "Use your camera app instead" (a file input that opens the phone's camera app). A
- * computer gets no camera app button: its browser ignores `capture` and opens the file chooser,
- * and a page can't open a computer's camera app (REQ-SHR-155). What either gives goes through the
+ * computer, touch screen or not, gets no camera app button: its browser ignores `capture` and
+ * opens the file chooser, and a page can't open a computer's camera app (camera-app.ts,
+ * REQ-SHR-155). What either gives goes through the
  * same checks and upload as a chosen file.
  */
 
@@ -71,7 +72,7 @@ export function OtherWays({
 }) {
   return (
     <>
-      {touchScreen() && (
+      {opensCameraApp() && (
         <FileButton format={format} capture onFile={onFile}>
           <Icon name={format === 'video' ? 'camera' : 'microphone'} />
           {format === 'video'
@@ -245,8 +246,8 @@ function why(
 
 /**
  * How to allow the camera and microphone again. When the site's setting blocks them, the browser
- * never asks again by itself: the person changes the setting (the camera icon in the address bar,
- * or the icon at the start of the address). Otherwise Try again asks again; if it still doesn't,
+ * never asks again by itself: the person allows them or removes the block in the site's settings
+ * (the icon at the start of the address, or the camera icon in the address bar). Otherwise Try again asks again; if it still doesn't,
  * the device's own privacy settings keep the browser from the camera.
  */
 function AllowSteps({
@@ -256,18 +257,20 @@ function AllowSteps({
   format: UploadFormat;
   siteBlocked: boolean;
 }) {
-  const devices = format === 'video' ? 'Camera and Microphone' : 'Microphone';
-  const icon = format === 'video' ? 'camera' : 'microphone';
+  // Worded for Chrome, Edge and Firefox alike: Firefox's panel removes a block rather than
+  // offering Allow, so the steps say "allow, or remove the block".
+  const device = DEVICE[format];
+  const icon = `the icon at the start of the address, or the ${format === 'video' ? 'camera' : 'microphone'} icon in the address bar`;
   const steps = siteBlocked
     ? [
-        `Select the ${icon} icon in the address bar, or the icon at the start of the address (on a phone, tap it), to open this site’s settings.`,
-        `Set ${devices} to Allow.`,
-        'Come back and choose Try again.',
+        `Open this site’s settings: select ${icon} (on a phone, tap it).`,
+        `Allow the ${device}, or remove the block.`,
+        'Come back and choose Try again. When your browser asks, choose Allow.',
       ]
     : [
         'Choose Try again. When your browser asks, choose Allow.',
-        `If it doesn’t ask, select the icon at the start of the address (on a phone, tap it) and set ${devices} to Allow.`,
-        `If they’re already allowed, open this device’s privacy settings, allow your browser to use the ${DEVICE[format]}, then choose Try again.`,
+        `If it doesn’t ask, open this site’s settings from ${icon}, then allow the ${device} or remove the block.`,
+        `If they’re already allowed, open this device’s privacy settings, allow your browser to use the ${device}, then choose Try again.`,
       ];
   return (
     <ol className="mt-3 list-decimal space-y-1 pl-5">

@@ -1,8 +1,9 @@
 import { TOUCH_SCREEN } from '@heisreal/web-ui';
 
 /**
- * A phone or tablet (a touch-first screen) rather than a computer: the lists on a computer, Flip
- * on a phone or tablet (BR10, BR18), and the camera app only on a phone or tablet (REQ-SHR-155).
+ * A touch-first screen (a phone or tablet) rather than a mouse or trackpad: the lists on a
+ * computer, Flip on a phone or tablet (BR10, BR18). Not whether the camera app opens: that is
+ * camera-app.ts.
  */
 export const touchScreen = () =>
   typeof window !== 'undefined' &&
