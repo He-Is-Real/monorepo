@@ -638,7 +638,7 @@ test.describe('behaviour', () => {
     ]);
   });
 
-  test('back on Choose from an audio draft, “Share my video” starts a new video story and leaves the draft as it was (REQ-SHR-001, REQ-SHR-003)', async ({
+  test('back on Choose from an audio draft, “Share my video” starts a new video story and leaves the draft as it was (REQ-SHR-001, REQ-SHR-003, REQ-SHR-164)', async ({
     page,
     request,
   }, info) => {
