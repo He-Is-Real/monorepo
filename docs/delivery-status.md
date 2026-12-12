@@ -178,13 +178,14 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 Bring in the 24 existing testimonies. Before that:
 
-- ⚪ The consent, terms and privacy texts are checked and published for real
+- ⚪ The consent, terms and privacy texts, including the privacy notice's line on browser recordings, are checked and published for real
 - ⚪ Video, audio and picture links expire within about an hour, and deleting an account cuts them
   off ("Download my data" keeps its 7-day links)
 - ⚪ The temporary database build is replaced by the official release
 - ⚪ The automatic planning account stops reading dev's logs
 - ✅ Other websites can't show our pages inside a frame, and every answer carries the basic browser safety settings
 - 🟡 The website's list of allowed outside sites only reports for now; the tests now fail on anything it would block, and it starts blocking once they run clean on dev
+- ⚪ The manual tests on real phones and a computer are run, including the browser recorder's
 
 ## Go live ⚪
 
@@ -211,6 +212,7 @@ Bring in the 24 existing testimonies. Before that:
   more; waiting for Joel
 - ⚪ Decide the spam and safety checks on sharing: a check that a person is not a robot on the share
   form, a verified email before the first story, and virus scanning of uploads
+- ⚪ The video host on the real site keeps browser recordings at 1080p
 - ⚪ Moving off Squarespace
 
 ## Emails ⚪
@@ -220,12 +222,10 @@ Bring in the 24 existing testimonies. Before that:
 
 ## Recording in the browser 🟡
 
-- 🟡 Record video or audio on the share page, on a phone or a computer, then upload it like a file;
-  built, waiting for review and for Joel's check on a real iPhone and Android phone
+- ✅ Record video or audio on the share page, on a phone or a computer, then upload it like a file
 - ✅ The privacy notice says a recording stays on the device until it is used
-- 🟡 On a computer, choose which camera and microphone to record with; built, waiting for review
-- 🟡 Choosing to record after uploading a file keeps that file until "Use and upload this file",
-  also after a reload; Continue waits until the recording has uploaded; built, waiting for review
+- ✅ On a computer, choose which camera and microphone to record with
+- ✅ Recording after uploading a file keeps that file until "Use and upload this file", also after a reload; Continue waits for the recording's upload
 - ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪
