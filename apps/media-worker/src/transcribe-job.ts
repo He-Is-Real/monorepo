@@ -50,6 +50,16 @@ export async function transcribeJob(
       return stopped ?? end.done({ step: 'sound', delivery: 'RETRY' });
     }
     if ('failure' in result) return end.fail(result.failure);
+    // TC9: a worker whose recogniser can't run must not use the job's tries up at the writer: the
+    // job goes back to the queue for any worker with transcription on (three times at most from
+    // here, then marked taken and left open for the evening resends).
+    if ('unavailable' in result) {
+      return end.done({
+        step: 'recogniser_unavailable',
+        code: result.unavailable,
+        delivery: 'RETRY',
+      });
+    }
     const answer = transcriptAnswer(result.recognition);
     if ('failure' in answer) return end.fail(answer.failure);
     return tellTranscript(job, answer, deps, end);

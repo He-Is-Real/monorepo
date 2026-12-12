@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
+import { isImageName } from './parakeet';
 import { isPicture } from './render';
 
 const LIBRARY = /^[0-9]{1,12}$/;
@@ -19,29 +20,33 @@ export interface WorkerSettings {
   port: number;
   appApiToken: string;
   /**
-   * Whether this worker also takes transcribe jobs (TRANSCRIBE_ENABLED, TC9): off unless set to
-   * exactly `true`. Dapr then also loads the transcribe-jobs component (dapr/transcribe/) and the
-   * worker asks for that topic too.
+   * With transcription on (TRANSCRIBE_ENABLED, TC9), the speech recogniser's image
+   * (RECOGNISER_IMAGE: parakeet.ts); null with it off. Dapr then also loads the transcribe-jobs
+   * component (dapr/transcribe/) and the worker asks for that topic too.
    */
-  transcribe: boolean;
+  recogniserImage: string | null;
 }
 
 /**
  * TRANSCRIBE_ENABLED (TC9, Joel 2026-12-12: "allow transcription on pc as a manual fallback or
  * testing/ bug reproduction option but by default in dev transcription is only on the pi"): unset
- * is off; anything but `true` or `false` stops the start-up, so a typo never takes jobs. A worker
- * with it on and nothing to recognise speech with would take transcribe jobs off the queue only
- * to fail them, so it doesn't start either: no speech recogniser is built into this worker yet.
+ * is off; anything but `true` or `false` stops the start-up, so a typo never takes jobs. With it
+ * on, the speech recogniser's image (RECOGNISER_IMAGE) must be named too: a worker that can't
+ * recognise speech would take transcribe jobs off the queue only to fail them.
  */
-export function transcribeEnabled(env: NodeJS.ProcessEnv): boolean {
+export function recogniserImage(env: NodeJS.ProcessEnv): string | null {
   const value = env['TRANSCRIBE_ENABLED'];
-  if (value === undefined || value === '' || value === 'false') return false;
+  if (value === undefined || value === '' || value === 'false') return null;
   if (value !== 'true') {
     throw new Error('TRANSCRIBE_ENABLED must be true or false');
   }
-  throw new Error(
-    'TRANSCRIBE_ENABLED is true, but this worker has no speech recogniser',
-  );
+  const image = env['RECOGNISER_IMAGE'];
+  if (!image || !isImageName(image)) {
+    throw new Error(
+      'TRANSCRIBE_ENABLED is true, but RECOGNISER_IMAGE (the speech recogniser) is missing or malformed',
+    );
+  }
+  return image;
 }
 
 function setting(
@@ -85,7 +90,7 @@ export function workerSettings(
   const port = Number(setting(env, 'APP_PORT', /^[0-9]{2,5}$/));
   // Dapr's sidecar sends it with every call; the server refuses anything without it.
   const appApiToken = setting(env, 'APP_API_TOKEN', /^[A-Za-z0-9_-]{32,}$/);
-  const transcribe = transcribeEnabled(env);
+  const recogniser = recogniserImage(env);
   return {
     project,
     account,
@@ -96,6 +101,6 @@ export function workerSettings(
     defaultPicture,
     port,
     appApiToken,
-    transcribe,
+    recogniserImage: recogniser,
   };
 }

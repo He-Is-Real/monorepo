@@ -51,6 +51,8 @@ function writerOutcome(reply: WriterReply): Omit<JobStep, 'name' | 'ms'> {
 export function jobOutcome(entry: LogEntry): Outcome {
   if (entry.step === 'unreadable') return 'input_refused';
   if (entry.step === 'failed' || entry.code === 'failed') return 'error';
+  // This machine's speech recogniser can't run (TC9): someone has to look at the machine.
+  if (entry.step === 'recogniser_unavailable') return 'error';
   if (entry.status === 404) return 'not_found';
   // The writer couldn't be reached or answered 5xx: the job goes back to the queue, or, its
   // tries used (send-backs.ts SendBacks), is marked taken for the 18:00 resend.

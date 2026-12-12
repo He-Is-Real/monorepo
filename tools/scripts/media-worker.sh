@@ -14,7 +14,9 @@
 # it with Ctrl+C. Settings: IDENTITY_RENEW_HOURS (default 6), WORKER_IDENTITY_DIR, and
 # TRANSCRIBE_ENABLED (TC9): off on a PC unless set to `true` by hand, as a fallback or to test or
 # reproduce a bug (docs/runbooks/media.md, "Transcription on or off"); only then does this worker
-# pull transcribe-jobs, which the always-on Pi takes by default. A picture
+# pull transcribe-jobs, which the always-on Pi takes by default. Transcription also needs Podman:
+# the speech recogniser is the image RECOGNISER_IMAGE (default the newest from main,
+# ghcr.io/he-is-real/media-recogniser:dev), pulled here at each start. A picture
 # video's files live in $XDG_RUNTIME_DIR (memory, readable by you only), removed when it stops.
 # Keep the machine's automatic time sync on: the certificates and the Google sign-in they give
 # are checked against the clock, and a drifting clock makes them look not yet valid or expired.
@@ -60,6 +62,20 @@ if [ "${1:-}" = --check-ffmpeg ]; then
   exit 0
 fi
 [ -x "$daprd" ] || die "Dapr's runtime isn't installed: run 'mise install', then 'dapr init --slim --runtime-version 1.19.1'"
+# The speech recogniser (apps/media-worker/recogniser/), only with transcription on. A local
+# build (localhost/...) is used as it is; any other is pulled now, so a job never waits for it.
+recogniser_image=""
+if [ "$transcribe" = true ]; then
+  command -v podman >/dev/null || die "transcription needs Podman (your system's package)"
+  recogniser_image="${RECOGNISER_IMAGE:-ghcr.io/he-is-real/media-recogniser:dev}"
+  case "$recogniser_image" in
+    localhost/*) podman image exists "$recogniser_image" || die "no image $recogniser_image: build it first" ;;
+    *)
+      echo "media-worker: pulling the speech recogniser $recogniser_image" >&2
+      podman pull -q "$recogniser_image" >/dev/null || die "couldn't pull $recogniser_image"
+      ;;
+  esac
+fi
 # A picture video's files go in memory, never on disk: no fallback to /tmp.
 [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ] && [ -O "$XDG_RUNTIME_DIR" ] ||
   die "XDG_RUNTIME_DIR isn't set to a directory you own (your desktop session sets it, e.g. /run/user/$(id -u))"
@@ -112,7 +128,8 @@ GCP_PROJECT="$project" MEDIA_WORKER_ACCOUNT="$account" RESULT_WRITER_URL="$write
   AXIOM_DOMAIN=eu-central-1.aws.edge.axiom.co \
   AXIOM_TOKEN_SECRET=axiom-ingest-token \
   MEDIA_WORKER_DEFAULT_PICTURE="$app/assets/default-audio-background.jpg" \
-  TRANSCRIBE_ENABLED="$transcribe" APP_PORT="$app_port" node "$app/dist/main.js" &
+  TRANSCRIBE_ENABLED="$transcribe" RECOGNISER_IMAGE="$recogniser_image" \
+  APP_PORT="$app_port" node "$app/dist/main.js" &
 pids+=("$!")
 for _ in $(seq 1 60); do
   kill -0 "${pids[0]}" 2>/dev/null || die "the worker stopped (see its last log line)"

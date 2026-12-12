@@ -1,0 +1,125 @@
+name: Media recogniser
+
+# The media worker's speech recogniser image (PTR1, TC9; apps/media-worker/recogniser/): Parakeet
+# TDT 0.6B v3 int8, for PCs (linux/amd64) and the Raspberry Pi (linux/arm64). Each platform is
+# built on a runner of its own processor and tested on a spoken sentence (smoke-test.sh). A pull
+# request only builds and tests. A merge to main also pushes both to GitHub's container registry
+# and moves the multi-platform `dev` tag, which a media worker with transcription on pulls when it
+# starts (tools/scripts/media-worker.sh). Podman, as the worker machines use it.
+
+on:
+  pull_request:
+    paths:
+      - apps/media-worker/recogniser/**
+      - .github/workflows/media-recogniser.yml
+  push:
+    branches: [main]
+    paths:
+      - apps/media-worker/recogniser/**
+      - .github/workflows/media-recogniser.yml
+
+# Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
+permissions: {}
+
+concurrency:
+  group: media-recogniser-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/he-is-real/media-recogniser
+
+jobs:
+  # Pull requests: build and test only, with a read-only token.
+  build:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          podman --version
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: podman build --platform "linux/$ARCH" -t localhost/media-recogniser:build apps/media-worker/recogniser
+      - name: Test on a spoken sentence
+        run: apps/media-worker/recogniser/smoke-test.sh localhost/media-recogniser:build
+
+  # A merge to main: the same build and test, then push this platform under the commit.
+  push:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write # push to GitHub's container registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          podman --version
+      - name: Build
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: podman build --platform "linux/$ARCH" -t localhost/media-recogniser:build apps/media-worker/recogniser
+      # Before the push: a build that fails its test never reaches the registry.
+      - name: Test on a spoken sentence
+        run: apps/media-worker/recogniser/smoke-test.sh localhost/media-recogniser:build
+      - name: Push this platform
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          printf '%s' "$TOKEN" | podman login ghcr.io -u "$ACTOR" --password-stdin
+          tag="$IMAGE:sha-${GITHUB_SHA::12}-$ARCH"
+          podman tag localhost/media-recogniser:build "$tag"
+          podman push -q --digestfile digest "$tag"
+          echo "| $ARCH | \`$IMAGE@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
+
+  # Both platforms under one name: the commit's tag stays, so any build can be named later; dev
+  # moves.
+  publish:
+    needs: push
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    steps:
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          podman --version
+      - name: Push the multi-platform tags
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$TOKEN" | podman login ghcr.io -u "$ACTOR" --password-stdin
+          commit="sha-${GITHUB_SHA::12}"
+          podman manifest create media-recogniser
+          for arch in amd64 arm64; do
+            podman manifest add media-recogniser "docker://$IMAGE:$commit-$arch"
+          done
+          for tag in "$commit" dev; do
+            podman manifest push --all -q --digestfile digest media-recogniser "docker://$IMAGE:$tag"
+          done
+          echo "Pushed \`$IMAGE:dev\` = \`$IMAGE@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"

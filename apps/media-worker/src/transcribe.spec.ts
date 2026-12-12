@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BunnyLibrary } from './bunny';
+import { RecogniserUnavailable } from './parakeet';
 import type { Recognition } from './recogniser';
 import { SoundTranscriber } from './transcribe';
 
@@ -108,6 +109,23 @@ describe('a transcribe job’s sound and speech', () => {
       failure: 'recognition_failed',
     });
     expect(existsSync(file)).toBe(false);
+    expect(await readdir(workDir)).toEqual([]);
+  });
+
+  it('says the recogniser is unavailable, not that the file failed, when Podman can’t run it (REQ-TRN-018)', async () => {
+    const transcriber = new SoundTranscriber({
+      bunny: bunny({ status: 4, availableResolutions: '360p' }),
+      workDir,
+      fetcher: zone([]).fetcher,
+      recogniser: {
+        recognise: async () => {
+          throw new RecogniserUnavailable('podman_125');
+        },
+      },
+    });
+    await expect(transcriber.transcribe(VIDEO, links)).resolves.toEqual({
+      unavailable: 'podman_125',
+    });
     expect(await readdir(workDir)).toEqual([]);
   });
 

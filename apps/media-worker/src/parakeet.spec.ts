@@ -1,0 +1,183 @@
+import {
+  isImageName,
+  ParakeetRecogniser,
+  parseRecognition,
+  RecogniserUnavailable,
+  type RunResult,
+  runCommand,
+} from './parakeet';
+
+/**
+ * The worker's side of the Parakeet recogniser image (PTR1, TC9): how it starts the container,
+ * what it believes of its answer, and when the recogniser itself, not the file, is at fault. The
+ * image itself is tested on spoken words by recogniser/smoke-test.sh, in CI on both platforms.
+ */
+const IMAGE = 'ghcr.io/he-is-real/media-recogniser:dev';
+const LINE = JSON.stringify({
+  language: 'en',
+  segments: [
+    { start: 0.034, end: 0.574, text: 'Hello.' },
+    { start: 1.042, end: 2.366, text: 'This is a test.' },
+  ],
+});
+
+const fake = (result: RunResult) => {
+  const calls: { command: string; args: readonly string[] }[] = [];
+  const recogniser = new ParakeetRecogniser(IMAGE, async (command, args) => {
+    calls.push({ command, args });
+    return result;
+  });
+  return { calls, recogniser };
+};
+
+describe('the Parakeet recogniser', () => {
+  it('runs the image with no network, a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
+    const { calls, recogniser } = fake({ code: 0, stdout: LINE });
+    await expect(
+      recogniser.recognise('/run/user/1000/work/transcribe-abc/sound.mp4'),
+    ).resolves.toEqual({
+      language: 'en',
+      segments: [
+        { start: 0.034, end: 0.574, text: 'Hello.' },
+        { start: 1.042, end: 2.366, text: 'This is a test.' },
+      ],
+    });
+    expect(calls).toHaveLength(1);
+    const { command, args } = calls[0];
+    expect(command).toBe('podman');
+    expect(args).toEqual(
+      expect.arrayContaining([
+        'run',
+        '--rm',
+        '--pull=never',
+        '--network=none',
+        '--read-only',
+        '--cap-drop=all',
+        '--security-opt=no-new-privileges',
+        '/run/user/1000/work/transcribe-abc:/in:ro,Z',
+      ]),
+    );
+    expect(args.slice(-2)).toEqual([IMAGE, '/in/sound.mp4']);
+  });
+
+  it('gives no language when the recogniser heard no words (REQ-TRN-002)', async () => {
+    const { recogniser } = fake({
+      code: 0,
+      stdout: JSON.stringify({ language: null, segments: [] }),
+    });
+    await expect(recogniser.recognise('/w/j/sound.mp4')).resolves.toEqual({
+      language: undefined,
+      segments: [],
+    });
+  });
+
+  it.each([
+    [
+      'Podman not installed',
+      { code: null, stdout: '', startError: 'ENOENT' },
+      'ENOENT',
+    ],
+    [
+      'the image missing (Podman’s own failure)',
+      { code: 125, stdout: '' },
+      'podman_125',
+    ],
+    ['the command not runnable', { code: 126, stdout: '' }, 'podman_126'],
+  ])(
+    'tells %s apart from a failed recognition, so the job’s tries aren’t used up (REQ-TRN-018)',
+    async (_, result, code) => {
+      const { recogniser } = fake(result);
+      const err = await recogniser.recognise('/w/j/sound.mp4').catch((e) => e);
+      expect(err).toBeInstanceOf(RecogniserUnavailable);
+      expect(err.code).toBe(code);
+    },
+  );
+
+  it.each([
+    ['it fails on the file', { code: 1, stdout: '' }],
+    ['it times out', { code: null, stdout: '' }],
+    ['its answer isn’t JSON', { code: 0, stdout: 'Hello' }],
+  ])('throws a plain error when %s (REQ-TRN-010)', async (_, result) => {
+    const { recogniser } = fake(result);
+    const err = await recogniser.recognise('/w/j/sound.mp4').catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(RecogniserUnavailable);
+  });
+
+  it('is ready only when the image is on this machine (REQ-TRN-018)', async () => {
+    const there = fake({ code: 0, stdout: '' });
+    await expect(there.recogniser.ready()).resolves.toBe(true);
+    expect(there.calls[0].args).toEqual(['image', 'exists', IMAGE]);
+    await expect(
+      fake({ code: 1, stdout: '' }).recogniser.ready(),
+    ).resolves.toBe(false);
+  });
+
+  it('refuses an image name that isn’t one', () => {
+    expect(isImageName(IMAGE)).toBe(true);
+    expect(isImageName('localhost/media-recogniser:test')).toBe(true);
+    expect(isImageName('media-recogniser')).toBe(false);
+    expect(isImageName('ghcr.io/x/y:dev --privileged')).toBe(false);
+    expect(() => new ParakeetRecogniser('--privileged')).toThrow();
+  });
+});
+
+describe('the recogniser’s answer', () => {
+  it.each([
+    ['an extra key', { language: 'en', segments: [], extra: 1 }],
+    ['a language that isn’t a code', { language: 'English', segments: [] }],
+    ['no segment list', { language: 'en', segments: {} }],
+    [
+      'a segment ending before it starts',
+      { language: 'en', segments: [{ start: 2, end: 1, text: 'a' }] },
+    ],
+    [
+      'a negative time',
+      { language: 'en', segments: [{ start: -1, end: 1, text: 'a' }] },
+    ],
+    [
+      'a time that is a string',
+      { language: 'en', segments: [{ start: '0', end: 1, text: 'a' }] },
+    ],
+    [
+      'a segment without text',
+      { language: 'en', segments: [{ start: 0, end: 1 }] },
+    ],
+    ['a list', []],
+  ])('refuses %s (REQ-TRN-007)', (_, value) => {
+    expect(() => parseRecognition(JSON.stringify(value))).toThrow();
+  });
+});
+
+describe('running a command', () => {
+  const node = process.execPath;
+
+  it('keeps its output and exit status', async () => {
+    await expect(
+      runCommand(node, ['-e', 'process.stdout.write("hi"); process.exit(3)'], {
+        timeoutMs: 10_000,
+        maxStdout: 100,
+      }),
+    ).resolves.toEqual({ code: 3, stdout: 'hi' });
+  });
+
+  it('stops a command whose output is over the limit', async () => {
+    const r = await runCommand(
+      node,
+      [
+        '-e',
+        'process.stdout.write("x".repeat(1000)); setTimeout(() => {}, 5000)',
+      ],
+      { timeoutMs: 10_000, maxStdout: 100 },
+    );
+    expect(r.code).toBeNull();
+  });
+
+  it('says when the command isn’t installed', async () => {
+    const r = await runCommand('/nonexistent/podman', [], {
+      timeoutMs: 10_000,
+      maxStdout: 100,
+    });
+    expect(r.startError).toBe('ENOENT');
+  });
+});

@@ -46,7 +46,7 @@ describe('the media worker’s settings', () => {
       defaultPicture: background,
       port: 7341,
       appApiToken: 'a'.repeat(32),
-      transcribe: false,
+      recogniserImage: null,
     });
     // The writer's origin is the ID tokens' audience.
     expect(settings.writerUrl.origin).toBe(
@@ -76,7 +76,7 @@ describe('the media worker’s settings', () => {
     'leaves transcription off with TRANSCRIBE_ENABLED set to %j, as when unset (REQ-TRN-018)',
     (value) => {
       env['TRANSCRIBE_ENABLED'] = value;
-      expect(workerSettings(env).transcribe).toBe(false);
+      expect(workerSettings(env).recogniserImage).toBeNull();
     },
   );
 
@@ -90,12 +90,29 @@ describe('the media worker’s settings', () => {
     },
   );
 
-  it('refuses to start with transcription on and no speech recogniser, so no transcribe job is taken only to fail (REQ-TRN-018)', () => {
-    env['TRANSCRIBE_ENABLED'] = 'true';
-    expect(() => workerSettings(env)).toThrow(
-      'TRANSCRIBE_ENABLED is true, but this worker has no speech recogniser',
-    );
-  });
+  it.each([[undefined], ['latest'], ['ghcr.io/he-is-real/media-recogniser']])(
+    'refuses to start with transcription on and RECOGNISER_IMAGE %j, so no transcribe job is taken only to fail (REQ-TRN-018)',
+    (image) => {
+      env['TRANSCRIBE_ENABLED'] = 'true';
+      env['RECOGNISER_IMAGE'] = image;
+      expect(() => workerSettings(env)).toThrow(
+        'TRANSCRIBE_ENABLED is true, but RECOGNISER_IMAGE (the speech recogniser) is missing or malformed',
+      );
+    },
+  );
+
+  it.each([
+    ['ghcr.io/he-is-real/media-recogniser:dev'],
+    [`ghcr.io/he-is-real/media-recogniser@sha256:${'a'.repeat(64)}`],
+    ['localhost/media-recogniser:test'],
+  ])(
+    'turns transcription on with the recogniser image %s (REQ-TRN-018)',
+    (image) => {
+      env['TRANSCRIBE_ENABLED'] = 'true';
+      env['RECOGNISER_IMAGE'] = image;
+      expect(workerSettings(env).recogniserImage).toBe(image);
+    },
+  );
 
   it('refuses a result writer that isn’t https: the worker’s ID tokens would go in the clear', () => {
     env['RESULT_WRITER_URL'] = 'http://workflow-abc123-nw.a.run.app';
