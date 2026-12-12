@@ -46,6 +46,7 @@ describe('the media worker’s settings', () => {
       defaultPicture: background,
       port: 7341,
       appApiToken: 'a'.repeat(32),
+      transcribe: false,
     });
     // The writer's origin is the ID tokens' audience.
     expect(settings.writerUrl.origin).toBe(
@@ -68,6 +69,31 @@ describe('the media worker’s settings', () => {
     env[name] = value;
     expect(() => workerSettings(env)).toThrow(
       `${name} is missing or malformed`,
+    );
+  });
+
+  it.each([['false'], ['']])(
+    'leaves transcription off with TRANSCRIBE_ENABLED set to %j, as when unset (REQ-TRN-018)',
+    (value) => {
+      env['TRANSCRIBE_ENABLED'] = value;
+      expect(workerSettings(env).transcribe).toBe(false);
+    },
+  );
+
+  it.each([['yes'], ['1'], ['TRUE']])(
+    'refuses TRANSCRIBE_ENABLED set to %j: a typo never turns transcription on (REQ-TRN-018)',
+    (value) => {
+      env['TRANSCRIBE_ENABLED'] = value;
+      expect(() => workerSettings(env)).toThrow(
+        'TRANSCRIBE_ENABLED must be true or false',
+      );
+    },
+  );
+
+  it('refuses to start with transcription on and no speech recogniser, so no transcribe job is taken only to fail (REQ-TRN-018)', () => {
+    env['TRANSCRIBE_ENABLED'] = 'true';
+    expect(() => workerSettings(env)).toThrow(
+      'TRANSCRIBE_ENABLED is true, but this worker has no speech recogniser',
     );
   });
 

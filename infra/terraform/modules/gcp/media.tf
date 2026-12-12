@@ -4,9 +4,12 @@
 #   Bunny ──"finished"/"failed"/"deleted"──▶ api-user POST /v1/webhooks/bunny
 #   api-user ──▶ mediaJob table (written first), then media-jobs (topic), in order per story
 #   media-jobs ──pull──▶ the media worker (Dapr, Joel's machine, outbound only; apps/media-worker)
+#   transcribe-jobs ──pull──▶ a media worker with transcription on (TC9: the Pi by default in dev;
+#                    Joel's PC only when he turns it on by hand). No job names a machine.
 #   media worker ──direct call, as media-worker──▶ result writer (Cloud Run, apps/workflow)
 #   result writer ──workflow login──▶ SurrealDB: the storyFile row and the job's end, one transaction
 #   result writer ──▶ media-jobs: the render and check jobs it opens itself
+#   result writer ──▶ transcribe-jobs: the transcribe jobs the database opens (TC4, TC9)
 #   result writer ──library key──▶ Bunny: an audio story's picture video, a video's picture (A)
 # The subscription delivers in order per ordering key, which is the story's id (Joel, 2026-11-06,
 # video-bundle-rethink part A). No answers queue and no dead letters (Joel, 2026-11-07): the
@@ -30,8 +33,14 @@
 #                  library key, the images token key and the sound zone's token key: it makes
 #                  picture videos, signs the worker's one-hour pass and its sound links, and sets
 #                  a video's picture (Joel, 2026-11-07; 2026-11-08).
-#   api-user       may publish to media-jobs (and to no other topic).
-#   housekeeping   may publish to media-jobs too: the 18:00 resend (housekeeping.tf).
+#   api-user       may publish to media-jobs and transcribe-jobs (a story's unsent jobs may
+#                  include a transcribe job whose first send failed), and to no other topic.
+#   housekeeping   may publish to both too: the 18:00 resend and media-resend-all (housekeeping.tf).
+#   workflow       also publishes to transcribe-jobs (the transcribe jobs it sends).
+# Transcribe jobs have their own topic and subscription (TC9, Joel 2026-12-12: "Jobs shouldnt be
+# made pi specific but we only have a pi configured to run 24/7"): only a worker with
+# transcription turned on pulls them, and a long transcription never holds back a story's check
+# and render jobs, whose order per story is kept on media-jobs.
 # The result writer takes traffic from the internet (the worker is off Google Cloud), but Cloud Run
 # refuses every request without a Google ID token of a run.invoker (media-worker only) before it
 # reaches our code.
@@ -42,7 +51,7 @@ locals {
   # "Your PC is off for days"). A job older than that is still in the job table, and the nightly
   # resend sends it again.
   media_retention = "2678400s"
-  media_topics    = local.media_ready ? toset(["media-jobs"]) : toset([])
+  media_topics    = local.media_ready ? toset(["media-jobs", "transcribe-jobs"]) : toset([])
 }
 
 resource "google_pubsub_topic" "media" {
@@ -90,6 +99,48 @@ resource "google_pubsub_subscription" "media_worker" {
   }
 }
 
+# --- Transcribe jobs: a second pull subscription, read only by workers with transcription on ----
+# TC9 (Joel, 2026-12-12): "allow transcription on pc as a manual fallback or testing/ bug
+# reproduction option but by default in dev transcription is only on the pi that runs 24/7".
+# Every media worker signs in as media-worker; whether it pulls here is its own TRANSCRIBE_ENABLED
+# setting (apps/media-worker/dapr/transcribe/), so nothing here names a machine. Whichever worker
+# with it on pulls first takes the job. Named as Dapr names it, "<consumerID>-<topic>", like the
+# one above, and kept as long (a Pi switched off for a month).
+resource "google_pubsub_subscription" "transcribe_worker" {
+  count = local.media_ready ? 1 : 0
+
+  project = var.project_id
+  name    = "media-worker-transcribe-jobs"
+  topic   = google_pubsub_topic.media["transcribe-jobs"].id
+  labels  = merge(local.labels, { component = "media-ready" })
+
+  # Pub/Sub's longest (10 minutes). A transcription runs for about as long as the file plays (0.87
+  # times on the Pi); Dapr's client keeps extending the lease while the worker is on it, so this
+  # only says how soon a job comes back when a worker stops mid-way.
+  ack_deadline_seconds       = 600
+  message_retention_duration = local.media_retention
+  retain_acked_messages      = false
+  enable_message_ordering    = true # per story, as publishers send them (the ordering key)
+
+  expiration_policy {
+    ttl = ""
+  }
+  # As media-jobs: the job table records failures (a transcribe job ends after 3), no dead letters.
+  retry_policy {
+    minimum_backoff = "10s"
+    maximum_backoff = "600s"
+  }
+}
+
+resource "google_pubsub_subscription_iam_member" "transcribe_worker" {
+  count = local.media_ready ? 1 : 0
+
+  project      = var.project_id
+  subscription = google_pubsub_subscription.transcribe_worker[0].name
+  role         = "roles/pubsub.subscriber"
+  member       = google_service_account.media_worker[0].member
+}
+
 # --- The worker's identity -----------------------------------------------------------------
 resource "google_service_account" "media_worker" {
   count = local.media_ready ? 1 : 0
@@ -131,10 +182,10 @@ resource "google_service_account_iam_member" "media_worker_impersonators" {
 
 # --- api-user queues jobs (POST /v1/webhooks/bunny) -----------------------------------------------
 resource "google_pubsub_topic_iam_member" "api_user_media_jobs" {
-  count = local.media_ready ? 1 : 0
+  for_each = local.media_topics
 
   project = var.project_id
-  topic   = google_pubsub_topic.media["media-jobs"].name
+  topic   = google_pubsub_topic.media[each.value].name
   role    = "roles/pubsub.publisher"
   member  = google_service_account.signed_in_api["api-user"].member
 }
@@ -143,10 +194,10 @@ resource "google_pubsub_topic_iam_member" "api_user_media_jobs" {
 # It opens render and check jobs itself and sends them (Joel, 2026-11-07: media-job-table.html,
 # "the writer gets permission to send to the job queue").
 resource "google_pubsub_topic_iam_member" "result_writer_media_jobs" {
-  count = local.media_ready ? 1 : 0
+  for_each = local.media_topics
 
   project = var.project_id
-  topic   = google_pubsub_topic.media["media-jobs"].name
+  topic   = google_pubsub_topic.media[each.value].name
   role    = "roles/pubsub.publisher"
   member  = google_service_account.result_writer[0].member
 }
@@ -239,6 +290,11 @@ resource "google_cloud_run_v2_service" "result_writer" {
       env {
         name  = "MEDIA_JOBS_TOPIC"
         value = google_pubsub_topic.media["media-jobs"].name
+      }
+      # Transcribe jobs go here instead (TC9).
+      env {
+        name  = "TRANSCRIBE_JOBS_TOPIC"
+        value = google_pubsub_topic.media["transcribe-jobs"].name
       }
       # Bunny (part A): the Stream library, the images CDN, and the secrets of the library key
       # and the images token key (names, never values; the bunny root's result_writer_readers

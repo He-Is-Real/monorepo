@@ -3,7 +3,10 @@ import { PubSub } from '@google-cloud/pubsub';
 import {
   BunnyWebhookVerificationError,
   LONDON_PUBSUB,
+  type MediaJob,
+  type OrderedTopic,
   publishInOrder,
+  routedJobs,
   verifyBunnySignature,
 } from './bunny-webhook';
 
@@ -130,5 +133,45 @@ describe('the media-jobs publisher', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the topic each job goes to', () => {
+  /** A topic that only records what was published on it. */
+  const recording = () => {
+    const sent: unknown[] = [];
+    const topic = {
+      publishMessage: async (m: { json: unknown }) => {
+        sent.push(m.json);
+        return 'm';
+      },
+      resumePublishing: () => undefined,
+    } as unknown as OrderedTopic;
+    return { sent, topic };
+  };
+  const job = (kind: MediaJob['kind']): MediaJob => ({
+    jobId: `job-${kind}`,
+    kind,
+    videoId: 'v1',
+  });
+
+  it('sends a story’s unsent transcribe job on its own topic and checks and renders on media-jobs (REQ-TRN-017)', async () => {
+    const media = recording();
+    const transcribe = recording();
+    const jobs = routedJobs(media.topic, transcribe.topic);
+    for (const kind of ['check', 'transcribe', 'render'] as const) {
+      await jobs.publish(job(kind), 'story1');
+    }
+    expect(media.sent).toEqual([job('check'), job('render')]);
+    expect(transcribe.sent).toEqual([job('transcribe')]);
+  });
+
+  it('never sends a transcribe job on media-jobs when its topic isn’t set (REQ-TRN-017)', async () => {
+    const media = recording();
+    const jobs = routedJobs(media.topic, null);
+    await expect(jobs.publish(job('transcribe'), 'story1')).rejects.toThrow(
+      'TRANSCRIBE_JOBS_TOPIC is not set',
+    );
+    expect(media.sent).toEqual([]);
   });
 });

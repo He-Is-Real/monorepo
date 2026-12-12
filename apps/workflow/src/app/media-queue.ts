@@ -9,8 +9,9 @@ import type { SurrealQueryable } from 'surrealdb';
  * "the writer gets permission to send to the job queue"): an audio file's picture video once a
  * check finds it ready, again when the story's picture changed, the check of a picture video
  * it just made, and the transcribe job of a ready file of a story sent for review (TC4). Like api-user, it writes each job first (in the answer's own transaction) and then
- * sends it on `media-jobs`, in order per story; a send that fails is logged, and the 18:00 resend
- * sends the job from the table (apps/housekeeping).
+ * sends it, in order per story: transcribe jobs on `transcribe-jobs`, which only a worker with
+ * transcription on pulls (TC9), every other kind on `media-jobs`. A send that fails is logged,
+ * and the 18:00 resend sends the job from the table (apps/housekeeping).
  */
 export const MEDIA_QUEUE = Symbol('MEDIA_QUEUE');
 
@@ -35,7 +36,10 @@ export interface QueuedJob {
   kind: 'check' | 'render' | 'transcribe';
 }
 
-/** Puts a job on `media-jobs`; resolves once Pub/Sub has it. A fake stands in for it in tests. */
+/**
+ * Puts a job on its topic ({@link routedQueue}); resolves once Pub/Sub has it. A fake stands in
+ * for it in tests.
+ */
 export interface MediaQueue {
   publish(job: MediaJobMessage, orderingKey: string): Promise<void>;
 }
@@ -80,23 +84,50 @@ export async function publishInOrder(
   }
 }
 
-/** `media-jobs` on Pub/Sub's London endpoint, or null without MEDIA_JOBS_TOPIC (sending off). */
+/**
+ * Sends each job on its kind's topic (TC9): a transcribe job on `transcribe`, every other kind on
+ * `media`. With no transcribe topic set, a transcribe job is never sent at all (it would reach
+ * workers with transcription off): the publish fails, and the job waits in the table.
+ */
+export function routedQueue(
+  media: OrderedTopic,
+  transcribe: OrderedTopic | null,
+  ms = PUBLISH_TIMEOUT_MS,
+): MediaQueue {
+  return {
+    publish: async (job, orderingKey) => {
+      if (job.kind !== 'transcribe') {
+        return publishInOrder(media, job, orderingKey, ms);
+      }
+      if (!transcribe) throw new Error('TRANSCRIBE_JOBS_TOPIC is not set');
+      return publishInOrder(transcribe, job, orderingKey, ms);
+    },
+  };
+}
+
+/**
+ * `media-jobs` and `transcribe-jobs` on Pub/Sub's London endpoint, or null without
+ * MEDIA_JOBS_TOPIC (sending off). TRANSCRIBE_JOBS_TOPIC names the transcribe jobs' topic.
+ */
 export function mediaQueueFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): MediaQueue | null {
   const topic = env['MEDIA_JOBS_TOPIC'];
+  const transcribeTopic = env['TRANSCRIBE_JOBS_TOPIC'];
   const project = env['GCP_PROJECT'];
   if (!topic || !project) return null;
   if (!NAME.test(topic)) throw new Error('MEDIA_JOBS_TOPIC is malformed');
+  if (transcribeTopic && !NAME.test(transcribeTopic)) {
+    throw new Error('TRANSCRIBE_JOBS_TOPIC is malformed');
+  }
   // UK data: the London endpoint, so the message never leaves London.
-  const publisher = new PubSub({
-    projectId: project,
-    apiEndpoint: LONDON_PUBSUB,
-  }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
-  return {
-    publish: (job, orderingKey) =>
-      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
-  };
+  const pubsub = new PubSub({ projectId: project, apiEndpoint: LONDON_PUBSUB });
+  const ordered = (name: string) =>
+    pubsub.topic(name, { batching: { maxMessages: 1 }, messageOrdering: true });
+  return routedQueue(
+    ordered(topic),
+    transcribeTopic ? ordered(transcribeTopic) : null,
+  );
 }
 
 /**

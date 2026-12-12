@@ -13,8 +13,8 @@
 #     web_site_url is an https origin, and api-user/api-admin get their own identity, database
 #     login, Clerk settings and web's origins; the housekeeping Job and its Scheduler trigger are
 #     in London, each with its own identity, the trigger allowed to start that Job only; media
-#     ready's job topic keeps messages in London and has no dead letters, the worker's subscription
-#     never expires, only the worker may call the result writer and it reads no database password.
+#     ready's job topics (media-jobs, transcribe-jobs) keep messages in London and have no dead
+#     letters, the worker's two subscriptions never expire, only the worker may call the result writer and it reads no database password.
 #     The worker's own identity: only allowed machine names get a Google token, each may act
 #     as media-worker only, only cert-signer and worker-enrol may sign with the authority's KMS key,
 #     only the worker may call cert-signer, worker-enrol is open but enrols only machines listed

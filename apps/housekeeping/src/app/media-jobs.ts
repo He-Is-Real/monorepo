@@ -36,7 +36,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  */
 
 /**
- * A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`), as api-user sends it
+ * A message on `media-jobs`, or `transcribe-jobs` for a transcribe job (libs/contracts
+ * worker.yaml, `MediaJob`), as api-user sends it
  * (apps/api-user bunny-webhook.ts): the job's id, which the worker answers on, its kind and its
  * Bunny video.
  */
@@ -53,7 +54,8 @@ export interface MediaJobMessage {
 }
 
 /**
- * Puts a job on `media-jobs`; resolves once Pub/Sub has it. `orderingKey`: the story's id, so a
+ * Puts a job on its topic ({@link routedMediaJobs}); resolves once Pub/Sub has it. `orderingKey`:
+ * the story's id, so a
  * story's jobs reach the worker in order (as api-user sends them). A fake stands in for it in
  * tests.
  */
@@ -100,16 +102,42 @@ export async function publishInOrder(
   }
 }
 
-/** `topic` on Pub/Sub's London endpoint (UK data: the message never leaves London). */
-export function pubsubMediaJobs(project: string, topic: string): MediaJobs {
-  const publisher = new PubSub({
-    projectId: project,
-    apiEndpoint: LONDON_PUBSUB,
-  }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
+/** The topics the resends send to (config.ts): media-jobs, and transcribe-jobs (TC9). */
+export interface MediaJobTopics {
+  media: string;
+  transcribe: string;
+}
+
+/**
+ * Sends each job on its kind's topic (TC9): a transcribe job on `transcribe`, which only workers
+ * with transcription on pull, every other kind on `media`, so a resent transcribe job never
+ * reaches a worker with transcription off.
+ */
+export function routedMediaJobs(
+  media: OrderedTopic,
+  transcribe: OrderedTopic,
+  ms = PUBLISH_TIMEOUT_MS,
+): MediaJobs {
   return {
     publish: (job, orderingKey) =>
-      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
+      publishInOrder(
+        job.kind === 'transcribe' ? transcribe : media,
+        job,
+        orderingKey,
+        ms,
+      ),
   };
+}
+
+/** Both topics on Pub/Sub's London endpoint (UK data: the message never leaves London). */
+export function pubsubMediaJobs(
+  project: string,
+  topics: MediaJobTopics,
+): MediaJobs {
+  const pubsub = new PubSub({ projectId: project, apiEndpoint: LONDON_PUBSUB });
+  const ordered = (name: string) =>
+    pubsub.topic(name, { batching: { maxMessages: 1 }, messageOrdering: true });
+  return routedMediaJobs(ordered(topics.media), ordered(topics.transcribe));
 }
 
 /** How long after its last send a job not yet ended is sent again. */
@@ -270,7 +298,7 @@ async function sendAgain(
 export const mediaResendTask: Task = {
   name: 'media-resend',
   async run(ctx): Promise<TaskResult> {
-    if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
+    if (!ctx.mediaJobs) throw new Error('The media job topics are not set');
     const found = (
       await runQuery(ctx.db, DUE, {
         ...dueTimes(ctx.now),
@@ -375,7 +403,7 @@ export const mediaResendAllTask: Task = {
 
 /** Sends every open job, page by page, into `result` (so a throw keeps what was done). */
 async function resendAll(ctx: TaskContext, result: TaskResult): Promise<void> {
-  if (!ctx.mediaJobs) throw new Error('The media-jobs topic is not set');
+  if (!ctx.mediaJobs) throw new Error('The media job topics are not set');
   let after = { afterAt: BEFORE_ALL, afterJob: '' };
   for (;;) {
     const page = ((

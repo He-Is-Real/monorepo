@@ -16,9 +16,11 @@ import { isStatus, statusOf } from './writer';
  * writer's 2-minute links, recognise its speech, make the transcript (the transcript step,
  * transcript-rules.ts) and the captions (every word, captions.ts), check them, and give the
  * writer all three. One at a time: a job that finds another transcribing goes back to the queue
- * (`busy`, not counted). A worker with no recogniser (nothing runs Parakeet here yet) marks the
- * job taken without doing anything (`no_recogniser`): the job stays open in the table, for the
- * evening resends and `media-resend-all` to send to a worker that has one.
+ * (`busy`, not counted). Transcribe jobs come on their own topic, which only a worker with
+ * transcription on pulls (TC9). One that reaches a worker with it off all the same (sent on
+ * `media-jobs` before transcribe jobs had their own topic) is marked taken without doing anything
+ * (`transcription_off`): the job stays open in the table, and the evening resends and
+ * `media-resend-all` send it to `transcribe-jobs`.
  */
 export async function transcribeJob(
   job: MediaJob,
@@ -27,7 +29,7 @@ export async function transcribeJob(
 ): Promise<Delivery> {
   const transcriber = deps.transcriber;
   if (!transcriber)
-    return end.done({ step: 'no_recogniser', delivery: 'DROP' });
+    return end.done({ step: 'transcription_off', delivery: 'DROP' });
   const giveBack = deps.transcribeSlot.take();
   if (!giveBack) return end.done({ step: 'busy', delivery: 'RETRY' });
   try {

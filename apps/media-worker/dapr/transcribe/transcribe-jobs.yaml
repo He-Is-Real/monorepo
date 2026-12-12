@@ -1,0 +1,31 @@
+# Transcribe jobs (TC9), loaded only on a worker with transcription on: tools/scripts/media-worker.sh
+# adds this folder to Dapr's resources only when TRANSCRIBE_ENABLED is true, and the worker asks
+# for this topic only then (src/server.ts). A worker with it off has no component for the topic,
+# so it can never pull a transcribe job. Nothing here names a machine: whichever worker with
+# transcription on pulls first takes the job.
+#
+# Google Cloud Pub/Sub, project heisreal-dev. Dapr pulls topic transcribe-jobs through the
+# subscription "<consumerID>-<topic>" = media-worker-transcribe-jobs, which OpenTofu made
+# (infra/terraform/modules/gcp/media.tf); Dapr must not make or change it
+# (disableEntityManagement). Credentials as for media-jobs (../components/media-jobs.yaml): this
+# machine's certificate through Application Default Credentials, never a key.
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: transcribe-jobs
+spec:
+  type: pubsub.gcp.pubsub
+  version: v1
+  metadata:
+    - name: projectId
+      value: heisreal-dev
+    - name: consumerID
+      value: media-worker
+    - name: disableEntityManagement
+      value: 'true'
+    - name: enableMessageOrdering
+      value: 'true'
+    # The worker transcribes one file at a time (src/transcribe-job.ts): it holds one job, and
+    # the rest wait in the queue for it or for another worker with transcription on.
+    - name: maxOutstandingMessages
+      value: '1'

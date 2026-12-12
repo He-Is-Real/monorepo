@@ -6,7 +6,8 @@
 # queued too, M2 plan PR 10). Orphaned images join the list later. Media jobs (Joel, 2026-11-07,
 # media-worker-final.html): the nightly run deletes ended jobs 30 days old, and a second trigger
 # at 18:00 London time (when Joel's machine is on to take them) runs the same Job with only the
-# media resend: unfinished jobs last sent over 12 hours ago go to media-jobs again.
+# media resend: unfinished jobs last sent over 12 hours ago go to media-jobs again (transcribe
+# jobs to transcribe-jobs, TC9).
 #
 # Least privilege:
 #   housekeeping            the Job's runtime identity. Reads its own database password and,
@@ -20,7 +21,7 @@
 #                           draft untouched for 6 months, and seeing, retrying and deleting
 #                           erasure requests and queued deletions, nothing else
 #                           (libs/database/schema). With media ready, it may also publish to
-#                           media-jobs (the resend), and its login reads, resends and deletes
+#                           media-jobs and transcribe-jobs (the resends), and its login reads, resends and deletes
 #                           ended media jobs.
 #   housekeeping-scheduler  Cloud Scheduler's identity for the nightly run. May start this one Job
 #                           (run.invoker on the Job only), with no overrides; nothing else.
@@ -179,9 +180,13 @@ resource "google_cloud_run_v2_job" "housekeeping" {
           name  = "HOUSEKEEPING_CHORES"
           value = "nightly"
         }
-        # The topic the media resend sends to (a name; the Job's identity may publish to it).
+        # The topics the media resends send to (names; the Job's identity may publish to both):
+        # transcribe jobs to their own (TC9), every other kind to media-jobs.
         dynamic "env" {
-          for_each = local.media_ready ? { MEDIA_JOBS_TOPIC = google_pubsub_topic.media["media-jobs"].name } : {}
+          for_each = local.media_ready ? {
+            MEDIA_JOBS_TOPIC      = google_pubsub_topic.media["media-jobs"].name
+            TRANSCRIBE_JOBS_TOPIC = google_pubsub_topic.media["transcribe-jobs"].name
+          } : {}
           content {
             name  = env.key
             value = env.value
@@ -262,12 +267,12 @@ locals {
   media_resend = var.housekeeping != null && local.media_ready
 }
 
-# The resend publishes to media-jobs, and to no other topic.
+# The resends publish to media-jobs and transcribe-jobs (TC9), and to no other topic.
 resource "google_pubsub_topic_iam_member" "housekeeping_media_jobs" {
-  count = local.media_resend ? 1 : 0
+  for_each = local.media_resend ? local.media_topics : toset([])
 
   project = var.project_id
-  topic   = google_pubsub_topic.media["media-jobs"].name
+  topic   = google_pubsub_topic.media[each.value].name
   role    = "roles/pubsub.publisher"
   member  = google_service_account.housekeeping[0].member
 }

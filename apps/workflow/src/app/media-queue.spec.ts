@@ -1,5 +1,11 @@
 import { PubSub } from '@google-cloud/pubsub';
-import { LONDON_PUBSUB, publishInOrder } from './media-queue';
+import {
+  LONDON_PUBSUB,
+  type MediaJobMessage,
+  type OrderedTopic,
+  publishInOrder,
+  routedQueue,
+} from './media-queue';
 
 describe('the media-jobs publisher', () => {
   // A host with no port made the client dial "host:undefined": every publish hung (2026-12-01).
@@ -62,5 +68,46 @@ describe('the media-jobs publisher', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the topic each job goes to', () => {
+  /** A topic that only records what was published on it. */
+  const recording = () => {
+    const sent: unknown[] = [];
+    const topic = {
+      publishMessage: async (m: { json: unknown }) => {
+        sent.push(m.json);
+        return 'm';
+      },
+      resumePublishing: () => undefined,
+    } as unknown as OrderedTopic;
+    return { sent, topic };
+  };
+  const job = (kind: MediaJobMessage['kind']): MediaJobMessage => ({
+    jobId: `job-${kind}`,
+    kind,
+    videoId: 'v1',
+  });
+
+  it('sends transcribe jobs on their own topic and checks and renders on media-jobs (REQ-TRN-017)', async () => {
+    const media = recording();
+    const transcribe = recording();
+    const queue = routedQueue(media.topic, transcribe.topic);
+    for (const kind of ['check', 'transcribe', 'render'] as const) {
+      await queue.publish(job(kind), 'story1');
+    }
+    expect(media.sent).toEqual([job('check'), job('render')]);
+    expect(transcribe.sent).toEqual([job('transcribe')]);
+  });
+
+  it('never sends a transcribe job on media-jobs when its topic isn’t set: it waits in the table (REQ-TRN-017)', async () => {
+    const media = recording();
+    const queue = routedQueue(media.topic, null);
+    await expect(queue.publish(job('transcribe'), 'story1')).rejects.toThrow(
+      'TRANSCRIBE_JOBS_TOPIC is not set',
+    );
+    await queue.publish(job('check'), 'story1');
+    expect(media.sent).toEqual([job('check')]);
   });
 });

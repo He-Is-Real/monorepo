@@ -78,11 +78,12 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
     deleted.
 
 **18:00:** **`media-resend`** sends every media job that hasn't ended, and was last sent (or, if
-never sent, written) over 12 hours ago, to the `media-jobs` queue again, and records the send.
+never sent, written) over 12 hours ago, to its queue again (transcribe jobs to `transcribe-jobs`,
+every other kind to `media-jobs`; TC9), and records the send.
 A job sent the same evening isn't doubled; a duplicate is harmless anyway.
 
-**By hand only:** **`media-resend-all`** sends every media job that hasn't ended to the
-`media-jobs` queue once, whatever its send count or age. It changes neither the job's last send time
+**By hand only:** **`media-resend-all`** sends every media job that hasn't ended to its queue
+(as above) once, whatever its send count or age. It changes neither the job's last send time
 (`sentAt`) nor its send count (`sends`; CWA-32, CWA-40), so the 18:00 resend and the moderators' list
 read the job as if it never ran: a job marked "a problem on our side" keeps the mark, and a job the
 next 18:00 resend would send anyway is sent then too, even a few hours after this run (harmless). It

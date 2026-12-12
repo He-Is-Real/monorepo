@@ -242,8 +242,11 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
 1. When the writer applies a check that finds the file ready while its story waits for review,
    and the file has no transcript, the database opens a `transcribe` job of it
    (`storyFile_transcribe`; reason `submitted`). For an audio story that is its picture video, the
-   file the story plays. The writer sends it after the answer's transaction, like a render.
-2. The worker takes its transcribe slot (one at a time; a second job goes back to the queue,
+   file the story plays. The writer sends it after the answer's transaction, on the topic
+   `transcribe-jobs` (TC9; every other kind goes on `media-jobs`), so a long transcription never
+   holds back the story's checks and renders.
+2. A worker with transcription on ("Transcription on or off" below) pulls it from the
+   `media-worker-transcribe-jobs` subscription. The worker takes its transcribe slot (one at a time; a second job goes back to the queue,
    `busy`, not counted), asks `POST .../sound-link` for a 2-minute link to the smallest MP4 copy
    (no pass needed), downloads it to its job folder, runs the recogniser, turns the segments into
    paragraphs (`transcript-rules.ts`) and the captions into WebVTT with every word, checks both
@@ -254,12 +257,36 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    by us.
 
 **No recogniser yet.** Nothing in the repository runs Parakeet yet (PTR1: the Raspberry Pi
-worker). A worker without one (Joel's machine today) marks a transcribe job taken without calling
-the writer (job event `job.step` `no_recogniser`): the job stays open in the table, the 18:00
-resend sends it on three evenings, and after that only the hand-run `media-resend-all` ("Send every
-open job again" below) sends it. Once a worker with a recogniser runs, send every open job again to
-transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
-problem on our side".
+worker), so no worker can turn transcription on (it refuses to start, below): transcribe jobs wait
+on `transcribe-jobs` (31 days) and in the table. The 18:00 resend sends them on three evenings,
+and after that only the hand-run `media-resend-all` ("Send every open job again" below). Once a
+worker with transcription on runs, send every open job again to transcribe the stories that
+waited. Open transcribe jobs never hold a review and never show "a problem on our side". A
+transcribe job that reaches a worker with transcription off all the same (one sent on
+`media-jobs` before the topics were split) is marked taken without calling the writer (job event
+`job.step` `transcription_off`): it stays open in the table, and the resends send it to
+`transcribe-jobs`.
+
+#### Transcription on or off
+
+TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=true` pulls
+`transcribe-jobs` as well as `media-jobs`, and whichever such worker pulls a job first takes it.
+
+- **The Pi** (the always-on worker in dev): on by default, once a worker runs on it (not built
+  yet: `docs/runbooks/worker-os.md`, "Not built yet").
+- **A PC** (`tools/scripts/media-worker.sh`): off by default. Dapr then has no `transcribe-jobs`
+  component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
+  never pulls a transcribe job.
+- **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
+  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. The start line says
+  `transcription on`. It lasts for that run only; Ctrl+C and start again without it to turn it
+  off. While both the Pi and the PC have it on they share the jobs, first come first served: to
+  reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
+- Any value but `true` or `false` stops the start-up. A worker with it on but no speech
+  recogniser refuses to start too (`TRANSCRIBE_ENABLED is true, but this worker has no speech
+recogniser`), so it never takes jobs only to fail them.
+- How many wait: `subscription/num_undelivered_messages` of `media-worker-transcribe-jobs` in
+  Cloud Monitoring.
 
 Its failure codes: `recognition_failed` (the recogniser threw), `no_speech` (nothing left after the
 transcript step: music or silence), `transcript_invalid` (over the transcript's limits: 200,000
@@ -483,8 +510,8 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
 
 ### Send every open job again
 
-The housekeeping run `media-resend-all` sends every media job that hasn't ended to the
-`media-jobs` queue once (REQ-ERR-044). Nothing starts it but a person or an agent, with the
+The housekeeping run `media-resend-all` sends every media job that hasn't ended to its queue once
+(REQ-ERR-044): transcribe jobs to `transcribe-jobs`, every other kind to `media-jobs` (TC9). Nothing starts it but a person or an agent, with the
 command below.
 
 **Who may run it (CWA-33).** It is due when the workers take jobs again (step 1) and step 2 finds
@@ -595,7 +622,7 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
    - **No event for that execution: the run did not finish.** Treat it as failed, whatever else
      you see. Read that execution's other lines (the same command without
      `AND jsonPayload.event=… AND jsonPayload.task=…`). `housekeeping refused its settings` with
-     `The media-resend-all run needs MEDIA_JOBS_TOPIC` means media ready is off in that
+     `The media-resend-all run needs MEDIA_JOBS_TOPIC and TRANSCRIBE_JOBS_TOPIC` means media ready is off in that
      environment's OpenTofu, so there is no queue to send to. Nothing at all and a failed
      execution: it ran out of time or was cancelled before it wrote its event; some jobs may have
      been sent. Run step 3 again (what a second send does: below).
@@ -604,8 +631,10 @@ nothing sends it again: it stays open for good, and a moderator can't approve it
      setting changed, which is Joel's decision: report it to him.
 
 5. **Check it worked.** Within minutes the `media-worker-media-jobs` subscription's
-   `subscription/num_undelivered_messages` rises by about the number sent, then falls as the
-   workers take them, and the worker logs one line per job. An hour or so later, run step 2
+   `subscription/num_undelivered_messages` rises by about the number of check and render jobs
+   sent, and `media-worker-transcribe-jobs`'s by the number of transcribe jobs (TC9: each kind
+   goes to its own topic), then they fall as the workers take them (transcribe jobs only while a
+   worker with transcription on runs), and the worker logs one line per job. An hour or so later, run step 2
    again: `open` and `stranded` have both fallen, as the workers end the jobs sent. `stranded`
    counts a job still open whether or not this run sent it (the run changes no job's last-sent
    time), so a job left in it is a stalled job like any other: "Processing is stalled" above.

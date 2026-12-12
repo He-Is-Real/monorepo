@@ -19,8 +19,10 @@ import {
   LONDON_PUBSUB,
   type MediaJobMessage,
   type MediaJobs,
+  type OrderedTopic,
   publishInOrder,
   resendEvening,
+  routedMediaJobs,
 } from '../src/app/media-jobs';
 import { runTasks, type Task, type TaskContext } from '../src/app/tasks';
 
@@ -684,7 +686,7 @@ describe('housekeeping: media jobs', () => {
         .find((e) => e['event'] === 'error');
       expect(errorLine).toMatchObject({
         ref: events[0]?.['ref'],
-        stack_trace: expect.stringContaining('media-jobs topic is not set'),
+        stack_trace: expect.stringContaining('media job topics are not set'),
       });
       expect(lastLog('media-resend-all')).toBeUndefined();
     });
@@ -1076,7 +1078,7 @@ describe('housekeeping: media jobs', () => {
     }
   });
 
-  it('a run is the nightly one unless it says media-resend, which needs the topic', () => {
+  it('a run is the nightly one unless it says media-resend, which needs both topics (REQ-TRN-017)', () => {
     const env = {
       GCP_PROJECT: 'p',
       SURREAL_URL: 'ws://db:8000',
@@ -1087,30 +1089,38 @@ describe('housekeeping: media jobs', () => {
       BUNNY_STREAM_LIBRARY_ID: '1',
       BUNNY_STREAM_API_KEY_SECRET: 'k',
     };
+    const topics = {
+      MEDIA_JOBS_TOPIC: 'media-jobs',
+      TRANSCRIBE_JOBS_TOPIC: 'transcribe-jobs',
+    };
+    const both = { media: 'media-jobs', transcribe: 'transcribe-jobs' };
     expect(housekeepingConfig(env)).toMatchObject({
       run: 'nightly',
-      mediaJobsTopic: null,
+      mediaJobTopics: null,
     });
-    expect(
+    for (const run of ['media-resend', 'media-resend-all']) {
+      expect(
+        housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: run, ...topics }),
+      ).toMatchObject({ run, mediaJobTopics: both });
+      expect(() =>
+        housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: run }),
+      ).toThrow(RefusedError);
+      // Without the transcribe topic a resend couldn't send transcribe jobs where they belong.
+      expect(() =>
+        housekeepingConfig({
+          ...env,
+          HOUSEKEEPING_CHORES: run,
+          MEDIA_JOBS_TOPIC: 'media-jobs',
+        }),
+      ).toThrow('needs MEDIA_JOBS_TOPIC and TRANSCRIBE_JOBS_TOPIC');
+    }
+    expect(() =>
       housekeepingConfig({
         ...env,
-        HOUSEKEEPING_CHORES: 'media-resend',
-        MEDIA_JOBS_TOPIC: 'media-jobs',
+        ...topics,
+        TRANSCRIBE_JOBS_TOPIC: 'projects/p/topics/t',
       }),
-    ).toMatchObject({ run: 'media-resend', mediaJobsTopic: 'media-jobs' });
-    expect(() =>
-      housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'media-resend' }),
-    ).toThrow(RefusedError);
-    expect(
-      housekeepingConfig({
-        ...env,
-        HOUSEKEEPING_CHORES: 'media-resend-all',
-        MEDIA_JOBS_TOPIC: 'media-jobs',
-      }),
-    ).toMatchObject({ run: 'media-resend-all', mediaJobsTopic: 'media-jobs' });
-    expect(() =>
-      housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'media-resend-all' }),
-    ).toThrow(RefusedError);
+    ).toThrow('TRANSCRIBE_JOBS_TOPIC must be a topic name');
     expect(() =>
       housekeepingConfig({ ...env, HOUSEKEEPING_CHORES: 'everything' }),
     ).toThrow(RefusedError);
@@ -1178,5 +1188,36 @@ describe('the media-jobs publisher', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('the topic each resent job goes to', () => {
+  /** A topic that only records what was published on it. */
+  const recording = () => {
+    const sent: unknown[] = [];
+    const topic = {
+      publishMessage: async (m: { json: unknown }) => {
+        sent.push(m.json);
+        return 'm';
+      },
+      resumePublishing: () => undefined,
+    } as unknown as OrderedTopic;
+    return { sent, topic };
+  };
+
+  it('resends transcribe jobs on their own topic and every other kind on media-jobs (REQ-TRN-017)', async () => {
+    const media = recording();
+    const transcribe = recording();
+    const jobs = routedMediaJobs(media.topic, transcribe.topic);
+    const job = (kind: string) => ({
+      jobId: `job-${kind}`,
+      kind,
+      videoId: 'v1',
+    });
+    for (const kind of ['check', 'transcribe', 'render']) {
+      await jobs.publish(job(kind), 'story1');
+    }
+    expect(media.sent).toEqual([job('check'), job('render')]);
+    expect(transcribe.sent).toEqual([job('transcribe')]);
   });
 });

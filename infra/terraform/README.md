@@ -323,6 +323,14 @@ failures, and a job gives up after 3 (the retries rule).
   key; never expires, so a long holiday with the machine off doesn't delete it). Named as Dapr's
   GCP Pub/Sub component names it, `<consumerID>-<topic>`; Dapr may not create it itself. A job the worker doesn't
   mark taken is redelivered, backing off from 10 seconds to 10 minutes; no dead-letter policy.
+- **Topic** `transcribe-jobs` and **subscription** `media-worker-transcribe-jobs` (TC9): transcribe
+  jobs only, on the same terms (London only, 31 days, in order per story, never expires, same
+  backoff, no dead letters), with a 10-minute ack deadline because a transcription runs about as
+  long as the file plays (Dapr's client extends the lease while the worker is on it). Only a media
+  worker with transcription turned on pulls it (`TRANSCRIBE_ENABLED`, docs/runbooks/media.md,
+  "Transcription on or off"); nothing names a machine. api-user, the result writer and
+  housekeeping send transcribe jobs here and every other kind to `media-jobs`, so a long
+  transcription never holds back a story's check and render jobs.
 - **Identities:** `media-worker` pulls its subscription and may call the result writer
   (`run.invoker` on it), and nothing else (the bunny root's `readonly_key_readers` adds Bunny's
   read-only key); `media_ready.worker_impersonators` (organisation people
@@ -330,7 +338,8 @@ failures, and a job gives up after 3 (the retries rule).
   now signs in with its own certificate ("Worker identity" below). `workflow` runs the
   result writer and reads only its database password. The result writer takes traffic from the
   internet (the worker is off Google Cloud), and Cloud Run refuses anyone without a Google ID token
-  of `media-worker` before our code runs. api-user may publish to `media-jobs`.
+  of `media-worker` before our code runs. api-user, the result writer and housekeeping may publish
+  to `media-jobs` and `transcribe-jobs`; `media-worker` pulls both subscriptions.
 - **Keys:** `bunny-stream-readonly-key` (bunny root) holds the library's read-only key, which Bunny
   signs its webhooks with. Only api-user and media-worker may read it (`readonly_key_readers`).
 - **Turning it on, in order:** (1) bootstrap, locally: gives tf-deployer `roles/pubsub.admin`.

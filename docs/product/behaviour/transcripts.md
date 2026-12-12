@@ -2,7 +2,7 @@
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
 Data: a story file's transcript (`storyFile.transcript`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-017
+Next id: REQ-TRN-020
 
 The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
@@ -33,3 +33,7 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. (planned) [TC1]
 - **REQ-TRN-015** When a story waits for review, a Moderator can approve it before its transcript is ready; approval never waits for the transcript. [TC7]
 - **REQ-TRN-016** When a transcript is stored on the file a published story uses, search finds the story by the transcript's words, without its times; only the transcript of the file the story uses now is searched. [TC8]
+- **REQ-TRN-017** When the system sends a transcribe job, it puts it on a queue of its own that names no worker machine, so a long transcription never holds back a story's other media jobs. [TC9]
+- **REQ-TRN-018** Only a worker with transcription turned on takes transcribe jobs, and the first such worker to ask takes each one; a worker that cannot recognise speech does not start with transcription on. [TC9]
+- **REQ-TRN-019** In dev, the always-on Raspberry Pi worker has transcription on unless turned off, and a developer's PC worker has it off unless a developer turns it on by hand. (planned) [TC9]
+  Why: the PC is a fallback, or for testing and reproducing a bug; the Pi runs all day.

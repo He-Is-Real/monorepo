@@ -1,5 +1,6 @@
 import type { DatabaseConfig } from '@heisreal/database';
 import { RUNS, type RunName } from './chores';
+import type { MediaJobTopics } from './media-jobs';
 
 /**
  * The housekeeping Job's settings (OpenTofu sets them on the Cloud Run Job,
@@ -26,8 +27,11 @@ export interface HousekeepingConfig {
   maxDeletions: number;
   /** Which chores this run does (HOUSEKEEPING_CHORES, chores.ts RUNS): `nightly` unless set. */
   run: RunName;
-  /** The media-jobs topic (MEDIA_JOBS_TOPIC), or null: the media resends refuse to start. */
-  mediaJobsTopic: string | null;
+  /**
+   * The media-jobs topic (MEDIA_JOBS_TOPIC) and the transcribe jobs' own (TRANSCRIBE_JOBS_TOPIC,
+   * TC9), or null: the media resends refuse to start.
+   */
+  mediaJobTopics: MediaJobTopics | null;
 }
 
 export class RefusedError extends Error {}
@@ -52,7 +56,7 @@ export function housekeepingConfig(
   const stream = readStream(need);
   const clerkKeySecret = readClerkKeySecret(env);
   const images = readImages(env);
-  const { run, mediaJobsTopic } = readRun(env);
+  const { run, mediaJobTopics } = readRun(env);
   return {
     project: need('GCP_PROJECT'),
     database: {
@@ -68,7 +72,7 @@ export function housekeepingConfig(
     dryRun,
     maxDeletions,
     run,
-    mediaJobsTopic,
+    mediaJobTopics,
   };
 }
 
@@ -136,25 +140,38 @@ function readImages(env: NodeJS.ProcessEnv): HousekeepingConfig['images'] {
   );
 }
 
-/** The runs that send to the media-jobs topic, so need it. */
+/** The runs that send media jobs, so need both topics. */
 const SENDING_RUNS: readonly string[] = ['media-resend', 'media-resend-all'];
 
-/** Which chores run, and the media-jobs topic the media resends need. */
+/** Which chores run, and the two topics the media resends need. */
 function readRun(
   env: NodeJS.ProcessEnv,
-): Pick<HousekeepingConfig, 'run' | 'mediaJobsTopic'> {
+): Pick<HousekeepingConfig, 'run' | 'mediaJobTopics'> {
   const run = optional(env, 'HOUSEKEEPING_CHORES') ?? 'nightly';
   if (!Object.hasOwn(RUNS, run)) {
     throw new RefusedError(
       `HOUSEKEEPING_CHORES must be one of: ${Object.keys(RUNS).join(', ')}`,
     );
   }
-  const mediaJobsTopic = optional(env, 'MEDIA_JOBS_TOPIC');
-  if (mediaJobsTopic !== null && !TOPIC.test(mediaJobsTopic)) {
-    throw new RefusedError('MEDIA_JOBS_TOPIC must be a topic name');
+  const media = optional(env, 'MEDIA_JOBS_TOPIC');
+  const transcribe = optional(env, 'TRANSCRIBE_JOBS_TOPIC');
+  for (const [name, topic] of [
+    ['MEDIA_JOBS_TOPIC', media],
+    ['TRANSCRIBE_JOBS_TOPIC', transcribe],
+  ] as const) {
+    if (topic !== null && !TOPIC.test(topic)) {
+      throw new RefusedError(`${name} must be a topic name`);
+    }
   }
-  if (SENDING_RUNS.includes(run) && mediaJobsTopic === null) {
-    throw new RefusedError(`The ${run} run needs MEDIA_JOBS_TOPIC`);
+  // A resend without the transcribe topic couldn't send transcribe jobs where they belong (TC9).
+  if (SENDING_RUNS.includes(run) && (media === null || transcribe === null)) {
+    throw new RefusedError(
+      `The ${run} run needs MEDIA_JOBS_TOPIC and TRANSCRIBE_JOBS_TOPIC`,
+    );
   }
-  return { run: run as RunName, mediaJobsTopic };
+  return {
+    run: run as RunName,
+    mediaJobTopics:
+      media !== null && transcribe !== null ? { media, transcribe } : null,
+  };
 }

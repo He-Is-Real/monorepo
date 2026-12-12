@@ -80,3 +80,21 @@ test('an ffmpeg that cannot read webp is refused', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /media-worker: your ffmpeg can't read webp pictures/);
 });
+
+// TC9: transcription is off unless TRANSCRIBE_ENABLED is exactly `true`; a typo stops the start
+// before anything else, so it never turns transcription on.
+test('a TRANSCRIBE_ENABLED that is neither true nor false is refused (REQ-TRN-018)', () => {
+  const r = spawnSync('bash', [script, '--check-ffmpeg'], {
+    encoding: 'utf8',
+    env: {
+      PATH: [ffmpeg(), dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
+      HOME: stubs,
+      TRANSCRIBE_ENABLED: 'yes',
+    },
+  });
+  assert.equal(r.status, 1);
+  assert.match(
+    r.stderr,
+    /media-worker: TRANSCRIBE_ENABLED must be true or false/,
+  );
+});

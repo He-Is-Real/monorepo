@@ -133,9 +133,7 @@ async function main() {
       check: (video) => checkAnswer(bunny, video),
       renderer,
       renderSlot: new RenderSlot(),
-      // No speech recognition runs here yet (PTR1: Parakeet on the Raspberry Pi worker): this
-      // worker marks transcribe jobs taken unworked, and they stay open for one that has it
-      // (transcribe.ts SoundTranscriber, given a Recogniser).
+      // Transcription off (TC9): the worker asks Dapr for media-jobs only (server.ts).
       transcriber: null,
       transcribeSlot: new RenderSlot(),
       sendBacks: new SendBacks(Date.now, sendBacksFile(sendBacksPath())),

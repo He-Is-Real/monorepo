@@ -6,29 +6,39 @@ import { jobEvent } from './job-event';
 
 /**
  * The worker's side of Dapr's Pub/Sub building block (nothing else of Dapr). Dapr's sidecar
- * pulls `media-jobs` through the media-worker subscription and posts each message here; our reply
- * tells it to ack (SUCCESS, DROP) or nack (RETRY) the message
- * (https://docs.dapr.io/reference/api/pubsub_api/). It listens on 127.0.0.1 only: nothing can
- * reach Joel's machine from outside.
+ * pulls `media-jobs` through the media-worker subscription (and, with transcription on,
+ * `transcribe-jobs` through its own, TC9) and posts each message here; our reply tells it to ack
+ * (SUCCESS, DROP) or nack (RETRY) the message (https://docs.dapr.io/reference/api/pubsub_api/).
+ * It listens on 127.0.0.1 only: nothing can reach Joel's machine from outside.
  */
-export const PUBSUB = 'media-jobs';
-export const TOPIC = 'media-jobs';
 export const ROUTE = '/media-jobs';
+export const TRANSCRIBE_ROUTE = '/transcribe-jobs';
 /** A job is a few ids; anything much bigger isn't one. */
 const MAX_BODY = 64 * 1024;
 
 /**
- * The subscription Dapr asks for at start. Raw payload: api-user and housekeeping publish plain
- * JSON, not CloudEvents (worker.yaml), so Dapr hands the bytes over as they are.
+ * One topic as Dapr asks for it: its component (dapr/components/, dapr/transcribe/) has the
+ * topic's name. Raw payload: api-user, the result writer and housekeeping publish plain JSON,
+ * not CloudEvents (worker.yaml), so Dapr hands the bytes over as they are.
  */
-export const SUBSCRIPTIONS = [
-  {
-    pubsubname: PUBSUB,
-    topic: TOPIC,
-    route: ROUTE,
-    metadata: { rawPayload: 'true' },
-  },
-];
+const subscription = (topic: string, route: string) => ({
+  pubsubname: topic,
+  topic,
+  route,
+  metadata: { rawPayload: 'true' },
+});
+
+/**
+ * The subscriptions Dapr asks for at start: `media-jobs` always, and `transcribe-jobs` only on a
+ * worker with transcription on (TC9). A worker with it off never asks for transcribe jobs, and
+ * its Dapr has no component for them either (tools/scripts/media-worker.sh).
+ */
+export function subscriptions(transcribe: boolean) {
+  return [
+    subscription('media-jobs', ROUTE),
+    ...(transcribe ? [subscription('transcribe-jobs', TRANSCRIBE_ROUTE)] : []),
+  ];
+}
 
 /**
  * The job inside Dapr's delivery: Dapr wraps a raw message in a CloudEvent, with the bytes in
@@ -77,6 +87,9 @@ export function workerServer(
 ): Server {
   if (appApiToken.length < 32)
     throw new Error('The app API token is too short');
+  // Transcription is on exactly when the worker has something to transcribe with (main.ts).
+  const transcribe = deps.transcriber !== null;
+  const routes = new Set(transcribe ? [ROUTE, TRANSCRIBE_ROUTE] : [ROUTE]);
   return createServer((req, res) => {
     const reply = (status: number, body: unknown) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -87,9 +100,9 @@ export function workerServer(
       return reply(401, {});
     }
     if (req.method === 'GET' && req.url === '/dapr/subscribe') {
-      return reply(200, SUBSCRIPTIONS);
+      return reply(200, subscriptions(transcribe));
     }
-    if (req.method !== 'POST' || req.url !== ROUTE) {
+    if (req.method !== 'POST' || !routes.has(req.url ?? '')) {
       return reply(404, {});
     }
     const chunks: Buffer[] = [];
