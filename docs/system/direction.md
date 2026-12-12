@@ -11,7 +11,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 - **REQ-DIR-001** Google Cloud is the platform. [BE-2]
 - **REQ-DIR-002** Every cloud change goes through OpenTofu. [BE-2]
 - **REQ-DIR-003** An apply to the production environment needs approval. [BE-2]
-- **REQ-DIR-036** Every container image we build holds only what its program needs when it runs: a slim base, and no build tools, caches or test files. [IMG1]
+- **REQ-DIR-036** Every container image we build to run one of our programs holds only what that program needs when it runs: a slim base, and no build tools, caches or test files. The worker machines' own system image keeps its full base. [IMG1]
 - **REQ-DIR-031** Dependencies update through one automated updater: one weekly grouped pull request, merged when its checks pass. [D106]
 
 ## Shape
@@ -53,7 +53,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 
 - **REQ-DIR-019** Heavy media work runs on our own machines outside Google Cloud, through Dapr. [BE-2]
 - **REQ-DIR-035** Parakeet TDT 0.6B v3 on our Raspberry Pi worker makes every transcript and caption file; neither the video host nor a cloud service transcribes. [PTR1]
-- **REQ-DIR-037** A worker machine keeps only the container images it runs: a test's images are removed when the test ends, and after each update the images it stopped using are removed. (planned) [IMG1]
+- **REQ-DIR-037** A worker machine keeps only the program images it runs: a test's images are removed when the test ends, and after each update the program images it stopped using are removed. Its system images, current and previous, stay. (planned) [IMG1]
 
 ## Website look
 
