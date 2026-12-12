@@ -838,7 +838,10 @@ paths:
 
         **Idempotency-Key:** a new file's row counts against those limits, so a retry
         after a lost answer must send the same key (and the same `If-Match` and body): it replays
-        the same video and version, counting nothing new, even once the story has moved on. The
+        the same video and version, counting nothing new, even once the story has moved on. A
+        replay signs a link only as a `resume` would: the story still being edited (`409`
+        `story_locked`) and that video still the draft's file with nothing arrived for it (`409`
+        `nothing_to_resume`). The
         same key with another body is `422`. If api-user loses the database's answer itself, it
         looks the key up again; `503` `upload_outcome_unknown` when it still can't tell, and the
         same key then settles it. A `resume` writes nothing and stores no key.
@@ -1036,6 +1039,100 @@ paths:
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
           $ref: './components.yaml#/components/responses/ServiceRestarting'
+
+  /v1/stories/{id}/change-type:
+    post:
+      tags: [Submission]
+      operationId: changeStoryType
+      summary: Change my draft between video and audio
+      description: |
+        Command `ChangeStoryType` (Joel, 2026-12-12, BR23). **Not built yet:** Joel checks this
+        spec before it is built. A video draft becomes an audio draft, or an audio draft a
+        video one, so the person keeps what they typed instead of starting again.
+
+        **Only a draft never sent:** the caller's own story (`404` otherwise), being edited
+        (`409` `story_locked`), never sent for review (`submittedAt` is `null`) and of type
+        `video` or `audio`: a story sent before (sent back for changes, or taken down with
+        `/edit`) or a written story answers `409` `type_change_not_allowed`. Changing to
+        `written` isn't offered (`400`, `/primaryFormat`). Needs the latest terms of use and
+        testimony consent agreed (`403`, plan 4e), as any edit does. A draft that is already
+        the type asked for answers `200` and changes nothing (the version stays).
+
+        **One database write:** the type changes; the title, description, text, name and themes
+        stay; the story's video or audio file and its picture (a video's thumbnail or an audio
+        story's picture) are taken off, and their file rows are marked detached, as a replaced
+        file's are. The story's version steps once. If the write fails, nothing has changed and
+        nothing at Bunny is touched. The person then uploads a file of the new type with
+        `/upload-url`, as for a new draft.
+
+        **The old file at Bunny:** straight after the database commits, api-user deletes at
+        Bunny every video the write took off (the file, and for an audio story the picture video
+        made from it), as a replaced file is deleted at once. The answer waits at most 8 seconds
+        for it. If Bunny refuses, can't be reached or hasn't answered in time, the answer is still
+        `200`: the story is already changed, nothing points at the video, and the nightly sweep
+        deletes it (docs/runbooks/media.md). If api-user loses the database's answer and can't
+        tell whether the write committed, it deletes nothing (`5XX`); the sweep tidies up if it
+        did. Bunny is never asked to delete before the commit. The old picture file is left
+        for the nightly sweep, as a removed picture is.
+
+        **Uploads under way:** the page stops its own upload before it asks. A TUS upload still
+        running elsewhere fails once its video is deleted; one that finishes anyway (Bunny's delete
+        failed) lands on a detached video that nothing shows, and the sweep deletes it. A picture
+        `PUT` still running lands on a detached path, deleted by the sweep.
+
+        **`/upload-url` after the change** keeps its own rules, unchanged; in their order:
+        - A replay (an `Idempotency-Key` whose request committed before the change, sent again
+          with the same `If-Match` and body) is still a replay: no version or type check and
+          nothing counted. As any replay does, it signs a link only for the draft's own file
+          still waiting to arrive; the change took that file off, so it answers `409`
+          `nothing_to_resume`, for a video or a picture alike.
+        - Any other request, a `resume` too, is checked at `If-Match` first: an old version
+          answers `412`. At the new version, the old type answers `400` (`/format`), and a
+          `resume` for the new type answers `409` `nothing_to_resume` (the draft has no file
+          yet). A request whose key never committed is a new request, so a retry of it after a
+          lost answer gets the same `412` or `400`.
+
+        **Conflict check:** `If-Match` is required (`428`). A stale one answers `412` and nothing
+        changes; an upload request and a type change made at the same version can't both win.
+        A retry after a lost answer gets `412`; a fresh read showing the new type means it went
+        through.
+
+        **Upload limits are unchanged:** this command creates no file row and counts towards no
+        limit, and it frees none: the old file's row still counts for its 7 days
+        (REQ-SHR-139). The new type's file is a new upload and counts as usual (`409`
+        `upload_limit_reached` from `/upload-url` when none are left).
+      x-required-role: User
+      x-milestone: M2
+      parameters:
+        - $ref: './components.yaml#/components/parameters/storyId'
+        - $ref: './components.yaml#/components/parameters/ifMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './components.yaml#/components/schemas/ChangeStoryType'
+      responses:
+        '200':
+          $ref: './components.yaml#/components/responses/CommandApplied'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './components.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './components.yaml#/components/responses/Conflict'
+        '412':
+          $ref: './components.yaml#/components/responses/PreconditionFailed'
+        '428':
+          $ref: './components.yaml#/components/responses/PreconditionRequired'
+        '503':
+          $ref: './components.yaml#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: './components.yaml#/components/responses/ServerError'
 
   /v1/stories/{id}/concerns:
     post:

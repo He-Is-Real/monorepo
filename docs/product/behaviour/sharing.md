@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-165
+Next id: REQ-SHR-167
 
 ## Contents
 
@@ -33,6 +33,8 @@ Next id: REQ-SHR-165
 - **REQ-SHR-126** A story's video is one uploaded to us; linking a YouTube video is a later feature. [D8]
 - **REQ-SHR-127** A written story needs text that is not blank and has no video or audio; it may have a picture. [D53]
 - **REQ-SHR-128** From the moment it is sent, a video or audio story has exactly one file of its own kind. [D53]
+- **REQ-SHR-165** While a video or audio story is a draft never sent, the person can change it to the other of those two types; its title, words, name and themes stay. (planned) [BR23]
+- **REQ-SHR-166** When a draft changes type, its video or audio file and its picture are taken off in the same save, and the old file is deleted at the video host straight after; if that delete fails, the nightly clean-up deletes it. (planned) [BR23]
 - **REQ-SHR-002** When a Signed-in person shares a story, they choose the name shown on it, an optional first name; a story without one shows "Anonymous". [J-2026-10-25-SHR]
 
 ## The share page's steps
@@ -76,7 +78,7 @@ Next id: REQ-SHR-165
 - **REQ-SHR-032** Autosave saves the draft once a written story has a title and some text, or a video or audio story has a title, then after each pause. [D70]
 - **REQ-SHR-034** Text stays in the tab until the server has it, through reloads and outages. [D70]
 - **REQ-SHR-129** A person can start a draft only as themselves, with an existing account, after agreeing to the latest terms of use and testimony consent. [J-2026-11-01-DB]
-- **REQ-SHR-130** Only the person can change their story's content (title, words, name, story type, themes, picture and file), and only while it is in editing; staff and the system never change it, apart from an audio story's picture video (REQ-SHR-106) and a theme an Admin renames or deletes (REQ-ADM-036). [D41]
+- **REQ-SHR-130** Only the person changes their story's content (title, words, name, themes, picture, file and, as REQ-SHR-165 says, type), only while it is in editing; staff and the system never do, apart from an audio story's picture video (REQ-SHR-106) and a theme an Admin renames or deletes (REQ-ADM-036). [BR23]
 
 ## Limits
 

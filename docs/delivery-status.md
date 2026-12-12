@@ -72,7 +72,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 
 ## M2 Accounts and sharing 🟡
 
-Almost everything is built. One step is left: Joel connects his PC to the video checker.
+Almost everything is built. Two steps are left: Joel connects his PC to the video checker, and Joel checks the plan for changing a draft between video and audio.
 
 - ✅ Sign up and sign in with Google or email
 - ✅ Agree to the terms, consent and privacy texts, and agree again when they change
@@ -95,6 +95,7 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 - ✅ A video's thumbnail is cropped to the video's shape, or picked from a moment in the video
 - ✅ Pictures of any size, even tiny pixel art (enlarged with crisp edges)
 - ✅ Every date and time on the site is shown in UK time, for everyone
+- ⏸ Change a draft between video and audio, keeping what was typed: Joel checks the plan before it is built
 - ⏸ Joel connects his PC to the video checker (it then renews its own sign-in while it runs; after
   more than a day switched off, Joel connects it again)
 - ✅ Videos left waiting more than a month while no video checker was on can be sent again with one command

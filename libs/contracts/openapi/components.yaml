@@ -1178,7 +1178,9 @@ components:
 
     StoryPatch:
       type: object
-      description: JSON Merge Patch (RFC 7396) on the editable fields. Never the status.
+      description: |
+        JSON Merge Patch (RFC 7396) on the editable fields. Never the status, and never the type: a
+        draft changes between video and audio only with `/change-type`, which takes its files off.
       additionalProperties: false
       properties:
         title:
@@ -1206,6 +1208,18 @@ components:
             M2 plan PR 10: `null` removes the story's image (its file stays for the clean-up sweep: an
             approved copy may still show it). Only `/upload-url` puts an image on a story.
           type: 'null'
+
+    ChangeStoryType:
+      type: object
+      description: |
+        The type a video or audio draft never sent becomes (BR23). Its title, description, text,
+        name and themes stay; its file and picture are taken off.
+      required: [primaryFormat]
+      additionalProperties: false
+      properties:
+        primaryFormat:
+          type: string
+          enum: [video, audio]
 
     SubmissionLimits:
       type: object
