@@ -7,7 +7,7 @@
 #
 #   dir   the cached .deb files: restored before this runs (a hit), or empty (a miss).
 #
-# A hit installs every .deb in <dir> without the network (dpkg -i); the cache key
+# A hit installs every .deb in <dir> without the network (apt sees no repository); the key
 # is the runner image and the Playwright version, so the set fits this machine. A miss, or a
 # hit that doesn't install, downloads the missing packages into <dir> once (apt-get update and
 # the download each get a time limit and one retry), then installs from it. Either way, ends by
@@ -36,13 +36,22 @@ bounded() {
   return 1
 }
 
-# dpkg, not apt: apt would pick the repository's copy of the same version (its lists may differ
-# from the files, e.g. amd64v3 builds) and then refuse to fetch it. The set is complete for this
-# image (apt chose it on a machine like this one), so dpkg needs nothing else.
+# apt orders the install (upgrades with Breaks, like libasound2-data, need it; plain dpkg -i
+# fails), but sees no repository: no sources and an empty lists folder. Otherwise it picks the
+# repository's copy of the same version (its lists may differ from the files, e.g. amd64v3
+# builds) and refuses to fetch it. The set is complete for this image (apt chose it on a machine
+# like this one), so nothing else is needed.
 install_from_dir() {
-  local debs=("$dir"/*.deb)
+  local debs=("$dir"/*.deb) lists status
   [ -e "${debs[0]}" ] || return 1
-  sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}"
+  lists="$(mktemp -d)"
+  mkdir -p "$lists/partial"
+  status=0
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends --no-download \
+    -o Dir::Etc::SourceList=/dev/null -o Dir::Etc::SourceParts=/dev/null \
+    -o Dir::State::Lists="$lists" -o Dir::Cache::archives="$dir" "${debs[@]}" || status=$?
+  sudo rm -rf "$lists" "$dir/partial" "$dir/lock"
+  return "$status"
 }
 
 # The packages Playwright would install for Chromium that this machine lacks: its dry run
