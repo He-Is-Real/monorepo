@@ -26,7 +26,6 @@ export const TRANSCRIPT_RULE_IDS = [
   'REQ-TRN-006',
   'REQ-TRN-007',
   'REQ-TRN-008',
-  'REQ-TRN-009',
 ] as const;
 
 /** Languages whose fillers are removed (REQ-TRN-002); "um" is a word in German and Portuguese. */
@@ -39,24 +38,8 @@ export const PARAGRAPH_MIN_WORDS = 40;
 export const PARAGRAPH_MIN_PAUSE_SECONDS = 0.4;
 /** A paragraph ends at the first sentence end once it has this many words, pause or not (REQ-TRN-005). */
 export const PARAGRAPH_MAX_WORDS = 100;
-/** The most characters in one paragraph (REQ-TRN-009). */
-export const PARAGRAPH_MAX_CHARACTERS = 10_000;
-/** The most paragraphs in one transcript (REQ-TRN-009). */
-export const TRANSCRIPT_MAX_PARAGRAPHS = 5_000;
-/** The most characters in one transcript, all paragraphs together (REQ-TRN-009). */
-export const TRANSCRIPT_MAX_CHARACTERS = 200_000;
-
-/** REQ-TRN-009: the transcript is refused whole; no words are cut to fit. */
-export class TranscriptTooLongError extends Error {
-  readonly limit: string;
-  constructor(limit: string) {
-    super(`The transcript is over its limit: ${limit}`);
-    this.name = 'TranscriptTooLongError';
-    this.limit = limit;
-  }
-}
-
 const SENTENCE_END = /[.?!]$/;
+const MIN_PAUSE_MS = Math.round(PARAGRAPH_MIN_PAUSE_SECONDS * 1000);
 // A filler is a whole word: no letter, digit, apostrophe or hyphen touches it ("uh-huh" stays).
 const FILLER = new RegExp(
   String.raw`(?<![\p{L}\p{N}'’-])(?:${FILLERS.join('|')})(?![\p{L}\p{N}'’-]),?`,
@@ -64,22 +47,19 @@ const FILLER = new RegExp(
 );
 
 interface Kept {
-  start: number;
   startMs: number;
-  end: number;
+  endMs: number;
   text: string;
 }
 interface Open {
   startMs: number;
   texts: string[];
   words: number;
-  characters: number;
 }
 
 /**
- * REQ-TRN-001 to REQ-TRN-009: segments in any order and the detected language in; the
- * transcript's paragraphs out, as the story file's transcript holds them (REQ-TRN-007). Throws
- * TranscriptTooLongError past a limit of REQ-TRN-009.
+ * REQ-TRN-001 to REQ-TRN-008: segments in any order and the detected language in; the
+ * transcript's paragraphs out, in the shape REQ-TRN-007 gives.
  */
 export function toParagraphs(
   segments: readonly Segment[],
@@ -90,21 +70,9 @@ export function toParagraphs(
   let open: Open | undefined;
   kept.forEach((segment, i) => {
     const afterSentence = i > 0 && SENTENCE_END.test(kept[i - 1].text);
-    // REQ-TRN-009: a segment that would take the paragraph past its limit starts a new one.
-    if (
-      open &&
-      open.characters + 1 + length(segment.text) > PARAGRAPH_MAX_CHARACTERS
-    ) {
-      paragraphs.push(close(open));
-      open = undefined;
-    }
     // REQ-TRN-004.
     const text =
       !open || afterSentence ? capitalise(segment.text) : segment.text;
-    if (length(text) > PARAGRAPH_MAX_CHARACTERS)
-      throw new TranscriptTooLongError(
-        `${PARAGRAPH_MAX_CHARACTERS} characters in a segment`,
-      );
     open = add(open, segment.startMs, text);
     const next = kept[i + 1];
     if (!next || endsParagraph(segment, next, open)) {
@@ -112,7 +80,6 @@ export function toParagraphs(
       open = undefined;
     }
   });
-  checkLimits(paragraphs);
   return paragraphs;
 }
 
@@ -125,9 +92,8 @@ function keptSegments(
   return [...segments]
     .sort((a, b) => a.start - b.start)
     .map((s) => ({
-      start: s.start,
       startMs: toMs(s.start),
-      end: s.end,
+      endMs: toMs(s.end),
       text: tidy(s.text, removeFillers),
     }))
     .filter((s) => /[\p{L}\p{N}]/u.test(s.text));
@@ -157,10 +123,9 @@ function capitalise(text: string): string {
 
 // REQ-TRN-006: the paragraph starts where its first segment starts.
 function add(open: Open | undefined, startMs: number, text: string): Open {
-  const paragraph = open ?? { startMs, texts: [], words: 0, characters: -1 };
+  const paragraph = open ?? { startMs, texts: [], words: 0 };
   paragraph.texts.push(text);
   paragraph.words += text.split(' ').length;
-  paragraph.characters += 1 + length(text);
   return paragraph;
 }
 
@@ -173,25 +138,12 @@ function close(open: Open): Paragraph {
 function endsParagraph(segment: Kept, next: Kept, open: Open): boolean {
   if (!SENTENCE_END.test(segment.text) || next.startMs <= open.startMs)
     return false;
-  const pause = next.start - segment.end;
+  // In whole milliseconds, so 20 s to 20.4 s is a pause of exactly 400 ms, not 0.3999… s.
+  const pauseMs = next.startMs - segment.endMs;
   return (
     open.words >= PARAGRAPH_MAX_WORDS ||
-    (open.words >= PARAGRAPH_MIN_WORDS && pause >= PARAGRAPH_MIN_PAUSE_SECONDS)
+    (open.words >= PARAGRAPH_MIN_WORDS && pauseMs >= MIN_PAUSE_MS)
   );
-}
-
-// REQ-TRN-009.
-function checkLimits(paragraphs: Paragraph[]): void {
-  if (paragraphs.length > TRANSCRIPT_MAX_PARAGRAPHS)
-    throw new TranscriptTooLongError(`${TRANSCRIPT_MAX_PARAGRAPHS} paragraphs`);
-  const total = paragraphs.reduce((sum, p) => sum + length(p.text), 0);
-  if (total > TRANSCRIPT_MAX_CHARACTERS)
-    throw new TranscriptTooLongError(`${TRANSCRIPT_MAX_CHARACTERS} characters`);
-}
-
-// Characters as a reader counts them: code points, so an emoji or accented letter is one.
-function length(text: string): number {
-  return [...text].length;
 }
 
 // Whole milliseconds, rounded down; the small nudge keeps 1.826 s (1825.9999… in floating point)

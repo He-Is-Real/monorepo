@@ -4,7 +4,7 @@ Who: the system (the transcript step on the worker machine), Visitor, Signed-in 
 Data: a story file's transcript (planned); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
 Next id: REQ-TRN-015
 
-The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: the fillers, the languages, every number, the limits and the set of rule ids. Change both in one pull request.
+The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
 ## The transcript step
 
@@ -21,7 +21,6 @@ The transcript step turns the speech recognition's timed segments into the trans
   Not: times written into the text, such as `[1:47] And so…`.
 - **REQ-TRN-008** The transcript step changes no other word: it adds, reorders and corrects none, keeps repeated and misheard words, and uses no language model. [TC6]
   Example: "and and and" stays, and so does a misheard name.
-- **REQ-TRN-009** When a segment would take a paragraph past 10,000 characters, the transcript step starts a new paragraph before it. A transcript over 5,000 paragraphs or 200,000 characters in all is refused whole, never cut. [TC1]
 
 These rules are revisited when more stories come through.
 

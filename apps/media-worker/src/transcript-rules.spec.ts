@@ -3,20 +3,24 @@ import { join } from 'node:path';
 import {
   FILLER_LANGUAGES,
   FILLERS,
-  PARAGRAPH_MAX_CHARACTERS,
   PARAGRAPH_MAX_WORDS,
   PARAGRAPH_MIN_PAUSE_SECONDS,
   PARAGRAPH_MIN_WORDS,
   type Segment,
-  TRANSCRIPT_MAX_CHARACTERS,
-  TRANSCRIPT_MAX_PARAGRAPHS,
   TRANSCRIPT_RULE_IDS,
-  TranscriptTooLongError,
   toParagraphs,
 } from './transcript-rules';
 
 const DOC = 'docs/product/behaviour/transcripts.md';
 const MISMATCH = `update ${DOC} (or the code) so they match`;
+
+// Each rule's words as the rules file has them, kept beside that rule's tests: a change to the
+// words fails "the rules file and the transcript step agree" until the copy here changes too, so
+// the rule's words and its tests move together.
+const RULE_WORDS = new Map<string, string>();
+const ruleWords = (id: string, ...lines: string[]) =>
+  RULE_WORDS.set(id, lines.join(' '));
+const oneSpace = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 // Segments one second apart with a pause of `gap` seconds after each.
 const timed = (texts: string[], gap = 0.1): Segment[] =>
@@ -133,6 +137,10 @@ describe('the transcript step', () => {
     ]);
   });
 
+  ruleWords(
+    'REQ-TRN-001',
+    "When the transcript step runs, it puts the segments in time order, trims each and turns each run of spaces into one space. It joins a paragraph's segments with one space. [TC6]",
+  );
   it('puts segments in time order, trims them and leaves one space between words (REQ-TRN-001)', () => {
     const segments: Segment[] = [
       { start: 2, end: 2.5, text: '  the  second\tone. ' },
@@ -141,6 +149,12 @@ describe('the transcript step', () => {
     expect(texts(segments)).toEqual(['First one, the second one.']);
   });
 
+  ruleWords(
+    'REQ-TRN-002',
+    'When the detected language is English (`en`, any region), the transcript step removes the whole words `uh`, `uhh`, `um`, `umm` and `erm` in any case, each with a comma directly after it, and a space left before `.`, `?` or `!`. [TC6]',
+    'Why: "um" is a word in German and Portuguese, so other languages keep every word.',
+    'Not: "oh", "oof", "yeah" and "like" stay.',
+  );
   it('removes English fillers in any case, with the comma after them, and nothing else (REQ-TRN-002)', () => {
     const segments = timed([
       'Um, so I uh went UHH there, umm, and erm it was, like, oh, yeah.',
@@ -162,6 +176,11 @@ describe('the transcript step', () => {
     expect(texts(timed(['So, um, yes.']), 'EN')).toEqual(['So, yes.']);
   });
 
+  ruleWords(
+    'REQ-TRN-003',
+    'When a segment has no letter or digit left after REQ-TRN-002, the transcript step drops it. [TC6]',
+    'Example: a segment that was only "Uh.".',
+  );
   it('drops a segment left with no words, such as one that was only “Uh.” (REQ-TRN-003)', () => {
     const segments: Segment[] = [
       { start: 0, end: 1, text: 'I went in.' },
@@ -175,6 +194,10 @@ describe('the transcript step', () => {
     ]);
   });
 
+  ruleWords(
+    'REQ-TRN-004',
+    "When the transcript step starts a paragraph, or a segment follows one ending in `.`, `?` or `!`, it capitalises that segment's first letter. [TC6]",
+  );
   it('capitalises the first letter of a paragraph and after a sentence end, and nowhere else (REQ-TRN-004)', () => {
     const segments = timed([
       '“and so',
@@ -190,6 +213,10 @@ describe('the transcript step', () => {
     ]);
   });
 
+  ruleWords(
+    'REQ-TRN-005',
+    'When a segment ends in `.`, `?` or `!`, the transcript step ends the paragraph there if it has at least 40 words and the next segment starts at least 0.4 seconds later, or if it has at least 100 words. [TC6]',
+  );
   it('starts a paragraph at a sentence end with a pause once it has the minimum words, or at the maximum without one (REQ-TRN-005)', () => {
     const before = PARAGRAPH_MIN_WORDS - 1;
     const pause = PARAGRAPH_MIN_PAUSE_SECONDS;
@@ -216,6 +243,13 @@ describe('the transcript step', () => {
         at(10 + pause, 11, 'Next.'),
       ]),
     ).toEqual([words(PARAGRAPH_MIN_WORDS), 'Next.']);
+    // Exactly the pause, from times that are not exact in floating point (20.4 - 20 < 0.4).
+    expect(
+      texts([at(0, 20, words(PARAGRAPH_MIN_WORDS)), at(20.4, 21, 'Next.')]),
+    ).toHaveLength(2);
+    expect(
+      texts([at(0, 20, words(PARAGRAPH_MIN_WORDS)), at(20.399, 21, 'Next.')]),
+    ).toHaveLength(1);
     // Enough words and the pause, but no sentence end.
     expect(
       texts([
@@ -240,6 +274,10 @@ describe('the transcript step', () => {
     ).toHaveLength(1);
   });
 
+  ruleWords(
+    'REQ-TRN-006',
+    "When the transcript step makes a paragraph, the paragraph's start is its first segment's start in whole milliseconds from the start of the file, rounded down. [TC1]",
+  );
   it('gives each paragraph its first segment’s start in whole milliseconds, rounded down (REQ-TRN-006)', () => {
     const segments: Segment[] = [
       { start: 3.2509, end: 9, text: words(PARAGRAPH_MAX_WORDS) },
@@ -251,6 +289,11 @@ describe('the transcript step', () => {
     ]);
   });
 
+  ruleWords(
+    'REQ-TRN-007',
+    "When the transcript step finishes, it gives a list of paragraphs, each with its start in milliseconds and its text on one line, starts strictly increasing. That list is the planned shape of a story file's transcript. [TC1]",
+    'Not: times written into the text, such as `[1:47] And so…`.',
+  );
   it('gives paragraphs with strictly increasing starts and each text on one line (REQ-TRN-007)', () => {
     const segments: Segment[] = [
       { start: 0, end: 0, text: words(PARAGRAPH_MAX_WORDS) },
@@ -266,50 +309,11 @@ describe('the transcript step', () => {
     expect(toParagraphs([], 'en')).toEqual([]);
   });
 
-  it('starts a paragraph before a segment that would take it past its character limit, and refuses an over-long transcript whole (REQ-TRN-009)', () => {
-    // Sentences with no sentence end, so only the character limit can end a paragraph.
-    const chunk = 'a'.repeat(999);
-    const long = timed(Array.from({ length: 12 }, () => chunk));
-    const paragraphs = toParagraphs(long, 'en');
-    expect(paragraphs.map((p) => p.text.length)).toEqual([9999, 1999]);
-    expect(
-      paragraphs.every((p) => p.text.length <= PARAGRAPH_MAX_CHARACTERS),
-    ).toBe(true);
-    // Exactly at the limit fits.
-    const exact = timed(['a'.repeat(4999), 'a'.repeat(5000)]);
-    expect(toParagraphs(exact, 'en').map((p) => p.text.length)).toEqual([
-      PARAGRAPH_MAX_CHARACTERS,
-    ]);
-    // One segment longer than a paragraph may be.
-    expect(() =>
-      toParagraphs(timed(['a'.repeat(PARAGRAPH_MAX_CHARACTERS + 1)]), 'en'),
-    ).toThrow(TranscriptTooLongError);
-    // More paragraphs than a transcript may hold. Under REQ-TRN-005 every paragraph but the last has
-    // at least 40 words, so the character limit is passed first; either way it is refused whole.
-    const many = Array.from(
-      { length: TRANSCRIPT_MAX_PARAGRAPHS + 1 },
-      (_, i) => ({
-        start: i * 10,
-        end: i * 10 + 1,
-        text: words(PARAGRAPH_MAX_WORDS),
-      }),
-    );
-    expect(() => toParagraphs(many, 'en')).toThrow(TranscriptTooLongError);
-    // More characters in all than a transcript may hold.
-    const big = timed(
-      Array.from(
-        { length: TRANSCRIPT_MAX_CHARACTERS / 1000 + 1 },
-        // 1,000 characters and 40 words each, after a pause: one paragraph each.
-        () => words(PARAGRAPH_MIN_WORDS, `${'e'.repeat(804)}.`),
-      ),
-      1,
-    );
-    expect(() => toParagraphs(big, 'en')).toThrow(TranscriptTooLongError);
-    expect(
-      toParagraphs(big.slice(1), 'en').reduce((n, p) => n + p.text.length, 0),
-    ).toBe(TRANSCRIPT_MAX_CHARACTERS);
-  });
-
+  ruleWords(
+    'REQ-TRN-008',
+    'The transcript step changes no other word: it adds, reorders and corrects none, keeps repeated and misheard words, and uses no language model. [TC6]',
+    'Example: "and and and" stays, and so does a misheard name.',
+  );
   it('changes, adds and reorders no other word, keeping repeats and misheard words (REQ-TRN-008)', () => {
     const said = 'Kees said and and and the cord is holy; Gold standard, Case.';
     expect(texts(timed([said]))).toEqual([said]);
@@ -330,6 +334,21 @@ describe('the rules file and the transcript step agree', () => {
   const rule = (id: string) => rules.get(id) ?? '';
   const backticked = (text: string) =>
     [...text.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+
+  it('has each rule in the words its tests were written for', () => {
+    const file = new Map(
+      [
+        ...section.matchAll(
+          /^- \*\*(REQ-TRN-\d{3})\*\* (.+)\n((?: {2}\S.*\n)*)/gm,
+        ),
+      ].map((m) => [m[1], oneSpace(`${m[2]} ${m[3]}`)]),
+    );
+    for (const id of new Set([...file.keys(), ...RULE_WORDS.keys()]))
+      expect(
+        file.get(id),
+        `${id}'s words differ; update ${DOC} and the rule's tests together`,
+      ).toBe(oneSpace(RULE_WORDS.get(id) ?? ''));
+  });
 
   it('has the same rule ids in the file as in the code', () => {
     expect([...rules.keys()].sort(), MISMATCH).toEqual(
@@ -379,30 +398,6 @@ describe('the rules file and the transcript step agree', () => {
       `at least ${PARAGRAPH_MIN_PAUSE_SECONDS} seconds`,
     );
     expect(line, MISMATCH).toContain(`at least ${PARAGRAPH_MAX_WORDS} words`);
-  });
-
-  it('gives the same output limits', () => {
-    const line = rule('REQ-TRN-009').replace(/ \[[^\]]+\]$/, '');
-    const numbers = (line.match(/\d[\d,]*/g) ?? [])
-      .map((n) => Number(n.replace(/,/g, '')))
-      .sort((a, b) => a - b);
-    expect(numbers, MISMATCH).toEqual(
-      [
-        PARAGRAPH_MAX_CHARACTERS,
-        TRANSCRIPT_MAX_PARAGRAPHS,
-        TRANSCRIPT_MAX_CHARACTERS,
-      ].sort((a, b) => a - b),
-    );
-    const n = (x: number) => x.toLocaleString('en-GB');
-    expect(line, MISMATCH).toContain(
-      `past ${n(PARAGRAPH_MAX_CHARACTERS)} characters`,
-    );
-    expect(line, MISMATCH).toContain(
-      `over ${n(TRANSCRIPT_MAX_PARAGRAPHS)} paragraphs`,
-    );
-    expect(line, MISMATCH).toContain(
-      `${n(TRANSCRIPT_MAX_CHARACTERS)} characters in all`,
-    );
   });
 
   it('describes the output as paragraphs with a start in milliseconds and a text', () => {
