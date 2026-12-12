@@ -7,7 +7,7 @@
 #
 #   dir   the cached .deb files: restored before this runs (a hit), or empty (a miss).
 #
-# A hit installs every .deb in <dir> without the network (apt-get --no-download); the cache key
+# A hit installs every .deb in <dir> without the network (dpkg -i); the cache key
 # is the runner image and the Playwright version, so the set fits this machine. A miss, or a
 # hit that doesn't install, downloads the missing packages into <dir> once (apt-get update and
 # the download each get a time limit and one retry), then installs from it. Either way, ends by
@@ -36,10 +36,13 @@ bounded() {
   return 1
 }
 
+# dpkg, not apt: apt would pick the repository's copy of the same version (its lists may differ
+# from the files, e.g. amd64v3 builds) and then refuse to fetch it. The set is complete for this
+# image (apt chose it on a machine like this one), so dpkg needs nothing else.
 install_from_dir() {
   local debs=("$dir"/*.deb)
   [ -e "${debs[0]}" ] || return 1
-  sudo apt-get install -y -q --no-install-recommends --no-download "${debs[@]}"
+  sudo DEBIAN_FRONTEND=noninteractive dpkg -i "${debs[@]}"
 }
 
 # The packages Playwright would install for Chromium that this machine lacks: its dry run
