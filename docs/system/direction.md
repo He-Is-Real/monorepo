@@ -2,7 +2,7 @@
 
 Who: anyone building the site and the services behind it.
 Data: none.
-Next id: REQ-DIR-035
+Next id: REQ-DIR-036
 
 These lines say what we build with today. None is a promise to users; the behaviour files hold those. Engineering may change anything not written here, as long as every behaviour still holds. Changing a line on this page comes to the founder with the reason, the cost and the benefit.
 
@@ -51,6 +51,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 ## Background work
 
 - **REQ-DIR-019** Heavy media work runs on our own machines outside Google Cloud, through Dapr. [BE-2]
+- **REQ-DIR-035** Parakeet TDT 0.6B v3 on our Raspberry Pi worker makes every transcript and caption file; neither the video host nor a cloud service transcribes. [PTR1]
 
 ## Website look
 

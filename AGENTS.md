@@ -137,6 +137,7 @@ Nx generators (`pnpm nx g ...`).
 | Dashboards, charts, stats pages            | the `building-dashboards` skill                                                                              |
 | Code shape: files, modules, queries        | the `shaping-code` skill                                                                                     |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
+| Transcripts: rules, fillers, paragraphs    | `docs/product/behaviour/transcripts.md`; a media-worker test fails when it and the code differ               |
 | Database restore and restore drill         | `docs/runbooks/restore.md`                                                                                   |
 | Worker machines, their OS image            | `docs/runbooks/worker-os.md`                                                                                 |
 | Manual tests before a release              | `docs/runbooks/manual-release-tests.md`                                                                      |
