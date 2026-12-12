@@ -80,7 +80,8 @@ slowest { name, ms } }`, `external.<name> { calls, ms, status }`.
   anyway. One shape, so one Axiom monitor can watch it later.
 - **Browser error reports**: `writeErrorReport({ reference, route, kind, client })`
   writes `event: "error_report"` with the person's reference as `ref` (api-user's
-  `POST /v1/error-reports`); `kind` is `browser_crash` or `no_answer`.
+  `POST /v1/error-reports`); `kind` is `browser_crash` or `no_answer` (WARNING), or
+  `player_lingered` or `player_restored` (ERROR: a player frame left in a hidden page, CPF3 A).
 
 ### Data classes (what may go in a field)
 

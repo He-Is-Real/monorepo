@@ -1541,7 +1541,9 @@ components:
       properties:
         reference:
           type: string
-          description: The reference the person was shown, a UUID v7 the browser made.
+          description: |
+            A UUID v7 the browser made: the reference the person was shown, or, for
+            `player_lingered` and `player_restored` (shown to nobody), a new one for each report.
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         route:
           type: string
@@ -1549,7 +1551,7 @@ components:
           pattern: '^/[^?#\s]{0,299}$'
         kind:
           type: string
-          enum: [browser_crash, no_answer]
+          enum: [browser_crash, no_answer, player_lingered, player_restored]
 
     SetStaffRole:
       type: object
