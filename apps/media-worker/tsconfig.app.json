@@ -30,10 +30,13 @@
       "path": "../../libs/secrets/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/worker-identity/tsconfig.lib.json"
+      "path": "../../libs/logging/tsconfig.lib.json"
     },
     {
-      "path": "../../libs/logging/tsconfig.lib.json"
+      "path": "../../libs/contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/worker-identity/tsconfig.lib.json"
     }
   ]
 }

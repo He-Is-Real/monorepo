@@ -7,8 +7,8 @@ import type { SurrealQueryable } from 'surrealdb';
 /**
  * The jobs the result writer opens itself (Joel, 2026-11-07: media-job-table.html,
  * "the writer gets permission to send to the job queue"): an audio file's picture video once a
- * check finds it ready, again when the story's picture changed, and the check of a picture video
- * it just made. Like api-user, it writes each job first (in the answer's own transaction) and then
+ * check finds it ready, again when the story's picture changed, the check of a picture video
+ * it just made, and the transcribe job of a ready file of a story sent for review (TC4). Like api-user, it writes each job first (in the answer's own transaction) and then
  * sends it on `media-jobs`, in order per story; a send that fails is logged, and the 18:00 resend
  * sends the job from the table (apps/housekeeping).
  */
@@ -17,7 +17,7 @@ export const MEDIA_QUEUE = Symbol('MEDIA_QUEUE');
 /** A message on `media-jobs` (libs/contracts worker.yaml, `MediaJob`). */
 export interface MediaJobMessage {
   jobId: string;
-  kind: 'check' | 'render';
+  kind: 'check' | 'render' | 'transcribe';
   videoId: string;
   /**
    * The trace id of the call that opened the job (LG-11 A, Joel 30 Nov 2026): the worker's
@@ -32,7 +32,7 @@ export interface QueuedJob {
   job: string;
   story: string;
   video: string;
-  kind: 'check' | 'render';
+  kind: 'check' | 'render' | 'transcribe';
 }
 
 /** Puts a job on `media-jobs`; resolves once Pub/Sub has it. A fake stands in for it in tests. */

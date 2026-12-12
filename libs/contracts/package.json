@@ -21,6 +21,11 @@
       "import": "./src/media-paths.ts",
       "default": "./src/media-paths.ts"
     },
+    "./transcript": {
+      "types": "./src/transcript.ts",
+      "import": "./src/transcript.ts",
+      "default": "./src/transcript.ts"
+    },
     "./package.json": "./package.json"
   },
   "nx": {

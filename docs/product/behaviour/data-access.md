@@ -24,7 +24,7 @@ Next id: REQ-ACS-020
 ## Files
 
 - **REQ-ACS-011** A person can read the records of their own uploaded files. [R12]
-- **REQ-ACS-012** Everyone else can see a file only while a published story uses it, and then only what is needed to show it: its kind, size, length and thumbnail. [R12]
+- **REQ-ACS-012** Everyone else can see a file only while a published story uses it, and then only what is needed to show it: its kind, size, length, thumbnail and transcript. [TC3]
 - **REQ-ACS-018** A link to read a file that is not public is signed when its page is read and lasts one hour; reloading the page gets a fresh one. Download my data is the exception (REQ-PRO-032). [KC-3]
 
 ## A person's own records

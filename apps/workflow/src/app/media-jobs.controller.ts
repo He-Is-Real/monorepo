@@ -39,6 +39,7 @@ import {
   soundLinkFor,
   uploadPassFor,
 } from './render';
+import { parseTranscriptAnswer, transcriptFor } from './transcribe';
 
 /**
  * The result writer's routes (media-worker-final.html, sections 1 and 2; the worker calls it directly; audio-picture-video,
@@ -100,14 +101,16 @@ export class MediaJobsController {
         (err: unknown) => this.refuse(err),
       );
     }
-    const { outcome, render } = result;
+    const { outcome, render, transcribe } = result;
     // Ids and outcomes only: no personal data is in an answer.
     jobFields({
       answer: answer.outcome,
       result: outcome,
       next_job_id: render?.job,
+      transcribe_job_id: transcribe?.job,
     });
-    if (render) await sendJobs(this.db, this.queue, [render]);
+    const next = [render, transcribe].filter((j) => j !== null);
+    if (next.length > 0) await sendJobs(this.db, this.queue, next);
     return { outcome };
   }
 
@@ -203,6 +206,50 @@ export class MediaJobsController {
     });
     if (check) await sendJobs(this.db, this.queue, [check]);
     return { outcome };
+  }
+
+  /**
+   * A transcribe job's answer (TC1, TC2): the paragraphs, the detected language and the
+   * captions. The captions go to the video at Bunny, then the transcript onto the file's row and
+   * the job's end, in one transaction. 503 with Bunny off; Bunny refusing counts as the job's
+   * failure (reply as the failed route's).
+   */
+  @Post(':job/transcript')
+  @HttpCode(HttpStatus.OK)
+  async transcript(
+    @Param('job') jobParam: string,
+    @Body() body: unknown,
+  ): Promise<{ outcome: AnswerOutcome | 'gave_up' } | FailureReply> {
+    const [job, video, answer] = this.parse(
+      jobParam,
+      body,
+      parseTranscriptAnswer,
+    );
+    const bunny = this.bunny;
+    if (!bunny) throw new ServiceUnavailableException('Bunny is off');
+    try {
+      const { outcome } = await transcriptFor(
+        this.db,
+        bunny,
+        job,
+        video,
+        answer,
+      );
+      // Counts and the language only, never the words.
+      jobFields({
+        result: outcome,
+        language: answer.language,
+        paragraphs: answer.paragraphs.length,
+      });
+      return { outcome };
+    } catch (err) {
+      if (!(err instanceof BunnyCallFailed)) return this.refuse(err);
+      const reply = await failJob(this.db, job, video, err.code).catch(
+        (e: unknown) => this.refuse(e),
+      );
+      jobFields({ failure_code: err.code, ...failure(reply) });
+      return reply;
+    }
   }
 
   /** The worker couldn't do the job: count it, then "try again later" or "give up". */

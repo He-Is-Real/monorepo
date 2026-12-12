@@ -34,7 +34,7 @@ const SECTIONS = {
   submissions:
     'When you sent a story for review in the last seven days. We keep these for seven days to apply the weekly limit, then delete them.',
   uploads:
-    'Each video, audio file or picture you started uploading: which story, the kind of file, its size and length, and when. We keep these to apply the upload limits. A video or audio file has a link to watch or listen to it at Bunny ("playbackUrl"), which works for 7 days like the file’s other media links. A file you later replaced or deleted may no longer play there.',
+    'Each video, audio file or picture you started uploading: which story, the kind of file, its size and length, and when. We keep these to apply the upload limits. A video or audio file has a link to watch or listen to it at Bunny ("playbackUrl"), which works for 7 days like the file’s other media links. A file you later replaced or deleted may no longer play there. A video or audio file we transcribed has its transcript ("transcript"): each paragraph’s start, in milliseconds from the start of the file ("startMs"), and its words ("text"); empty (null) for a picture or a file not transcribed (yet).',
   requestKeys:
     'Codes your browser sent with your recent changes, so that pressing a button twice does a change only once. Each is deleted after 24 hours.',
 } as const;
@@ -219,6 +219,7 @@ export function toExport(
       durationSeconds: or(u.durationSeconds),
       requestedAt: iso(u.at) as string,
       renewedAt: iso(u.renewedAt),
+      transcript: or(u.transcript),
     })),
     requestKeys: held.keys.map((k) => ({
       key: k.key,

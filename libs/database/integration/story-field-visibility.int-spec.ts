@@ -40,7 +40,17 @@ const PUBLIC_FIELDS: Record<string, string[]> = {
     'version',
   ],
   storyStatusLog: ['publishedAt', 'status', 'story'],
-  storyFile: ['format', 'height', 'lengthSeconds', 'thumbnailPath', 'width'],
+  storyFile: [
+    'format',
+    'height',
+    'lengthSeconds',
+    'thumbnailPath',
+    'transcript',
+    'transcript.*',
+    'transcript.*.startMs',
+    'transcript.*.text',
+    'width',
+  ],
 };
 
 /**
@@ -82,7 +92,7 @@ describe('which story fields everyone can read (BE-12)', () => {
   afterAll(() => t?.close());
 
   it.each(Object.keys(PUBLIC_FIELDS))(
-    'every field on %s has its own select rule or is on the public list',
+    'every field on %s has its own select rule or is on the public list (REQ-ACS-012, REQ-TRN-012)',
     async (table) => {
       const [info] = await rows<{ fields: FieldInfo[] }>(
         await t.migrator(),

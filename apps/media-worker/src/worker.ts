@@ -4,6 +4,8 @@ import { VIDEO_ID, type CheckResult } from './bunny';
 import type { Renderer } from './render';
 import { type RenderSlot, renderJob } from './render-job';
 import { JOB_ID, type SendBacks } from './send-backs';
+import type { Transcriber } from './transcribe';
+import { transcribeJob } from './transcribe-job';
 import { isStatus, statusOf, type Writer } from './writer';
 
 /**
@@ -19,7 +21,7 @@ import { isStatus, statusOf, type Writer } from './writer';
  */
 export type Delivery = 'SUCCESS' | 'RETRY' | 'DROP';
 
-const KIND = /^(check|render)$/;
+const KIND = /^(check|render|transcribe)$/;
 const EVENT_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 
 /** One line of the worker's log: ids and short codes only, never personal data or keys. */
@@ -71,6 +73,13 @@ export interface JobDeps {
   renderer: Renderer;
   /** Taken before a render asks for its pass, given back when it ends. */
   renderSlot: RenderSlot;
+  /**
+   * Reads a file's sound and recognises its speech (transcribe.ts), or null on a worker with no
+   * recogniser: it leaves transcribe jobs to one that has it.
+   */
+  transcriber: Transcriber | null;
+  /** One transcription at a time, like renders (render-job.ts RenderSlot). */
+  transcribeSlot: RenderSlot;
   /** How many times each job went back to the queue for trouble. */
   sendBacks: SendBacks;
   writer: Writer;
@@ -103,6 +112,7 @@ export async function handleJob(
   const job = { jobId: ids.job, videoId: ids.video };
   const end: JobEnd = { done, fail: (code) => failed(job, code, deps, done) };
   if (ids.kind === 'render') return renderJob(job, deps, end);
+  if (ids.kind === 'transcribe') return transcribeJob(job, deps, end);
   return checkJob(job, deps, end);
 }
 

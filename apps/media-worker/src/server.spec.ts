@@ -61,6 +61,8 @@ async function start(writerStatus: number, writerBody: unknown) {
         },
       },
       renderSlot: new RenderSlot(),
+      transcriber: null,
+      transcribeSlot: new RenderSlot(),
       sendBacks: new SendBacks(),
       writer,
     },

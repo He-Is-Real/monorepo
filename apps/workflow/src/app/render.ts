@@ -204,14 +204,23 @@ export function parseSoundHeight(input: unknown): number {
 }
 
 /**
- * Whether the job still needs its sound: open, its pass issued (madeFile) and its audio file the
- * one its story shows. A job that ended answers its outcome; one whose file its story no longer
- * shows ends as gone, as the pass would.
+ * Whether the job still needs its sound: open and its file the one its story shows; for a
+ * render, its pass issued (madeFile) and its file an audio file. A transcribe job (transcribe.ts)
+ * reads its video or audio file's sound the same way, with no pass. A job that ended answers its
+ * outcome; one whose file its story no longer shows ends as gone, as the pass would.
  */
-const SOUND_SQL = `BEGIN TRANSACTION;${READ_JOB}
+const SOUND_SQL = `BEGIN TRANSACTION;
+  LET $j = (SELECT kind, file, doneAt, outcome, madeFile FROM ONLY type::record('mediaJob', $job));
+  IF $j = NONE { THROW 'media_job_not_found' };
+  IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
+  IF $j.kind NOT IN ['render', 'transcribe'] { THROW 'media_job_not_a_render' };
+  LET $f = (SELECT id, format, story, detachedAt, removedAt FROM ONLY $j.file);
+  LET $formats = IF $j.kind = 'render' { ['audio'] } ELSE { ['video', 'audio'] };
+  LET $shown = $f != NONE AND $f.format IN $formats AND $f.detachedAt = NONE
+    AND $f.removedAt = NONE AND record::exists($f.story) AND $f.story.mediaFile = $f.id;
   LET $decision = IF $j.doneAt != NONE { $j.outcome }
     ELSE IF !$shown { 'gone' }
-    ELSE IF $j.madeFile = NONE { 'no_pass' }
+    ELSE IF $j.kind = 'render' AND $j.madeFile = NONE { 'no_pass' }
     ELSE { 'sound' };
   IF $j.doneAt = NONE AND $decision = 'gone' {
     UPDATE type::record('mediaJob', $job) SET doneAt = time::now(), outcome = 'gone' RETURN NONE;
@@ -225,8 +234,8 @@ export type SoundLinkReply =
   | { outcome: 'sound'; url: string; expiresAt: string };
 
 /**
- * A render job's link to one MP4 copy of its audio file's sound (step 1a above). Refused with
- * {@link InvalidMediaJobCall} before the job's pass. Bunny's key unavailable throws
+ * A render or transcribe job's link to one MP4 copy of its file's sound (step 1a above). Refused
+ * with {@link InvalidMediaJobCall} before a render job's pass. Bunny's key unavailable throws
  * {@link BunnyCallFailed}: the worker counts it as the job's failure.
  */
 export async function soundLinkFor(

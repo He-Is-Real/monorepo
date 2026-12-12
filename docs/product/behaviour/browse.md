@@ -56,7 +56,7 @@ Next id: REQ-BRW-091
 ## Search
 
 - **REQ-BRW-031** Search looks at published stories only. Its "best match" order compares each story only with the other published stories, so drafts and unpublished stories never change a score, the order or where loading more carries on. [J-2026-11-06-BRW]
-- **REQ-BRW-033** A story's search words are its title, description, written text and the current names of its themes, all counting equally; category names are not included. [J-2026-11-06-BRWb]
+- **REQ-BRW-033** A story's search words are its title, description, written text, the current names of its themes and its transcript's words (REQ-TRN-016), all counting equally; category names are not included. [TC8]
 - **REQ-BRW-034** When a theme is renamed or deleted, the search words of the stories that carry it change at once. [J-2026-11-06-BRWb]
 
 ## Themes

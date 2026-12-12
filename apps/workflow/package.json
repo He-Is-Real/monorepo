@@ -126,6 +126,7 @@
   },
   "dependencies": {
     "@google-cloud/pubsub": "^6.3.2",
+    "@heisreal/contracts": "workspace:*",
     "@heisreal/database": "workspace:*",
     "@heisreal/health": "workspace:*",
     "@heisreal/http": "workspace:*",

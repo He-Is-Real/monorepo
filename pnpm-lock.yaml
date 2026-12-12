@@ -487,6 +487,9 @@ importers:
       '@google-cloud/secret-manager':
         specifier: ^7.2.0
         version: 7.2.0
+      '@heisreal/contracts':
+        specifier: workspace:*
+        version: link:../../libs/contracts
       '@heisreal/logging':
         specifier: workspace:*
         version: link:../../libs/logging
@@ -679,6 +682,9 @@ importers:
       '@google-cloud/pubsub':
         specifier: ^6.3.2
         version: 6.3.2
+      '@heisreal/contracts':
+        specifier: workspace:*
+        version: link:../../libs/contracts
       '@heisreal/database':
         specifier: workspace:*
         version: link:../../libs/database

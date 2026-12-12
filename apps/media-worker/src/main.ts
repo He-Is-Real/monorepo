@@ -133,6 +133,11 @@ async function main() {
       check: (video) => checkAnswer(bunny, video),
       renderer,
       renderSlot: new RenderSlot(),
+      // No speech recognition runs here yet (PTR1: Parakeet on the Raspberry Pi worker): this
+      // worker marks transcribe jobs taken unworked, and they stay open for one that has it
+      // (transcribe.ts SoundTranscriber, given a Recogniser).
+      transcriber: null,
+      transcribeSlot: new RenderSlot(),
       sendBacks: new SendBacks(Date.now, sendBacksFile(sendBacksPath())),
       writer: httpWriter(writerUrl.toString(), idToken),
     },

@@ -3,7 +3,7 @@
 // language model). Each rule is REQ-TRN-<NNN> in docs/product/behaviour/transcripts.md, and
 // transcript-rules.spec.ts fails when that file and the constants or rule ids below differ.
 
-/** One timed span of Parakeet's output, in seconds (worker.yaml `Segment`). */
+/** One timed span of Parakeet's output, in seconds (recogniser.ts `Recognition`). */
 export interface Segment {
   start: number;
   end: number;
