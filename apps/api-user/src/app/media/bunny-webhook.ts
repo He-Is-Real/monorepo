@@ -99,7 +99,7 @@ const EVENT_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
  */
 export interface MediaJob {
   jobId: string;
-  kind: 'check' | 'render';
+  kind: 'check' | 'render' | 'transcribe';
   videoId: string;
   /** Bunny's event id, the same on every redelivery; for the logs. */
   eventId?: string;
@@ -111,7 +111,8 @@ export interface MediaJob {
 }
 
 /**
- * Puts a job on `media-jobs`; resolves once Pub/Sub has it. `orderingKey`: the story's id, so a
+ * Puts a job on its topic ({@link routedJobs}: transcribe jobs on `transcribe-jobs`, every other
+ * kind on `media-jobs`); resolves once Pub/Sub has it. `orderingKey`: the story's id, so a
  * story's jobs reach the worker in the order they were queued (the later "publish" jobs share the
  * key; Joel, 2026-11-06, video-bundle-rethink part A). A fake stands in for it in tests.
  */
@@ -382,22 +383,50 @@ export async function publishInOrder(
   }
 }
 
-/** `media-jobs` on Pub/Sub's London endpoint, or null without MEDIA_JOBS_TOPIC (webhook off). */
+/**
+ * Sends each job on its kind's topic (TC9): a transcribe job on `transcribe`, which only workers
+ * with transcription on pull, every other kind on `media`. With no transcribe topic set, a
+ * transcribe job is never sent (it would reach workers with transcription off): the publish
+ * fails, and the job waits in the table for the 18:00 resend.
+ */
+export function routedJobs(
+  media: OrderedTopic,
+  transcribe: OrderedTopic | null,
+  ms = PUBLISH_TIMEOUT_MS,
+): MediaJobs {
+  return {
+    publish: async (job, orderingKey) => {
+      if (job.kind !== 'transcribe') {
+        return publishInOrder(media, job, orderingKey, ms);
+      }
+      if (!transcribe) throw new Error('TRANSCRIBE_JOBS_TOPIC is not set');
+      return publishInOrder(transcribe, job, orderingKey, ms);
+    },
+  };
+}
+
+/**
+ * `media-jobs` and `transcribe-jobs` (TRANSCRIBE_JOBS_TOPIC) on Pub/Sub's London endpoint, or
+ * null without MEDIA_JOBS_TOPIC (webhook off).
+ */
 export function mediaJobsFromEnv(env: Env = process.env): MediaJobs | null {
   const topic = env['MEDIA_JOBS_TOPIC'];
+  const transcribeTopic = env['TRANSCRIBE_JOBS_TOPIC'];
   const project = env['GCP_PROJECT'];
   if (!topic || !project) return null;
   if (!NAME.test(topic)) throw new Error('MEDIA_JOBS_TOPIC is malformed');
-  // UK data: the London endpoint, so the message never leaves London (the topic's storage
+  if (transcribeTopic && !NAME.test(transcribeTopic)) {
+    throw new Error('TRANSCRIBE_JOBS_TOPIC is malformed');
+  }
+  // UK data: the London endpoint, so the message never leaves London (the topics' storage
   // policy enforces it in transit too).
-  const publisher = new PubSub({
-    projectId: project,
-    apiEndpoint: LONDON_PUBSUB,
-  }).topic(topic, { batching: { maxMessages: 1 }, messageOrdering: true });
-  return {
-    publish: (job, orderingKey) =>
-      publishInOrder(publisher, job, orderingKey, PUBLISH_TIMEOUT_MS),
-  };
+  const pubsub = new PubSub({ projectId: project, apiEndpoint: LONDON_PUBSUB });
+  const ordered = (name: string) =>
+    pubsub.topic(name, { batching: { maxMessages: 1 }, messageOrdering: true });
+  return routedJobs(
+    ordered(topic),
+    transcribeTopic ? ordered(transcribeTopic) : null,
+  );
 }
 
 @Module({

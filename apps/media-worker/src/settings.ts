@@ -18,6 +18,30 @@ export interface WorkerSettings {
   defaultPicture: string;
   port: number;
   appApiToken: string;
+  /**
+   * Whether this worker also takes transcribe jobs (TRANSCRIBE_ENABLED, TC9): off unless set to
+   * exactly `true`. Dapr then also loads the transcribe-jobs component (dapr/transcribe/) and the
+   * worker asks for that topic too.
+   */
+  transcribe: boolean;
+}
+
+/**
+ * TRANSCRIBE_ENABLED (TC9, Joel 2026-12-12: "allow transcription on pc as a manual fallback or
+ * testing/ bug reproduction option but by default in dev transcription is only on the pi"): unset
+ * is off; anything but `true` or `false` stops the start-up, so a typo never takes jobs. A worker
+ * with it on and nothing to recognise speech with would take transcribe jobs off the queue only
+ * to fail them, so it doesn't start either: no speech recogniser is built into this worker yet.
+ */
+export function transcribeEnabled(env: NodeJS.ProcessEnv): boolean {
+  const value = env['TRANSCRIBE_ENABLED'];
+  if (value === undefined || value === '' || value === 'false') return false;
+  if (value !== 'true') {
+    throw new Error('TRANSCRIBE_ENABLED must be true or false');
+  }
+  throw new Error(
+    'TRANSCRIBE_ENABLED is true, but this worker has no speech recogniser',
+  );
 }
 
 function setting(
@@ -61,6 +85,7 @@ export function workerSettings(
   const port = Number(setting(env, 'APP_PORT', /^[0-9]{2,5}$/));
   // Dapr's sidecar sends it with every call; the server refuses anything without it.
   const appApiToken = setting(env, 'APP_API_TOKEN', /^[A-Za-z0-9_-]{32,}$/);
+  const transcribe = transcribeEnabled(env);
   return {
     project,
     account,
@@ -71,5 +96,6 @@ export function workerSettings(
     defaultPicture,
     port,
     appApiToken,
+    transcribe,
   };
 }

@@ -7,9 +7,10 @@ import {
   type TracingOptions,
 } from '@heisreal/logging/tracing';
 import { BunnyStreamReader, checkAnswer } from './bunny';
-import { SUBSCRIPTIONS, workerServer } from './server';
+import { subscriptions, workerServer } from './server';
 import { RenderSlot } from './render-job';
 import { SendBacks } from './send-backs';
+import type { Transcriber } from './transcribe';
 import { httpWriter } from './writer';
 
 /**
@@ -23,7 +24,11 @@ const STORY = '01JC0000000000000000000000';
 const TOKEN = 'dapr-app-api-token-for-tests-0123456789';
 const DAPR = { 'dapr-api-token': TOKEN };
 
-async function start(writerStatus: number, writerBody: unknown) {
+async function start(
+  writerStatus: number,
+  writerBody: unknown,
+  transcriber: Transcriber | null = null,
+) {
   const writerCalls: { url: string; init: RequestInit }[] = [];
   const bunny = new BunnyStreamReader(
     '789855',
@@ -61,7 +66,7 @@ async function start(writerStatus: number, writerBody: unknown) {
         },
       },
       renderSlot: new RenderSlot(),
-      transcriber: null,
+      transcriber,
       transcribeSlot: new RenderSlot(),
       sendBacks: new SendBacks(),
       writer,
@@ -96,17 +101,60 @@ describe('the worker under Dapr', () => {
   let stop: () => Promise<void> = async () => undefined;
   afterEach(() => stop());
 
-  it('asks Dapr for media-jobs as raw messages', async () => {
+  it('with transcription off, asks Dapr for media-jobs only, as raw messages, and takes nothing on the transcribe route (REQ-TRN-018)', async () => {
     const s = await start(200, {});
     stop = s.close;
     const res = await fetch(`${s.base}/dapr/subscribe`, { headers: DAPR });
-    expect(await res.json()).toEqual(SUBSCRIPTIONS);
-    expect(SUBSCRIPTIONS).toEqual([
+    expect(await res.json()).toEqual([
+      {
+        pubsubname: 'media-jobs',
+        topic: 'media-jobs',
+        route: '/media-jobs',
+        metadata: { rawPayload: 'true' },
+      },
+    ]);
+    const posted = await fetch(`${s.base}/transcribe-jobs`, {
+      method: 'POST',
+      headers: DAPR,
+      body: JSON.stringify(
+        delivery({ jobId: JOB, kind: 'transcribe', videoId: VIDEO }),
+      ),
+    });
+    expect(posted.status).toBe(404);
+    expect(s.writerCalls).toEqual([]);
+  });
+
+  it('with transcription on, also asks Dapr for transcribe-jobs, from its own component (REQ-TRN-017, REQ-TRN-018)', async () => {
+    const transcriber: Transcriber = {
+      transcribe: async () => ({ failure: 'recognition_failed' }),
+    };
+    const s = await start(200, { retry: true }, transcriber);
+    stop = s.close;
+    const res = await fetch(`${s.base}/dapr/subscribe`, { headers: DAPR });
+    expect(await res.json()).toEqual(subscriptions(true));
+    expect(subscriptions(true)).toEqual([
       expect.objectContaining({
         pubsubname: 'media-jobs',
         topic: 'media-jobs',
-        metadata: { rawPayload: 'true' },
       }),
+      {
+        pubsubname: 'transcribe-jobs',
+        topic: 'transcribe-jobs',
+        route: '/transcribe-jobs',
+        metadata: { rawPayload: 'true' },
+      },
+    ]);
+    // A transcribe job delivered on its route is worked (here it fails, and the writer counts it).
+    const posted = await fetch(`${s.base}/transcribe-jobs`, {
+      method: 'POST',
+      headers: DAPR,
+      body: JSON.stringify(
+        delivery({ jobId: JOB, kind: 'transcribe', videoId: VIDEO }),
+      ),
+    });
+    expect(await posted.json()).toEqual({ status: 'RETRY' });
+    expect(s.writerCalls.map((c) => c.url)).toEqual([
+      `https://workflow.example.run.app/v1/media-jobs/${JOB}/failed`,
     ]);
   });
 

@@ -183,7 +183,7 @@ run "no_images_zone_without_image_uploads" {
 # The 18:00 media resend (Joel, 2026-11-07): with media ready, a second trigger at 18:00 London
 # time starts the same Job with only the resend (an override), as its own identity that may start
 # this Job only; the nightly trigger stays without overrides, and the Job's own chores are the
-# nightly ones. The Job may publish to media-jobs and names it.
+# nightly ones. The Job may publish to media-jobs and transcribe-jobs (TC9) and names both.
 run "media_resend_at_18_london_with_only_the_resend" {
   command = plan
   variables {
@@ -250,13 +250,17 @@ run "media_resend_at_18_london_with_only_the_resend" {
 
   assert {
     condition = (
-      google_pubsub_topic_iam_member.housekeeping_media_jobs[0].topic == "media-jobs" &&
-      google_pubsub_topic_iam_member.housekeeping_media_jobs[0].role == "roles/pubsub.publisher" &&
-      google_pubsub_topic_iam_member.housekeeping_media_jobs[0].member == "serviceAccount:housekeeping@heisreal-dev.iam.gserviceaccount.com" &&
+      toset([for g in google_pubsub_topic_iam_member.housekeeping_media_jobs : g.topic]) == toset(["media-jobs", "transcribe-jobs"]) &&
+      alltrue([for g in google_pubsub_topic_iam_member.housekeeping_media_jobs :
+        g.role == "roles/pubsub.publisher" &&
+        g.member == "serviceAccount:housekeeping@heisreal-dev.iam.gserviceaccount.com"
+      ]) &&
       one([for e in google_cloud_run_v2_job.housekeeping[0].template[0].template[0].containers[0].env :
-      e.value if e.name == "MEDIA_JOBS_TOPIC"]) == "media-jobs"
+      e.value if e.name == "MEDIA_JOBS_TOPIC"]) == "media-jobs" &&
+      one([for e in google_cloud_run_v2_job.housekeeping[0].template[0].template[0].containers[0].env :
+      e.value if e.name == "TRANSCRIBE_JOBS_TOPIC"]) == "transcribe-jobs"
     )
-    error_message = "The Job may publish to media-jobs (and names it) for the resend."
+    error_message = "The Job may publish to media-jobs and transcribe-jobs (TC9), and names both, for the resends."
   }
 }
 
@@ -269,7 +273,7 @@ run "no_media_resend_without_media_ready" {
       length(google_service_account.media_resend_scheduler) == 0 &&
       length(google_pubsub_topic_iam_member.housekeeping_media_jobs) == 0 &&
       length([for e in google_cloud_run_v2_job.housekeeping[0].template[0].template[0].containers[0].env :
-      e if e.name == "MEDIA_JOBS_TOPIC"]) == 0
+      e if contains(["MEDIA_JOBS_TOPIC", "TRANSCRIBE_JOBS_TOPIC"], e.name)]) == 0
     )
     error_message = "Without media ready there is no queue: no resend trigger, identity or publish grant."
   }

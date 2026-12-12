@@ -74,8 +74,8 @@ export interface JobDeps {
   /** Taken before a render asks for its pass, given back when it ends. */
   renderSlot: RenderSlot;
   /**
-   * Reads a file's sound and recognises its speech (transcribe.ts), or null on a worker with no
-   * recogniser: it leaves transcribe jobs to one that has it.
+   * Reads a file's sound and recognises its speech (transcribe.ts), or null on a worker with
+   * transcription off (TRANSCRIBE_ENABLED, TC9): it neither asks for transcribe jobs nor does one.
    */
   transcriber: Transcriber | null;
   /** One transcription at a time, like renders (render-job.ts RenderSlot). */

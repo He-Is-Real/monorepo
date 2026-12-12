@@ -605,7 +605,7 @@ describe('a transcribe job', () => {
     transcriber: Transcriber | null = hearing({ recognition: HEARD }),
   ) => deps(READY, replies, undefined, transcriber);
 
-  it('on a worker with no recogniser, is taken unworked and the writer hears nothing, so it stays open for one that has it (REQ-TRN-010)', async () => {
+  it('on a worker with transcription off (an old copy sent on media-jobs), is taken unworked and the writer hears nothing, so it stays open for the resends (REQ-TRN-018)', async () => {
     const { d, calls } = run({}, null);
     await expect(handleJob(transcribe, d)).resolves.toBe('DROP');
     expect(calls).toEqual([]);

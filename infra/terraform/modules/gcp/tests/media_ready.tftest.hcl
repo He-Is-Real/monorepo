@@ -1,6 +1,6 @@
-# Media ready (M2 plan item 13; D78, D126; media-worker-final.html): the job topic keeps messages in
-# London only and is the only media topic (no answers queue, no dead letters: Joel, 2026-11-07);
-# the worker's subscription never expires; only the worker may call the result writer; the worker
+# Media ready (M2 plan item 13; D78, D126; media-worker-final.html): the job topics (media-jobs, and
+# transcribe-jobs since TC9) keep messages in London only and are the only media topics (no
+# answers queue, no dead letters: Joel, 2026-11-07); the worker's subscriptions never expire; only the worker may call the result writer; the worker
 # may pull jobs and call the writer but read no database password; only organisation
 # people may act as it. Mock providers.
 
@@ -65,6 +65,7 @@ run "off_by_default" {
     condition = (
       length(google_pubsub_topic.media) == 0 &&
       length(google_pubsub_subscription.media_worker) == 0 &&
+      length(google_pubsub_subscription.transcribe_worker) == 0 &&
       length(google_service_account.media_worker) == 0 &&
       length(google_cloud_run_v2_service.result_writer) == 0
     )
@@ -72,7 +73,7 @@ run "off_by_default" {
   }
   assert {
     condition = alltrue([for e in google_cloud_run_v2_service.signed_in_api["api-user"].template[0].containers[0].env :
-    !contains(["BUNNY_STREAM_READONLY_KEY_SECRET", "MEDIA_JOBS_TOPIC"], e.name)])
+    !contains(["BUNNY_STREAM_READONLY_KEY_SECRET", "MEDIA_JOBS_TOPIC", "TRANSCRIBE_JOBS_TOPIC"], e.name)])
     error_message = "Without media_ready api-user gets no webhook settings (the webhook answers 503)."
   }
 }
@@ -82,13 +83,13 @@ run "messages_stay_in_london" {
 
   assert {
     condition = (
-      toset(keys(google_pubsub_topic.media)) == toset(["media-jobs"]) &&
+      toset(keys(google_pubsub_topic.media)) == toset(["media-jobs", "transcribe-jobs"]) &&
       alltrue([for t in google_pubsub_topic.media :
         t.message_storage_policy[0].allowed_persistence_regions == toset(["europe-west2"]) &&
         t.message_storage_policy[0].enforce_in_transit == true
       ])
     )
-    error_message = "The job topic is the only media topic, and stores its messages in London only, enforced in transit too."
+    error_message = "The job topics (media-jobs, and transcribe-jobs for TC9) are the only media topics, and store their messages in London only, enforced in transit too."
   }
   assert {
     condition     = google_cloud_run_v2_service.result_writer[0].location == "europe-west2"
@@ -108,6 +109,43 @@ run "jobs_wait_while_the_worker_is_off" {
       google_pubsub_subscription.media_worker[0].enable_message_ordering == true
     )
     error_message = "The worker's pull subscription never expires, keeps jobs 31 days, delivers in order per story and has no dead letters."
+  }
+}
+
+# TC9 (Joel, 2026-12-12): transcribe jobs have their own subscription, which only a worker with
+# transcription on pulls; it names no machine and waits as long as the other one.
+run "transcribe_jobs_have_their_own_queue" {
+  command = plan
+
+  assert {
+    condition = (
+      google_pubsub_subscription.transcribe_worker[0].name == "media-worker-transcribe-jobs" &&
+      google_pubsub_subscription.transcribe_worker[0].expiration_policy[0].ttl == "" &&
+      google_pubsub_subscription.transcribe_worker[0].message_retention_duration == "2678400s" &&
+      google_pubsub_subscription.transcribe_worker[0].ack_deadline_seconds == 600 &&
+      length(google_pubsub_subscription.transcribe_worker[0].push_config) == 0 &&
+      length(google_pubsub_subscription.transcribe_worker[0].dead_letter_policy) == 0 &&
+      google_pubsub_subscription.transcribe_worker[0].retry_policy[0].minimum_backoff == "10s" &&
+      google_pubsub_subscription.transcribe_worker[0].retry_policy[0].maximum_backoff == "600s"
+    )
+    error_message = "Transcribe jobs wait on their own pull subscription, named as Dapr names it, that never expires, keeps jobs 31 days and has no dead letters."
+  }
+  assert {
+    condition = (
+      google_pubsub_subscription_iam_member.transcribe_worker[0].subscription == "media-worker-transcribe-jobs" &&
+      google_pubsub_subscription_iam_member.transcribe_worker[0].role == "roles/pubsub.subscriber" &&
+      google_pubsub_subscription_iam_member.transcribe_worker[0].member == "serviceAccount:media-worker@heisreal-dev.iam.gserviceaccount.com"
+    )
+    error_message = "The media worker's identity, and only it, pulls transcribe jobs."
+  }
+  assert {
+    condition = (
+      toset([for g in google_pubsub_topic_iam_member.api_user_media_jobs : g.topic]) == toset(["media-jobs", "transcribe-jobs"]) &&
+      toset([for g in google_pubsub_topic_iam_member.result_writer_media_jobs : g.topic]) == toset(["media-jobs", "transcribe-jobs"]) &&
+      contains([for e in google_cloud_run_v2_service.signed_in_api["api-user"].template[0].containers[0].env : "${e.name}=${e.value}"], "TRANSCRIBE_JOBS_TOPIC=transcribe-jobs") &&
+      contains([for e in google_cloud_run_v2_service.result_writer[0].template[0].containers[0].env : "${e.name}=${e.value}"], "TRANSCRIBE_JOBS_TOPIC=transcribe-jobs")
+    )
+    error_message = "api-user and the result writer, which send transcribe jobs, may publish to transcribe-jobs and name it."
   }
 }
 
@@ -134,6 +172,7 @@ run "only_the_worker_calls_the_writer" {
       [for g in google_pubsub_topic_iam_member.api_user_media_jobs : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
       [for g in google_pubsub_topic_iam_member.result_writer_media_jobs : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
       [for g in google_pubsub_subscription_iam_member.media_worker : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
+      [for g in google_pubsub_subscription_iam_member.transcribe_worker : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
       [for g in google_service_account_iam_member.media_worker_impersonators : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
       [for g in google_cloud_run_v2_service_iam_member.result_writer_worker : !contains(["allUsers", "allAuthenticatedUsers"], g.member)],
     ]))
@@ -181,8 +220,8 @@ run "api_user_queues_jobs" {
 
   assert {
     condition = (
-      google_pubsub_topic_iam_member.api_user_media_jobs[0].topic == "media-jobs" &&
-      google_pubsub_topic_iam_member.api_user_media_jobs[0].role == "roles/pubsub.publisher"
+      google_pubsub_topic_iam_member.api_user_media_jobs["media-jobs"].topic == "media-jobs" &&
+      alltrue([for g in google_pubsub_topic_iam_member.api_user_media_jobs : g.role == "roles/pubsub.publisher"])
     )
     error_message = "api-user may publish to media-jobs."
   }
@@ -196,7 +235,7 @@ run "api_user_queues_jobs" {
   }
   assert {
     condition = alltrue([for e in google_cloud_run_v2_service.signed_in_api["api-admin"].template[0].containers[0].env :
-    !contains(["BUNNY_STREAM_READONLY_KEY_SECRET", "MEDIA_JOBS_TOPIC"], e.name)])
+    !contains(["BUNNY_STREAM_READONLY_KEY_SECRET", "MEDIA_JOBS_TOPIC", "TRANSCRIBE_JOBS_TOPIC"], e.name)])
     error_message = "api-admin gets none of it."
   }
 }
@@ -209,9 +248,11 @@ run "the_writer_sends_jobs_and_reaches_bunny" {
 
   assert {
     condition = (
-      google_pubsub_topic_iam_member.result_writer_media_jobs[0].topic == "media-jobs" &&
-      google_pubsub_topic_iam_member.result_writer_media_jobs[0].role == "roles/pubsub.publisher" &&
-      google_pubsub_topic_iam_member.result_writer_media_jobs[0].member == "serviceAccount:workflow@heisreal-dev.iam.gserviceaccount.com"
+      google_pubsub_topic_iam_member.result_writer_media_jobs["media-jobs"].topic == "media-jobs" &&
+      alltrue([for g in google_pubsub_topic_iam_member.result_writer_media_jobs :
+        g.role == "roles/pubsub.publisher" &&
+        g.member == "serviceAccount:workflow@heisreal-dev.iam.gserviceaccount.com"
+      ])
     )
     error_message = "The result writer may publish to media-jobs."
   }

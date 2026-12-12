@@ -5,7 +5,11 @@ import { RUNS } from './chores';
 import { CLERK_SECRET_KEY, ClerkBackendUsers, type ClerkUsers } from './clerk';
 import type { HousekeepingConfig } from './config';
 import { BunnyImageZone, type ImageZone } from './images';
-import { type MediaJobs, pubsubMediaJobs } from './media-jobs';
+import {
+  type MediaJobs,
+  type MediaJobTopics,
+  pubsubMediaJobs,
+} from './media-jobs';
 import { BunnyStreamLibrary, type StreamLibrary } from './stream';
 import { type Log, runTasks, type Task } from './tasks';
 
@@ -23,7 +27,7 @@ export interface Startup {
     host: string;
     password: string;
   }) => ImageZone;
-  mediaJobs?: (project: string, topic: string) => MediaJobs;
+  mediaJobs?: (project: string, topics: MediaJobTopics) => MediaJobs;
 }
 
 /**
@@ -41,7 +45,7 @@ export async function startHousekeeping({
   stream = (libraryId, key) => new BunnyStreamLibrary(libraryId, key),
   clerk: clerkUsers = (key) => new ClerkBackendUsers(key),
   images: imageZone = (zone) => new BunnyImageZone(zone),
-  mediaJobs: mediaJobsTopic = pubsubMediaJobs,
+  mediaJobs: mediaJobTopics = pubsubMediaJobs,
 }: Startup): Promise<number> {
   const { stream: streamKey, clerkKeySecret, images: imagesConfig } = config;
   const library = await openWithKey(
@@ -89,9 +93,10 @@ export async function startHousekeeping({
       )
     : NOT_SET;
   const keyFailed = library.failed || clerk.failed || images.failed;
-  // Pub/Sub needs no key: the Job's own identity may publish to media-jobs (housekeeping.tf).
-  const mediaJobs = config.mediaJobsTopic
-    ? mediaJobsTopic(config.project, config.mediaJobsTopic)
+  // Pub/Sub needs no key: the Job's own identity may publish to media-jobs and transcribe-jobs
+  // (housekeeping.tf).
+  const mediaJobs = config.mediaJobTopics
+    ? mediaJobTopics(config.project, config.mediaJobTopics)
     : null;
   const db = await connectDatabase(new Surreal(), config.database, secrets);
   try {

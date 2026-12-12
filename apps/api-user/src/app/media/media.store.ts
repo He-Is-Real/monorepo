@@ -8,10 +8,13 @@ export interface QueuedJob {
   video: string;
 }
 
-/** A job written down but not sent yet. */
+/**
+ * A job written down but not sent yet: a check or render this service opened, or a transcribe job
+ * the result writer opened whose first send failed (TC4).
+ */
 export interface OpenJob {
   job: string;
-  kind: 'check' | 'render';
+  kind: 'check' | 'render' | 'transcribe';
   video: string;
 }
 

@@ -11,7 +11,10 @@
 # only after it was off longer than the certificate lifetime), Dapr's runtime (`mise install`,
 # then `dapr init --slim --runtime-version 1.19.1`), ffmpeg 6 or later with libx264 (your system's
 # package: it makes audio stories' picture videos), and the repo's packages (`pnpm install`). Stop
-# it with Ctrl+C. Settings: IDENTITY_RENEW_HOURS (default 6), WORKER_IDENTITY_DIR. A picture
+# it with Ctrl+C. Settings: IDENTITY_RENEW_HOURS (default 6), WORKER_IDENTITY_DIR, and
+# TRANSCRIBE_ENABLED (TC9): off on a PC unless set to `true` by hand, as a fallback or to test or
+# reproduce a bug (docs/runbooks/media.md, "Transcription on or off"); only then does this worker
+# pull transcribe-jobs, which the always-on Pi takes by default. A picture
 # video's files live in $XDG_RUNTIME_DIR (memory, readable by you only), removed when it stops.
 # Keep the machine's automatic time sync on: the certificates and the Google sign-in they give
 # are checked against the clock, and a drifting clock makes them look not yet valid or expired.
@@ -31,6 +34,14 @@ die() {
   exit 1
 }
 
+# Transcription (TC9): off on a PC unless turned on by hand. Dapr gets the transcribe-jobs
+# component only when it is on, so a worker with it off can never pull a transcribe job.
+transcribe="${TRANSCRIBE_ENABLED:-false}"
+case "$transcribe" in
+  true) resources=(--resources-path "$app/dapr/components" --resources-path "$app/dapr/transcribe") ;;
+  false) resources=(--resources-path "$app/dapr/components") ;;
+  *) die "TRANSCRIBE_ENABLED must be true or false" ;;
+esac
 command -v node >/dev/null || die "node isn't installed (mise install)"
 command -v ffmpeg >/dev/null || die "ffmpeg isn't installed: install your system's ffmpeg (6 or later, with libx264)"
 ffmpeg_major="$(ffmpeg -hide_banner -version | sed -n '1s/^ffmpeg version n\{0,1\}\([0-9]\{1,\}\).*/\1/p')"
@@ -101,7 +112,7 @@ GCP_PROJECT="$project" MEDIA_WORKER_ACCOUNT="$account" RESULT_WRITER_URL="$write
   AXIOM_DOMAIN=eu-central-1.aws.edge.axiom.co \
   AXIOM_TOKEN_SECRET=axiom-ingest-token \
   MEDIA_WORKER_DEFAULT_PICTURE="$app/assets/default-audio-background.jpg" \
-  APP_PORT="$app_port" node "$app/dist/main.js" &
+  TRANSCRIBE_ENABLED="$transcribe" APP_PORT="$app_port" node "$app/dist/main.js" &
 pids+=("$!")
 for _ in $(seq 1 60); do
   kill -0 "${pids[0]}" 2>/dev/null || die "the worker stopped (see its last log line)"
@@ -111,12 +122,12 @@ done
 
 # Dapr's sidecar: Pub/Sub only, everything on 127.0.0.1, no metrics, no actors or scheduler.
 "$daprd" --app-id media-worker --app-port "$app_port" --app-channel-address 127.0.0.1 \
-  --resources-path "$app/dapr/components" --config "$app/dapr/config.yaml" \
+  "${resources[@]}" --config "$app/dapr/config.yaml" \
   --dapr-listen-addresses 127.0.0.1 --dapr-public-listen-address 127.0.0.1 \
   --dapr-internal-grpc-listen-address 127.0.0.1 \
   --dapr-http-port 3511 --dapr-grpc-port 50011 --enable-metrics=false &
 pids+=("$!")
 
-echo "media-worker: running as $account against $project; Ctrl+C stops it" >&2
+echo "media-worker: running as $account against $project, transcription $([ "$transcribe" = true ] && echo on || echo off); Ctrl+C stops it" >&2
 # Either stopping stops both.
 wait -n "${pids[@]}" || true
