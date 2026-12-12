@@ -5,13 +5,16 @@ import { Heading, Icon, Notice, Text } from '@heisreal/web-ui';
 import { ACCEPT, type UploadFormat } from '../media-file';
 import { primary, secondary } from '../step-layout';
 import type { CameraProblem } from './capture';
+import { touchScreen } from './touch-screen';
 
 /**
  * The recorder's screens around the camera: before asking for it (mockup 2), inside Instagram,
  * Facebook or WhatsApp (BR9, mockup 8), and the camera-blocked screen (BR13, mockup 7). Every
- * one of them has a way to a file: "Choose a file", and where the recorder can't run, "Use your
- * camera app instead" (a file input that opens the phone's camera app). What either gives goes
- * through the same checks and upload as a chosen file.
+ * one of them has a way to a file: "Choose a file", and where the recorder can't run, on a phone
+ * or tablet, "Use your camera app instead" (a file input that opens the phone's camera app). A
+ * computer gets no camera app button: its browser ignores `capture` and opens the file chooser,
+ * and a page can't open a computer's camera app (REQ-SHR-155). What either gives goes through the
+ * same checks and upload as a chosen file.
  */
 
 const DEVICE: Record<UploadFormat, string> = {
@@ -55,7 +58,10 @@ export function FileButton({
   );
 }
 
-/** "Use your camera app instead" and "Choose a file": the ways in when the recorder can't run (BR13). */
+/**
+ * "Use your camera app instead" (a phone or tablet only) and "Choose a file": the ways in when
+ * the recorder can't run (BR13, REQ-SHR-155).
+ */
 export function OtherWays({
   format,
   onFile,
@@ -65,12 +71,14 @@ export function OtherWays({
 }) {
   return (
     <>
-      <FileButton format={format} capture onFile={onFile}>
-        <Icon name={format === 'video' ? 'camera' : 'microphone'} />
-        {format === 'video'
-          ? 'Use your camera app instead'
-          : 'Use your voice recorder app instead'}
-      </FileButton>
+      {touchScreen() && (
+        <FileButton format={format} capture onFile={onFile}>
+          <Icon name={format === 'video' ? 'camera' : 'microphone'} />
+          {format === 'video'
+            ? 'Use your camera app instead'
+            : 'Use your voice recorder app instead'}
+        </FileButton>
+      )}
       <FileButton format={format} onFile={onFile}>
         <Icon name="upload" />
         Choose a file
@@ -214,11 +222,14 @@ export function InAppBrowser({
 function why(
   problem: CameraProblem | 'failed' | 'memory',
   format: UploadFormat,
+  siteBlocked: boolean,
 ): string {
   const device = DEVICE[format];
   switch (problem) {
     case 'denied':
-      return `We can’t use your ${device}. You chose not to allow it, or your browser’s settings block it.`;
+      return siteBlocked
+        ? `We can’t use your ${device}. Your browser is set to block them for this site, so it won’t ask again until you allow them.`
+        : `We can’t use your ${device}. The browser’s question was closed, or this device’s settings keep the browser from using them.`;
     case 'missing':
       return `We couldn’t find a ${device} on this device.`;
     case 'busy':
@@ -232,16 +243,56 @@ function why(
   }
 }
 
+/**
+ * How to allow the camera and microphone again. When the site's setting blocks them, the browser
+ * never asks again by itself: the person changes the setting (the camera icon in the address bar,
+ * or the icon at the start of the address). Otherwise Try again asks again; if it still doesn't,
+ * the device's own privacy settings keep the browser from the camera.
+ */
+function AllowSteps({
+  format,
+  siteBlocked,
+}: {
+  format: UploadFormat;
+  siteBlocked: boolean;
+}) {
+  const devices = format === 'video' ? 'Camera and Microphone' : 'Microphone';
+  const icon = format === 'video' ? 'camera' : 'microphone';
+  const steps = siteBlocked
+    ? [
+        `Select the ${icon} icon in the address bar, or the icon at the start of the address (on a phone, tap it), to open this site’s settings.`,
+        `Set ${devices} to Allow.`,
+        'Come back and choose Try again.',
+      ]
+    : [
+        'Choose Try again. When your browser asks, choose Allow.',
+        `If it doesn’t ask, select the icon at the start of the address (on a phone, tap it) and set ${devices} to Allow.`,
+        `If they’re already allowed, open this device’s privacy settings, allow your browser to use the ${DEVICE[format]}, then choose Try again.`,
+      ];
+  return (
+    <ol className="mt-3 list-decimal space-y-1 pl-5">
+      {steps.map((step) => (
+        <li key={step}>
+          <Text as="span">{step}</Text>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** The camera-blocked screen (BR13, mockup 7): why, how to allow it, and the other ways in. */
 export function Blocked({
   format,
   problem,
+  siteBlocked = false,
   onTryAgain,
   onFile,
   onBack,
 }: {
   format: UploadFormat;
   problem: CameraProblem | 'failed' | 'memory';
+  /** For 'denied': the browser's setting for this site blocks it, so it won't ask again. */
+  siteBlocked?: boolean;
   onTryAgain: () => void;
   onFile: (file: File | undefined) => void;
   onBack: () => void;
@@ -251,6 +302,7 @@ export function Blocked({
       aria-labelledby="recorder-blocked"
       data-recorder="blocked"
       data-problem={problem}
+      data-site-blocked={problem === 'denied' ? String(siteBlocked) : undefined}
     >
       <Heading id="recorder-blocked" level={3} size="sub" className="mb-2">
         {problem === 'unsupported'
@@ -258,26 +310,10 @@ export function Blocked({
           : 'We can’t record right now'}
       </Heading>
       <Notice kind="warning" as="p" role="alert">
-        {why(problem, format)}
+        {why(problem, format, siteBlocked)}
       </Notice>
       {problem === 'denied' && (
-        <ol className="mt-3 list-decimal space-y-1 pl-5">
-          <li>
-            <Text as="span">
-              Open this site’s settings in your browser (on a phone, tap the
-              icon beside the address).
-            </Text>
-          </li>
-          <li>
-            <Text as="span">
-              Set {format === 'video' ? 'Camera and Microphone' : 'Microphone'}{' '}
-              to Allow.
-            </Text>
-          </li>
-          <li>
-            <Text as="span">Come back and choose Try again.</Text>
-          </li>
-        </ol>
+        <AllowSteps format={format} siteBlocked={siteBlocked} />
       )}
       <Buttons>
         {problem !== 'unsupported' && (

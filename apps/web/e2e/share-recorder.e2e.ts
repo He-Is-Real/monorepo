@@ -274,7 +274,7 @@ test.describe('behaviour', () => {
   test('a browser that records audio only as WebM gets the other ways in, never a WebM recording (REQ-SHR-147, REQ-SHR-155)', async ({
     page,
     request,
-  }) => {
+  }, info) => {
     await person(page, request);
     await imitate(page, { types: ['audio/webm', 'audio/webm;codecs=opus'] });
     await toUpload(page, 'Audio');
@@ -282,9 +282,10 @@ test.describe('behaviour', () => {
     const blocked = recorderScreen(page, 'blocked');
     await expect(blocked).toHaveAttribute('data-problem', 'unsupported');
     await expect(blocked.getByText('Choose a file')).toBeVisible();
+    // The voice recorder app on a phone only: a computer's browser would open its files.
     await expect(
       blocked.getByText('Use your voice recorder app instead'),
-    ).toBeVisible();
+    ).toHaveCount(info.project.name === 'phone-320' ? 1 : 0);
   });
 
   test('leaving with a recording asks first: Stay keeps it, Leave goes (REQ-SHR-152, REQ-SHR-053)', async ({

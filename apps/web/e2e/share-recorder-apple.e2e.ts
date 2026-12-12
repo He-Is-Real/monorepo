@@ -45,6 +45,9 @@ const MP4_ONLY = ['video/mp4', 'audio/mp4'];
 const uploaded = (page: Page) =>
   expect(page.getByText(/^Uploaded: /)).toBeVisible();
 
+/** A phone or tablet project: only there is the camera app offered (REQ-SHR-155). */
+const phone = (project: string) => project !== 'desktop-1280';
+
 test('an iPhone-style recorder (MP4 only) records an MP4 that uploads (REQ-SHR-147)', async ({
   page,
   request,
@@ -165,7 +168,7 @@ test('the browser’s recorder failing part way keeps what was recorded (REQ-SHR
   expect((await me.uploads()).videos).toHaveLength(1);
 });
 
-test('a phone out of memory for the recording leads to the camera app and “Choose a file” (REQ-SHR-155)', async ({
+test('a device out of memory for the recording leads to “Choose a file”, and on a phone the camera app (REQ-SHR-155)', async ({
   page,
   request,
 }, info) => {
@@ -182,7 +185,9 @@ test('a phone out of memory for the recording leads to the camera app and “Cho
   await page.evaluate(() => {
     (window as unknown as { __noMemory: boolean }).__noMemory = false;
   });
-  await expect(blocked.getByText('Use your camera app instead')).toBeVisible();
+  await expect(blocked.getByText('Use your camera app instead')).toHaveCount(
+    phone(info.project.name) ? 1 : 0,
+  );
   // "Choose a file" still leads to an upload.
   const path = info.outputPath('clip.mp4');
   writeFileSync(path, Buffer.alloc(64 * 1024, 7));
@@ -199,7 +204,7 @@ for (const [name, problem, tryAgain] of [
   ['NotReadableError', 'busy', true],
   ['AbortError', 'busy', true],
 ] as const) {
-  test(`getUserMedia refusing with ${name} offers the camera app and “Choose a file” (REQ-SHR-155)`, async ({
+  test(`getUserMedia refusing with ${name} offers “Choose a file”, and on a phone the camera app (REQ-SHR-155)`, async ({
     page,
     request,
   }, info) => {
@@ -216,13 +221,19 @@ for (const [name, problem, tryAgain] of [
     await expect(
       blocked.getByRole('button', { name: 'Try again' }),
     ).toHaveCount(tryAgain ? 1 : 0);
-    // The camera app: a file input that opens it (`capture`), whose clip uploads as a file does.
-    const app = blocked.getByLabel('Use your camera app instead');
-    await expect(app).toHaveAttribute('capture', 'user');
-    await expect(app).toHaveAttribute('accept', 'video/*');
     const path = info.outputPath('camera-app.mp4');
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
-    await app.setInputFiles(path);
+    const app = blocked.getByLabel('Use your camera app instead');
+    if (phone(info.project.name)) {
+      // The camera app: a file input that opens it (`capture`), whose clip uploads as a file does.
+      await expect(app).toHaveAttribute('capture', 'user');
+      await expect(app).toHaveAttribute('accept', 'video/*');
+      await app.setInputFiles(path);
+    } else {
+      // A computer's browser would open the file chooser for it: no such button there.
+      await expect(app).toHaveCount(0);
+      await blocked.getByLabel('Choose a file').setInputFiles(path);
+    }
     await uploaded(page);
     expect((await me.uploads()).videos).toMatchObject([
       { contentType: 'video/mp4', done: true },
@@ -262,7 +273,8 @@ test('permission refused again after a reload shows the camera-blocked screen; a
   await page.getByRole('button', { name: 'Turn on camera' }).click();
   const blocked = recorderScreen(page, 'blocked');
   await expect(blocked).toHaveAttribute('data-problem', 'denied');
-  await expect(blocked).toContainText('Set Camera and Microphone to Allow.');
+  await expect(blocked).toHaveAttribute('data-site-blocked', 'false');
+  await expect(blocked).toContainText('When your browser asks, choose Allow.');
   await page.evaluate(() => {
     delete (window as unknown as { __gumError?: string }).__gumError;
   });
@@ -273,10 +285,10 @@ test('permission refused again after a reload shows the camera-blocked screen; a
   await expect(timer(page)).toContainText('0:00');
 });
 
-test('a browser with no recorder offers the camera app and “Choose a file”, with no Try again (REQ-SHR-155)', async ({
+test('a browser with no recorder offers “Choose a file”, and on a phone the camera app, with no Try again (REQ-SHR-155)', async ({
   page,
   request,
-}) => {
+}, info) => {
   await person(page, request);
   await imitate(page, { noRecorder: true });
   await toUpload(page);
@@ -286,14 +298,16 @@ test('a browser with no recorder offers the camera app and “Choose a file”, 
   await expect(blocked.getByRole('button', { name: 'Try again' })).toHaveCount(
     0,
   );
-  await expect(blocked.getByText('Use your camera app instead')).toBeVisible();
+  await expect(blocked.getByText('Use your camera app instead')).toHaveCount(
+    phone(info.project.name) ? 1 : 0,
+  );
   await expect(blocked.getByText('Choose a file')).toBeVisible();
 });
 
-test('inside Instagram’s browser, “Record now” says to open Safari or Chrome; choosing a file works with no message; the camera app is offered (REQ-SHR-154, REQ-SHR-155)', async ({
+test('inside Instagram’s browser, “Record now” says to open Safari or Chrome; choosing a file works with no message; on a phone the camera app is offered (REQ-SHR-154, REQ-SHR-155)', async ({
   page,
   request,
-}) => {
+}, info) => {
   const me = await person(page, request);
   await imitate(page, {
     types: MP4_ONLY,
@@ -319,9 +333,11 @@ test('inside Instagram’s browser, “Record now” says to open Safari or Chro
   await expect(inApp.getByRole('status')).toContainText(
     /Link copied\.|Copy this link/,
   );
-  // The camera app instead (BR13): it works inside these apps.
+  // The camera app instead (BR13): it works inside these apps, on a phone or tablet.
   const app = inApp.getByLabel('Use your camera app instead');
-  await expect(app).toHaveAttribute('capture', 'user');
+  if (phone(info.project.name))
+    await expect(app).toHaveAttribute('capture', 'user');
+  else await expect(app).toHaveCount(0);
   await expect(inApp.getByLabel('Choose a file')).toHaveCount(1);
   // The camera was never asked for.
   expect(

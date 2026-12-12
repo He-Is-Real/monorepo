@@ -100,6 +100,24 @@ export async function openCapture(
   }
 }
 
+/**
+ * Whether the browser's setting for this site blocks the camera or the microphone the story
+ * needs, so it won't ask again until the person changes it. False when the browser can't say
+ * (the Permissions API, or its 'camera' and 'microphone' names, missing).
+ */
+export async function blockedForSite(kind: UploadFormat): Promise<boolean> {
+  const names = kind === 'video' ? ['camera', 'microphone'] : ['microphone'];
+  const states = await Promise.all(
+    names.map((name) =>
+      navigator.permissions
+        ?.query({ name: name as PermissionName })
+        .then((s) => s.state)
+        .catch(() => undefined),
+    ),
+  );
+  return states.includes('denied');
+}
+
 /** Whether there's a second camera to flip to (asked only once the camera is allowed). */
 export async function canFlip(): Promise<boolean> {
   try {

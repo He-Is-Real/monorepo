@@ -120,12 +120,18 @@ export interface Imitation {
   noRecorder?: boolean;
   /** The browser's user agent (an in-app browser). */
   userAgent?: string;
+  /**
+   * What the browser says this site's camera and microphone setting is
+   * (`navigator.permissions.query`): 'prompt' never answered, 'denied' blocked. Chromium's own when unset.
+   */
+  permission?: PermissionState;
 }
 
 /**
  * Makes this Chromium behave as `as` says, and keeps hooks a test reaches with `page.evaluate`:
  * `__gumError` (getUserMedia refuses with that error's name while set), `__constraints` (what it
- * was asked for), `__streams` (what it gave), `__recorders` and `__recorderOptions` (each
+ * was asked for), `__inClick` (for each call, whether it came straight from the person's click:
+ * the browser's user activation), `__streams` (what it gave), `__recorders` and `__recorderOptions` (each
  * MediaRecorder and its options) and `__noMemory` (putting a recording together fails, as on a
  * phone short of memory).
  */
@@ -133,6 +139,7 @@ export async function imitate(page: Page, as: Imitation = {}) {
   await page.addInitScript((as: Imitation) => {
     const w = window as unknown as Record<string, unknown>;
     w['__constraints'] = [];
+    w['__inClick'] = [];
     w['__streams'] = [];
     w['__recorders'] = [];
     if (as.userAgent) {
@@ -140,11 +147,20 @@ export async function imitate(page: Page, as: Imitation = {}) {
         get: () => as.userAgent,
       });
     }
+    const permission = as.permission;
+    if (permission && navigator.permissions) {
+      const query = navigator.permissions.query.bind(navigator.permissions);
+      navigator.permissions.query = (d: PermissionDescriptor) =>
+        ['camera', 'microphone'].includes(d.name)
+          ? Promise.resolve({ state: permission } as PermissionStatus)
+          : query(d);
+    }
     const md = navigator.mediaDevices;
     if (md) {
       const real = md.getUserMedia.bind(md);
       md.getUserMedia = async (c?: MediaStreamConstraints) => {
         (w['__constraints'] as unknown[]).push(c);
+        (w['__inClick'] as boolean[]).push(navigator.userActivation.isActive);
         const error = w['__gumError'] as string | undefined;
         if (error) throw new DOMException('Refused', error);
         const stream = await real(c);
