@@ -10,7 +10,13 @@ import {
   plainMessage,
 } from '@/lib/api-user';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
-import { canCreate, saveDraft, saveFailure } from './draft-save';
+import { useWhenStale } from './draft-stale';
+import {
+  canCreate,
+  saveDraft,
+  saveFailure,
+  unchangedSince,
+} from './draft-save';
 import {
   beginSubmit as beginStoredSubmit,
   dirty,
@@ -27,12 +33,17 @@ import {
   EMPTY_FIELDS,
   fieldsOf,
   type MyStory,
-  normalise,
   type ShareApi,
   type SocialMediaSharing,
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import {
+  type DraftToken,
+  isCurrent as isCurrentOf,
+  type OpenDraft,
+  tokenOf,
+} from './draft-token';
 
 /**
  * A written draft and its autosave (concern C8):
@@ -49,7 +60,8 @@ import {
  */
 
 export type { SubmitAttempt } from './draft-storage';
-export { canCreate } from './draft-save';
+export type { DraftToken } from './draft-token';
+export { canCreate, unchangedSince } from './draft-save';
 
 export type SaveStatus =
   | 'idle' // nothing typed yet
@@ -70,44 +82,31 @@ export type StaleOutcome =
   /** Submitted meanwhile: nothing left to save here. */
   | 'submitted'
   /** The read failed: still asked to reload (Reload reads it again). */
-  | 'unreadable';
-
-/**
- * KC-24: whether the story as read now has exactly what this page last saved (title, text,
- * description, first name and themes, the themes in any order) and the picture it last knew.
- * A yes/no answer for the whole story, never field by field.
- */
-export function unchangedSince(
-  story: MyStory,
-  saved: StoryFields,
-  picture: string | null | undefined,
-): boolean {
-  const now = fieldsOf(story);
-  const words = (f: StoryFields) =>
-    JSON.stringify({
-      ...normalise(f),
-      themeIds: [...f.themeIds].sort(),
-    });
-  return (
-    picture !== undefined &&
-    words(now) === words(saved) &&
-    (story.image?.path ?? null) === picture
-  );
-}
+  | 'unreadable'
+  /**
+   * Another draft or a new story was put on the page while it was read: nothing on the page
+   * changed (that draft's copy on this device is checked again when it is carried on).
+   */
+  | 'overtaken';
 
 export interface Draft {
   draftId: string | null;
   /**
-   * Steps on only when another draft is opened (`load` with another id), never when this draft's
-   * first save gives it its id: work waiting on this draft can tell the two apart (Codex #212
-   * round 2).
+   * Steps on when another draft or a new story is put on the page (not when it is asked for), never
+   * when this draft's first save gives it its id: work waiting on a draft can tell the two apart
+   * (Codex #212 round 2), and a save started before then stays with its draft (Codex #438 round 2).
    */
   generation: number;
   version: number | null;
   /** Written, video or audio: chosen at the start, or the loaded draft's. */
   format: StoryFormat;
-  /** The format of a draft not created yet (Choose). */
-  setFormat: (format: StoryFormat) => void;
+  /**
+   * A new story (Choose's start, in its format; or a visit to the page that carries on no draft).
+   * A story not created yet keeps what was typed; a draft already on the server is saved and
+   * left as it is, to carry on from "Your drafts", and a new, empty story starts. False (nothing
+   * changed) when another draft or new story was asked for while that save was under way.
+   */
+  startNew: (format?: StoryFormat) => Promise<boolean>;
   fields: StoryFields;
   status: SaveStatus;
   /**
@@ -139,9 +138,10 @@ export interface Draft {
   /**
    * Loads a draft from the server (resuming after a reload, or "Continue"). Answers whether it
    * can still be edited: `false` when it has been submitted meanwhile (e.g. a submission whose
-   * answer was lost went through), and then nothing is kept for it.
+   * answer was lost went through), and then nothing is kept for it; `null`, changing nothing,
+   * when another draft or a new story was asked for while it was read.
    */
-  load: (id: string) => Promise<boolean>;
+  load: (id: string) => Promise<boolean | null>;
   /**
    * After a conflict: reads the story again and puts the server's version on the page, dropping
    * this page's unsaved changes. If it can't be read, the conflict stays and `error` says why.
@@ -167,12 +167,19 @@ export interface Draft {
   whenStale: () => Promise<StaleOutcome>;
   /** The picture this page put on or took off, or read as the story's (its path; null: none). */
   knowPicture: (path: string | null) => void;
-  /** After submitting: forget the copy on this device. */
-  forget: () => void;
+  /** After submitting draft `draftId`: forget its copy on this device (any draft, open or not). */
+  forget: (draftId: string) => void;
   /** The story's new version after a command (submit) moved it. */
   setVersion: (version: number) => void;
   /** The draft's id and version now (after a save), not as of the last render. */
   current: () => { draftId: string | null; version: number | null };
+  /**
+   * The draft open now, for async work starting now (draft-token.ts): after each await, the work
+   * asks `isCurrent` before it changes anything the page shows.
+   */
+  token: () => DraftToken;
+  /** True while the draft `token` was taken for is still open (and the flow still here). */
+  isCurrent: (token: DraftToken) => boolean;
   /**
    * The submission to send for this draft at `version`: the unresolved one when there is
    * one for that version, else a new one, kept (in this tab's storage, per person and draft)
@@ -227,6 +234,18 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    */
   const alive = useRef(true);
   const generation = useRef(0);
+  /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
+  const intent = useRef(0);
+  /**
+   * The one guard (draft-token.ts): every await below takes a token when it starts and asks
+   * `isCurrent` before it writes state, status, an error or this tab's copy of the open draft.
+   */
+  const open = useRef<OpenDraft>({ state, generation, alive }).current;
+  const token = useCallback(() => tokenOf(open), [open]);
+  const isCurrent = useCallback(
+    (t: DraftToken) => isCurrentOf(open, t),
+    [open],
+  );
 
   const commit = useCallback(
     (next: Stored) => {
@@ -247,71 +266,39 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     setStatus('conflict');
   }, []);
 
-  /** The check after a 412 under way, shared by every write that was refused meanwhile. */
-  const checking = useRef<Promise<StaleOutcome> | null>(null);
-  /** The last check's read failed: the next check reads again (the latch stays meanwhile). */
-  const unread = useRef(false);
-  const whenStale = useCallback((): Promise<StaleOutcome> => {
-    if (checking.current) return checking.current;
-    const id = state.current.draftId;
-    // Already asked to reload: only Reload ends that (or a read that failed, tried again).
-    if (!api || !id || (conflict.current && !unread.current)) {
-      if (!conflict.current) stop();
-      return Promise.resolve('changed');
-    }
-    // Latched before the read, so no other write goes while it's under way, or if it fails.
-    conflict.current = true;
-    again.current = false;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const run = (async (): Promise<StaleOutcome> => {
-      let story: MyStory;
-      try {
-        story = await api.story(id);
-      } catch (err) {
-        if (alive.current) {
-          unread.current = true;
-          // Still asked to reload, with why the story couldn't be read.
-          setError(
-            plainMessage(
-              err,
-              'The latest version couldn’t be loaded. Please try again.',
-            ),
-          );
-          setErrorReference(
-            isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
-          );
-          setNoAnswer(isNoAnswer(err));
-          setStatus('conflict');
-        }
-        return 'unreadable';
-      }
-      if (!alive.current) return 'unreadable';
-      unread.current = false;
-      setError(null);
-      setErrorReference(null);
-      setNoAnswer(false);
-      if (story.status !== 'editing') {
-        forgetSubmitted(owner, id);
-        setStatus('submitted');
-        return 'submitted';
-      }
-      const s = state.current;
-      if (s.draftId === id && unchangedSince(story, s.saved, s.picture)) {
-        // Only something else moved it on (e.g. a video finishing processing): carry on.
-        conflict.current = false;
-        commit({ ...s, version: story.version });
-        return 'same';
-      }
-      setStatus('conflict');
-      return 'changed';
-    })();
-    checking.current = run;
-    void run.finally(() => {
-      if (checking.current === run) checking.current = null;
-    });
-    return run;
-  }, [api, commit, owner, stop]);
+  /** Why the story couldn't be read (with the conflict, or on Reload), or null: it could. */
+  const showRead = useCallback((err: unknown) => {
+    setError(
+      err === null
+        ? null
+        : plainMessage(
+            err,
+            'The latest version couldn’t be loaded. Please try again.',
+          ),
+    );
+    setErrorReference(
+      err !== null && isSystemError(err)
+        ? (referenceOf(err) ?? newReference())
+        : null,
+    );
+    setNoAnswer(err !== null && isNoAnswer(err));
+  }, []);
+
+  const { whenStale, checking, unread } = useWhenStale({
+    api,
+    owner,
+    state,
+    alive,
+    conflict,
+    again,
+    timer,
+    token,
+    isCurrent,
+    commit,
+    setStatus,
+    showRead,
+    stop,
+  });
 
   // A new draft's text from before a reload, in this tab.
   useEffect(() => {
@@ -332,6 +319,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             state,
             alive,
             conflict,
+            generation,
             commit,
             setStatus,
             stop,
@@ -353,13 +341,21 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       let ok = false;
       do {
         again.current = false;
+        // Another draft opened meanwhile: this save's answer isn't the open draft's to show
+        // (a save the open draft asked for still goes: the loop's condition).
+        const mine = token();
         try {
           ok = await saveOnce();
+          if (!isCurrent(mine)) {
+            ok = false;
+            continue;
+          }
           setError(null);
           setErrorReference(null);
           setAgreementNeeded(null);
         } catch (err) {
           ok = false;
+          if (!isCurrent(mine)) continue;
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
             // No attempt to keep the choice; the person chooses again.
             commit({
@@ -389,7 +385,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, saveOnce]);
+  }, [commit, isCurrent, saveOnce, token]);
 
   const update = useCallback(
     (change: Partial<StoryFields>) => {
@@ -433,23 +429,30 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [commit, stop],
   );
 
-  const load = useCallback(
-    async (id: string): Promise<boolean> => {
-      if (!api) return false;
-      if (id !== state.current.draftId) {
-        generation.current++;
-        conflict.current = false;
-        unread.current = false;
-      } else if (conflict.current) {
-        // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
-        return true;
-      }
-      const story = await api.story(id);
-      if (!alive.current) return false;
+  /** Another draft or a new story replaces the open one: none of its state or timer carries on. */
+  const replaced = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    generation.current++;
+    conflict.current = false;
+    unread.current = false;
+    again.current = false;
+    // A check for the draft before is never joined by this one's writes; it answers `overtaken`.
+    checking.current = null;
+    setError(null);
+    setErrorReference(null);
+    setNoAnswer(false);
+    setAgreementNeeded(null);
+  }, [checking, unread]);
+
+  /** Puts a draft just read on the page (`load`); false when it has been submitted meanwhile. */
+  const install = useCallback(
+    (id: string, story: MyStory): boolean => {
       if (story.status !== 'editing') {
         forgetSubmitted(owner, id);
         return false;
       }
+      if (id !== state.current.draftId) replaced();
       setSubmittedBefore(!!story.submittedAt);
       const server = fieldsOf(story);
       const stored = readStored(owner, id);
@@ -476,11 +479,40 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       if (dirty(state.current)) void flush();
       return true;
     },
-    [api, catchUp, commit, flush, owner],
+    [catchUp, commit, flush, owner, replaced],
+  );
+
+  const load = useCallback(
+    async (id: string): Promise<boolean | null> => {
+      if (!api) return false;
+      const mine = ++intent.current;
+      // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
+      if (id === state.current.draftId && conflict.current) return true;
+      // An edit still in its pause in typing saves now, as the draft it was typed in: the save
+      // starts before the other draft is on the page, and stays with its own (Codex #438 round 2).
+      if (id !== state.current.draftId && timer.current) void flush();
+      const from = token();
+      /** Nothing else was asked for, or put on the page, while this draft was read. */
+      const still = () => intent.current === mine && isCurrent(from);
+      let story: MyStory;
+      try {
+        story = await api.story(id);
+      } catch (err) {
+        // Overtaken, or the flow gone: the failure is no longer this page's to show.
+        if (!still()) return null;
+        throw err;
+      }
+      if (!alive.current) return false;
+      // Another draft or a new story was asked for, or opened, meanwhile: this answer changes nothing.
+      if (!still()) return null;
+      return install(id, story);
+    },
+    [api, flush, install, isCurrent, token],
   );
 
   const reload = useCallback(async () => {
-    const id = state.current.draftId;
+    const from = token();
+    const id = from.id;
     if (!api || !id) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -488,24 +520,18 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     try {
       story = await api.story(id);
     } catch (err) {
-      if (!alive.current) return;
+      if (!isCurrent(from)) return;
       // Still asked to reload: the text on screen stays, with why it couldn't load.
-      setError(
-        plainMessage(
-          err,
-          'The latest version couldn’t be loaded. Please try again.',
-        ),
-      );
-      setErrorReference(
-        isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
-      );
-      setNoAnswer(isNoAnswer(err));
+      showRead(err);
       return;
     }
     if (!alive.current) return;
-    setError(null);
-    setErrorReference(null);
-    setNoAnswer(false);
+    if (!isCurrent(from)) {
+      // Another draft is open now: the story read is only its own draft's.
+      if (story.status !== 'editing') forgetSubmitted(owner, id);
+      return;
+    }
+    showRead(null);
     conflict.current = false;
     unread.current = false;
     if (story.status !== 'editing') {
@@ -525,12 +551,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     });
     setReloads((n) => n + 1);
     setStatus('saved');
-  }, [api, commit, owner]);
+  }, [api, commit, isCurrent, owner, showRead, token, unread]);
 
-  const forget = useCallback(() => {
-    removeStored(owner, state.current.draftId);
-    removeStored(owner, null);
-  }, [owner]);
+  const forget = useCallback(
+    (draftId: string) => {
+      removeStored(owner, draftId);
+      // A story not created yet is this draft's own copy only while this draft is open.
+      if (state.current.draftId === draftId) removeStored(owner, null);
+    },
+    [owner],
+  );
 
   const keptSubmit = useCallback(
     (draftId: string, version: number) =>
@@ -547,11 +577,34 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [owner],
   );
 
-  const setFormat = useCallback(
-    (format: StoryFormat) => {
-      if (!state.current.draftId) commit({ ...state.current, format });
+  const startNew = useCallback(
+    async (format?: StoryFormat): Promise<boolean> => {
+      const mine = ++intent.current;
+      if (!state.current.draftId) {
+        if (format) commit({ ...state.current, format });
+        return true;
+      }
+      // What's typed reaches the server first (the save waiting to start, too); if it can't, it
+      // stays on this device under the draft's id, and carrying on with that draft saves it.
+      const from = token();
+      await flush();
+      // Overtaken meanwhile: another draft or new story asked for, or put on the page.
+      if (intent.current !== mine || !isCurrent(from)) return false;
+      replaced();
+      setSubmittedBefore(false);
+      setStatus('idle');
+      commit({
+        draftId: null,
+        version: null,
+        saved: EMPTY_FIELDS,
+        local: EMPTY_FIELDS,
+        createKey: null,
+        createSent: null,
+        format: format ?? 'written',
+      });
+      return true;
     },
-    [commit],
+    [commit, flush, isCurrent, replaced, token],
   );
 
   const knowPicture = useCallback(
@@ -577,7 +630,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     generation: generation.current,
     version: state.current.version,
     format: state.current.format ?? 'written',
-    setFormat,
+    startNew,
     fields: state.current.local,
     status,
     submittedBefore,
@@ -604,5 +657,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       draftId: state.current.draftId,
       version: state.current.version,
     }),
+    token,
+    isCurrent,
   };
 }

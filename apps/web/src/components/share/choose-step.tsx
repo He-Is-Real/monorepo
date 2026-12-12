@@ -15,11 +15,20 @@ export function ChooseStep({
 }: {
   heading: HeadingRef;
   drafts: MyStory[];
-  onStart: (format: StoryFormat) => void;
+  onStart: (format: StoryFormat) => Promise<void>;
   onContinue: (id: string) => Promise<void>;
 }) {
   const limits = useLimits();
+  /** A start or a Continue under way (the open draft saving first): one at a time. */
   const [busy, setBusy] = useState(false);
+  const once = async (act: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await act();
+    } finally {
+      setBusy(false);
+    }
+  };
   const [format, setFormat] = useState<StoryFormat>('written');
   // Starting a story waits at a limit, said plainly: a new draft past the open
   // drafts allowed, or a video or audio story while no upload can start.
@@ -109,14 +118,7 @@ export function ChooseStep({
                   className={secondary}
                   disabled={busy}
                   aria-label={`Continue “${d.title}”`}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await onContinue(d.id);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => void once(() => onContinue(d.id))}
                 >
                   Continue
                 </button>
@@ -132,7 +134,7 @@ export function ChooseStep({
         <button
           type="button"
           className={primary}
-          disabled={held}
+          disabled={held || busy}
           aria-describedby={
             draftsFull
               ? 'start-drafts'
@@ -140,7 +142,7 @@ export function ChooseStep({
                 ? 'start-uploads'
                 : undefined
           }
-          onClick={() => onStart(format)}
+          onClick={() => void once(() => onStart(format))}
         >
           {start[format]}
         </button>

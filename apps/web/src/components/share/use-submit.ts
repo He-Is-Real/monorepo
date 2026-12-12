@@ -20,7 +20,7 @@ import {
   storyMoved,
   themeGone,
 } from './submit-problems';
-import type { Draft, SubmitAttempt } from './use-draft';
+import type { Draft, DraftToken, SubmitAttempt } from './use-draft';
 
 const NOT_SAVED = 'Your latest changes aren’t saved yet. Please try again.';
 const THEMES_CHANGED = 'Themes have changed, please choose again';
@@ -61,17 +61,24 @@ export function useSubmit(o: SubmitOptions) {
   const router = useRouter();
   const [savingDraft, setSavingDraft] = useState(false);
 
-  /** The kept submission is settled: the sharing box is the person's again. */
-  const settle = (draftId: string) => {
+  /**
+   * Every await below was started for the draft open then (`from`, draft-token.ts): once another
+   * draft or a new story is open, an answer only settles that draft's own copy on this device,
+   * and nothing on the page changes (Codex #438 round 3).
+   */
+  const here = (from: DraftToken) => draft.isCurrent(from);
+
+  /** The kept submission is settled: the sharing box is the person's again (if still open). */
+  const settle = (draftId: string, from: DraftToken) => {
     draft.settleSubmit(draftId);
-    setKept(null);
+    if (here(from)) setKept(null);
   };
 
   /** Sent: the draft is done with. */
-  const sent = (draftId: string, version: number) => {
+  const sent = (draftId: string, version: number, from: DraftToken) => {
     draft.settleSubmit(draftId);
-    draft.setVersion(version);
-    draft.forget();
+    if (here(from)) draft.setVersion(version);
+    draft.forget(draftId);
   };
 
   /**
@@ -80,7 +87,10 @@ export function useSubmit(o: SubmitOptions) {
    * reading the story's status can't tell. True once it's sent; false if it was refused (nothing
    * sent). Throws while the outcome is still unknown.
    */
-  async function resolveKept(tried: SubmitAttempt): Promise<boolean> {
+  async function resolveKept(
+    tried: SubmitAttempt,
+    from: DraftToken,
+  ): Promise<boolean> {
     try {
       const result = await calls.submit(
         tried.draftId,
@@ -88,7 +98,7 @@ export function useSubmit(o: SubmitOptions) {
         tried.key,
         tried.share,
       );
-      sent(tried.draftId, result.version);
+      sent(tried.draftId, result.version, from);
       return true;
     } catch (err) {
       if (outcomeUnknown(err)) throw err;
@@ -97,13 +107,16 @@ export function useSubmit(o: SubmitOptions) {
       // anything changed, the page asks to reload. Kept until the story is read (Codex #212
       // round 3): if that read fails, the outcome is still unknown, and the next try settles it.
       if (err instanceof StaleVersion) {
+        if (!here(from)) throw err; // not this page's to check now
         const outcome = await draft.whenStale();
-        if (outcome === 'unreadable') return false;
-        settle(tried.draftId);
+        if (outcome === 'unreadable' || outcome === 'overtaken') return false;
+        settle(tried.draftId, from);
         return outcome === 'submitted';
       }
-      const done = storyMoved(err) && !(await draft.load(tried.draftId));
-      settle(tried.draftId);
+      if (!here(from)) throw err;
+      const done =
+        storyMoved(err) && (await draft.load(tried.draftId)) === false;
+      settle(tried.draftId, from);
       return done;
     }
   }
@@ -118,22 +131,27 @@ export function useSubmit(o: SubmitOptions) {
   async function saveAsDraft() {
     setProblem(null);
     setSavingDraft(true);
+    const from = draft.token();
     try {
       const { draftId, version } = draft.current();
       const unresolved =
         draftId && version ? draft.keptSubmit(draftId, version) : null;
-      if (unresolved && (await resolveKept(unresolved))) {
-        o.onDone();
+      if (unresolved && (await resolveKept(unresolved, from))) {
+        if (here(from)) o.onDone();
         return;
       }
-      if (await draft.flush()) {
+      if (!here(from)) return;
+      const saved = await draft.flush();
+      if (!here(from)) return;
+      if (saved) {
         router.push(MY_SUBMISSIONS);
         return;
       }
       // Asked to reload: that message says it all.
       if (!draft.conflicted()) setProblem(NOT_SAVED);
     } catch (err) {
-      setProblem(failure(err, 'Your story is kept on this device.'));
+      if (here(from))
+        setProblem(failure(err, 'Your story is kept on this device.'));
     }
     setSavingDraft(false);
   }
@@ -143,8 +161,10 @@ export function useSubmit(o: SubmitOptions) {
     const chosen = draft.fields.themeIds;
     setBusy(true);
     setProblem(null);
+    const from = draft.token();
     try {
       const saved = await draft.flush();
+      if (!here(from)) return;
       const { draftId, version } = draft.current();
       if (!saved || !draftId || !version) {
         setProblem(NOT_SAVED);
@@ -169,39 +189,42 @@ export function useSubmit(o: SubmitOptions) {
         tried.key,
         tried.share,
       );
-      sent(draftId, result.version);
-      o.onDone();
+      sent(draftId, result.version, from);
+      if (here(from)) o.onDone();
     } catch (err) {
-      await notSubmitted(err, again, chosen);
+      // Another draft is open now: this refusal isn't the page's to show. The submission stays
+      // kept under its own draft, and carrying that draft on settles it.
+      if (here(from)) await notSubmitted(err, again, chosen, from);
     } finally {
       setBusy(false);
     }
   }
 
   /** The submission failed or was refused: settled if refused, and the page says why. */
-  async function notSubmitted(err: unknown, again: boolean, chosen: string[]) {
+  async function notSubmitted(
+    err: unknown,
+    again: boolean,
+    chosen: string[],
+    from: DraftToken,
+  ) {
     const { draftId } = draft.current();
     const changed = err instanceof StaleVersion || storyMoved(err);
     // Refused: nothing was submitted or shared; the box is the person's again.
-    if (!outcomeUnknown(err) && !changed && draftId) settle(draftId);
+    if (!outcomeUnknown(err) && !changed && draftId) settle(draftId, from);
     const restarting = restartWait(err);
     const which = agreementNeeded(err);
     if (
       err instanceof ApiUserProblem &&
       err.code === 'agreement_version_changed'
     ) {
-      // A newer sharing consent was saved meanwhile: nothing was submitted. Its words, folded
-      // with what changed behind the switch, and the box unticked; the old version is never sent
-      // again.
-      setSocial(false);
-      setProblem(sharingChanged(await consent.renew()));
+      await sharingRenewed(from);
     } else if (which) {
       // A newer testimony consent (or terms) was saved while they wrote: agree, then come back.
       o.onAgreementNeeded(which);
     } else if (err instanceof StaleVersion && draftId) {
-      await stale(draftId, again, chosen);
+      await stale(draftId, again, chosen, from);
     } else if (changed && draftId) {
-      await changedElsewhere(err, draftId, chosen);
+      await changedElsewhere(err, draftId, chosen, from);
     } else if (restarting !== undefined) {
       // The database restarting: named, with when to try again (Joel, 2026-11-09).
       setProblem(restartingProblem(err, restarting, 'Your story is saved.'));
@@ -226,19 +249,36 @@ export function useSubmit(o: SubmitOptions) {
   }
 
   /**
+   * A newer sharing consent was saved meanwhile: nothing was submitted. Its words, folded with
+   * what changed behind the switch, and the box unticked; the old version is never sent again.
+   */
+  async function sharingRenewed(from: DraftToken) {
+    setSocial(false);
+    const renewed = await consent.renew();
+    if (here(from)) setProblem(sharingChanged(renewed));
+  }
+
+  /**
    * Changed elsewhere: the draft's one check (REQ-SAV-001, KC-24). Submitted again at the newer
    * version only when nothing the person wrote, chose or saw changed, and once. A 412 means this
    * submission wasn't made, so it's settled whatever the check finds. Refused again after the
    * check: ask to reload at once, with no second check.
    */
-  async function stale(draftId: string, again: boolean, chosen: string[]) {
+  async function stale(
+    draftId: string,
+    again: boolean,
+    chosen: string[],
+    from: DraftToken,
+  ) {
     if (again) {
-      settle(draftId);
+      settle(draftId, from);
       draft.changedElsewhere();
       return;
     }
     const outcome = await draft.whenStale();
-    settle(draftId);
+    // A 412: this submission wasn't made, whichever draft is open now.
+    settle(draftId, from);
+    if (outcome === 'overtaken' || !here(from)) return;
     if (outcome === 'submitted') {
       o.onDone();
       return;
@@ -253,7 +293,7 @@ export function useSubmit(o: SubmitOptions) {
       outcome === 'changed' && chosen.length > 0
         ? await o.refreshThemes()
         : null;
-    if (fresh && themeGone(chosen, fresh)) {
+    if (fresh && themeGone(chosen, fresh) && here(from)) {
       setProblem(chooseThemesAgain(THEMES_CHANGED, o.onEdit));
     }
     // The page asks to reload (the draft's message) either way.
@@ -268,15 +308,18 @@ export function useSubmit(o: SubmitOptions) {
     err: unknown,
     draftId: string,
     chosen: string[],
+    from: DraftToken,
   ) {
     const editable = await draft
       .load(draftId)
       .catch((e: unknown) => ({ failed: e }));
+    // Overtaken: another draft or a new story was opened meanwhile; this one is left as it is.
+    if (editable === null || !here(from)) return;
     if (typeof editable !== 'boolean') {
       setProblem(failure(editable.failed, 'Your story is saved.'));
       return;
     }
-    settle(draftId);
+    settle(draftId, from);
     if (!editable) {
       o.onDone();
       return;
@@ -288,6 +331,7 @@ export function useSubmit(o: SubmitOptions) {
       err instanceof StaleVersion && chosen.length > 0
         ? await o.refreshThemes()
         : null;
+    if (!here(from)) return;
     if (fresh && themeGone(chosen, fresh)) {
       draft.update({ themeIds: [] });
       setProblem(chooseThemesAgain(THEMES_CHANGED, o.onEdit));
