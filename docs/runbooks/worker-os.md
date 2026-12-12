@@ -785,4 +785,6 @@ Axiom, 30 days, like every service ([logs.md](logs.md)): the request event with
 - The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad
   image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.
-- A worker.
+- A worker. The media worker is to run here with transcription on by default on the Pi and off on a
+  PC (TC9); its speech recogniser image is built and released for both (`docs/runbooks/media.md`,
+  "Transcripts and captions"), but nothing on these machines runs the worker or the image yet.

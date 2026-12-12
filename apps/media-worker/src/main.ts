@@ -27,10 +27,12 @@ import { join } from 'node:path';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
+import { ParakeetRecogniser } from './parakeet';
 import { FfmpegRenderer } from './render';
 import { workerServer } from './server';
 import { RenderSlot } from './render-job';
 import { SendBacks, sendBacksFile } from './send-backs';
+import { SoundTranscriber } from './transcribe';
 import { workerSettings } from './settings';
 import { httpWriter } from './writer';
 
@@ -96,6 +98,7 @@ async function main() {
     defaultPicture,
     port,
     appApiToken,
+    recogniserImage,
   } = workerSettings();
   const audience = writerUrl.origin;
 
@@ -128,13 +131,25 @@ async function main() {
     workDir,
     defaultPicture,
   });
+  // Transcription (TC9): only with the recogniser's image on this machine; otherwise the worker
+  // doesn't start, rather than take transcribe jobs it would fail.
+  let transcriber: SoundTranscriber | null = null;
+  if (recogniserImage) {
+    const recogniser = new ParakeetRecogniser(recogniserImage);
+    if (!(await recogniser.ready())) {
+      throw new Error(
+        'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
+      );
+    }
+    transcriber = new SoundTranscriber({ bunny, recogniser, workDir });
+  }
   const server = workerServer(
     {
       check: (video) => checkAnswer(bunny, video),
       renderer,
       renderSlot: new RenderSlot(),
-      // Transcription off (TC9): the worker asks Dapr for media-jobs only (server.ts).
-      transcriber: null,
+      // With transcription off (null) the worker asks Dapr for media-jobs only (server.ts, TC9).
+      transcriber,
       transcribeSlot: new RenderSlot(),
       sendBacks: new SendBacks(Date.now, sendBacksFile(sendBacksPath())),
       writer: httpWriter(writerUrl.toString(), idToken),
@@ -142,7 +157,12 @@ async function main() {
     appApiToken,
   );
   server.listen(port, '127.0.0.1', () =>
-    log({ step: 'started', account, port }),
+    log({
+      step: 'started',
+      account,
+      port,
+      code: transcriber ? 'transcription_on' : 'transcription_off',
+    }),
   );
   const stop = () => {
     identity.stop();

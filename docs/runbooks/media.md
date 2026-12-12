@@ -256,15 +256,23 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    file's `transcript` and ends the job `applied`, in one transaction. Captions are never stored
    by us.
 
-**No recogniser yet.** Nothing in the repository runs Parakeet yet (PTR1: the Raspberry Pi
-worker), so no worker can turn transcription on (it refuses to start, below): transcribe jobs wait
-on `transcribe-jobs` (31 days) and in the table. The 18:00 resend sends them on three evenings,
-and after that only the hand-run `media-resend-all` ("Send every open job again" below). Once a
-worker with transcription on runs, send every open job again to transcribe the stories that
-waited. Open transcribe jobs never hold a review and never show "a problem on our side". A
-transcribe job that reaches a worker with transcription off all the same (one sent on
-`media-jobs` before the topics were split) is marked taken without calling the writer (job event
-`job.step` `transcription_off`): it stays open in the table, and the resends send it to
+**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1), runs as its own image,
+`ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
+0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
+pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
+(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
+read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
+guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
+and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
+moves its `dev` tag (`.github/workflows/media-recogniser.yml`). The model is NVIDIA's, under the Creative Commons Attribution 4.0 licence.
+
+Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
+in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
+`media-resend-all` ("Send every open job again" below). Once one runs, send every open job again
+to transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
+problem on our side". A transcribe job that reaches a worker with transcription off all the same
+(one sent on `media-jobs` before the topics were split) is marked taken without calling the writer
+(job event `job.step` `transcription_off`): it stays open in the table, and the resends send it to
 `transcribe-jobs`.
 
 #### Transcription on or off
@@ -278,17 +286,24 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. The start line says
-  `transcription on`. It lasts for that run only; Ctrl+C and start again without it to turn it
+  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman (your system's
+  package), and pulls the recogniser image at each start (about 1.4 GB the first time;
+  `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
+  `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
+  `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
   off. While both the Pi and the PC have it on they share the jobs, first come first served: to
   reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no speech
-  recogniser refuses to start too (`TRANSCRIBE_ENABLED is true, but this worker has no speech
-recogniser`), so it never takes jobs only to fail them.
+- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image
+  refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
+  later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
+  worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
+  three times at most from one worker, then left open for the resends). Restart the worker after
+  fixing it.
 - How many wait: `subscription/num_undelivered_messages` of `media-worker-transcribe-jobs` in
   Cloud Monitoring.
 
-Its failure codes: `recognition_failed` (the recogniser threw), `no_speech` (nothing left after the
+Its failure codes: `recognition_failed` (the recogniser stopped with an error or ran over 4
+hours), `no_speech` (nothing left after the
 transcript step: music or silence), `transcript_invalid` (over the transcript's limits: 200,000
 characters, 10,000 in one paragraph), the render's `source_*` codes for the sound, `answer_rejected`
 (the writer refused the answer), and the writer's `bunny_*` codes for the captions. At 3 failures

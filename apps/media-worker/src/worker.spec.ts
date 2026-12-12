@@ -1,6 +1,6 @@
 import { addLogSink, unlistedLogFields } from '@heisreal/logging';
 import type { CheckResult } from './bunny';
-import { jobEvent } from './job-event';
+import { jobEvent, jobOutcome } from './job-event';
 import type { RenderPass, RenderResult } from './render';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,6 +42,7 @@ function deps(
 ) {
   const calls: WriterCall[] = [];
   const renders: [string, RenderPass][] = [];
+  const logs: Parameters<JobDeps['log']>[0][] = [];
   const d: JobDeps = {
     check: typeof check === 'function' ? check : async () => check,
     renderer: {
@@ -62,9 +63,9 @@ function deps(
       if (!reply) throw new Error(`unexpected ${call.route} call`);
       return reply;
     },
-    log: () => undefined,
+    log: (entry) => logs.push(entry),
   };
-  return { d, calls, renders };
+  return { d, calls, renders, logs };
 }
 const check = { jobId: JOB, kind: 'check', videoId: VIDEO };
 
@@ -725,6 +726,23 @@ describe('a transcribe job', () => {
       ]);
     },
   );
+
+  it('when the recogniser itself can’t run, tells the writer nothing and leaves the job on the queue for a worker that can, logged as an error (REQ-TRN-018)', async () => {
+    const { d, calls, logs } = run(
+      { 'sound-link': ok(SOUND_240) },
+      hearing({ unavailable: 'podman_125' }),
+    );
+    await expect(handleJob(transcribe, d)).resolves.toBe('RETRY');
+    expect(calls.map((c) => c.route)).toEqual(['sound-link']);
+    expect(logs.at(-1)).toMatchObject({
+      step: 'recogniser_unavailable',
+      code: 'podman_125',
+      delivery: 'RETRY',
+    });
+    expect(
+      jobOutcome({ step: 'recogniser_unavailable', delivery: 'RETRY' }),
+    ).toBe('error');
+  });
 
   it('waits, uncounted, while another transcription runs', async () => {
     let started = false;

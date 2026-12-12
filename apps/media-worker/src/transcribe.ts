@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BunnyFailure, type BunnyLibrary } from './bunny';
+import { RecogniserUnavailable } from './parakeet';
 import type { Recogniser, Recognition } from './recogniser';
 import {
   downloadTo,
@@ -11,11 +12,15 @@ import {
 } from './render';
 
 /**
- * The recognition, a short failure code for the job (mediaJob.lastError), or `stopped`: the
- * writer said to stop when asked for the sound.
+ * The recognition, a short failure code for the job (mediaJob.lastError), `stopped`: the
+ * writer said to stop when asked for the sound, or `unavailable`: the recogniser itself can't run
+ * on this machine (TC9), which is no fault of the file's and never counts against the job.
  */
 export type TranscribeResult =
-  { recognition: Recognition } | { failure: string } | { stopped: true };
+  | { recognition: Recognition }
+  | { failure: string }
+  | { stopped: true }
+  | { unavailable: string };
 
 export interface Transcriber {
   /** The speech of `videoId`'s sound, read through `soundLinks`. */
@@ -58,7 +63,10 @@ export class SoundTranscriber implements Transcriber {
       if (fetched !== 'fetched') return fetched;
       try {
         return { recognition: await this.config.recogniser.recognise(sound) };
-      } catch {
+      } catch (err) {
+        if (err instanceof RecogniserUnavailable) {
+          return { unavailable: err.code };
+        }
         return { failure: 'recognition_failed' };
       }
     } catch (err) {
