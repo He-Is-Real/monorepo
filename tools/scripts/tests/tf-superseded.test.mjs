@@ -172,10 +172,23 @@ test('tofu-apply.yml: the superseded job is given every root’s plan and apply 
     assert.ok(job.needs.includes(`plan-${root}`), `needs plan-${root}`);
     assert.ok(job.needs.includes(`apply-${root}`), `needs apply-${root}`);
     const value = env[root.toUpperCase()];
-    assert.equal(
-      value,
-      `\${{ needs.plan-${root}.result }},\${{ needs.plan-${root}.outputs.changes }},\${{ needs.apply-${root}.result }}`,
-    );
+    if (root === 'cluster' || root === 'images') {
+      // Wave 2 plans early or late (CIT4 D): the plan job plan-gcp's wave2 chose.
+      assert.ok(
+        job.needs.includes(`plan-${root}-late`),
+        `needs plan-${root}-late`,
+      );
+      assert.equal(
+        value,
+        `\${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-${root}.result || needs.plan-${root}-late.result }},` +
+          `\${{ needs.plan-${root}.outputs.changes || needs.plan-${root}-late.outputs.changes }},` +
+          `\${{ needs.apply-${root}.result }}`,
+      );
+    } else
+      assert.equal(
+        value,
+        `\${{ needs.plan-${root}.result }},\${{ needs.plan-${root}.outputs.changes }},\${{ needs.apply-${root}.result }}`,
+      );
     assert.match(run, new RegExp(`"${root}=\\$${root.toUpperCase()}"`));
   }
   assert.doesNotMatch(run, /Nothing is broken/);

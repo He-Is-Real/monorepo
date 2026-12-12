@@ -166,8 +166,14 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   once bunny applied or had no changes (bunny grants gcp's services access to keys they read at
   start-up, e.g. api-user's link-signing keys; a failed bunny plan or apply holds gcp back, and
   wave 2 with it, until a dispatched run; `tools/scripts/tests/tf-apply-order.test.mjs`). Wave 2: cluster (and images)
-  plan **after** gcp's apply, against its fresh outputs; if either changes, `go-2` checks again
-  and they apply.
+  read gcp's outputs and always **apply after** gcp's apply. When gcp's plan changes nothing but
+  Cloud Run service and job images (in place) and no output, they plan **as soon as gcp's plan is
+  ready**, beside the CI wait (`plan-cluster`, `plan-images`), and those saved plans apply;
+  otherwise they plan after gcp's apply, against its fresh outputs (`plan-cluster-late`,
+  `plan-images-late`). `plan-gcp` decides with `tools/scripts/tf-wave2.sh` (CIT4 D, 12 December
+  2026; OpenTofu doesn't check this rule, so keep the script strict:
+  `tools/scripts/tests/tf-wave2.test.mjs`). If either changes, `go-2` checks again once gcp's
+  stage is ok, and they apply.
 - **Each apply applies exactly its saved plan** (KMS-encrypted, in `gs://heisreal-dev-tfstate/plans/`,
   or `dev/bunny/plans/` for bunny; unused plans expire after 7 days). OpenTofu refuses it if
   state changed meanwhile.
