@@ -42,7 +42,7 @@ This file is for the project owner, who is not technical. Joel asked for it to s
 | Real stories             | ⚪     | The 24 existing testimonies brought in                       |
 | Go live                  | ⚪     | The real heisreal.today site replaces Squarespace            |
 | Emails                   | ⚪     | Confirmation and result emails to storytellers               |
-| Recording in the browser | ⚪     | Record a video or audio story straight in the browser        |
+| Recording in the browser | 🟡     | Record a video or audio story straight in the browser        |
 | Media work               | ⚪     | A "media" staff group for trusted uploaders                  |
 | Impact numbers           | ⚪     | Home shows real figures for the work's reach                 |
 | Gift Aid                 | ⚪     | UK taxpayers add Gift Aid to their donations                 |
@@ -178,8 +178,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 Bring in the 24 existing testimonies. Before that:
 
-- ⚪ The consent, terms and privacy texts, including the privacy notice's line on browser recordings,
-  are checked and published for real
+- ⚪ The consent, terms and privacy texts, including the privacy notice's line on browser recordings, are checked and published for real
 - ⚪ Video, audio and picture links expire within about an hour, and deleting an account cuts them
   off ("Download my data" keeps its 7-day links)
 - ⚪ The temporary database build is replaced by the official release
@@ -221,13 +220,12 @@ Bring in the 24 existing testimonies. Before that:
 - ⚪ Submission confirmations, moderation results and the draft-deletion reminder. Public sharing
   doesn't open until these work.
 
-## Recording in the browser ⚪
+## Recording in the browser 🟡
 
 - ✅ Record video or audio on the share page, on a phone or a computer, then upload it like a file
 - ✅ The privacy notice says a recording stays on the device until it is used
 - ✅ On a computer, choose which camera and microphone to record with
-- ✅ Recording after uploading a file keeps that file until "Use and upload this file"; Continue
-  waits for the recording's upload
+- ✅ Recording after uploading a file keeps that file until "Use and upload this file", also after a reload; Continue waits for the recording's upload
 - ⚪ A phone signs in from the computer's QR code to record there
 
 ## Media work ⚪
