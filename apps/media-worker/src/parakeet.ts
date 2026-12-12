@@ -86,6 +86,9 @@ export class ParakeetRecogniser implements Recogniser {
     return [
       'run',
       '--rm',
+      // Its stdout is the whole transcript: Podman's log driver (journald by default) would keep a
+      // copy in the machine's journal after the job, and after the story's erasure. Node reads it.
+      '--log-driver=none',
       '--pull=never',
       '--network=none',
       '--read-only',
@@ -108,7 +111,13 @@ export class ParakeetRecogniser implements Recogniser {
  * null) and `segments`, each with finite `start` ≤ `end` from 0 and a string `text`.
  */
 export function parseRecognition(stdout: string): Recognition {
-  const value: unknown = JSON.parse(stdout);
+  let value: unknown;
+  try {
+    value = JSON.parse(stdout);
+  } catch {
+    // JSON.parse's own message quotes the text it read: part of the transcript.
+    throw new Error('The recognition is not JSON');
+  }
   if (!isObject(value) || !sameKeys(value, ['language', 'segments'])) {
     throw new Error('The recognition is not the expected object');
   }
@@ -147,7 +156,11 @@ const sameKeys = (o: object, keys: string[]) =>
 const isTime = (v: unknown): v is number =>
   typeof v === 'number' && Number.isFinite(v) && v >= 0;
 
-/** Runs a command, keeping at most `maxStdout` of its output; stderr is dropped. */
+/**
+ * Runs a command, keeping at most `maxStdout` of its output in memory, never logged. stderr is
+ * dropped unread: the recogniser writes only a short reason there, but nothing of a story may reach
+ * a log through it.
+ */
 export const runCommand: Runner = (command, args, limits) =>
   new Promise((resolve) => {
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'ignore'] });

@@ -31,7 +31,7 @@ const fake = (result: RunResult) => {
 };
 
 describe('the Parakeet recogniser', () => {
-  it('runs the image with no network, a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
+  it('runs the image with no network, no container log of its output (the transcript), a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
     const { calls, recogniser } = fake({ code: 0, stdout: LINE });
     await expect(
       recogniser.recognise('/run/user/1000/work/transcribe-abc/sound.mp4'),
@@ -49,6 +49,7 @@ describe('the Parakeet recogniser', () => {
       expect.arrayContaining([
         'run',
         '--rm',
+        '--log-driver=none',
         '--pull=never',
         '--network=none',
         '--read-only',
@@ -147,6 +148,25 @@ describe('the recogniser’s answer', () => {
   ])('refuses %s (REQ-TRN-007)', (_, value) => {
     expect(() => parseRecognition(JSON.stringify(value))).toThrow();
   });
+});
+
+it('never puts the recogniser’s words in an error, so none can reach a log', () => {
+  const words = 'Something personal said in the story';
+  const thrown = [
+    () => parseRecognition(words),
+    () =>
+      parseRecognition(
+        `{"language":"en","segments":[{"start":0,"end":1,"text":"${words}"}],"x":1}`,
+      ),
+  ].map((f) => {
+    try {
+      f();
+      return '';
+    } catch (err) {
+      return String(err instanceof Error ? `${err.message} ${err.stack}` : err);
+    }
+  });
+  expect(thrown.every((t) => t !== '' && !t.includes('personal'))).toBe(true);
 });
 
 describe('running a command', () => {

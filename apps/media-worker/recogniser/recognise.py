@@ -43,18 +43,27 @@ SENTENCE_END = re.compile(r"[.?!]$")
 
 
 def tokens_to_words(tokens, starts, offset, end):
-    """SentencePiece tokens with start times (seconds into the segment) -> [start, end, word]."""
+    """SentencePiece tokens with start times (seconds into the segment) -> [start, end, word].
+
+    A token starting with a space (`▁`) starts a word. So does any token after a token that is
+    only a space (the vocabulary has a standalone `▁`) or that ends with one: the space is a
+    word boundary even though it carries no letters. Every segment starts a new word.
+    """
     words = []
+    boundary = True
     for token, start in zip(tokens, starts):
-        piece = token.replace("▁", " ")
+        piece = token.replace("\u2581", " ")
         text = piece.strip()
         if not text:
+            # A separator alone: the next letters start a new word. An empty token changes nothing.
+            boundary = boundary or bool(piece)
             continue
-        if piece.startswith(" ") or not words:
+        if boundary or piece[0].isspace():
             words.append([start + offset, start + offset, text])
         else:
             words[-1][2] += text
         words[-1][1] = start + offset
+        boundary = piece[-1].isspace()
     # A word ends where the next one starts, at most 0.6 s after its last token.
     for i, word in enumerate(words):
         following = words[i + 1][0] if i + 1 < len(words) else end

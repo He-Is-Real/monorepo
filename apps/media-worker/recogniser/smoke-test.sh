@@ -27,7 +27,7 @@ podman run --rm -v "$work:/out:Z" "$base" sh -c "
   chmod 644 /out/sound.mp4
 "
 
-podman run --rm --pull=never --network=none --read-only --tmpfs /tmp \
+podman run --rm --log-driver=none --pull=never --network=none --read-only --tmpfs /tmp \
   --cap-drop=all --security-opt=no-new-privileges \
   -v "$work:/in:ro,Z" "$image" /in/sound.mp4 >"$work/out.json"
 

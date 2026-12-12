@@ -45,6 +45,9 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Its own steps first, without the models (tokens to words, words to segments).
+      - name: Test recognise.py
+        run: python3 -I -m unittest discover -s apps/media-worker/recogniser -p 'test_*.py'
       - name: Podman
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
@@ -73,6 +76,9 @@ jobs:
       packages: write # push to GitHub's container registry
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Its own steps first, without the models (tokens to words, words to segments).
+      - name: Test recognise.py
+        run: python3 -I -m unittest discover -s apps/media-worker/recogniser -p 'test_*.py'
       - name: Podman
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }

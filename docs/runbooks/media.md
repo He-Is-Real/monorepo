@@ -260,7 +260,7 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
 `ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
 0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
 pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): no network, a read-only root, no capabilities, only the job's folder,
+(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
 read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
 guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
 and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
