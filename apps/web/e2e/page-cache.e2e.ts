@@ -4,8 +4,8 @@ import { CACHED_TIMES, STUB_CACHED_URL, WEB_CACHED_URL } from './servers';
 
 // Page caching (Joel, 2026-11-21): a public page's saved copy is served for its time and never
 // after it, even when the refresh fails (the reason for no CDN in dev: an old copy kept while the API is down).
-// On the page-cache server only (production's column, with test times: home and About 1 hour, Stories
-// 1 second), whose stub port nothing else uses. Every other server runs dev's column.
+// On the page-cache server only (production's column, with test times: home, About and the terms
+// 1 hour, Stories and the privacy notice 1 second), whose stub port nothing else uses. Every other server runs dev's column.
 //
 // One device, in order: the tests share that port's hidden stories and its "failing" switch.
 
@@ -116,5 +116,53 @@ test('a failed video lookup is never saved: the next visit plays the video (REQ-
     ).toBeVisible();
   } finally {
     await hook(page, 'recover');
+  }
+});
+
+test('while the database restarts, the privacy notice and terms say so with the countdown, and that page is never kept (REQ-ERR-020, REQ-ERR-031)', async ({
+  page,
+}) => {
+  expect(CACHED_TIMES['/terms']).toBeGreaterThanOrEqual(3600);
+  expect(CACHED_TIMES['/terms/versions/[number]']).toBeGreaterThanOrEqual(3600);
+  const restarting = page.getByRole('heading', {
+    level: 1,
+    name: 'Our compute is currently restarting',
+  });
+  const estimate = page.getByRole('main').getByRole('status');
+  // The terms' first visits on this server (nothing else here opens them), so nothing is kept
+  // yet. Every page's header reads the privacy notice: wait out a saved read made before.
+  const since = Date.now();
+  await hook(page, 'fail?restarting');
+  try {
+    await expect
+      .poll(() => Date.now() - since, { intervals: [250] })
+      .toBeGreaterThan(CACHED_TIMES['/privacy'] * 1000 + 500);
+    for (const path of ['/privacy', '/terms', '/terms/versions/1']) {
+      await page.goto(path);
+      await expect(restarting).toBeVisible();
+      // The real clock runs: the stub's 61 seconds count down (restarting.e2e.ts checks how).
+      await expect(estimate).toHaveText(
+        /^Please try again in about [12] minutes?\.$/,
+      );
+      await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+      await expect(
+        page.getByRole('main').locator('[data-reference]'),
+      ).toHaveCount(1);
+    }
+  } finally {
+    await hook(page, 'recover');
+  }
+  // The terms keep a copy for an hour: had the restart page been kept, it would still show.
+  for (const [path, version] of [
+    ['/privacy', null],
+    ['/terms', null],
+    ['/terms/versions/1', '1'],
+  ] as const) {
+    await page.goto(path);
+    await expect(restarting).toHaveCount(0);
+    const text = page.locator('[data-legal-document]');
+    await expect(text).toBeVisible();
+    if (version)
+      await expect(text).toHaveAttribute('data-legal-version', version);
   }
 });

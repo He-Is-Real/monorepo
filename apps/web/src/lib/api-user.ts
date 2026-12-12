@@ -321,7 +321,8 @@ export interface ApiUser {
 }
 
 /** A call that doesn’t answer in this time counts as unavailable (Cloud Run cold starts included). */
-const TIMEOUT_MS = 30_000;
+export const NO_ANSWER_AFTER_MS = 30_000;
+const TIMEOUT_MS = NO_ANSWER_AFTER_MS;
 
 /**
  * `fetch` to one of our servers, with the "no answer" rule every browser call follows: when the

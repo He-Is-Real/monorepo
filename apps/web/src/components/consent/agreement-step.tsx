@@ -1,7 +1,7 @@
 'use client';
 
 import { ourSideProblem } from '@/components/errors/problem';
-import { ErrorReference } from '@/components/errors/error-reference';
+import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type AgreementTexts, agreementTexts } from '@/app/consent/actions';
 import { confirmAgreement } from '@/components/auth/account-bootstrap';
@@ -22,11 +22,13 @@ import {
   type ApiUser,
   ApiUserProblem,
   ApiUserUnavailable,
+  isNoAnswer,
   NotSignedIn,
 } from '@/lib/api-user';
 import { type AgreementName, shortDate } from '@/lib/legal-text';
 import { SomeoneElseSignedIn } from '@/lib/personal-session';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
+import { referenceOf } from '@/lib/reference';
+import { answeredAction } from '@/lib/server-action';
 
 const KEY: Record<AgreementName, 'termsOfUse' | 'testimonyConsent'> = {
   'terms-of-use': 'termsOfUse',
@@ -34,6 +36,14 @@ const KEY: Record<AgreementName, 'termsOfUse' | 'testimonyConsent'> = {
 };
 
 type Ready = Extract<AgreementTexts, { ok: true }>;
+
+/** The texts didn't load: no answer at all (offline, a timeout), or a failure on our side. */
+interface Failed {
+  failed: true;
+  noAnswer: boolean;
+  /** The failed call's reference, when it has one (else the message makes a fresh one). */
+  reference?: string;
+}
 
 /** The problem when a newer version was saved while the person read (its words need the latest). */
 const CHANGED = Symbol('changed');
@@ -86,7 +96,7 @@ export function AgreementStep({
   after?: React.ReactNode;
 }) {
   const id = useId();
-  const [texts, setTexts] = useState<Ready | 'loading' | 'failed'>('loading');
+  const [texts, setTexts] = useState<Ready | 'loading' | Failed>('loading');
   const [ticked, setTicked] = useState(false);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -106,11 +116,18 @@ export function AgreementStep({
     async (from: number | null) => {
       const mine = ++reads.current;
       setTexts('loading');
-      const result = await agreementTexts(document, from).catch(
-        () => ({ ok: false }) as const,
+      const result: Ready | Failed = await answeredAction(() =>
+        agreementTexts(document, from),
+      ).then(
+        (answer) => (answer.ok ? answer : { failed: true, noAnswer: false }),
+        (err: unknown) => ({
+          failed: true,
+          noAnswer: isNoAnswer(err),
+          reference: referenceOf(err),
+        }),
       );
       if (reads.current !== mine) return;
-      setTexts(result.ok ? result : 'failed');
+      setTexts(result);
     },
     [document],
   );
@@ -136,25 +153,16 @@ export function AgreementStep({
       </div>
     );
   }
-  if (texts === 'failed') {
+  if ('failed' in texts) {
     return (
       <div>
         {heading(title(document, agreed))}
-        <div data-agreement-unavailable="">
-          <Notice kind="danger">
-            <p role="alert">{TRY_AGAIN_LATER}</p>
-            <ErrorReference className="mt-1 mb-3" />
-            <Button
-              variant="outline"
-              wrap
-              // What it compared with before: the agreed version for someone agreeing again.
-              onClick={() => void load(agreed?.version ?? null)}
-            >
-              Try again
-            </Button>
-          </Notice>
-          {after}
-        </div>
+        <TextsUnavailable
+          failed={texts}
+          // What it compared with before: the agreed version for someone agreeing again.
+          onTryAgain={() => void load(agreed?.version ?? null)}
+          after={after}
+        />
       </div>
     );
   }
@@ -165,7 +173,7 @@ export function AgreementStep({
 
   async function agree(event: React.FormEvent) {
     event.preventDefault();
-    if (saving || texts === 'loading' || texts === 'failed') return;
+    if (saving || texts === 'loading' || 'failed' in texts) return;
     if (!ticked) {
       setMissing(true);
       box.current?.focus();
@@ -307,6 +315,38 @@ export function AgreementStep({
           {latest}, then tick the box to agree.
         </Text>
       </Dialog>
+    </div>
+  );
+}
+
+/**
+ * The texts didn't load: "We couldn't reach He Is Real…" when the call got no answer, else
+ * "Something went wrong…" (REQ-ERR-005, REQ-ERR-001), with the call's reference and Try again.
+ */
+function TextsUnavailable({
+  failed,
+  onTryAgain,
+  after,
+}: {
+  failed: Failed;
+  onTryAgain: () => void;
+  after?: React.ReactNode;
+}) {
+  return (
+    <div data-agreement-unavailable="">
+      <TryAgainLaterNotice
+        role="alert"
+        noAnswer={failed.noAnswer}
+        reference={failed.reference}
+        onTryAgain={onTryAgain}
+      >
+        {!failed.noAnswer && (
+          <Button variant="outline" wrap className="mt-3" onClick={onTryAgain}>
+            Try again
+          </Button>
+        )}
+      </TryAgainLaterNotice>
+      {after}
     </div>
   );
 }

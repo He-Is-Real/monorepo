@@ -1,9 +1,12 @@
 import { cacheLife } from 'next/cache';
 import { notFound } from 'next/navigation';
 import { LegalDocumentPage } from '@/components/legal/legal-document-page';
+import { RestartingMessage } from '@/components/restarting/restarting-message';
 import {
   getLegalDocument,
   getLegalDocumentVersion,
+  legalRestartWait,
+  LegalUnavailableError,
   type PublicDocument,
 } from '@/lib/legal';
 import { currentLegalDocument } from '@/lib/current-legal';
@@ -15,14 +18,19 @@ class NotKept extends Error {}
 /**
  * /privacy and /terms (plan 4e): the latest version from api-public-read, through the one saved
  * read the header's privacy-notice banner shares (current-legal.ts), so a version an admin saves
- * shows within that row's time (page-cache.config.ts) on both.
+ * shows within that row's time (page-cache.config.ts) on both. While the database restarts, the
+ * restarting message with its countdown (REQ-ERR-020, REQ-ERR-031), never kept as the saved copy.
  */
 export async function CurrentDocument({
   document,
 }: {
   document: PublicDocument;
 }) {
-  const doc = await currentLegalDocument(document);
+  const read = await currentLegalDocument(document);
+  const seconds = legalRestartWait(read);
+  if (seconds !== undefined)
+    return <RestartingMessage seconds={seconds} variant="page" />;
+  const doc = read instanceof LegalUnavailableError ? null : read;
   return (
     <LegalDocumentPage
       document={document}
@@ -71,9 +79,23 @@ async function renderVersion(
   keep: boolean,
 ) {
   const [version, doc] = await Promise.all([
-    getLegalDocumentVersion(document, Number(number)),
+    getLegalDocumentVersion(document, Number(number)).catch(
+      // While the database restarts: the restarting message, in the fresh render only (a saved
+      // copy is never one). Any other failure is the error page, as before.
+      (err: unknown) => {
+        if (keep || legalRestartWait(err) === undefined) throw err;
+        return err as LegalUnavailableError;
+      },
+    ),
     getLegalDocument(document),
   ]);
+  if (version instanceof LegalUnavailableError)
+    return (
+      <RestartingMessage
+        seconds={legalRestartWait(version) ?? 0}
+        variant="page"
+      />
+    );
   // A missing version or list isn't kept: the fresh render answers it (404, or without the list).
   if (keep && (!version || !doc)) throw new NotKept();
   if (!version) notFound();

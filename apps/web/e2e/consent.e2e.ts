@@ -12,6 +12,7 @@ import {
   expectNotFoundPage,
 } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
 // Plan 4e: agreeing to the terms of use and the testimony consent, and the admins' page that
 // saves new versions of the four legal texts, on the signed-in server against the stub api-user
@@ -329,6 +330,79 @@ test.describe('behaviour', () => {
     await expect(
       form.getByRole('switch', { name: 'Show what changed since version 0' }),
     ).toHaveAttribute('aria-checked', 'false');
+  });
+
+  /** The texts are a server action (a POST with a Next-Action header): `fail` answers the first. */
+  async function textsFailOnce(
+    page: Page,
+    fail: (route: import('@playwright/test').Route) => Promise<void>,
+  ) {
+    let failed = false;
+    await page.route('**/consent/terms*', (route) => {
+      if (
+        failed ||
+        route.request().method() !== 'POST' ||
+        route.request().headers()['next-action'] === undefined
+      )
+        return route.fallback();
+      failed = true;
+      return fail(route);
+    });
+  }
+
+  /** The reference under the step's message. */
+  async function shownReference(page: Page): Promise<string> {
+    const value = page.locator(
+      '[data-agreement-unavailable] [data-reference-value]',
+    );
+    await expect(value).toHaveText(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    return (await value.textContent()) ?? '';
+  }
+
+  test('the texts get no answer: it says so with Try again, and the reference is reported (REQ-ERR-005, REQ-ERR-006, REQ-ERR-010, REQ-ERR-013)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    await textsFailOnce(page, (route) => route.abort('internetdisconnected'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(NO_ANSWER);
+    await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+    const reference = await shownReference(page);
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
+    // The call that got through sends the waiting report, with the reference that was shown.
+    await expect
+      .poll(async () => {
+        const res = await page.request.get(
+          `${STUB_USER_URL}/__e2e/error-reports`,
+        );
+        const { reports } = (await res.json()) as {
+          reports: { reference: string; route: string; kind: string }[];
+        };
+        return reports.find((r) => r.reference === reference);
+      })
+      .toEqual({ reference, route: '/consent/terms', kind: 'no_answer' });
+  });
+
+  test('the texts fail on our side: only “something went wrong”, with a reference and Try again (REQ-ERR-001, REQ-ERR-008)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    await textsFailOnce(page, (route) =>
+      route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' }),
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(TRY_AGAIN_LATER);
+    await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
+    await shownReference(page);
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
   });
 
   test('changed testimony consent: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024)', async ({

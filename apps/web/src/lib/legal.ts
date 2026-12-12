@@ -1,6 +1,7 @@
 import { writeLog } from '@heisreal/logging';
 import { apiPublicReadUrl, WEBSITE_KEY_HEADER, websiteKey } from './config';
 import { outgoingTraceparent } from './trace-context';
+import { restartingSecondsOf } from './restarting';
 import type { LegalDocumentName } from './legal-text';
 
 // Plan 4e: the four legal texts are public, so web's server reads them from api-public-read like a
@@ -35,6 +36,25 @@ export interface LegalDocumentVersionText extends LegalVersionContent {
 
 const TIMEOUT_MS = 10_000;
 
+/**
+ * A legal text couldn't be read from api-public-read. With `restartingSeconds`, it answered
+ * `503 service_restarting` (the database is restarting): the page shows the restarting message
+ * with that estimate (REQ-ERR-020, REQ-ERR-031) instead of "Something went wrong".
+ */
+export class LegalUnavailableError extends Error {
+  constructor(
+    reason: string,
+    readonly restartingSeconds?: number,
+  ) {
+    super(reason);
+    this.name = 'LegalUnavailableError';
+  }
+}
+
+/** The seconds to wait when `err` is api-public-read answering that it's restarting. */
+export const legalRestartWait = (err: unknown): number | undefined =>
+  err instanceof LegalUnavailableError ? err.restartingSeconds : undefined;
+
 async function read(path: string): Promise<unknown> {
   const res = await fetch(`${apiPublicReadUrl()}${path}`, {
     headers: {
@@ -49,7 +69,13 @@ async function read(path: string): Promise<unknown> {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`status ${res.status}`);
+  if (!res.ok) {
+    const seconds = await restartingSecondsOf(res);
+    throw new LegalUnavailableError(
+      seconds === undefined ? `status ${res.status}` : 'restarting',
+      seconds,
+    );
+  }
   return res.json();
 }
 
@@ -82,28 +108,41 @@ const isDocument = (
 
 /**
  * A legal text (`GET /v1/legal/documents/{document}`): its latest version with its words, and every
- * version. `null` when it can't be read (version 0 of each is always there, so anything else is a
- * fault).
+ * version. A {@link LegalUnavailableError} when it can't be read (version 0 of each is always
+ * there, so anything else is a fault), with the restart's estimate when api-public-read said so.
  */
-export async function getLegalDocument(
+export async function readLegalDocument(
   document: LegalDocumentName,
-): Promise<LegalDocument | null> {
+): Promise<LegalDocument | LegalUnavailableError> {
   try {
     const d = await read(`/v1/legal/documents/${document}`);
     if (isDocument(d, document)) return d;
-    throw new Error(d === null ? 'not found' : 'unexpected answer');
+    throw new LegalUnavailableError(
+      d === null ? 'not found' : 'unexpected answer',
+    );
   } catch (err) {
     writeLog(
       'ERROR',
       `api-public-read: ${document} unavailable: ${err instanceof Error ? err.message : 'error'}`,
     );
-    return null;
+    return err instanceof LegalUnavailableError
+      ? err
+      : new LegalUnavailableError(err instanceof Error ? err.name : 'error');
   }
+}
+
+/** {@link readLegalDocument}, `null` when it can't be read. */
+export async function getLegalDocument(
+  document: LegalDocumentName,
+): Promise<LegalDocument | null> {
+  const doc = await readLegalDocument(document);
+  return doc instanceof LegalUnavailableError ? null : doc;
 }
 
 /**
  * One version of a legal text (`GET /v1/legal/documents/{document}/versions/{version}`). `null`
- * when there's no such version; throws when it can't be read.
+ * when there's no such version; throws when it can't be read (a {@link LegalUnavailableError}
+ * when api-public-read answered with an error).
  */
 export async function getLegalDocumentVersion(
   document: LegalDocumentName,
