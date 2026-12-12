@@ -291,7 +291,7 @@ describe('the transcript step', () => {
 
   ruleWords(
     'REQ-TRN-007',
-    "When the transcript step finishes, it gives a list of paragraphs, each with its start in milliseconds and its text on one line, starts strictly increasing. That list is the planned shape of a story file's transcript. [TC1]",
+    "When the transcript step finishes, it gives a list of paragraphs, each with its start in milliseconds and its text on one line, starts strictly increasing. That list is a story file's transcript as stored. [TC1]",
     'Not: times written into the text, such as `[1:47] And so…`.',
   );
   it('gives paragraphs with strictly increasing starts and each text on one line (REQ-TRN-007)', () => {

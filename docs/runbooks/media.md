@@ -9,6 +9,7 @@ loading again; we don't approve the story again.
 - Find hidden stories
 - Get a video loading again
 - Media ready
+  - Transcripts and captions
   - Send every open job again (media jobs stranded after a month or more without workers)
 - Where uploads land
 - Replaced and orphaned videos
@@ -233,6 +234,40 @@ ffmpeg's picture decoder also refuses anything over 4096 × 4096 pixels (`-max_p
 WebP's frame claims more than its header), and `-xerror` makes it stop at the first decoding error
 (`render_failed`) instead of retrying a looped picture until its 15-minute timeout.
 
+### Transcripts and captions
+
+A video or audio story's transcript and captions (TC1 to TC8; rules in
+`docs/product/behaviour/transcripts.md`):
+
+1. When the writer applies a check that finds the file ready while its story waits for review,
+   and the file has no transcript, the database opens a `transcribe` job of it
+   (`storyFile_transcribe`; reason `submitted`). For an audio story that is its picture video, the
+   file the story plays. The writer sends it after the answer's transaction, like a render.
+2. The worker takes its transcribe slot (one at a time; a second job goes back to the queue,
+   `busy`, not counted), asks `POST .../sound-link` for a 2-minute link to the smallest MP4 copy
+   (no pass needed), downloads it to its job folder, runs the recogniser, turns the segments into
+   paragraphs (`transcript-rules.ts`) and the captions into WebVTT with every word, checks both
+   (`libs/contracts/src/transcript.ts`) and calls `POST .../transcript`.
+3. The writer checks them again, adds the captions to the video at Bunny (library key; Bunny's
+   "add caption", which replaces that language's captions), then stores the paragraphs as the
+   file's `transcript` and ends the job `applied`, in one transaction. Captions are never stored
+   by us.
+
+**No recogniser yet.** Nothing in the repository runs Parakeet yet (PTR1: the Raspberry Pi
+worker). A worker without one (Joel's machine today) marks a transcribe job taken without calling
+the writer (job event `job.step` `no_recogniser`): the job stays open in the table, the 18:00
+resend sends it on three evenings, and after that only the hand-run `media-resend-all` ("Send every
+open job again" below) sends it. Once a worker with a recogniser runs, send every open job again to
+transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
+problem on our side".
+
+Its failure codes: `recognition_failed` (the recogniser threw), `no_speech` (nothing left after the
+transcript step: music or silence), `transcript_invalid` (over the transcript's limits: 200,000
+characters, 10,000 in one paragraph), the render's `source_*` codes for the sound, `answer_rejected`
+(the writer refused the answer), and the writer's `bunny_*` codes for the captions. At 3 failures
+the job gives up like any other; nothing retries it at night (the nightly retry opens checks
+only). Sending the story for review again with the file ready opens a new one.
+
 ### Running the media worker
 
 The worker runs on Joel's machine against dev, and only while he runs it. It reaches out to
@@ -367,7 +402,8 @@ job's video).
 **When the PC is off:** jobs wait in the queue and the table, and the worker catches up when it
 starts. Off for longer than the certificate lifetime (24 hours): the script says the certificate
 expired; enrol the machine again (above), then start it. Approving
-a story waits for its open media jobs, so stories with video wait in the moderation queue.
+a story waits for its open check and render jobs, so stories with video wait in the moderation
+queue (never for a transcribe job: TC7).
 
 **Is it running?** The worker's last log line, and on Google's side the `media-worker-media-jobs`
 subscription's `subscription/num_undelivered_messages` metric in Cloud Monitoring.

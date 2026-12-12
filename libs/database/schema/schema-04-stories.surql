@@ -334,6 +334,7 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 --   the time, rounded up to the second, from which it can be approved.
 -- - An open media job: a check or render for the story's media file or picture that hasn't
 --   ended (mediaJob doneAt), e.g. the picture video of an audio story whose picture changed.
+--   Never a transcribe job: a story is approved without waiting for its transcript (TC7).
 --   Here, not in approval_problem: it is a moment of the review, not the files being unfit to
 --   show, so it must never hide an approved story or stop one coming back (check_files,
 --   restorable).
@@ -355,7 +356,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
     RETURN 'media_recently_uploaded: the story’s file was uploaded recently; it can be approved after '
       + <string> time::ceil($until, 1s);
   };
-  IF $files != [] AND (SELECT VALUE id FROM mediaJob WHERE file IN $files AND doneAt = NONE LIMIT 1) != [] {
+  IF $files != [] AND (SELECT VALUE id FROM mediaJob WHERE file IN $files AND doneAt = NONE
+      AND kind != 'transcribe' LIMIT 1) != [] {
     RETURN 'media_still_processing: the story’s media is still being processed';
   };
   RETURN NONE;
@@ -777,15 +779,17 @@ DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides 
 -- searchText (search-ranking-design.html; Joel, 2026-11-06: "include story themes inside the
 -- terms search is ranked on too"): the title, description, written text and the current names of
 -- its themes, as one text, all counting equally (one field, one analyzer). Category names aren't
--- included.
+-- included. TC8 (owner, 2026-12-12: "TC8 A"; REQ-TRN-016): also the words of the transcript of
+-- the video or audio file the story uses now, its paragraphs' texts joined, no times.
 -- Joel, 2026-11-06 ("store each story's additional fields on search row"): the row also holds
 -- what the public lists filter and sort on (primaryFormat, themeIds, publishedAt: the current
 -- approved entry's), so search filters, scores, sorts and pages inside storySearch and builds
 -- story cards for one page only.
 -- The database alone writes it (fn::story::sync_search), in the same write that publishes the
 -- story or stops it being published (Edit, hidden), deletes it (DeleteStory,
--- erasure, housekeeping), changes its words or themes, or renames or deletes one of its themes:
--- no service path can forget it. Everyone may read a row only while its story is published now
+-- erasure, housekeeping), changes its words, themes or media file, writes the transcript of the
+-- file it uses (storyFile_transcript_search), or renames or deletes one of its themes: no
+-- service path can forget it. Everyone may read a row only while its story is published now
 -- (the story's own row rule); nobody writes one directly.
 DEFINE TABLE OVERWRITE storySearch SCHEMAFULL PERMISSIONS
   FOR select WHERE story.currentStatus.status = 'approved',
@@ -797,11 +801,17 @@ DEFINE FIELD OVERWRITE themeIds      ON storySearch TYPE array<string>;
 DEFINE FIELD OVERWRITE publishedAt   ON storySearch TYPE datetime;
 DEFINE INDEX OVERWRITE storySearch_fts ON storySearch FIELDS searchText
   FULLTEXT ANALYZER story_en BM25 HIGHLIGHTS;                -- 3.x syntax (was SEARCH ANALYZER)
--- A story's search words: title, description, written text and its themes' current names.
+-- A story's search words: title, description, written text, its themes' current names and the
+-- words of its media file's transcript (TC8). The file is read on its own, never through
+-- $s.mediaFile.transcript (a link through NONE fails on 3.2.4: "Specify a database to use").
 DEFINE FUNCTION OVERWRITE fn::story::search_text($s: any) {
   LET $refs = $s.themeRefs ?? [];
   LET $themes = (SELECT VALUE name FROM theme WHERE id IN $refs ORDER BY name);
-  RETURN array::join(array::concat([$s.title, $s.description, $s.body ?? ''], $themes), ' ');
+  LET $transcript = IF $s.mediaFile != NONE {
+    (SELECT VALUE transcript FROM ONLY $s.mediaFile) ?? []
+  } ELSE { [] };
+  RETURN array::join(array::concat([$s.title, $s.description, $s.body ?? ''], $themes,
+    $transcript.map(|$p| $p.text)), ' ');
 };
 -- Puts the story's row in step with it: its words if it is published now, no row otherwise
 -- (including a story that is gone). Called by events only (they run elevated).
@@ -832,7 +842,7 @@ DEFINE EVENT OVERWRITE story_search ON story
     fn::story::status_of($before) != fn::story::status_of($after)
     OR $before.title != $after.title OR $before.description != $after.description
     OR $before.body != $after.body OR $before.themeIds != $after.themeIds
-    OR $before.primaryFormat != $after.primaryFormat))
+    OR $before.primaryFormat != $after.primaryFormat OR $before.mediaFile != $after.mediaFile))
   THEN {
     IF $event = 'DELETE' { DELETE type::record('storySearch', record::id($before.id)) RETURN NONE }
     ELSE { fn::story::sync_search($after.id) };
@@ -1268,9 +1278,10 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expired($story: record<story>) {
 -- none). The event refuses the row (image_changed) if the story's picture is another one by
 -- then, whatever its version: a picture another tab put on (or took off) is replaced only when
 -- the person chooses to, never by a request the page rebased onto a newer version (Codex #140 r3).
--- Everyone reads the published fields (format, width, height, lengthSeconds, thumbnailPath, and
--- the id: the Bunny video id or the picture's path) of a file an approved story points at now
--- (db review 2, section 6 item 4); the rest only the person and the services.
+-- Everyone reads the published fields (format, width, height, lengthSeconds, thumbnailPath,
+-- transcript, and the id: the Bunny video id or the picture's path) of a file an approved story
+-- points at now (db review 2, section 6 item 4; the transcript: TC3); the rest only the person and
+-- the services.
 -- WARNING: a field on storyFile is public for a published story unless it has its own
 -- `PERMISSIONS FOR select`. Every new field must say which: its own select rule, or Joel's
 -- choice to make it public. story-field-visibility.int-spec.ts (libs/database) enforces it.
@@ -1399,6 +1410,42 @@ DEFINE FIELD OVERWRITE removedAt       ON storyFile TYPE option<datetime>
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:housekeeping;
+-- The file's transcript (TC1, TC3, TC5; REQ-TRN-007, REQ-TRN-011, REQ-TRN-012): its paragraphs
+-- in time order, each `{ startMs, text }`, made by the transcript step on the worker
+-- (apps/media-worker transcript-rules.ts) and checked there and by the result writer
+-- (libs/contracts transcript.ts) before it reaches us. NONE until the file is transcribed. Only
+-- the result writer writes it (the worker's answer to a transcribe job); nobody edits it, and
+-- only transcribing the file again replaces it. Public with the file (TC3), so it is on
+-- story-field-visibility.int-spec.ts's public list. The item fields are defined so 3.2.4 keeps
+-- their keys (a SCHEMAFULL table refuses an undefined key inside array<object>) and types them;
+-- fn::transcript::valid still checks each item has exactly those two keys.
+DEFINE FIELD OVERWRITE transcript      ON storyFile TYPE option<array<object>>
+  ASSERT $value = NONE OR fn::transcript::valid($value)
+  PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
+DEFINE FIELD OVERWRITE transcript.*.startMs ON storyFile TYPE int
+  PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
+DEFINE FIELD OVERWRITE transcript.*.text    ON storyFile TYPE string
+  PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
+-- A transcript the database keeps (TC1, owner 2026-12-12: "ensure it is linted and correctly
+-- formatted and fields are typechecked json. eg startMs is always a valid int"): 1 or more
+-- paragraphs, each exactly `startMs` (a whole number of milliseconds from the start of the file,
+-- 0 or more) and `text` (1 to 10,000 characters on one line), starts strictly increasing, at most
+-- 200,000 characters of text in all (about three hours of speech, the longest file the upload
+-- ceilings allow). The paragraph count follows from that total: every paragraph but the last
+-- holds at least 40 words (REQ-TRN-005), so at least 79 characters, which fits at most
+-- 1 + floor(199,999 / 79) = 2,532 paragraphs in 200,000 characters. The count is only a
+-- backstop for a list that didn't come from the transcript step. The same numbers are
+-- libs/contracts transcript.ts's: integration/transcripts.int-spec.ts tests these limits with
+-- them, so the two can't drift.
+DEFINE FUNCTION OVERWRITE fn::transcript::valid($t: array<object>) {
+  RETURN array::len($t) >= 1 AND array::len($t) <= 2532
+    AND $t.all(|$p| array::sort(object::keys($p)) = ['startMs', 'text']
+      AND type::is_int($p.startMs) AND $p.startMs >= 0
+      AND type::is_string($p.text) AND string::len($p.text) >= 1
+      AND string::len($p.text) <= 10000 AND !string::matches($p.text, '[\r\n]'))
+    AND $t.startMs = array::sort(array::distinct($t.startMs))
+    AND math::sum($t.map(|$p| string::len($p.text))) <= 200000;
+};
 DEFINE INDEX OVERWRITE storyFile_person   ON storyFile FIELDS person, at;
 DEFINE INDEX OVERWRITE storyFile_story    ON storyFile FIELDS story;
 -- The clean-up's list, and the check that it is keeping up.
@@ -1656,6 +1703,31 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
   RETURN (UPDATE type::record('storyFile', $video) SET renewedAt = time::now()
     WHERE story = $story AND person = $person RETURN VALUE renewedAt)[0];
 };
+-- TC4 (REQ-TRN-010): a video or audio file is transcribed once its story has been sent for
+-- review and Bunny has processed the file. A check that the result writer applies (checkedAt
+-- moves) finding the file ready, while the story waits for review and still uses the file, opens
+-- a transcribe job of it, unless the file has its transcript already. An audio story's own upload
+-- is never ready (its picture video is the file the story uses: that one is transcribed). The
+-- writer sends the job after its answer's transaction (apps/workflow media-jobs.ts). Elevated
+-- (an event): the writer's login can't read a waiting story's status.
+DEFINE EVENT OVERWRITE storyFile_transcribe ON storyFile
+  WHEN $event = 'UPDATE' AND $after.checkedAt != $before.checkedAt
+    AND $after.processing = 'ready' AND $after.format IN ['video', 'audio']
+    AND $after.transcript = NONE AND $after.detachedAt = NONE
+  THEN {
+    LET $s = (SELECT mediaFile, currentStatus FROM ONLY $after.story);
+    IF $s != NONE AND $s.mediaFile = $after.id AND fn::story::status_of($s) = 'pending' {
+      fn::media::queue_job($after.id, 'transcribe', 'submitted');
+    };
+  };
+-- TC8 (REQ-TRN-016): a transcript written on the file a story uses puts the story's search row in
+-- step (fn::story::sync_search: only while the story is published).
+DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
+  WHEN $event = 'UPDATE' AND $after.transcript != $before.transcript
+  THEN {
+    LET $s = (SELECT id, mediaFile FROM ONLY $after.story);
+    IF $s != NONE AND $s.mediaFile = $after.id { fn::story::sync_search($s.id) };
+  };
 
 -- ---------------------------------------------------------------- mediaJob (media ready)
 -- Every media job, written down before it is sent to Google's queue (media-jobs), so none is ever
@@ -1665,8 +1737,10 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 -- - file: the story file the job is about (a Bunny video or audio file). Its row going (erasure,
 --   housekeeping's tidy-up) takes its jobs with it (storyFile_jobs), so a job never outlives the
 --   person's data.
--- - kind: 'check' (is the media ready at Bunny?) or 'render' (an audio story's picture video,
---   made from the job's file; madeFile is the new Bunny video, so a retry reuses it).
+-- - kind: 'check' (is the media ready at Bunny?), 'render' (an audio story's picture video,
+--   made from the job's file; madeFile is the new Bunny video, so a retry reuses it) or
+--   'transcribe' (the file's transcript and captions, TC4: storyFile_transcribe opens it). A
+--   transcribe job never holds a story's review (TC7): approval_wait and our_problem skip it.
 -- - reasons: why it exists ('rendered': the check of a picture video the writer just made). At
 --   most one open job per file and kind: a new reason for
 --   an open job is added to it (fn::media::queue_job), never a second row.
@@ -1697,7 +1771,7 @@ DEFINE TABLE OVERWRITE mediaJob SCHEMAFULL PERMISSIONS          -- id = mediaJob
     AND !fn::media::job_kept(file);
 DEFINE FIELD OVERWRITE file       ON mediaJob TYPE record<storyFile> READONLY;
 DEFINE FIELD OVERWRITE kind       ON mediaJob TYPE string READONLY
-  ASSERT $value IN ['check', 'render'];
+  ASSERT $value IN ['check', 'render', 'transcribe'];
 DEFINE FIELD OVERWRITE reasons    ON mediaJob TYPE array<string>
   ASSERT array::len($value) > 0 AND $value.all(|$r| $r IN ['bunny_finished', 'bunny_failed',
     'bunny_deleted', 'submitted', 'picture_changed', 'resent', 'rendered']);
@@ -1830,7 +1904,8 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- jobs stay while it waits for review or is off the site (fn::media::job_kept), so the count holds
 -- and the retries never start again. With the caller's permissions: housekeeping and api-admin
 -- read the jobs. `$opening`: a job being opened now, left out (mediaJob_rules judges the file as
--- it was before it).
+-- it was before it). Transcribe jobs don't count (TC7: the transcript never holds a review, and
+-- the nightly retry opens checks only).
 -- The retries rule (Joel, 2026-11-27, the 18:00 resend stops after three evenings): a job
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is
@@ -1845,7 +1920,7 @@ DEFINE FUNCTION OVERWRITE fn::media::our_problem($file: option<record<storyFile>
     $opening: option<record<mediaJob>>) {
   IF $file = NONE { RETURN { retry: false, ours: false, unanswered: false } };
   LET $jobs = (SELECT outcome, doneAt, queuedAt, sends, sentAt FROM mediaJob WHERE file = $file
-    AND id != $opening ORDER BY queuedAt DESC);
+    AND id != $opening AND kind != 'transcribe' ORDER BY queuedAt DESC);
   LET $usable = (SELECT VALUE processing FROM ONLY $file) != 'failed';
   LET $stuck = $jobs != [] AND $jobs[0].outcome = 'gave_up'
     AND $jobs.all(|$j| $j.doneAt != NONE) AND $usable;

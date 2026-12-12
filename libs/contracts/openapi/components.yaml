@@ -2651,6 +2651,7 @@ components:
                 durationSeconds,
                 requestedAt,
                 renewedAt,
+                transcript,
               ]
             properties:
               bunnyVideoId:
@@ -2681,6 +2682,13 @@ components:
               renewedAt:
                 type: [string, 'null']
                 format: date-time
+              transcript:
+                type: [array, 'null']
+                description: |
+                  The video or audio file's transcript (TC1, TC3): its paragraphs in time order, as
+                  stored. `null` for a picture, or a file not transcribed (yet).
+                items:
+                  $ref: '#/components/schemas/TranscriptParagraph'
         requestKeys:
           type: array
           description: The idempotency keys of the person's recent commands; each lasts 24 hours.
@@ -2696,6 +2704,27 @@ components:
               expiresAt:
                 type: string
                 format: date-time
+
+    TranscriptParagraph:
+      type: object
+      description: |
+        One paragraph of a video or audio file's transcript (TC1; REQ-TRN-007): where it starts and
+        its words on one line. A transcript is a list of 1 to 2,532 of them, starts strictly
+        increasing, at most 200,000 characters of text in all (libs/contracts transcript.ts;
+        the database checks the same).
+      additionalProperties: false
+      required: [startMs, text]
+      properties:
+        startMs:
+          type: integer
+          minimum: 0
+          description: Where the paragraph starts, in whole milliseconds from the start of the file.
+        text:
+          type: string
+          minLength: 1
+          maxLength: 10000
+          pattern: '^[^\r\n]+$'
+          description: The paragraph's words, on one line.
 
     StoryStatusLogged:
       description: A state as the story's status log records it; the same five states.

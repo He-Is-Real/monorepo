@@ -276,7 +276,7 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         ready(story),
         next(),
       );
-      expect(r).toEqual({ outcome: 'applied', render: null });
+      expect(r).toEqual({ outcome: 'applied', render: null, transcribe: null });
       expect(await file(made)).toMatchObject({
         processing: 'ready',
         width: 1024,

@@ -27,7 +27,7 @@ export class RenderSlot {
 }
 
 /** A step ended the job here, with this delivery. */
-type Ended = { delivery: Delivery };
+export type Ended = { delivery: Delivery };
 
 /**
  * A render job (audio-picture-video.html: a new picture video for an audio story, made with a
@@ -104,8 +104,11 @@ async function askPass(
   return readPass(read.body) ?? { delivery: await end.fail('pass_malformed') };
 }
 
-/** The writer's link to the job's `height`p sound, or how the job ended instead. */
-async function askSoundLink(
+/**
+ * The writer's link to the job's `height`p sound, or how the job ended instead. A transcribe job
+ * reads its sound the same way (transcribe-job.ts).
+ */
+export async function askSoundLink(
   job: MediaJob,
   height: number,
   deps: JobDeps,

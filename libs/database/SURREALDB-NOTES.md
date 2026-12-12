@@ -41,9 +41,11 @@ they could change without anything failing. A note's test, in brackets, is in `i
 - Inside a subquery, `$parent` is the outer query's record: a computed field uses its own record's fields
   directly, never `$parent`. (The services' queries use `$parent` in a subquery as intended, e.g.
   `apps/api-user/src/app/stories/stories.store.ts`.) (`engine-gotchas`)
-- `array<object>` items store keys the schema doesn't define (nested objects refuse them), and
-  `REMOVE FIELD` keeps the stored values: check such items' keys explicitly in the schema, and clean up a
-  removed field's stored values separately. (`engine-gotchas`)
+- `array<object>` items with no item field defined (`arr.*.a`) refuse every key, so define the item
+  fields (`storyFile.transcript`). Once one is defined, items store keys the schema doesn't define
+  (nested objects refuse them), and `REMOVE FIELD` keeps the stored values: check such items' keys
+  explicitly in the schema (`fn::transcript::valid`), and clean up a removed field's stored values
+  separately. (`engine-gotchas`)
 
 ## Queries and indexes
 

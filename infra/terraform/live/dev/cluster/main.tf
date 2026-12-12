@@ -141,7 +141,10 @@ module "cluster" {
   # browser-recording-privacy: version 0 of the privacy notice edited in place: a recording made
   # in the browser stays on the device until used (BR12, BR17 Joel 2026-12-10: "update the privacy
   # notice in the default dev db data"); data/0009 changed, so wiped again, no migration.
-  dev_database_reset = "browser-recording-privacy"
+  # stored-transcript: story files gain a checked transcript (a list of { startMs, text }) and
+  # media jobs a `transcribe` kind; search covers transcript words (Joel 2026-12-12, TC1, TC7,
+  # TC8); schema changed, wiped again, no migration.
+  dev_database_reset = "stored-transcript"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

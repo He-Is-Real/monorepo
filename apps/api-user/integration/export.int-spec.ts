@@ -349,6 +349,16 @@ describe('download my data', () => {
       }),
     ).toMatchObject({ ok: true });
     await processed(await t.service('workflow'), 'ann_video');
+    // Transcribed (TC1): the result writer stored its paragraphs.
+    const annTranscript = [
+      { startMs: 0, text: 'I grew up in a small town.' },
+      { startMs: 4200, text: 'Then everything changed.' },
+    ];
+    await run(
+      await t.service('workflow'),
+      `UPDATE type::record('storyFile', $video) SET transcript = $transcript`,
+      { video: annVideo, transcript: annTranscript },
+    );
     // Encoded since the library makes MP4 copies: one per resolution.
     bunnyApi.videos.set(annVideo, {
       status: 4,
@@ -487,6 +497,20 @@ describe('download my data', () => {
         .filter((u: { format: string }) => u.format === 'image')
         .map((u: { playbackUrl: string | null }) => u.playbackUrl),
     ).toEqual([null, null]);
+    // A transcribed file carries its transcript as stored; every other upload has none.
+    expect(
+      file.uploads.map(
+        (u: { bunnyVideoId: string | null; transcript: unknown }) => [
+          u.bunnyVideoId,
+          u.transcript,
+        ],
+      ),
+    ).toEqual(
+      file.uploads.map((u: { bunnyVideoId: string | null }) => [
+        u.bunnyVideoId,
+        u.bunnyVideoId === annVideo ? annTranscript : null,
+      ]),
+    );
     expect(file.requestKeys.map((k: { key: string }) => k.key).sort()).toEqual(
       [...held['keys']].sort(),
     );

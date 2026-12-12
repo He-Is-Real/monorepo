@@ -16,6 +16,6 @@ Words with one meaning on the site and in the code. Actors are in `actors.md`.
 - **Story**: what one person shares: a written, video or audio account. Code: `story`. Not: testimony, except legal wording quoted from the screen.
 - **Take down**: when a Moderator takes a story down it is hidden ("Taken down by our team"); when the person takes it down with Edit it is in editing ("Being edited"). Code: `hidden`, `editing`.
 - **Theme**: a topic a story carries, grouped in categories that Admins manage. Code: `theme`. Not: tag.
-- **Transcript**: the readable text of what is said in a story's video or audio file, in timed paragraphs, shown on the story page. Code: `storyFile.transcript` (planned). Not: captions.
+- **Transcript**: the readable text of what is said in a story's video or audio file, in timed paragraphs, shown on the story page. Code: `storyFile.transcript`. Not: captions.
 - **Video host**: the outside service that stores, encodes and plays videos and audio, and stores pictures. Code: Bunny Stream and the Bunny images zone. Not: Bunny, in rules.
 - **Visitor**: someone not signed in. Code: role `Viewer`. Not: Viewer, in rules.

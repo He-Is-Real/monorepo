@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RenderSlot } from './render-job';
 import { SendBacks, sendBacksFile } from './send-backs';
+import type { Recognition } from './recogniser';
+import type { TranscribeResult, Transcriber } from './transcribe';
 import { handleJob, type JobDeps } from './worker';
 import type { WriterCall, WriterReply } from './writer';
 
@@ -36,6 +38,7 @@ function deps(
   rendered: RenderResult | (() => Promise<RenderResult>) = {
     sizeBytes: 207_000,
   },
+  transcriber: Transcriber | null = null,
 ) {
   const calls: WriterCall[] = [];
   const renders: [string, RenderPass][] = [];
@@ -50,6 +53,8 @@ function deps(
       },
     },
     renderSlot: new RenderSlot(),
+    transcriber,
+    transcribeSlot: new RenderSlot(),
     sendBacks: new SendBacks(),
     writer: async (call) => {
       calls.push(call);
@@ -569,5 +574,181 @@ describe("the job event's fields (Axiom's field budget, libs/logging fields.ts)"
     }
     expect(entries.filter((e) => e['event'] === 'job')).toHaveLength(4);
     expect(unlistedLogFields(entries)).toEqual([]);
+  });
+});
+
+describe('a transcribe job', () => {
+  const transcribe = { jobId: JOB, kind: 'transcribe', videoId: VIDEO };
+  const SOUND_240 = {
+    outcome: 'sound',
+    url: `https://sound.example.b-cdn.net/${VIDEO}/play_240p.mp4?token=t&expires=1`,
+    expiresAt: '2025-11-08T10:08:40.000Z',
+  };
+  const HEARD: Recognition = {
+    language: 'en-GB',
+    segments: [
+      { start: 0, end: 1.9, text: 'um, I grew up by the sea.' },
+      { start: 2.25, end: 4, text: 'Then <everything> changed & stayed.' },
+    ],
+  };
+  /** A recogniser stand-in: asks for the 240p copy's link, as the real one does first. */
+  const hearing = (
+    result: TranscribeResult | (() => Promise<TranscribeResult>),
+  ): Transcriber => ({
+    transcribe: async (_video, soundLinks) => {
+      if ((await soundLinks(240)) === null) return { stopped: true };
+      return typeof result === 'function' ? result() : result;
+    },
+  });
+  const run = (
+    replies: Partial<Record<WriterCall['route'], WriterReply>>,
+    transcriber: Transcriber | null = hearing({ recognition: HEARD }),
+  ) => deps(READY, replies, undefined, transcriber);
+
+  it('on a worker with no recogniser, is taken unworked and the writer hears nothing, so it stays open for one that has it (REQ-TRN-010)', async () => {
+    const { d, calls } = run({}, null);
+    await expect(handleJob(transcribe, d)).resolves.toBe('DROP');
+    expect(calls).toEqual([]);
+  });
+
+  it('reads the sound through a fresh link, then gives the writer the transcript, its language and captions keeping every word: taken (REQ-TRN-007, REQ-TRN-013)', async () => {
+    const { d, calls } = run({
+      'sound-link': ok(SOUND_240),
+      transcript: ok({ outcome: 'applied' }),
+    });
+    await expect(handleJob(transcribe, d)).resolves.toBe('SUCCESS');
+    expect(calls).toEqual([
+      {
+        route: 'sound-link',
+        jobId: JOB,
+        body: { videoId: VIDEO, height: 240 },
+      },
+      {
+        route: 'transcript',
+        jobId: JOB,
+        body: {
+          videoId: VIDEO,
+          language: 'en',
+          // The transcript step's paragraph: the filler gone (REQ-TRN-002).
+          paragraphs: [
+            {
+              startMs: 0,
+              text: 'I grew up by the sea. Then <everything> changed & stayed.',
+            },
+          ],
+          // The captions keep it, with WebVTT's special characters escaped.
+          captions:
+            'WEBVTT\n\n' +
+            '00:00:00.000 --> 00:00:01.900\num, I grew up by the sea.\n\n' +
+            '00:00:02.250 --> 00:00:04.000\nThen &lt;everything&gt; changed &amp; stayed.\n',
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'nothing was heard but fillers',
+      {
+        recognition: {
+          language: 'en',
+          segments: [{ start: 0, end: 1, text: 'Uh.' }],
+        },
+      },
+      'no_speech',
+    ],
+    [
+      'the recogniser failed',
+      { failure: 'recognition_failed' },
+      'recognition_failed',
+    ],
+    [
+      'the transcript breaks its limits (one paragraph over 10,000 characters)',
+      {
+        recognition: {
+          language: 'en',
+          segments: [{ start: 0, end: 600, text: 'word '.repeat(2001) }],
+        },
+      },
+      'transcript_invalid',
+    ],
+  ] as [string, TranscribeResult, string][])(
+    'when %s: it fails with that code and sends no transcript (REQ-TRN-007)',
+    async (_, result, code) => {
+      const { d, calls } = run(
+        {
+          'sound-link': ok(SOUND_240),
+          failed: ok({ retry: true }),
+        },
+        hearing(result),
+      );
+      await expect(handleJob(transcribe, d)).resolves.toBe('RETRY');
+      expect(calls.map((c) => c.route)).toEqual(['sound-link', 'failed']);
+      expect(calls[1].body).toEqual({ videoId: VIDEO, code });
+    },
+  );
+
+  it.each([
+    ['the job is gone (404)', { status: 404, body: {} }, 'DROP', []],
+    [
+      'Bunny refused the captions; the writer counted it',
+      ok({ retry: true }),
+      'RETRY',
+      [],
+    ],
+    [
+      'the file is no longer the story’s (gone)',
+      ok({ outcome: 'gone' }),
+      'SUCCESS',
+      [],
+    ],
+    ['the writer is off (503)', { status: 503, body: {} }, 'RETRY', []],
+    [
+      'the writer refused the answer (400)',
+      { status: 400, body: {} },
+      'RETRY',
+      ['failed'],
+    ],
+  ] as [string, WriterReply, string, string[]][])(
+    'when the writer answers that %s: %s',
+    async (_, reply, delivery, after) => {
+      const { d, calls } = run({
+        'sound-link': ok(SOUND_240),
+        transcript: reply,
+        failed: ok({ retry: true }),
+      });
+      await expect(handleJob(transcribe, d)).resolves.toBe(delivery);
+      expect(calls.map((c) => c.route)).toEqual([
+        'sound-link',
+        'transcript',
+        ...after,
+      ]);
+    },
+  );
+
+  it('waits, uncounted, while another transcription runs', async () => {
+    let started = false;
+    let release: () => void = () => undefined;
+    const slow: Transcriber = {
+      transcribe: async (_video, soundLinks) => {
+        started = true;
+        await soundLinks(240);
+        return new Promise<TranscribeResult>((resolve) => {
+          release = () => resolve({ recognition: HEARD });
+        });
+      },
+    };
+    const { d, calls } = run(
+      { 'sound-link': ok(SOUND_240), transcript: ok({ outcome: 'applied' }) },
+      slow,
+    );
+    const first = handleJob(transcribe, d);
+    await vi.waitFor(() => expect(started).toBe(true));
+    await expect(
+      handleJob({ ...transcribe, jobId: OTHER_JOB }, d),
+    ).resolves.toBe('RETRY');
+    expect(calls.map((c) => c.jobId)).toEqual([JOB]);
+    release();
+    await expect(first).resolves.toBe('SUCCESS');
   });
 });

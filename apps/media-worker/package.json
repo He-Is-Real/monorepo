@@ -50,6 +50,7 @@
   },
   "dependencies": {
     "@google-cloud/secret-manager": "^7.2.0",
+    "@heisreal/contracts": "workspace:*",
     "@heisreal/logging": "workspace:*",
     "@heisreal/secrets": "workspace:*",
     "@heisreal/worker-identity": "workspace:*",

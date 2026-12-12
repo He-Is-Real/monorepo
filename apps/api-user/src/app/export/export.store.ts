@@ -1,3 +1,4 @@
+import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { isPublished, OWNER_FILE_FIELDS, runQuery } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import { OWNER_STATUS_FIELDS } from '../stories/stories.store';
@@ -53,7 +54,7 @@ RETURN {
   effective: fn::limits::effective($auth),
   submissions: (SELECT at FROM submissionLog WHERE person = $auth ORDER BY at ASC),
   uploads: (SELECT record::id(id) AS id, record::id(story) AS story, format, contentType,
-      sizeBytes, durationSeconds, at, renewedAt
+      sizeBytes, durationSeconds, at, renewedAt, transcript
     FROM storyFile WHERE person = $auth ORDER BY at ASC, id ASC),
   keys: (SELECT record::id(id)[2] AS key, status, expiresAt FROM idempotencyKey
     WHERE record::id(id)[0] = 'api-user' AND record::id(id)[1] = $auth ORDER BY expiresAt ASC)
@@ -141,6 +142,7 @@ export interface Held {
     durationSeconds?: Opt<number>;
     at: string;
     renewedAt?: Opt<string>;
+    transcript?: Opt<TranscriptParagraph[]>;
   }[];
   keys: { key: string; status: number; expiresAt: string }[];
 }

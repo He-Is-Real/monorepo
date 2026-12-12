@@ -41,6 +41,8 @@ export const VIDEO_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A story's own picture (fn::media::own_image). */
 const PICTURE = /^stories\/[A-Za-z0-9_]{1,64}\/[0-9a-f]{32}\.webp$/;
+/** A captions language as the transcribe answer gives it (transcribe.ts): `en`, `pt`, `fil`. */
+export const CAPTION_LANGUAGE = /^[a-z]{2,3}$/;
 
 /** Bunny wouldn't do what we asked, with a short code for the job's lastError. */
 export class BunnyCallFailed extends Error {
@@ -98,6 +100,16 @@ export interface WriterBunny {
     height: number,
     now?: number,
   ): Promise<{ url: string; expiresAt: string } | null>;
+  /**
+   * Puts `vtt` (a WebVTT file) on the video as its captions in `srclang`, named `label` in the
+   * player (TC2, REQ-TRN-013): Bunny's "add caption", which replaces that language's captions.
+   */
+  addCaptions(
+    videoId: string,
+    srclang: string,
+    label: string,
+    vtt: string,
+  ): Promise<void>;
 }
 
 export interface WriterBunnyConfig {
@@ -265,6 +277,25 @@ export class BunnyLibrary implements WriterBunny {
     return url
       ? { url, expiresAt: new Date(expires * 1000).toISOString() }
       : null;
+  }
+
+  async addCaptions(
+    videoId: string,
+    srclang: string,
+    label: string,
+    vtt: string,
+  ): Promise<void> {
+    if (!VIDEO_ID.test(videoId) || !CAPTION_LANGUAGE.test(srclang)) {
+      throw new BunnyCallFailed('bunny_error');
+    }
+    // https://docs.bunny.net/reference/video_addcaption: the file as base64.
+    const res = await this.call('POST', `/${videoId}/captions/${srclang}`, {
+      srclang,
+      label,
+      captionsFile: Buffer.from(vtt, 'utf8').toString('base64'),
+    });
+    if (res.status === 404) throw new BunnyCallFailed('bunny_video_gone');
+    if (!res.ok) BunnyLibrary.fail(res);
   }
 
   private signPicture(path: string, now: number): string | null {

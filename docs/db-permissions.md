@@ -279,8 +279,8 @@ their fence (see "Transactions").
   (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
   only for system users).
   - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
-    the id, `format`, `width`, `height`, `lengthSeconds` and `thumbnailPath`, of a file an approved
-    story points at now.
+    the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and `transcript` (TC3), of
+    a file an approved story points at now.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
     `storyFile_render`: of an audio file of the same story and person, itself `audio`), which
     `storyFile_attach` doesn't handle and which doesn't count towards any upload limit. For
@@ -325,6 +325,16 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     at Bunny or in the images zone first (a 404 counts as done, so a placeholder's made-up id is
     fine); a picture outside the stories' folders (dev-seed's fixed pictures, which every reset
     reuses) is marked removed but never deleted.
+  - **`transcript` (TC1, TC3, TC5):** the file's paragraphs, `[{ startMs, text }]` (item fields
+    defined so 3.2.4 keeps and types them). Nobody sets it on create; only workflow updates it (the
+    transcribe job's answer), and the item fields carry the same rule, so anyone else's nested
+    write to one paragraph is dropped. `fn::transcript::valid` refuses anything but 1
+    to 2,532 paragraphs of exactly `startMs` (int, 0 or more, strictly increasing) and `text` (1 to
+    10,000 characters, one line), at most 200,000 characters in all, for every login, system users
+    included. `storyFile_transcribe` (elevated) opens a `transcribe` job when workflow's applied
+    check finds the file a waiting story uses ready and it has no transcript (TC4);
+    `storyFile_transcript_search` puts a published story's search row in step when the transcript
+    of its file changes (TC8).
   - **Processing shows in the story's version.** When a file the story points at changes in
     a field its owner's story shows (`fn::story::file_view`: `format`, `thumbnailPath`, `width`,
     `height`, `lengthSeconds`, `processing`), `storyFile_update` steps the story's `version` in the
@@ -345,7 +355,8 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   a rename or delete of one of its themes. Its own table because BM25 counts every indexed row:
   drafts in the index moved published stories' scores. Specs: `story-search`.
 - **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3): every
-  media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`),
+  media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`,
+  `transcribe`: never waited for by an approval or counted as "a problem on our side", TC7),
   `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `submitted`, `picture_changed`,
   `resent`, `rendered`), `queuedAt`, `sentAt`, `sends`, `failures`, `lastError` (a short code),
   `madeFile` (a render job's new Bunny video, made before its row; housekeeping never deletes it

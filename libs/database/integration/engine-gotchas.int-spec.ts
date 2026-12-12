@@ -133,7 +133,15 @@ describe('SurrealDB gotchas the schema relies on', () => {
       );
     });
 
-    it("stores undefined keys in array<object> items (a nested object's are refused)", async () => {
+    it("stores undefined keys in array<object> items once an item field is defined, and none before (a nested object's are refused)", async () => {
+      await run(
+        migrator,
+        `DEFINE TABLE gotcha_bare SCHEMAFULL;
+         DEFINE FIELD arr ON gotcha_bare TYPE option<array<object>>;`,
+      );
+      await expect(
+        run(migrator, 'CREATE gotcha_bare:1 SET arr = [{ a: 1 }]'),
+      ).rejects.toThrow(/no such field/);
       await run(
         migrator,
         `DEFINE TABLE gotcha_a SCHEMAFULL;

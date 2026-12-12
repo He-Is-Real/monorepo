@@ -19,6 +19,16 @@ export type WriterCall =
       body: { videoId: string; height: number };
     }
   | {
+      route: 'transcript';
+      jobId: string;
+      body: {
+        videoId: string;
+        language: string;
+        paragraphs: { startMs: number; text: string }[];
+        captions: string;
+      };
+    }
+  | {
       route: 'rendered';
       jobId: string;
       body: {

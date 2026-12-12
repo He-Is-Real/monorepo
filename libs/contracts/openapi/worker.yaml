@@ -12,10 +12,12 @@ info:
     the job set and payloads; the `/v1/tasks/{job}` endpoint is only the Cloud Tasks fallback, and the
     payloads are the same either way.
 
-    - **`workflow`** (Dapr Workflow, GKE): orchestration and light I/O jobs: `thumbnail`, `captions`,
+    - **`workflow`** (Dapr Workflow, GKE): orchestration and light I/O jobs: `thumbnail`,
       `email`, `translation`. Emails look up the address in Clerk at send time.
     - **`inference-worker`** (Python + Dapr, on-prem and GKE, no database credentials): GPU/LLM jobs:
-      `transcribe`, `correct`, `summary`, `screen`.
+      `summary`, `screen`.
+    - Transcripts and captions are not M7 jobs: they are the media jobs' `transcribe` kind
+      (below).
     - Handlers are idempotent (at-least-once delivery), keyed on `(storyId, jobType)`. A story exists only
       for a person who agreed to the testimony consent (the database refuses it otherwise), so handlers
       make no consent check of their own.
@@ -46,6 +48,22 @@ info:
     `sound-link` for a 2-minute link to one copy of the audio's sound just before downloading it
     (Joel, 2026-11-08), makes the video with ffmpeg (the story's picture, or the site's default background, over the audio's
     sound) and uploads it, then calls `rendered`. The full library key never leaves Google Cloud.
+
+    **Transcripts and captions (TC1 to TC8; PTR1).** When a check the writer applies finds the
+    file a story sent for review uses ready, and the file has no transcript yet, the database
+    opens a `transcribe` job of it (an audio story's is its picture video, the file it plays) and
+    the writer sends it after the answer's transaction. The worker asks `sound-link` for a
+    2-minute link to one MP4 copy of the file (no pass needed), runs speech recognition (Parakeet
+    TDT 0.6B v3 on the Raspberry Pi worker), turns the timed segments into the transcript's
+    paragraphs with the written rules of the transcript step (`toParagraphs`,
+    docs/product/behaviour/transcripts.md; no language model) and the captions into WebVTT with
+    every word kept, checks both against the limits below, and calls `transcript`. The writer
+    checks them again, puts the captions on the video at Bunny with the library key (only the
+    writer holds it), then stores the paragraphs on the file's row and ends the job, in one
+    transaction. Captions are never stored in our database; Bunny's own transcription stays off.
+    A transcribe job never holds a story's review: a moderator may approve before it ends. A
+    worker without a recogniser marks a transcribe job taken without calling the writer, so the
+    job stays open for the evening resends and the hand-run `media-resend-all`.
   contact:
     name: He Is Real Today
     url: https://www.heisreal.today
@@ -268,17 +286,19 @@ paths:
     post:
       tags: [Media ready]
       operationId: mediaJobSoundLink
-      summary: A render job's 2-minute link to one copy of its audio file's sound
+      summary: A render or transcribe job's 2-minute link to one copy of its file's sound
       description: |
         Joel, 2026-11-08: single-file links on a need-to-use basis. The worker asks for it only
-        when it holds its render slot and is about to download that copy, after the job's pass; one
-        link per file and per download, never issued up front, kept or reused. The writer signs a
+        when it holds its render (or transcribe) slot and is about to download that copy, after a
+        render job's pass (a transcribe job needs none); one
+        link per file and per download, never issued up front, kept or reused. A transcribe job's
+        file may be a video or an audio story's picture video. The writer signs a
         link to the audio file's one MP4 copy of `height` (`/<videoId>/play_<height>p.mp4`) on the
         sound zone, a Bunny pull zone over the library's storage with no cache (so it reads the
         stored file, never an old copy), valid 2 minutes, with a key only the writer reads. A job
-        that has ended answers its outcome; if its audio file isn't the one its story shows now:
-        `gone`, and the job ends. `400` (`validation_failed`) before the job's pass, for a height
-        Bunny doesn't make or a job that isn't a render; `video_mismatch` for another video than the
+        that has ended answers its outcome; if its file isn't the one its story shows now:
+        `gone`, and the job ends. `400` (`validation_failed`) before a render job's pass, for a
+        height Bunny doesn't make or a job that is neither a render nor a transcribe job; `video_mismatch` for another video than the
         job's. `503` while the writer has no Bunny settings. Its key unavailable counts as the job's
         failure: the reply is then `/failed`'s.
       security:
@@ -310,6 +330,63 @@ paths:
                   - $ref: '#/components/schemas/SoundLinkReply'
                   - type: object
                     description: Nothing to download; the job has ended with this outcome.
+                    required: [outcome]
+                    additionalProperties: false
+                    properties:
+                      outcome:
+                        type: string
+                        enum: [applied, stale, gone, gave_up]
+                  - $ref: '#/components/schemas/MediaFailureReply'
+        '400':
+          $ref: './components.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './components.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: './components.yaml#/components/responses/NotFound'
+        '503':
+          $ref: './components.yaml#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: './components.yaml#/components/responses/ServerError'
+
+  /v1/media-jobs/{jobId}/transcript:
+    post:
+      tags: [Media ready]
+      operationId: mediaJobTranscript
+      summary: Record a transcribe job's transcript and put its captions at Bunny
+      description: |
+        The worker's answer to a `transcribe` job (TC1 to TC5): the paragraphs the transcript step
+        made, the detected language and the captions. The writer checks the body (`400`
+        `validation_failed`: paragraphs outside `TranscriptAnswer`'s limits, a language that isn't
+        a lower-case ISO 639 code, captions that aren't WebVTT or are too long; nothing is
+        written or sent, and the worker reports it as `answer_rejected`). A job that has ended
+        answers its outcome and writes nothing. If the job's file isn't the one its story uses now
+        (a new upload, removed, the story deleted): `gone`, and the job ends, with nothing sent to
+        Bunny. Otherwise the writer adds the captions to the video at Bunny (Bunny's "add
+        caption", base64 WebVTT for `language`, labelled with the language's English name; it
+        replaces that language's captions), then, in one transaction, stores the paragraphs as
+        the file's `transcript` and ends the job `applied`. Bunny refusing or unreachable counts as
+        the job's failure: the reply is then `/failed`'s and nothing is written. `503` while the
+        writer has no Bunny settings. `400` (`validation_failed`) for a job that isn't a
+        transcribe job; `video_mismatch` for another video than the job's.
+      security:
+        - mediaWorkerOidc: []
+      x-milestone: M7
+      parameters:
+        - $ref: '#/components/parameters/MediaJobId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TranscriptAnswer'
+      responses:
+        '200':
+          description: Recorded (or the job had already ended); the job's outcome.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
                     required: [outcome]
                     additionalProperties: false
                     properties:
@@ -384,8 +461,8 @@ paths:
       summary: Run one job (Cloud Tasks fallback transport)
       description: |
         Valid `job` values depend on the deploy target:
-          - workflow: thumbnail | captions | email | translation
-          - inference-worker: transcribe | correct | summary | screen
+          - workflow: thumbnail | email | translation
+          - inference-worker: summary | screen
       x-milestone: M7
       parameters:
         - name: job
@@ -393,17 +470,7 @@ paths:
           required: true
           schema:
             type: string
-            enum:
-              [
-                thumbnail,
-                captions,
-                email,
-                translation,
-                transcribe,
-                correct,
-                summary,
-                screen,
-              ]
+            enum: [thumbnail, email, translation, summary, screen]
       requestBody:
         required: true
         content:
@@ -457,10 +524,12 @@ components:
           description: The job's id (mediaJob:<id>), which the worker answers on.
         kind:
           type: string
-          enum: [check, render]
+          enum: [check, render, transcribe]
           description: |
             `check`: is the video or audio file ready at Bunny? `render`: make the audio file's
-            picture video (`videoId`: the audio file whose sound is used).
+            picture video (`videoId`: the audio file whose sound is used). `transcribe`: the
+            file's transcript and captions (`videoId`: the video, or an audio story's picture
+            video).
         videoId:
           type: string
           description: The Bunny video id (a GUID).
@@ -649,24 +718,46 @@ components:
         durationSeconds:
           type: number
           description: A hint; the worker probes authoritatively.
-    Segment:
+    TranscriptAnswer:
       type: object
-      description: A timestamped transcript span (seconds).
-      required: [start, end, text]
+      description: |
+        A transcribe job's answer (TC1, TC2). The worker checks it against these limits before
+        sending (libs/contracts transcript.ts `parseTranscript`, the same check the writer makes;
+        the database checks the stored list again).
+      required: [videoId, language, paragraphs, captions]
+      additionalProperties: false
       properties:
-        start:
-          type: number
-        end:
-          type: number
-        text:
+        videoId:
+          $ref: '#/components/schemas/MediaVideoId'
+        language:
           type: string
+          pattern: '^[a-z]{2,3}$'
+          description: |
+            The language the speech recognition detected, as a lower-case ISO 639 code (`en`,
+            `de`); `und` when it couldn't tell. The captions' language at Bunny.
+        paragraphs:
+          type: array
+          minItems: 1
+          maxItems: 2532
+          description: |
+            The transcript (REQ-TRN-007): the transcript step's paragraphs, starts strictly
+            increasing, at most 200,000 characters of text in all. The most paragraphs follows
+            from that total: every paragraph but the last holds at least 40 words (REQ-TRN-005),
+            so at least 79 characters.
+          items:
+            $ref: './components.yaml#/components/schemas/TranscriptParagraph'
+        captions:
+          type: string
+          maxLength: 1000000
+          description: |
+            The captions as a WebVTT file (starts `WEBVTT`): one cue per segment of the speech
+            recognition, every word kept (TC2). Sent on to Bunny, never stored by us.
     InferenceTask:
       type: object
       description: |
         Dispatch payload for an inference job, on Dapr pub/sub topic `inference-task[.<jobType>]` (or the
-        `/v1/tasks/{job}` body on the fallback). Idempotent per `(storyId, jobType)`. Fully specified for
-        `transcribe`; `correct`/`summary`/`screen` carry the working transcript instead of `mediaRef`
-        (bodies to be defined in M7).
+        `/v1/tasks/{job}` body on the fallback). Idempotent per `(storyId, jobType)`. Bodies to be
+        defined in M7.
       required: [storyId, jobType]
       properties:
         storyId:
@@ -674,43 +765,27 @@ components:
           description: Opaque story ID; also the workflow instance ID.
         jobType:
           type: string
-          enum: [transcribe, correct, summary, screen]
+          enum: [summary, screen]
         mediaRef:
           $ref: '#/components/schemas/MediaRef'
-        language:
-          type: string
-          default: auto
-          description: 'Whisper language hint; `auto` to detect.'
         attempt:
           type: integer
           minimum: 1
     InferenceResult:
       type: object
       description: |
-        Published to Dapr pub/sub topic `inference-result`. The fields below are the `transcribe` outputs;
-        other jobs share the `(storyId, jobType, status)` envelope.
+        Published to Dapr pub/sub topic `inference-result`: the `(storyId, jobType, status)`
+        envelope every inference job shares; each job's own outputs are defined in M7.
       required: [storyId, jobType, status]
       properties:
         storyId:
           type: string
         jobType:
           type: string
-          enum: [transcribe, correct, summary, screen]
+          enum: [summary, screen]
         status:
           type: string
           enum: [ok, error]
-        rawTranscriptText:
-          type: string
-          description: Verbatim ASR output (not the corrected `transcriptText`).
-        segments:
-          type: array
-          items:
-            $ref: '#/components/schemas/Segment'
-        language:
-          type: string
-          description: Detected ISO language.
-        durationSeconds:
-          type: number
         provenance:
           type: object
           description: '`{ backend, model, computeType, device }`, for audit and re-runs.'

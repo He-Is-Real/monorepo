@@ -95,6 +95,8 @@ const WORKER_CODES = new Set([
   'source_missing',
   'upload_refused',
   'upload_unreachable',
+  'recognition_failed',
+  'transcript_invalid',
 ]);
 
 /**
@@ -239,7 +241,8 @@ export function parseFailure(input: unknown): string {
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
  * A failure is recorded only on a job still open (else `stale`).
- * Answers the outcome, and the render job opened, if any (the writer sends it after the commit).
+ * Answers the outcome, and the render or transcribe job opened, if any (the writer sends it after
+ * the commit).
  */
 export const ANSWER_SQL = `
   LET $j = (SELECT kind, file, doneAt, reasons FROM ONLY type::record('mediaJob', $job));
@@ -275,6 +278,15 @@ export const ANSWER_SQL = `
       ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb }) };
     UPDATE $f.id MERGE object::extend($facts, { checkedAt: <datetime> $at }) RETURN NONE;
   };
+  -- TC4: a ready file of a story sent for review gets a transcribe job (storyFile_transcribe, in
+  -- the write above); the writer sends it after the commit. Only one not sent yet, so a resent
+  -- job isn't sent twice.
+  LET $transcribe = IF $outcome = 'applied' AND $ready {
+    (SELECT <string> record::id(id) AS job, <string> record::id($f.story) AS story,
+        <string> record::id(file) AS video
+      FROM mediaJob WHERE file = $f.id AND kind = 'transcribe' AND doneAt = NONE
+        AND sentAt = NONE)[0]
+  };
   LET $end = IF $outcome = 'applied' AND $failure IN ['unusable', 'gone'] { 'gave_up' }
     ELSE { $outcome };
   IF $j.doneAt = NONE {
@@ -284,7 +296,7 @@ export const ANSWER_SQL = `
       lastError = IF $outcome = 'applied' AND $failure = 'gone' { 'bunny_video_gone' }
         ELSE { lastError } RETURN NONE;
   };
-  { outcome: $end, render: $render };`;
+  { outcome: $end, render: $render, transcribe: $transcribe };`;
 
 /** What a not-ready answer records (ANSWER_SQL's `$failure`). */
 type Failure = 'unusable' | 'gone';
@@ -339,10 +351,14 @@ export function answerVars(
   };
 }
 
-/** What an answer did: its outcome, and the render job it opened (to send after the commit). */
+/**
+ * What an answer did: its outcome, and the render or transcribe job it opened (to send after the
+ * commit).
+ */
 export interface AnswerResult {
   outcome: AnswerOutcome | 'gave_up';
   render: QueuedJob | null;
+  transcribe: QueuedJob | null;
 }
 
 /**
@@ -371,10 +387,14 @@ export async function answerJob(
       const r = results[results.length - 2] as {
         outcome: AnswerOutcome | 'gave_up';
         render?: Omit<QueuedJob, 'kind'> | null;
+        transcribe?: Omit<QueuedJob, 'kind'> | null;
       };
       return {
         outcome: r.outcome,
         render: r.render ? { ...r.render, kind: 'render' } : null,
+        transcribe: r.transcribe
+          ? { ...r.transcribe, kind: 'transcribe' }
+          : null,
       };
     },
     { record: `mediaJob:${job}` },

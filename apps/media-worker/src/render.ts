@@ -60,7 +60,7 @@ export interface Renderer {
 /** The MP4 copies Bunny makes (its docs, "MP4 downloads"): the only ones the writer signs. */
 const MP4_HEIGHTS = [240, 360, 480, 720, 1080];
 /** Our longest story's sound is far smaller; anything bigger isn't one of ours. */
-const MAX_SOURCE_BYTES = 2 * 1024 ** 3;
+export const MAX_SOURCE_BYTES = 2 * 1024 ** 3;
 /**
  * Pictures are WebP at most the admin's imageMaxBytes, which can't be set above 20 MiB, and 4096
  * px on either side (fn::upload::image_limits).
@@ -258,7 +258,8 @@ async function readHead(file: string): Promise<Buffer> {
   }
 }
 
-class RenderFailure extends Error {
+/** A step of a job failed, with the short code the writer records (mediaJob.lastError). */
+export class RenderFailure extends Error {
   override name = 'RenderFailure';
   constructor(readonly code: string) {
     super(code);
@@ -365,11 +366,7 @@ export class FfmpegRenderer implements Renderer {
     throw new RenderFailure('source_missing');
   }
 
-  /**
-   * Saves `url` to `to`, at most `max` bytes. With `missingOk`, a 404 answers false; anything else
-   * that isn't a 200 fails with `code`.
-   */
-  private async download(
+  private download(
     url: string,
     headers: Record<string, string>,
     to: string,
@@ -377,36 +374,7 @@ export class FfmpegRenderer implements Renderer {
     code: string,
     missingOk = false,
   ): Promise<boolean> {
-    let res: Response;
-    try {
-      res = await this.fetcher(url, {
-        headers,
-        // A key or signed link goes to Bunny only, never on to wherever a redirect points.
-        redirect: 'error',
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-    } catch {
-      throw new RenderFailure(code);
-    }
-    if (missingOk && res.status === 404) return false;
-    if (!res.ok || !res.body) throw new RenderFailure(code);
-    let seen = 0;
-    const cap = new Transform({
-      transform(chunk: Buffer, _enc, done) {
-        seen += chunk.length;
-        done(seen > max ? new RenderFailure('too_large') : null, chunk);
-      },
-    });
-    try {
-      await pipeline(
-        Readable.fromWeb(res.body as WebReadableStream<Uint8Array>),
-        cap,
-        createWriteStream(to, { mode: 0o600 }),
-      );
-    } catch (err) {
-      throw err instanceof RenderFailure ? err : new RenderFailure(code);
-    }
-    return true;
+    return downloadTo(this.fetcher, url, headers, to, max, code, missingOk);
   }
 
   private ffmpeg(args: string[]): Promise<void> {
@@ -492,4 +460,50 @@ export class FfmpegRenderer implements Renderer {
       throw new RenderFailure('upload_unreachable');
     }
   }
+}
+
+/**
+ * Saves `url` to `to` (readable by this user only), at most `max` bytes. With `missingOk`, a 404
+ * answers false; anything else that isn't a 200 fails with `code` ({@link RenderFailure}), and
+ * more than `max` bytes with `too_large`.
+ */
+export async function downloadTo(
+  fetcher: typeof fetch,
+  url: string,
+  headers: Record<string, string>,
+  to: string,
+  max: number,
+  code: string,
+  missingOk = false,
+): Promise<boolean> {
+  let res: Response;
+  try {
+    res = await fetcher(url, {
+      headers,
+      // A key or signed link goes to Bunny only, never on to wherever a redirect points.
+      redirect: 'error',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    throw new RenderFailure(code);
+  }
+  if (missingOk && res.status === 404) return false;
+  if (!res.ok || !res.body) throw new RenderFailure(code);
+  let seen = 0;
+  const cap = new Transform({
+    transform(chunk: Buffer, _enc, done) {
+      seen += chunk.length;
+      done(seen > max ? new RenderFailure('too_large') : null, chunk);
+    },
+  });
+  try {
+    await pipeline(
+      Readable.fromWeb(res.body as WebReadableStream<Uint8Array>),
+      cap,
+      createWriteStream(to, { mode: 0o600 }),
+    );
+  } catch (err) {
+    throw err instanceof RenderFailure ? err : new RenderFailure(code);
+  }
+  return true;
 }

@@ -6,6 +6,7 @@
  */
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { failedToStart, START_UP_OPTIONS } from '@heisreal/database';
 import { wideEvents } from '@heisreal/http';
 import { AppModule } from './app/app.module';
@@ -16,12 +17,15 @@ import { readSecret } from '@heisreal/secrets/read';
 startTracing({ service: 'workflow', read: (name) => readSecret(name) });
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     // A start-up failure exits with code 1 (failedToStart; a refused database sign-in logs one
     // `database_refused` line), and Cloud Run keeps the previous revision.
     ...START_UP_OPTIONS,
   }).catch(failedToStart);
   app.flushLogs();
+  // A transcribe answer carries a transcript of up to 200,000 characters and its captions
+  // (libs/contracts transcript.ts MAX_CAPTIONS_CHARS): over Express's 100 kB default.
+  app.useBodyParser('json', { limit: '6mb' });
   // One `event: "job"` per call from the media worker, with the worker's trace id (its
   // `traceparent`), started before anything else can refuse it (libs/http).
   app.use(wideEvents('workflow', 'job'));
