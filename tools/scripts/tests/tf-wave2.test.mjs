@@ -74,6 +74,7 @@ const outputs = (actions = ['no-op']) => ({
 });
 const plan = (resourceChanges, outputChanges = outputs()) => ({
   format_version: '1.2',
+  errored: false,
   resource_changes: resourceChanges,
   output_changes: outputChanges,
 });
@@ -175,13 +176,46 @@ test('any output changing → late, even when only images change', () => {
   );
 });
 
+test('no outputs: OpenTofu 1.13 leaves output_changes out → early', () => {
+  const noOutputs = plan([serviceImage, unchanged]);
+  delete noOutputs.output_changes;
+  assert.equal(wave2(noOutputs), 'early');
+});
+
 test('a plan it cannot read → late', () => {
-  assert.equal(wave2(''), 'late: could not read the plan');
-  assert.equal(wave2('not json'), 'late: could not read the plan');
-  assert.equal(
-    wave2({ format_version: '1.2' }),
-    'late: could not read the plan',
-  );
+  const unreadable = 'late: could not read the plan';
+  const good = plan([serviceImage]);
+  const noResources = { ...good, resource_changes: undefined };
+  for (const input of [
+    '',
+    'not json',
+    '[]',
+    'null',
+    JSON.stringify(good) + JSON.stringify(good),
+    { format_version: '1.2' },
+    noResources,
+    { ...good, resource_changes: null, output_changes: null },
+    { ...good, output_changes: null },
+    { ...good, resource_changes: {} },
+    { ...good, output_changes: [] },
+    {
+      ...good,
+      format_version: '99.0',
+      resource_changes: [],
+      output_changes: {},
+    },
+    { ...good, format_version: '2.0' },
+    { ...good, format_version: 1.2 },
+    { ...good, format_version: undefined },
+    { ...good, errored: true },
+    { ...good, errored: undefined },
+    { ...good, resource_changes: [null] },
+    { ...good, resource_changes: [{ ...serviceImage, change: {} }] },
+    { ...good, resource_changes: [{ ...serviceImage, address: undefined }] },
+    { ...good, output_changes: { gcp: {} } },
+  ]) {
+    assert.equal(wave2(input), unreadable, JSON.stringify(input));
+  }
 });
 
 test('never prints values from the plan, which may be secret', () => {

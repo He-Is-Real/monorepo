@@ -34,12 +34,26 @@ rule='
     and (.type as $t | (.change.before | without_images($t)) == (.change.after | without_images($t)))
     and (.type as $t | [(.change.after_unknown // {}) | without_images($t) | paths(. == true)] == []);
 
+  # The shape the pinned OpenTofu (mise.toml) writes: format_version 1.x, errored false, and
+  # resource_changes always, listing unchanged resources as no-op (gcp has resources).
+  # output_changes is left out when the root module has no outputs, so absent means none.
+  # Anything else (another major, null, a wrong type) is a plan this can not read.
+  def readable:
+    type == "object"
+    and (.format_version | type == "string" and test("^1\\.[0-9]+$"))
+    and .errored == false
+    and (.resource_changes | type == "array")
+    and all(.resource_changes[]; type == "object" and (.address | type == "string")
+      and (.change.actions | type == "array"))
+    and ((has("output_changes") | not) or (.output_changes | type == "object"))
+    and all(.output_changes // {} | .[]; .actions | type == "array");
+
   # One JSON document (slurped), or the plan is unreadable.
   if length == 1 then .[0] else null end
-  | if type != "object" or (has("resource_changes") or has("output_changes") | not) then
+  | if readable | not then
     "late: could not read the plan"
   else
-    [.resource_changes // [] | .[] | select(.change.actions != ["no-op"])
+    [.resource_changes[] | select(.change.actions != ["no-op"])
       | select(image_only | not) | "\(.change.actions | join(",")) \(.address)"] as $other
     | [.output_changes // {} | to_entries[] | select(.value.actions != ["no-op"]) | .key] as $outputs
     | if $other != [] then "late: changes beyond Cloud Run images: \($other | join(", "))"
