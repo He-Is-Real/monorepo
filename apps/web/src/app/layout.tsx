@@ -6,6 +6,7 @@ import { ClerkBrowser } from '@/components/auth/clerk-browser';
 import { ErrorReports } from '@/components/errors/error-reports';
 import { DeviceHeartsPrompt } from '@/components/favourites/device-hearts-prompt';
 import { JsonLd } from '@/components/page/json-ld';
+import { OfflineLine } from '@/components/offline/offline-line';
 import { RestartingNotice } from '@/components/restarting/restarting-message';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -100,8 +101,13 @@ export default async function RootLayout({
       <SiteFooter />
       {/* Signed in: offers to add this device's hearts to the account (M2). */}
       <DeviceHeartsPrompt />
-      {/* An action answered "restarting" (SurrealDB on Spot): when to try again. */}
-      <RestartingNotice />
+      {/* Fixed to the bottom of the screen, so nothing on the page moves: the offline line while
+          the browser says it is offline, then, after an action answered "restarting" (SurrealDB
+          on Spot), when to try again. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <OfflineLine />
+        <RestartingNotice />
+      </div>
       {/* Browser crashes and unanswered calls, reported to api-user. */}
       <ErrorReports apiUserUrl={apiUserUrl()} />
     </>

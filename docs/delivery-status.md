@@ -127,6 +127,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ Detailed logs from the services, the media worker and the website, with a guide to reading them and a reference under every error message
 - ✅ Logs also go to Axiom, ready to read and count there
 - ✅ Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged
+- ✅ A quiet "You're offline." line at the bottom of every page while the device has no connection
 - ✅ An error is logged when a player on a page someone left stays more than a second, or starts again
 - ✅ Each request's timeline (where the time went) in Axiom, from its reference, and a table of how fast every part of the services answers
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file

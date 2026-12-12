@@ -115,18 +115,17 @@ export function RestartingNotice() {
   );
   if (!restart) return null;
   return (
+    // The notice on the card colour, so the page doesn't show through it. The root layout fixes
+    // it to the bottom of the screen, under the offline line when both show.
     <div
       data-restarting-notice=""
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="pointer-events-auto mx-auto w-full max-w-[32rem] rounded-xl bg-card shadow-2xl"
     >
-      {/* The notice on the card colour, so the page doesn't show through it. */}
-      <div className="pointer-events-auto mx-auto w-full max-w-[32rem] rounded-xl bg-card shadow-2xl">
-        <NoticeText
-          key={restart.at}
-          seconds={restart.seconds}
-          reference={restart.reference}
-        />
-      </div>
+      <NoticeText
+        key={restart.at}
+        seconds={restart.seconds}
+        reference={restart.reference}
+      />
     </div>
   );
 }
