@@ -40,7 +40,15 @@ export const WEB_CACHED_URL = `http://localhost:${WEB_CACHED_PORT}`;
 /** Its stub port's test hooks. */
 export const STUB_CACHED_URL = `http://127.0.0.1:${STUB_CACHED_PORT}`;
 /** The times it keeps them for, in seconds: long enough to see a copy kept, short enough to see one go. */
-export const CACHED_TIMES = { '/': 3600, '/stories': 1, '/about': 3600 };
+export const CACHED_TIMES = {
+  '/': 3600,
+  '/stories': 1,
+  '/about': 3600,
+  // Every page's header reads the privacy notice too, so its saved read goes quickly.
+  '/privacy': 1,
+  '/terms': 3600,
+  '/terms/versions/[number]': 3600,
+};
 /** api-public-read slow to give site videos their links (site-videos.e2e.ts). */
 export const WEB_SLOW_PORT = base + 4;
 export const WEB_SLOW_URL = `http://localhost:${WEB_SLOW_PORT}`;
@@ -62,6 +70,11 @@ export const WEB_LIMITED_URL = `http://localhost:${WEB_LIMITED_PORT}`;
  * playwright.config.ts, because it must not start.
  */
 export const WEB_NO_KEYS_PORT = base + 7;
+/**
+ * Keeps only the privacy notice, for an hour (page-cache.e2e.ts): started by that test itself
+ * against the page-cache server's stub port, so no other visit has kept a copy before it.
+ */
+export const WEB_PRIVACY_KEPT_PORT = base + 9;
 /** Its request events read from stdout (request-events.e2e.ts): started by the test itself. */
 export const WEB_EVENTS_PORT = base + 8;
 /**

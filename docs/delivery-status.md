@@ -262,8 +262,7 @@ Bring in the 24 existing testimonies. Before that:
 - **Temporary database build:** dev runs a patched database so it accepts Clerk's sign-in. It
   must be replaced by the official release before any real data.
 - **Database restarts:** dev's database runs on cheap servers that Google can restart. The site
-  shows a calm "restarting, try again in about 2 minutes" message. The legal pages still show the
-  plain error instead.
+  shows a calm "restarting, try again in about 2 minutes" message.
 - **Stripe's monthly-gift portal** can't yet be set up in code. Must be fixed before real
   payments.
 - **Dev servers sit in one London zone** until the Google billing account is upgraded.

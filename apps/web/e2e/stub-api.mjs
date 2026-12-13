@@ -295,8 +295,10 @@ const hiddenOn = {
   down: new Set(),
   cached: new Set(),
 };
-// The ports answering 503 to everything but these hooks until recovered (page-cache.e2e.ts).
-const failing = new Set();
+// The ports answering 503 to everything but these hooks until recovered (page-cache.e2e.ts):
+// `POST /__test/fail` as if api-public-read were down, `POST /__test/fail?restarting` with the
+// API's own `503 service_restarting` while the database restarts.
+const failing = new Map();
 const hideStory = (slug) => {
   stories[slug] = {
     ...base,
@@ -683,6 +685,31 @@ function legal(url, res) {
   });
 }
 
+/**
+ * The database restarting (SurrealDB on Spot): the API's own `503 service_restarting`, with
+ * 61 seconds to wait, so the page's countdown shows "about 2 minutes" and then "about 1 minute"
+ * (restarting.e2e.ts).
+ */
+function restarting(res) {
+  res.writeHead(503, {
+    'content-type': 'application/problem+json',
+    'retry-after': '61',
+    'cache-control': 'no-store',
+  });
+  res.end(
+    JSON.stringify({
+      type: 'about:blank',
+      title: 'Service restarting',
+      status: 503,
+      code: 'service_restarting',
+      detail:
+        'Our compute is currently restarting. Please try again in a few minutes.',
+      restartingSince: '2026-11-07T12:00:00.000Z',
+      retryAfterSeconds: 61,
+    }),
+  );
+}
+
 /** Whether the API on this port has the story at all (withdrawn ones answer 404). */
 const onPort = (mode, s) =>
   (s.slug !== WITHDRAWN || mode === 'live') && !hiddenOn[mode].has(s.slug);
@@ -888,15 +915,20 @@ function heldSearchHook(req, res) {
 const handler = (mode) => (req, res) => {
   if (heldSearchHook(req, res)) return;
   if (mode === 'down') return problem(res, 503, 'unavailable');
-  const failHook = /^\/__test\/(fail|recover)$/.exec(req.url ?? '');
+  const failHook = /^\/__test\/(fail|recover)(\?restarting)?$/.exec(
+    req.url ?? '',
+  );
   if (failHook && req.method === 'POST') {
-    if (failHook[1] === 'fail') failing.add(mode);
+    if (failHook[1] === 'fail')
+      failing.set(mode, failHook[2] ? 'restarting' : 'unavailable');
     else failing.delete(mode);
     res.writeHead(204);
     return res.end();
   }
   if (failing.has(mode) && !(req.url ?? '').startsWith('/__test/'))
-    return problem(res, 503, 'unavailable');
+    return failing.get(mode) === 'restarting'
+      ? restarting(res)
+      : problem(res, 503, 'unavailable');
   if (req.url?.startsWith('/embed/')) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     return res.end(PLAYER_HTML);
@@ -988,28 +1020,8 @@ const handler = (mode) => (req, res) => {
       JSON.stringify({ status: 'ok', service: 'api-public-read', db: 'up' }),
     );
   }
-  // The database restarting (SurrealDB on Spot): the API's own `503 service_restarting`, with
-  // 61 seconds to wait, so the page's countdown shows "about 2 minutes" and then "about 1 minute"
-  // (restarting.e2e.ts).
-  if (match?.[1] === 'restarting') {
-    res.writeHead(503, {
-      'content-type': 'application/problem+json',
-      'retry-after': '61',
-      'cache-control': 'no-store',
-    });
-    return res.end(
-      JSON.stringify({
-        type: 'about:blank',
-        title: 'Service restarting',
-        status: 503,
-        code: 'service_restarting',
-        detail:
-          'Our compute is currently restarting. Please try again in a few minutes.',
-        restartingSince: '2026-11-07T12:00:00.000Z',
-        retryAfterSeconds: 61,
-      }),
-    );
-  }
+  // The database restarting (restarting.e2e.ts).
+  if (match?.[1] === 'restarting') return restarting(res);
   // Not the API's answer but a stand-in for it being unreachable (Cloud Run's own 503).
   if (match?.[1] === 'down') {
     res.writeHead(503, { 'content-type': 'application/problem+json' });

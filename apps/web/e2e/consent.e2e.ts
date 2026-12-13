@@ -12,6 +12,7 @@ import {
   expectNotFoundPage,
 } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
 // Plan 4e: agreeing to the terms of use and the testimony consent, and the admins' page that
 // saves new versions of the four legal texts, on the signed-in server against the stub api-user
@@ -307,14 +308,10 @@ test.describe('behaviour', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
     const form = page.locator('[data-agreement="terms-of-use"]');
     await expect(form).toBeVisible();
-    // The texts are a server action (a POST with a Next-Action header): fail them until let through.
+    // The texts come from web's `GET /agreement-texts`: fail them until let through.
     let failing = true;
-    await page.route('**/consent/terms*', (route) =>
-      failing &&
-      route.request().method() === 'POST' &&
-      route.request().headers()['next-action'] !== undefined
-        ? route.abort()
-        : route.fallback(),
+    await page.route('**/agreement-texts?*', (route) =>
+      failing ? route.abort() : route.fallback(),
     );
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
@@ -329,6 +326,114 @@ test.describe('behaviour', () => {
     await expect(
       form.getByRole('switch', { name: 'Show what changed since version 0' }),
     ).toHaveAttribute('aria-checked', 'false');
+  });
+
+  /** The texts come from web's `GET /agreement-texts`: `fail` answers the first call. */
+  async function textsFailOnce(
+    page: Page,
+    fail: (route: import('@playwright/test').Route) => Promise<void> | void,
+  ) {
+    let failed = false;
+    await page.route('**/agreement-texts?*', (route) => {
+      if (failed) return route.fallback();
+      failed = true;
+      return fail(route);
+    });
+  }
+
+  /** The reference a call to the texts sent as its `traceparent` (the trace id with dashes). */
+  const sentReference = (traceparent: string | undefined): string => {
+    const id = /^00-([0-9a-f]{32})-/.exec(traceparent ?? '')?.[1] ?? '';
+    return id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  };
+
+  /** The reference under the step's message. */
+  async function shownReference(page: Page): Promise<string> {
+    const value = page.locator(
+      '[data-agreement-unavailable] [data-reference-value]',
+    );
+    await expect(value).toHaveText(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    );
+    return (await value.textContent()) ?? '';
+  }
+
+  test('the texts get no answer: it says so with Try again, and the reference is reported (REQ-ERR-005, REQ-ERR-006, REQ-ERR-010, REQ-ERR-013)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    let sent: string | undefined;
+    await textsFailOnce(page, (route) => {
+      sent = route.request().headers()['traceparent'];
+      return route.abort('internetdisconnected');
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(NO_ANSWER);
+    await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+    const reference = await shownReference(page);
+    expect(reference).toBe(sentReference(sent));
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
+    // The call that got through sends the waiting report, with the reference that was shown.
+    await expect
+      .poll(async () => {
+        const res = await page.request.get(
+          `${STUB_USER_URL}/__e2e/error-reports`,
+        );
+        const { reports } = (await res.json()) as {
+          reports: { reference: string; route: string; kind: string }[];
+        };
+        return reports.find((r) => r.reference === reference);
+      })
+      .toEqual({ reference, route: '/consent/terms', kind: 'no_answer' });
+  });
+
+  test('the texts get no answer in time: Try again sends a new call that is answered, though the first never was (REQ-ERR-005, REQ-ERR-006)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    // The page's clock, so the time allowed can pass at once.
+    await page.clock.install();
+    // The first call is held open and never answered; later ones go through.
+    let calls = 0;
+    await page.route('**/agreement-texts?*', (route) => {
+      calls += 1;
+      return calls === 1 ? undefined : route.fallback();
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.fastForward('00:31');
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(NO_ANSWER);
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
+    expect(calls).toBe(2);
+  });
+
+  test('the texts fail on our side: only “something went wrong”, with that call’s reference and Try again (REQ-ERR-001, REQ-ERR-008, REQ-ERR-010)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    // Web's server answers (its event for the call carries the traceparent's trace id as `ref`,
+    // request-events.e2e.ts), but with an error.
+    let sent: string | undefined;
+    await textsFailOnce(page, async (route) => {
+      sent = route.request().headers()['traceparent'];
+      const response = await route.fetch();
+      await route.fulfill({ response, status: 503, body: '' });
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(TRY_AGAIN_LATER);
+    await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
+    // The reference shown is the failed call's own, the one web's server logged it under.
+    expect(await shownReference(page)).toBe(sentReference(sent));
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
   });
 
   test('changed testimony consent: a banner, the redline, and stories stay up if not now (REQ-CON-023, REQ-CON-024)', async ({

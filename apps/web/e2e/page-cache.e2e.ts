@@ -1,11 +1,21 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { resolve } from 'node:path';
 import { expect, type Page, test } from './policy-watch';
 import { TRY_AGAIN_LATER } from '../src/lib/try-again-later';
-import { CACHED_TIMES, STUB_CACHED_URL, WEB_CACHED_URL } from './servers';
+import {
+  CACHED_TIMES,
+  E2E_NOW,
+  STUB_CACHED_PORT,
+  STUB_CACHED_URL,
+  stubBunny,
+  WEB_CACHED_URL,
+  WEB_PRIVACY_KEPT_PORT,
+} from './servers';
 
 // Page caching (Joel, 2026-11-21): a public page's saved copy is served for its time and never
 // after it, even when the refresh fails (the reason for no CDN in dev: an old copy kept while the API is down).
-// On the page-cache server only (production's column, with test times: home and About 1 hour, Stories
-// 1 second), whose stub port nothing else uses. Every other server runs dev's column.
+// On the page-cache server only (production's column, with test times: home, About and the terms
+// 1 hour, Stories and the privacy notice 1 second), whose stub port nothing else uses. Every other server runs dev's column.
 //
 // One device, in order: the tests share that port's hidden stories and its "failing" switch.
 
@@ -116,5 +126,117 @@ test('a failed video lookup is never saved: the next visit plays the video (REQ-
     ).toBeVisible();
   } finally {
     await hook(page, 'recover');
+  }
+});
+
+test('while the database restarts, the privacy notice and terms say so with the countdown, and that page is never kept (REQ-ERR-020, REQ-ERR-031)', async ({
+  page,
+}) => {
+  expect(CACHED_TIMES['/terms']).toBeGreaterThanOrEqual(3600);
+  expect(CACHED_TIMES['/terms/versions/[number]']).toBeGreaterThanOrEqual(3600);
+  const restarting = page.getByRole('heading', {
+    level: 1,
+    name: 'Our compute is currently restarting',
+  });
+  const estimate = page.getByRole('main').getByRole('status');
+  // The terms' first visits on this server (nothing else here opens them), so nothing is kept
+  // yet. Every page's header reads the privacy notice: wait out a saved read made before.
+  const since = Date.now();
+  await hook(page, 'fail?restarting');
+  try {
+    await expect
+      .poll(() => Date.now() - since, { intervals: [250] })
+      .toBeGreaterThan(CACHED_TIMES['/privacy'] * 1000 + 500);
+    for (const path of ['/privacy', '/terms', '/terms/versions/1']) {
+      await page.goto(path);
+      await expect(restarting).toBeVisible();
+      // The real clock runs: the stub's 61 seconds count down (restarting.e2e.ts checks how).
+      await expect(estimate).toHaveText(
+        /^Please try again in about [12] minutes?\.$/,
+      );
+      await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+      await expect(
+        page.getByRole('main').locator('[data-reference]'),
+      ).toHaveCount(1);
+    }
+  } finally {
+    await hook(page, 'recover');
+  }
+  // The terms keep a copy for an hour: had the restart page been kept, it would still show.
+  // (The privacy notice's copy here goes in a second: the next test keeps it for an hour.)
+  for (const [path, version] of [
+    ['/terms', null],
+    ['/terms/versions/1', '1'],
+  ] as const) {
+    await page.goto(path);
+    await expect(restarting).toHaveCount(0);
+    const text = page.locator('[data-legal-document]');
+    await expect(text).toBeVisible();
+    if (version)
+      await expect(text).toHaveAttribute('data-legal-version', version);
+  }
+});
+
+/** Stops a process this file started and waits for it to exit. */
+async function stop(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const exited = new Promise<void>((done) => child.once('exit', () => done()));
+  child.kill();
+  await exited;
+}
+
+test('while the database restarts, the privacy notice says so, and that answer is never kept for its hour (REQ-ERR-020, REQ-ERR-031)', async ({
+  page,
+}) => {
+  // A server of this test's own that keeps only the privacy notice, for an hour: its first
+  // visit is below, during the restart, so no good copy was kept before it, and a kept restart
+  // answer would still be there after recovery. (/health renders no page, so no header.)
+  const url = `http://localhost:${WEB_PRIVACY_KEPT_PORT}`;
+  const server = spawn(
+    process.execPath,
+    [resolve(__dirname, '../dist/apps/web/server.js')],
+    {
+      env: {
+        ...process.env,
+        PORT: String(WEB_PRIVACY_KEPT_PORT),
+        HOSTNAME: '127.0.0.1',
+        API_PUBLIC_READ_URL: `http://127.0.0.1:${STUB_CACHED_PORT}`,
+        SITE_URL: url,
+        SITE_ENVIRONMENT: 'prod',
+        E2E_FIXTURES: 'true',
+        E2E_NOW,
+        ...stubBunny(STUB_CACHED_PORT),
+        E2E_PAGE_CACHE: JSON.stringify({ '/privacy': 3600 }),
+      },
+      stdio: 'ignore',
+    },
+  );
+  try {
+    await expect
+      .poll(
+        async () =>
+          (await fetch(`${url}/health`).catch(() => undefined))?.status,
+        { timeout: 30_000 },
+      )
+      .toBe(200);
+    const restarting = page.getByRole('heading', {
+      level: 1,
+      name: 'Our compute is currently restarting',
+    });
+    await hook(page, 'fail?restarting');
+    try {
+      await page.goto(`${url}/privacy`);
+      await expect(restarting).toBeVisible();
+      await expect(page.getByRole('main').getByRole('status')).toHaveText(
+        /^Please try again in about [12] minutes?\.$/,
+      );
+    } finally {
+      await hook(page, 'recover');
+    }
+    await page.goto(`${url}/privacy`);
+    await expect(restarting).toHaveCount(0);
+    await expect(page.locator('[data-legal-document]')).toBeVisible();
+  } finally {
+    await stop(server);
   }
 });

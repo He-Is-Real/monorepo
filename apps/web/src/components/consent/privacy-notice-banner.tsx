@@ -1,5 +1,6 @@
 import { PrivacyNoticeBannerView } from '@/components/consent/privacy-notice-banner-view';
 import { currentLegalDocument } from '@/lib/current-legal';
+import { LegalUnavailableError } from '@/lib/legal';
 
 /**
  * The privacy-notice banner on every page (privacy-notice-banner-view.tsx), given the latest
@@ -8,5 +9,9 @@ import { currentLegalDocument } from '@/lib/current-legal';
  */
 export async function PrivacyNoticeBanner() {
   const doc = await currentLegalDocument('privacy-notice');
-  return <PrivacyNoticeBannerView latest={doc?.latest.version ?? null} />;
+  return (
+    <PrivacyNoticeBannerView
+      latest={doc instanceof LegalUnavailableError ? null : doc.latest.version}
+    />
+  );
 }

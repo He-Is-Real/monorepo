@@ -8,6 +8,7 @@ import {
   stubBunny,
   WEB_EVENTS_PORT,
 } from './servers';
+import { newReference, traceparent } from '../src/lib/reference';
 
 // The website's request event carries the page's route pattern, its result and the whole time,
 // like the APIs' events (no status: every page is streamed, so the status sent isn't known), and
@@ -361,4 +362,31 @@ test('two searches in flight with one visitor-sent trace never carry each otherâ
   );
   // And one request event each, in the visitor's trace.
   expect(eventsFor('/stories').filter((e) => e['ref'] === ref)).toHaveLength(2);
+});
+
+test('agreement texts that fail on webâ€™s server are logged under the reference the browser sent, the one the step shows (REQ-ERR-010, LG-2)', async () => {
+  // The browser makes the reference before the call and sends it as the traceparent
+  // (lib/load-agreement-texts.ts); api-public-read is down, so web's server answers 503.
+  const reference = newReference();
+  await fetch(`http://127.0.0.1:${STUB_EVENTS_BASE}/__test/fail`, {
+    method: 'POST',
+  });
+  try {
+    expect(
+      await getWithTrace(
+        '/agreement-texts?document=terms-of-use',
+        traceparent(reference),
+      ),
+    ).toBe(503);
+  } finally {
+    await fetch(`http://127.0.0.1:${STUB_EVENTS_BASE}/__test/recover`, {
+      method: 'POST',
+    });
+  }
+  await expect.poll(() => eventsFor('/agreement-texts').length).toBe(1);
+  expect(eventsFor('/agreement-texts')[0]).toMatchObject({
+    ref: reference,
+    outcome: 'error',
+    http: { method: 'GET', route: '/agreement-texts' },
+  });
 });
