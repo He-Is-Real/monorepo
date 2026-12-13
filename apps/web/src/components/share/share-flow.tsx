@@ -17,7 +17,7 @@ import {
   SignInFirst,
   TermsFirst,
 } from './flow-screens';
-import { MediaStep } from './media-step';
+import { MediaStep, useChosenVideo } from './media-step';
 import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
 import {
@@ -131,6 +131,8 @@ function SignedInFlow({
   // The upload step's file and picture, kept here so the steps at the top can tell whether that
   // step is complete while another one is showing (its panels report them).
   const [file, setFile] = useState<FileState>('none');
+  const chosen = useChosenVideo();
+  const { forget: forgetVideo } = chosen;
   const picture = usePictureGate(
     draft.format === 'video' ? 'thumbnail' : 'picture',
   );
@@ -200,6 +202,7 @@ function SignedInFlow({
     setStep('choose');
     setStarted(false);
     setFile('none');
+    forgetVideo();
     resetPicture();
     setMissingDraft(false);
     try {
@@ -244,7 +247,7 @@ function SignedInFlow({
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }
-  }, [calls, newStory]);
+  }, [calls, newStory, forgetVideo]);
 
   useEffect(() => {
     void start();
@@ -344,6 +347,7 @@ function SignedInFlow({
   const startStory = () => {
     setStarted(true);
     setFile('none');
+    chosen.forget();
     picture.reset();
   };
   const complete = (s: Step) =>
@@ -474,6 +478,7 @@ function SignedInFlow({
             file={file}
             setFile={setFile}
             picture={picture}
+            chosen={chosen}
             checks={nav.checksFor('write')}
             refreshLimits={refreshLimits}
             onNext={() => go(after('write'))}

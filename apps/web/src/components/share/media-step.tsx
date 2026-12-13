@@ -34,6 +34,7 @@ export function MediaStep({
   file,
   setFile,
   picture,
+  chosen,
   checks,
   refreshLimits,
   onNext,
@@ -46,6 +47,8 @@ export function MediaStep({
   file: FileState;
   setFile: (state: FileState) => void;
   picture: PictureGate;
+  /** This tab's video for the thumbnail, kept by the flow so it outlasts leaving the step. */
+  chosen: ChosenVideo;
   /** Changes when the steps at the top stopped here: show what's missing. */
   checks: number;
   refreshLimits: () => void;
@@ -79,7 +82,14 @@ export function MediaStep({
     draft.reloads,
   );
   const earlier = (story?.media.length ?? 0) > 0;
-  const thumbnail = useThumbnailVideo(story);
+  const thumbnail = useThumbnailVideo(
+    calls,
+    draftId,
+    format,
+    file,
+    chosen,
+    story,
+  );
 
   const prepare = async () => {
     if (!draft.fields.title.trim()) {
@@ -148,8 +158,8 @@ export function MediaStep({
             whenStale={draft.whenStale}
             onState={setFile}
             onCounted={refreshLimits}
-            onVideo={video ? thumbnail.onVideo : undefined}
-            onReplaced={video ? thumbnail.onReplaced : undefined}
+            onVideo={video ? chosen.onVideo : undefined}
+            onReplaced={video ? chosen.onReplaced : undefined}
             onRecordingBusy={setRecordingBusy}
           />
         </div>
@@ -164,7 +174,7 @@ export function MediaStep({
             story={story}
             prepare={prepare}
             picture={picture}
-            video={video ? thumbnail.video : undefined}
+            video={video ? thumbnail : undefined}
           />
         )}
       </div>
@@ -188,36 +198,127 @@ export function MediaStep({
   );
 }
 
+type Shape = { width: number; height: number };
+
 /**
- * The video a thumbnail is cut to (thumbnail crop, Joel 2026-11-21): this tab's file as the
- * browser read it, else (a draft carried on elsewhere) the shape our video host reports. A file
- * chosen here whose shape can't be read waits for our video host too.
+ * The video file this tab chose or recorded for the story, as the browser read it, and how many
+ * times a new one replaced the story's. The share flow keeps it, not the upload step, so going on
+ * to Details and coming Back still cuts the thumbnail to it (owner 2026-12-13); a new story or
+ * another draft starts again (`forget`).
  */
-function useThumbnailVideo(story: MyStory | null) {
-  const [chosen, setChosen] = useState<{
-    file: File;
-    facts: MediaFacts;
-  } | null>(null);
+export function useChosenVideo() {
+  const [video, setVideo] = useState<{ file: File; facts: MediaFacts } | null>(
+    null,
+  );
   const [replaced, setReplaced] = useState(0);
   const onVideo = useCallback(
-    (f: File, facts: MediaFacts) => setChosen({ file: f, facts }),
+    (f: File, facts: MediaFacts) => setVideo({ file: f, facts }),
     [],
   );
   const onReplaced = useCallback(() => setReplaced((n) => n + 1), []);
+  const forget = useCallback(() => setVideo(null), []);
+  return { video, replaced, onVideo, onReplaced, forget };
+}
+
+export type ChosenVideo = ReturnType<typeof useChosenVideo>;
+
+const chosenShape = (video: ChosenVideo['video']): Shape | null =>
+  video?.facts.width && video.facts.height
+    ? { width: video.facts.width, height: video.facts.height }
+    : null;
+
+const hostedShape = (story: MyStory | null): Shape | null => {
   const hosted = story?.media[0];
-  const video: ThumbnailVideo = {
-    shape: chosen
-      ? chosen.facts.width && chosen.facts.height
-        ? { width: chosen.facts.width, height: chosen.facts.height }
-        : null
-      : hosted?.width && hosted.height
-        ? { width: hosted.width, height: hosted.height }
-        : null,
-    inTab: !!chosen,
-    playable: chosen?.facts.playable ? chosen.file : null,
-    replaced,
+  return hosted?.width && hosted.height
+    ? { width: hosted.width, height: hosted.height }
+    : null;
+};
+
+/** How often the story is read again while a thumbnail waits for our video host's shape. */
+const SHAPE_READ_MS = 10_000;
+
+/**
+ * The video's shape as our video host reports it, read again every few seconds while `waiting`,
+ * until it's known (REQ-SHR-090). A failed read is tried again at the next turn.
+ */
+function useReportedShape(
+  calls: ShareApi,
+  draftId: string | null,
+  /** Steps with each new video: a shape read for the one before doesn't count. */
+  replaced: number,
+  waiting: boolean,
+) {
+  const [reported, setReported] = useState<{
+    key: string;
+    shape: Shape;
+  } | null>(null);
+  const key = `${draftId} ${replaced}`;
+  useEffect(() => {
+    if (!waiting || !draftId) return;
+    const id = draftId;
+    let live = true;
+    const timer = window.setInterval(() => {
+      calls
+        .story(id)
+        .then((s) => {
+          const shape = hostedShape(s);
+          if (live && shape) setReported({ key, shape });
+        })
+        .catch(() => undefined);
+    }, SHAPE_READ_MS);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [calls, draftId, key, waiting]);
+  return reported?.key === key ? reported.shape : null;
+}
+
+/**
+ * The video a thumbnail is cut to, read again while it waits for our video host's shape
+ * (REQ-SHR-090): the chooser comes once it's reported, with no reload. Only once the file is up,
+ * so the shape read is this video's.
+ */
+function useThumbnailVideo(
+  calls: ShareApi,
+  draftId: string | null,
+  format: MediaFormat,
+  file: FileState,
+  chosen: ChosenVideo,
+  story: MyStory | null,
+) {
+  const waitsForHost =
+    format === 'video' &&
+    (file === 'uploaded' || file === 'earlier') &&
+    !(chosen.video ? chosenShape(chosen.video) : hostedShape(story));
+  const reported = useReportedShape(
+    calls,
+    draftId,
+    chosen.replaced,
+    waitsForHost,
+  );
+  return thumbnailVideo(chosen, story, reported);
+}
+
+/**
+ * The video a thumbnail is cut to (thumbnail crop, Joel 2026-11-21): this tab's file as the
+ * browser read it, else (a draft carried on elsewhere, or a file whose shape this browser can't
+ * read) the shape our video host reports.
+ */
+function thumbnailVideo(
+  chosen: ChosenVideo,
+  story: MyStory | null,
+  reported: Shape | null,
+): ThumbnailVideo {
+  const { video } = chosen;
+  return {
+    shape: video
+      ? (chosenShape(video) ?? reported)
+      : (hostedShape(story) ?? reported),
+    inTab: !!video,
+    playable: video?.facts.playable ? video.file : null,
+    replaced: chosen.replaced,
   };
-  return { video, onVideo, onReplaced };
 }
 
 /**

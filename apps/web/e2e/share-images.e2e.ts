@@ -1146,7 +1146,7 @@ test.describe('behaviour', () => {
     expect([sent.width, sent.height]).toEqual([1120, 630]);
   });
 
-  test('a thumbnail from a moment of the video shows once on the page after it’s added, not again as the video at that moment (owner 2026-12-13; REQ-SHR-086)', async ({
+  test('a thumbnail from a moment of the video shows once on the page after it’s added, not again as the video at that moment (REQ-SHR-086)', async ({
     page,
     request,
   }, info) => {
@@ -1175,7 +1175,7 @@ test.describe('behaviour', () => {
     await expect(page.getByRole('slider', { name: 'Moment' })).toBeVisible();
   });
 
-  test('after Continue and Back, removing the thumbnail offers a new one straight away (owner 2026-12-13; REQ-SHR-081, REQ-SHR-090)', async ({
+  test('after Continue and Back, removing the thumbnail offers a new one straight away (REQ-SHR-081, REQ-SHR-167)', async ({
     page,
     request,
   }, info) => {
@@ -1209,7 +1209,7 @@ test.describe('behaviour', () => {
     ).toBeVisible();
   });
 
-  test('a thumbnail waiting for our video host turns into the chooser once the video is ready, with no reload (owner 2026-12-13; REQ-SHR-090)', async ({
+  test('a thumbnail waiting for our video host turns into the chooser once the video is ready, with no reload (REQ-SHR-090)', async ({
     page,
     request,
   }, info) => {
