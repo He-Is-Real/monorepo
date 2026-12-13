@@ -32,7 +32,7 @@ Next id: REQ-ERR-048
 
 - **REQ-ERR-046** While the browser reports it is offline, every page shows "You're offline." in one quiet line at the bottom of the screen, with no reference, and it goes when the browser reports it is back online; nothing else on the page changes. [DH2]
   Not: greying out or disabling buttons; a call that gets no answer still says the REQ-ERR-005 message, whatever the browser reports.
-- **REQ-ERR-047** While the browser reports it is offline, the share flow keeps what the person writes on this device, and its save status says "Your story is kept on this device." after the REQ-ERR-005 message. [DH2]
+- **REQ-ERR-047** When a save in the share flow gets no answer (REQ-ERR-005), the share flow keeps what the person writes on this device, and its save status says "Your story is kept on this device." after the REQ-ERR-005 message. [DH2]
 
 ## Retries
 
