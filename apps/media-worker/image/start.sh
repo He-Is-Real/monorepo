@@ -25,7 +25,7 @@ die() {
 }
 
 check() {
-  node --version | grep -q '^v24\.' || die "Node 24 is missing"
+  grep -q '^v24\.' <<<"$(node --version)" || die "Node 24 is missing"
   node --check "$app/main.js" || die "the worker's build is missing"
   daprd --version >/dev/null || die "daprd is missing"
   ffmpeg -hide_banner -version >/dev/null || die "ffmpeg is missing"
