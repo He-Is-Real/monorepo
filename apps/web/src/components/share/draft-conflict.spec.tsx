@@ -149,7 +149,8 @@ describe('A draft changed in another tab', () => {
     ).toEqual(['heisreal:share:person_1:kept:story_1']);
     expect(
       JSON.parse(
-        window.sessionStorage.getItem('heisreal:share:person_1:kept:story_1')!,
+        window.sessionStorage.getItem('heisreal:share:person_1:kept:story_1') ??
+          '',
       ),
     ).toEqual([{ field: 'body', text: 'Mine.' }]);
   });

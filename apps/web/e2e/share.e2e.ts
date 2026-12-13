@@ -772,7 +772,7 @@ test.describe('behaviour', () => {
       body: `${TEXT} Theirs.`,
     });
 
-    // Reload: the other tab's version, whole; this tab's change is dropped.
+    // Reload: the other tab's version, whole; this tab's change is never merged into it.
     await alert.getByRole('button', { name: 'Reload' }).click();
     await expect(alert).toHaveCount(0);
     await expect(field(page, 'Title')).toHaveValue('Other tab');
@@ -841,6 +841,35 @@ test.describe('behaviour', () => {
       title: 'From my phone',
       body: `${TEXT} Pasted by hand.`,
     });
+  });
+
+  test('“Your unsaved changes” stays through the steps and goes once the story is sent, from this tab too (REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByText('Healing', { exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await step(page, 'Thank you for sharing your story');
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    expect(await me.stories()).toMatchObject([
+      { status: 'pending', title: 'From my phone', body: `${TEXT} Theirs.` },
+    ]);
+    // Nothing of them is left in this tab.
+    expect(
+      await page.evaluate(() =>
+        Object.keys(window.sessionStorage).filter((k) => k.includes(':kept:')),
+      ),
+    ).toEqual([]);
   });
 
   test('a draft whose save got no answer while offline saves by itself once back online, with no press (REQ-SAV-007)', async ({
