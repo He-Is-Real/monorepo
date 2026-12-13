@@ -93,8 +93,8 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   bound image, run by systemd as the container `media-worker`. The Pi starts it once enrolled, with
   transcription on; a PC carries the same image but starts it only when a person does. "The media
   worker" below.
-- **Unused program images are removed** (REQ-DIR-037), both images: at every start, so after
-  every update, any image in root's Podman store that the system does not name goes. "Program
+- **Unused program images are removed** (REQ-DIR-037, partly built), both images: at every start,
+  so after every update, any image in root's Podman store that the system does not name goes. "Program
   images are removed when unused" below.
 - **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
   kept in the image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
@@ -388,7 +388,9 @@ first served: to reproduce a bug on the PC with a given job, stop the Pi's worke
 
 ## Program images are removed when unused
 
-A machine keeps only the program images it runs (REQ-DIR-037). At every start, so after every
+A machine keeps only the program images it runs (REQ-DIR-037, still marked planned). Of its two
+parts, removing what an update stopped using is built; removing a test's images when the test
+ends is not, so a test image stays until the next start. At every start, so after every
 update, `worker-os-image-cleanup.service` (`/usr/libexec/worker-os/image-cleanup`) removes every
 image in root's Podman store that the running system does not name in
 `/usr/lib/bootc/bound-images.d/`, such as a test image pulled by hand. It leaves alone:

@@ -3,6 +3,7 @@ import {
   LocalParakeetRecogniser,
   ParakeetRecogniser,
   parseRecognition,
+  readyRecogniser,
   RecogniserUnavailable,
   type RunResult,
   runCommand,
@@ -206,6 +207,39 @@ describe('the recogniser inside the worker image', () => {
 
   it('refuses a relative script path', () => {
     expect(() => new LocalParakeetRecogniser('recognise.py')).toThrow();
+  });
+});
+
+describe('choosing the recogniser at start-up', () => {
+  const runs = (code: number) => {
+    const commands: string[] = [];
+    const run = async (command: string) => {
+      commands.push(command);
+      return { code, stdout: '' };
+    };
+    return { commands, run };
+  };
+
+  it('uses the script inside the worker image when RECOGNISER_SCRIPT names it, and the Podman image otherwise (REQ-TRN-018)', async () => {
+    const script = runs(0);
+    await expect(
+      readyRecogniser({ script: '/opt/recogniser/recognise.py' }, script.run),
+    ).resolves.toBeInstanceOf(LocalParakeetRecogniser);
+    expect(script.commands).toEqual(['unshare']);
+    const image = runs(0);
+    await expect(
+      readyRecogniser({ image: IMAGE }, image.run),
+    ).resolves.toBeInstanceOf(ParakeetRecogniser);
+    expect(image.commands).toEqual(['podman']);
+  });
+
+  it('stops the start-up, saying what is missing, when the recogniser cannot run here (REQ-TRN-018)', async () => {
+    await expect(
+      readyRecogniser({ script: '/opt/recogniser/recognise.py' }, runs(1).run),
+    ).rejects.toThrow('recognise.py or its Python packages are missing');
+    await expect(
+      readyRecogniser({ image: IMAGE }, runs(1).run),
+    ).rejects.toThrow('the recogniser image is not on this machine');
   });
 });
 

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { basename, dirname, isAbsolute } from 'node:path';
 import type { Recogniser, Recognition } from './recogniser';
+import type { RecogniserSetting } from './settings';
 
 /**
  * Speech recognition with Parakeet TDT 0.6B v3 (PTR1), as the owner's Pi test ran it, in one of
@@ -186,6 +187,28 @@ export class LocalParakeetRecogniser implements Recogniser {
 
 /** A user namespace (no privilege needed) holding a network namespace with no interface up. */
 const ISOLATE = ['--user', '--net', '--'];
+
+/**
+ * The recogniser the setting names, once it is ready to run here (TC9). Otherwise a throw, so the
+ * worker doesn't start rather than take transcribe jobs it would fail.
+ */
+export async function readyRecogniser(
+  setting: RecogniserSetting,
+  run: Runner = runCommand,
+): Promise<Recogniser> {
+  const local = 'script' in setting;
+  const recogniser = local
+    ? new LocalParakeetRecogniser(setting.script, run)
+    : new ParakeetRecogniser(setting.image, run);
+  if (!(await recogniser.ready())) {
+    throw new Error(
+      local
+        ? 'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing'
+        : 'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
+    );
+  }
+  return recogniser;
+}
 
 /** Imports what recognise.py needs and checks the script is a file, without loading the models. */
 const READY_CHECK =

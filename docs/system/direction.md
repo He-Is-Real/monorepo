@@ -53,7 +53,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 
 - **REQ-DIR-019** Heavy media work runs on our own machines outside Google Cloud, through Dapr. [BE-2]
 - **REQ-DIR-035** Parakeet TDT 0.6B v3 on our Raspberry Pi worker makes every transcript and caption file; neither the video host nor a cloud service transcribes. [PTR1]
-- **REQ-DIR-037** A worker machine keeps only the program images it runs: a test's images are removed when the test ends, and after each update the program images it stopped using are removed. Its system images, current and previous, stay. [IMG1]
+- **REQ-DIR-037** A worker machine keeps only the program images it runs: a test's images are removed when the test ends, and after each update the program images it stopped using are removed. Its system images, current and previous, stay. (planned) [IMG1]
 - **REQ-DIR-038** In dev, only the always-on Raspberry Pi worker takes media and transcribe jobs by itself; a PC, the PC image run as a virtual machine included, takes none until a developer starts its worker by hand. [CWA-44]
 
 ## Website look
