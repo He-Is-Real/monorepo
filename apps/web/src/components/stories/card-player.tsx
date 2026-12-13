@@ -10,15 +10,17 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { Text } from '@heisreal/web-ui';
-import { cardPlayer } from '@/app/stories/actions';
 import { ErrorReference } from '@/components/errors/error-reference';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
+import { loadAnswered } from '@/lib/load-answered';
+import { problemText } from '@/lib/try-again-later';
 import { PLAYER_ALLOW, PLAYER_MIN_HEIGHT } from './story-media';
 import { PlayerFrame } from './player-frame';
 
 // A video or audio card's media area (story-card.tsx): pressing it plays the story in place, in
 // Bunny's player, in the same box (the masonry's measured spans stay right). The player link is signed
-// on demand by a server action (cards never carry one). Playback starts from that press, never
+// on demand by web's `GET /card-player` (app/card-player/route.ts; cards never carry one). A call
+// with no answer says so, with its reference; the database restarting also shows the countdown at
+// the bottom of the screen (lib/load-answered.ts). Playback starts from that press, never
 // on its own. One card plays at a time, on the whole page. Without JavaScript the area is a
 // plain link to the story, like the rest of the card.
 
@@ -38,12 +40,25 @@ const noSubscribe = () => () => undefined;
 type State =
   | { status: 'idle' | 'loading' }
   | { status: 'playing'; src: string }
-  | { status: 'error'; reason: 'gone' | 'unavailable' };
+  | { status: 'error'; reason: 'gone' }
+  | {
+      status: 'error';
+      reason: 'unavailable';
+      /** No answer at all (offline, too slow). */
+      noAnswer: boolean;
+      /** The failed call's reference. */
+      reference: string;
+    };
 
-const MESSAGES = {
-  gone: 'This story isn’t available any more.',
-  unavailable: TRY_AGAIN_LATER,
-} as const;
+const GONE = 'This story isn’t available any more.';
+
+/** What a card says when its player link couldn't be had. */
+const messageOf = (failed: Extract<State, { status: 'error' }>) =>
+  failed.reason === 'gone' ? GONE : problemText(failed.noAnswer);
+
+/** The address of a card's player link (app/card-player/route.ts). */
+const cardPlayerHref = (slug: string) =>
+  `/card-player?${new URLSearchParams({ slug })}`;
 
 export function CardPlayer({
   slug,
@@ -83,17 +98,24 @@ export function CardPlayer({
     if (state.status === 'loading') return;
     setPlaying(id);
     setState({ status: 'loading' });
-    let result: Awaited<ReturnType<typeof cardPlayer>>;
-    try {
-      result = await cardPlayer(slug);
-    } catch {
-      result = { ok: false, reason: 'unavailable' }; // offline, server unreachable
-    }
-    setState(
-      result.ok
-        ? { status: 'playing', src: result.src }
-        : { status: 'error', reason: result.reason },
+    const result = await loadAnswered<{ src: string } | 'gone'>(
+      cardPlayerHref(slug),
+      (body) => {
+        const src = (body as { src?: unknown } | null)?.src;
+        return typeof src === 'string' ? { src } : undefined;
+      },
+      { status: (status) => (status === 404 ? 'gone' : undefined) },
     );
+    if (!result.ok)
+      setState({
+        status: 'error',
+        reason: 'unavailable',
+        noAnswer: result.noAnswer,
+        reference: result.reference,
+      });
+    else if (result.value === 'gone')
+      setState({ status: 'error', reason: 'gone' });
+    else setState({ status: 'playing', src: result.value.src });
   }
 
   function stop() {
@@ -208,8 +230,8 @@ export function CardPlayer({
     );
 
   // Shown while this card is the one last pressed.
-  const error =
-    active && state.status === 'error' ? MESSAGES[state.reason] : null;
+  const failed = active && state.status === 'error' ? state : null;
+  const error = failed && messageOf(failed);
   return (
     <div
       ref={box}
@@ -258,11 +280,14 @@ export function CardPlayer({
         }
       >
         {error}
-        {error &&
-          state.status === 'error' &&
-          state.reason === 'unavailable' && (
-            <ErrorReference as="span" copy={false} className="mt-1 block" />
-          )}
+        {failed?.reason === 'unavailable' && (
+          <ErrorReference
+            as="span"
+            copy={false}
+            reference={failed.reference}
+            className="mt-1 block"
+          />
+        )}
       </Text>
     </div>
   );

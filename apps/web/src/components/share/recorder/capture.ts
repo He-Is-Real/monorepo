@@ -104,12 +104,14 @@ async function whichMissing(): Promise<CameraProblem> {
 /**
  * The live camera and microphone (or the microphone alone), or the reason it can't be had. A
  * camera that can't give what was asked (OverconstrainedError) is asked once more for anything.
- * A video still missing a device says which one is missing.
+ * A video still missing a device says which one is missing. `failed` hears each error
+ * getUserMedia gives, for the error report (BR26 A).
  */
 export async function openCapture(
   kind: UploadFormat,
   facing: Facing,
   chosen: Chosen = {},
+  failed?: (err: unknown) => void,
 ): Promise<MediaStream | CameraProblem> {
   if (!navigator.mediaDevices?.getUserMedia) return 'unsupported';
   try {
@@ -117,6 +119,7 @@ export async function openCapture(
       constraints(kind, facing, false, chosen),
     );
   } catch (err) {
+    failed?.(err);
     const problem = cameraProblem(err);
     if (problem !== 'missing' || kind === 'audio') return problem;
     if ((err as Error).name !== 'OverconstrainedError') return whichMissing();
@@ -126,6 +129,7 @@ export async function openCapture(
       constraints(kind, facing, true, chosen),
     );
   } catch (err) {
+    failed?.(err);
     const problem = cameraProblem(err);
     return problem === 'missing' ? whichMissing() : problem;
   }
