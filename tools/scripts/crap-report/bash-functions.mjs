@@ -120,6 +120,30 @@ const isCatchAll = (item) =>
       p.Parts[0].Value === '*',
   );
 
+const branchingOp = (node) => (BRANCHING_OPS.has(node.Op) ? 1 : 0);
+/** The name the trace shows for each kind of node that is a command. */
+const COMMAND_NAMES = new Map([
+  ['CallExpr', commandName],
+  ['DeclClause', (node) => node.Variant.Value],
+  ['TestClause', () => '[['],
+  ['ArithmCmd', () => '(('],
+  ['LetClause', () => 'let'],
+]);
+/** The branch points each kind of node adds (the counting rule in crap-report.mjs, "Bash"). */
+const BRANCH_POINTS = new Map([
+  ['IfClause', (node) => (node.Cond?.length ? 1 : 0)],
+  ['WhileClause', () => 1],
+  ['ForClause', () => 1],
+  ['CaseClause', (node) => node.Items.filter((i) => !isCatchAll(i)).length],
+  ['BinaryCmd', branchingOp],
+  ['BinaryTest', branchingOp],
+  ['BinaryArithm', (node) => (node.Op === '?' ? 1 : branchingOp(node))],
+]);
+const SUBSTITUTIONS = new Set(['CmdSubst', 'ProcSubst']);
+/** An object of the tree, not a position ({ Offset, Line, Col }) or a plain value. */
+const isTreeNode = (node) =>
+  Boolean(node) && typeof node === 'object' && node.Line === undefined;
+
 /**
  * A script's syntax tree → { functions, commands }.
  * functions: { file, name, complexity, loc }, the "script body" first, then each bash function,
@@ -147,86 +171,61 @@ export function bashFunctions(tree, file) {
       inSubstitution: ctx.inSubstitution,
     });
   };
+  const visitFunction = (node, ctx) => {
+    const plain = node.Name.Value;
+    const path = ctx.fn.path ? `${ctx.fn.path}.${plain}` : plain;
+    const fn = {
+      file,
+      name: `Bash function '${path}'`,
+      complexity: 1,
+      loc: { start: point(node.Pos), end: point(node.End) },
+      plain,
+      path,
+    };
+    functions.push(fn);
+    visit(node.Body, { fn, inSubstitution: false }, 'Body');
+  };
+  // A statement: its end holds its redirections and here-documents.
+  const visitStatement = (node, ctx) => {
+    visit(node.Cmd, { ...ctx, stmtEnd: node.End }, 'Cmd');
+    for (const [k, v] of Object.entries(node)) {
+      if (k !== 'Cmd') visit(v, ctx, k);
+    }
+  };
+  // A node that is neither a statement nor a function: a command, a branch point, or neither.
+  const visitOther = (node, type, ctx) => {
+    const named = COMMAND_NAMES.get(type);
+    if (named) command(node, named(node), ctx);
+    ctx.fn.complexity += BRANCH_POINTS.get(type)?.(node) ?? 0;
+    const inner = {
+      ...ctx,
+      stmtEnd: undefined,
+      inSubstitution: ctx.inSubstitution || SUBSTITUTIONS.has(type),
+    };
+    for (const [k, v] of Object.entries(node)) {
+      if (v && typeof v === 'object') visit(v, inner, k);
+    }
+  };
   const visit = (node, ctx, key) => {
     if (Array.isArray(node)) {
       for (const n of node) visit(n, ctx, key);
       return;
     }
-    if (!node || typeof node !== 'object' || node.Line !== undefined) return;
+    if (!isTreeNode(node)) return;
     // Else holds the elif or else, an IfClause without its Type.
     const type = node.Type ?? (key === 'Else' ? 'IfClause' : undefined);
-    if (node.Cmd !== undefined && node.Type === undefined && key !== 'Else') {
-      // A statement: its end holds its redirections and here-documents.
-      visit(node.Cmd, { ...ctx, stmtEnd: node.End }, 'Cmd');
-      for (const [k, v] of Object.entries(node)) {
-        if (k !== 'Cmd') visit(v, ctx, k);
-      }
-      return;
-    }
-    let inner = { ...ctx, stmtEnd: undefined };
-    switch (type) {
-      case 'FuncDecl': {
-        const plain = node.Name.Value;
-        const path = ctx.fn.path ? `${ctx.fn.path}.${plain}` : plain;
-        const fn = {
-          file,
-          name: `Bash function '${path}'`,
-          complexity: 1,
-          loc: { start: point(node.Pos), end: point(node.End) },
-          plain,
-          path,
-        };
-        functions.push(fn);
-        visit(node.Body, { fn, inSubstitution: false }, 'Body');
-        return;
-      }
-      case 'CallExpr':
-        command(node, commandName(node), ctx);
-        break;
-      case 'DeclClause':
-        command(node, node.Variant.Value, ctx);
-        break;
-      case 'TestClause':
-        command(node, '[[', ctx);
-        break;
-      case 'ArithmCmd':
-        command(node, '((', ctx);
-        break;
-      case 'LetClause':
-        command(node, 'let', ctx);
-        break;
-      case 'IfClause':
-        if (node.Cond?.length) ctx.fn.complexity += 1;
-        break;
-      case 'WhileClause':
-      case 'ForClause':
-        ctx.fn.complexity += 1;
-        break;
-      case 'CaseClause':
-        ctx.fn.complexity += node.Items.filter((i) => !isCatchAll(i)).length;
-        break;
-      case 'BinaryCmd':
-      case 'BinaryTest':
-        if (BRANCHING_OPS.has(node.Op)) ctx.fn.complexity += 1;
-        break;
-      case 'BinaryArithm':
-        if (BRANCHING_OPS.has(node.Op) || node.Op === '?') {
-          ctx.fn.complexity += 1;
-        }
-        break;
-      case 'CmdSubst':
-      case 'ProcSubst':
-        inner = { ...inner, inSubstitution: true };
-        break;
-      default:
-    }
-    for (const [k, v] of Object.entries(node)) {
-      if (v && typeof v === 'object') visit(v, inner, k);
-    }
+    if (type === undefined && node.Cmd !== undefined) visitStatement(node, ctx);
+    else if (type === 'FuncDecl') visitFunction(node, ctx);
+    else visitOther(node, type, ctx);
   };
   visit(tree.Stmts ?? [], { fn: body, inSubstitution: false }, 'Stmts');
   return {
-    functions: functions.map(({ plain, path, ...f }) => f),
+    functions: functions.map(({ file, name, complexity, loc }) => ({
+      file,
+      name,
+      complexity,
+      loc,
+    })),
     commands,
   };
 }
