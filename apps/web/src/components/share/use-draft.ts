@@ -297,6 +297,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     commit,
     setStatus,
     showRead,
+    readFailed: away.readFailed,
     stop,
   });
 

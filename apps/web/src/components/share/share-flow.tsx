@@ -7,7 +7,7 @@ import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import { type Account, type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
-import { ChooseStep } from './choose-step';
+import { ChooseStep, type NotOpened } from './choose-step';
 import { DetailsStep } from './details-step';
 import { DoneStep } from './done-step';
 import {
@@ -144,10 +144,7 @@ function SignedInFlow({
    * A draft from "Your drafts" that didn't open (REQ-SHR-168): the usual message under it, and
    * its Continue tries again.
    */
-  const [notOpened, setNotOpened] = useState<{
-    id: string;
-    problem: ReturnType<typeof failure>;
-  } | null>(null);
+  const [notOpened, setNotOpened] = useState<NotOpened | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // The draft turned out to be submitted already (a submission whose answer was lost):

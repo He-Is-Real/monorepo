@@ -6,6 +6,12 @@ import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { Actions, primary, secondary, StepHeading } from './step-layout';
 import { fileLimits } from './upload-panel';
 
+/** A draft from "Your drafts" that didn't open, and the message under it (REQ-SHR-168). */
+export interface NotOpened {
+  id: string;
+  problem: ReactNode;
+}
+
 /** The first step: how to share (written, video or audio), or carry on with a draft. */
 export function ChooseStep({
   heading,
@@ -17,7 +23,7 @@ export function ChooseStep({
   heading: HeadingRef;
   drafts: MyStory[];
   /** A draft whose Continue failed, and the message shown under it (REQ-SHR-168). */
-  notOpened: { id: string; problem: ReactNode } | null;
+  notOpened: NotOpened | null;
   onStart: (format: StoryFormat) => Promise<void>;
   onContinue: (id: string) => Promise<void>;
 }) {

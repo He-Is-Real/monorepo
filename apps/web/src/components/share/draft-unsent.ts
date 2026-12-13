@@ -52,13 +52,13 @@ export interface UnsentNotice {
   reload: () => Promise<void>;
 }
 
+/** The quiet tries after "Share my …" share at most this long, in all (REQ-SHR-169, DH11). */
+export const QUIET_MS = 10_000;
+
 /**
  * Whether a failed save may pass by itself (no answer, a server error, the database restarting),
  * so it is tried again quietly; a refusal is not (REQ-ERR-038).
  */
-/** The quiet tries after "Share my …" share at most this long, in all (REQ-SHR-169, DH11). */
-export const QUIET_MS = 10_000;
-
 const passesByItself = (err: unknown): boolean =>
   err instanceof ApiUserUnavailable ||
   (err instanceof ApiUserProblem && err.status >= 500);
@@ -129,12 +129,6 @@ async function sendKept(
         commit({ ...s, version: story.version });
         return 'same';
       }
-      // It already has this copy: an earlier save of it got there without its answer (one
-      // stopped at the quiet tries' time limit). Nothing is left to send; not a change elsewhere.
-      if (unchangedSince(story, s.local, s.picture)) {
-        commit({ ...s, version: story.version, saved: s.local });
-        return 'same';
-      }
       conflict.current = true;
       latest = fieldsOf(story);
       return 'changed';
@@ -175,6 +169,16 @@ export function useUnsent(
   /** Cancels the open draft's save under way (`watch`): the quiet tries' time limit. */
   const cancel = useRef<AbortController | null>(null);
   /**
+   * The quiet tries' saves left (`put`): one budget for every save of the draft meanwhile, the
+   * one already under way and back online's resend included (REQ-SHR-169). Null outside them.
+   */
+  const budget = useRef<number | null>(null);
+  /**
+   * Each draft's check after a refused save that couldn't read the story (`readFailed`), even one
+   * ending after the quiet tries: the notice asks to reload with why (REQ-ERR-016).
+   */
+  const unreadOf = useRef(new Map<string, Unsent['unread']>());
+  /**
    * The save of each draft under way once it is put away (the notice's, or a quiet try still
    * running at the time limit): one per draft, kept with this hook (not the notice, which goes when
    * the step changes), so Try again pressed again and carrying the draft on join it.
@@ -201,6 +205,14 @@ export function useUnsent(
   const watch = useCallback(
     (save: (signal: AbortSignal) => Promise<boolean>) => {
       const id = state.current.draftId;
+      // The quiet tries' budget spent: no further save; the last failure stands.
+      if (budget.current !== null && budget.current <= 0) {
+        resend.current = false;
+        return failed.current
+          ? Promise.reject(failed.current)
+          : Promise.resolve(false);
+      }
+      if (budget.current !== null) budget.current--;
       const mine = new AbortController();
       cancel.current = mine;
       return save(mine.signal)
@@ -213,19 +225,48 @@ export function useUnsent(
           if (cancel.current === mine) cancel.current = null;
         });
     },
-    [state],
+    [resend, state],
   );
+
+  /** The check after draft `id`'s refused save couldn't read it (draft-stale.ts). */
+  const readFailed = useCallback((id: string, err: unknown) => {
+    unreadOf.current.set(id, readFailure(err));
+  }, []);
+
+  /** Another quiet try may start: tries left, not refused, and a failure that may pass by itself. */
+  const another = useCallback(
+    () =>
+      (budget.current ?? 0) > 0 &&
+      !conflict.current &&
+      passesByItself(failed.current),
+    [conflict],
+  );
+
+  /** What a save of draft `id` still under way at the time limit ended with goes to its notice. */
+  const ended = useCallback((id: string, ok: boolean) => {
+    setUnsent((u) => {
+      if (u?.draftId !== id) return u;
+      const unread = unreadOf.current.get(id);
+      if (unread) return { ...u, changed: true, unread };
+      if (u.changed) return u;
+      return ok ? null : { ...u, error: failedOf.current.get(id) ?? u.error };
+    });
+  }, []);
 
   const put = useCallback(
     async (flush: () => Promise<boolean>, still: () => boolean) => {
       failed.current = null;
       const id = state.current.draftId;
+      if (id) unreadOf.current.delete(id);
+      // A save already under way is the first of the three tries.
+      budget.current = cancel.current ? MAX_TRIES - 1 : MAX_TRIES;
       // The time limit cancels the save under way: it counts as no answer, with its reference.
       let over = false;
       let timeUp = () => undefined as void;
       const limit = new Promise<false>((r) => (timeUp = () => r(false)));
       const timer = setTimeout(() => {
         over = true;
+        budget.current = 0;
         resend.current = false;
         cancel.current?.abort();
         timeUp();
@@ -236,33 +277,16 @@ export function useUnsent(
         // Still under way at the time limit (e.g. its check after a refusal): it stays that
         // draft's one save, and what it ends with updates the notice.
         if (over && id && !sending.current.has(id))
-          void hold(id, run).then((ok) =>
-            setUnsent((u) =>
-              u?.draftId !== id || u.changed
-                ? u
-                : ok
-                  ? null
-                  : { ...u, error: failedOf.current.get(id) ?? u.error },
-            ),
-          );
+          void hold(id, run).then((ok) => ended(id, ok));
         return sent;
       };
       let sent = false;
       try {
         sent = await attempt();
-        for (
-          let tries = 1;
-          !sent &&
-          !over &&
-          tries < MAX_TRIES &&
-          still() &&
-          !conflict.current &&
-          passesByItself(failed.current);
-          tries++
-        )
-          sent = await attempt();
+        while (!sent && !over && still() && another()) sent = await attempt();
       } finally {
         clearTimeout(timer);
+        budget.current = null;
       }
       if (!still()) return;
       // Only a save that failed, ran out of time or was refused as changed elsewhere is said,
@@ -275,11 +299,12 @@ export function useUnsent(
               draftId: left.draftId,
               error: failed.current,
               changed: conflict.current,
+              unread: unreadOf.current.get(left.draftId),
             }
           : null,
       );
     },
-    [conflict, hold, resend, state],
+    [another, conflict, ended, hold, resend, state],
   );
 
   const tryAgain = useCallback(async () => {
@@ -335,6 +360,7 @@ export function useUnsent(
     watch,
     put,
     story,
+    readFailed,
     notice: {
       shown,
       busy: !!shown && busy.has(shown.draftId),
