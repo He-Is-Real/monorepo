@@ -1912,7 +1912,7 @@ test.describe('behaviour', () => {
     return { me, notice, save };
   }
 
-  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again finds the words already there, not a conflict (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-SAV-001, REQ-SAV-007)', async ({
+  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again then asks to reload, keeping this tab’s words under “Your unsaved changes” (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-SAV-001, REQ-SAV-006, REQ-SAV-007)', async ({
     page,
     request,
   }) => {
@@ -1982,25 +1982,82 @@ test.describe('behaviour', () => {
     await expect(notice).toContainText('haven’t been saved yet');
     expect(traces).toHaveLength(1);
 
-    // The stopped call got there: Try again finds the words already there and the notice goes.
+    // The stopped call got there, so the story moved on: Try again's save is refused and, as
+    // for any refusal, the notice asks to reload; nothing more is sent (REQ-SAV-001).
     await tryAgain.click();
-    await expect(notice).toHaveCount(0);
+    await expect(notice).toContainText(
+      'This story was changed in another tab or window. Reload to see the latest version.',
+    );
+    await expect(notice.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    expect(traces).toHaveLength(2);
     expect((await me.stories())[0]).toMatchObject({
       title: 'Words on the way',
       body: `${TEXT}And then.`,
     });
-    expect(traces.length).toBeLessThanOrEqual(2);
+    await notice.getByRole('button', { name: 'Reload' }).click();
+    await expect(notice).toHaveCount(0);
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page
       .getByRole('button', { name: 'Continue “Words on the way”' })
       .click();
     await step(page, 'Write your story');
     await expect(field(page, 'Your story')).toHaveValue(`${TEXT}And then.`);
-    await expect(page.getByText('changed in another tab')).toHaveCount(0);
-    await expect(page.locator('[data-save-state]')).toHaveAttribute(
-      'data-save-state',
-      'saved',
+    expect(traces).toHaveLength(2);
+  });
+
+  test('“Share my …” while the open draft’s save is on its way and the browser comes back online: that save getting no answer before the 10 seconds is one of the three quiet tries, back online’s resend another, so three saves are sent in all (REQ-SHR-169, REQ-SHR-170, REQ-SAV-007, REQ-ERR-033)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {
+      ...SIGNED_UP,
+      testimony: 3,
+      stories: [
+        {
+          id: 'unsent',
+          title: 'Words on the way',
+          body: TEXT,
+          primaryFormat: 'written',
+        },
+      ],
+    });
+    await page.goto(SHARE);
+    await page
+      .getByRole('button', { name: 'Continue “Words on the way”' })
+      .click();
+    await step(page, 'Write your story');
+    // The first save waits until released, then gets no answer; every later one fails at once.
+    const save = `${STUB_USER_URL}/v1/stories/unsent`;
+    const traces: (string | undefined)[] = [];
+    let fail!: () => void;
+    const failing = new Promise<void>((r) => (fail = r));
+    await page.route(save, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      traces.push(route.request().headers()['traceparent']);
+      if (traces.length === 1) await failing;
+      return route.abort('connectionrefused');
+    });
+    await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+    await expect.poll(() => traces.length).toBe(1);
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'How would you like to share?');
+
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    fail();
+    await step(page, 'Prepare your story');
+    const notice = page.locator('[data-unsent]');
+    await expect(notice).toContainText(
+      'Your last changes to your draft haven’t been saved yet.',
     );
+    await expect(notice.locator('[data-reference-value]')).toHaveText(
+      referenceOfTrace(traces.at(-1)),
+    );
+    expect(traces).toHaveLength(3);
   });
 
   test('carrying on a draft whose Try again is still under way waits for it, “Write my story” again starts no second save of it, and what is typed after is kept through a reload (REQ-SHR-034, REQ-SHR-170)', async ({
@@ -2179,6 +2236,111 @@ test.describe('behaviour', () => {
     await expect(unsavedPanel(page)).toContainText(`${TEXT}And then.`);
     expect(patches).toBe(1);
   });
+
+  /**
+   * Every read of draft "unsent" (the one check after a refused save, KC-24) gets a server error,
+   * after `wait` milliseconds; returns each read's trace header.
+   */
+  async function failingRead(page: Page, wait = 0) {
+    const traces: (string | undefined)[] = [];
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/unsent`,
+      async (route) => {
+        traces.push(route.request().headers()['traceparent']);
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        return route
+          .fulfill({
+            status: 500,
+            contentType: 'application/problem+json',
+            headers: {
+              'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
+            },
+            body: JSON.stringify({
+              type: 'about:blank',
+              title: 'Internal server error',
+              status: 500,
+              code: 'internal_error',
+            }),
+          })
+          .catch(() => undefined);
+      },
+    );
+    return traces;
+  }
+
+  for (const late of [false, true]) {
+    test(`“Share my …” whose quiet save is refused as changed in another tab and whose check can’t be read${late ? ' until after the 10 seconds' : ''}: the new story’s notice asks to reload with that read’s message and reference (REQ-SAV-001, REQ-ERR-010, REQ-ERR-016, REQ-SHR-169, REQ-SHR-170)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, {
+        ...SIGNED_UP,
+        testimony: 3,
+        stories: [
+          {
+            id: 'unsent',
+            title: 'Words on the way',
+            body: TEXT,
+            primaryFormat: 'written',
+          },
+        ],
+      });
+      await page.goto(SHARE);
+      await page
+        .getByRole('button', { name: 'Continue “Words on the way”' })
+        .click();
+      await step(page, 'Write your story');
+      const save = `${STUB_USER_URL}/v1/stories/unsent`;
+      await page.route(save, (route) =>
+        route.request().method() === 'PATCH'
+          ? route.abort('connectionrefused')
+          : route.fallback(),
+      );
+      await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+      await expect(page.locator('[data-save-state]')).toHaveAttribute(
+        'data-save-state',
+        'offline',
+      );
+      const [story] = await me.stories();
+      await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+      await page.unroute(save);
+      let patches = 0;
+      await page.route(save, (route) => {
+        if (route.request().method() === 'PATCH') patches++;
+        return route.fallback();
+      });
+      const traces = await failingRead(page, late ? 12_000 : 0);
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'Prepare your story');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'How would you like to share?');
+
+      await page.getByRole('button', { name: 'Write my story' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Prepare your story' }),
+      ).toBeVisible({ timeout: 14_000 });
+      const notice = page.locator('[data-unsent]');
+      await expect(notice).toContainText(
+        'This story was changed in another tab or window. Reload to see the latest version.',
+        { timeout: 10_000 },
+      );
+      await expect(notice).toContainText(
+        'Something went wrong. Please try again later.',
+      );
+      expect(traces).toHaveLength(1);
+      await expect(notice.locator('[data-reference-value]')).toHaveText(
+        referenceOfTrace(traces[0]),
+      );
+      await expect(
+        notice.getByRole('button', { name: 'Try again' }),
+      ).toHaveCount(0);
+      expect(patches).toBe(1);
+      expect((await me.stories())[0]).toMatchObject({
+        title: 'Other tab',
+        body: TEXT,
+      });
+    });
+  }
 
   test('clearing the title to rewrite it shows a calm hint, not an error', async ({
     page,
