@@ -32,8 +32,11 @@ const stale = () =>
 function fakeApi(
   reads: (MyStory | Error)[],
   hold = false,
-  /** Each save's answer in turn: refused (412), or saved at that version. Default: refused. */
-  answers: ('stale' | number)[] = [],
+  /**
+   * Each save's answer in turn: refused (412), saved at that version, or that error (no
+   * answer). Default: refused.
+   */
+  answers: ('stale' | number | Error)[] = [],
 ) {
   const edits: { version: number; patch: Record<string, unknown> }[] = [];
   /** With `hold`, each save waits until `release()` before it's refused. */
@@ -51,6 +54,7 @@ function fakeApi(
         if (hold) await new Promise<void>((go) => waiting.push(go));
         const answer = answers.shift() ?? 'stale';
         if (answer === 'stale') throw stale();
+        if (answer instanceof Error) throw answer;
         return { id: 'story_1', version: answer };
       },
     ),
@@ -124,7 +128,7 @@ describe('A draft changed in another tab', () => {
     expect(edits).toHaveLength(1);
   });
 
-  it('Reload puts the latest version on the page and drops this page’s changes', async () => {
+  it('Reload puts the latest version on the page and keeps this page’s unsaved words apart, never in the draft (REQ-SAV-001, REQ-SAV-006)', async () => {
     const { api, edits } = fakeApi([story(1, 'First.'), story(2, 'Theirs.')]);
     await refusedSave(api);
 
@@ -139,9 +143,15 @@ describe('A draft changed in another tab', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // Nothing was sent over the other tab's version.
     expect(edits).toHaveLength(1);
+    // The draft's own copy is gone; only "Your unsaved changes" keeps this tab's words.
     expect(
       Object.keys(window.sessionStorage).filter((k) => k.includes('story_1')),
-    ).toEqual([]);
+    ).toEqual(['heisreal:share:person_1:kept:story_1']);
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem('heisreal:share:person_1:kept:story_1')!,
+      ),
+    ).toEqual([{ field: 'body', text: 'Mine.' }]);
   });
 
   it('when the latest version can’t be read, the text stays and Reload can be pressed again', async () => {
@@ -327,5 +337,55 @@ describe('A draft whose version only a background write moved on', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Reload to see the latest version.',
     );
+  });
+});
+
+describe('Back online (REQ-SAV-007)', () => {
+  const online = () =>
+    act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+  it('a save that got no answer is sent again by itself, at its version, with no press (REQ-SAV-007)', async () => {
+    const { api, edits } = fakeApi([story(1, 'First.')], false, [
+      new ApiUserUnavailable('offline'),
+      2,
+    ]);
+    await refusedSave(api);
+    expect(screen.getByTestId('status').textContent).toBe('offline');
+
+    await online();
+    expect(edits).toEqual([
+      { version: 1, patch: { body: 'Mine.' } },
+      { version: 1, patch: { body: 'Mine.' } },
+    ]);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+  });
+
+  it('a story changed elsewhere meanwhile asks to reload: nothing is overwritten (REQ-SAV-007, REQ-SAV-001)', async () => {
+    const { api, edits } = fakeApi(
+      [story(1, 'First.'), story(2, 'Theirs.')],
+      false,
+      [new ApiUserUnavailable('offline'), 'stale'],
+    );
+    await refusedSave(api);
+
+    await online();
+    expect(screen.getByTestId('status').textContent).toBe('conflict');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Reload to see the latest version.',
+    );
+    // Sent once more at the version it had; no retry at the newer one.
+    expect(edits.map((e) => e.version)).toEqual([1, 1]);
+    await online();
+    expect(edits).toHaveLength(2);
+  });
+
+  it('sends nothing when the server already has it all (REQ-SAV-007)', async () => {
+    const { api, edits } = fakeApi([story(1, 'First.')]);
+    render(<Harness api={api} />);
+    expect(await screen.findByDisplayValue('First.')).toBeTruthy();
+    await online();
+    expect(edits).toHaveLength(0);
   });
 });
