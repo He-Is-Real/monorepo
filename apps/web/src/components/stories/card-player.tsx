@@ -104,7 +104,7 @@ export function CardPlayer({
         const src = (body as { src?: unknown } | null)?.src;
         return typeof src === 'string' ? { src } : undefined;
       },
-      (status) => (status === 404 ? 'gone' : undefined),
+      { status: (status) => (status === 404 ? 'gone' : undefined) },
     );
     if (!result.ok)
       setState({

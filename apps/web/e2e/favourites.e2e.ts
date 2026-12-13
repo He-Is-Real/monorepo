@@ -528,9 +528,7 @@ test.describe('hearts', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // Nothing left to offer: what was added from this device isn't offered again.
     const lookedUp = page.waitForResponse(
-      (r) =>
-        r.request().method() === 'POST' &&
-        r.request().headers()['next-action'] !== undefined,
+      (r) => new URL(r.url()).pathname === '/heart-cards',
     );
     await page.reload();
     await lookedUp; // the anonymous card lookup for what's left (the story that isn't public)

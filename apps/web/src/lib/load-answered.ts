@@ -1,7 +1,4 @@
-import {
-  clearRestarting,
-  reportRestarting,
-} from '@/components/restarting/restarting-message';
+import { reportRestarting } from '@/components/restarting/restarting-message';
 import { fetchAnswered, isNoAnswer } from './api-user';
 import { flushErrorReports, reportNoAnswer } from './error-reports';
 import { newReference, traceparent } from './reference';
@@ -30,14 +27,20 @@ export type Answered<T> = { ok: true; value: T } | Unanswered;
  * carries it. Never throws: a call with no answer is `noAnswer` (`fetchAnswered`: cancelled after
  * the time allowed) and is reported once the page can reach us again (REQ-ERR-013). A `503
  * service_restarting` is `restartingSeconds` and shows the countdown at the bottom of the screen
- * (REQ-ERR-025), as api-user's restarts do; a read that works takes it away. `status` lets a caller
- * name an answer of its own (404: gone); any other error answer, or one `read` can't use, is a
- * plain failure.
+ * (REQ-ERR-025), as api-user's restarts do, unless `quiet` (a read that shows no message of its
+ * own). A read that works never takes the countdown away: these routes read api-public-read, which
+ * can answer from what it keeps while the database is down, so only a call to api-user or
+ * api-staff that works does (REQ-ERR-027). `status` lets a caller name an answer of its own (404:
+ * gone); any other error answer, or one `read` can't use, is a plain failure.
  */
 export async function loadAnswered<T>(
   href: string,
   read: (body: unknown) => T | undefined,
-  status?: (status: number) => T | undefined,
+  options: {
+    status?: (status: number) => T | undefined;
+    /** Shows nothing for a restart: the caller says nothing about this read when it fails. */
+    quiet?: boolean;
+  } = {},
 ): Promise<Answered<T>> {
   const reference = newReference();
   let res: Response;
@@ -55,11 +58,11 @@ export async function loadAnswered<T>(
   void flushErrorReports();
   const failed = { ok: false, noAnswer: false, reference } as const;
   if (!res.ok) {
-    const own = status?.(res.status);
+    const own = options.status?.(res.status);
     if (own !== undefined) return { ok: true, value: own };
     const restartingSeconds = await restartingSecondsOf(res);
     if (restartingSeconds === undefined) return failed;
-    reportRestarting(restartingSeconds, reference);
+    if (!options.quiet) reportRestarting(restartingSeconds, reference);
     return { ...failed, restartingSeconds };
   }
   let value: T | undefined;
@@ -69,6 +72,5 @@ export async function loadAnswered<T>(
     return failed;
   }
   if (value === undefined) return failed;
-  clearRestarting();
   return { ok: true, value };
 }

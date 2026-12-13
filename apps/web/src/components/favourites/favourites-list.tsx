@@ -2,7 +2,8 @@
 
 import { ErrorReference } from '@/components/errors/error-reference';
 import { referenceOf } from '@/lib/reference';
-import { loadAnswered, type Unanswered } from '@/lib/load-answered';
+import type { Unanswered } from '@/lib/load-answered';
+import { loadHeartCards } from '@/lib/load-heart-cards';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StoryMasonry } from '@/components/stories/story-masonry';
 import { Button, Text } from '@heisreal/web-ui';
@@ -35,10 +36,6 @@ type List =
       /** Every favourite, newest heart first. */
       cards: StorySummary[];
     };
-
-/** The address of the cards for these hearts kept on this browser (app/heart-cards/route.ts). */
-const heartCardsHref = (ids: readonly string[]) =>
-  `/heart-cards?${new URLSearchParams(ids.map((id) => ['id', id]))}`;
 
 /** The cards for this browser's hearts couldn't be read: why, and that call's reference. */
 class CardsUnavailable extends Error {
@@ -136,13 +133,7 @@ export function FavouritesList({
     const ids = deviceHeartIds();
     const byId = new Map<string, StorySummary>();
     for (let i = 0; i < ids.length; i += MAX_IDS) {
-      const answer = await loadAnswered(
-        heartCardsHref(ids.slice(i, i + MAX_IDS)),
-        (body) => {
-          const cards = (body as { cards?: unknown } | null)?.cards;
-          return Array.isArray(cards) ? (cards as StorySummary[]) : undefined;
-        },
-      );
+      const answer = await loadHeartCards(ids.slice(i, i + MAX_IDS));
       if (!answer.ok) throw new CardsUnavailable(answer);
       for (const c of answer.value) byId.set(c.id, c);
     }

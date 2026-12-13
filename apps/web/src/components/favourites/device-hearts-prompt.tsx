@@ -2,7 +2,6 @@
 
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { useEffect, useId, useRef, useState } from 'react';
-import { deviceHeartCards } from '@/app/stories/actions';
 import { useAccountState } from '@/components/auth/account-bootstrap';
 import { Button, Text } from '@heisreal/web-ui';
 import { MAX_IDS } from '@/lib/browse';
@@ -12,6 +11,7 @@ import {
   onDeviceHearts,
 } from '@/lib/device-hearts';
 import { addHeartsToAccount } from '@/lib/favourites';
+import { loadHeartCards } from '@/lib/load-heart-cards';
 import { usePersonalSession } from '@/lib/personal-session';
 
 /** People who said "Not now" on this page load: asked again on the next one. */
@@ -29,9 +29,14 @@ const chunks = (ids: readonly string[]) =>
  * asks "Add the N stories you hearted on this device to your account?" with Add and Not now.
  *
  * - **Nothing reaches api-user before Add** (Codex, #117 round 4): the count is the public
- *   stories among them, from the anonymous card lookup (web's server, api-public-read), never
- *   from the person's account. Add's saves are idempotent, so stories already in the account
- *   are simply saved again.
+ *   stories among them, from the anonymous card lookup (web's `GET /heart-cards`, which reads
+ *   api-public-read), never from the person's account. Add's saves are idempotent, so stories
+ *   already in the account are simply saved again.
+ * - **The lookup is quiet.** If it fails (no answer, the database restarting, a failure), there's
+ *   no prompt this time and nothing is said; a lookup with no answer is still reported
+ *   (REQ-ERR-013). It's a plain GET, cancelled after the time allowed, not a server action: Next
+ *   runs those one at a time, so one with no answer held every later lookup (another tab's
+ *   heart, signing in again) until the page was reloaded.
  * - **Nothing is added without Add** (a shared device's hearts may be someone else's: Codex,
  *   #117 round 1). Add saves them like presses, as the person who pressed it only.
  * - The device's list stays as it is; hearts added are marked, so they aren't offered again. If
@@ -84,9 +89,9 @@ export function DeviceHeartsPrompt() {
     (async () => {
       const offered: string[] = [];
       for (const chunk of chunks(ids)) {
-        const cards = await deviceHeartCards(chunk);
+        const cards = await loadHeartCards(chunk, { quiet: true });
         if (!cards.ok) return; // can't tell now: no prompt this time
-        const isPublic = new Set(cards.cards.map((c) => c.id));
+        const isPublic = new Set(cards.value.map((c) => c.id));
         offered.push(...chunk.filter((id) => isPublic.has(id)));
       }
       if (!cancelled && offered.length > 0)

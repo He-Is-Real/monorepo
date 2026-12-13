@@ -49,6 +49,7 @@ describe('GET /agreement-texts while the database restarts', () => {
 
   it('answers 503 service_restarting with api-public-read’s estimate, never kept (REQ-ERR-024, REQ-ERR-025)', async () => {
     jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
     const res = await GET(
       new NextRequest(
         'https://heisreal.example/agreement-texts?document=social-media-sharing-consent&from=1',

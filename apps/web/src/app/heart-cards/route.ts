@@ -4,8 +4,9 @@ import { StoriesUnavailableError } from '@/lib/public-stories';
 import { routeAnswer } from '@/lib/route-answers';
 
 /**
- * `GET /heart-cards?id=…&id=…`: the cards for hearts kept on this browser (M2, signed out), the
- * public stories among those ids, as `{ cards: StorySummary[] }`. web's server reads them from
+ * `GET /heart-cards?id=…&id=…`: the cards for hearts kept on this browser (M2), the public stories
+ * among those ids, as `{ cards: StorySummary[] }`: the Favourites list signed out, and the prompt
+ * that offers them to the account signed in (lib/load-heart-cards.ts). web's server reads them from
  * api-public-read like every other card, and sees a list of story ids and nothing else: no login,
  * no person. A plain GET rather than a server action, so a call with no answer never holds Try
  * again behind it (lib/load-answered.ts). Anyone can call it, so its input is checked again here:
