@@ -429,6 +429,9 @@ export function ImagePanel({
       return;
     }
     blobs.current.add(prepared.url);
+    // The frame becomes the thumbnail shown above: the video at that moment would show the same
+    // picture a second time (owner 2026-12-13), so the panel goes back to "A picture".
+    setTab('picture');
     await add(prepared, false);
   }
 
