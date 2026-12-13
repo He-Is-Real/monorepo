@@ -1,8 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Locator, type Page, test } from './policy-watch';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  test,
+} from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectNoHorizontalOverflow, expectTarget } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { STUB_PORT } from './servers';
+import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
 // Playing a story from its card (Joel, 2026-10-24): a video or audio card's media area plays the
 // story in place, in Bunny's player (the stub's here), with a player link signed on demand by
@@ -310,28 +318,75 @@ test.describe('behaviour', () => {
     await expect(page).toHaveURL(/\/stories\/play-test-down$/);
   });
 
-  test('a failed request (offline) shows the message, and playing again works', async ({
+  // The player link comes from web's own `GET /card-player`, which reads the story from
+  // api-public-read: a call with no answer says so, with the reference the call sent, and
+  // pressing play again is never held behind it.
+  const playerCall = (url: URL) => url.pathname === '/card-player';
+
+  test('a call with no answer (offline) says so with that call’s reference, and playing again works (REQ-ERR-005, REQ-ERR-009, REQ-ERR-010)', async ({
     page,
   }) => {
     await page.goto(LIST);
-    // Server actions are POSTs to the page: fail the first one.
-    let failed = false;
-    await page.route('**/stories*', (route) => {
-      if (route.request().method() === 'POST' && !failed) {
-        failed = true;
-        return route.abort('internetdisconnected');
-      }
-      return route.continue();
+    let failed: Request | undefined;
+    await page.route(playerCall, (route) => {
+      if (failed) return route.fallback();
+      failed = route.request();
+      return route.abort('internetdisconnected');
     });
     const video = card(page, VIDEO);
     await playButton(page, VIDEO).click();
-    await expect(
-      video.getByText('Something went wrong. Please try again later.'),
-    ).toBeVisible();
+    await expect(video.getByText(NO_ANSWER)).toBeVisible();
+    await expect(video.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+    expect(failed).toBeDefined();
+    expect(await shownReference(video)).toBe(sentReference(failed!));
     await playButton(page, VIDEO).click();
     await expect(
       video.locator(`iframe[title="Video: ${VIDEO}"]`),
     ).toBeVisible();
+  });
+
+  test('no answer in time: playing again sends a new call that is answered, though the first never was (REQ-ERR-005)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await page.goto(LIST);
+    // The first call is held open and never answered; later ones go through.
+    let calls = 0;
+    await page.route(playerCall, (route) => {
+      calls += 1;
+      return calls === 1 ? undefined : route.fallback();
+    });
+    const video = card(page, VIDEO);
+    await playButton(page, VIDEO).click();
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.fastForward('00:31');
+    await expect(video.getByText(NO_ANSWER)).toBeVisible();
+    await playButton(page, VIDEO).click();
+    await expect(
+      video.locator(`iframe[title="Video: ${VIDEO}"]`),
+    ).toBeVisible();
+    expect(calls).toBe(2);
+  });
+
+  test('the database restarting: “something went wrong” on the card, and the countdown at the bottom with that call’s reference (REQ-ERR-025, REQ-ERR-010)', async ({
+    page,
+  }) => {
+    await page.goto(LIST);
+    let sent: Request | undefined;
+    page.on('request', (r) => {
+      if (playerCall(new URL(r.url()))) sent = r;
+    });
+    const title = 'Play test: the database is restarting';
+    const restarting = card(page, title);
+    await playButton(page, title).click();
+    await expect(restarting.getByText(TRY_AGAIN_LATER)).toBeVisible();
+    const notice = page.locator('[data-restarting-notice]');
+    await expect(notice).toContainText(
+      'Our compute is currently restarting. Please try again in about 2 minutes.',
+    );
+    expect(sent).toBeDefined();
+    expect(await shownReference(notice)).toBe(sentReference(sent!));
+    expect(await shownReference(restarting)).toBe(sentReference(sent!));
   });
 });
 

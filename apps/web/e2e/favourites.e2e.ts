@@ -20,6 +20,8 @@ import {
   storiesColumns,
   withReference,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
+import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 import {
   fixtureToken,
   STUB_URL,
@@ -1153,3 +1155,84 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+// Signed out, the cards for this browser's hearts come from web's own `GET /heart-cards`, which
+// reads them from api-public-read: a call with no answer says so (not "something went wrong"),
+// with the reference the call sent, and Try again is never held behind it.
+test.describe('this browser’s hearts get no answer (REQ-ERR-005, REQ-ERR-010)', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'behaviour is checked on one phone and one desktop',
+    );
+  });
+
+  const cardsCall = (url: URL) => url.pathname === '/heart-cards';
+
+  test('no answer: it says so with that call’s reference, and Try again loads them (REQ-ERR-005, REQ-ERR-006, REQ-ERR-010)', async ({
+    page,
+  }) => {
+    await seedDeviceHearts(page, [{ id: 'browse_04' }]);
+    let failed: Request | undefined;
+    await page.route(cardsCall, (route) => {
+      if (failed) return route.fallback();
+      failed = route.request();
+      return route.abort('internetdisconnected');
+    });
+    await page.goto('/stories?favourites=1');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toHaveText(NO_ANSWER);
+    await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
+    expect(failed).toBeDefined();
+    expect(await shownReference(main)).toBe(sentReference(failed!));
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-favourites] article h2')).toHaveText([
+      'Browse test story 04',
+    ]);
+  });
+
+  test('no answer in time: Try again sends a new call that is answered, though the first never was (REQ-ERR-005, REQ-ERR-006)', async ({
+    page,
+  }) => {
+    await seedDeviceHearts(page, [{ id: 'browse_04' }]);
+    await page.clock.install();
+    // The first call is held open and never answered; later ones go through.
+    let calls = 0;
+    await page.route(cardsCall, (route) => {
+      calls += 1;
+      return calls === 1 ? undefined : route.fallback();
+    });
+    await page.goto('/stories?favourites=1');
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.fastForward('00:31');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toHaveText(NO_ANSWER);
+    await main.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-favourites] article h2')).toHaveText([
+      'Browse test story 04',
+    ]);
+    expect(calls).toBe(2);
+  });
+
+  test('the database restarting: “something went wrong” here, and the countdown at the bottom with that call’s reference (REQ-ERR-025, REQ-ERR-010)', async ({
+    page,
+  }) => {
+    // The stub's cards-by-id lookup answers 503 service_restarting for this id.
+    await seedDeviceHearts(page, [{ id: 'restarting_test' }]);
+    let sent: Request | undefined;
+    page.on('request', (r) => {
+      if (cardsCall(new URL(r.url()))) sent = r;
+    });
+    await page.goto('/stories?favourites=1');
+    const main = page.getByRole('main');
+    await expect(main.getByRole('alert')).toHaveText(TRY_AGAIN_LATER);
+    const notice = page.locator('[data-restarting-notice]');
+    await expect(notice).toContainText(
+      'Our compute is currently restarting. Please try again in about 2 minutes.',
+    );
+    expect(sent).toBeDefined();
+    expect(await shownReference(notice)).toBe(sentReference(sent!));
+    expect(await shownReference(main)).toBe(sentReference(sent!));
+  });
+});
