@@ -25,9 +25,16 @@ export function BottomArea({
   useEffect(() => {
     const el = lower.current;
     if (!el) return;
-    const measure = () => setLift(el.offsetHeight);
-    measure();
-    const watch = new ResizeObserver(measure);
+    // The root layout is outside the pages' error boundary, so a browser whose ResizeObserver is
+    // missing or fails must not take every page down: the offer keeps its own bottom spacing
+    // instead, as before the offline line.
+    let watch: ResizeObserver;
+    try {
+      watch = new ResizeObserver(() => setLift(el.offsetHeight));
+    } catch {
+      return;
+    }
+    setLift(el.offsetHeight);
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
