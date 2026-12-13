@@ -36,7 +36,8 @@ decides database, API and behaviour changes". Follow it; this skill does not rep
    resolve each warning on a function you added or changed (over 30, or over its own ceiling) by
    splitting it, a test at the right level ("Tests" in the root `AGENTS.md`: never a unit test just
    for coverage), or raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with
-   a reason. A warning alone never blocks a merge.
+   a reason. A warning alone never blocks a merge. A bash function's test counts only when it runs
+   the script as `bash <script>` and is listed in `TRACED_TESTS` in `tools/scripts/crap-report.mjs`.
 10. Remove every temp folder and extra worktree you made.
 11. Send the final report (below).
 

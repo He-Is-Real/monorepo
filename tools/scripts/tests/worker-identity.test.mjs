@@ -3,7 +3,9 @@
 // machine's OpenTofu line alone, but only when the console's text is small enough for all of it
 // (CWA-8q, CWA-37). The Pi's 800 by 480 screen holds 50 by 15 cells in the large text and 100 by
 // 30 after Ctrl and minus; the code is 53 by 27 plus a line. `stty` is a stub on the command's
-// PATH that answers the console's size, so no terminal is needed.
+// PATH that answers the console's size, so no terminal is needed. The command runs in bash, as
+// on the machine (/bin/sh is bash in Fedora), and BASH_ENV passes through, so the CRAP report can
+// trace it (tools/scripts/crap-report.mjs, "Bash").
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
@@ -29,6 +31,7 @@ const command = fileURLToPath(
 const work = mkdtempSync(join(tmpdir(), 'worker-identity-test-'));
 after(() => rmSync(work, { recursive: true, force: true }));
 
+const traced = process.env.BASH_ENV ? { BASH_ENV: process.env.BASH_ENV } : {};
 const run = join(work, 'run');
 const bin = join(work, 'bin');
 mkdirSync(run);
@@ -42,9 +45,9 @@ writeFileSync(join(run, 'screen.txt'), 'Worker machine cw-3c970e1f22a4\n');
 function worker(args, size) {
   writeFileSync(join(bin, 'stty'), `#!/bin/sh\necho "${size}"\n`);
   chmodSync(join(bin, 'stty'), 0o755);
-  return spawnSync(command, args, {
+  return spawnSync('bash', [command, ...args], {
     encoding: 'utf8',
-    env: { PATH: `${bin}:/usr/bin:/bin`, WORKER_IDENTITY_RUN: run },
+    env: { ...traced, PATH: `${bin}:/usr/bin:/bin`, WORKER_IDENTITY_RUN: run },
   });
 }
 
@@ -73,9 +76,9 @@ test('in the small text (100 by 30) it clears the screen and shows the QR code a
 test('before the agent has written it, says where to look', () => {
   const empty = join(work, 'empty');
   mkdirSync(empty);
-  const r = spawnSync(command, ['qr'], {
+  const r = spawnSync('bash', [command, 'qr'], {
     encoding: 'utf8',
-    env: { PATH: '/usr/bin:/bin', WORKER_IDENTITY_RUN: empty },
+    env: { ...traced, PATH: '/usr/bin:/bin', WORKER_IDENTITY_RUN: empty },
   });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /no QR code yet; see: journalctl/);
