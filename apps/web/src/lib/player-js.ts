@@ -56,7 +56,7 @@ export class PlayerJsClient {
   private frame: HTMLIFrameElement | null = null;
   private origin: string | undefined;
   private ready = false;
-  /** A "play from here" pressed before the player was ready, in seconds. */
+  /** A "play from here" pressed before the attached frame's player was ready, in seconds. */
   private pending: number | undefined;
 
   /** `onTime`: the player's current time, in seconds, on each `timeupdate`. */
@@ -65,7 +65,9 @@ export class PlayerJsClient {
   /**
    * The frame to talk to, or null when there is none (unmounted, or its page hidden). A new
    * frame (PlayerFrame makes one each time its page is shown again) starts unready, and is
-   * subscribed again when it says `ready`. True when the frame changed.
+   * subscribed again when it says `ready`. A "play from here" still waiting for the old frame is
+   * dropped: it was pressed for that frame, and the new one must never play without a press of
+   * its own (REQ-BRW-030). True when the frame changed.
    */
   attach(frame: HTMLIFrameElement | null): boolean {
     if (frame === this.frame) return false;
@@ -73,6 +75,7 @@ export class PlayerJsClient {
     this.frame = frame;
     this.origin = frame ? originOf(frame.src) : undefined;
     this.ready = false;
+    this.pending = undefined;
     frame?.addEventListener('load', this.askReady);
     this.askReady();
     return true;

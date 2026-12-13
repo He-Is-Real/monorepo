@@ -201,6 +201,48 @@ test.describe('behaviour', () => {
     );
   });
 
+  test('a time pressed before the player was ready is forgotten when the person leaves: Back loads the player again, and it does not play (REQ-TRN-014, REQ-BRW-030)', async ({
+    page,
+  }) => {
+    // Codex, #455 round 2: the press waited for `ready`, and the next frame's `ready` played it.
+    // The first frame loads a player that never says `ready`; later ones are the stub's own.
+    let first = true;
+    await page.route('**/embed/1/8888*', (route) => {
+      if (!first) return route.fallback();
+      first = false;
+      return route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: '<!doctype html><title>Silent player</title><body></body>',
+      });
+    });
+    await page.goto(VIDEO);
+    await toggle(page, true);
+    await expect(page.locator('[data-player] iframe')).toBeVisible();
+    await expect.poll(() => first).toBe(false);
+    await page.getByRole('button', { name: 'Play from 0:05' }).click();
+
+    await page.getByRole('link', { name: 'He Is Real Today, home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page).toHaveURL(new RegExp(`${VIDEO}$`));
+    const frame = await playerFrame(page);
+    // The new player said `ready` and was subscribed to its time: anything pending was sent by now.
+    await expect
+      .poll(async () =>
+        (await received(frame)).some(
+          (m) =>
+            m.method === 'addEventListener' &&
+            (m as { value?: unknown }).value === 'timeupdate',
+        ),
+      )
+      .toBe(true);
+    expect(
+      (await received(frame)).filter(
+        (m) => m.method === 'play' || m.method === 'setCurrentTime',
+      ),
+    ).toEqual([]);
+  });
+
   test('the transcript is in the page’s HTML while closed; a story without one has no button (REQ-TRN-014)', async ({
     page,
     request,
