@@ -4,8 +4,10 @@ import { connection } from 'next/server';
 import { browserThemeColour, buttonVariants } from '@heisreal/web-ui';
 import { ClerkBrowser } from '@/components/auth/clerk-browser';
 import { ErrorReports } from '@/components/errors/error-reports';
+import { BottomArea } from '@/components/bottom-area';
 import { DeviceHeartsPrompt } from '@/components/favourites/device-hearts-prompt';
 import { JsonLd } from '@/components/page/json-ld';
+import { OfflineLine, OfflineRoom } from '@/components/offline/offline-line';
 import { RestartingNotice } from '@/components/restarting/restarting-message';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -98,10 +100,16 @@ export default async function RootLayout({
       {children}
       {origin && <JsonLd data={siteJsonLd(origin)} />}
       <SiteFooter />
-      {/* Signed in: offers to add this device's hearts to the account (M2). */}
-      <DeviceHeartsPrompt />
-      {/* An action answered "restarting" (SurrealDB on Spot): when to try again. */}
-      <RestartingNotice />
+      {/* While the offline line shows, room for it at the end of the page. */}
+      <OfflineRoom />
+      {/* Fixed to the bottom of the screen, stacked so none covers another: when signed in, the
+          offer to add this device's hearts to the account (M2), under the phone's full-screen
+          recorder; the offline line while the browser says it is offline; then, after an action
+          answered "restarting" (SurrealDB on Spot), when to try again. */}
+      <BottomArea offer={<DeviceHeartsPrompt />}>
+        <OfflineLine />
+        <RestartingNotice />
+      </BottomArea>
       {/* Browser crashes and unanswered calls, reported to api-user. */}
       <ErrorReports apiUserUrl={apiUserUrl()} />
     </>

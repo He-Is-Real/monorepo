@@ -853,6 +853,37 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
+  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves once back (REQ-ERR-046, REQ-ERR-047)', async ({
+    context,
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const line = page.locator('[data-offline-line]');
+    await expect(line).toBeEmpty();
+    await context.setOffline(true);
+    await expect(line).toHaveText('You’re offline.');
+    await page.getByLabel('Title').fill('Offline');
+    await page.getByLabel('Your story').fill(TEXT);
+    const status = page.locator('[data-save-state]');
+    await expect(status).toHaveAttribute('data-save-state', 'offline');
+    await expect(status).toContainText('Your story is kept on this device.');
+    // Buttons stay as they are: nothing is greyed out because the browser is offline.
+    await expect(
+      page.getByRole('button', { name: 'Continue', exact: true }),
+    ).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Back' })).toBeEnabled();
+    await expectNoHorizontalOverflow(page);
+    expect(await me.stories()).toEqual([]);
+
+    await context.setOffline(false);
+    await expect(line).toBeEmpty();
+    await page.getByRole('button', { name: 'Try saving again' }).click();
+    await saved(page);
+    expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
+  });
+
   test('text one person left in a shared tab is never shown to the next person (REQ-ACC-010)', async ({
     page,
     request,

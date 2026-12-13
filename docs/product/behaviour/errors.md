@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-046
+Next id: REQ-ERR-048
 
 ## When something goes wrong on our side
 
@@ -27,6 +27,12 @@ Next id: REQ-ERR-046
 - **REQ-ERR-016** Mistakes people can fix stay visible: a field too long, a file too big, a limit reached, a story changed in another tab. [J-2026-11-09-ERR]
 - **REQ-ERR-017** The website shows an API's own message only for refusals on its list of input refusals; any other refusal gets the generic message. [J-2026-11-09-ERR]
 - **REQ-ERR-018** Pages that expect "not found" or "not allowed" explain it themselves, for example "This draft no longer exists" or "This page is for admins". [J-2026-11-09-ERR]
+
+## While the browser is offline
+
+- **REQ-ERR-046** While the browser reports it is offline, every page shows "You're offline." in one quiet line at the bottom of the screen, with no reference, and it goes when the browser reports it is back online; nothing else on the page changes. [DH2]
+  Not: greying out or disabling buttons; a call that gets no answer still says the REQ-ERR-005 message, whatever the browser reports.
+- **REQ-ERR-047** When a save in the share flow gets no answer (REQ-ERR-005), the share flow keeps what the person writes on this device, and its save status says "Your story is kept on this device." after the REQ-ERR-005 message. [DH2]
 
 ## Retries
 
