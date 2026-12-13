@@ -18,6 +18,7 @@ import { type PictureGate, useEarlierPicture } from './story-picture';
 import { useLeaveGuard } from './recorder/leave-guard';
 import { type FileState, UploadPanel } from './upload-panel';
 import type { Draft } from './use-draft';
+import { hostedShape, type Shape, useReportedShape } from './reported-shape';
 
 type MediaFormat = 'video' | 'audio';
 type Prepare = () => Promise<string | { draftId: string; version: number }>;
@@ -198,8 +199,6 @@ export function MediaStep({
   );
 }
 
-type Shape = { width: number; height: number };
-
 /**
  * The video file this tab chose or recorded for the story, as the browser read it, and how many
  * times a new one replaced the story's. The share flow keeps it, not the upload step, so going on
@@ -226,53 +225,6 @@ const chosenShape = (video: ChosenVideo['video']): Shape | null =>
   video?.facts.width && video.facts.height
     ? { width: video.facts.width, height: video.facts.height }
     : null;
-
-const hostedShape = (story: MyStory | null): Shape | null => {
-  const hosted = story?.media[0];
-  return hosted?.width && hosted.height
-    ? { width: hosted.width, height: hosted.height }
-    : null;
-};
-
-/** How often the story is read again while a thumbnail waits for our video host's shape. */
-const SHAPE_READ_MS = 10_000;
-
-/**
- * The video's shape as our video host reports it, read again every few seconds while `waiting`,
- * until it's known (REQ-SHR-090). A failed read is tried again at the next turn.
- */
-function useReportedShape(
-  calls: ShareApi,
-  draftId: string | null,
-  /** Steps with each new video: a shape read for the one before doesn't count. */
-  replaced: number,
-  waiting: boolean,
-) {
-  const [reported, setReported] = useState<{
-    key: string;
-    shape: Shape;
-  } | null>(null);
-  const key = `${draftId} ${replaced}`;
-  useEffect(() => {
-    if (!waiting || !draftId) return;
-    const id = draftId;
-    let live = true;
-    const timer = window.setInterval(() => {
-      calls
-        .story(id)
-        .then((s) => {
-          const shape = hostedShape(s);
-          if (live && shape) setReported({ key, shape });
-        })
-        .catch(() => undefined);
-    }, SHAPE_READ_MS);
-    return () => {
-      live = false;
-      window.clearInterval(timer);
-    };
-  }, [calls, draftId, key, waiting]);
-  return reported?.key === key ? reported.shape : null;
-}
 
 /**
  * The video a thumbnail is cut to, read again while it waits for our video host's shape
