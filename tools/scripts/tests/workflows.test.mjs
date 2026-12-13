@@ -70,3 +70,46 @@ for (const [file, workflow] of Object.entries(workflows)) {
     });
   }
 }
+
+// Worker OS runs when a script it runs changes: every tools/scripts file in a `run:` step, and
+// every script those source (`. "$(dirname …)/x.sh"`), matches its pull_request paths. Otherwise
+// a change to that script alone skips the disk-file builds. (tofu-plan.yml does not pass this yet:
+// it runs tools/scripts/image-services.sh outside its filter.)
+const globRegExp = (glob) =>
+  new RegExp(
+    `^${glob
+      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*\*/g, '\0')
+      .replace(/\*/g, '[^/]*')
+      .replace(/\0/g, '.*')}$`,
+  );
+const sourced = (script, seen = new Set()) => {
+  if (seen.has(script) || !existsSync(join(repo, script))) return seen;
+  seen.add(script);
+  const text = readFileSync(join(repo, script), 'utf8');
+  for (const [, name] of text.matchAll(
+    /^\s*(?:\.|source)\s+"\$\(dirname "\$\{BASH_SOURCE\[0\]\}"\)\/([\w.-]+)"/gm,
+  ))
+    sourced(join(script, '..', name), seen);
+  return seen;
+};
+
+for (const file of ['worker-os.yml']) {
+  const workflow = workflows[file];
+  const paths = workflow.on.pull_request.paths;
+  const run = Object.values(workflow.jobs ?? {})
+    .flatMap((job) => job.steps ?? [])
+    .map((step) => step.run ?? '')
+    .join('\n');
+  const scripts = new Set();
+  for (const [script] of run.matchAll(/tools\/scripts\/[\w./-]+\.(?:sh|mjs)/g))
+    for (const s of sourced(script)) scripts.add(s);
+  for (const script of scripts) {
+    test(`${file}: its path filter covers ${script}, which it runs`, () => {
+      assert.ok(
+        paths.some((glob) => globRegExp(glob).test(script)),
+        `${script} is not in on.pull_request.paths`,
+      );
+    });
+  }
+}

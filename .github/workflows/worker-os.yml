@@ -43,6 +43,8 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - tools/scripts/worker-disk.sh
+      - tools/scripts/worker-bound-images.sh
+      - tools/scripts/worker-bound-image-check.sh
       - .github/workflows/worker-os.yml
   push:
     branches: [main]

@@ -342,8 +342,8 @@ How it is put together:
   into the disk's store, the same way.
 - The name is the digest of the worker's multi-platform index, the same for both machines; the
   pull takes the machine's own platform, and Podman finds the image by that name afterwards.
-  bootc cannot copy an image named by digest out of a Podman store (`bootc install
-  --bound-images stored`): the copy refuses with "Digest of source image's manifest would not
+  bootc cannot copy an image named by digest out of a Podman store
+  (`bootc install --bound-images stored`): the copy refuses with "Digest of source image's manifest would not
   match destination reference", or, for a platform's own digest, "would require changing layer
   representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
 - On the Pi, `media-worker.path` starts it once enrolment has written
@@ -534,9 +534,12 @@ gh release list -R He-Is-Real/monorepo -L 5
 gh release download <tag> -R He-Is-Real/monorepo -p worker-os-pi.img.xz -D /var/tmp
 ```
 
-To test a pull request's own changes before they merge, take the files from that pull request's
-run of "Worker OS" instead (GitHub sign-in needed; kept 7 days). Use them only for testing: anyone
-can open a pull request.
+To test a pull request's changes to the operating system before they merge, take the files from
+that pull request's run of "Worker OS" instead (GitHub sign-in needed; kept 7 days). Use them only
+for testing: anyone can open a pull request. Those files carry the published dev worker, not the
+worker the pull request built, so they cannot test a change to the worker: for that, build the
+disk file on your machine from a local worker ("Build the images on your machine", then "Make a
+disk file").
 
 ```bash
 gh run list -R He-Is-Real/monorepo --workflow worker-os.yml --branch <branch> -L 5
