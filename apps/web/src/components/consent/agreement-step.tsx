@@ -3,7 +3,6 @@
 import { ourSideProblem } from '@/components/errors/problem';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { type AgreementTexts, agreementTexts } from '@/app/consent/actions';
 import { confirmAgreement } from '@/components/auth/account-bootstrap';
 import { FoldedText } from '@/components/legal/folded-text';
 import { PrivacyNoticeLink } from '@/components/legal/privacy-notice-link';
@@ -22,28 +21,22 @@ import {
   type ApiUser,
   ApiUserProblem,
   ApiUserUnavailable,
-  isNoAnswer,
   NotSignedIn,
 } from '@/lib/api-user';
 import { type AgreementName, shortDate } from '@/lib/legal-text';
 import { SomeoneElseSignedIn } from '@/lib/personal-session';
-import { referenceOf } from '@/lib/reference';
-import { answeredAction } from '@/lib/server-action';
+import {
+  type LoadedAgreementTexts,
+  loadAgreementTexts,
+} from '@/lib/load-agreement-texts';
 
 const KEY: Record<AgreementName, 'termsOfUse' | 'testimonyConsent'> = {
   'terms-of-use': 'termsOfUse',
   'testimony-consent': 'testimonyConsent',
 };
 
-type Ready = Extract<AgreementTexts, { ok: true }>;
-
 /** The texts didn't load: no answer at all (offline, a timeout), or a failure on our side. */
-interface Failed {
-  failed: true;
-  noAnswer: boolean;
-  /** The failed call's reference, when it has one (else the message makes a fresh one). */
-  reference?: string;
-}
+type Failed = Extract<LoadedAgreementTexts, { ok: false }>;
 
 /** The problem when a newer version was saved while the person read (its words need the latest). */
 const CHANGED = Symbol('changed');
@@ -96,7 +89,9 @@ export function AgreementStep({
   after?: React.ReactNode;
 }) {
   const id = useId();
-  const [texts, setTexts] = useState<Ready | 'loading' | Failed>('loading');
+  const [texts, setTexts] = useState<LoadedAgreementTexts | 'loading'>(
+    'loading',
+  );
   const [ticked, setTicked] = useState(false);
   const [missing, setMissing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -116,16 +111,7 @@ export function AgreementStep({
     async (from: number | null) => {
       const mine = ++reads.current;
       setTexts('loading');
-      const result: Ready | Failed = await answeredAction(() =>
-        agreementTexts(document, from),
-      ).then(
-        (answer) => (answer.ok ? answer : { failed: true, noAnswer: false }),
-        (err: unknown) => ({
-          failed: true,
-          noAnswer: isNoAnswer(err),
-          reference: referenceOf(err),
-        }),
-      );
+      const result = await loadAgreementTexts(document, from);
       if (reads.current !== mine) return;
       setTexts(result);
     },
@@ -153,7 +139,7 @@ export function AgreementStep({
       </div>
     );
   }
-  if ('failed' in texts) {
+  if (!texts.ok) {
     return (
       <div>
         {heading(title(document, agreed))}
@@ -173,7 +159,7 @@ export function AgreementStep({
 
   async function agree(event: React.FormEvent) {
     event.preventDefault();
-    if (saving || texts === 'loading' || 'failed' in texts) return;
+    if (saving || texts === 'loading' || !texts.ok) return;
     if (!ticked) {
       setMissing(true);
       box.current?.focus();

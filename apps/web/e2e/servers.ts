@@ -70,6 +70,11 @@ export const WEB_LIMITED_URL = `http://localhost:${WEB_LIMITED_PORT}`;
  * playwright.config.ts, because it must not start.
  */
 export const WEB_NO_KEYS_PORT = base + 7;
+/**
+ * Keeps only the privacy notice, for an hour (page-cache.e2e.ts): started by that test itself
+ * against the page-cache server's stub port, so no other visit has kept a copy before it.
+ */
+export const WEB_PRIVACY_KEPT_PORT = base + 9;
 /** Its request events read from stdout (request-events.e2e.ts): started by the test itself. */
 export const WEB_EVENTS_PORT = base + 8;
 /**

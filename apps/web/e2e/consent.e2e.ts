@@ -308,14 +308,10 @@ test.describe('behaviour', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
     const form = page.locator('[data-agreement="terms-of-use"]');
     await expect(form).toBeVisible();
-    // The texts are a server action (a POST with a Next-Action header): fail them until let through.
+    // The texts come from web's `GET /agreement-texts`: fail them until let through.
     let failing = true;
-    await page.route('**/consent/terms*', (route) =>
-      failing &&
-      route.request().method() === 'POST' &&
-      route.request().headers()['next-action'] !== undefined
-        ? route.abort()
-        : route.fallback(),
+    await page.route('**/agreement-texts?*', (route) =>
+      failing ? route.abort() : route.fallback(),
     );
     await tick(page, 'I agree to version 2 of the terms of use.');
     await page.getByRole('button', CONTINUE).click();
@@ -332,23 +328,24 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('aria-checked', 'false');
   });
 
-  /** The texts are a server action (a POST with a Next-Action header): `fail` answers the first. */
+  /** The texts come from web's `GET /agreement-texts`: `fail` answers the first call. */
   async function textsFailOnce(
     page: Page,
-    fail: (route: import('@playwright/test').Route) => Promise<void>,
+    fail: (route: import('@playwright/test').Route) => Promise<void> | void,
   ) {
     let failed = false;
-    await page.route('**/consent/terms*', (route) => {
-      if (
-        failed ||
-        route.request().method() !== 'POST' ||
-        route.request().headers()['next-action'] === undefined
-      )
-        return route.fallback();
+    await page.route('**/agreement-texts?*', (route) => {
+      if (failed) return route.fallback();
       failed = true;
       return fail(route);
     });
   }
+
+  /** The reference a call to the texts sent as its `traceparent` (the trace id with dashes). */
+  const sentReference = (traceparent: string | undefined): string => {
+    const id = /^00-([0-9a-f]{32})-/.exec(traceparent ?? '')?.[1] ?? '';
+    return id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  };
 
   /** The reference under the step's message. */
   async function shownReference(page: Page): Promise<string> {
@@ -366,12 +363,17 @@ test.describe('behaviour', () => {
     request,
   }) => {
     await person(page, request, { terms: null });
-    await textsFailOnce(page, (route) => route.abort('internetdisconnected'));
+    let sent: string | undefined;
+    await textsFailOnce(page, (route) => {
+      sent = route.request().headers()['traceparent'];
+      return route.abort('internetdisconnected');
+    });
     await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
     const unavailable = page.locator('[data-agreement-unavailable]');
     await expect(unavailable.getByRole('alert')).toContainText(NO_ANSWER);
     await expect(page.getByText(TRY_AGAIN_LATER)).toHaveCount(0);
     const reference = await shownReference(page);
+    expect(reference).toBe(sentReference(sent));
     await unavailable.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
     // The call that got through sends the waiting report, with the reference that was shown.
@@ -388,19 +390,48 @@ test.describe('behaviour', () => {
       .toEqual({ reference, route: '/consent/terms', kind: 'no_answer' });
   });
 
-  test('the texts fail on our side: only “something went wrong”, with a reference and Try again (REQ-ERR-001, REQ-ERR-008)', async ({
+  test('the texts get no answer in time: Try again sends a new call that is answered, though the first never was (REQ-ERR-005, REQ-ERR-006)', async ({
     page,
     request,
   }) => {
     await person(page, request, { terms: null });
-    await textsFailOnce(page, (route) =>
-      route.fulfill({ status: 500, contentType: 'text/plain', body: 'boom' }),
-    );
+    // The page's clock, so the time allowed can pass at once.
+    await page.clock.install();
+    // The first call is held open and never answered; later ones go through.
+    let calls = 0;
+    await page.route('**/agreement-texts?*', (route) => {
+      calls += 1;
+      return calls === 1 ? undefined : route.fallback();
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    await expect.poll(() => calls).toBe(1);
+    await page.clock.fastForward('00:31');
+    const unavailable = page.locator('[data-agreement-unavailable]');
+    await expect(unavailable.getByRole('alert')).toContainText(NO_ANSWER);
+    await unavailable.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
+    expect(calls).toBe(2);
+  });
+
+  test('the texts fail on our side: only “something went wrong”, with that call’s reference and Try again (REQ-ERR-001, REQ-ERR-008, REQ-ERR-010)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { terms: null });
+    // Web's server answers (its event for the call carries the traceparent's trace id as `ref`,
+    // request-events.e2e.ts), but with an error.
+    let sent: string | undefined;
+    await textsFailOnce(page, async (route) => {
+      sent = route.request().headers()['traceparent'];
+      const response = await route.fetch();
+      await route.fulfill({ response, status: 503, body: '' });
+    });
     await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
     const unavailable = page.locator('[data-agreement-unavailable]');
     await expect(unavailable.getByRole('alert')).toContainText(TRY_AGAIN_LATER);
     await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
-    await shownReference(page);
+    // The reference shown is the failed call's own, the one web's server logged it under.
+    expect(await shownReference(page)).toBe(sentReference(sent));
     await unavailable.getByRole('button', { name: 'Try again' }).click();
     await expect(page.locator('[data-agreement="terms-of-use"]')).toBeVisible();
   });
