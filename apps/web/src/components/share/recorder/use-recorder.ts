@@ -168,7 +168,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
     format.current = recordingFormat(kind);
     if (format.current) return setStage({ at: 'intro' });
     setStage({ at: 'blocked', problem: 'unsupported' });
-    void reportNotStarted('unsupported');
+    void reportNotStarted();
   }, [kind]);
 
   const turnOn = useCallback(
@@ -203,7 +203,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
         const siteBlocked = got === 'denied' && (await blockedForSite(kind));
         if (mine !== run.current) return;
         setStage({ at: 'blocked', problem: got, siteBlocked });
-        void reportNotStarted(got, failure);
+        void reportNotStarted(failure);
         return;
       }
       stream.current = got;
@@ -265,7 +265,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
     const t = startTake(s, f, takeName(f), (end) => ended(mine, end));
     if (!t) {
       drop({ at: 'blocked', problem: 'unsupported' });
-      void reportNotStarted('unsupported');
+      void reportNotStarted();
       return;
     }
     take.current = t;

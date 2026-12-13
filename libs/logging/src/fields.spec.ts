@@ -56,7 +56,6 @@ describe("the logs' field budget (Axiom keeps 256 per dataset)", () => {
         route: '/share',
         kind: 'recorder_not_started',
         recorder: {
-          outcome: 'no_microphone',
           errorName: 'NotFoundError',
           cameraListed: true,
           microphoneListed: false,

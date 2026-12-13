@@ -151,12 +151,11 @@ export type ErrorReportKind =
   | 'recorder_not_started';
 
 /**
- * Why the recorder couldn't start (BR26 A, Joel 2026-12-13): the outcome the person was shown,
- * the browser's error name from a fixed list, and whether a camera and a microphone were listed.
+ * Why the recorder couldn't start (BR26 A, Joel 2026-12-13): the browser's error name from a
+ * fixed list, and whether a camera and a microphone were listed.
  * Never a device's name or id.
  */
 export interface RecorderNotStarted {
-  outcome: string;
   errorName?: string;
   cameraListed?: boolean;
   microphoneListed?: boolean;
@@ -222,7 +221,6 @@ export function writeErrorReport(
         ...(input.recorder
           ? {
               recorder: {
-                outcome: input.recorder.outcome,
                 error_name: input.recorder.errorName,
                 camera_listed: input.recorder.cameraListed,
                 microphone_listed: input.recorder.microphoneListed,

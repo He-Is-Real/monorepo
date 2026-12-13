@@ -1543,34 +1543,62 @@ components:
           maxLength: 1000
 
     ErrorReport:
-      type: object
       description: |
         The browser's report of a failure our servers couldn't see: ids only, never
-        details of an error.
+        details of an error. A recorder that couldn't start (`recorder_not_started`) carries
+        `recorder` too; every other kind carries nothing more.
+      oneOf:
+        - $ref: '#/components/schemas/PageErrorReport'
+        - $ref: '#/components/schemas/RecorderErrorReport'
+      discriminator:
+        propertyName: kind
+        mapping:
+          browser_crash: '#/components/schemas/PageErrorReport'
+          no_answer: '#/components/schemas/PageErrorReport'
+          player_lingered: '#/components/schemas/PageErrorReport'
+          player_restored: '#/components/schemas/PageErrorReport'
+          recorder_not_started: '#/components/schemas/RecorderErrorReport'
+
+    ErrorReportReference:
+      type: string
+      description: |
+        A UUID v7 the browser made: the reference the person was shown, or, for
+        `player_lingered`, `player_restored` and `recorder_not_started` (shown to nobody), a
+        new one for each report.
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+
+    ErrorReportRoute:
+      type: string
+      description: The page's path, without its query or fragment.
+      pattern: '^/[^?#\s]{0,299}$'
+
+    PageErrorReport:
+      type: object
+      description: A crash, a call with no answer, or a player left in a hidden page.
       required: [reference, route, kind]
       additionalProperties: false
       properties:
         reference:
-          type: string
-          description: |
-            A UUID v7 the browser made: the reference the person was shown, or, for
-            `player_lingered`, `player_restored` and `recorder_not_started` (shown to nobody), a
-            new one for each report.
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          $ref: '#/components/schemas/ErrorReportReference'
         route:
-          type: string
-          description: The page's path, without its query or fragment.
-          pattern: '^/[^?#\s]{0,299}$'
+          $ref: '#/components/schemas/ErrorReportRoute'
         kind:
           type: string
-          enum:
-            [
-              browser_crash,
-              no_answer,
-              player_lingered,
-              player_restored,
-              recorder_not_started,
-            ]
+          enum: [browser_crash, no_answer, player_lingered, player_restored]
+
+    RecorderErrorReport:
+      type: object
+      description: The share page's recorder couldn't start (BR26 A, Joel 2026-12-13).
+      required: [reference, route, kind, recorder]
+      additionalProperties: false
+      properties:
+        reference:
+          $ref: '#/components/schemas/ErrorReportReference'
+        route:
+          $ref: '#/components/schemas/ErrorReportRoute'
+        kind:
+          type: string
+          enum: [recorder_not_started]
         recorder:
           $ref: '#/components/schemas/RecorderNotStarted'
 
@@ -1579,23 +1607,9 @@ components:
       description: |
         Why the recorder couldn't start (BR26 A, Joel 2026-12-13). Sent with, and only with,
         `kind: recorder_not_started`, which needs it. Never a device's name or id, and no
-        free text.
-      required: [outcome]
+        free text. Every field is left out when the browser can't say it, so it may be empty.
       additionalProperties: false
       properties:
-        outcome:
-          type: string
-          description: What the person was shown (the recorder's blocked screen).
-          enum:
-            [
-              denied,
-              missing,
-              no_camera,
-              no_microphone,
-              not_found,
-              busy,
-              unsupported,
-            ]
         errorName:
           type: string
           description: |

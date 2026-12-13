@@ -38,15 +38,6 @@ const FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /** The contract's `RecorderNotStarted` (BR26 A): fixed values only, never a device's name. */
-const OUTCOMES: ReadonlySet<string> = new Set([
-  'denied',
-  'missing',
-  'no_camera',
-  'no_microphone',
-  'not_found',
-  'busy',
-  'unsupported',
-]);
 const ERROR_NAMES: ReadonlySet<string> = new Set([
   'NotAllowedError',
   'PermissionDeniedError',
@@ -64,7 +55,6 @@ const ERROR_NAMES: ReadonlySet<string> = new Set([
   'other',
 ]);
 const RECORDER_FIELDS: ReadonlySet<string> = new Set([
-  'outcome',
   'errorName',
   'cameraListed',
   'microphoneListed',
@@ -90,19 +80,16 @@ const invalid = (pointer: string, message: string) =>
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** The contract's `RecorderNotStarted`: `{ outcome, errorName?, cameraListed?, microphoneListed? }`. */
+/** The contract's `RecorderNotStarted`: `{ errorName?, cameraListed?, microphoneListed? }`. */
 function parseRecorder(r: unknown): RecorderNotStarted {
   // Unknown fields refuse the whole part, never by name (the sender's text).
   if (!isObject(r) || Object.keys(r).some((k) => !RECORDER_FIELDS.has(k))) {
     throw invalid(
       '/recorder',
-      'only outcome, errorName, cameraListed and microphoneListed',
+      'only errorName, cameraListed and microphoneListed',
     );
   }
-  const { outcome, errorName, cameraListed, microphoneListed } = r;
-  if (typeof outcome !== 'string' || !OUTCOMES.has(outcome)) {
-    throw invalid('/recorder/outcome', 'a known outcome');
-  }
+  const { errorName, cameraListed, microphoneListed } = r;
   if (
     errorName !== undefined &&
     (typeof errorName !== 'string' || !ERROR_NAMES.has(errorName))
@@ -115,7 +102,11 @@ function parseRecorder(r: unknown): RecorderNotStarted {
   if (microphoneListed !== undefined && typeof microphoneListed !== 'boolean') {
     throw invalid('/recorder/microphoneListed', 'true or false');
   }
-  return { outcome, errorName, cameraListed, microphoneListed };
+  return {
+    errorName: errorName as string | undefined,
+    cameraListed: cameraListed as boolean | undefined,
+    microphoneListed: microphoneListed as boolean | undefined,
+  };
 }
 
 /**
@@ -166,7 +157,7 @@ function parseReport(body: unknown): {
  * failure our servers couldn't see, a crash in our JavaScript or a call that got no answer, and
  * (CPF3 A, Joel 2026-12-11) a player frame left in a hidden page: still there after 1 s, or
  * loading its player again; and (BR26 A, Joel 2026-12-13) a recorder that couldn't start, with
- * its outcome, error name and which devices were listed. It writes one `event: "error_report"` line with the report's
+ * the browser's error name and which devices were listed. It writes one `event: "error_report"` line with the report's
  * reference (WARNING; ERROR for the two player kinds), and stores nothing,
  * so it answers while the database is restarting too.
  * Anyone may send one, signed in or not; it's rate-limited per address (`errorReports`). Server

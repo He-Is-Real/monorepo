@@ -138,7 +138,6 @@ export const LOG_FIELDS: readonly string[] = [
   'report.recorder.camera_listed',
   'report.recorder.error_name',
   'report.recorder.microphone_listed',
-  'report.recorder.outcome',
   'report.route',
   'request.body',
   'request.body_hash',

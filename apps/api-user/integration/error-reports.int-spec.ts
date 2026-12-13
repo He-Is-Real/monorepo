@@ -7,6 +7,7 @@ import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
 import { newTestClerk } from '@heisreal/auth/testing';
 import { SURREAL } from '@heisreal/database';
 import { TestDatabase } from '@heisreal/database/integration-testing';
+import { Contract } from '@heisreal/contracts/testing';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import { AppModule } from '../src/app/app.module';
 import { apiUserWideEvents } from '../src/app/wide-events';
@@ -139,13 +140,12 @@ describe('api-user error reports', () => {
     expect(reports().map((l) => l['severity'])).toEqual(['WARNING', 'WARNING']);
   });
 
-  // The recorder couldn't start (BR26 A, Joel 2026-12-13): the outcome the person was shown, the
-  // browser's error name from a fixed list, and whether a camera and a microphone were listed.
+  // The recorder couldn't start (BR26 A, Joel 2026-12-13): the browser's error name from a fixed
+  // list, and whether a camera and a microphone were listed.
   // Never a device's name or id.
-  it("writes a recorder that couldn't start at WARNING, with its outcome, error name and which devices were listed (REQ-ERR-048)", async () => {
+  it("writes a recorder that couldn't start at WARNING, with the error name and which devices were listed (REQ-ERR-048)", async () => {
     const reference = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25b';
     const recorder = {
-      outcome: 'no_microphone',
       errorName: 'NotFoundError',
       cameraListed: true,
       microphoneListed: false,
@@ -166,7 +166,6 @@ describe('api-user error reports', () => {
           route: '/share',
           kind: 'recorder_not_started',
           recorder: {
-            outcome: 'no_microphone',
             error_name: 'NotFoundError',
             camera_listed: true,
             microphone_listed: false,
@@ -176,12 +175,12 @@ describe('api-user error reports', () => {
     ]);
   });
 
-  it('takes a recorder report with only its outcome, when the browser gave no error and listed nothing (REQ-ERR-048)', async () => {
+  it('takes an empty recorder part, when the browser gave no error and listed nothing (REQ-ERR-048)', async () => {
     const res = await send({
       reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25c',
       route: '/share',
       kind: 'recorder_not_started',
-      recorder: { outcome: 'unsupported' },
+      recorder: {},
     });
     expect(res.status).toBe(204);
     expect(reports()).toEqual([
@@ -189,7 +188,7 @@ describe('api-user error reports', () => {
         report: {
           route: '/share',
           kind: 'recorder_not_started',
-          recorder: { outcome: 'unsupported' },
+          recorder: {},
         },
       }),
     ]);
@@ -204,18 +203,19 @@ describe('api-user error reports', () => {
     for (const body of [
       // No recorder part on its kind.
       base,
-      { ...base, recorder: { outcome: 'busy', label: 'USB webcam' } },
-      { ...base, recorder: { outcome: 'busy', deviceId: 'cam-usb' } },
-      { ...base, recorder: { outcome: 'busy', errorName: 'USB webcam' } },
+      { ...base, recorder: { label: 'USB webcam' } },
+      { ...base, recorder: { deviceId: 'cam-usb' } },
+      { ...base, recorder: { errorName: 'USB webcam' } },
       {
         ...base,
-        recorder: { outcome: 'busy', errorName: 'other', message: 'x' },
+        recorder: { errorName: 'other', message: 'x' },
       },
-      { ...base, recorder: { outcome: 'on fire' } },
-      { ...base, recorder: { outcome: 'busy', cameraListed: 'yes' } },
+      // What the person was shown isn't sent (BR26 A approved the error name and devices only).
+      { ...base, recorder: { outcome: 'busy' } },
+      { ...base, recorder: { cameraListed: 'yes' } },
       { ...base, recorder: 'busy' },
       // A recorder part on another kind.
-      { ...base, kind: 'browser_crash', recorder: { outcome: 'busy' } },
+      { ...base, kind: 'browser_crash', recorder: {} },
     ]) {
       const res = await send(body);
       expect([JSON.stringify(body), res.status]).toEqual([
@@ -225,6 +225,50 @@ describe('api-user error reports', () => {
     }
     expect(reports()).toEqual([]);
     expect(JSON.stringify(lines)).not.toMatch(/USB webcam|cam-usb/);
+  });
+
+  // The contract's ErrorReport and the server agree: a body the schema takes gets 204, and one
+  // it refuses gets 400 (`recorder` with, and only with, recorder_not_started).
+  it('takes exactly the reports its contract describes (REQ-ERR-013, REQ-ERR-048)', async () => {
+    const contract = new Contract('api-user.yaml');
+    const reference = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25e';
+    const recorder = {
+      errorName: 'NotAllowedError',
+      cameraListed: true,
+      microphoneListed: true,
+    };
+    for (const body of [
+      { reference, route: '/', kind: 'browser_crash' },
+      { reference, route: '/stories/a', kind: 'player_lingered' },
+      { reference, route: '/share', kind: 'recorder_not_started', recorder },
+      {
+        reference,
+        route: '/share',
+        kind: 'recorder_not_started',
+        recorder: {},
+      },
+      { reference, route: '/share', kind: 'recorder_not_started' },
+      { reference, route: '/', kind: 'no_answer', recorder },
+      {
+        reference,
+        route: '/share',
+        kind: 'recorder_not_started',
+        recorder: { ...recorder, outcome: 'denied' },
+      },
+      {
+        reference,
+        route: '/share',
+        kind: 'recorder_not_started',
+        recorder: { errorName: 'NotARealError' },
+      },
+    ]) {
+      const res = await send(body);
+      const fits = contract.requestProblems('POST', '/v1/error-reports', body);
+      expect([JSON.stringify(body), res.status]).toEqual([
+        JSON.stringify(body),
+        fits.length ? 400 : 204,
+      ]);
+    }
   });
 
   it('refuses anything but a reference, a path and a known kind', async () => {

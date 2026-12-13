@@ -129,7 +129,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged
 - ✅ A quiet "You're offline." line at the bottom of every page while the device has no connection
 - ✅ An error is logged when a player on a page someone left stays more than a second, or starts again
-- ✅ An error is logged when the browser recorder can't start, saying why but never naming the camera or microphone
+- ✅ An error is logged when the browser recorder can't start, with the browser's reason and whether a camera and microphone were found, never their names
 - ✅ Each request's timeline (where the time went) in Axiom, from its reference, and a table of how fast every part of the services answers
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file
 - ✅ Axiom's log storage is managed with the rest of our setup, and agents can read logs there

@@ -6,8 +6,8 @@
  * hidden page is reported the same way (CPF3 A, Joel 2026-12-11; player-frame.tsx): still there
  * after its time ran out (`player_lingered`), or loading a player again after it was blanked
  * (`player_restored`). When the recorder couldn't start (`recorder_not_started`, BR26 A, Joel
- * 2026-12-13; share/recorder/report.ts), the report adds why: the outcome, the browser's error
- * name from a fixed list, and whether a camera and a microphone were listed, never their names.
+ * 2026-12-13; share/recorder/report.ts), the report adds why: the browser's error name from a
+ * fixed list, and whether a camera and a microphone were listed, never their names.
  * Nobody is shown a reference for those, so each report makes a new one.
  * Server errors are never reported from here: anyone can read their own network traffic, so the
  * servers log those.
@@ -31,14 +31,6 @@ export type ErrorReportKind =
 
 /** Why the recorder couldn't start (api-user's `RecorderNotStarted`). */
 export interface RecorderNotStarted {
-  outcome:
-    | 'denied'
-    | 'missing'
-    | 'no_camera'
-    | 'no_microphone'
-    | 'not_found'
-    | 'busy'
-    | 'unsupported';
   errorName?: string;
   cameraListed?: boolean;
   microphoneListed?: boolean;

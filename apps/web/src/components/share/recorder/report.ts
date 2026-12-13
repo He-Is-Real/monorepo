@@ -2,11 +2,10 @@ import {
   type RecorderNotStarted,
   reportRecorderNotStarted,
 } from '../../../lib/error-reports';
-import type { CameraProblem } from './capture';
 
 /**
  * The browser's error report when the recorder couldn't start (BR26 A, Joel 2026-12-13): the
- * outcome the person was shown, the name of getUserMedia's error from api-user's fixed list
+ * name of getUserMedia's error from api-user's fixed list
  * (`other` for any other), and whether enumerateDevices listed a camera and a microphone. Never a
  * device's name or id, and never the error's message.
  */
@@ -54,13 +53,9 @@ async function listed(): Promise<
  * awaited: it changes nothing the person sees, and never throws. `err` is getUserMedia's last
  * error; none when the browser gave none (no getUserMedia, no type we record).
  */
-export async function reportNotStarted(
-  problem: CameraProblem,
-  err?: unknown,
-): Promise<void> {
+export async function reportNotStarted(err?: unknown): Promise<void> {
   try {
     reportRecorderNotStarted({
-      outcome: problem.replace(/-/g, '_') as RecorderNotStarted['outcome'],
       ...(err === undefined ? {} : { errorName: errorName(err) }),
       ...(await listed()),
     });

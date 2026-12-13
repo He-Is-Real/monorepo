@@ -4,9 +4,9 @@ import { useRecorder } from './use-recorder';
 
 /**
  * When the recorder can't start, the browser sends one error report (BR26 A, Joel 2026-12-13):
- * the outcome the person was shown, the browser's error name from a fixed list, and whether a
- * camera and a microphone were listed. Never a device's name or id. jsdom has no camera, so
- * getUserMedia and enumerateDevices are stand-ins; each outcome's screen is proved on Chromium in
+ * the browser's error name from a fixed list, and whether a camera and a microphone were listed.
+ * Never a device's name or id. jsdom has no camera, so getUserMedia and enumerateDevices are
+ * stand-ins; each refusal's screen is proved on Chromium in
  * the share-recorder e2e tests, and one report end to end in share-recorder-missing.e2e.ts.
  */
 
@@ -80,8 +80,8 @@ test.each([
     what: 'no microphone found: not-found, with the camera listed and the microphone not',
     gum: () => refuse('NotFoundError'),
     listed: [CAMERA],
+    problem: 'no-microphone',
     recorder: {
-      outcome: 'no_microphone',
       errorName: 'NotFoundError',
       cameraListed: true,
       microphoneListed: false,
@@ -91,8 +91,8 @@ test.each([
     what: 'busy: the device wouldn’t start',
     gum: () => refuse('NotReadableError'),
     listed: [CAMERA, MIC],
+    problem: 'busy',
     recorder: {
-      outcome: 'busy',
       errorName: 'NotReadableError',
       cameraListed: true,
       microphoneListed: true,
@@ -102,8 +102,8 @@ test.each([
     what: 'denied: the person or the browser said no',
     gum: () => refuse('NotAllowedError'),
     listed: [CAMERA, MIC],
+    problem: 'denied',
     recorder: {
-      outcome: 'denied',
       errorName: 'NotAllowedError',
       cameraListed: true,
       microphoneListed: true,
@@ -113,16 +113,16 @@ test.each([
     what: 'an error name not on the list is sent as other',
     gum: () => refuse('SomeNewBrowserError'),
     listed: [MIC],
+    problem: 'busy',
     recorder: {
-      outcome: 'busy',
       errorName: 'other',
       cameraListed: false,
       microphoneListed: true,
     },
   },
 ])(
-  '$what: one report, with the outcome, error name and which devices were listed, never their names (REQ-ERR-048, REQ-SHR-165)',
-  async ({ gum, listed, recorder }) => {
+  '$what: one report, with the error name and which devices were listed, never their names (REQ-ERR-048, REQ-SHR-165)',
+  async ({ gum, listed, problem, recorder }) => {
     getUserMedia = gum();
     devices = listed;
     const { result, unmount, askedAtOnce } = await turnOn();
@@ -139,13 +139,13 @@ test.each([
     );
     expect(result.current.stage).toMatchObject({
       at: 'blocked',
-      problem: recorder.outcome.replace('_', '-'),
+      problem,
     });
     unmount();
   },
 );
 
-test('unsupported: a browser with no getUserMedia is found at Record now, and sends the outcome alone (REQ-ERR-048)', async () => {
+test('unsupported: a browser with no getUserMedia is found at Record now, and sends an empty recorder part (REQ-ERR-048)', async () => {
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: undefined,
@@ -157,7 +157,7 @@ test('unsupported: a browser with no getUserMedia is found at Record now, and se
     problem: 'unsupported',
   });
   await waitFor(() => expect(reports()).toHaveLength(1));
-  expect(reports()[0]['recorder']).toEqual({ outcome: 'unsupported' });
+  expect(reports()[0]['recorder']).toEqual({});
   unmount();
 });
 
@@ -167,7 +167,6 @@ test('unsupported: getUserMedia refusing with a TypeError sends its name and the
   expect(result.current.stage).toMatchObject({ problem: 'unsupported' });
   await waitFor(() => expect(reports()).toHaveLength(1));
   expect(reports()[0]['recorder']).toEqual({
-    outcome: 'unsupported',
     errorName: 'TypeError',
     cameraListed: true,
     microphoneListed: true,
@@ -181,7 +180,6 @@ test('a browser that can’t list its devices sends no listed fields, and the pa
   const { result, unmount } = await turnOn();
   await waitFor(() => expect(reports()).toHaveLength(1));
   expect(reports()[0]['recorder']).toEqual({
-    outcome: 'not_found',
     errorName: 'NotFoundError',
   });
   expect(result.current.stage).toMatchObject({ problem: 'not-found' });
