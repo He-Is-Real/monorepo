@@ -234,7 +234,9 @@ gcloud logging read 'jsonPayload.outcome=("input_refused" OR "rate_limited")' --
 Long text (story text, transcripts, request bodies) is in full on `error`, `input_refused` and
 `rate_limited` events (`debug.plain_content: true`), and only a hash otherwise. An API logs only an
 address's first refused request in each window, without its address, and reads that request's body
-for the line; the rest are answered without reading their body and write nothing (REQ-LIM-021). A
+for the line; the rest are answered without reading their body and write nothing (REQ-LIM-021). The
+website does the same for page loads and the sitemap: one line per address per window, with the
+method and path, never the address. A
 failed story save
 logs its words in full on purpose, to see malicious input (LGG-4). Deleting an account doesn't remove
 its log events; they age out after 30 days. A story's title is not part of the
