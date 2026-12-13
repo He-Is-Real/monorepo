@@ -12,7 +12,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { Button, Heading, Icon, ScrollBox, Text } from '@heisreal/web-ui';
+import {
+  Button,
+  Heading,
+  Icon,
+  Quiet,
+  ScrollBox,
+  Text,
+} from '@heisreal/web-ui';
 import type { TranscriptParagraph } from '@/lib/public-stories';
 import { PlayerJsClient } from '@/lib/player-js';
 import { PlayerFrameListener } from './player-frame';
@@ -49,14 +56,18 @@ const BESIDE =
  * A story's transcript beside or under its player (REQ-TRN-014; TC1, mockups 2 and 7): closed
  * at first, opened by `TranscriptButton` in `toolbar`. Each paragraph's time plays the story
  * from there; once the player has started, the paragraph playing now is shaded and kept in view
- * in its box. It talks to the player in `media` (PlayerFrame) with Player.js messages.
+ * in its box. It talks to the player in `media` (PlayerFrame) with Player.js messages. It starts
+ * with a line saying it was made automatically from the `format`'s video or recording
+ * (REQ-TRN-020).
  */
 export function StoryTranscript({
   paragraphs,
+  format,
   media,
   toolbar,
 }: {
   paragraphs: TranscriptParagraph[];
+  format: 'video' | 'audio';
   media: ReactNode;
   toolbar: ReactNode;
 }) {
@@ -92,6 +103,7 @@ export function StoryTranscript({
           <div className="min-w-0 lg:col-start-1">{toolbar}</div>
           <TranscriptPanel
             paragraphs={paragraphs}
+            format={format}
             nowMs={nowMs}
             playFrom={(ms) => client.playFrom(ms / 1000)}
           />
@@ -128,10 +140,12 @@ function playingIndex(paragraphs: TranscriptParagraph[], nowMs: number | null) {
 
 function TranscriptPanel({
   paragraphs,
+  format,
   nowMs,
   playFrom,
 }: {
   paragraphs: TranscriptParagraph[];
+  format: 'video' | 'audio';
   nowMs: number | null;
   playFrom: (ms: number) => void;
 }) {
@@ -206,6 +220,9 @@ function TranscriptPanel({
           label="The transcript’s paragraphs"
           className="relative lg:max-h-none lg:min-h-0 lg:flex-1"
         >
+          <Quiet as="p" className="mb-2">
+            {`Made automatically from the ${format === 'audio' ? 'recording' : 'video'}. It may contain mistakes.`}
+          </Quiet>
           <ol className="grid grid-cols-[auto_minmax(0,1fr)] gap-y-1">
             {paragraphs.map((p, i) => (
               <li

@@ -163,6 +163,7 @@ export function StoryArticle({
             {transcript?.length ? (
               <StoryTranscript
                 paragraphs={transcript}
+                format={story.primaryFormat === 'audio' ? 'audio' : 'video'}
                 media={media}
                 toolbar={toolbar}
               />

@@ -8,7 +8,7 @@ import {
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectNoHorizontalOverflow, expectTarget } from './helpers';
 
-// The story page's transcript (REQ-TRN-014; TC1, mockups 2 and 7). Stub stories:
+// The story page’s transcript (REQ-TRN-014, REQ-TRN-020; TC1, TC10, mockups 2 and 7). Stub stories:
 // `transcript-video` (16:9, paragraphs from 0:00 to 1:02:05) and `transcript-audio` have
 // transcripts; `video-story` has none. The stub's player (stub-api.mjs) speaks Player.js as
 // Bunny's does: tests read what it received and move its time.
@@ -221,5 +221,32 @@ test.describe('behaviour', () => {
     await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
     await expect(transcriptButton(page)).toHaveCount(0);
     await expect(panel(page)).toHaveCount(0);
+  });
+  test('the transcript starts with a line saying it was made automatically: “from the video” for a video story, “from the recording” for an audio story (REQ-TRN-020)', async ({
+    page,
+    request,
+  }) => {
+    const fromVideo =
+      'Made automatically from the video. It may contain mistakes.';
+    const fromRecording =
+      'Made automatically from the recording. It may contain mistakes.';
+    expect(await (await request.get(VIDEO)).text()).toContain(fromVideo);
+
+    await page.goto(VIDEO);
+    await toggle(page, true);
+    const note = panel(page).getByText(fromVideo, { exact: true });
+    await expect(note).toBeVisible();
+    // Above the paragraphs.
+    const first = await box(paragraph(page, '0:00'));
+    const n = await box(note);
+    expect(n.y + n.height).toBeLessThanOrEqual(first.y);
+    await expect(panel(page).getByText(fromRecording)).toHaveCount(0);
+
+    await page.goto('/stories/transcript-audio');
+    await toggle(page, true);
+    await expect(
+      panel(page).getByText(fromRecording, { exact: true }),
+    ).toBeVisible();
+    await expect(panel(page).getByText(fromVideo)).toHaveCount(0);
   });
 });
