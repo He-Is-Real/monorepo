@@ -148,7 +148,7 @@ const isTreeNode = (node) =>
  * A script's syntax tree → { functions, commands }.
  * functions: { file, name, complexity, loc }, the "script body" first, then each bash function,
  * named "Bash function 'outer.inner'" by the functions it is defined in.
- * commands: { loc, name, fn, inSubstitution } for each command the trace can show, fn being the
+ * commands: { loc, name, assign, fn, inSubstitution } for each command the trace can show, fn being the
  * plain name of the function it is in ("" for the script body).
  */
 export function bashFunctions(tree, file) {
@@ -167,6 +167,8 @@ export function bashFunctions(tree, file) {
     commands.push({
       loc: { start: point(node.Pos), end: point(ctx.stmtEnd ?? node.End) },
       name,
+      // Only an assignment-only simple command traces as an assignment.
+      assign: node.Type === 'CallExpr' && !node.Args?.length,
       fn: ctx.fn.plain,
       inSubstitution: ctx.inSubstitution,
     });

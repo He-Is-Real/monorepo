@@ -47,7 +47,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # The bash scripts' syntax trees. Their traces stay on the runner: the report reads only
-      # file, line, function and command name from them and deletes them (crap-report.mjs, "Bash").
+      # file, line, function and command name from them and deletes them (crap-report.mjs, "Bash");
+      # the last step deletes them too, should the job be cancelled first.
       - name: Install shfmt
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
@@ -70,3 +71,7 @@ jobs:
             ${{ runner.temp }}/crap-report/crap-report.md
           if-no-files-found: warn
           retention-days: 90
+      # Raw bash traces hold every value the scripts expanded: gone, whatever happened above.
+      - if: always()
+        name: Remove bash traces
+        run: rm -rf "$RUNNER_TEMP/crap-report/coverage/bash-trace"

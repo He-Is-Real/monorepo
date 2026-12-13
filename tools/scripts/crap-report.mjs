@@ -67,28 +67,48 @@
 //   handler, `bash -c "…"`) are not in the tree at all.
 // - The trace: TRACED_TESTS below run with BASH_ENV naming a startup file (traceStartup) that
 //   every non-interactive bash reads: it opens a file of its own under DIR/coverage/bash-trace
-//   on BASH_XTRACEFD and sets -x, with PS4 giving the script (BASH_SOURCE), the line (LINENO) and
-//   the function (FUNCNAME). A bash started as sh or in POSIX mode reads no BASH_ENV, so a test
-//   runs a script as `bash script`. media-worker-prepare's check runs again in a throwaway
-//   container (crap-report/prepare-check.Containerfile), where the scripts have their installed
-//   paths. start.sh runs only in the worker image's tests: it has no trace.
-// - Matching: a trace line shows a command of the tree when the script (by checkout path or
-//   installed path) and the function are the same, the name is the same (any name when the
-//   command's first word is not literal, as "$prepare"), and the line lies within the command's
-//   lines, here-documents included (bash gives a command spanning lines its first line or its
-//   last). Inside $( ) and <( ) bash's line numbers drift, so there the line is not compared.
+//   on BASH_XTRACEFD and only then sets -x, with PS4 giving the script (BASH_SOURCE), the line
+//   (LINENO) and the function (FUNCNAME). When that file cannot be opened the trace stays off
+//   (set -x would write to stderr, so to the job log) and the script runs untraced: its commands
+//   count as not run. A bash started as sh or in POSIX mode reads no BASH_ENV, so a test runs a
+//   script as `bash script`. media-worker-prepare's check runs again in a throwaway container
+//   (crap-report/prepare-check.Containerfile), where the scripts have their installed paths.
+//   start.sh runs only in the worker image's tests: it has no trace.
+// - Matching: a trace line is placed by the script (by checkout path or installed path), the
+//   function, and a line within a command's lines, here-documents included (bash gives a command
+//   spanning lines its first line or its last). Inside $( ) and <( ) bash's line numbers drift,
+//   so there the line is not compared. Each distinct trace line (function, line, name, and
+//   whether it is an assignment) counts at most one command as run (claimed in bash-coverage.mjs):
+//   in four passes, a command of the same name outside a substitution, then one inside one, then
+//   a command whose first word is not literal ("$prepare", never claimed by an assignment)
+//   outside, then inside. In each pass it takes the first command in source order that no other
+//   trace line took. The `for`, `select` and `case` lines bash traces claim nothing.
+//   Errs low (a command that ran counts as not run): two commands alike at one place, as
+//   `a && a` or `a | a` (one trace line, one command); a command run under a name the tree
+//   does not show (`e\cho` traces as echo, which matches no command named e\cho).
+//   Errs high (a command that did not run counts as run) only where a trace line comes from no
+//   command of that row: a command run from a string (eval, a trap handler) on the same line as
+//   a same-named command or a "$cmd" one; the `((` of an arithmetic `for` on the line of a
+//   `(( ))`; a second assignment (`a=1 b=2`, or `b=2 cmd`) on the line of an assignment-only
+//   command to that variable; and two functions of the same name in one script, whose
+//   substitutions share their trace lines. Within one function, which of its commands a trace
+//   line claims does not change the score.
 // - A trace holds every value the scripts expand, secrets included (start.sh's API tokens):
-//   nothing prints a trace line, and the report reads only those four fields, then deletes the
-//   trace. DIR/coverage/bash-coverage.json keeps only which commands ran, for --skip-tests.
+//   nothing prints a trace line, and the report reads only those four fields. The trace folder
+//   is mode 0700 and is removed on every way out (withTraceFolder below: when the runs end or
+//   throw, and on SIGINT or SIGTERM); --skip-tests and every run remove one an earlier run left,
+//   and the workflow's last step removes it whatever happened. DIR/coverage/bash-coverage.json
+//   keeps only which commands ran, for --skip-tests.
 // Without shfmt the report has no bash rows and lists that as a failed run.
 //
 // The parts live in tools/scripts/crap-report/: coverage.mjs (the sums), functions.mjs (complexity
 // and names), bash-functions.mjs and bash-coverage.mjs (the same for bash), changes.mjs (the
 // pull-request section's diff and base), exceptions.mjs (the ceilings) and report.mjs
 // (annotations and markdown). This file runs the tests and joins them.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
+  chmodSync,
   existsSync,
   globSync,
   mkdirSync,
@@ -122,9 +142,10 @@ import { complexities, complexityLinter } from './crap-report/functions.mjs';
 import { logLines, markdown } from './crap-report/report.mjs';
 
 export {
+  at,
   bashCoverage,
+  claimed,
   firstWord,
-  shows,
   traceHits,
   tracedName,
   traceStartup,
@@ -196,30 +217,45 @@ const TRACED_TESTS = [
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
 const CHECK_IMAGE = 'crap-report-prepare-check';
 
+// The traced runs' processes, stopped with the report on SIGINT or SIGTERM.
+const running = new Set();
+
+/** Runs a command, its output on ours → a promise of whether it exited 0. */
+function spawnTraced(command, args, options = {}) {
+  return new Promise((done) => {
+    const child = spawn(command, args, {
+      cwd: repo,
+      stdio: 'inherit',
+      ...options,
+    });
+    running.add(child);
+    child.on('error', () => done(false));
+    child.on('close', (code) => {
+      running.delete(child);
+      done(code === 0);
+    });
+  });
+}
+
 /** Runs the scripts' node tests with BASH_ENV naming the trace's startup file; true when they passed. */
 function traceTests(dir) {
   const startup = join(dir, 'startup.sh');
   writeFileSync(startup, traceStartup(dir));
-  const result = spawnSync(process.execPath, ['--test', ...TRACED_TESTS], {
-    cwd: repo,
-    stdio: 'inherit',
+  return spawnTraced(process.execPath, ['--test', ...TRACED_TESTS], {
     env: { ...process.env, BASH_ENV: startup },
   });
-  return result.status === 0;
 }
 
 /**
  * Runs media-worker-prepare's check, as the worker image's build runs it, in a throwaway root
  * container (crap-report/prepare-check.Containerfile) with the trace on; true when it passed.
  */
-function tracePrepareCheck(dir) {
+async function tracePrepareCheck(dir) {
   writeFileSync(join(dir, 'container-startup.sh'), traceStartup('/trace'));
-  const podman = (...args) =>
-    spawnSync('podman', args, { cwd: repo, stdio: 'inherit' }).status === 0;
   const rootfs = join(repo, 'infra/worker-os/rootfs');
   const mount = (from, to) => ['-v', `${from}:${to}:ro`];
   return (
-    podman(
+    (await spawnTraced('podman', [
       'build',
       '-q',
       '-t',
@@ -227,8 +263,8 @@ function tracePrepareCheck(dir) {
       '-f',
       'tools/scripts/crap-report/prepare-check.Containerfile',
       'tools/scripts/crap-report',
-    ) &&
-    podman(
+    ])) &&
+    spawnTraced('podman', [
       'run',
       '--rm',
       '--security-opt',
@@ -248,17 +284,49 @@ function tracePrepareCheck(dir) {
       'BASH_ENV=/trace/container-startup.sh',
       CHECK_IMAGE,
       `/checks/${basename(PREPARE_CHECK)}`,
-    )
+    ])
   );
+}
+
+const EXIT_ON = { SIGINT: 130, SIGTERM: 143 };
+
+/**
+ * Runs traced(dir) with dir a new trace folder (mode 0700: only this user reaches the traces) and
+ * removes the folder on every way out: when traced settles or throws, and on SIGINT or SIGTERM,
+ * which also stop the running tests and exit with 130 or 143. A bash still running then finds no
+ * folder and runs untraced (traceStartup). The container writes there as root: rootless podman
+ * (the runner's) maps that root to this user; rootful root writes past the mode, its files land
+ * in this user's folder, readable (the container's umask) and removable (the folder is ours).
+ */
+async function withTraceFolder(dir, traced) {
+  const remove = () => rmSync(dir, { recursive: true, force: true });
+  const handlers = Object.entries(EXIT_ON).map(([signal, code]) => {
+    const handler = () => {
+      for (const child of running) child.kill(signal);
+      remove();
+      process.exit(code);
+    };
+    process.once(signal, handler);
+    return [signal, handler];
+  });
+  try {
+    remove();
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    chmodSync(dir, 0o700);
+    return await traced(dir);
+  } finally {
+    remove();
+    for (const [signal, handler] of handlers) process.off(signal, handler);
+  }
 }
 
 /**
  * The bash in scope → { functions, coverage, runs }. Runs the traced tests (unless skipTests),
- * reads and deletes their traces, and keeps only which commands they showed, in
+ * reads and deletes their traces (withTraceFolder), and keeps only which commands they showed, in
  * dir/bash-coverage.json, which --skip-tests reuses. Without shfmt there are no bash rows, and a
  * failed run says so.
  */
-function bash(coverageDir, skipTests) {
+async function bash(coverageDir, skipTests) {
   if (!hasShfmt()) {
     return {
       functions: [],
@@ -286,14 +354,12 @@ function bash(coverageDir, skipTests) {
       for (const [k, s] of statements) s.covered = shown.has(`${file}\0${k}`);
     }
   } else {
-    const dir = join(coverageDir, 'bash-trace');
-    rmSync(dir, { recursive: true, force: true });
-    mkdirSync(dir, { recursive: true });
-    console.log('\n=== bash scripts (with bash trace)');
-    runs[0].passed = traceTests(dir);
-    runs[1].passed = tracePrepareCheck(dir);
-    coverage = bashCoverage(commands, takeTraces(dir, files));
-    rmSync(dir, { recursive: true, force: true });
+    coverage = await withTraceFolder(traceFolder(coverageDir), async (dir) => {
+      console.log('\n=== bash scripts (with bash trace)');
+      runs[0].passed = await traceTests(dir);
+      runs[1].passed = await tracePrepareCheck(dir);
+      return bashCoverage(commands, takeTraces(dir, files));
+    });
     const shown = [];
     for (const [file, statements] of coverage) {
       for (const [k, s] of statements)
@@ -304,6 +370,8 @@ function bash(coverageDir, skipTests) {
   return { functions, coverage, runs };
 }
 
+const traceFolder = (coverageDir) => join(coverageDir, 'bash-trace');
+
 async function main(argv) {
   const out = resolve(
     argv.includes('--out')
@@ -311,6 +379,8 @@ async function main(argv) {
       : join(repo, 'test-output/crap-report'),
   );
   const coverageDir = join(out, 'coverage');
+  // Raw traces an earlier run left behind (it was killed) go first, --skip-tests or not.
+  rmSync(traceFolder(coverageDir), { recursive: true, force: true });
   const configs = globSync('{apps,libs}/*/vitest{,.integration}.config.mts', {
     cwd: repo,
   })
@@ -336,7 +406,7 @@ async function main(argv) {
       .filter(existsSync)
       .map((f) => JSON.parse(readFileSync(f, 'utf8'))),
   );
-  const scripts = bash(coverageDir, argv.includes('--skip-tests'));
+  const scripts = await bash(coverageDir, argv.includes('--skip-tests'));
   for (const [file, statements] of scripts.coverage) {
     coverage.set(file, statements);
   }

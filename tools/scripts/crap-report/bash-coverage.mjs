@@ -16,17 +16,21 @@ const shellQuote = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 /**
  * The file BASH_ENV names while the traced tests run. Every non-interactive bash reads it at
  * start (one started as sh, or in POSIX mode, does not): it opens a trace file of its own in dir
- * and turns the trace on, to that file only, with a PS4 that leads each line with the script, the
- * line, the function ("" outside one) between separators.
+ * and only then turns the trace on, to that file only, with a PS4 that leads each line with the
+ * script, the line, the function ("" outside one) between separators. When the file cannot be
+ * opened (dir missing or not writable) the trace stays off and the script runs untraced: without
+ * BASH_XTRACEFD, set -x would write every value to stderr, which a job log shows. The failed
+ * open's own message (it names only the path) goes to /dev/null for that one command.
  */
 export function traceStartup(dir) {
   return [
     '# Written by tools/scripts/crap-report.mjs: bash traces into this folder for the CRAP report.',
-    `exec {__crap_trace_fd}>>${shellQuote(dir)}/"$BASHPID.$RANDOM.trace"`,
-    'BASH_XTRACEFD=$__crap_trace_fd',
-    `PS4=$'+${MARK.replaceAll(SEP, '\\x1f')}'` +
+    `if { exec {__crap_trace_fd}>>${shellQuote(dir)}/"$BASHPID.$RANDOM.trace"; } 2>/dev/null; then`,
+    '  BASH_XTRACEFD=$__crap_trace_fd',
+    `  PS4=$'+${MARK.replaceAll(SEP, '\\x1f')}'` +
       `'\${BASH_SOURCE[0]-}'$'\\x1f''\${LINENO}'$'\\x1f''\${FUNCNAME[0]-}'$'\\x1f '`,
-    'set -x',
+    '  set -x',
+    'fi',
     '',
   ].join('\n');
 }
@@ -57,17 +61,18 @@ export function firstWord(text) {
   return word;
 }
 
+const ASSIGNMENT = /^([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\+?=/;
+
 /** A traced command's name: its first word, or for an assignment, the variable. */
 export function tracedName(command) {
-  const assignment = command.match(
-    /^([A-Za-z_][A-Za-z0-9_]*)(?:\[[^\]]*\])?\+?=/,
-  );
+  const assignment = command.match(ASSIGNMENT);
   return assignment ? assignment[1] : firstWord(command);
 }
 
 /**
- * Trace text → [{ path, line, fn, name }], one per marked line; other lines (a value's own
- * lines, output that is not the trace) are passed over.
+ * Trace text → [{ path, line, fn, name, assign }], one per marked line (assign: the line is an
+ * assignment, name its variable); other lines (a value's own lines, output that is not the
+ * trace) are passed over.
  */
 export function traceHits(text) {
   const hits = [];
@@ -76,11 +81,13 @@ export function traceHits(text) {
     if (at < 0 || !/^\+*$/.test(line.slice(0, at))) continue;
     const [path, number, fn, rest] = line.slice(at + MARK.length).split(SEP);
     if (rest === undefined || !/^\d+$/.test(number)) continue;
+    const command = rest.slice(1);
     hits.push({
       path,
       line: Number(number),
       fn,
-      name: tracedName(rest.slice(1)),
+      name: tracedName(command),
+      assign: ASSIGNMENT.test(command),
     });
   }
   return hits;
@@ -121,36 +128,81 @@ const TOP = new Set(['', 'main', 'source']);
 const sameFunction = (hit, fn) => (fn === '' ? TOP.has(hit.fn) : hit.fn === fn);
 
 /**
- * Whether a trace line shows a command: same function, same name (any name when the command's
- * own name is not literal), and a line within the command's lines. Inside a command or process
- * substitution bash's line numbers drift (it counts from elsewhere), so there the line is not
- * compared.
+ * Whether a trace line comes from the command's place: same function, and a line within the
+ * command's lines. Inside a command or process substitution bash's line numbers drift (it counts
+ * from elsewhere), so there the line is not compared.
  */
-export function shows(hit, command) {
+export function at(hit, command) {
   if (!sameFunction(hit, command.fn)) return false;
-  if (command.name !== null && hit.name !== command.name) return false;
   if (command.inSubstitution) return true;
   return command.loc.start.line <= hit.line && hit.line <= command.loc.end.line;
 }
+
+// Compound commands bash traces itself; the tree has no command of theirs (left out of the sums).
+const SELF_TRACED = new Set(['for', 'select', 'case']);
+
+// The passes in which trace lines claim commands: a literal name before a name that is not
+// literal ("$cmd"), and a command whose line is compared before one inside a substitution.
+const PASSES = [
+  (hit, c) => c.name === hit.name && !c.inSubstitution,
+  (hit, c) => c.name === hit.name && c.inSubstitution,
+  (hit, c) => c.name === null && !hit.assign && !c.inSubstitution,
+  (hit, c) => c.name === null && !hit.assign && c.inSubstitution,
+];
+
+/**
+ * Distinct trace lines (function, line, name, kind) and one file's commands → the commands
+ * counted as run. Each trace line claims at most one command: in each pass in turn, the first in
+ * source order at its place, of its kind (assignment or not), that no other trace line claimed.
+ */
+export function claimed(hits, commands) {
+  const ordered = [...commands].sort(before);
+  const run = new Set();
+  let left = hits.filter((h) => !SELF_TRACED.has(h.name));
+  for (const fits of PASSES) {
+    left = left.filter((hit) => {
+      const c = ordered.find(
+        (command) =>
+          !run.has(command) &&
+          Boolean(command.assign) === hit.assign &&
+          fits(hit, command) &&
+          at(hit, command),
+      );
+      if (c) run.add(c);
+      return !c;
+    });
+  }
+  return run;
+}
+
+const before = (a, b) =>
+  a.loc.start.line - b.loc.start.line ||
+  a.loc.start.column - b.loc.start.column;
 
 const key = ({ start, end }) =>
   `${start.line}:${start.column}:${end.line}:${end.column}`;
 
 /**
  * Commands (file → commands) and trace hits (file → hits) → coverage as mergeCoverage gives it:
- * file → command key → { loc, covered }, each command one statement.
+ * file → command key → { loc, covered }, each command one statement, run as claimed() says.
  */
 export function bashCoverage(commands, hits) {
   const files = new Map();
   for (const [file, list] of commands) {
-    const seen = hits.get(file) ?? [];
+    const distinct = new Map(
+      (hits.get(file) ?? []).map((h) => [
+        `${String(h.line).padStart(7, '0')}\0${h.fn}\0${h.name}\0${h.assign}`,
+        h,
+      ]),
+    );
+    const run = claimed(
+      [...distinct].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, h]) => h),
+      list,
+    );
     files.set(
       file,
       new Map(
-        list.map((c) => [
-          key(c.loc),
-          { loc: c.loc, covered: seen.some((h) => shows(h, c)) },
-        ]),
+        list.map((c) => [key(c.loc), { loc: c.loc, covered: run.has(c) }]),
       ),
     );
   }

@@ -197,9 +197,9 @@ test('from a trace line only the script, line, function and command name are kep
   ].join('\n');
   const hits = traceHits(text);
   assert.deepEqual(hits, [
-    { path: '/x/s.sh', line: 3, fn: '', name: 'token' },
-    { path: '/x/s.sh', line: 4, fn: 'get', name: 'curl' },
-    { path: '/x/s.sh', line: 5, fn: '', name: 'echo' },
+    { path: '/x/s.sh', line: 3, fn: '', name: 'token', assign: true },
+    { path: '/x/s.sh', line: 4, fn: 'get', name: 'curl', assign: false },
+    { path: '/x/s.sh', line: 5, fn: '', name: 'echo', assign: false },
   ]);
   assert.doesNotMatch(JSON.stringify(hits), /s3cr3t/);
 });
@@ -232,3 +232,49 @@ test('a traced path is the checkout path or where the image installs the script'
   );
   assert.equal(repoPath('/elsewhere/shell-ca', files, '/repo', scope), null);
 });
+
+test(
+  'one trace line marks one command: the right-hand side of || that never ran is not run',
+  { skip },
+  () => {
+    const same = scored('or-same', 'f() { true || true; }\nf\n', []);
+    assert.equal(same["Bash function 'f'"].coverage, 0.5);
+    const anyName = scored('or-any', 'f() { true || "$never"; }\nf\n', []);
+    assert.equal(anyName["Bash function 'f'"].coverage, 0.5);
+  },
+);
+
+test(
+  'two same-named commands at one place count once even when both ran (a && a)',
+  { skip },
+  () => {
+    // Both trace lines look alike (script, function, line, name), so the rule cannot tell them
+    // apart and counts only the first: it errs toward lower coverage, never higher.
+    const rows = scored('and-same', 'f() { true && true; }\nf\n', []);
+    assert.equal(rows["Bash function 'f'"].coverage, 0.5);
+  },
+);
+
+test(
+  'when the trace file cannot be opened the script runs untraced and no value reaches stdout or stderr',
+  { skip },
+  () => {
+    const root = join(work, 'no-trace-folder');
+    mkdirSync(root, { recursive: true });
+    writeFileSync(
+      join(root, 'startup.sh'),
+      traceStartup(join(root, 'missing')),
+    );
+    writeFileSync(
+      join(root, 'script.sh'),
+      'token=REVIEW_FAKE_TOKEN\necho "ran $((1 + 1))"\n',
+    );
+    const run = spawnSync('bash', [join(root, 'script.sh')], {
+      env: { PATH: process.env.PATH, BASH_ENV: join(root, 'startup.sh') },
+      encoding: 'utf8',
+    });
+    assert.equal(run.status, 0);
+    assert.equal(run.stdout, 'ran 2\n');
+    assert.doesNotMatch(run.stderr, /REVIEW_FAKE_TOKEN|ran/);
+  },
+);
