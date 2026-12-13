@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { TOUCH_SCREEN } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
 import {
+  blockedForSite,
   type CameraProblem,
   canFlip,
   type Chosen,
@@ -16,6 +16,7 @@ import {
 } from './capture';
 import { type RecordingFormat, recordingFormat } from './formats';
 import { inAppBrowser } from './in-app-browser';
+import { touchScreen } from './touch-screen';
 import { stillLive, watchInterruptions } from './iphone/interruptions';
 import { startTake, type Take, type TakeEnd } from './iphone/take';
 
@@ -40,7 +41,12 @@ export type Stage =
   | { at: 'in-app' }
   | { at: 'starting' }
   /** The recorder can't start or failed with nothing kept: the other ways in (BR13). */
-  | { at: 'blocked'; problem: CameraProblem | 'failed' | 'memory' }
+  | {
+      at: 'blocked';
+      problem: CameraProblem | 'failed' | 'memory';
+      /** For 'denied': the browser's setting for this site blocks it (it won't ask again). */
+      siteBlocked?: boolean;
+    }
   /** The camera is on, not recording yet. */
   | { at: 'ready' }
   | { at: 'recording' }
@@ -58,12 +64,6 @@ const STOP_BEFORE_MS = 500;
  * a reload or a new tab starts with the browser's own again, and nothing is stored.
  */
 let picked: Chosen = {};
-
-/** The lists on a computer: a phone or tablet gets Flip instead (BR10, BR18). */
-const touchScreen = () =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia(TOUCH_SCREEN).matches;
 
 /** "Recording 10 Dec 2026 14.03.mp4": the recorded file's name, as the upload shows it. */
 function takeName(format: RecordingFormat): string {
@@ -173,7 +173,11 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
         return;
       }
       if (typeof got === 'string') {
-        setStage({ at: 'blocked', problem: got });
+        // A refusal is the site's setting (Block chosen before) or not (the question closed, or
+        // the device's settings keeping the browser from the camera): each has its own steps.
+        const siteBlocked = got === 'denied' && (await blockedForSite(kind));
+        if (mine !== run.current) return;
+        setStage({ at: 'blocked', problem: got, siteBlocked });
         return;
       }
       stream.current = got;

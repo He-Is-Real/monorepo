@@ -227,6 +227,7 @@ Bring in the 24 existing testimonies. Before that:
 - ✅ Record video or audio on the share page, on a phone or a computer, then upload it like a file
 - ✅ The privacy notice says a recording stays on the device until it is used
 - ✅ On a computer, choose which camera and microphone to record with
+- ✅ The camera app button shows on phones and tablets only; a blocked camera says how to allow it again
 - ✅ Recording after uploading a file keeps that file until "Use and upload this file", also after a reload; Continue waits for the recording's upload
 - ⚪ A phone signs in from the computer's QR code to record there
 

@@ -1,7 +1,10 @@
 import { expect, test } from './policy-watch';
 import {
+  clearCalls,
   frame,
   imitate,
+  inClick,
+  order,
   person,
   recorderScreen,
   timer,
@@ -71,7 +74,7 @@ test.describe('behaviour', () => {
     test.skip(info.project.name !== 'desktop-1280', 'a computer');
   });
 
-  test('on a computer the Camera and Microphone lists switch the preview before recording, hide while recording and are kept for the visit (REQ-SHR-158, REQ-SHR-159, REQ-SHR-160)', async ({
+  test('on a computer the Camera and Microphone lists switch the preview before recording, calling getUserMedia first from the pick, hide while recording and are kept for the visit (REQ-SHR-158, REQ-SHR-159, REQ-SHR-160, REQ-SHR-165)', async ({
     page,
     request,
   }) => {
@@ -90,13 +93,17 @@ test.describe('behaviour', () => {
     );
     const first = await inPreview(page);
 
-    // The second camera: the preview turns over to it.
+    // The second camera: the preview turns over to it. getUserMedia is called first, while the
+    // pick's click is live (REQ-SHR-165).
+    await clearCalls(page);
     await pick(page, 'Camera', 1);
     await expect
       .poll(async () => (await inPreview(page)).camera)
       .not.toBe(first.camera);
     const camera = (await inPreview(page)).camera;
     expect((await lastAsked(page)).camera).toBe(camera);
+    expect(await inClick(page)).toEqual([true]);
+    expect((await order(page))[0]).toBe('gum');
     expect((await inPreview(page)).live).toBe(true);
 
     // Another microphone: the camera stays the one picked.
@@ -104,10 +111,13 @@ test.describe('behaviour', () => {
     const mics = await page.getByRole('option').count();
     await page.keyboard.press('Escape');
     expect(mics).toBeGreaterThan(1);
+    await clearCalls(page);
     await pick(page, 'Microphone', mics - 1);
     await expect
       .poll(async () => (await inPreview(page)).microphone)
       .not.toBe(first.microphone);
+    expect(await inClick(page)).toEqual([true]);
+    expect((await order(page))[0]).toBe('gum');
     expect((await inPreview(page)).camera).toBe(camera);
     const using = await inPreview(page);
 

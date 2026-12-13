@@ -153,6 +153,7 @@ export function RecordPanel({
         <Blocked
           format={format}
           problem={stage.problem}
+          siteBlocked={stage.siteBlocked}
           onTryAgain={() => void recorder.turnOn()}
           onFile={fromScreen}
           onBack={recorder.close}
