@@ -166,13 +166,19 @@ async function toVideo(page: Page) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Upload my video' }).click();
   await step(page, 'Upload your video');
-  await page.getByLabel('Title').fill('Twenty years of searching');
+  await field(page, 'Title').fill('Twenty years of searching');
 }
 
 const step = (page: Page, name: string) =>
   expect(page.getByRole('heading', { level: 2, name })).toBeFocused();
 const alert = (page: Page, text: string) =>
   page.getByRole('alert').filter({ hasText: text });
+/**
+ * A field of the step's form, by its exact name: after Reload, "Your unsaved changes" names the
+ * words it keeps ("Your unsaved title"), which a loose label match would find too.
+ */
+const field = (page: Page, name: string) =>
+  page.getByRole('textbox', { name, exact: true });
 
 /** A picture drawn in the page, as the browser encodes it (`image/jpeg` or `image/png`). */
 async function drawn(page: Page, width: number, height: number, type: string) {
@@ -292,7 +298,7 @@ test('a written story’s picture is previewed at its real shape, and the step f
 }) => {
   await person(page, request);
   await toWrite(page);
-  await page.getByLabel('Title').fill('A picture of where it happened');
+  await field(page, 'Title').fill('A picture of where it happened');
   await page
     .getByLabel('Your story')
     .fill('It happened on a hill. '.repeat(10));
@@ -332,7 +338,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -418,7 +424,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -468,7 +474,7 @@ test.describe('behaviour', () => {
   /** A written story with its text, on the Write step. */
   async function written(page: Page) {
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -484,12 +490,12 @@ test.describe('behaviour', () => {
    * as a replacement not added (nothing is asked of api-user).
    */
   const chooseUnsent = async (page: Page, width: number, height: number) => {
-    await page.getByLabel('Title').fill('');
+    await field(page, 'Title').fill('');
     await choose(page, width, height);
     await expect(
       alert(page, 'Write your title and your story first'),
     ).toBeVisible();
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
   };
   const isImageEdit = (r: { method(): string; postDataJSON(): unknown }) =>
     r.method() === 'PATCH' &&
@@ -799,7 +805,7 @@ test.describe('behaviour', () => {
     // then edits the title: its save is refused, and the page asks to reload.
     const [first] = (await me.uploads()).images;
     await me.otherTab(first.story, 1280, 720);
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
 
     // A picture chosen now is not asked for: nothing can replace the other tab's.
@@ -809,7 +815,7 @@ test.describe('behaviour', () => {
 
     // Reload: the story as it is now, the other tab's picture with it.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).not.toHaveValue(
+    await expect(field(page, 'Title')).not.toHaveValue(
       'Where it happened, on the hill',
     );
     const preview = page.locator('[data-picture-preview]');
@@ -834,7 +840,7 @@ test.describe('behaviour', () => {
 
     // Another tab takes the picture off; this tab's next save is refused.
     await me.editElsewhere(first.story, { image: null });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
     // A picture chosen now stays on this device only.
     await choose(page, 600, 1200);
@@ -864,7 +870,7 @@ test.describe('behaviour', () => {
     });
 
     await me.editElsewhere(first.story, { title: 'From the other tab' });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
     const before = patches.length;
 
@@ -877,7 +883,7 @@ test.describe('behaviour', () => {
 
     // Reload: the other tab's title, and the picture still on the story.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toBeVisible();
   });
 
@@ -917,7 +923,7 @@ test.describe('behaviour', () => {
 
     // Reload: the other tab's title, and the picture still on the story.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toBeVisible();
     expect(patches).toHaveLength(1);
   });
@@ -952,7 +958,7 @@ test.describe('behaviour', () => {
     await expect(alert(page, 'couldn’t be saved yet')).toBeVisible();
     expect(asked).toHaveLength(1);
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toHaveCount(0);
     expect(asked).toHaveLength(1);
   });
@@ -978,7 +984,7 @@ test.describe('behaviour', () => {
 
     // Another tab takes the picture off; this tab's next save is refused.
     await me.editElsewhere(first.story, { image: null });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
 
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
@@ -1273,7 +1279,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('Pixel by pixel');
+    await field(page, 'Title').fill('Pixel by pixel');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -1385,7 +1391,7 @@ test.describe('behaviour', () => {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Write your story');
       await expect(page.getByText('Picture added.')).toBeVisible();
-      await expect(page.getByLabel('Title')).toHaveValue(
+      await expect(field(page, 'Title')).toHaveValue(
         'A picture of where it happened',
       );
       const { requests, images } = await me.uploads();

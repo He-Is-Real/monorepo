@@ -1,5 +1,6 @@
 import { newIdempotencyKey } from '@/lib/api-user';
 import { PREFIX } from '@/lib/share-storage';
+import { removeKept } from './draft-kept';
 import {
   mergePatch,
   type SocialMediaSharing,
@@ -91,9 +92,13 @@ export function settleSubmit(owner: string, draftId: string) {
   }
 }
 
-/** The draft was submitted (here or elsewhere): nothing of it is kept on this device. */
+/**
+ * The draft was submitted (here or elsewhere): nothing of it is kept on this device, its
+ * "Your unsaved changes" included (REQ-SAV-006).
+ */
 export function forgetSubmitted(owner: string, draftId: string) {
   removeStored(owner, draftId);
+  removeKept(owner, draftId);
   settleSubmit(owner, draftId);
 }
 
