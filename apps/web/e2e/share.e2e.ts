@@ -1912,7 +1912,7 @@ test.describe('behaviour', () => {
     return { me, notice, save };
   }
 
-  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again then asks to reload, keeping this tab’s words under “Your unsaved changes” (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-SAV-001, REQ-SAV-006, REQ-SAV-007)', async ({
+  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again then asks to reload (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-SAV-001, REQ-SAV-007)', async ({
     page,
     request,
   }) => {
