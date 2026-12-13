@@ -182,6 +182,25 @@ test.describe('behaviour', () => {
     }).toPass();
   });
 
+  test('the story’s player may be started by a paragraph’s time before anyone touches it, yet never plays on its own (REQ-TRN-014, REQ-BRW-030)', async ({
+    page,
+  }) => {
+    await page.goto(VIDEO);
+    const player = page.locator('[data-player] iframe');
+    await expect(player).toBeVisible();
+    // Without autoplay delegated, a browser may refuse Player.js's `play` into the frame.
+    const allow = (await player.getAttribute('allow')) ?? '';
+    expect(allow.split(';').map((p) => p.trim())).toContain('autoplay');
+    // Told not to start by itself: autoplay and preload off.
+    const src = new URL((await player.getAttribute('src')) ?? '');
+    expect(src.searchParams.get('autoplay')).toBe('false');
+    expect(src.searchParams.get('preload')).toBe('false');
+    const frame = await playerFrame(page);
+    expect((await received(frame)).filter((m) => m.method === 'play')).toEqual(
+      [],
+    );
+  });
+
   test('the transcript is in the page’s HTML while closed; a story without one has no button (REQ-TRN-014)', async ({
     page,
     request,

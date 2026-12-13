@@ -85,7 +85,6 @@ for (const scheme of ['light', 'dark'] as const) {
         const src = new URL((await player.getAttribute('src')) ?? '');
         expect(src.searchParams.get('token')).toBe('stub');
         expect(src.searchParams.get('autoplay')).toBe('false');
-        expect(await player.getAttribute('allow')).not.toContain('autoplay');
         await expect(
           page.frameLocator(`iframe[title="${title}"]`).getByRole('button', {
             name: 'Play',
