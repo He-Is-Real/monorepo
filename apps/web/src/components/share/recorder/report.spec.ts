@@ -121,7 +121,7 @@ test.each([
     },
   },
 ])(
-  '$what: one report, with the outcome, error name and which devices were listed, never their names (REQ-ERR-046, REQ-SHR-165)',
+  '$what: one report, with the outcome, error name and which devices were listed, never their names (REQ-ERR-048, REQ-SHR-165)',
   async ({ gum, listed, recorder }) => {
     getUserMedia = gum();
     devices = listed;
@@ -145,7 +145,7 @@ test.each([
   },
 );
 
-test('unsupported: a browser with no getUserMedia is found at Record now, and sends the outcome alone (REQ-ERR-046)', async () => {
+test('unsupported: a browser with no getUserMedia is found at Record now, and sends the outcome alone (REQ-ERR-048)', async () => {
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: undefined,
@@ -161,7 +161,7 @@ test('unsupported: a browser with no getUserMedia is found at Record now, and se
   unmount();
 });
 
-test('unsupported: getUserMedia refusing with a TypeError sends its name and the listed devices (REQ-ERR-046)', async () => {
+test('unsupported: getUserMedia refusing with a TypeError sends its name and the listed devices (REQ-ERR-048)', async () => {
   getUserMedia = refuse('TypeError');
   const { result, unmount } = await turnOn();
   expect(result.current.stage).toMatchObject({ problem: 'unsupported' });
@@ -175,7 +175,7 @@ test('unsupported: getUserMedia refusing with a TypeError sends its name and the
   unmount();
 });
 
-test('a browser that can’t list its devices sends no listed fields, and the page shows the same (REQ-ERR-046, REQ-SHR-166)', async () => {
+test('a browser that can’t list its devices sends no listed fields, and the page shows the same (REQ-ERR-048, REQ-SHR-166)', async () => {
   getUserMedia = refuse('NotFoundError');
   devices = 'none';
   const { result, unmount } = await turnOn();
@@ -188,7 +188,7 @@ test('a browser that can’t list its devices sends no listed fields, and the pa
   unmount();
 });
 
-test('a camera that turns on sends no report (REQ-ERR-046)', async () => {
+test('a camera that turns on sends no report (REQ-ERR-048)', async () => {
   const track = {
     kind: 'video',
     readyState: 'live',
@@ -212,7 +212,7 @@ test('a camera that turns on sends no report (REQ-ERR-046)', async () => {
 });
 
 // Kept last: its report never gets an answer, so the reports' queue stays busy afterwards.
-test('a report that gets no answer changes nothing the person sees (REQ-ERR-046)', async () => {
+test('a report that gets no answer changes nothing the person sees (REQ-ERR-048)', async () => {
   global.fetch = jest.fn(
     () => new Promise<Response>(() => undefined),
   ) as unknown as typeof fetch;

@@ -75,6 +75,20 @@ else
   sudo podman pull --platform "linux/$arch" "$source" >&2
 fi
 
+# The program images the system names (bootc's bound images, today the media worker's) go into
+# the disk file with it, so a new machine runs them without downloading first. bootc install
+# copies them from root's Podman store: one named on a registry is pulled here; a localhost/ one
+# must already be there, as for the source.
+bound="$(sudo podman run --rm --platform "linux/$arch" --entrypoint sh "$source" -c \
+  'for f in /usr/lib/bootc/bound-images.d/*; do [ -e "$f" ] && sed -n "s/^Image=//p" "$f"; done; true')"
+for image in $bound; do
+  if [[ "$image" == localhost/* ]]; then
+    sudo podman image exists "$image" || die "$source names $image, which is not in root's Podman store"
+  else
+    sudo podman pull --platform "linux/$arch" "$image" >&2
+  fi
+done
+
 loop=
 finished=no
 # A desktop may mount the new partitions by itself (udisks) once the install lets go of them.

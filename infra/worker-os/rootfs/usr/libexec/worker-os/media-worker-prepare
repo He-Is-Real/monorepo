@@ -1,0 +1,137 @@
+#!/usr/bin/bash
+# Before every start of the media worker's container (media-worker.container), and as
+# `media-worker-prepare identity` whenever the certificate agent renews (media-worker-identity.path).
+# Runs as root. Docs: docs/runbooks/worker-os.md, "The media worker".
+#
+# 1. The certificate. The agent (apps/worker-agent) keeps the machine's identity in
+#    /var/lib/worker-identity, readable by its own user only, beside the machine key. This copies
+#    only what the worker signs in with into /run/media-worker/identity (memory), owned by the
+#    media-worker user: identity.json, the current certificate and its key, and Google's
+#    credential files pointing at that copy. The machine key and the agent's next key are never
+#    copied. Each file is renamed into place, so the worker and Dapr, which read the certificate
+#    again at every sign-in, never see half a file.
+#    The agent's account owns its folder, so root never opens a file there: each is read as that
+#    account (setpriv) without following a symlink (dd iflag=nofollow), after checking that the
+#    folders and files are real folders and files owned by it. A compromised agent account can
+#    then hand the worker only what it can read itself, never a file of root's such as
+#    /etc/shadow. The copy's folders are root's, so the worker's account cannot swap a path
+#    under this script either.
+# 2. The settings (`run`, the default): the environment the machine enrolled in
+#    (/var/lib/worker-identity/environment, CWA-24) and the project and service account enrolment
+#    recorded (identity.json) give the project, the account and the result writer's address; the
+#    image's own file for that environment (/usr/lib/worker-os/media-worker/<environment>.env)
+#    gives the Bunny library, the Secret Manager names and Axiom's. TRANSCRIBE_ENABLED (TC9) is
+#    the unit's own setting when a drop-in sets it, else the image's default (true on the Pi, false
+#    on a PC). Nothing secret is written: the secrets are read from Secret Manager by the worker.
+#
+# It refuses, and the unit tries again a minute later, while the machine is not enrolled, the
+# clock is not set, or the certificate is out of date (a long power cut: the agent enrols again).
+set -euo pipefail
+umask 077
+
+source_dir=/var/lib/worker-identity
+target=/run/media-worker
+copy="$target/identity"
+settings=/usr/lib/worker-os/media-worker
+
+die() {
+  echo "media-worker: $*" >&2
+  exit 1
+}
+
+id -u media-worker >/dev/null 2>&1 || die "no media-worker user"
+uid="$(id -u media-worker)"
+gid="$(id -g media-worker)"
+agent=worker-identity
+id -u "$agent" >/dev/null 2>&1 || die "no $agent user"
+agent_uid="$(id -u "$agent")"
+agent_gid="$(id -g "$agent")"
+
+# The path itself (never a symlink's target) is a directory or a non-empty regular file owned by
+# the agent's account.
+owned_by_agent() {
+  local kind="$1" path="$2" found
+  found="$(stat -c '%F:%u:%U' -- "$path" 2>/dev/null)" || die "not enrolled yet: no $path"
+  [ "${found%:*}" = "$kind:$agent_uid" ] ||
+    die "refusing $path: not a $kind owned by $agent (a ${found%%:*} owned by ${found##*:})"
+}
+
+# A file of the agent's, read as the agent's account and never through a symlink.
+read_agents() {
+  owned_by_agent "regular file" "$1"
+  setpriv --reuid="$agent_uid" --regid="$agent_gid" --clear-groups --no-new-privs \
+    dd if="$1" iflag=nofollow status=none
+}
+
+identity() {
+  local pem="$source_dir/keys/current.pem" credentials="$source_dir/credentials.json" work
+  owned_by_agent directory "$source_dir"
+  owned_by_agent directory "$source_dir/keys"
+  install -d -m 0755 "$target"
+  # Root's, so only this script changes what is in them; the worker's account may read.
+  install -d -m 0750 -o root -g "$gid" "$copy" "$copy/keys"
+  work="$(mktemp -d "$copy/.new.XXXXXX")"
+  # Google's standard files, as libs/worker-identity writes them, but naming this copy.
+  read_agents "$credentials" | jq -e --arg config "$copy/certificate_config.json" \
+    'select(.type == "external_account")
+     | .credential_source.certificate.certificate_config_location = $config' \
+    >"$work/credentials.json" || die "credentials.json is not a certificate sign-in"
+  jq -n --arg pair "$copy/keys/current.pem" \
+    '{cert_configs: {workload: {cert_path: $pair, key_path: $pair}}}' >"$work/certificate_config.json"
+  read_agents "$source_dir/identity.json" >"$work/identity.json"
+  read_agents "$pem" >"$work/current.pem"
+  chown "$uid:$gid" "$work"/*
+  chmod 0600 "$work"/*
+  # The pair first: the other files never change once written, so their order does not matter.
+  mv -f "$work/current.pem" "$copy/keys/current.pem"
+  for f in credentials.json certificate_config.json identity.json; do mv -f "$work/$f" "$copy/$f"; done
+  rmdir "$work"
+}
+
+case "${1:-run}" in
+  identity)
+    # On a renewal while the worker may not be running: copy only once a copy exists.
+    [ -d "$copy" ] || exit 0
+    identity
+    exit 0
+    ;;
+  run) ;;
+  *) die "unknown command $1 (run or identity)" ;;
+esac
+
+environment="$( { [ -e "$source_dir/environment" ] && read_agents "$source_dir/environment"; } || true)"
+[[ "$environment" =~ ^[a-z]{2,16}$ ]] || die "not enrolled yet: no environment"
+[ -r "$settings/$environment.env" ] || die "this image has no media worker settings for $environment"
+identity
+openssl x509 -checkend 0 -noout -in "$copy/keys/current.pem" >/dev/null ||
+  die "the certificate is out of date: the certificate agent enrols again (journalctl -u worker-identity)"
+
+field() {
+  jq -er --arg k "$1" '.[$k] | strings | select(test("^[A-Za-z0-9@._-]{1,128}$"))' "$copy/identity.json" ||
+    die "identity.json has no $1"
+}
+project="$(field project)"
+number="$(field projectNumber)"
+account="$(field serviceAccount)"
+region="$(sed -n 's/^WRITER_REGION=\([a-z0-9-]\{1,32\}\)$/\1/p' "$settings/$environment.env")"
+[ -n "$region" ] || die "$settings/$environment.env has no WRITER_REGION"
+
+transcribe="${TRANSCRIBE_ENABLED:-$(cat "$settings/transcribe-default")}"
+case "$transcribe" in
+  true | false) ;;
+  *) die "TRANSCRIBE_ENABLED must be true or false" ;;
+esac
+
+# The settings file Podman reads (--env-file): only plain KEY=VALUE lines from the image's file.
+{
+  grep -E '^[A-Z][A-Z0-9_]*=[A-Za-z0-9@._:/-]*$' "$settings/$environment.env" | grep -v '^WRITER_REGION='
+  echo "GCP_PROJECT=$project"
+  echo "MEDIA_WORKER_ACCOUNT=$account"
+  # Cloud Run's deterministic address for the result writer.
+  echo "RESULT_WRITER_URL=https://workflow-$number.$region.run.app"
+  echo "TRANSCRIBE_ENABLED=$transcribe"
+} >"$target/worker.env.new"
+mv -f "$target/worker.env.new" "$target/worker.env"
+printf 'MEDIA_WORKER_UID=%s\nMEDIA_WORKER_GID=%s\n' "$uid" "$gid" >"$target/unit.env.new"
+mv -f "$target/unit.env.new" "$target/unit.env"
+echo "media-worker: settings for $environment ($project), transcription $([ "$transcribe" = true ] && echo on || echo off)" >&2

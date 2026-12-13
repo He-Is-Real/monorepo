@@ -142,7 +142,7 @@ describe('api-user error reports', () => {
   // The recorder couldn't start (BR26 A, Joel 2026-12-13): the outcome the person was shown, the
   // browser's error name from a fixed list, and whether a camera and a microphone were listed.
   // Never a device's name or id.
-  it("writes a recorder that couldn't start at WARNING, with its outcome, error name and which devices were listed (REQ-ERR-046)", async () => {
+  it("writes a recorder that couldn't start at WARNING, with its outcome, error name and which devices were listed (REQ-ERR-048)", async () => {
     const reference = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25b';
     const recorder = {
       outcome: 'no_microphone',
@@ -176,7 +176,7 @@ describe('api-user error reports', () => {
     ]);
   });
 
-  it('takes a recorder report with only its outcome, when the browser gave no error and listed nothing (REQ-ERR-046)', async () => {
+  it('takes a recorder report with only its outcome, when the browser gave no error and listed nothing (REQ-ERR-048)', async () => {
     const res = await send({
       reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25c',
       route: '/share',
@@ -195,7 +195,7 @@ describe('api-user error reports', () => {
     ]);
   });
 
-  it('refuses a recorder report with a device name, an unknown error name or field, or on another kind (REQ-ERR-046)', async () => {
+  it('refuses a recorder report with a device name, an unknown error name or field, or on another kind (REQ-ERR-048)', async () => {
     const base = {
       reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25d',
       route: '/share',

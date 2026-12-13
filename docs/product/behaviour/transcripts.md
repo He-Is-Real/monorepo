@@ -36,5 +36,5 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-016** When a transcript is stored on the file a published story uses, search finds the story by the transcript's words, without its times; only the transcript of the file the story uses now is searched. [TC8]
 - **REQ-TRN-017** When the system sends a transcribe job, it puts it on a queue of its own that names no worker machine, so a long transcription never holds back a story's other media jobs. [TC9]
 - **REQ-TRN-018** Only a worker with transcription turned on takes transcribe jobs, and the first such worker to ask takes each one; a worker that cannot recognise speech does not start with transcription on. [TC9]
-- **REQ-TRN-019** In dev, the always-on Raspberry Pi worker has transcription on unless turned off, and a developer's PC worker has it off unless a developer turns it on by hand. (planned) [TC9]
-  Why: the PC is a fallback, or for testing and reproducing a bug; the Pi runs all day.
+- **REQ-TRN-019** In dev, the always-on Raspberry Pi worker has transcription on unless turned off, and a PC worker a developer starts has it off unless they turn it on by hand. [TC9]
+  Why: the PC is a fallback, or for testing and reproducing a bug; the Pi runs all day. REQ-DIR-038 says when a PC worker runs.

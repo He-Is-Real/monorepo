@@ -122,7 +122,7 @@ test.describe('behaviour', () => {
     await ready(page);
   });
 
-  test("the recorder couldn't start: one error report with the outcome, the error name and which devices were listed, never their names (REQ-ERR-046)", async ({
+  test("the recorder couldn't start: one error report with the outcome, the error name and which devices were listed, never their names (REQ-ERR-048)", async ({
     page,
     request,
   }) => {
