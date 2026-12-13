@@ -1,8 +1,10 @@
 import {
-  getLegalDocument,
   getLegalDocumentVersion,
   type LegalDocumentName,
+  legalRestartWait,
+  LegalUnavailableError,
   type LegalVersion,
+  readLegalDocument,
 } from '@/lib/legal';
 import { renderLegalMarkdown } from '@/lib/markdown';
 import { redline, type RedlineItem } from '@/lib/redline';
@@ -24,7 +26,11 @@ export type AgreementTexts =
       /** What changed from `from` to the latest; null without `from`. */
       redline: RedlineItem[] | null;
     }
-  | { ok: false };
+  | {
+      ok: false;
+      /** Set when api-public-read said the database is restarting: the seconds to wait. */
+      restartingSeconds?: number;
+    };
 
 /** A request for a text to agree to, checked: anyone can send one. */
 export interface AgreementRequest {
@@ -58,14 +64,15 @@ export function agreementRequest(
  * changed since `from` (the version the person agreed to, or the one the page showed before a
  * newer one was saved), in one go however many versions came between. Read by web's server from
  * api-public-read like every page; `from` is only a version number, nothing about who asks.
- * `{ ok: false }` when the texts can't be read.
+ * `{ ok: false }` when the texts can't be read, with the restart's estimate when that's why.
  */
 export async function readAgreementTexts({
   document,
   from,
 }: AgreementRequest): Promise<AgreementTexts> {
-  const doc = await getLegalDocument(document);
-  if (!doc) return { ok: false };
+  const doc = await readLegalDocument(document);
+  if (doc instanceof LegalUnavailableError)
+    return { ok: false, restartingSeconds: doc.restartingSeconds };
   const latest = {
     version: doc.latest.version,
     releaseDate: doc.latest.releaseDate,
@@ -76,8 +83,8 @@ export async function readAgreementTexts({
   let before;
   try {
     before = await getLegalDocumentVersion(document, from);
-  } catch {
-    return { ok: false };
+  } catch (err) {
+    return { ok: false, restartingSeconds: legalRestartWait(err) };
   }
   if (!before) return { ok: false };
   return {

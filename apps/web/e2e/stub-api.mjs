@@ -362,6 +362,11 @@ playStory('play-test-down', {
   title: 'Play test: the API is down',
   media: clip('video', '44444444-4444-4444-8444-444444444444', 1080, 1350),
 });
+playStory('play-test-restarting', {
+  primaryFormat: 'video',
+  title: 'Play test: the database is restarting',
+  media: clip('video', '45454545-4545-4545-8545-454545454545', 1920, 1080),
+});
 // Prefetch check (card-playback.e2e.ts): each run makes its own video story (POST /__test/story,
 // `prefetch-test-…`), listed only under `theme=prefetch_test`, so no two tests (or repeats) ever
 // share its read count. GET /__test/reads?slug= says how often its story was read.
@@ -421,7 +426,13 @@ for (const [slug, title, format, publishedAt] of [
 const reads = new Map();
 
 /** Listed (as cards) but not readable: the story was hidden, or the API is failing. */
-const UNREADABLE = { 'play-test-gone': 404, 'play-test-down': 503 };
+const UNREADABLE = {
+  'play-test-gone': 404,
+  'play-test-down': 503,
+  'play-test-restarting': 'restarting',
+};
+/** A heart on this id makes the cards-by-id lookup answer that the database is restarting. */
+const RESTARTING_ID = 'restarting_test';
 
 // Hearts (favourites.e2e.ts): a story per behaviour device to heart, listed only under
 // `theme=heart_test`. A test that hides a story makes its own first (POST /__test/story), listed
@@ -727,6 +738,7 @@ function listStories(mode, url, res) {
       [...p.keys()].some((k) => k !== 'id')
     )
       return problem(res, 400, 'validation_failed');
+    if (ids.includes(RESTARTING_ID)) return restarting(res);
     const asked = new Set(ids);
     return json(res, 200, {
       data: published(mode)
@@ -1035,6 +1047,7 @@ const handler = (mode) => (req, res) => {
   }
   if (match) reads.set(match[1], (reads.get(match[1]) ?? 0) + 1);
   const unreadable = match && UNREADABLE[match[1]];
+  if (unreadable === 'restarting') return restarting(res);
   if (unreadable === 503) {
     res.writeHead(503, { 'content-type': 'application/problem+json' });
     return res.end(
