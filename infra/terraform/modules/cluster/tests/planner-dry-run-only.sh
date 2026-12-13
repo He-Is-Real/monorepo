@@ -80,7 +80,7 @@ expect deny "dry-run create ConfigMap in another namespace" as_planner -n other 
 expect deny "create Namespace" as_planner create namespace evil
 echo "Anyone else is unaffected:"
 expect allow "admin creates a ConfigMap" k -n database create configmap c3 --from-literal=a=1
-if grep -qx 1 <<<"$(k -n database get configmap existing -o jsonpath='{.data.a}')"; then
+if value="$(k -n database get configmap existing -o jsonpath='{.data.a}')" && [ "$value" = 1 ]; then
   echo "ok   the planner's patch never landed"
 else
   echo "FAIL the planner's patch landed"
