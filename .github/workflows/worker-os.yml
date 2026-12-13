@@ -10,10 +10,13 @@ name: Worker OS
 #    worker-os-pc and worker-os-pi, each naming the worker image by digest. Each job also makes
 #    its machine's disk file (tools/scripts/worker-disk.sh), with the worker image in it, on a
 #    runner of that machine's processor because bootc cannot install an image under emulation.
+#    bootc pulls the worker into the disk file from the registry, as a machine's update does
+#    (tools/scripts/worker-bound-images.sh says why it cannot copy it from Podman's store).
 #
-# A pull request builds and tests both with a read-only token, and its operating system names the
-# worker image built in the same job (or, when the worker did not change, the published dev
-# digest). It keeps both disk files as artifacts for 7 days. A merge to main pushes the worker
+# A pull request builds and tests both with a read-only token. It tests the worker image it built
+# on its own, and its operating system names the published dev worker by digest, so its disk
+# files are made exactly as a merge makes them; tools/scripts/worker-bound-image-check.sh checks
+# that worker first. It keeps both disk files as artifacts for 7 days. A merge to main pushes the worker
 # image (commit and dev tags, one multi-platform index), then builds the operating system naming
 # that index's digest (or the current dev digest when only the operating system changed), pushes
 # both, moves their dev tag, which the machines follow (CWA-16), and publishes both disk files as
@@ -21,8 +24,8 @@ name: Worker OS
 #
 # Podman, where the rest of the repository uses Docker: bootc reads images from Podman's store
 # (containers-storage). The operating system builds as root, because bootc install reads root's
-# store; the worker image builds and is tested rootless, and is copied into root's store where
-# the operating system needs it. The runner's own Podman, from Ubuntu's archive if it lacks it.
+# store; the worker image builds and is tested rootless. The runner's own Podman, from Ubuntu's
+# archive if it lacks it.
 
 on:
   pull_request:
@@ -86,7 +89,8 @@ jobs:
           echo "Worker image changed: $worker" >> "$GITHUB_STEP_SUMMARY"
 
   # Pull requests: build and test, read-only. One job per machine: the worker image (when it
-  # changed) and its tests, then the operating system naming it, then the disk file.
+  # changed) and its tests, then the operating system naming the published dev worker, then the
+  # disk file.
   build:
     needs: changes
     if: github.event_name == 'pull_request'
@@ -95,9 +99,11 @@ jobs:
       matrix:
         include:
           - machine: pc
+            arch: amd64
             platform: linux/amd64
             runner: ubuntu-24.04
           - machine: pi
+            arch: arm64
             platform: linux/arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
@@ -118,6 +124,23 @@ jobs:
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
           command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
           podman --version
+      # The published dev worker, by its multi-platform index's digest, as a merge that changes
+      # only the operating system names it (public package, read anonymously). Not this pull
+      # request's own worker: a disk file can carry a local build only by a copy from Podman's
+      # store (--bound-images stored), which no merge uses, so the disk file would not prove the
+      # merge's way.
+      - name: Choose the worker image
+        id: worker
+        run: |
+          digest="sha256:$(skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
+          echo "image=$WORKER@$digest" >> "$GITHUB_OUTPUT"
+      # bootc fetches it the way worker-disk.sh asks, into this machine's store, and the machine's
+      # unit finds it there: a minute here, where the disk file below fails after the whole build.
+      - name: Check bootc can carry the worker image
+        env:
+          ARCH: ${{ matrix.arch }}
+          WORKER_IMAGE: ${{ steps.worker.outputs.image }}
+        run: tools/scripts/worker-bound-image-check.sh --arch "$ARCH" "$WORKER_IMAGE"
       - name: Build the worker image
         if: env.CHANGED == 'true'
         env:
@@ -135,17 +158,6 @@ jobs:
         env:
           MEDIA_WORKER_IMAGE: localhost/media-worker:build
         run: pnpm nx run media-worker:image-test --output-style=static
-      - name: Choose the worker image
-        id: worker
-        run: |
-          if [ "$CHANGED" = true ]; then
-            podman save localhost/media-worker:build | sudo podman load -q
-            echo "image=localhost/media-worker:build" >> "$GITHUB_OUTPUT"
-          else
-            # The published dev tag's index digest (public package, read anonymously).
-            digest="sha256:$(skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
-            echo "image=$WORKER@$digest" >> "$GITHUB_OUTPUT"
-          fi
       # The certificate agent (apps/worker-agent), built into one file the image copies.
       - name: Build the certificate agent
         run: pnpm nx run worker-agent:image-file --output-style=static
@@ -231,7 +243,8 @@ jobs:
           echo "| $ARCH | \`$WORKER@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
 
   # Both platforms under one name: the commit's tag stays, so any build can be named later; dev
-  # moves. The operating system names this index by its digest.
+  # moves. The operating system names this index by its digest; bootc pulls the machine's own
+  # platform from it, at install and at update.
   worker-index:
     needs: worker
     runs-on: ubuntu-24.04
@@ -302,8 +315,9 @@ jobs:
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
           command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
           sudo podman --version
-      # Before the disk file, which pulls the worker image: on the first merge its package is
-      # still private until the owner makes it public.
+      # Root's sign-in, for reading the dev worker below and for the push. The disk file's bootc
+      # pulls the worker without it (bootc reads only its own sign-in file), so the worker's
+      # package must stay public (CWA-3).
       - name: Sign in to the registry
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -103,13 +103,17 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 
 The workflow `.github/workflows/worker-os.yml` builds, in order, the worker image (only when its
 inputs changed: `apps/media-worker/`, the libraries it imports, the lockfile), then both system
-images naming it, then both disk files, on each pull request that touches them, and keeps the
-files as that run's artifacts for 7 days. Each platform builds on a runner of its own processor,
-and the worker image is tested there before anything uses it (its recogniser on a spoken
-sentence, its ffmpeg on a picture video). On a merge to main it pushes the worker image (tags
+images, then both disk files, on each pull request that touches them, and keeps the files as that
+run's artifacts for 7 days. Each platform builds on a runner of its own processor, and the worker
+image is tested there before anything uses it (its recogniser on a spoken sentence, its ffmpeg on
+a picture video). A pull request's system images name the published `dev` worker by digest, not
+the worker it built, so its disk files are made exactly as a merge makes them; first,
+`tools/scripts/worker-bound-image-check.sh` checks that bootc can fetch that worker for each
+machine and that the machine's unit finds it. On a merge to main it pushes the worker image (tags
 `sha-<commit>` and `dev`, one multi-platform index for both processors), then both system images,
 which name that index by its digest, or the worker's current `dev` digest when only the system
-changed. All three are public packages on GitHub's container registry, tagged `dev` and
+changed. bootc takes each machine's own platform from the index: `bootc upgrade` on a machine and
+`bootc install --bound-images pull` in the disk script both pull it from the registry. All three are public packages on GitHub's container registry, tagged `dev` and
 `sha-<commit>` (CWA-3). It then publishes both disk files, which hold the worker image too, as a
 public pre-release named `worker-os-<date>-<commit>` (CWA-41).
 
@@ -334,7 +338,14 @@ How it is put together:
   `media-worker.service`) names the worker image by digest. That file is also a bootc bound
   image (`/usr/lib/bootc/bound-images.d/`): an update downloads the image before the machine
   restarts into the new system, into bootc's own store (`/usr/lib/bootc/storage`), and the unit
-  never pulls. A disk file holds it already.
+  never pulls. A disk file holds it already: the disk script has bootc pull it from the registry
+  into the disk's store, the same way.
+- The name is the digest of the worker's multi-platform index, the same for both machines; the
+  pull takes the machine's own platform, and Podman finds the image by that name afterwards.
+  bootc cannot copy an image named by digest out of a Podman store (`bootc install
+  --bound-images stored`): the copy refuses with "Digest of source image's manifest would not
+  match destination reference", or, for a platform's own digest, "would require changing layer
+  representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
 - On the Pi, `media-worker.path` starts it once enrolment has written
   `/var/lib/worker-identity/environment`. A PC's image does not enable that path.
 - Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
@@ -429,7 +440,8 @@ sudo podman run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/w
 ```
 
 To try a change to the worker, build the worker image first, test it as CI does, and name it
-instead. The disk script and `bootc install` copy it from root's Podman store, so copy it there:
+instead. For a local worker, the disk script has `bootc install` copy it from root's Podman store
+(`--bound-images stored`; a name by tag copies, unlike one by digest), so copy it there:
 
 ```bash
 pnpm nx run media-worker:prune
@@ -453,9 +465,10 @@ minute and the Pi image about 2 minutes. Each is about 3.5 GB unpacked.
 
 The same image runs as a virtual machine (CWA-25). Install it to a file, then start the file with
 QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 8 GB of free disk.
-`bootc install` copies the worker image the system names from root's Podman store: pull it there
-first (`sudo podman pull <the image's MEDIA_WORKER_IMAGE>`), or build it there as above. The disk
-script does this by itself. The virtual machine is a PC: its worker stays stopped until you start
+`--bound-images pull` below has bootc pull the worker image the system names from the registry.
+For a system that names a local worker (`localhost/media-worker:<tag>`), give
+`--bound-images stored` instead, with that worker in root's Podman store as above. The disk script
+picks the right one by itself. The virtual machine is a PC: its worker stays stopped until you start
 it ("The media worker").
 Run it from the checkout's root: the disk, firmware settings and shell socket go in
 `tmp/worker-os-vm/`, which git ignores.
@@ -467,7 +480,7 @@ loop=$(sudo losetup -fP --show pc.img)
 sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t \
   -v /dev:/dev -v /run/udev:/run/udev:ro -v /var/lib/containers:/var/lib/containers \
   localhost/worker-os-pc bootc install to-disk --wipe --generic-image \
-  --target-imgref ghcr.io/he-is-real/worker-os-pc:dev \
+  --target-imgref ghcr.io/he-is-real/worker-os-pc:dev --bound-images pull \
   --karg console=ttyS0 --karg systemd.debug_shell=ttyS1 "$loop"
 sudo losetup -d "$loop"    # unmount first if your desktop mounted its partitions
 cp /usr/share/edk2/ovmf/OVMF_VARS.fd vars.fd
@@ -568,7 +581,8 @@ an Arm computer, as CI does on its Arm runner, and a PC's on an Intel or AMD one
 the Pi's file instead ("Get a disk file").
 
 The script makes an 8 GiB file, runs `bootc install to-disk --wipe --generic-image` inside the
-image against it, copies the Pi's start files onto the first partition for a Pi, and compresses it
+image against it (with `--bound-images pull` when the system names the worker on the registry, so
+bootc pulls it into the disk; `stored` for a local worker, copied from root's store), copies the Pi's start files onto the first partition for a Pi, and compresses it
 with `xz -T0`. An `--output` ending in `.img` leaves it uncompressed, for a virtual machine.
 
 ## Beside another system on the same stick

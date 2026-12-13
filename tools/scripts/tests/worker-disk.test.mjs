@@ -171,21 +171,38 @@ test('pulls the PC dev tag by default', () => {
   assert.ok(existsSync(output));
 });
 
-test('puts the images the system names into the disk file: pulls one on a registry, refuses a local one that is not there', () => {
+test('a worker on a registry, by digest, goes into the disk file the way an update brings it: bootc pulls it (CWA-13)', () => {
+  // bootc cannot copy an image named by digest out of root's store (--bound-images stored):
+  // "Digest of source image's manifest would not match destination reference". So bootc
+  // pulls it straight into the disk file's own store, and this script does not pull it first.
   const worker = 'ghcr.io/he-is-real/media-worker@sha256:' + 'a'.repeat(64);
-  const pulled = run(['--target', 'pc', '--output', join(work, 'bound.img')], {
+  const r = run(['--target', 'pc', '--output', join(work, 'bound.img')], {
     bound: worker,
   });
-  assert.equal(pulled.status, 0, pulled.stderr);
-  const pull = pulled.lines.indexOf(
-    `sudo podman pull --platform linux/amd64 ${worker}`,
-  );
-  const install = pulled.lines.findIndex((l) =>
+  assert.equal(r.status, 0, r.stderr);
+  const install = r.lines.find((l) =>
     l.startsWith('sudo podman run --rm --privileged'),
   );
-  assert.ok(pull >= 0 && pull < install, pulled.lines.join('\n'));
+  assert.match(install, / -e BOUND_IMAGES=pull /);
+  // ... which the install inside the container hands to bootc.
+  assert.match(
+    readFileSync(script, 'utf8'),
+    /bootc install to-disk [^\n]*\\\n\s+--bound-images "\$BOUND_IMAGES" "\$DEVICE"/,
+  );
+  assert.ok(!r.lines.some((l) => l.includes(`pull --platform linux/amd64 ${worker}`)), r.lines.join('\n'));
+});
 
+test("a worker built on this machine is copied from root's Podman store, and refused when it is not there", () => {
   const local = 'localhost/media-worker:build';
+  const stored = run(['--target', 'pc', '--output', join(work, 'local.img')], {
+    bound: local,
+  });
+  assert.equal(stored.status, 0, stored.stderr);
+  const install = stored.lines.find((l) =>
+    l.startsWith('sudo podman run --rm --privileged'),
+  );
+  assert.match(install, / -e BOUND_IMAGES=stored /);
+
   const missing = run(
     ['--target', 'pc', '--output', join(work, 'missing.img')],
     { bound: local, missing: local },
@@ -196,6 +213,15 @@ test('puts the images the system names into the disk file: pulls one on a regist
     /names localhost\/media-worker:build, which is not in root's Podman store/,
   );
   assert.ok(!missing.lines.some((l) => l.startsWith('sudo losetup')));
+});
+
+test('refuses a system that names both a local image and one on a registry: bootc fetches them all one way', () => {
+  const r = run(['--target', 'pc', '--output', join(work, 'mixed.img')], {
+    bound: `localhost/media-worker:build ghcr.io/he-is-real/other@sha256:${'b'.repeat(64)}`,
+  });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /both local images and images on a registry/);
+  assert.ok(!r.lines.some((l) => l.startsWith('sudo losetup')));
 });
 
 test('a failed install leaves no loop device and no half-made file', () => {
