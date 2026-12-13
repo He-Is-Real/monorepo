@@ -1,7 +1,10 @@
 /**
  * The media worker's own Google identity (Joel, 2026-11-08): a certificate from our
- * authority instead of anyone's gcloud login. Set up once per machine with
- * `tools/scripts/worker-identity.sh enrol <machine>`; from then on the worker renews it itself.
+ * authority instead of anyone's gcloud login. On a developer's PC it is set up once with
+ * `tools/scripts/worker-identity.sh enrol <machine>`, and the worker renews it itself. On a worker
+ * machine the certificate agent (apps/worker-agent) enrols and renews it, and the worker only
+ * reads it (IDENTITY_RENEWAL=agent): two renewers of one certificate would refuse each other's
+ * next renewal ("newest only").
  */
 import { readFile } from 'node:fs/promises';
 import {
@@ -33,6 +36,19 @@ export async function workerIdentity(
     await readFile(store.credentialsPath, 'utf8'),
   ) as Record<string, unknown>;
   const idToken = idTokens(credentials, info.serviceAccount);
+  const google = serviceAccountClient(credentials);
+  const renewal = env['IDENTITY_RENEWAL'] ?? 'worker';
+  if (renewal === 'agent') {
+    return {
+      serviceAccount: info.serviceAccount,
+      idToken,
+      google,
+      stop: () => undefined,
+    };
+  }
+  if (renewal !== 'worker') {
+    throw new Error('IDENTITY_RENEWAL must be worker or agent');
+  }
   const hours = Number(env['IDENTITY_RENEW_HOURS'] ?? DEFAULT_RENEW_HOURS);
   // Node's timers hold at most about 24.8 days (MAX_TIMER_MS); refuse more at start-up.
   if (!(hours > 0 && hours * 3600_000 <= MAX_TIMER_MS)) {
@@ -54,7 +70,7 @@ export async function workerIdentity(
   return {
     serviceAccount: info.serviceAccount,
     idToken,
-    google: serviceAccountClient(credentials),
+    google,
     stop,
   };
 }

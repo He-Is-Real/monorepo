@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
-import { ParakeetRecogniser } from './parakeet';
+import { LocalParakeetRecogniser, ParakeetRecogniser } from './parakeet';
 import { FfmpegRenderer } from './render';
 import { workerServer } from './server';
 import { RenderSlot } from './render-job';
@@ -98,7 +98,7 @@ async function main() {
     defaultPicture,
     port,
     appApiToken,
-    recogniserImage,
+    recogniser: recogniserSetting,
   } = workerSettings();
   const audience = writerUrl.origin;
 
@@ -131,14 +131,19 @@ async function main() {
     workDir,
     defaultPicture,
   });
-  // Transcription (TC9): only with the recogniser's image on this machine; otherwise the worker
-  // doesn't start, rather than take transcribe jobs it would fail.
+  // Transcription (TC9): only with a recogniser that can run here; otherwise the worker doesn't
+  // start, rather than take transcribe jobs it would fail.
   let transcriber: SoundTranscriber | null = null;
-  if (recogniserImage) {
-    const recogniser = new ParakeetRecogniser(recogniserImage);
+  if (recogniserSetting) {
+    const recogniser =
+      'script' in recogniserSetting
+        ? new LocalParakeetRecogniser(recogniserSetting.script)
+        : new ParakeetRecogniser(recogniserSetting.image);
     if (!(await recogniser.ready())) {
       throw new Error(
-        'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
+        'script' in recogniserSetting
+          ? 'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing'
+          : 'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
       );
     }
     transcriber = new SoundTranscriber({ bunny, recogniser, workDir });

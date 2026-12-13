@@ -1,5 +1,6 @@
 import {
   isImageName,
+  LocalParakeetRecogniser,
   ParakeetRecogniser,
   parseRecognition,
   RecogniserUnavailable,
@@ -120,6 +121,91 @@ describe('the Parakeet recogniser', () => {
     expect(isImageName('media-recogniser')).toBe(false);
     expect(isImageName('ghcr.io/x/y:dev --privileged')).toBe(false);
     expect(() => new ParakeetRecogniser('--privileged')).toThrow();
+  });
+});
+
+describe('the recogniser inside the worker image', () => {
+  const SCRIPT = '/opt/recogniser/recognise.py';
+  const local = (result: RunResult) => {
+    const calls: {
+      command: string;
+      args: readonly string[];
+      env?: NodeJS.ProcessEnv;
+    }[] = [];
+    const recogniser = new LocalParakeetRecogniser(
+      SCRIPT,
+      async (command, args, limits) => {
+        calls.push({ command, args, env: limits.env });
+        return result;
+      },
+    );
+    return { calls, recogniser };
+  };
+
+  it('runs recognise.py on the file with no network and none of the worker’s settings, tokens or credentials in its environment, and reads its answer (REQ-TRN-010)', async () => {
+    const saved = { ...process.env };
+    process.env['APP_API_TOKEN'] = 'secret-token';
+    process.env['GOOGLE_APPLICATION_CREDENTIALS'] = '/run/identity/creds.json';
+    process.env['TMPDIR'] = '/work';
+    try {
+      const { calls, recogniser } = local({ code: 0, stdout: LINE });
+      await expect(
+        recogniser.recognise('/work/transcribe-abc/sound.mp4'),
+      ).resolves.toMatchObject({ language: 'en' });
+      expect(calls[0].command).toBe('unshare');
+      expect(calls[0].args).toEqual([
+        '--user',
+        '--net',
+        '--',
+        'python3',
+        '-I',
+        SCRIPT,
+        '/work/transcribe-abc/sound.mp4',
+      ]);
+      const env = calls[0].env ?? {};
+      expect(env['TMPDIR']).toBe('/work');
+      expect(env['HF_HUB_OFFLINE']).toBe('1');
+      expect(env['ORT_DISABLE_TELEMETRY']).toBe('1');
+      expect(env).not.toHaveProperty('APP_API_TOKEN');
+      expect(env).not.toHaveProperty('GOOGLE_APPLICATION_CREDENTIALS');
+    } finally {
+      process.env = saved;
+    }
+  });
+
+  it('tells the recogniser missing apart from a failed recognition, so the job’s tries aren’t used up (REQ-TRN-018)', async () => {
+    const missing = local({ code: null, stdout: '', startError: 'ENOENT' });
+    const err = await missing.recogniser
+      .recognise('/w/j/sound.mp4')
+      .catch((e) => e);
+    expect(err).toBeInstanceOf(RecogniserUnavailable);
+    const failed = local({ code: 1, stdout: '' });
+    const err2 = await failed.recogniser
+      .recognise('/w/j/sound.mp4')
+      .catch((e) => e);
+    expect(err2).not.toBeInstanceOf(RecogniserUnavailable);
+  });
+
+  it('is ready only when it can run without network, Python imports the recogniser’s packages and the script is there (REQ-TRN-018)', async () => {
+    const there = local({ code: 0, stdout: '' });
+    await expect(there.recogniser.ready()).resolves.toBe(true);
+    expect(there.calls[0].command).toBe('unshare');
+    expect(there.calls[0].args.slice(0, 6)).toEqual([
+      '--user',
+      '--net',
+      '--',
+      'python3',
+      '-I',
+      '-c',
+    ]);
+    expect(there.calls[0].args.at(-1)).toBe(SCRIPT);
+    await expect(
+      local({ code: 1, stdout: '' }).recogniser.ready(),
+    ).resolves.toBe(false);
+  });
+
+  it('refuses a relative script path', () => {
+    expect(() => new LocalParakeetRecogniser('recognise.py')).toThrow();
   });
 });
 

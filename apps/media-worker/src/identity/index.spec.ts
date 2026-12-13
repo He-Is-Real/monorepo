@@ -140,4 +140,29 @@ describe('the worker’s identity at start-up', () => {
       start({ WORKER_IDENTITY_DIR: join(dir, 'nothing-here') }),
     ).rejects.toThrow(/ENOENT/);
   });
+
+  it('only reads the certificate when the machine’s agent renews it, so the two never refuse each other', async () => {
+    const env = {
+      ...(await enrolled({ signerUrl: 'http://not-used.example' })),
+      IDENTITY_RENEWAL: 'agent',
+      IDENTITY_RENEW_HOURS: '0',
+    };
+    const store = new IdentityStore(env.WORKER_IDENTITY_DIR);
+    const before = await store.current();
+    const identity = await start(env);
+    expect(identity.serviceAccount).toBe(info.serviceAccount);
+    identity.stop();
+    expect(await store.current()).toEqual(before);
+    expect(await store.pending()).toBeNull();
+    expect(lines).toEqual([]);
+  });
+
+  it.each(['', 'none', 'Agent'])(
+    'refuses IDENTITY_RENEWAL set to %j: a typo never leaves a certificate unrenewed',
+    async (value) => {
+      await expect(
+        start({ ...(await enrolled()), IDENTITY_RENEWAL: value }),
+      ).rejects.toThrow('IDENTITY_RENEWAL must be worker or agent');
+    },
+  );
 });

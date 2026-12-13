@@ -4,6 +4,9 @@
 # onnxruntime 1.32.0, the same model files). One build file, two platforms: linux/amd64 (a PC)
 # and linux/arm64 (the Pi). CI builds both, tests both on a spoken sentence and, on a merge to
 # main, pushes ghcr.io/he-is-real/media-recogniser (.github/workflows/media-recogniser.yml).
+# This image is for a developer's PC (tools/scripts/media-worker.sh); a worker machine runs the
+# same script, packages and models inside the worker image (../image/Containerfile, CWA-31). Keep
+# the base and requirements.txt the same in both.
 #
 # The media worker runs it once per transcribe job (src/parakeet.ts), with no network, a
 # read-only root and the job's folder read-only:
@@ -33,35 +36,16 @@ COPY requirements.txt /app/requirements.txt
 RUN set -eux; \
     pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary=:all: \
       -r /app/requirements.txt; \
-    python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"
+    ORT_DISABLE_TELEMETRY=1 python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"
 
-# The models (Hugging Face, by commit, each file checked). Parakeet TDT 0.6B v3 int8, exported to
-# ONNX by onnx-asr's author (CC-BY-4.0, NVIDIA's model: attribution in the image's labels and
-# docs/runbooks/media.md), at the revision the Pi test used; and the Silero voice detector (MIT),
-# likewise.
-ARG PARAKEET_REPO=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
-ARG SILERO_REPO=https://huggingface.co/istupakov/silero-vad-onnx/resolve/97001b57f56c1d04527594beeeafa6f5f21466dc
-RUN set -eux; \
-    mkdir -p /models/parakeet /models/silero; \
-    fetch() { \
-      python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$1" "$2"; \
-      echo "$3  $2" | sha256sum -c; \
-    }; \
-    fetch "$PARAKEET_REPO/config.json" /models/parakeet/config.json \
-      666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466; \
-    fetch "$PARAKEET_REPO/vocab.txt" /models/parakeet/vocab.txt \
-      d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d; \
-    fetch "$PARAKEET_REPO/encoder-model.int8.onnx" /models/parakeet/encoder-model.int8.onnx \
-      6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09; \
-    fetch "$PARAKEET_REPO/decoder_joint-model.int8.onnx" /models/parakeet/decoder_joint-model.int8.onnx \
-      eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70; \
-    fetch "$SILERO_REPO/config.json" /models/silero/config.json \
-      1094039d370c82889582ba739a3d1caac5754c8b3a17a66a534200c9f72086e2; \
-    fetch "$SILERO_REPO/silero_vad.onnx" /models/silero/silero_vad.onnx \
-      f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31; \
-    chmod -R a+rX /models
+# The models, by Hugging Face commit, each file checked (fetch-models.sh, shared with the worker
+# image).
+COPY fetch-models.sh /tmp/fetch-models.sh
+RUN sh /tmp/fetch-models.sh && rm /tmp/fetch-models.sh
 
 COPY recognise.py /app/recognise.py
 # Offline at run time: nothing may try to fetch a model.
-ENV HF_HUB_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# onnxruntime's Linux builds send usage events to Microsoft unless ORT_DISABLE_TELEMETRY is set (the
+# container has no network anyway).
+ENV HF_HUB_OFFLINE=1 ORT_DISABLE_TELEMETRY=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 ENTRYPOINT ["python", "/app/recognise.py"]

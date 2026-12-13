@@ -2,14 +2,19 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "outDir": "./out-tsc/vitest",
-    "types": ["vitest/globals", "node"]
+    "types": [
+      "vitest/globals",
+      "node"
+    ]
   },
   "include": [
     "vitest.config.mts",
     "src/**/*.spec.ts",
     "src/**/*.d.ts",
     "vitest.compat.config.mts",
-    "compat/**/*.ts"
+    "compat/**/*.ts",
+    "vitest.image.config.mts",
+    "image/**/*.ts"
   ],
   "references": [
     {
