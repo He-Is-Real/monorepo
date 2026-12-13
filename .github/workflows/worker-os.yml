@@ -302,6 +302,13 @@ jobs:
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
           command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
           sudo podman --version
+      # Before the disk file, which pulls the worker image: on the first merge its package is
+      # still private until the owner makes it public.
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
       - name: Choose the worker image
         id: worker
         env:
@@ -310,7 +317,8 @@ jobs:
           if [ -n "$PUSHED" ]; then
             echo "image=$PUSHED" >> "$GITHUB_OUTPUT"
           else
-            digest="sha256:$(skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
+            # As root, with the sign-in above.
+            digest="sha256:$(sudo skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
             echo "image=$WORKER@$digest" >> "$GITHUB_OUTPUT"
           fi
       - name: Build the ${{ matrix.machine }} image
@@ -332,11 +340,8 @@ jobs:
             --output "worker-os-$MACHINE.img.xz"
       - name: Push and move the dev tag
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
           MACHINE: ${{ matrix.machine }}
         run: |
-          printf '%s' "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
           image="$REGISTRY/worker-os-$MACHINE"
           # The commit tag stays, so any build can be named later; dev moves.
           for tag in "sha-${GITHUB_SHA::12}" dev; do
