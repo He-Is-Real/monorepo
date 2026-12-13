@@ -131,7 +131,26 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_amara',
     format: 'video',
     themes: ['healing', 'loss', 'faith', 'forgiveness', 'peace'],
-    media: { clip: 'clip-03', processing: 'ready' },
+    // A made-up transcript for its 15-second clip (the clip itself is a tone): the story page's
+    // Transcript button and panel on dev (REQ-TRN-014).
+    media: {
+      clip: 'clip-03',
+      processing: 'ready',
+      transcript: [
+        {
+          startMs: 0,
+          text: 'This is a test transcript for a dummy video. Nobody said these words.',
+        },
+        {
+          startMs: 5200,
+          text: 'Its second paragraph starts five seconds in, to check the times and the shading.',
+        },
+        {
+          startMs: 10400,
+          text: 'And the last paragraph starts just after ten seconds.',
+        },
+      ],
+    },
     status: 'approved',
     reviews: [
       { decision: 'request_changes', feedback: FEEDBACK_CHANGES },

@@ -687,7 +687,8 @@ components:
       type: object
       description: |
         Public detail view, read only from published stories in the `story` table. Never holds the submitter,
-        consent, raw transcript, moderation data or quality signal.
+        consent, moderation data or quality signal. Its `transcript` is the published file's, which
+        everyone may read (TC3).
       required:
         [
           id,
@@ -696,6 +697,7 @@ components:
           description,
           primaryFormat,
           media,
+          transcript,
           themes,
           publishedAt,
           version,
@@ -727,6 +729,15 @@ components:
           oneOf:
             - $ref: '#/components/schemas/StoryImage'
             - type: 'null'
+        transcript:
+          type: [array, 'null']
+          description: |
+            The transcript of the video or audio file the story uses now (TC1, TC3; REQ-TRN-012):
+            its paragraphs in time order, as stored, for the story page's Transcript panel
+            (REQ-TRN-014). `null` for a written story, or while the file has no transcript (yet).
+            Only here: story cards (`StorySummary`) never carry it.
+          items:
+            $ref: '#/components/schemas/TranscriptParagraph'
         themes:
           type: array
           items:

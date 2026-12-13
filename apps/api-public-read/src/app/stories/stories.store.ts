@@ -13,15 +13,18 @@ import {
   type SummaryRow,
 } from '@heisreal/story-cards';
 import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
+import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import type { Surreal } from 'surrealdb';
 import type { BrowseQuery } from './browse.query';
 import type { StoryPublic } from './stories.controller';
 
 // Approved stories only (isPublished), and only the published fields (its files: playback
-// fields, never `processing`).
+// fields, never `processing`). The transcript of the file the story uses now (TC3, REQ-TRN-012),
+// on the story page only: cards and browse never carry it.
 const BY_SLUG = `
   SELECT record::id(id) AS id, slug, title, description, body, bylineName, primaryFormat,
     ${FILE_FIELDS},
+    IF mediaFile != NONE { mediaFile.transcript } AS transcript,
     currentStatus.publishedAt AS publishedAt, updatedAt, version,
     (SELECT record::id(id) AS id, name FROM theme
       WHERE id IN $parent.themeRefs ORDER BY name) AS themes
@@ -178,9 +181,10 @@ const RELATED = `
 /** One published story as read, before its links are signed. */
 export type StoryRow = Omit<
   StoryPublic,
-  'body' | 'bylineName' | 'media' | 'image'
+  'body' | 'bylineName' | 'media' | 'image' | 'transcript'
 > & {
   body?: string;
+  transcript?: TranscriptParagraph[];
   bylineName?: string;
   media?: StoredMedia[];
   image?: StoredImage;
