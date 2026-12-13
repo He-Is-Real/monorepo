@@ -24,6 +24,13 @@ export interface StoryImage {
   height: number;
 }
 
+/** `TranscriptParagraph`: one paragraph of a file's transcript (TC1). */
+export interface TranscriptParagraph {
+  /** Where it starts, in whole milliseconds from the start of the file. */
+  startMs: number;
+  text: string;
+}
+
 /** `StoryPublic` in libs/contracts/openapi/components.yaml. */
 export interface PublicStory {
   id: string;
@@ -35,6 +42,8 @@ export interface PublicStory {
   primaryFormat: 'video' | 'audio' | 'written';
   media: MediaPlayback[];
   image: StoryImage | null;
+  /** The transcript of the file the story uses (TC3); `null` when none. */
+  transcript?: TranscriptParagraph[] | null;
   themes: { id: string; name: string }[];
   publishedAt: string;
   version: number;
@@ -82,6 +91,18 @@ function isImage(value: unknown): boolean {
   );
 }
 
+function isTranscript(value: unknown): boolean {
+  return (
+    value === null ||
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.every(
+        (p: Partial<TranscriptParagraph> | null) =>
+          typeof p?.startMs === 'number' && typeof p.text === 'string',
+      ))
+  );
+}
+
 function isPublicStory(value: unknown): value is PublicStory {
   const s = value as Partial<PublicStory> | null;
   return (
@@ -92,6 +113,7 @@ function isPublicStory(value: unknown): value is PublicStory {
     Array.isArray(s.themes) &&
     (s.media === undefined || Array.isArray(s.media)) &&
     isImage(s.image) &&
+    isTranscript(s.transcript) &&
     typeof s.publishedAt === 'string'
   );
 }

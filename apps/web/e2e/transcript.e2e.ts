@@ -1,0 +1,206 @@
+import {
+  expect,
+  type Frame,
+  type Locator,
+  type Page,
+  test,
+} from './policy-watch';
+import { BEHAVIOUR_DEVICES } from './devices';
+import { expectNoHorizontalOverflow, expectTarget } from './helpers';
+
+// The story page's transcript (REQ-TRN-014; TC1, mockups 2 and 7). Stub stories:
+// `transcript-video` (16:9, paragraphs from 0:00 to 1:02:05) and `transcript-audio` have
+// transcripts; `video-story` has none. The stub's player (stub-api.mjs) speaks Player.js as
+// Bunny's does: tests read what it received and move its time.
+
+const VIDEO = '/stories/transcript-video';
+/** From 1024 px the open transcript sits beside the player. */
+const WIDE = 1024;
+
+const transcriptButton = (page: Page) =>
+  page.getByRole('button', { name: 'Transcript', exact: true });
+const panel = (page: Page) => page.locator('[data-transcript]');
+const paragraph = (page: Page, time: string) =>
+  panel(page)
+    .locator('li')
+    .filter({ has: page.getByRole('button', { name: `Play from ${time}` }) });
+
+/** Presses the button until the page has hydrated and it says it's open (or closed). */
+async function toggle(page: Page, open: boolean) {
+  const button = transcriptButton(page);
+  await expect(async () => {
+    if ((await button.getAttribute('aria-expanded')) !== String(open))
+      await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', String(open), {
+      timeout: 1_000,
+    });
+  }).toPass();
+}
+
+/** The story's player frame, once it has loaded the stub player. */
+async function playerFrame(page: Page): Promise<Frame> {
+  let found: Frame | undefined;
+  await expect
+    .poll(() => {
+      found = page.frames().find((f) => f.url().includes('/embed/1/8888'));
+      return found?.url() ?? '';
+    })
+    .toContain('/embed/');
+  return found as Frame;
+}
+
+const received = (frame: Frame) =>
+  frame.evaluate(
+    () =>
+      (window as unknown as { received: { method: string; value?: unknown }[] })
+        .received,
+  );
+const emitTime = (frame: Frame, seconds: number) =>
+  frame.evaluate(
+    (s) => (window as unknown as { emitTime(s: number): void }).emitTime(s),
+    seconds,
+  );
+
+async function box(locator: Locator) {
+  const b = await locator.boundingBox();
+  if (!b) throw new Error('not shown');
+  return b;
+}
+
+test('a story with a transcript shows a Transcript button beside Share, closed at first; open, it sits beside the player on wide screens and under it on phones (REQ-TRN-014)', async ({
+  page,
+}) => {
+  await page.goto(VIDEO);
+  const button = transcriptButton(page);
+  const share = page.getByRole('button', { name: 'Share' });
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  // Beside Share: the same row, Share first.
+  const [b, s] = [await box(button), await box(share)];
+  expect(b.x).toBeGreaterThan(s.x);
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByText('The first paragraph starts')).toBeHidden();
+
+  await toggle(page, true);
+  await expect(panel(page)).toBeVisible();
+  await expect(page.getByText('The first paragraph starts')).toBeVisible();
+  const player = await box(page.locator('[data-player]'));
+  const opened = await box(panel(page));
+  const width = page.viewportSize()?.width ?? 0;
+  if (width >= WIDE) {
+    // Beside the player, as tall as it.
+    expect(opened.x).toBeGreaterThanOrEqual(player.x + player.width);
+    expect(Math.abs(opened.y - player.y)).toBeLessThan(2);
+    expect(Math.abs(opened.height - player.height)).toBeLessThan(2);
+  } else {
+    // Under the player and the button's row.
+    const row = await box(button);
+    expect(opened.y).toBeGreaterThanOrEqual(player.y + player.height);
+    expect(opened.y).toBeGreaterThanOrEqual(row.y + row.height);
+  }
+  await expectNoHorizontalOverflow(page);
+  await expectTarget(
+    page,
+    page.getByRole('button', { name: 'Play from 0:00' }),
+  );
+  await expectTarget(
+    page,
+    page.getByRole('button', { name: 'Close the transcript' }),
+  );
+
+  await page.getByRole('button', { name: 'Close the transcript' }).click();
+  await expect(panel(page)).toBeHidden();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
+});
+
+test.describe('behaviour', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'behaviour devices',
+    );
+  });
+
+  test('pressing a paragraph’s time plays the story from there, and the paragraph playing now is shaded and kept in view (REQ-TRN-014)', async ({
+    page,
+  }) => {
+    await page.goto(VIDEO);
+    await toggle(page, true);
+    const frame = await playerFrame(page);
+    // Nothing is shaded before it plays.
+    await expect(panel(page).locator('li[aria-current="true"]')).toHaveCount(0);
+    // Times as people read them: m:ss, and h:mm:ss from an hour.
+    const times = panel(page).locator('li button');
+    await expect(times).toHaveText([
+      '0:00',
+      '0:05',
+      '0:10',
+      '1:05',
+      '10:00',
+      '30:00',
+      '59:59',
+      '1:02:05',
+    ]);
+
+    await page.getByRole('button', { name: 'Play from 0:05' }).click();
+    // Sent once the player said it was ready: a seek to 5.2 s, then play.
+    await expect
+      .poll(async () =>
+        (await received(frame))
+          .filter((m) => m.method === 'setCurrentTime' || m.method === 'play')
+          .map((m) => (m.method === 'play' ? 'play' : `seek ${m.value}`)),
+      )
+      .toEqual(['seek 5.2', 'play']);
+    await expect(paragraph(page, '0:05')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(panel(page).locator('li[aria-current="true"]')).toHaveCount(1);
+
+    // As it plays on, the last paragraph started is shaded.
+    await emitTime(frame, 11);
+    await expect(paragraph(page, '0:10')).toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+    await expect(paragraph(page, '0:05')).not.toHaveAttribute(
+      'aria-current',
+      'true',
+    );
+
+    // Far on, the box scrolls to keep it in view.
+    await emitTime(frame, 3599.5);
+    const current = paragraph(page, '59:59');
+    await expect(current).toHaveAttribute('aria-current', 'true');
+    const scroller = panel(page).locator('[data-slot="scroll-box"]');
+    await expect(async () => {
+      const [c, sb] = [await box(current), await box(scroller)];
+      expect(c.y).toBeGreaterThanOrEqual(sb.y - 1);
+      expect(c.y).toBeLessThan(sb.y + sb.height);
+    }).toPass();
+  });
+
+  test('the transcript is in the page’s HTML while closed; a story without one has no button (REQ-TRN-014)', async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get(VIDEO)).text();
+    expect(html).toContain('The first paragraph starts at the very beginning.');
+    expect(html).toContain(
+      'The last paragraph, after an hour and two minutes.',
+    );
+    expect(html).toContain('1:02:05');
+
+    await page.goto('/stories/transcript-audio');
+    await expect(transcriptButton(page)).toBeVisible();
+    await toggle(page, true);
+    await expect(page.getByText('Its second paragraph.')).toBeVisible();
+
+    await page.goto('/stories/video-story');
+    await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
+    await expect(transcriptButton(page)).toHaveCount(0);
+    await expect(panel(page)).toHaveCount(0);
+  });
+});

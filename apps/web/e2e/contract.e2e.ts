@@ -85,7 +85,12 @@ test('every story and its related list fit the contract', async ({
     path = `/v1/stories?limit=50&cursor=${body.nextCursor}`;
   }
   expect(slugs.length).toBeGreaterThan(50);
-  for (const slug of [...slugs, 'test-story-walking-skeleton', 'long-story']) {
+  for (const slug of [
+    ...slugs,
+    'test-story-walking-skeleton',
+    'long-story',
+    'transcript-video',
+  ]) {
     expect((await check(request, `/v1/stories/${slug}`)).status).toBe(200);
     expect((await check(request, `/v1/stories/${slug}/related`)).status).toBe(
       200,

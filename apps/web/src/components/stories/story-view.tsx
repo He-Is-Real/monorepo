@@ -6,6 +6,7 @@ import { StoryHeart } from './heart-button';
 import { ShareMenu } from './share-menu';
 import { StoryMedia } from './story-media';
 import { StoryText } from './story-text';
+import { StoryTranscript, TranscriptButton } from './transcript';
 import { Button, Card, Chip, Heading, Quote, Text } from '@heisreal/web-ui';
 
 /** The reading column (Joel 2026-10-24): at most 80 characters a line, centred. */
@@ -94,7 +95,9 @@ export type StoryContent = Pick<
  * will. Video and audio: the player first, then the title, then the person's own text. Written:
  * a centred header, the description as a pull quote, then the text. `dateLine` says when
  * ("Shared …"); `toolbar` sits under the media (the public page's heart and Share); `after`
- * follows the text; `speedMenu` turns on the player's playback-speed menu.
+ * follows the text; `speedMenu` turns on the player's playback-speed menu. `transcript`: the
+ * file's paragraphs, beside or under the player (the public page only, REQ-TRN-014); its
+ * `toolbar` holds the TranscriptButton.
  */
 export function StoryArticle({
   story,
@@ -102,12 +105,14 @@ export function StoryArticle({
   toolbar,
   after,
   speedMenu = false,
+  transcript,
 }: {
   story: StoryContent;
   dateLine: React.ReactNode;
   toolbar?: React.ReactNode;
   after?: React.ReactNode;
   speedMenu?: boolean;
+  transcript?: PublicStory['transcript'];
 }) {
   const paragraphs = (story.body ?? '').split(/\n{2,}/).filter((p) => p.trim());
   const written = story.primaryFormat === 'written';
@@ -155,8 +160,18 @@ export function StoryArticle({
           </>
         ) : (
           <>
-            {media}
-            {toolbar}
+            {transcript?.length ? (
+              <StoryTranscript
+                paragraphs={transcript}
+                media={media}
+                toolbar={toolbar}
+              />
+            ) : (
+              <>
+                {media}
+                {toolbar}
+              </>
+            )}
             <header className={`${COLUMN} mt-8`}>
               <Heading level={1} id={`story-${story.id}`}>
                 {story.title}
@@ -212,9 +227,12 @@ export function StoryView({
   staff?: React.ReactNode;
 }) {
   const written = story.primaryFormat === 'written';
+  // Video and audio stories whose file has a transcript (REQ-TRN-014).
+  const transcript = written ? null : story.transcript;
   return (
     <StoryArticle
       story={story}
+      transcript={transcript}
       dateLine={
         <>
           Shared{' '}
@@ -228,7 +246,14 @@ export function StoryView({
           className={`${COLUMN} flex flex-wrap items-center justify-between gap-2 border-b border-border py-3 ${written ? 'mt-8' : ''}`}
         >
           <StoryHeart storyId={story.id} />
-          <ShareMenu title={story.title} />
+          {transcript?.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <ShareMenu title={story.title} />
+              <TranscriptButton />
+            </div>
+          ) : (
+            <ShareMenu title={story.title} />
+          )}
         </div>
       }
       after={
