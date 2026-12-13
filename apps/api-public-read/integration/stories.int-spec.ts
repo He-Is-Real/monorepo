@@ -61,6 +61,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
       primaryFormat: 'written',
       media: [],
       image: null,
+      transcript: null,
       themes: [{ id: 'common', name: 'Common' }],
       version: 3, // created, then three status entries (submitted, picked up, approved)
     });
@@ -78,6 +79,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
       'slug',
       'themes',
       'title',
+      'transcript',
       'updatedAt',
       'version',
     ]);

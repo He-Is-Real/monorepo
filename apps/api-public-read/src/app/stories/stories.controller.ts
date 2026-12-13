@@ -1,5 +1,6 @@
 import { Controller, Get, Inject, Module, Param, Res } from '@nestjs/common';
 import { clipPicture, MediaUrls } from '@heisreal/story-cards';
+import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import type { Response } from 'express';
 import { representationETag, withETag } from '../caching';
 import { BrowseController } from './browse.controller';
@@ -17,6 +18,8 @@ export interface StoryPublic {
   primaryFormat: 'video' | 'audio' | 'written';
   media: MediaPlayback[];
   image: StoryImage | null;
+  /** The transcript of the video or audio file the story uses (TC3); `null` when none. */
+  transcript: TranscriptParagraph[] | null;
   themes: { id: string; name: string }[];
   publishedAt: string;
   updatedAt?: string;
@@ -74,6 +77,7 @@ function toPublic(row: StoryRow, urls: MediaUrls): StoryPublic {
           height: row.image.height,
         }
       : null,
+    transcript: row.transcript ?? null,
     themes: row.themes ?? [],
     publishedAt: row.publishedAt,
     ...(row.updatedAt ? { updatedAt: row.updatedAt } : {}),

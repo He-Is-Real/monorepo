@@ -61,8 +61,15 @@ export interface StoryFixture {
    * story that is never public gets a row of its own under this made-up Bunny-style id
    * (`00000000-0000-0000-0000-<12 hex>`), with the clip's facts once processed and no file at
    * Bunny: nothing is uploaded or deleted there for it (a delete answers 404, which counts as done).
+   * `transcript`: the file's transcript as the transcript step would store it (REQ-TRN-007), made
+   * up, so dev has one to show on the story page (REQ-TRN-014).
    */
-  media?: { clip: ClipId; processing?: Processing; placeholder?: string };
+  media?: {
+    clip: ClipId;
+    processing?: Processing;
+    placeholder?: string;
+    transcript?: { startMs: number; text: string }[];
+  };
   /** Written only: the optional image. */
   image?: { file: ImageId; processing?: Processing };
   /**

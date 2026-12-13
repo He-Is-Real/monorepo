@@ -601,6 +601,55 @@ describe('browse API over the dev dataset', () => {
       };
       expect(story.media[0].durationSeconds).toEqual(expect.any(Number));
     });
+
+    it('carries the transcript of the file a published story uses, and null without one; cards never carry it (REQ-TRN-012)', async () => {
+      const read = async (slug: string) =>
+        (await page(`/v1/stories/${slug}`)) as unknown as {
+          transcript: unknown;
+        };
+      const v03 = approved.find((s) => s.id === 'seed_v03') as StoryFixture;
+      expect(v03.media?.transcript).toBeDefined();
+      // An earlier file of the same story, no longer used, with a transcript of its own.
+      const migrator = await t.migrator();
+      const OLD = 'trn-012-old-file';
+      await run(
+        migrator,
+        `CREATE type::record('storyFile', $old) CONTENT {
+           story: type::record('story', $story), person: type::record('user', $person),
+           format: 'video', contentType: 'video/mp4', sizeBytes: 1000000, durationSeconds: 60,
+           storyVersion: 1, transcript: [{ startMs: 0, text: 'An old file’s words, replaced.' }]
+         } RETURN NONE`,
+        { old: OLD, story: v03.id, person: v03.submitter },
+      );
+      try {
+        expect(
+          await rows(
+            migrator,
+            `SELECT VALUE story FROM type::record('storyFile', $old) WHERE transcript != NONE`,
+            { old: OLD },
+          ),
+        ).toHaveLength(1);
+        const shown = await read(v03.slug);
+        expect(shown.transcript).toEqual(v03.media?.transcript);
+        expect(JSON.stringify(shown)).not.toContain('An old file’s words');
+      } finally {
+        await run(migrator, `DELETE type::record('storyFile', $old)`, {
+          old: OLD,
+        });
+      }
+      // A video not transcribed (yet), and a written story.
+      const v01 = approved.find((s) => s.id === 'seed_v01') as StoryFixture;
+      expect(v01.media?.transcript).toBeUndefined();
+      expect((await read(v01.slug)).transcript).toBeNull();
+      const written = approved.find(
+        (s) => s.format === 'written',
+      ) as StoryFixture;
+      expect((await read(written.slug)).transcript).toBeNull();
+      // Story cards, in a list and in a search for one of the transcript's words.
+      for (const path of ['/v1/stories?limit=50', '/v1/stories?q=dummy']) {
+        expect(JSON.stringify(await page(path))).not.toContain('transcript');
+      }
+    });
   });
 
   describe('signed media on cards (D52)', () => {

@@ -40,6 +40,7 @@ const base = {
   primaryFormat: 'written',
   media: [],
   image: null,
+  transcript: null,
   themes: [],
   publishedAt: '2026-10-21T20:00:00Z',
   version: 1,
@@ -530,6 +531,47 @@ for (const [i, [title, description, format]] of [
   };
 }
 
+// The story page's transcript (transcript.e2e.ts, REQ-TRN-014): a wide video and an audio story
+// whose files have transcripts, listed only under `theme=transcript_test`. The video's
+// paragraphs reach past an hour, for the times' h:mm:ss.
+const TRANSCRIPT_TEST = 'transcript_test';
+const transcriptTheme = { id: TRANSCRIPT_TEST, name: 'Transcript test' };
+const words = (n) =>
+  'Placeholder words of a made-up transcript, said by nobody. '
+    .repeat(n)
+    .trim();
+playStory('transcript-video', {
+  primaryFormat: 'video',
+  title: 'Transcript test: a wide video',
+  themes: [transcriptTheme],
+  media: [
+    {
+      ...clip('video', '88888888-8888-4888-8888-000000000001', 1920, 1080)[0],
+      durationSeconds: 3800,
+    },
+  ],
+  transcript: [
+    [0, 'The first paragraph starts at the very beginning.'],
+    [5200, `The second paragraph starts five seconds in. ${words(3)}`],
+    [10400, `The third paragraph starts after ten seconds. ${words(4)}`],
+    [65000, `A paragraph after a minute. ${words(5)}`],
+    [600000, `A paragraph after ten minutes. ${words(5)}`],
+    [1800000, `A paragraph after half an hour. ${words(5)}`],
+    [3599000, `A paragraph a second before the hour. ${words(5)}`],
+    [3725000, 'The last paragraph, after an hour and two minutes.'],
+  ].map(([startMs, text]) => ({ startMs, text })),
+});
+playStory('transcript-audio', {
+  primaryFormat: 'audio',
+  title: 'Transcript test: audio',
+  themes: [transcriptTheme],
+  media: clip('audio', '88888888-8888-4888-8888-000000000002'),
+  transcript: [
+    { startMs: 0, text: 'An audio story’s transcript, first paragraph.' },
+    { startMs: 7000, text: 'Its second paragraph.' },
+  ],
+});
+
 const TEST_THEMES = [
   aspectTheme.id,
   masonryTheme.id,
@@ -539,6 +581,7 @@ const TEST_THEMES = [
   HEART_TEST,
   HEART_TMP,
   NEW_TEST,
+  TRANSCRIPT_TEST,
 ];
 const testThemeOf = (s) =>
   s.themes.find((t) => TEST_THEMES.includes(t.id))?.id ?? null;
@@ -765,9 +808,39 @@ const WIDE_SVG =
   '<rect width="1600" height="640" fill="#336"/><text x="40" y="340" font-size="64" fill="#fff">DEV TEST 2.5:1</text></svg>';
 // A stand-in for Bunny's player: its 44 px button proves nothing about the real one. The real
 // player's control sizes are checked on dev (apps/dev-seed/behavioural/media.behaviour.ts).
+// It speaks Player.js as the real one does (checked on dev, 12 December 2026): it says `ready`
+// when loaded and again when asked (`addEventListener` `ready`), takes `setCurrentTime` and
+// `play` (which sends a `timeupdate` at once), and sends `timeupdate` to each listener asked
+// for. Tests read what it received (`window.received`) and move its time (`window.emitTime(s)`).
+const PLAYER_SCRIPT = `
+var received = [], listeners = {}, time = 0;
+function post(event, value, listener) {
+  parent.postMessage(JSON.stringify({ context: 'player.js', version: '0.0.11', event: event,
+    value: value, listener: listener }), '*');
+}
+function ready() { post('ready', { src: location.href, events: ['ready', 'timeupdate'],
+  methods: ['play', 'setCurrentTime', 'addEventListener'] }, listeners.ready); }
+window.received = received;
+window.emitTime = function (seconds) {
+  time = seconds;
+  (listeners.timeupdate || []).forEach(function (id) {
+    post('timeupdate', { seconds: seconds, duration: 3800 }, id);
+  });
+};
+addEventListener('message', function (e) {
+  var m;
+  try { m = JSON.parse(e.data); } catch (err) { return; }
+  if (!m || m.context !== 'player.js') return;
+  received.push(m);
+  if (m.method === 'addEventListener' && m.value === 'ready') { listeners.ready = m.listener; ready(); }
+  else if (m.method === 'addEventListener') (listeners[m.value] = listeners[m.value] || []).push(m.listener);
+  else if (m.method === 'setCurrentTime') time = m.value;
+  else if (m.method === 'play') window.emitTime(time);
+});
+ready();`;
 const PLAYER_HTML =
   '<!doctype html><title>Stub player</title><body style="margin:0;background:#000;color:#fff;font:16px sans-serif">' +
-  '<button style="min-width:44px;min-height:44px">Play</button></body>';
+  `<button style="min-width:44px;min-height:44px">Play</button><script>${PLAYER_SCRIPT}</script></body>`;
 
 /** Site video key → stand-in GUID (site-videos.e2e.ts checks each page plays its own). */
 const SITE_VIDEOS = {

@@ -2,8 +2,10 @@
 
 import {
   type ComponentProps,
+  createContext,
   type Ref,
   useCallback,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -49,6 +51,15 @@ function watchBlankedFrame(el: HTMLIFrameElement): () => void {
     el.removeEventListener('load', onLoad);
   };
 }
+
+/**
+ * Told of the player's frame each time it changes: the new frame after its page is shown again
+ * (a new `generation`), and null when it leaves (page hidden, unmount). The story page's
+ * transcript (transcript.tsx) provides it, to talk to the player.
+ */
+export const PlayerFrameListener = createContext<
+  ((frame: HTMLIFrameElement | null) => void) | null
+>(null);
 
 /**
  * Every Bunny player on the site (a story's, a card's, the site's own videos) is this frame.
@@ -100,13 +111,15 @@ export function PlayerFrame({
       setShown(false);
     };
   }, []);
+  const listener = useContext(PlayerFrameListener);
   const setRef = useCallback(
     (el: HTMLIFrameElement | null) => {
       frame.current = el;
+      listener?.(el);
       if (typeof ref === 'function') ref(el);
       else if (ref) ref.current = el;
     },
-    [ref],
+    [ref, listener],
   );
   return shown ? <iframe key={generation} {...props} ref={setRef} /> : null;
 }

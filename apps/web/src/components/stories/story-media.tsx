@@ -6,7 +6,9 @@ import type { PublicStory } from '@/lib/public-stories';
 
 // api-public-read signs every media link (Bunny token auth); web shows them as given.
 // Pages render per request (`no-store`), so a page never holds a link older than the API's.
-// No autoplay (design principle): the player is told so, and `allow` grants no autoplay.
+// Nothing plays on its own (REQ-BRW-030): the URL tells the player `autoplay=false`. `allow` still
+// delegates autoplay, so a transcript paragraph's time can start it unmuted by Player.js
+// (REQ-TRN-014) before anyone has touched the frame.
 
 export const PLAYER_ALLOW = 'encrypted-media; picture-in-picture; fullscreen';
 /**
@@ -87,7 +89,7 @@ export function StoryMedia({
         <PlayerFrame
           src={src}
           title={`${isVideo ? 'Video' : 'Audio'}: ${story.title}`}
-          allow={PLAYER_ALLOW}
+          allow={`autoplay; ${PLAYER_ALLOW}`}
           allowFullScreen
           loading="lazy"
           className="absolute inset-0 block h-full w-full border-0"

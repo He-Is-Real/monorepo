@@ -362,6 +362,7 @@ export function buildVars(
               media,
               s.media.processing,
               s.media.placeholder,
+              s.media.transcript,
             )
           : undefined,
         image: s.image
@@ -388,6 +389,7 @@ function mediaFile(
   media: BunnyMedia,
   processing?: string,
   placeholder?: string,
+  transcript?: NonNullable<StoryFixture['media']>['transcript'],
 ) {
   const uploaded = media.clips[clip];
   if (!uploaded) throw new Error(`${clip} hasn't been uploaded`);
@@ -415,6 +417,8 @@ function mediaFile(
           }
         : {}),
       processing,
+      // Written as the result writer would after transcription (dev-seed is a system user).
+      transcript,
     }),
   };
 }
