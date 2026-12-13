@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Checkbox, Heading, Text } from '@heisreal/web-ui';
-import { agreementTexts } from '@/app/consent/actions';
 import { FoldedText } from '@/components/legal/folded-text';
 import { PrivacyNoticeLink } from '@/components/legal/privacy-notice-link';
+import type { Unanswered } from '@/lib/load-answered';
+import { loadAgreementTexts } from '@/lib/load-agreement-texts';
 import type { RedlineItem } from '@/lib/redline';
 import type { SharingConsent as SharingText } from '@/lib/share-legal';
 import type { ShareApi } from './share-api';
@@ -41,15 +42,16 @@ export function useSharingConsent(
     };
   }, [calls, storyId]);
   /**
-   * A newer sharing consent was saved meanwhile: its words and what changed, read again. Gives
-   * the version now shown, or null when it couldn't be read.
+   * A newer sharing consent was saved meanwhile: its words and what changed, read again
+   * (`GET /agreement-texts`). Gives the version now shown, or why it couldn't be read (no answer,
+   * the database restarting, or a failure on our side), with that call's reference.
    */
-  async function renew(): Promise<number | null> {
+  async function renew(): Promise<number | Unanswered> {
     const shown = sharing?.version ?? null;
-    const latest = await agreementTexts(
+    const latest = await loadAgreementTexts(
       'social-media-sharing-consent',
       shown,
-    ).catch(() => ({ ok: false }) as const);
+    );
     if (latest.ok) {
       setSharing({
         version: latest.latest.version,
@@ -59,7 +61,7 @@ export function useSharingConsent(
       setSince(latest.from?.version ?? null);
     }
     setRound((n) => n + 1);
-    return latest.ok ? latest.latest.version : null;
+    return latest.ok ? latest.latest.version : latest;
   }
   return {
     sharing,

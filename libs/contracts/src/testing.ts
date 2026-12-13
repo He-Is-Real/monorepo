@@ -104,6 +104,29 @@ export class Contract {
     );
   }
 
+  /**
+   * Every way a JSON request body breaks its operation's schema; empty when it fits. So a test can
+   * show the contract and the service agree on what is taken and what is refused.
+   */
+  requestProblems(method: string, path: string, body: unknown): string[] {
+    const where = `${method.toUpperCase()} ${path}`;
+    const found = this.paths.find((p) => p.pattern.test(path));
+    if (!found) return [`${where}: the path isn't in ${this.spec}`];
+    const [file, schema] = this.resolve(
+      this.spec,
+      `#/paths/${found.template.replace(/~/g, '~0').replace(/\//g, '~1')}/${method.toLowerCase()}/requestBody/content/application~1json/schema`,
+    );
+    if (!schema) return [`${where}: no JSON request body in ${this.spec}`];
+    const validate = this.ajv.getSchema(
+      `${BASE}${file}${this.pointerOf(schema as Json)}`,
+    );
+    if (!validate) return [`${where}: no schema for its request body`];
+    if (validate(body)) return [];
+    return (validate.errors ?? []).map(
+      (e) => `${where}: request body${e.instancePath} ${e.message}`,
+    );
+  }
+
   /** Checks a fetch Response (its body is read from a clone). */
   async check(method: string, response: Response): Promise<string[]> {
     const contentType = response.headers.get('content-type');

@@ -3,6 +3,7 @@ import {
   type APIRequestContext,
   expect,
   type Page,
+  type Request,
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
@@ -14,7 +15,9 @@ import {
   shots,
   withReference,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+import { NO_ANSWER } from '../src/lib/try-again-later';
 
 // Share your story (M2 plan PR 4, written stories), on the signed-in server against the stub
 // api-user (stub-api-user.mjs, checked against api-user.yaml in contract.e2e.ts). Each test is
@@ -35,6 +38,8 @@ interface Seed {
   testimony?: number | null;
   /** Texts whose next agreement answers 409 `agreement_version_changed` once. */
   staleOnce?: string[];
+  /** The only sharing consent version the sharing box is accepted at (default: the latest). */
+  sharingLatest?: number;
   trusted?: boolean;
   stories?: Record<string, unknown>[];
 }
@@ -1949,6 +1954,97 @@ test.describe('behaviour', () => {
     expect(await me.stories()).toMatchObject([
       { status: 'pending', socialMediaSharingConsent: { version: 1 } },
     ]);
+  });
+
+  // The newer sharing consent is read again from web's own `GET /agreement-texts`.
+  const sharingTexts = (url: URL) =>
+    url.pathname === '/agreement-texts' &&
+    url.searchParams.get('document') === 'social-media-sharing-consent';
+
+  test('a newer sharing consent that can’t be read again for no answer says so, with that call’s reference; submitting again reads it again, shows it and submits at that version (REQ-ERR-005, REQ-ERR-006, REQ-ERR-010, REQ-SHR-143)', async ({
+    page,
+    request,
+  }) => {
+    // Version 2 was saved meanwhile: the old version 1 is refused at every submission.
+    const me = await atReview(page, request, 'stale-no-answer', {
+      sharingLatest: 2,
+    });
+    const reads: Request[] = [];
+    await page.route(sharingTexts, async (route) => {
+      reads.push(route.request());
+      if (reads.length === 1) return route.abort('internetdisconnected');
+      // Read through web's route; the fixtures' latest is 1, so it's shown as the newer 2.
+      const res = await route.fetch();
+      const body = await res.json();
+      return route.fulfill({
+        response: res,
+        json: {
+          ...body,
+          latest: { ...body.latest, version: 2 },
+        },
+      });
+    });
+    const box = page.locator('[data-sharing-box]');
+    await expect(box).toHaveAttribute('data-sharing-box', '1');
+    await tick(page, /sharing this story on social media/);
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toContainText(`${NO_ANSWER} Your story is saved.`);
+    expect(reads).toHaveLength(1);
+    expect(await shownReference(alert)).toBe(sentReference(reads[0]));
+    expect(await me.stories()).toMatchObject([
+      { status: 'editing', socialMediaSharingConsent: null },
+    ]);
+    // Submitting again sends the old version, refused again: the consent is read a second time.
+    await tick(page, /sharing this story on social media/);
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await expect(alert).toContainText(
+      'Tick the box again if you agree to version 2, and submit.',
+    );
+    expect(reads).toHaveLength(2);
+    await expect(box).toHaveAttribute('data-sharing-box', '2');
+    await expect(
+      box.getByText('Read the sharing consent (version 2)'),
+    ).toBeVisible();
+    expect(await me.stories()).toMatchObject([
+      { status: 'editing', socialMediaSharingConsent: null },
+    ]);
+    await tick(page, /sharing this story on social media/);
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await step(page, 'Thank you for sharing your story');
+    expect(await me.stories()).toMatchObject([
+      { status: 'pending', socialMediaSharingConsent: { version: 2 } },
+    ]);
+  });
+
+  test('a newer sharing consent that can’t be read again while the database restarts says so with the countdown and that call’s reference (REQ-ERR-024, REQ-ERR-010)', async ({
+    page,
+    request,
+  }) => {
+    await atReview(page, request, 'stale-restarting', {
+      staleOnce: ['social-media-sharing-consent'],
+    });
+    let sent: Request | undefined;
+    await page.route(sharingTexts, (route) => {
+      if (sent) return route.fallback();
+      sent = route.request();
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          code: 'service_restarting',
+          retryAfterSeconds: 61,
+        }),
+      });
+    });
+    await tick(page, /sharing this story on social media/);
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    const alert = page.getByRole('main').getByRole('alert');
+    await expect(alert).toContainText(
+      'Our compute is currently restarting. Please try again in about 2 minutes. Your story is saved.',
+    );
+    expect(sent).toBeDefined();
+    expect(await shownReference(alert)).toBe(sentReference(sent!));
   });
 
   test('signed out, the page asks people to sign in and come back', async ({
