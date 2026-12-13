@@ -1543,26 +1543,102 @@ components:
           maxLength: 1000
 
     ErrorReport:
-      type: object
       description: |
         The browser's report of a failure our servers couldn't see: ids only, never
-        details of an error.
+        details of an error. A recorder that couldn't start (`recorder_not_started`) carries
+        `recorder` too; every other kind carries nothing more.
+      oneOf:
+        - $ref: '#/components/schemas/PageErrorReport'
+        - $ref: '#/components/schemas/RecorderErrorReport'
+      discriminator:
+        propertyName: kind
+        mapping:
+          browser_crash: '#/components/schemas/PageErrorReport'
+          no_answer: '#/components/schemas/PageErrorReport'
+          player_lingered: '#/components/schemas/PageErrorReport'
+          player_restored: '#/components/schemas/PageErrorReport'
+          recorder_not_started: '#/components/schemas/RecorderErrorReport'
+
+    ErrorReportReference:
+      type: string
+      description: |
+        A UUID v7 the browser made: the reference the person was shown, or, for
+        `player_lingered`, `player_restored` and `recorder_not_started` (shown to nobody), a
+        new one for each report.
+      pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+
+    ErrorReportRoute:
+      type: string
+      description: The page's path, without its query or fragment.
+      pattern: '^/[^?#\s]{0,299}$'
+
+    PageErrorReport:
+      type: object
+      description: A crash, a call with no answer, or a player left in a hidden page.
       required: [reference, route, kind]
       additionalProperties: false
       properties:
         reference:
-          type: string
-          description: |
-            A UUID v7 the browser made: the reference the person was shown, or, for
-            `player_lingered` and `player_restored` (shown to nobody), a new one for each report.
-          pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+          $ref: '#/components/schemas/ErrorReportReference'
         route:
-          type: string
-          description: The page's path, without its query or fragment.
-          pattern: '^/[^?#\s]{0,299}$'
+          $ref: '#/components/schemas/ErrorReportRoute'
         kind:
           type: string
           enum: [browser_crash, no_answer, player_lingered, player_restored]
+
+    RecorderErrorReport:
+      type: object
+      description: The share page's recorder couldn't start (BR26 A, Joel 2026-12-13).
+      required: [reference, route, kind, recorder]
+      additionalProperties: false
+      properties:
+        reference:
+          $ref: '#/components/schemas/ErrorReportReference'
+        route:
+          $ref: '#/components/schemas/ErrorReportRoute'
+        kind:
+          type: string
+          enum: [recorder_not_started]
+        recorder:
+          $ref: '#/components/schemas/RecorderNotStarted'
+
+    RecorderNotStarted:
+      type: object
+      description: |
+        Why the recorder couldn't start (BR26 A, Joel 2026-12-13). Sent with, and only with,
+        `kind: recorder_not_started`, which needs it. Never a device's name or id, and no
+        free text. Every field is left out when the browser can't say it, so it may be empty.
+      additionalProperties: false
+      properties:
+        errorName:
+          type: string
+          description: |
+            The name of the browser's last getUserMedia error, from this list; `other` for any
+            name not on it. Absent when the browser gave no error (no getUserMedia, or it
+            records no type we take).
+          enum:
+            [
+              NotAllowedError,
+              PermissionDeniedError,
+              SecurityError,
+              NotFoundError,
+              DevicesNotFoundError,
+              OverconstrainedError,
+              ConstraintNotSatisfiedError,
+              NotReadableError,
+              TrackStartError,
+              AbortError,
+              TypeError,
+              InvalidStateError,
+              NotSupportedError,
+              other,
+            ]
+        cameraListed:
+          type: boolean
+          description: Whether enumerateDevices listed a camera. Absent when the browser couldn't list devices.
+        microphoneListed:
+          type: boolean
+          description: Whether enumerateDevices listed a microphone. Absent when the browser couldn't list devices.
 
     SetStaffRole:
       type: object

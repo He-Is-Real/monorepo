@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| BR26 | 2026-12-13 | A recorder that can't start is reported with the browser's error name and which devices were listed, never their names | REQ-ERR-048 | in force | browser-recording.html (Joel: "BR26 A") |
 | DH8 | 2026-12-12 | Reload after one's own story's save is refused shows the latest; unsaved title and text stay to copy or discard | REQ-SAV-006, REQ-SAV-001 | in force | disconnection-handling.html (Joel: "DH8 B") |
 | DH9 | 2026-12-12 | Unsaved words stay in that browser tab only; closing it loses words that never reached us | REQ-SAV-006 | in force | disconnection-handling.html (Joel: "DH9 A") |
 | DH1 | 2026-12-12 | A draft whose save got no answer is saved by itself when the browser is back online | REQ-SAV-007 | in force | disconnection-handling.html (Joel: "DH1 B") |
