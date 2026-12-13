@@ -1,6 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { goToTermsAgreement } from '@/components/consent/consent-prompts';
@@ -32,6 +39,8 @@ import { Actions, secondary, StepHeading } from './step-layout';
 import { goToStep, StepNav, stepOrder, useStepNav } from './step-nav';
 import { LeaveGuardProvider, useLeaveGuard } from './recorder/leave-guard';
 import { usePictureGate } from './story-picture';
+import { failure } from './submit-problems';
+import { UnsentNotice } from './unsent-notice';
 import type { FileState } from './upload-panel';
 import { AgreeAgain } from './upload-request';
 import { useDraft } from './use-draft';
@@ -138,6 +147,14 @@ function SignedInFlow({
     draft.format === 'video' ? 'thumbnail' : 'picture',
   );
   const [missingDraft, setMissingDraft] = useState(false);
+  /**
+   * A draft from "Your drafts" that didn't open (REQ-SHR-167): the usual message under it, and
+   * its Continue tries again.
+   */
+  const [notOpened, setNotOpened] = useState<{
+    id: string;
+    problem: ReactNode;
+  } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // The draft turned out to be submitted already (a submission whose answer was lost):
@@ -206,6 +223,7 @@ function SignedInFlow({
     forgetVideo();
     resetPicture();
     setMissingDraft(false);
+    setNotOpened(null);
     try {
       await fresh;
       if (visit.current !== mine) return;
@@ -351,6 +369,32 @@ function SignedInFlow({
     chosen.forget();
     picture.reset();
   };
+  /**
+   * Opens draft `id` from "Your drafts" (or after the consent step). Not theirs, or gone: says so
+   * and offers a new story. Any other failure: back on Choose, the usual message under that draft
+   * (REQ-SHR-167); its Continue tries again.
+   */
+  const openDraft = async (id: string) => {
+    setNotOpened(null);
+    let editable: boolean | null;
+    try {
+      editable = await draft.load(id);
+    } catch (err) {
+      if (err instanceof ApiUserProblem && err.status === 404) {
+        window.history.replaceState(window.history.state, '', '/share');
+        setMissingDraft(true);
+      } else {
+        setNotOpened({ id, problem: failure(err) });
+        go('choose');
+      }
+      return;
+    }
+    const next = openAt(editable);
+    if (next) {
+      startStory();
+      go(next);
+    }
+  };
   const complete = (s: Step) =>
     stepComplete(s, {
       started,
@@ -381,20 +425,22 @@ function SignedInFlow({
           <ChooseStep
             heading={heading}
             drafts={drafts}
+            notOpened={notOpened}
             onStart={async (format) => {
+              setNotOpened(null);
               if (!(await newStory(format))) return;
               startStory();
               go(after('choose'));
             }}
             onContinue={async (id) => {
-              startStory();
               if (askConsent) {
+                startStory();
+                setNotOpened(null);
                 window.history.replaceState(null, '', `/share?draft=${id}`);
                 go('consent');
                 return;
               }
-              const next = openAt(await draft.load(id));
-              if (next) go(next);
+              await openDraft(id);
             }}
           />
         );
@@ -428,10 +474,8 @@ function SignedInFlow({
               const id = new URLSearchParams(window.location.search).get(
                 'draft',
               );
-              if (id && id !== draft.draftId) {
-                const next = openAt(await draft.load(id));
-                if (next) go(next);
-              } else go(after('consent'));
+              if (id && id !== draft.draftId) await openDraft(id);
+              else go(after('consent'));
             }}
             after={
               <Actions>
@@ -559,6 +603,7 @@ function SignedInFlow({
             />
           )}
           <div hidden={!!agreeing}>
+            {step === after('choose') && <UnsentNotice unsent={draft.unsent} />}
             <AgreeAgain.Provider value={again.agreeAgain}>
               {view()}
             </AgreeAgain.Provider>

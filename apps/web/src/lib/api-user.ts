@@ -307,6 +307,8 @@ export interface CommandOptions {
   idempotencyKey?: string;
   /** `PATCH` bodies are JSON Merge Patch. */
   mergePatch?: boolean;
+  /** Cancels the call before TIMEOUT_MS: it then counts as no answer, like a timeout. */
+  signal?: AbortSignal;
 }
 
 export interface ApiUser {
@@ -327,7 +329,8 @@ const TIMEOUT_MS = 30_000;
  * `fetch` to one of our servers, with the "no answer" rule every browser call follows: when the
  * request gets no answer (offline, the connection dropped, nothing back within TIMEOUT_MS) it
  * throws {@link NoAnswer}, carrying `reference`. On a timeout the request is cancelled, so
- * trying again sends a new one. Any answer, an error status included, is returned.
+ * trying again sends a new one. `init.signal`, if given, cancels it sooner, with the same result.
+ * Any answer, an error status included, is returned.
  */
 export async function fetchAnswered(
   url: string,
@@ -341,6 +344,12 @@ export async function fetchAnswered(
     () => timeout.abort(new DOMException('no answer in time', 'TimeoutError')),
     TIMEOUT_MS,
   );
+  const sooner = init.signal;
+  if (sooner?.aborted) timeout.abort(sooner.reason);
+  else
+    sooner?.addEventListener('abort', () => timeout.abort(sooner.reason), {
+      once: true,
+    });
   try {
     return await fetch(url, { ...init, signal: timeout.signal });
   } catch (err) {
@@ -363,6 +372,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
     path: string,
     set: (headers: Headers) => void,
     body?: string,
+    signal?: AbortSignal,
   ): Promise<ApiUserResponse<T>> {
     const token = await getToken();
     if (!token) throw new NotSignedIn('Not signed in');
@@ -383,6 +393,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
           // No cookies: api-user takes the token in Authorization only.
           credentials: 'omit',
           cache: 'no-store',
+          signal,
         },
         reference,
       );
@@ -441,6 +452,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
           if (o.idempotencyKey) h.set('Idempotency-Key', o.idempotencyKey);
         },
         o.body === undefined ? undefined : JSON.stringify(o.body),
+        o.signal,
       ),
   };
 }
