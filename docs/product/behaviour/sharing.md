@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-170
+Next id: REQ-SHR-171
 
 ## Contents
 
@@ -75,9 +75,9 @@ Next id: REQ-SHR-170
 - **REQ-SHR-031** On "Save Draft and Exit", a picture still uploading is waited for; a video or audio upload stops, and carries on when the person comes back and chooses the same file. [J-2026-11-14-SHR]
 - **REQ-SHR-032** Autosave saves the draft once a written story has a title and some text, or a video or audio story has a title, then after each pause. [D70]
 - **REQ-SHR-034** Text stays in the tab until the server has it, through reloads and outages. [D70]
-- **REQ-SHR-167** When a draft fails to open after its "Continue" under "Your drafts", the list stays and that draft shows the REQ-ERR-005 or REQ-ERR-001 message, or the restart countdown, with its reference; pressing "Continue" again tries again. [DH3]
-- **REQ-SHR-168** When "Share my …" puts away a draft whose last changes have not reached us, they are tried again quietly, at most three tries within 10 seconds, before the new story starts. A try still waiting at 10 seconds counts as no answer. [DH4]
-- **REQ-SHR-169** When those changes still fail, the new story's first step says "Your last changes to your draft haven't been saved yet.", with "Try again" and the reference. [DH4]
+- **REQ-SHR-168** When a draft fails to open after its "Continue" under "Your drafts", the list stays and that draft shows the REQ-ERR-005 or REQ-ERR-001 message, or the restart countdown, with its reference; pressing "Continue" again tries again. [DH3]
+- **REQ-SHR-169** When "Share my …" puts away a draft whose last changes have not reached us, they are tried again quietly, at most three tries within 10 seconds, before the new story starts. A try still waiting at 10 seconds counts as no answer. [DH4]
+- **REQ-SHR-170** When those changes still fail, the new story's first step says "Your last changes to your draft haven't been saved yet.", with "Try again" and the reference. [DH4]
 - **REQ-SHR-129** A person can start a draft only as themselves, with an existing account, after agreeing to the latest terms of use and testimony consent. [J-2026-11-01-DB]
 - **REQ-SHR-130** Only the person can change their story's content (title, words, name, themes, picture and file), and only while it is in editing; staff and the system never change it, apart from an audio story's picture video (REQ-SHR-106) and a theme an Admin renames or deletes (REQ-ADM-036). [D41]
 

@@ -104,7 +104,7 @@ export interface Draft {
    * changed) when another draft or new story was asked for while that save was under way.
    */
   startNew: (format?: StoryFormat) => Promise<boolean>;
-  /** A draft `startNew` put away whose last changes still haven't reached us (REQ-SHR-169). */
+  /** A draft `startNew` put away whose last changes still haven't reached us (REQ-SHR-170). */
   unsent: UnsentNotice;
   fields: StoryFields;
   status: SaveStatus;

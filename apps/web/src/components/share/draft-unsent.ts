@@ -14,8 +14,8 @@ import {
 import { fieldsOf, type ShareApi, type StoryFields } from './share-api';
 
 /**
- * A draft put away by "Share my …" while its last changes hadn't reached us (REQ-SHR-168,
- * REQ-SHR-169, DH4): they stay in this tab's storage under its id (REQ-SHR-034), and the new
+ * A draft put away by "Share my …" while its last changes hadn't reached us (REQ-SHR-169,
+ * REQ-SHR-170, DH4): they stay in this tab's storage under its id (REQ-SHR-034), and the new
  * story's first step offers to send them, by the same save as the open draft's (draft-save.ts)
  * on that copy alone. Kept out of use-draft.ts, which only reports its saves' failures here.
  */
@@ -56,7 +56,7 @@ export interface UnsentNotice {
  * Whether a failed save may pass by itself (no answer, a server error, the database restarting),
  * so it is tried again quietly; a refusal is not (REQ-ERR-038).
  */
-/** The quiet tries after "Share my …" share at most this long, in all (REQ-SHR-168, DH11). */
+/** The quiet tries after "Share my …" share at most this long, in all (REQ-SHR-169, DH11). */
 export const QUIET_MS = 10_000;
 
 const passesByItself = (err: unknown): boolean =>
@@ -145,7 +145,7 @@ async function sendKept(
 }
 
 /**
- * The draft hook's part in REQ-SHR-168 and REQ-SHR-169. `watch` wraps each save of the open
+ * The draft hook's part in REQ-SHR-169 and REQ-SHR-170. `watch` wraps each save of the open
  * draft, keeping its failure and a way to cancel it; `put` saves it before a new story starts, tried
  * again quietly while the failure may pass by itself (three tries in all, REQ-ERR-033) and within
  * QUIET_MS in all (DH11), and keeps the notice if it fails. `story` reads a draft to carry on:

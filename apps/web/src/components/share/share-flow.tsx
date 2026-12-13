@@ -141,7 +141,7 @@ function SignedInFlow({
   );
   const [missingDraft, setMissingDraft] = useState(false);
   /**
-   * A draft from "Your drafts" that didn't open (REQ-SHR-167): the usual message under it, and
+   * A draft from "Your drafts" that didn't open (REQ-SHR-168): the usual message under it, and
    * its Continue tries again.
    */
   const [notOpened, setNotOpened] = useState<{
@@ -365,7 +365,7 @@ function SignedInFlow({
   /**
    * Opens draft `id` from "Your drafts" (or after the consent step). Not theirs, or gone: says so
    * and offers a new story. Any other failure: back on Choose, the usual message under that draft
-   * (REQ-SHR-167); its Continue tries again.
+   * (REQ-SHR-168); its Continue tries again.
    */
   const openDraft = async (id: string) => {
     setNotOpened(null);

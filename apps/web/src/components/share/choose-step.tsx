@@ -16,7 +16,7 @@ export function ChooseStep({
 }: {
   heading: HeadingRef;
   drafts: MyStory[];
-  /** A draft whose Continue failed, and the message shown under it (REQ-SHR-167). */
+  /** A draft whose Continue failed, and the message shown under it (REQ-SHR-168). */
   notOpened: { id: string; problem: ReactNode } | null;
   onStart: (format: StoryFormat) => Promise<void>;
   onContinue: (id: string) => Promise<void>;

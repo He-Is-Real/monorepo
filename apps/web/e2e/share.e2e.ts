@@ -1743,7 +1743,7 @@ test.describe('behaviour', () => {
         }),
     },
   ]) {
-    test(`Continue on a draft that won’t open (${failed.name}) says so under that draft with its call’s reference, and Continue again opens it (REQ-SHR-167, REQ-ERR-008, REQ-ERR-010)`, async ({
+    test(`Continue on a draft that won’t open (${failed.name}) says so under that draft with its call’s reference, and Continue again opens it (REQ-SHR-168, REQ-ERR-008, REQ-ERR-010)`, async ({
       page,
       request,
     }) => {
@@ -1796,7 +1796,7 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them (REQ-SHR-168, REQ-SHR-169, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034)', async ({
+  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034)', async ({
     page,
     request,
   }) => {
@@ -1868,7 +1868,7 @@ test.describe('behaviour', () => {
 
   /**
    * Draft "unsent" open with "And then." typed and every save of it failing, then "Write my
-   * story": the new story's first step shows the unsent notice (REQ-SHR-169). Its save address
+   * story": the new story's first step shows the unsent notice (REQ-SHR-170). Its save address
    * is routed no more.
    */
   async function unsentNotice(page: Page, request: APIRequestContext) {
@@ -1912,7 +1912,7 @@ test.describe('behaviour', () => {
     return { me, notice, save };
   }
 
-  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again finds the words already there, not a conflict (REQ-SHR-168, REQ-SHR-169, REQ-ERR-010, REQ-SAV-001, REQ-SAV-007)', async ({
+  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again finds the words already there, not a conflict (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-SAV-001, REQ-SAV-007)', async ({
     page,
     request,
   }) => {
@@ -2003,7 +2003,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('carrying on a draft whose Try again is still under way waits for it, “Write my story” again starts no second save of it, and what is typed after is kept through a reload (REQ-SHR-034, REQ-SHR-169)', async ({
+  test('carrying on a draft whose Try again is still under way waits for it, “Write my story” again starts no second save of it, and what is typed after is kept through a reload (REQ-SHR-034, REQ-SHR-170)', async ({
     page,
     request,
   }) => {
@@ -2058,7 +2058,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('Try again on the unsent notice for a draft changed in another tab asks to reload, sends nothing more, and Reload keeps the new story and this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-016, REQ-SHR-169)', async ({
+  test('Try again on the unsent notice for a draft changed in another tab asks to reload, sends nothing more, and Reload keeps the new story and this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-016, REQ-SHR-170)', async ({
     page,
     request,
   }) => {
@@ -2108,7 +2108,7 @@ test.describe('behaviour', () => {
     expect(patches).toBe(1);
   });
 
-  test('Try again on the unsent notice for a draft changed in another tab whose check can’t be read still asks to reload, with that read’s message and reference, sends nothing more, and Reload keeps this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-010, REQ-ERR-016, REQ-SHR-169)', async ({
+  test('Try again on the unsent notice for a draft changed in another tab whose check can’t be read still asks to reload, with that read’s message and reference, sends nothing more, and Reload keeps this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-010, REQ-ERR-016, REQ-SHR-170)', async ({
     page,
     request,
   }) => {

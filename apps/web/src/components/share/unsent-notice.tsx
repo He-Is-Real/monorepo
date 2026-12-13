@@ -8,7 +8,7 @@ import type { UnsentNotice as Notified } from './draft-unsent';
 
 /**
  * "Share my …" put a draft away whose last changes still hadn't reached us after the quiet tries
- * (REQ-SHR-168, DH4): the new story's first step says so, with Try again and the failed save's
+ * (REQ-SHR-169, DH4): the new story's first step says so, with Try again and the failed save's
  * reference; or, once refused as changed elsewhere, asks to reload. Never the story's title or
  * words (REQ-ERR-032). The database restarting is named at the bottom of the screen, as for
  * every failed save (REQ-ERR-025).

@@ -77,7 +77,7 @@ export interface SaveContext {
   /** Asks to reload (a second `412` in a row). */
   stop: () => void;
   whenStale: () => Promise<StaleOutcome>;
-  /** Cancels this save's call under way, which then counts as no answer (REQ-SHR-168). */
+  /** Cancels this save's call under way, which then counts as no answer (REQ-SHR-169). */
   signal?: AbortSignal;
 }
 
