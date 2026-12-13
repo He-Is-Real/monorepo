@@ -17,6 +17,7 @@ import {
 } from './capture';
 import { type RecordingFormat, recordingFormat } from './formats';
 import { inAppBrowser } from './in-app-browser';
+import { reportNotStarted } from './report';
 import { touchScreen } from './touch-screen';
 import { stillLive, watchInterruptions } from './iphone/interruptions';
 import { startTake, type Take, type TakeEnd } from './iphone/take';
@@ -165,11 +166,9 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
   const open = useCallback(() => {
     if (inAppBrowser()) return setStage({ at: 'in-app' });
     format.current = recordingFormat(kind);
-    setStage(
-      format.current
-        ? { at: 'intro' }
-        : { at: 'blocked', problem: 'unsupported' },
-    );
+    if (format.current) return setStage({ at: 'intro' });
+    setStage({ at: 'blocked', problem: 'unsupported' });
+    void reportNotStarted('unsupported');
   }, [kind]);
 
   const turnOn = useCallback(
@@ -179,11 +178,20 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       const mine = ++run.current;
       const touch = touchScreen();
       const choice = touch ? {} : picked;
-      let got = await openCapture(kind, side, choice);
+      // getUserMedia's last error, for the error report (BR26 A). Nothing is awaited before
+      // openCapture: getUserMedia stays first, in the click (REQ-SHR-165).
+      let failure: unknown;
+      const failed = (err: unknown) => {
+        failure = err;
+      };
+      let got = await openCapture(kind, side, choice, failed);
       if (await pickedGone(got, choice)) {
         // A picked camera or microphone that has gone (unplugged): the browser's own instead.
         picked = {};
-        if (mine === run.current) got = await openCapture(kind, side);
+        if (mine === run.current) {
+          failure = undefined;
+          got = await openCapture(kind, side, {}, failed);
+        }
       }
       if (mine !== run.current) {
         if (typeof got !== 'string') stopCapture(got);
@@ -195,6 +203,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
         const siteBlocked = got === 'denied' && (await blockedForSite(kind));
         if (mine !== run.current) return;
         setStage({ at: 'blocked', problem: got, siteBlocked });
+        void reportNotStarted(got, failure);
         return;
       }
       stream.current = got;
@@ -256,6 +265,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
     const t = startTake(s, f, takeName(f), (end) => ended(mine, end));
     if (!t) {
       drop({ at: 'blocked', problem: 'unsupported' });
+      void reportNotStarted('unsupported');
       return;
     }
     take.current = t;

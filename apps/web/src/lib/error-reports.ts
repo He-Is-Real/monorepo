@@ -5,7 +5,10 @@
  * and the kind (`POST /v1/error-reports`, which writes one log line). A player frame left in a
  * hidden page is reported the same way (CPF3 A, Joel 2026-12-11; player-frame.tsx): still there
  * after its time ran out (`player_lingered`), or loading a player again after it was blanked
- * (`player_restored`). Nobody is shown a reference for those, so each report makes a new one.
+ * (`player_restored`). When the recorder couldn't start (`recorder_not_started`, BR26 A, Joel
+ * 2026-12-13; share/recorder/report.ts), the report adds why: the outcome, the browser's error
+ * name from a fixed list, and whether a camera and a microphone were listed, never their names.
+ * Nobody is shown a reference for those, so each report makes a new one.
  * Server errors are never reported from here: anyone can read their own network traffic, so the
  * servers log those.
  *
@@ -20,12 +23,33 @@ import { MAX_TRIES } from './retries';
 
 /** What went wrong (api-user's `ErrorReport.kind`). */
 export type ErrorReportKind =
-  'browser_crash' | 'no_answer' | 'player_lingered' | 'player_restored';
+  | 'browser_crash'
+  | 'no_answer'
+  | 'player_lingered'
+  | 'player_restored'
+  | 'recorder_not_started';
+
+/** Why the recorder couldn't start (api-user's `RecorderNotStarted`). */
+export interface RecorderNotStarted {
+  outcome:
+    | 'denied'
+    | 'missing'
+    | 'no_camera'
+    | 'no_microphone'
+    | 'not_found'
+    | 'busy'
+    | 'unsupported';
+  errorName?: string;
+  cameraListed?: boolean;
+  microphoneListed?: boolean;
+}
 
 export interface ErrorReport {
   reference: string;
   route: string;
   kind: ErrorReportKind;
+  /** Only with `recorder_not_started`. */
+  recorder?: RecorderNotStarted;
 }
 
 /** Reports kept at most; past it the oldest go. */
@@ -81,6 +105,17 @@ export function reportPlayer(
   kind: 'player_lingered' | 'player_restored',
 ): void {
   add({ reference: newReference(), route: currentRoute(), kind });
+  void flushErrorReports();
+}
+
+/** The recorder couldn't start: report it now, under a new reference. */
+export function reportRecorderNotStarted(recorder: RecorderNotStarted): void {
+  add({
+    reference: newReference(),
+    route: currentRoute(),
+    kind: 'recorder_not_started',
+    recorder,
+  });
   void flushErrorReports();
 }
 

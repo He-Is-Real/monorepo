@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-046
+Next id: REQ-ERR-047
 
 ## When something goes wrong on our side
 
@@ -24,6 +24,7 @@ Next id: REQ-ERR-046
 - **REQ-ERR-013** When the page's JavaScript crashes, or a call gets no answer, the browser sends us one small report: the reference, the page's path and which of the two it was. [LG-1c]
 - **REQ-ERR-014** A "no answer" report is sent once the page can reach us again, and is tried three times at most, then dropped; reports are kept in the page's memory only, never the browser's storage, and are lost if the page closes first. [LG-9a]
 - **REQ-ERR-015** The browser never reports server errors; the servers log them. [LG-1c]
+- **REQ-ERR-046** When the share page's recorder can't start, the browser sends us one small report: the page's path, what the person was shown, the browser's error name from a fixed list, and whether a camera and a microphone were listed; never a device's name. [BR26]
 - **REQ-ERR-016** Mistakes people can fix stay visible: a field too long, a file too big, a limit reached, a story changed in another tab. [J-2026-11-09-ERR]
 - **REQ-ERR-017** The website shows an API's own message only for refusals on its list of input refusals; any other refusal gets the generic message. [J-2026-11-09-ERR]
 - **REQ-ERR-018** Pages that expect "not found" or "not allowed" explain it themselves, for example "This draft no longer exists" or "This page is for admins". [J-2026-11-09-ERR]

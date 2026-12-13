@@ -1554,7 +1554,8 @@ components:
           type: string
           description: |
             A UUID v7 the browser made: the reference the person was shown, or, for
-            `player_lingered` and `player_restored` (shown to nobody), a new one for each report.
+            `player_lingered`, `player_restored` and `recorder_not_started` (shown to nobody), a
+            new one for each report.
           pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         route:
           type: string
@@ -1562,7 +1563,68 @@ components:
           pattern: '^/[^?#\s]{0,299}$'
         kind:
           type: string
-          enum: [browser_crash, no_answer, player_lingered, player_restored]
+          enum:
+            [
+              browser_crash,
+              no_answer,
+              player_lingered,
+              player_restored,
+              recorder_not_started,
+            ]
+        recorder:
+          $ref: '#/components/schemas/RecorderNotStarted'
+
+    RecorderNotStarted:
+      type: object
+      description: |
+        Why the recorder couldn't start (BR26 A, Joel 2026-12-13). Sent with, and only with,
+        `kind: recorder_not_started`, which needs it. Never a device's name or id, and no
+        free text.
+      required: [outcome]
+      additionalProperties: false
+      properties:
+        outcome:
+          type: string
+          description: What the person was shown (the recorder's blocked screen).
+          enum:
+            [
+              denied,
+              missing,
+              no_camera,
+              no_microphone,
+              not_found,
+              busy,
+              unsupported,
+            ]
+        errorName:
+          type: string
+          description: |
+            The name of the browser's last getUserMedia error, from this list; `other` for any
+            name not on it. Absent when the browser gave no error (no getUserMedia, or it
+            records no type we take).
+          enum:
+            [
+              NotAllowedError,
+              PermissionDeniedError,
+              SecurityError,
+              NotFoundError,
+              DevicesNotFoundError,
+              OverconstrainedError,
+              ConstraintNotSatisfiedError,
+              NotReadableError,
+              TrackStartError,
+              AbortError,
+              TypeError,
+              InvalidStateError,
+              NotSupportedError,
+              other,
+            ]
+        cameraListed:
+          type: boolean
+          description: Whether enumerateDevices listed a camera. Absent when the browser couldn't list devices.
+        microphoneListed:
+          type: boolean
+          description: Whether enumerateDevices listed a microphone. Absent when the browser couldn't list devices.
 
     SetStaffRole:
       type: object

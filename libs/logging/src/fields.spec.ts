@@ -50,6 +50,19 @@ describe("the logs' field budget (Axiom keeps 256 per dataset)", () => {
         kind: 'browser_crash',
         client: { ip: '192.0.2.1', userAgent: 'Mozilla/5.0' },
       });
+      writeErrorReport({
+        service: 'api-user',
+        reference: '0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c',
+        route: '/share',
+        kind: 'recorder_not_started',
+        recorder: {
+          outcome: 'no_microphone',
+          errorName: 'NotFoundError',
+          cameraListed: true,
+          microphoneListed: false,
+        },
+        client: {},
+      });
     } finally {
       remove();
       vi.restoreAllMocks();

@@ -144,7 +144,23 @@ export function writeErrorLine(
 
 /** What a browser's error report says went wrong. */
 export type ErrorReportKind =
-  'browser_crash' | 'no_answer' | 'player_lingered' | 'player_restored';
+  | 'browser_crash'
+  | 'no_answer'
+  | 'player_lingered'
+  | 'player_restored'
+  | 'recorder_not_started';
+
+/**
+ * Why the recorder couldn't start (BR26 A, Joel 2026-12-13): the outcome the person was shown,
+ * the browser's error name from a fixed list, and whether a camera and a microphone were listed.
+ * Never a device's name or id.
+ */
+export interface RecorderNotStarted {
+  outcome: string;
+  errorName?: string;
+  cameraListed?: boolean;
+  microphoneListed?: boolean;
+}
 
 /**
  * A player frame left in a hidden page is an ERROR (CPF3 A, Joel 2026-12-11): a person may hear
@@ -155,6 +171,7 @@ const ERROR_REPORT_SEVERITY: Record<ErrorReportKind, 'WARNING' | 'ERROR'> = {
   no_answer: 'WARNING',
   player_lingered: 'ERROR',
   player_restored: 'ERROR',
+  recorder_not_started: 'WARNING',
 };
 
 export interface ErrorReportInput {
@@ -167,6 +184,8 @@ export interface ErrorReportInput {
   /** The page's path, never its query (which can hold search words). */
   route: string;
   kind: ErrorReportKind;
+  /** Only with `recorder_not_started`. */
+  recorder?: RecorderNotStarted;
   client: { ip?: string; userAgent?: string };
 }
 
@@ -174,7 +193,8 @@ export interface ErrorReportInput {
  * The browser's small report of a failure the servers couldn't see (Joel 22–24 Nov
  * 2026): `event: "error_report"` with the person's reference as its `ref` (and the trace field),
  * so searching the reference finds it; the page's route and the kind (`browser_crash`,
- * `no_answer`, `player_lingered`, `player_restored`); who sent it, plain like every request's
+ * `no_answer`, `player_lingered`, `player_restored`, `recorder_not_started` with its `recorder`
+ * part); who sent it, plain like every request's
  * `client`. Nothing else: the browser never sends details of an error. WARNING, except the two
  * player kinds at ERROR (`ERROR_REPORT_SEVERITY`). Never throws.
  */
@@ -196,7 +216,20 @@ export function writeErrorReport(
           : input.service,
     };
     merge(fields, {
-      report: { route: input.route, kind: input.kind },
+      report: {
+        route: input.route,
+        kind: input.kind,
+        ...(input.recorder
+          ? {
+              recorder: {
+                outcome: input.recorder.outcome,
+                error_name: input.recorder.errorName,
+                camera_listed: input.recorder.cameraListed,
+                microphone_listed: input.recorder.microphoneListed,
+              },
+            }
+          : {}),
+      },
       client: {
         ip: input.client.ip,
         user_agent: input.client.userAgent,

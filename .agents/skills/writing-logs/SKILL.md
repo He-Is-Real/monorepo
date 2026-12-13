@@ -80,7 +80,11 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
     A player frame left in a page the person moved away from is sent at once, at ERROR (CPF3 A,
     Joel 2026-12-11): still there 1 s after (`kind: "player_lingered"`), or loading its player
     again (`kind: "player_restored"`), each under a new UUID v7 reference, never with the
-    player's address (a signed URL). Held in
+    player's address (a signed URL). When the share page's recorder can't start
+    (`kind: "recorder_not_started"`, BR26 A, Joel 2026-12-13), a report is sent at once at WARNING,
+    under a new reference, with `report.recorder`: `outcome` (what the person was shown),
+    `error_name` (getUserMedia's error name from a fixed list, else `other`), `camera_listed` and
+    `microphone_listed`; never a device's name or id. Held in
     memory only, never the browser's storage; if the page closes first, nothing is sent.
 11. **Deployment details on every entry (Joel 24 Nov).** Every line carries the `service`
     group: `name`, `version` (the git commit the image was built from), `revision`, `env`, and on

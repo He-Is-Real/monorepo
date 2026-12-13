@@ -122,6 +122,44 @@ test.describe('behaviour', () => {
     await ready(page);
   });
 
+  test("the recorder couldn't start: one error report with the outcome, the error name and which devices were listed, never their names (REQ-ERR-046)", async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await machine(page, { cameras: [OBSBOT, WEBCAM], microphones: [] });
+    await imitate(page);
+    const bodies: Record<string, unknown>[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/v1/error-reports'))
+        bodies.push(r.postDataJSON() as Record<string, unknown>);
+    });
+    await toUpload(page);
+    await turnOn(page);
+    await expect(recorderScreen(page, 'blocked')).toHaveAttribute(
+      'data-problem',
+      'no-microphone',
+    );
+    const recorder = () =>
+      bodies.filter((b) => b['kind'] === 'recorder_not_started');
+    await expect.poll(() => recorder().length).toBe(1);
+    expect(recorder()[0]).toEqual({
+      reference: expect.any(String),
+      route: expect.stringMatching(/^\/share/),
+      kind: 'recorder_not_started',
+      recorder: {
+        outcome: 'no_microphone',
+        errorName: 'NotFoundError',
+        cameraListed: true,
+        microphoneListed: false,
+      },
+    });
+    expect(JSON.stringify(bodies)).not.toMatch(/OBSBOT|webcam|cam-/i);
+    // Reporting never comes before the camera: getUserMedia is still first, from the click.
+    expect((await order(page))[0]).toBe('gum');
+    expect((await inClick(page))[0]).toBe(true);
+  });
+
   test('a microphone but no camera: the page says the camera is missing (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,

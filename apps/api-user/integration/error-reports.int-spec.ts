@@ -139,6 +139,94 @@ describe('api-user error reports', () => {
     expect(reports().map((l) => l['severity'])).toEqual(['WARNING', 'WARNING']);
   });
 
+  // The recorder couldn't start (BR26 A, Joel 2026-12-13): the outcome the person was shown, the
+  // browser's error name from a fixed list, and whether a camera and a microphone were listed.
+  // Never a device's name or id.
+  it("writes a recorder that couldn't start at WARNING, with its outcome, error name and which devices were listed (REQ-ERR-046)", async () => {
+    const reference = '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25b';
+    const recorder = {
+      outcome: 'no_microphone',
+      errorName: 'NotFoundError',
+      cameraListed: true,
+      microphoneListed: false,
+    };
+    const res = await send({
+      reference,
+      route: '/share',
+      kind: 'recorder_not_started',
+      recorder,
+    });
+    expect(res.status).toBe(204);
+    expect(reports()).toEqual([
+      expect.objectContaining({
+        severity: 'WARNING',
+        ref: reference,
+        message: 'browser reported recorder_not_started',
+        report: {
+          route: '/share',
+          kind: 'recorder_not_started',
+          recorder: {
+            outcome: 'no_microphone',
+            error_name: 'NotFoundError',
+            camera_listed: true,
+            microphone_listed: false,
+          },
+        },
+      }),
+    ]);
+  });
+
+  it('takes a recorder report with only its outcome, when the browser gave no error and listed nothing (REQ-ERR-046)', async () => {
+    const res = await send({
+      reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25c',
+      route: '/share',
+      kind: 'recorder_not_started',
+      recorder: { outcome: 'unsupported' },
+    });
+    expect(res.status).toBe(204);
+    expect(reports()).toEqual([
+      expect.objectContaining({
+        report: {
+          route: '/share',
+          kind: 'recorder_not_started',
+          recorder: { outcome: 'unsupported' },
+        },
+      }),
+    ]);
+  });
+
+  it('refuses a recorder report with a device name, an unknown error name or field, or on another kind (REQ-ERR-046)', async () => {
+    const base = {
+      reference: '0193a7c4-5e19-7d03-b2c4-91f0e7a6d25d',
+      route: '/share',
+      kind: 'recorder_not_started',
+    };
+    for (const body of [
+      // No recorder part on its kind.
+      base,
+      { ...base, recorder: { outcome: 'busy', label: 'USB webcam' } },
+      { ...base, recorder: { outcome: 'busy', deviceId: 'cam-usb' } },
+      { ...base, recorder: { outcome: 'busy', errorName: 'USB webcam' } },
+      {
+        ...base,
+        recorder: { outcome: 'busy', errorName: 'other', message: 'x' },
+      },
+      { ...base, recorder: { outcome: 'on fire' } },
+      { ...base, recorder: { outcome: 'busy', cameraListed: 'yes' } },
+      { ...base, recorder: 'busy' },
+      // A recorder part on another kind.
+      { ...base, kind: 'browser_crash', recorder: { outcome: 'busy' } },
+    ]) {
+      const res = await send(body);
+      expect([JSON.stringify(body), res.status]).toEqual([
+        JSON.stringify(body),
+        400,
+      ]);
+    }
+    expect(reports()).toEqual([]);
+    expect(JSON.stringify(lines)).not.toMatch(/USB webcam|cam-usb/);
+  });
+
   it('refuses anything but a reference, a path and a known kind', async () => {
     for (const body of [
       { reference: 'not-a-uuid', route: '/', kind: 'browser_crash' },
