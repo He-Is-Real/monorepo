@@ -1,12 +1,18 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ourSideProblem, restartingProblem } from '@/components/errors/problem';
+import {
+  ourSideProblem,
+  restartingProblem,
+  withReference,
+} from '@/components/errors/problem';
 import {
   ApiUserProblem,
   isSystemError,
   restartWait,
   StaleVersion,
 } from '@/lib/api-user';
+import type { Unanswered } from '@/lib/load-answered';
+import { problemText } from '@/lib/try-again-later';
 import type { ShareApi, SubmissionLimits, ThemeCategory } from './share-api';
 import type { Step } from './share-steps';
 import { MY_SUBMISSIONS } from './save-and-exit';
@@ -255,7 +261,12 @@ export function useSubmit(o: SubmitOptions) {
   async function sharingRenewed(from: DraftToken) {
     setSocial(false);
     const renewed = await consent.renew();
-    if (here(from)) setProblem(sharingChanged(renewed));
+    if (!here(from)) return;
+    setProblem(
+      typeof renewed === 'number'
+        ? sharingChanged(renewed)
+        : renewFailed(renewed),
+    );
   }
 
   /**
@@ -357,9 +368,27 @@ export function useSubmit(o: SubmitOptions) {
 
 /**
  * A newer sharing consent was saved while the person submitted: what to do, naming the version
- * now shown when it could be read (CL5).
+ * now shown (CL5).
  */
-function sharingChanged(version: number | null): string {
-  const which = version === null ? '' : ` to version ${version}`;
-  return `We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree${which}, and submit.`;
+function sharingChanged(version: number): string {
+  return `We updated the social media sharing consent while you were writing, so your story wasn’t submitted yet. It’s saved. Tick the box again if you agree to version ${version}, and submit.`;
+}
+
+/**
+ * That newer sharing consent couldn't be read: the database restarting, named and counted down
+ * (REQ-ERR-024), else "We couldn't reach He Is Real…" when the call got no answer (REQ-ERR-005) or
+ * "Something went wrong…", each with "Your story is saved." and that call's reference
+ * (REQ-ERR-010). Submitting again reads it again.
+ */
+function renewFailed(failed: Unanswered): ReactNode {
+  return failed.restartingSeconds !== undefined
+    ? restartingProblem(
+        failed,
+        failed.restartingSeconds,
+        'Your story is saved.',
+      )
+    : withReference(
+        problemText(failed.noAnswer, 'Your story is saved.'),
+        failed,
+      );
 }

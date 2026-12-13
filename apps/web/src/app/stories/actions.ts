@@ -6,38 +6,13 @@ import {
   storyCardsByIds,
   type StorySummary,
 } from '@/lib/browse';
-import { getPublicStory, StoriesUnavailableError } from '@/lib/public-stories';
-import { playerSrc } from '@/components/stories/story-media';
-
-export type CardPlayerResult =
-  { ok: true; src: string } | { ok: false; reason: 'gone' | 'unavailable' };
+import { StoriesUnavailableError } from '@/lib/public-stories';
 
 /**
- * A card's player link, signed on demand (card playback, REQ-BRW-030 in docs/product/behaviour/browse.md): browse and home
- * cards never carry one, so links are signed only for stories someone chose to play. web's
- * server reads the story from api-public-read like the story page does, and the link is
- * the one that page would show, with autoplay on: this runs only when someone presses play.
- * A story that has gone (hidden, taken down to edit, deleted) answers `gone`; anything else that fails,
- * `unavailable`.
- */
-export async function cardPlayer(slug: unknown): Promise<CardPlayerResult> {
-  if (typeof slug !== 'string') return { ok: false, reason: 'gone' };
-  try {
-    const result = await getPublicStory(slug);
-    if (result.kind === 'not_found') return { ok: false, reason: 'gone' };
-    const url = result.story.media?.[0]?.playbackUrl;
-    const src = url ? playerSrc(url, { autoplay: true }) : null;
-    return src ? { ok: true, src } : { ok: false, reason: 'unavailable' };
-  } catch (err) {
-    if (err instanceof StoriesUnavailableError)
-      return { ok: false, reason: 'unavailable' };
-    throw err;
-  }
-}
-
-/**
- * The cards for hearts kept on a device (M2, signed out): the public stories among `ids`, from
- * api-public-read like every other card. web's server sees a list of story ids and nothing
+ * The cards for hearts kept on a device (M2): the public stories among `ids`, from
+ * api-public-read like every other card. Only the prompt that offers them to the account reads
+ * them here, quietly (device-hearts-prompt.tsx); the Favourites list reads `GET /heart-cards`
+ * (app/heart-cards/route.ts), so a call with no answer can say so. web's server sees a list of story ids and nothing
  * else: no login, no person. Anyone can call a server action, so the input is checked
  * again here: at most 50 story ids.
  */

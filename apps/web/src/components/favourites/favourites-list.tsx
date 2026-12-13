@@ -2,8 +2,8 @@
 
 import { ErrorReference } from '@/components/errors/error-reference';
 import { referenceOf } from '@/lib/reference';
+import { loadAnswered, type Unanswered } from '@/lib/load-answered';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deviceHeartCards } from '@/app/stories/actions';
 import { StoryMasonry } from '@/components/stories/story-masonry';
 import { Button, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
@@ -27,7 +27,7 @@ const DEVICE = 'device';
 
 type List =
   | { status: 'loading' }
-  | { status: 'failed'; owner: string; reference?: string; noAnswer?: boolean }
+  | { status: 'failed'; owner: string; reference?: string; noAnswer: boolean }
   | {
       status: 'ready';
       /** Whose list this is: Clerk's user id, or {@link DEVICE}. Shown only to them. */
@@ -35,6 +35,20 @@ type List =
       /** Every favourite, newest heart first. */
       cards: StorySummary[];
     };
+
+/** The address of the cards for these hearts kept on this browser (app/heart-cards/route.ts). */
+const heartCardsHref = (ids: readonly string[]) =>
+  `/heart-cards?${new URLSearchParams(ids.map((id) => ['id', id]))}`;
+
+/** The cards for this browser's hearts couldn't be read: why, and that call's reference. */
+class CardsUnavailable extends Error {
+  override name = 'CardsUnavailable';
+  readonly reference: string;
+  constructor(readonly failed: Unanswered) {
+    super('the cards for this browser’s hearts could not be read');
+    this.reference = failed.reference;
+  }
+}
 
 /** Whose favourites the page shows now, or null while the browser doesn't know yet. */
 const ownerOf = (s: PersonalSession) =>
@@ -51,8 +65,10 @@ const ownerOf = (s: PersonalSession) =>
  * - **Signed in:** the person's hearted stories, from api-user in the browser.
  * - **Signed out** (Joel, 2026-11-14: "show the favourites when signed out, stored in the
  *   browser"): the hearts kept in this browser (device-hearts.ts), as cards web's server reads
- *   from api-public-read by id (`deviceHeartCards`): anonymous, no login. A story no longer
- *   public is left out.
+ *   from api-public-read by id (`GET /heart-cards`, app/heart-cards/route.ts): anonymous, no
+ *   login. A story no longer public is left out. A call with no answer says so, with its
+ *   reference; the database restarting shows the countdown at the bottom of the screen
+ *   (lib/load-answered.ts).
  *
  * The whole list is loaded, then filtered and sorted in the browser with browse's filters
  * (Joel: "I dont expect people to have more than 100… we will do optimization later";
@@ -120,9 +136,15 @@ export function FavouritesList({
     const ids = deviceHeartIds();
     const byId = new Map<string, StorySummary>();
     for (let i = 0; i < ids.length; i += MAX_IDS) {
-      const answer = await deviceHeartCards(ids.slice(i, i + MAX_IDS));
-      if (!answer.ok) throw new Error('Stories unavailable');
-      for (const c of answer.cards) byId.set(c.id, c);
+      const answer = await loadAnswered(
+        heartCardsHref(ids.slice(i, i + MAX_IDS)),
+        (body) => {
+          const cards = (body as { cards?: unknown } | null)?.cards;
+          return Array.isArray(cards) ? (cards as StorySummary[]) : undefined;
+        },
+      );
+      if (!answer.ok) throw new CardsUnavailable(answer);
+      for (const c of answer.value) byId.set(c.id, c);
     }
     return ids.flatMap((id) => {
       const card = byId.get(id);
@@ -150,7 +172,10 @@ export function FavouritesList({
               status: 'failed',
               owner: who,
               reference: referenceOf(err),
-              noAnswer: isNoAnswer(err),
+              noAnswer:
+                err instanceof CardsUnavailable
+                  ? err.failed.noAnswer
+                  : isNoAnswer(err),
             });
         },
       );
