@@ -388,6 +388,23 @@ test.describe('behaviour', () => {
     expect(await shownReference(notice)).toBe(sentReference(sent!));
     expect(await shownReference(restarting)).toBe(sentReference(sent!));
   });
+
+  test('a card that plays after the restart keeps the countdown: only our server for signed-in people or staff shows the database is back (REQ-ERR-027)', async ({
+    page,
+  }) => {
+    await page.goto(LIST);
+    const title = 'Play test: the database is restarting';
+    await playButton(page, title).click();
+    const notice = page.locator('[data-restarting-notice]');
+    await expect(notice).toBeVisible();
+    // api-public-read can answer from the stories it keeps while the database is down, so a card
+    // that plays says nothing about the restart.
+    await playButton(page, VIDEO).click();
+    await expect(
+      card(page, VIDEO).locator(`iframe[title="Video: ${VIDEO}"]`),
+    ).toBeVisible();
+    await expect(notice).toBeVisible();
+  });
 });
 
 test.describe('keyboard and home', () => {

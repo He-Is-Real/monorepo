@@ -538,6 +538,47 @@ test.describe('hearts', () => {
     await expect(prompt).toHaveCount(0);
   });
 
+  test('a card lookup for the offer with no answer never holds the next: when another tab hearts a story, the offer comes, quietly (REQ-FAV-005, REQ-ERR-005)', async ({
+    page,
+  }, info) => {
+    await useSession(page, sessionFor(info, 'offer-no-answer'));
+    await seedDeviceHearts(page, [{ id: 'browse_04' }]);
+    await page.clock.install();
+    // The first lookup is held open and never answered; later ones go through.
+    let lookups = 0;
+    await page.route(
+      (url) => url.origin === WEB_SIGNED_IN_URL,
+      (route) => {
+        const r = route.request();
+        const lookup =
+          new URL(r.url()).pathname === '/heart-cards' ||
+          (r.method() === 'POST' && r.headers()['next-action'] !== undefined);
+        if (!lookup) return route.fallback();
+        lookups += 1;
+        return lookups === 1 ? undefined : route.fallback();
+      },
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+    await expect.poll(() => lookups).toBe(1);
+    await page.clock.fastForward('00:31');
+    // Another tab hearts a second story on this device: the offer is looked up again.
+    const other = await page.context().newPage();
+    await other.goto(`${WEB_SIGNED_IN_URL}/about`);
+    await other.evaluate((key) => {
+      const list = JSON.parse(window.localStorage.getItem(key) ?? '{}');
+      list.hearts.push({ id: 'browse_05', at: Date.now() });
+      window.localStorage.setItem(key, JSON.stringify(list));
+    }, DEVICE_HEARTS_KEY);
+    await other.close();
+    const prompt = page.locator('[data-device-hearts-prompt]');
+    await expect(prompt).toContainText(
+      'Add the 2 stories you hearted on this device to your account?',
+    );
+    expect(lookups).toBe(2);
+    // The offer is quiet: no message of its own about the lookup with no answer.
+    await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
+  });
+
   test('“Not now” adds nothing; the prompt asks again on the next visit (REQ-FAV-005)', async ({
     page,
   }, info) => {
