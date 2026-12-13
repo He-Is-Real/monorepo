@@ -119,7 +119,7 @@ export function RestartingNotice() {
     // it to the bottom of the screen, under the offline line when both show.
     <div
       data-restarting-notice=""
-      className="pointer-events-auto mx-auto w-full max-w-[32rem] rounded-xl bg-card shadow-2xl"
+      className="pointer-events-auto mx-auto mt-2 w-full max-w-[32rem] rounded-xl bg-card shadow-2xl"
     >
       <NoticeText
         key={restart.at}

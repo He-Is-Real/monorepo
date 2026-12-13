@@ -6,7 +6,7 @@ import { ClerkBrowser } from '@/components/auth/clerk-browser';
 import { ErrorReports } from '@/components/errors/error-reports';
 import { DeviceHeartsPrompt } from '@/components/favourites/device-hearts-prompt';
 import { JsonLd } from '@/components/page/json-ld';
-import { OfflineLine } from '@/components/offline/offline-line';
+import { OfflineLine, OfflineRoom } from '@/components/offline/offline-line';
 import { RestartingNotice } from '@/components/restarting/restarting-message';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -99,12 +99,16 @@ export default async function RootLayout({
       {children}
       {origin && <JsonLd data={siteJsonLd(origin)} />}
       <SiteFooter />
-      {/* Signed in: offers to add this device's hearts to the account (M2). */}
-      <DeviceHeartsPrompt />
-      {/* Fixed to the bottom of the screen, so nothing on the page moves: the offline line while
-          the browser says it is offline, then, after an action answered "restarting" (SurrealDB
-          on Spot), when to try again. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      {/* While the offline line shows, room for it at the end of the page. */}
+      <OfflineRoom />
+      {/* Fixed to the bottom of the screen, so nothing on the page moves, and stacked so none
+          covers another: when signed in, the offer to add this device's hearts to the account
+          (M2); the offline line while the browser says it is offline; then, after an action
+          answered "restarting" (SurrealDB on Spot), when to try again. The area takes no presses;
+          only the hearts offer and the restart notice do. Each shown box brings its own 8 px top
+          gap, so the restart notice sits where it always has. */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <DeviceHeartsPrompt />
         <OfflineLine />
         <RestartingNotice />
       </div>

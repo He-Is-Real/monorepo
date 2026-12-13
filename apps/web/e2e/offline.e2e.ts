@@ -1,14 +1,49 @@
-import { expect, test } from './policy-watch';
+import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
+import { WEB_SIGNED_IN_URL } from './servers';
 
 // While the browser says it is offline (DH2, Joel 2026-12-12), a quiet "You’re offline." line
 // at the bottom of every page, gone when it says it is back; nothing else on the page changes.
 // Playwright's offline switch sets the browser's `navigator.onLine` and fires its `offline` and
 // `online` events. The share flow's save status while offline is in share.e2e.ts.
 
-const line = (page: import('@playwright/test').Page) =>
-  page.locator('[data-offline-line]');
+const line = (page: Page) => page.locator('[data-offline-line]');
+
+/**
+ * Nothing covers the control and it takes a press: it is wholly on screen and clear of the
+ * offline line's box (the line takes no presses, so the hit tests below can't see it), the
+ * element at its centre is the control or inside it, and Playwright's trial click (which checks
+ * the same, without pressing) passes.
+ */
+async function expectUncovered(page: Page, control: Locator) {
+  await expect(control).toBeInViewport({ ratio: 1 });
+  const box = (await control.boundingBox())!;
+  const notice = (await line(page).locator('> div').boundingBox())!;
+  expect(box.y + box.height, 'above the offline line').toBeLessThanOrEqual(
+    notice.y,
+  );
+  const hit = await control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const at = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2,
+    );
+    return at !== null && el.contains(at);
+  });
+  expect(hit, 'the element at its centre is the control').toBe(true);
+  await control.click({ trial: true, timeout: 2_000 });
+}
+
+/** Scrolled to the very end, at once (the site scrolls smoothly, which would take time). */
+async function scrollToEnd(page: Page) {
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant',
+    }),
+  );
+}
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
@@ -36,6 +71,61 @@ for (const scheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('scrolled to the end with the offline line showing, the footer’s links are above it and take presses (REQ-ERR-046)', async ({
+  context,
+  page,
+}) => {
+  // A page whose length doesn't change at its end (the story list loads more there).
+  await page.goto('/about');
+  await context.setOffline(true);
+  await expect(line(page)).toHaveText('You’re offline.');
+  await scrollToEnd(page);
+  const footer = page.locator('footer');
+  for (const name of ['Privacy notice', 'Terms'])
+    await expectUncovered(
+      page,
+      footer.getByRole('link', { name, exact: true }),
+    );
+});
+
+test('signed in, the offer to add this device’s hearts sits above the offline line, and its buttons take presses (REQ-ERR-046)', async ({
+  context,
+  page,
+}, info) => {
+  // This test's own session at the stub api-user, and a public story hearted on this device.
+  const session =
+    `offline-hearts-${info.project.name}-r${info.repeatEachIndex}-t${info.retry}`
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-');
+  await page.addInitScript(
+    ([s, hearts]) => {
+      window.localStorage.setItem('e2e-session', s);
+      if (window.localStorage.getItem('e2e-seeded')) return;
+      window.localStorage.setItem('e2e-seeded', '1');
+      window.localStorage.setItem('heisreal:device-hearts', hearts);
+    },
+    [
+      session,
+      JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }),
+    ] as const,
+  );
+  await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+  const prompt = page.locator('[data-device-hearts-prompt]');
+  await expect(prompt).toBeVisible();
+  await context.setOffline(true);
+  await expect(line(page)).toHaveText('You’re offline.');
+  await scrollToEnd(page);
+  const offer = await prompt.locator('> div').boundingBox();
+  const notice = await line(page).locator('> div').boundingBox();
+  expect(offer!.y + offer!.height).toBeLessThanOrEqual(notice!.y);
+  for (const name of ['Not now', 'Add'])
+    await expectUncovered(
+      page,
+      prompt.getByRole('button', { name, exact: true }),
+    );
+  await expectNoHorizontalOverflow(page);
+});
 
 test.describe('behaviour', () => {
   // eslint-disable-next-line no-empty-pattern

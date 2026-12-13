@@ -36,8 +36,8 @@ const chunks = (ids: readonly string[]) =>
  *   #117 round 1). Add saves them like presses, as the person who pressed it only.
  * - The device's list stays as it is; hearts added are marked, so they aren't offered again. If
  *   some couldn't be added, the prompt stays, offering those, and says so.
- * - Not now asks again on the next page load. Fixed at the bottom of the screen, so nothing on
- *   the page moves.
+ * - Not now asks again on the next page load. The root layout fixes it to the bottom of the
+ *   screen, above the offline line and the restart notice, so nothing on the page moves.
  */
 export function DeviceHeartsPrompt() {
   const session = usePersonalSession();
@@ -130,7 +130,7 @@ export function DeviceHeartsPrompt() {
     <section
       data-device-hearts-prompt=""
       aria-labelledby={headingId}
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+      className="mt-2"
     >
       <div className="pointer-events-auto mx-auto w-full max-w-[32rem] rounded-2xl border border-border-hover bg-card p-4 shadow-2xl">
         <Text id={headingId} aria-live="polite">
