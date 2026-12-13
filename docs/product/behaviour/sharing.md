@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-166
+Next id: REQ-SHR-167
 
 ## Contents
 
@@ -128,6 +128,7 @@ Next id: REQ-SHR-166
 - **REQ-SHR-154** In the Instagram, Facebook or WhatsApp browser, "Record now" shows how to open the page in Safari or Chrome, with "Copy the link"; choosing a file there works with no message. [BR9]
 - **REQ-SHR-155** When the recorder can't start, or stops with nothing kept, the page says why and offers "Choose a file", "Use your camera app instead" on a phone or tablet only, and "Try again" where allowing the camera could help. [J-2026-12-12]
 - **REQ-SHR-165** When the person presses "Turn on camera", the browser is asked for the camera at once, so it shows its own question when never answered; when the site or device blocks it, the page says how to allow it again. [J-2026-12-12b]
+- **REQ-SHR-166** When the recorder can't find a device it needs, the page names the one missing (the camera, the microphone, or both), or names neither when the browser can't say which, and says the browser didn't ask because of it; it never blames a device that is there. [J-2026-12-13]
 - **REQ-SHR-156** When the page is hidden while recording (switching app, locking the screen), the recording pauses and "Resume" carries on the same file. [BR15]
 - **REQ-SHR-157** When the camera or microphone stops for good while recording, or the browser's recorder fails, the recording ends and what was recorded so far goes to the review. [BR15]
 - **REQ-SHR-158** On a computer, once the camera or microphone is allowed and before recording, the recorder shows a "Camera" list and a "Microphone" list of the computer's devices ("Microphone" alone for an audio story); a phone or tablet has Flip instead. [BR18]

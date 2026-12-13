@@ -13,8 +13,17 @@ export type Facing = 'user' | 'environment';
 export type CameraProblem =
   /** The person (or the browser's settings, or an earlier "no") didn't allow it. */
   | 'denied'
-  /** No camera or microphone, or none that can give what was asked. */
+  /**
+   * Nothing the story needs: no camera and no microphone for a video, no microphone for a
+   * sound story. The browser asks nothing when a device is missing.
+   */
   | 'missing'
+  /** A video with a microphone but no camera. */
+  | 'no-camera'
+  /** A video with a camera but no microphone (a video asks for both together). */
+  | 'no-microphone'
+  /** A video's devices not found, and the browser can't list which it has: neither is blamed. */
+  | 'not-found'
   /** Another app or tab is using it, or the system wouldn't start it. */
   | 'busy'
   /** This browser can't record here (no recorder, or no type we take). */
@@ -73,8 +82,29 @@ export function cameraProblem(err: unknown): CameraProblem {
 }
 
 /**
+ * For a video the browser couldn't find devices for: which one this device lacks, from the
+ * kinds enumerateDevices lists (it lists each kind present even before the camera is allowed).
+ * Both there: they didn't start ('busy'). The browser can't list them: 'not-found', blaming neither.
+ */
+async function whichMissing(): Promise<CameraProblem> {
+  let all: MediaDeviceInfo[];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    return 'not-found';
+  }
+  const camera = all.some((d) => d.kind === 'videoinput');
+  const microphone = all.some((d) => d.kind === 'audioinput');
+  if (camera && microphone) return 'busy';
+  if (camera) return 'no-microphone';
+  if (microphone) return 'no-camera';
+  return 'missing';
+}
+
+/**
  * The live camera and microphone (or the microphone alone), or the reason it can't be had. A
  * camera that can't give what was asked (OverconstrainedError) is asked once more for anything.
+ * A video still missing a device says which one is missing.
  */
 export async function openCapture(
   kind: UploadFormat,
@@ -89,14 +119,15 @@ export async function openCapture(
   } catch (err) {
     const problem = cameraProblem(err);
     if (problem !== 'missing' || kind === 'audio') return problem;
-    if ((err as Error).name !== 'OverconstrainedError') return problem;
+    if ((err as Error).name !== 'OverconstrainedError') return whichMissing();
   }
   try {
     return await navigator.mediaDevices.getUserMedia(
       constraints(kind, facing, true, chosen),
     );
   } catch (err) {
-    return cameraProblem(err);
+    const problem = cameraProblem(err);
+    return problem === 'missing' ? whichMissing() : problem;
   }
 }
 
@@ -116,6 +147,25 @@ export async function blockedForSite(kind: UploadFormat): Promise<boolean> {
     ),
   );
   return states.includes('denied');
+}
+
+/**
+ * Whether the camera and microphone picked from the lists are still listed, so a refusal isn't
+ * them having gone (unplugged). True when the browser can't list them: no sign they've gone.
+ */
+export async function stillListed(chosen: Chosen): Promise<boolean> {
+  let all: MediaDeviceInfo[];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    return true;
+  }
+  const listed = (kind: MediaDeviceKind, id?: string) =>
+    !id || all.some((d) => d.kind === kind && d.deviceId === id);
+  return (
+    listed('videoinput', chosen.camera) &&
+    listed('audioinput', chosen.microphone)
+  );
 }
 
 /** Whether there's a second camera to flip to (asked only once the camera is allowed). */

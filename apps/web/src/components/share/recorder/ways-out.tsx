@@ -231,8 +231,18 @@ function why(
       return siteBlocked
         ? `We can’t use your ${device}. Your browser is set to block them for this site, so it won’t ask again until you allow them.`
         : `We can’t use your ${device}. The browser’s question was closed, or this device’s settings keep the browser from using them.`;
+    // A missing device gets no question from the browser: the words say so, so nobody waits for
+    // one (REQ-SHR-166).
     case 'missing':
-      return `We couldn’t find a ${device} on this device.`;
+      return format === 'video'
+        ? 'We couldn’t find a camera and microphone on this device, so your browser didn’t ask to use them. Plug them in, or turn them on in this device’s settings, then choose Try again.'
+        : 'We couldn’t find a microphone, so your browser didn’t ask to use it. Plug one in, or turn it on in this device’s settings, then choose Try again.';
+    case 'no-camera':
+      return 'We couldn’t find a camera, so your browser didn’t ask to use it. Plug one in, or turn it on in this device’s settings, then choose Try again.';
+    case 'not-found':
+      return 'We couldn’t find the camera or microphone this needs, so your browser didn’t ask to use them. Check both are plugged in or turned on in this device’s settings, then choose Try again.';
+    case 'no-microphone':
+      return 'We couldn’t find a microphone, so your browser didn’t ask to use your camera. A video needs both. Plug a microphone in, or turn it on in this device’s settings, then choose Try again.';
     case 'busy':
       return `Your ${device} didn’t start. Another app or tab may be using it: close it, then choose Try again.`;
     case 'unsupported':

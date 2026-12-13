@@ -12,6 +12,7 @@ import {
   inUse,
   listDevices,
   openCapture,
+  stillListed,
   stopCapture,
 } from './capture';
 import { type RecordingFormat, recordingFormat } from './formats';
@@ -64,6 +65,22 @@ const STOP_BEFORE_MS = 500;
  * a reload or a new tab starts with the browser's own again, and nothing is stored.
  */
 let picked: Chosen = {};
+
+/**
+ * Whether a refusal is a picked camera or microphone that has gone (unplugged): the browser
+ * couldn't find a device, or one picked is no longer listed. A picked one still listed that
+ * didn't start (busy) stays picked (REQ-SHR-160).
+ */
+async function pickedGone(
+  got: MediaStream | CameraProblem,
+  choice: Chosen,
+): Promise<boolean> {
+  if (typeof got !== 'string' || !(choice.camera || choice.microphone))
+    return false;
+  if (got === 'denied' || got === 'unsupported') return false;
+  if (got !== 'busy') return true;
+  return !(await stillListed(choice));
+}
 
 /** "Recording 10 Dec 2026 14.03.mp4": the recorded file's name, as the upload shows it. */
 function takeName(format: RecordingFormat): string {
@@ -163,7 +180,7 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       const touch = touchScreen();
       const choice = touch ? {} : picked;
       let got = await openCapture(kind, side, choice);
-      if (got === 'missing' && (choice.camera || choice.microphone)) {
+      if (await pickedGone(got, choice)) {
         // A picked camera or microphone that has gone (unplugged): the browser's own instead.
         picked = {};
         if (mine === run.current) got = await openCapture(kind, side);
