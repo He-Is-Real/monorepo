@@ -1,0 +1,12 @@
+# Starts the media worker (media-worker.container) once the machine is enrolled: the certificate
+# agent writes the environment file when enrolment succeeds (CWA-24), as for the shell
+# (worker-shell.path). From then on the worker's own unit keeps it running.
+[Unit]
+Description=Start the media worker once this machine is enrolled
+
+[Path]
+PathExists=/var/lib/worker-identity/environment
+Unit=media-worker.service
+
+[Install]
+WantedBy=multi-user.target

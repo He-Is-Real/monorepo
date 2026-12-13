@@ -1,27 +1,41 @@
 name: Worker OS
 
-# The worker operating system: one build file, two images (CWA-29, CWA-30). A pull
-# request builds both; a merge to main also pushes both to GitHub's container registry and
-# moves their dev tag, which the machines follow (CWA-3, CWA-16). Each job also makes its
-# machine's disk file (tools/scripts/worker-disk.sh), on a runner of that machine's processor
-# because bootc cannot install an image under emulation. A pull request keeps both files as
-# artifacts for 7 days, to test that pull request; a merge to main publishes both as files of a
-# public pre-release, one per published image (CWA-41). Each image holds the certificate agent
-# (apps/worker-agent), built first from the monorepo. Guide: docs/runbooks/worker-os.md.
+# The worker machines' images (CWA-1, CWA-3, CWA-13). Two kinds, built here in this order:
 #
-# These images use Podman (as root), where the rest of the repository uses Docker, because bootc
-# reads images from Podman's store (containers-storage) and checks signatures through the same
-# tools. The runner's own Podman, from Ubuntu's archive if the image lacks it.
+# 1. The worker image (CWA-31; apps/media-worker/image/): one image with everything every media
+#    job needs, transcription included, the same for linux/amd64 and linux/arm64. Each platform
+#    is built on a runner of its own processor and tested there (the recogniser on a spoken
+#    sentence, and the render's ffmpeg). Built only when its inputs changed (the "changes" job).
+# 2. The operating system (CWA-29, CWA-30; infra/worker-os/): one build file, two bootc images,
+#    worker-os-pc and worker-os-pi, each naming the worker image by digest. Each job also makes
+#    its machine's disk file (tools/scripts/worker-disk.sh), with the worker image in it, on a
+#    runner of that machine's processor because bootc cannot install an image under emulation.
+#
+# A pull request builds and tests both with a read-only token, and its operating system names the
+# worker image built in the same job (or, when the worker did not change, the published dev
+# digest). It keeps both disk files as artifacts for 7 days. A merge to main pushes the worker
+# image (commit and dev tags, one multi-platform index), then builds the operating system naming
+# that index's digest (or the current dev digest when only the operating system changed), pushes
+# both, moves their dev tag, which the machines follow (CWA-16), and publishes both disk files as
+# a public pre-release (CWA-41). Guide: docs/runbooks/worker-os.md.
+#
+# Podman, where the rest of the repository uses Docker: bootc reads images from Podman's store
+# (containers-storage). The operating system builds as root, because bootc install reads root's
+# store; the worker image builds and is tested rootless, and is copied into root's store where
+# the operating system needs it. The runner's own Podman, from Ubuntu's archive if it lacks it.
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - infra/worker-os/**
       - apps/worker-agent/**
+      - apps/media-worker/**
       - libs/worker-identity/**
       - libs/logging/**
-      # The agent bundles its dependencies: a lockfile-only update (or an override, or a path
-      # mapping) changes the installed agent too.
+      - libs/contracts/**
+      - libs/secrets/**
+      # The agent and the worker bundle their dependencies: a lockfile-only update (or an
+      # override, or a path mapping) changes what is installed too.
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
@@ -29,18 +43,7 @@ on:
       - .github/workflows/worker-os.yml
   push:
     branches: [main]
-    paths:
-      - infra/worker-os/**
-      - apps/worker-agent/**
-      - libs/worker-identity/**
-      - libs/logging/**
-      # The agent bundles its dependencies: a lockfile-only update (or an override, or a path
-      # mapping) changes the installed agent too.
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - tools/scripts/worker-disk.sh
-      - .github/workflows/worker-os.yml
+    paths: *paths
 
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
@@ -51,10 +54,41 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io/he-is-real
+  WORKER: ghcr.io/he-is-real/media-worker
 
 jobs:
-  # Pull requests: build only, with a read-only token.
+  # Whether the worker image's inputs changed, so it is built only then. Everything the worker's
+  # build reads: its folder, the libraries it imports, the lockfile and this workflow.
+  changes:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      worker: ${{ steps.diff.outputs.worker }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then range="$BASE...HEAD"; else range="$BEFORE..$GITHUB_SHA"; fi
+          # A new branch or a force push has no usable "before": build.
+          if ! files="$(git diff --name-only "$range" 2>/dev/null)"; then
+            echo "worker=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          pattern='^(apps/media-worker/|libs/(logging|worker-identity|contracts|secrets)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|\.github/workflows/worker-os\.yml$)'
+          if grep -Eq "$pattern" <<<"$files"; then worker=true; else worker=false; fi
+          echo "worker=$worker" >> "$GITHUB_OUTPUT"
+          echo "Worker image changed: $worker" >> "$GITHUB_STEP_SUMMARY"
+
+  # Pull requests: build and test, read-only. One job per machine: the worker image (when it
+  # changed) and its tests, then the operating system naming it, then the disk file.
   build:
+    needs: changes
     if: github.event_name == 'pull_request'
     strategy:
       fail-fast: false
@@ -69,33 +103,70 @@ jobs:
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
+    env:
+      CHANGED: ${{ needs.changes.outputs.worker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The certificate agent (apps/worker-agent), built into one file the image copies.
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build the certificate agent
-        run: pnpm nx run worker-agent:image-file --output-style=static
       - name: Podman
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
-          sudo podman --version
+          command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
+          podman --version
+      - name: Build the worker image
+        if: env.CHANGED == 'true'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          pnpm nx run media-worker:prune --output-style=static
+          podman build --platform "$PLATFORM" --build-arg "SERVICE_VERSION=${GITHUB_SHA::12}" \
+            -f apps/media-worker/image/Containerfile -t localhost/media-worker:build apps/media-worker
+          echo "| worker image, $PLATFORM | $(podman image inspect --format '{{.Size}}' localhost/media-worker:build) bytes |" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test the worker image's recogniser on a spoken sentence
+        if: env.CHANGED == 'true'
+        run: apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:build
+      - name: Test the worker image's picture videos
+        if: env.CHANGED == 'true'
+        env:
+          MEDIA_WORKER_IMAGE: localhost/media-worker:build
+        run: pnpm nx run media-worker:image-test --output-style=static
+      - name: Choose the worker image
+        id: worker
+        run: |
+          if [ "$CHANGED" = true ]; then
+            podman save localhost/media-worker:build | sudo podman load -q
+            echo "image=localhost/media-worker:build" >> "$GITHUB_OUTPUT"
+          else
+            # The published dev tag's index digest (public package, read anonymously).
+            digest="sha256:$(skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
+            echo "image=$WORKER@$digest" >> "$GITHUB_OUTPUT"
+          fi
+      # The certificate agent (apps/worker-agent), built into one file the image copies.
+      - name: Build the certificate agent
+        run: pnpm nx run worker-agent:image-file --output-style=static
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
-        run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+          WORKER_IMAGE: ${{ steps.worker.outputs.image }}
+        run: |
+          sudo podman build --platform "$PLATFORM" --build-arg "MEDIA_WORKER_IMAGE=$WORKER_IMAGE" \
+            -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
       - name: Make the ${{ matrix.machine }} disk file
         env:
           MACHINE: ${{ matrix.machine }}
         run: |
           tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
             --output "worker-os-$MACHINE.img.xz"
-          echo "| $MACHINE | $(stat -c %s "worker-os-$MACHINE.img.xz") bytes |" >> "$GITHUB_STEP_SUMMARY"
+          size="$(stat -c %s "worker-os-$MACHINE.img.xz")"
+          echo "| $MACHINE disk file | $size bytes |" >> "$GITHUB_STEP_SUMMARY"
+          # GitHub refuses a release file of 2 GiB or more: fail here, before a merge.
+          [ "$size" -lt 2147483648 ] || { echo "worker-os-$MACHINE.img.xz is 2 GiB or more, over GitHub's limit for a release file"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Its own name, so a pull request's disk file is never taken for a published one.
@@ -104,10 +175,103 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # A merge to main: the same build and disk file, then push and move the dev tag, and hand the
-  # disk file to the release job.
+  # A merge to main, when the worker changed: build and test each platform, then push it under the
+  # commit.
+  worker:
+    needs: changes
+    if: github.event_name == 'push' && needs.changes.outputs.worker == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write # push to GitHub's container registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          podman --version
+      - name: Build the worker image
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          pnpm nx run media-worker:prune --output-style=static
+          podman build --platform "linux/$ARCH" --build-arg "SERVICE_VERSION=${GITHUB_SHA::12}" \
+            -f apps/media-worker/image/Containerfile -t localhost/media-worker:build apps/media-worker
+      # Before the push: a build that fails its tests never reaches the registry.
+      - name: Test the recogniser on a spoken sentence
+        run: apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:build
+      - name: Test the picture videos
+        env:
+          MEDIA_WORKER_IMAGE: localhost/media-worker:build
+        run: pnpm nx run media-worker:image-test --output-style=static
+      - name: Push this platform
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          printf '%s' "$TOKEN" | podman login ghcr.io -u "$ACTOR" --password-stdin
+          tag="$WORKER:sha-${GITHUB_SHA::12}-$ARCH"
+          podman tag localhost/media-worker:build "$tag"
+          podman push -q --digestfile digest "$tag"
+          echo "| $ARCH | \`$WORKER@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
+
+  # Both platforms under one name: the commit's tag stays, so any build can be named later; dev
+  # moves. The operating system names this index by its digest.
+  worker-index:
+    needs: worker
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - name: Podman
+        run: |
+          command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          podman --version
+      - name: Push the multi-platform tags
+        id: push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$TOKEN" | podman login ghcr.io -u "$ACTOR" --password-stdin
+          commit="sha-${GITHUB_SHA::12}"
+          podman manifest create media-worker
+          for arch in amd64 arm64; do
+            podman manifest add media-worker "docker://$WORKER:$commit-$arch"
+          done
+          for tag in "$commit" dev; do
+            podman manifest push --all -q --digestfile digest media-worker "docker://$WORKER:$tag"
+          done
+          echo "image=$WORKER@$(cat digest)" >> "$GITHUB_OUTPUT"
+          echo "Pushed \`$WORKER:dev\` = \`$WORKER@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"
+
+  # A merge to main: the operating system, naming the worker image just pushed (or the current dev
+  # one when the worker did not change), and its disk file; then push and move the dev tag, and
+  # hand the disk file to the release job. Runs after a skipped worker build, never after a
+  # failed one.
   publish:
-    if: github.event_name == 'push'
+    needs: [changes, worker-index]
+    if: >-
+      always() && github.event_name == 'push' && needs.changes.result == 'success' &&
+      (needs.worker-index.result == 'success' ||
+      (needs.worker-index.result == 'skipped' && needs.changes.outputs.worker == 'false'))
     strategy:
       fail-fast: false
       matrix:
@@ -136,12 +300,36 @@ jobs:
       - name: Podman
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
+          command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
           sudo podman --version
+      # Before the disk file, which pulls the worker image: on the first merge its package is
+      # still private until the owner makes it public.
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
+      - name: Choose the worker image
+        id: worker
+        env:
+          PUSHED: ${{ needs.worker-index.outputs.image }}
+        run: |
+          if [ -n "$PUSHED" ]; then
+            echo "image=$PUSHED" >> "$GITHUB_OUTPUT"
+          else
+            # As root, with the sign-in above.
+            digest="sha256:$(sudo skopeo inspect --raw "docker://$WORKER:dev" | sha256sum | cut -d' ' -f1)"
+            echo "image=$WORKER@$digest" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build the ${{ matrix.machine }} image
         env:
           PLATFORM: ${{ matrix.platform }}
           IMAGE: localhost/worker-os-${{ matrix.machine }}:build
-        run: sudo podman build --platform "$PLATFORM" -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+          WORKER_IMAGE: ${{ steps.worker.outputs.image }}
+        run: |
+          sudo podman build --platform "$PLATFORM" --build-arg "MEDIA_WORKER_IMAGE=$WORKER_IMAGE" \
+            -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
+          echo "| $(basename "$IMAGE" :build) | names \`$WORKER_IMAGE\` |" >> "$GITHUB_STEP_SUMMARY"
       # Before the push: a commit whose disk file fails never moves dev, so every image the
       # machines follow has its release files.
       - name: Make the ${{ matrix.machine }} disk file
@@ -152,11 +340,8 @@ jobs:
             --output "worker-os-$MACHINE.img.xz"
       - name: Push and move the dev tag
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
           MACHINE: ${{ matrix.machine }}
         run: |
-          printf '%s' "$TOKEN" | sudo podman login ghcr.io -u "$ACTOR" --password-stdin
           image="$REGISTRY/worker-os-$MACHINE"
           # The commit tag stays, so any build can be named later; dev moves.
           for tag in "sha-${GITHUB_SHA::12}" dev; do

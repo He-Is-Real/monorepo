@@ -1,9 +1,11 @@
 # Worker machines: the operating system
 
-The worker machines are always-on computers at the church that will run background jobs. This page
+The worker machines are always-on computers at the church that run background jobs. This page
 covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
 a PC is made and written, how a machine updates itself, how it enrols itself and keeps a worker
-certificate, and how a developer or an agent opens a shell on one. No worker runs on them yet.
+certificate, how a developer or an agent opens a shell on one, and the media worker they carry: the
+Pi runs it from power-on with transcription on; a PC carries it but runs it only when a person
+starts it (CWA-44).
 
 ## Contents
 
@@ -12,6 +14,8 @@ certificate, and how a developer or an agent opens a shell on one. No worker run
 - Deployment
 - A disk file becomes a running machine
 - A machine takes a new image
+- The media worker
+- Program images are removed when unused
 - Build the images on your machine
 - Run the PC image as a virtual machine
 - Get a disk file
@@ -84,16 +88,30 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   only 10-minute certificates from this environment's shell-ca, the account `developer` (root
   through `sudo`, no password), every command typed logged to the journal, and cloudflared
   holding the machine's Cloudflare tunnel open. All off until the machine is enrolled ("Shell").
+- **The media worker** (CWA-31, CWA-44, TC9), both images: the worker image
+  `ghcr.io/he-is-real/media-worker`, named by digest and downloaded with the system as a bootc
+  bound image, run by systemd as the container `media-worker`. The Pi starts it once enrolled, with
+  transcription on; a PC carries the same image but starts it only when a person does. "The media
+  worker" below.
+- **Unused program images are removed** (REQ-DIR-037, partly built), both images: at every start,
+  so after every update, any image in root's Podman store that the system does not name goes. "Program
+  images are removed when unused" below.
 - **The Pi's start files**, Pi image only: the Pi's firmware, `config.txt`, device trees and U-Boot,
   kept in the image under `/usr/lib/worker-os/pi-boot`; the packages they came from are listed in
   `/usr/lib/worker-os/pi-boot-packages.txt`. `tools/scripts/worker-disk.sh` copies them onto the
   disk's first partition.
 
-The workflow `.github/workflows/worker-os.yml` builds both images and both disk files on each pull
-request that touches them, and keeps the files as that run's artifacts for 7 days. On a merge to
-main it pushes both images to GitHub's container registry as public packages, tagged `dev` and
-`sha-<commit>` (CWA-3), and publishes both disk files as a public pre-release named
-`worker-os-<date>-<commit>` (CWA-41).
+The workflow `.github/workflows/worker-os.yml` builds, in order, the worker image (only when its
+inputs changed: `apps/media-worker/`, the libraries it imports, the lockfile), then both system
+images naming it, then both disk files, on each pull request that touches them, and keeps the
+files as that run's artifacts for 7 days. Each platform builds on a runner of its own processor,
+and the worker image is tested there before anything uses it (its recogniser on a spoken
+sentence, its ffmpeg on a picture video). On a merge to main it pushes the worker image (tags
+`sha-<commit>` and `dev`, one multi-platform index for both processors), then both system images,
+which name that index by its digest, or the worker's current `dev` digest when only the system
+changed. All three are public packages on GitHub's container registry, tagged `dev` and
+`sha-<commit>` (CWA-3). It then publishes both disk files, which hold the worker image too, as a
+public pre-release named `worker-os-<date>-<commit>` (CWA-41).
 
 ## Architecture
 
@@ -102,8 +120,8 @@ connects in to a worker machine (CWA-14).
 
 ```mermaid
 flowchart LR
-  ci[GitHub Actions<br/>builds both images and both disk files]
-  ghcr[(GitHub container registry<br/>worker-os-pc, worker-os-pi)]
+  ci[GitHub Actions<br/>builds the worker image, both system images and both disk files]
+  ghcr[(GitHub container registry<br/>worker-os-pc, worker-os-pi, media-worker)]
   rel[(GitHub releases<br/>worker-os-pc.img.xz, worker-os-pi.img.xz)]
   fedora[(Fedora package mirrors)]
   ntp[NTP pool]
@@ -114,19 +132,26 @@ flowchart LR
     kms[(Cloud KMS key worker-ca)]
     records[(machine records bucket)]
     sts[Google token service<br/>workload identity federation]
+    pubsub[(Pub/Sub: media-jobs, transcribe-jobs)]
+    writer[result writer<br/>Cloud Run workflow]
+    sm[(Secret Manager)]
   end
+  bunny[Bunny Stream]
+  axiom[Axiom]
   subgraph machine[Worker machine: PC or Pi]
     timer[bootc update timer]
     chrony[chronyd]
     wd[systemd + hardware watchdog]
     fw[firewall: nothing in]
     agent[certificate agent]
+    worker[media worker container<br/>worker, Dapr sidecar, ffmpeg, recogniser<br/>Pi: from power-on; PC: when a person starts it]
+    cleanup[image cleanup, at every start]
   end
   ci -- packages, at build --> fedora
   ci -- push on merge --> ghcr
   ci -- publish on merge --> rel
   dev -- download disk file --> rel
-  timer -- pull dev tag --> ghcr
+  timer -- pull dev tag, and the worker image it names --> ghcr
   chrony -- time --> ntp
   agent -- enrol: name, key, signed time --> enrol
   agent -- certificate: token as media-worker --> sts
@@ -135,14 +160,21 @@ flowchart LR
   signer -- sign --> kms
   enrol -- newest certificate --> records
   signer -- newest certificate --> records
+  worker -- token as media-worker, with the agent's certificate --> sts
+  worker -- pull jobs --> pubsub
+  worker -- answers, ID token --> writer
+  worker -- read-only key --> sm
+  worker -- download sound, upload picture video --> bunny
+  worker -- logs --> axiom
   cfd[cloudflared] -- holds the tunnel open --> cloudflare[Cloudflare]
-  cfd -- reads its tunnel token --> sm[(Secret Manager)]
+  cfd -- reads its tunnel token --> sm
   devm[A developer's machine<br/>worker-shell.sh, Cloudflare One Client] -- certificate --> shellsigner[shell-signer<br/>Cloud Run + KMS shell-ca]
   devm -- ssh to the machine's private address --> cloudflare
 ```
 
 cloudflared runs on the machine; its tunnel carries a developer's ssh connection back in, but
-the machine opened it, so the arrow starts there.
+the machine opened it, so the arrow starts there. The media worker reaches Google, Bunny and Axiom
+outwards only; it and its Dapr sidecar listen on 127.0.0.1, and the firewall lets nothing in.
 
 ## Deployment
 
@@ -151,9 +183,11 @@ What runs where.
 ```mermaid
 flowchart TB
   subgraph github[GitHub]
+    worker_amd[ubuntu-24.04 runner: worker image for amd64, tested]
+    worker_arm[ubuntu-24.04-arm runner: worker image for arm64, tested]
     runner_pc[ubuntu-24.04 runner: PC image and disk file]
     runner_pi[ubuntu-24.04-arm runner: Pi image and disk file]
-    registry[(Container registry, public)]
+    registry[(Container registry, public: media-worker, worker-os-pc, worker-os-pi)]
     releases[(Release per published image, public: worker-os-pc.img.xz, worker-os-pi.img.xz)]
     artefact[(A pull request's artifacts: both disk files, 7 days)]
   end
@@ -167,9 +201,13 @@ flowchart TB
     signersvc[Cloud Run: cert-signer]
   end
   subgraph church[Church]
-    pc[PC: worker-os-pc]
-    pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD]
+    pc[PC: worker-os-pc, worker stopped]
+    pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD, worker running]
   end
+  worker_amd -- one index for both --> registry
+  worker_arm -- one index for both --> registry
+  registry -- worker digest --> runner_pc
+  registry -- worker digest --> runner_pi
   runner_pc --> registry
   runner_pi --> registry
   runner_pc --> releases
@@ -224,7 +262,9 @@ sequenceDiagram
 
 ## A machine takes a new image
 
-Every machine takes a new image at its next check; no machine goes first (CWA-15).
+Every machine takes a new image at its next check; no machine goes first (CWA-15). A merge reaches
+the media worker the same way: the system image names the worker image by digest, so the two
+arrive together and the worker never updates on its own (CWA-13).
 
 ```mermaid
 sequenceDiagram
@@ -232,9 +272,16 @@ sequenceDiagram
   participant CI as GitHub Actions
   participant Reg as Container registry
   participant M as Worker machine
-  Dev->>CI: merge to main, touching the image
-  CI->>CI: build the PC and Pi images, make both disk files
-  CI->>Reg: push the commit tag, move dev
+  participant W as Media worker (container)
+  participant G as Google (Pub/Sub, writer)
+  Dev->>CI: merge to main, touching the worker or the system
+  opt the worker image's inputs changed
+    CI->>CI: build the worker image on an amd64 and an arm64 runner, test each
+    CI->>Reg: push both, then one index: media-worker sha-<commit> and dev
+  end
+  CI->>CI: build the PC and Pi images naming the worker index by digest (or the current dev digest)
+  CI->>CI: make both disk files, with the worker image in them
+  CI->>Reg: push worker-os-pc and worker-os-pi: the commit tag, move dev
   CI->>CI: publish both disk files as a pre-release
   Note over M: timer fires every 15 minutes, on the quarter hour
   M->>M: wait for the network and a set clock
@@ -244,8 +291,17 @@ sequenceDiagram
     M->>M: nothing to do
   else new digest
     M->>Reg: download the changed layers
+    M->>Reg: download the worker image the new system names (bootc's bound images)
     M->>M: stage the new image beside the running one
+    M->>W: stop (shutdown)
     M->>M: restart into the new image; the old one stays in the boot menu
+    M->>M: image cleanup: remove program images the new system does not name
+    alt the Pi (enrolled)
+      M->>W: start the worker image the system names, transcription on
+      W->>G: pull media and transcribe jobs, answer the writer
+    else a PC
+      M->>M: worker stays stopped until a person starts it
+    end
   end
 ```
 
@@ -259,6 +315,97 @@ booted. `journalctl -b -1 -u ostree-finalize-staged` shows why, from the start b
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `error: Remounting /boot read-write: Invalid argument` from `ostree-finalize-staged`; the machine restarts every 15 minutes and comes back on the old version | The machine runs an image from before the mask: `systemctl is-enabled boot.automount` says `generated`, not `masked`. systemd puts an automount for the unused EFI partition on `/boot`; it lets go 2 minutes after `/boot` was last used, and then the step that writes the new image's boot entry at shutdown fails. That step runs from the old image, so a newer image cannot fix it by itself. At the machine's console or shell, run `sudo systemctl stop boot.automount && sudo systemctl start boot.mount`: the first takes the automount away until the next restart (and `/boot` with it), the second puts `/boot` back, and the next check, within 15 minutes, then applies the update. Both are needed: with `/boot` missing, the check fails with the same error. Writing the disk file again also works, but gives the machine a new key, so its OpenTofu line must be replaced ("Enrolment"). |
 
+## The media worker
+
+Both images carry the media worker; only the Pi runs it by itself (CWA-44). It is one container,
+`media-worker`, from the worker image (`apps/media-worker/image/`, CWA-31): the worker and Dapr's
+sidecar together, with ffmpeg and the speech recogniser, so it can take every kind of media job.
+The job rules, its log lines and its failure codes are in `docs/runbooks/media.md`; this section is
+how it runs on a worker machine.
+
+| Machine                                        | At power-on                                       | Transcription (TC9)          |
+| ---------------------------------------------- | ------------------------------------------------- | ---------------------------- |
+| Raspberry Pi (`worker-os-pi`)                  | starts once the machine is enrolled, and stays on | on                           |
+| PC (`worker-os-pc`), also as a virtual machine | stays stopped: takes no media or transcribe jobs  | off, when a person starts it |
+
+How it is put together:
+
+- `/usr/share/containers/systemd/media-worker.container` (a Quadlet file, so systemd's unit is
+  `media-worker.service`) names the worker image by digest. That file is also a bootc bound
+  image (`/usr/lib/bootc/bound-images.d/`): an update downloads the image before the machine
+  restarts into the new system, into bootc's own store (`/usr/lib/bootc/storage`), and the unit
+  never pulls. A disk file holds it already.
+- On the Pi, `media-worker.path` starts it once enrolment has written
+  `/var/lib/worker-identity/environment`. A PC's image does not enable that path.
+- Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
+  enrolment, the clock and an in-date certificate, then copies only the worker certificate and its
+  key from the certificate agent's folder into `/run/media-worker/identity`, in memory. It reads
+  them as the agent's account and never through a symlink, so that account can never make root
+  copy a file it could not read itself. It writes the worker's settings from what the machine
+  learned at enrolment (project, service account, the result writer's address) and the image's
+  `/usr/lib/worker-os/media-worker/<environment>.env` (Bunny library, Secret Manager and Axiom
+  names; nothing secret).
+- The agent renews the certificate every 6 hours; `media-worker-identity.path` copies each new one
+  at once. The worker only reads it (`IDENTITY_RENEWAL=agent`): two renewers of one certificate
+  would refuse each other.
+- The container runs as the `media-worker` account, read-only, with no capabilities, on the
+  machine's network (the worker and Dapr listen on 127.0.0.1 only). A job's files live in a 1.5 GB
+  memory folder, never on disk. The recogniser runs as a child process with no network (its own
+  empty network namespace) and none of the worker's settings. Job send-back counts are kept in
+  `/var/lib/media-worker`. The container may use up to 90% of the machine's memory; it is slowed
+  from 80%, and stopped before the agent or the shell in a shortage.
+- Anything that stops it (a failed start included) starts it again a minute later, for as long as
+  it takes.
+
+The commands, at the machine's console or through `tools/scripts/worker-shell.sh <machine> '<command>'`:
+
+| To                                     | Run                                                                                                                                                                                                                                                                   |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| See whether it runs                    | `systemctl status media-worker`                                                                                                                                                                                                                                       |
+| Read its log                           | `journalctl -u media-worker -n 50`: the start-up lines, then one JSON line per job (also in Axiom, `['service.name'] == "media-worker"`)                                                                                                                              |
+| See whether transcription is on        | `journalctl -u media-worker -g transcription -n 5`: "transcription on" or "off" at each start, and the worker's `started` line with `code: transcription_on` or `transcription_off`                                                                                   |
+| Start it on a PC (transcription off)   | `sudo systemctl start media-worker`. It runs until stopped or until the next restart; the machine must be enrolled                                                                                                                                                    |
+| Turn transcription on and (re)start it | `sudo mkdir -p /run/systemd/system/media-worker.service.d && printf '[Service]\nEnvironment=TRANSCRIBE_ENABLED=true\n' \| sudo tee /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` |
+| Back to the image's default            | `sudo rm /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` (a restart of the machine also does it: `/run` is in memory)                                                              |
+| Restart it                             | `sudo systemctl restart media-worker`                                                                                                                                                                                                                                 |
+| Stop it (both machines)                | `sudo systemctl stop media-worker.path media-worker`. The path first, or on the Pi it starts the worker again. The Pi starts it again at its next restart; a PC stays stopped                                                                                         |
+
+On the Pi, the same "transcription on" command with `false` turns it off until the next restart.
+While a PC's worker runs with transcription on, it and the Pi share transcribe jobs, first come
+first served: to reproduce a bug on the PC with a given job, stop the Pi's worker first.
+
+### When the worker does not run
+
+| What you see                                                                                     | Means, and what to do                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `systemctl status media-worker` says "inactive (dead)" on a PC                                   | As it should be (CWA-44); start it by hand above.                                                                                                                                        |
+| "media-worker: not enrolled yet" every minute                                                    | Not enrolled ("Enrolment"). It starts by itself within a minute of enrolment.                                                                                                            |
+| "media-worker: the certificate is out of date"                                                   | The machine was off longer than the certificate lasts; the agent enrols again by itself (`journalctl -u worker-identity`), and the worker starts within a minute after.                  |
+| "media-worker: refusing /var/lib/worker-identity/…: not a regular file owned by worker-identity" | Something other than the agent changed its folder. Do not fix the file by hand: write the disk file again and enrol again (CWA-12).                                                      |
+| "this image has no media worker settings for prod"                                               | Only dev has settings in the image so far.                                                                                                                                               |
+| podman says the image is not known                                                               | bootc did not put the worker image in its store. `sudo podman --storage-opt=additionalimagestore=/usr/lib/bootc/storage images` lists what it holds; the next update downloads it again. |
+| The worker stops during start-up, before its `started` line                                      | Its last log line's `code` says why: a setting, Google's sign-in, or the recogniser missing (`docs/runbooks/media.md`, "Running the media worker").                                      |
+
+## Program images are removed when unused
+
+A machine keeps only the program images it runs (REQ-DIR-037, still marked planned). Of its two
+parts, removing what an update stopped using is built; removing a test's images when the test
+ends is not, so a test image stays until the next start. At every start, so after every
+update, `worker-os-image-cleanup.service` (`/usr/libexec/worker-os/image-cleanup`) removes every
+image in root's Podman store that the running system does not name in
+`/usr/lib/bootc/bound-images.d/`, such as a test image pulled by hand. It leaves alone:
+
+- the images the system names, even where their unit does not run (a PC keeps its worker image);
+- bootc's own store, where the bound images live (bootc removes the ones no system needs);
+- an image a container still uses;
+- the system images, current and previous, which are not Podman images.
+
+`journalctl -u worker-os-image-cleanup -b` shows each image it removed or kept, by name and size,
+and the count. A test image pulled by hand on a machine therefore goes at its next restart; keep it
+running only for the test. On the Pi `cw-dca632b89841` this removes the hand-made test images
+`localhost/tmt:parakeet` and `docker.io/library/python:3.12-slim` at its first start in an image
+with the media worker.
+
 ## Build the images on your machine
 
 These images use Podman, where the rest of the repository uses Docker, because bootc reads images
@@ -266,20 +413,50 @@ from Podman's store (containers-storage) and checks signatures through the same 
 (`sudo podman`), so the image is in the store that `bootc install` reads (Fedora and Arch: the
 `podman` package). The Pi image builds under emulation on a PC; register it once per boot:
 
+Each system image names a worker image (`MEDIA_WORKER_IMAGE`): the published one by its digest,
+or a local build named `localhost/media-worker:<tag>`. The build refuses anything else. To name the
+published one:
+
 ```bash
+pnpm nx run worker-agent:image-file    # the certificate agent the image copies
+worker="ghcr.io/he-is-real/media-worker@sha256:$(skopeo inspect --raw docker://ghcr.io/he-is-real/media-worker:dev | sha256sum | cut -d' ' -f1)"
 sudo podman run --privileged --rm docker.io/tonistiigi/binfmt --install arm64
-sudo podman build --platform linux/amd64 -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
-sudo podman build --platform linux/arm64 -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
+sudo podman build --platform linux/amd64 --build-arg MEDIA_WORKER_IMAGE="$worker" \
+  -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
+sudo podman build --platform linux/arm64 --build-arg MEDIA_WORKER_IMAGE="$worker" \
+  -f infra/worker-os/Containerfile -t localhost/worker-os-pi infra/worker-os
 sudo podman run --rm --platform linux/arm64 localhost/worker-os-pi ls /usr/lib/worker-os/pi-boot
 ```
 
-The build ends with `bootc container lint`. Once the base is downloaded, the PC image takes under a
+To try a change to the worker, build the worker image first, test it as CI does, and name it
+instead. The disk script and `bootc install` copy it from root's Podman store, so copy it there:
+
+```bash
+pnpm nx run media-worker:prune
+podman build -f apps/media-worker/image/Containerfile -t localhost/media-worker:test apps/media-worker
+apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:test
+MEDIA_WORKER_IMAGE=localhost/media-worker:test pnpm nx run media-worker:image-test
+podman save localhost/media-worker:test | sudo podman load
+sudo podman build --platform linux/amd64 --build-arg MEDIA_WORKER_IMAGE=localhost/media-worker:test \
+  -f infra/worker-os/Containerfile -t localhost/worker-os-pc infra/worker-os
+```
+
+A machine installed from such an image runs the local worker image until its first update, which
+brings the published one. The worker image is about 1.8 GB.
+
+The build ends with `bootc container lint`, after checks that the worker's unit is well formed and
+that `media-worker-prepare` refuses a symlink or a file of another owner in the agent's folder
+(`infra/worker-os/checks/`). Once the base is downloaded, the PC image takes under a
 minute and the Pi image about 2 minutes. Each is about 3.5 GB unpacked.
 
 ## Run the PC image as a virtual machine
 
 The same image runs as a virtual machine (CWA-25). Install it to a file, then start the file with
-QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 4 GB of free disk.
+QEMU and UEFI firmware (Fedora: `qemu-system-x86-core edk2-ovmf`). Needs about 8 GB of free disk.
+`bootc install` copies the worker image the system names from root's Podman store: pull it there
+first (`sudo podman pull <the image's MEDIA_WORKER_IMAGE>`), or build it there as above. The disk
+script does this by itself. The virtual machine is a PC: its worker stays stopped until you start
+it ("The media worker").
 Run it from the checkout's root: the disk, firmware settings and shell socket go in
 `tmp/worker-os-vm/`, which git ignores.
 
@@ -785,6 +962,5 @@ Axiom, 30 days, like every service ([logs.md](logs.md)): the request event with
 - The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad
   image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.
-- A worker. The media worker is to run here with transcription on by default on the Pi and off on a
-  PC (TC9); its speech recogniser image is built and released for both (`docs/runbooks/media.md`,
-  "Transcripts and captions"), but nothing on these machines runs the worker or the image yet.
+- Media worker settings for production: the image has dev's only
+  (`/usr/lib/worker-os/media-worker/dev.env`).

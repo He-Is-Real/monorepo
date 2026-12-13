@@ -93,7 +93,7 @@ How a video or audio file becomes `ready` (M2 plan item 13; design:
    Pub/Sub topic `media-jobs` (ordering key: the story's id), then records the send (`sentAt`,
    `sends`). It answers 200 once Pub/Sub has it, 503 otherwise (Bunny retries for about 4 hours;
    the job stays in the table either way), 401 for a bad signature.
-2. The media worker (`apps/media-worker`, with Dapr beside it, on Joel's machine; below) pulls
+2. The media worker (`apps/media-worker`, with Dapr beside it, on the Raspberry Pi worker machine or a developer's machine; below) pulls
    the job from the `media-worker-media-jobs` subscription, asks Bunny itself for the video's
    status, size, length, thumbnail and title with the library's read-only key, and calls the
    result writer directly, signed in as the `media-worker` Google account:
@@ -256,7 +256,11 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    file's `transcript` and ends the job `applied`, in one transaction. Captions are never stored
    by us.
 
-**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1), runs as its own image,
+**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1). On a worker machine it is part of the
+worker image (`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`), with the same
+Python packages and model files, and the worker runs `recognise.py` as a child process in a network
+namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
+`LocalParakeetRecogniser`). On a developer's PC it runs as its own image,
 `ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
 0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
 pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
@@ -264,7 +268,8 @@ pinned by Hugging Face revision and checksum). The worker starts it with Podman 
 read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
 guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
 and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
-moves its `dev` tag (`.github/workflows/media-recogniser.yml`). The model is NVIDIA's, under the Creative Commons Attribution 4.0 licence.
+moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
+the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The model is NVIDIA's, under the Creative Commons Attribution 4.0 licence.
 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
@@ -280,9 +285,14 @@ problem on our side". A transcribe job that reaches a worker with transcription 
 TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=true` pulls
 `transcribe-jobs` as well as `media-jobs`, and whichever such worker pulls a job first takes it.
 
-- **The Pi** (the always-on worker in dev): on by default, once a worker runs on it (not built
-  yet: `docs/runbooks/worker-os.md`, "Not built yet").
-- **A PC** (`tools/scripts/media-worker.sh`): off by default. Dapr then has no `transcribe-jobs`
+- **The Pi** (the always-on worker in dev): its worker starts at power-on, once the machine is
+  enrolled, with transcription on (`docs/runbooks/worker-os.md`, "The media worker", which also
+  says how to turn it off). There the recogniser runs inside the worker image, as a child process
+  with no network, instead of as its own image.
+- **A worker machine's PC** (`worker-os-pc`, also as a virtual machine): its worker takes no jobs
+  at all until a person starts it, and then has transcription off unless they turn it on (CWA-44;
+  the commands are in "The media worker").
+- **A developer's PC** (`tools/scripts/media-worker.sh`): off by default. Dapr then has no `transcribe-jobs`
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
@@ -312,7 +322,10 @@ only). Sending the story for review again with the file ready opens a new one.
 
 ### Running the media worker
 
-The worker runs on Joel's machine against dev, and only while he runs it. It reaches out to
+On the worker machines the worker runs from the worker image, started by systemd
+(`docs/runbooks/worker-os.md`, "The media worker"): by itself on the Pi, by hand on a PC. What
+follows is the same worker run on a developer's machine with `tools/scripts/media-worker.sh`,
+against dev, only while they run it. It reaches out to
 Google and Bunny; nothing can reach it (it and Dapr listen on 127.0.0.1 only; the worker refuses any call without the secret Dapr's sidecar sends, `APP_API_TOKEN`, and the sidecar offers only its health check, behind its own `DAPR_API_TOKEN`; both new each run, so neither another program nor a web page can hand it a job). It never touches
 the database, holds only Bunny's read-only key (read from Secret Manager while it runs), and writes
 nothing to disk. Uploads use a one-hour pass for one video that the writer signs, and it reads an
@@ -482,7 +495,7 @@ webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the li
      `Couldn't send a story's media jobs` (`media_job.send_failed`). The resend's failure is
      `media-resend: some deletions failed` (`failedIds`) in the housekeeping Job's log.
      Bunny retries for about 4 hours; the 18:00 resend (below) sends it after that.
-   - **Open and sent:** it waits for the worker. The worker is off (Joel's machine) or its login
+   - **Open and sent:** it waits for the worker. The worker is off (the Pi is down, or no developer runs it) or its login
      lapsed, so jobs wait in the queue up to 31 days, and in the table for good; start it
      (above) and it catches up. How many wait: the `subscription/num_undelivered_messages` metric
      of `media-worker-media-jobs` in Cloud Monitoring.

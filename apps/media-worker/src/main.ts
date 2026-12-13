@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { BunnyStreamReader, checkAnswer } from './bunny';
 import { cloudLoggingSink } from './cloud-logging';
 import { workerIdentity } from './identity';
-import { ParakeetRecogniser } from './parakeet';
+import { readyRecogniser } from './parakeet';
 import { FfmpegRenderer } from './render';
 import { workerServer } from './server';
 import { RenderSlot } from './render-job';
@@ -98,7 +98,7 @@ async function main() {
     defaultPicture,
     port,
     appApiToken,
-    recogniserImage,
+    recogniser: recogniserSetting,
   } = workerSettings();
   const audience = writerUrl.origin;
 
@@ -131,18 +131,14 @@ async function main() {
     workDir,
     defaultPicture,
   });
-  // Transcription (TC9): only with the recogniser's image on this machine; otherwise the worker
-  // doesn't start, rather than take transcribe jobs it would fail.
-  let transcriber: SoundTranscriber | null = null;
-  if (recogniserImage) {
-    const recogniser = new ParakeetRecogniser(recogniserImage);
-    if (!(await recogniser.ready())) {
-      throw new Error(
-        'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
-      );
-    }
-    transcriber = new SoundTranscriber({ bunny, recogniser, workDir });
-  }
+  // Transcription (TC9): only with a recogniser that can run here (parakeet.ts readyRecogniser).
+  const transcriber = recogniserSetting
+    ? new SoundTranscriber({
+        bunny,
+        recogniser: await readyRecogniser(recogniserSetting),
+        workDir,
+      })
+    : null;
   const server = workerServer(
     {
       check: (video) => checkAnswer(bunny, video),

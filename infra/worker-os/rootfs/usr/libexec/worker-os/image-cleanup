@@ -1,0 +1,54 @@
+#!/usr/bin/bash
+# A worker machine keeps only the program images it runs (REQ-DIR-037). At every start, so after
+# every update, this removes each image in root's Podman store that the running system does not
+# name in /usr/lib/bootc/bound-images.d (today the media worker's image), and logs each one it
+# removes by name and size. Run by worker-os-image-cleanup.service; tested by
+# tools/scripts/tests/worker-os-image-cleanup.test.mjs (WORKER_OS_BOUND_IMAGES names another
+# folder there).
+#
+# It leaves alone: the images the system names, even when their unit is not running (a PC does not
+# start its worker, CWA-44, but keeps its image); images in bootc's own store and any other
+# read-only store (bootc keeps the system's bound images there and prunes them itself); images
+# a container still uses; and the system images themselves, current and previous, which are
+# ostree deployments, not Podman images.
+set -euo pipefail
+
+bound="${WORKER_OS_BOUND_IMAGES:-/usr/lib/bootc/bound-images.d}"
+
+# The image ids the system names, as found in root's store (a name it holds by its index digest
+# or tag). A named image that is not in this store has nothing to keep.
+keep_ids=()
+for unit in "$bound"/*; do
+  [ -e "$unit" ] || continue
+  ref="$(sed -n 's/^Image=//p' "$unit" | tail -n 1)"
+  [ -n "$ref" ] || continue
+  if id="$(podman image inspect --format '{{.Id}}' "$ref" 2>/dev/null)"; then keep_ids+=("$id"); fi
+done
+
+# Read first, so a Podman that cannot list its store stops the script with an error.
+images="$(podman images --format json)"
+removed=0
+# Fields split on |, which no image name holds; a tab would merge an untagged image's empty name.
+while IFS='|' read -r id names size read_only containers; do
+  for k in "${keep_ids[@]}"; do [ "$k" = "$id" ] && continue 2; done
+  [ "$read_only" = false ] || continue
+  name="${names:-<untagged> ${id:0:12}}"
+  if [ "$containers" != 0 ]; then
+    echo "worker-os: kept image $name ($size MB): a container still uses it"
+    continue
+  fi
+  # -f: an image with several names goes in one step; no container uses it (checked above).
+  if podman image rm -f "$id" >/dev/null 2>&1; then
+    echo "worker-os: removed image $name ($size MB): this system does not run it (REQ-DIR-037)"
+    removed=$((removed + 1))
+  else
+    echo "worker-os: could not remove image $name ($size MB)"
+  fi
+done < <(jq -r '.[] | [
+    .Id,
+    ((.Names // []) | join(" ")),
+    ((.Size // 0) / 1000000 | floor | tostring),
+    ((.ReadOnly // false) | tostring),
+    ((.Containers // 0) | tostring)
+  ] | join("|")' <<<"$images")
+echo "worker-os: image cleanup done, $removed removed"

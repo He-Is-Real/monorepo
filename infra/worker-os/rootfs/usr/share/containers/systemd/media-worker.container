@@ -1,0 +1,65 @@
+# The media worker (CWA-31; docs/runbooks/worker-os.md, "The media worker"): the worker image,
+# named by digest when the operating-system image is built (the image line below is filled in by
+# infra/worker-os/Containerfile), so the system and the worker arrive together and nothing is
+# updated on its own (CWA-13). It is a bootc logically bound image
+# (/usr/lib/bootc/bound-images.d/media-worker.container): an update downloads it before the machine
+# restarts into the new system, and it is kept in bootc's own store, never pulled at start.
+#
+# On the Pi, media-worker.path starts it once the machine is enrolled. A PC's image does not enable
+# that path, so a PC takes no job until a person runs `systemctl start media-worker` (CWA-44).
+# Before each start,
+# media-worker-prepare (as root) checks the clock is set and the certificate is in date, copies
+# the certificate the agent keeps into /run/media-worker/identity for this container to read, and
+# writes its settings from what the machine learned at enrolment (CWA-24). The worker never
+# renews the certificate: the agent does (IDENTITY_RENEWAL=agent).
+#
+# Transcription (TC9): on by default in the Pi's image, off in the PC's
+# (/usr/lib/worker-os/media-worker/transcribe-default). To turn it on or off by hand until the
+# next restart, a drop-in in /run/systemd/system/media-worker.service.d/ setting
+# Environment=TRANSCRIBE_ENABLED=true (or false); the command is in docs/runbooks/worker-os.md.
+[Unit]
+Description=Media worker (every media job; transcription per TRANSCRIBE_ENABLED)
+Wants=network-online.target
+Requires=time-sync.target
+After=network-online.target time-sync.target worker-identity.service
+# It keeps trying, once a minute, for as long as it takes (a certificate that ran out, no network).
+StartLimitIntervalSec=0
+
+[Container]
+Image=@MEDIA_WORKER_IMAGE@
+# The image is in bootc's store, put there by the update (or the install) that brought this file.
+GlobalArgs=--storage-opt=additionalimagestore=/usr/lib/bootc/storage
+Pull=never
+ContainerName=media-worker
+# The worker and Dapr's sidecar listen on 127.0.0.1 only, behind API tokens made new at each start
+# inside the container; the firewall lets nothing in. The machine's own network, as on a PC.
+Network=host
+User=${MEDIA_WORKER_UID}
+Group=${MEDIA_WORKER_GID}
+ReadOnly=true
+DropCapability=all
+NoNewPrivileges=true
+# One job's files (the story's sound, a picture video, the recogniser's 16 kHz copy) live in
+# memory, never on disk, and count towards the memory limit below.
+Mount=type=tmpfs,destination=/work,tmpfs-size=1536M,tmpfs-mode=0700,U=true
+Environment=MEDIA_WORKER_WORK_DIR=/work TMPDIR=/work
+Volume=/run/media-worker/identity:/run/media-worker/identity:ro,z
+Environment=WORKER_IDENTITY_DIR=/run/media-worker/identity IDENTITY_RENEWAL=agent
+# Job send-back counts (job ids and numbers only), kept across restarts.
+Volume=/var/lib/media-worker:/var/lib/media-worker:Z
+Environment=XDG_STATE_HOME=/var/lib/media-worker
+EnvironmentFile=/run/media-worker/worker.env
+
+[Service]
+ExecStartPre=/usr/libexec/worker-os/media-worker-prepare
+# MEDIA_WORKER_UID and _GID for the container's user, written by media-worker-prepare.
+EnvironmentFile=-/run/media-worker/unit.env
+Restart=always
+RestartSec=60
+# A Pi 4 has 4 GB. Parakeet used 2 to 2.9 GiB in the owner's Pi test; with the worker, Dapr, a
+# render and the job's files in memory, the container may use most of the machine, but it is
+# slowed (High) before it is stopped (Max), and in a shortage the kernel stops it before the
+# certificate agent or the shell (OOMScoreAdjust).
+MemoryHigh=80%
+MemoryMax=90%
+OOMScoreAdjust=500

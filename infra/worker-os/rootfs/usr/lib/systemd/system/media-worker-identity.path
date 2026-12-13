@@ -1,0 +1,12 @@
+# The certificate agent renews the machine's certificate every 6 hours by renaming a new file
+# over keys/current.pem; this copies it at once for the media worker (media-worker-prepare
+# identity), which reads its own copy and never the agent's folder.
+[Unit]
+Description=Copy a renewed certificate for the media worker
+
+[Path]
+PathChanged=/var/lib/worker-identity/keys/current.pem
+Unit=media-worker-identity.service
+
+[Install]
+WantedBy=multi-user.target

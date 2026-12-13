@@ -1,0 +1,95 @@
+# The worker image (CWA-31, Joel 12 Dec 2026: "can we have the worker do both media and
+# transcription and have necessary packages to pick up any job"): one image, the same on
+# linux/amd64 (a PC) and linux/arm64 (the Raspberry Pi), with what every kind of media job needs:
+#
+#   - the media worker (Node 24 LTS, the pruned webpack build from apps/media-worker/dist);
+#   - ffmpeg 6 or later with libx264, WebP and JPEG, for audio stories' picture videos;
+#   - the speech recogniser (PTR1): Python 3.12, recognise.py, the pinned onnx-asr and onnxruntime
+#     wheels, and the Parakeet and Silero model files, as in ../recogniser/;
+#   - Dapr's sidecar, daprd, copied from Dapr's own image, pinned by digest.
+#
+# start.sh starts the worker and daprd together, as tools/scripts/media-worker.sh does on a PC.
+# Whether this copy takes transcribe jobs is TRANSCRIBE_ENABLED at run time (TC9), never the
+# image. On worker machines the operating-system image names this image by digest and runs it
+# (infra/worker-os/rootfs/usr/share/containers/systemd/media-worker.container). CI builds both
+# platforms, each on a runner of its own processor, and tests each (smoke-test.sh), in
+# .github/workflows/worker-os.yml. Build it yourself from the monorepo's root:
+#
+#   pnpm nx run media-worker:prune
+#   podman build -f apps/media-worker/image/Containerfile -t localhost/media-worker:test apps/media-worker
+#
+# Every base is a stable release pinned by its multi-platform index digest.
+
+# The worker's production packages (the pruned lockfile), installed as for the Cloud Run services
+# (tools/docker/nest-service.Dockerfile), and Node itself, copied into the runtime below.
+FROM docker.io/library/node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d AS node
+WORKDIR /app
+COPY dist/package.json dist/pnpm-lock.yaml dist/pnpm-workspace.yaml ./
+COPY dist/workspace_modules ./workspace_modules
+RUN corepack enable \
+ && corepack prepare pnpm@11.3.0 --activate \
+ && pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted
+
+# Dapr's sidecar, at the 1.19 line tools/scripts/media-worker.sh names; one static binary.
+# Dapr's Go Google client in this release (cloud.google.com/go/auth v0.18.2) follows the
+# certificate's renewal without a restart (compat/go-auth, docs/runbooks/media.md).
+FROM docker.io/daprio/daprd:1.19.3@sha256:fdc1337c9e237cb5ff5a4fe394221b79d7456cee96de6440b35d7845f636a997 AS dapr
+
+# The runtime: the recogniser's own base (Python 3.12 on Debian 13), so its wheels are the ones
+# the recogniser image and the owner's Pi test use. Keep it the same as ../recogniser/Containerfile.
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
+      org.opencontainers.image.description="He Is Real Today media worker: every media job, speech recognition (Parakeet TDT 0.6B v3 int8) and Dapr's sidecar" \
+      org.opencontainers.image.licenses="MIT AND CC-BY-4.0 AND Apache-2.0"
+
+# ffmpeg from Debian 13 (7.1, with libx264, WebP and JPEG); libstdc++ for Node. The checks are
+# the ones tools/scripts/media-worker.sh makes on a PC.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ffmpeg libstdc++6; \
+    rm -rf /var/lib/apt/lists/*; \
+    major="$(ffmpeg -hide_banner -version | sed -n '1s/^ffmpeg version n\{0,1\}\([0-9]\{1,\}\).*/\1/p')"; \
+    [ "$major" -ge 6 ]; \
+    ffmpeg -hide_banner -encoders 2>/dev/null > /tmp/encoders; \
+    ffmpeg -hide_banner -decoders 2>/dev/null > /tmp/decoders; \
+    grep -q ' libx264 ' /tmp/encoders; \
+    grep -q ' webp ' /tmp/decoders; \
+    grep -q ' mjpeg ' /tmp/decoders; \
+    rm /tmp/encoders /tmp/decoders
+
+# The recogniser: its pinned wheels (version and sha256) and its model files (Hugging Face
+# commit and sha256), the same files as the recogniser image. Only what runs stays (REQ-DIR-036):
+# no pip, no pip cache, no requirements file; pnpm and the build stay in the first stage, and
+# only the built .js files are copied, without source maps or tests.
+COPY recogniser/requirements.txt /opt/recogniser/requirements.txt
+RUN set -eux; \
+    pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary=:all: \
+      -r /opt/recogniser/requirements.txt; \
+    ORT_DISABLE_TELEMETRY=1 python3 -I -c "import onnx_asr, onnxruntime, py3langid"; \
+    rm /opt/recogniser/requirements.txt; \
+    python3 -m pip uninstall -q -y --root-user-action=ignore pip
+COPY recogniser/fetch-models.sh /tmp/fetch-models.sh
+RUN sh /tmp/fetch-models.sh && rm /tmp/fetch-models.sh
+COPY recogniser/recognise.py /opt/recogniser/recognise.py
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=dapr /daprd /usr/local/bin/daprd
+COPY --from=node /app/node_modules /opt/media-worker/node_modules
+COPY dist/*.js /opt/media-worker/
+COPY assets/default-audio-background.jpg /opt/media-worker/assets/default-audio-background.jpg
+COPY dapr /opt/media-worker/dapr
+COPY image/start.sh /usr/local/bin/media-worker
+
+# The git commit this image was built from, written on every log line as service.version (LG-10).
+# Late, so it never invalidates the layers above.
+ARG SERVICE_VERSION=dev
+# No user of its own on a worker machine: the unit gives it one (--user). Anything else runs it
+# as nobody. Offline model loading only; Python writes no bytecode into the read-only root.
+# onnxruntime's Linux builds send usage events to Microsoft unless ORT_DISABLE_TELEMETRY is set.
+ENV NODE_ENV=production HF_HUB_OFFLINE=1 ORT_DISABLE_TELEMETRY=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    SERVICE_VERSION=$SERVICE_VERSION
+USER 65534:65534
+RUN ["/usr/local/bin/media-worker", "check"]
+ENTRYPOINT ["/usr/local/bin/media-worker"]
+CMD ["run"]

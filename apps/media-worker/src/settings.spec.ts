@@ -46,7 +46,7 @@ describe('the media worker’s settings', () => {
       defaultPicture: background,
       port: 7341,
       appApiToken: 'a'.repeat(32),
-      recogniserImage: null,
+      recogniser: null,
     });
     // The writer's origin is the ID tokens' audience.
     expect(settings.writerUrl.origin).toBe(
@@ -76,7 +76,7 @@ describe('the media worker’s settings', () => {
     'leaves transcription off with TRANSCRIBE_ENABLED set to %j, as when unset (REQ-TRN-018)',
     (value) => {
       env['TRANSCRIBE_ENABLED'] = value;
-      expect(workerSettings(env).recogniserImage).toBeNull();
+      expect(workerSettings(env).recogniser).toBeNull();
     },
   );
 
@@ -110,9 +110,40 @@ describe('the media worker’s settings', () => {
     (image) => {
       env['TRANSCRIBE_ENABLED'] = 'true';
       env['RECOGNISER_IMAGE'] = image;
-      expect(workerSettings(env).recogniserImage).toBe(image);
+      expect(workerSettings(env).recogniser).toEqual({ image });
     },
   );
+
+  it('turns transcription on with recognise.py inside the worker image (REQ-TRN-018, REQ-TRN-019)', async () => {
+    const script = join(dir, 'recognise.py');
+    await writeFile(script, '');
+    env['TRANSCRIBE_ENABLED'] = 'true';
+    env['RECOGNISER_SCRIPT'] = script;
+    expect(workerSettings(env).recogniser).toEqual({ script });
+  });
+
+  it.each([
+    ['a relative path', () => 'recognise.py'],
+    ['a file that isn’t there', () => join(dir, 'gone.py')],
+  ])(
+    'refuses a recogniser script that is %s, so no transcribe job is taken only to fail (REQ-TRN-018)',
+    (_, script) => {
+      env['TRANSCRIBE_ENABLED'] = 'true';
+      env['RECOGNISER_SCRIPT'] = script();
+      expect(() => workerSettings(env)).toThrow(
+        'RECOGNISER_SCRIPT (the speech recogniser) is not an existing absolute path',
+      );
+    },
+  );
+
+  it('refuses both recognisers at once: which one runs is never a guess', async () => {
+    const script = join(dir, 'recognise.py');
+    await writeFile(script, '');
+    env['TRANSCRIBE_ENABLED'] = 'true';
+    env['RECOGNISER_SCRIPT'] = script;
+    env['RECOGNISER_IMAGE'] = 'ghcr.io/he-is-real/media-recogniser:dev';
+    expect(() => workerSettings(env)).toThrow('name one recogniser');
+  });
 
   it('refuses a result writer that isn’t https: the worker’s ID tokens would go in the clear', () => {
     env['RESULT_WRITER_URL'] = 'http://workflow-abc123-nw.a.run.app';
