@@ -1062,7 +1062,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
-  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves once back (REQ-ERR-046, REQ-ERR-047)', async ({
+  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
     context,
     page,
     request,
@@ -1086,9 +1086,9 @@ test.describe('behaviour', () => {
     await expectNoHorizontalOverflow(page);
     expect(await me.stories()).toEqual([]);
 
+    // Back online, the kept story is sent with no press (REQ-SAV-007, DH1 B).
     await context.setOffline(false);
     await expect(line).toBeEmpty();
-    await page.getByRole('button', { name: 'Try saving again' }).click();
     await saved(page);
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
