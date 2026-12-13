@@ -80,7 +80,8 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 - ✅ A banner tells every visitor when the privacy notice has changed
 - ✅ Share a written, video or audio story, with a picture
 - ✅ Drafts save on their own, with "Save Draft and Exit"
-- ✅ A draft changed in another tab asks to reload, like the admin pages; nothing is merged, and a video finishing processing doesn't interrupt
+- ✅ A draft changed in another tab asks to reload; nothing is merged, a video finishing processing doesn't interrupt, and Reload keeps the person's unsaved words to copy or discard
+- ✅ A draft that couldn't be saved while offline saves by itself when the connection comes back
 - ✅ Limits on how much and how often people can share, and how big a picture can be (admins can change them)
 - ✅ My submissions: see each story's status, edit or delete it
 - ✅ Delete my account, with all its stories and files

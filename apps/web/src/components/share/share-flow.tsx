@@ -35,6 +35,7 @@ import { usePictureGate } from './story-picture';
 import type { FileState } from './upload-panel';
 import { AgreeAgain } from './upload-request';
 import { useDraft } from './use-draft';
+import { UnsavedChanges } from './unsaved-changes';
 import { WriteStep } from './write-step';
 
 /**
@@ -528,6 +529,9 @@ function SignedInFlow({
           <Text role="alert" tone="danger" className="mb-6 text-center">
             {nav.navProblem}
           </Text>
+        )}
+        {step !== 'done' && draft.status !== 'submitted' && (
+          <UnsavedChanges kept={draft.kept} className="mb-6" />
         )}
         <Card className="p-[16px] sm:p-8">
           {agreeing && (
