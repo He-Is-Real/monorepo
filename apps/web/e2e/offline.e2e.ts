@@ -49,11 +49,14 @@ async function expectUncovered(page: Page, control: Locator) {
 
 /** A public story hearted on this device, not yet offered to an account. */
 async function heartOnThisDevice(page: Page) {
-  await page.addInitScript((hearts) => {
-    if (window.localStorage.getItem('e2e-seeded')) return;
-    window.localStorage.setItem('e2e-seeded', '1');
-    window.localStorage.setItem('heisreal:device-hearts', hearts);
-  }, JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }));
+  await page.addInitScript(
+    (hearts) => {
+      if (window.localStorage.getItem('e2e-seeded')) return;
+      window.localStorage.setItem('e2e-seeded', '1');
+      window.localStorage.setItem('heisreal:device-hearts', hearts);
+    },
+    JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }),
+  );
 }
 
 /** Scrolled to the very end, at once (the site scrolls smoothly, which would take time). */

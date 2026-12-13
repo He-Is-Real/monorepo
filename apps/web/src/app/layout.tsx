@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { browserThemeColour, buttonVariants } from '@heisreal/web-ui';
 import { ClerkBrowser } from '@/components/auth/clerk-browser';
 import { ErrorReports } from '@/components/errors/error-reports';
+import { BottomArea } from '@/components/bottom-area';
 import { DeviceHeartsPrompt } from '@/components/favourites/device-hearts-prompt';
 import { JsonLd } from '@/components/page/json-ld';
 import { OfflineLine, OfflineRoom } from '@/components/offline/offline-line';
@@ -101,17 +102,14 @@ export default async function RootLayout({
       <SiteFooter />
       {/* While the offline line shows, room for it at the end of the page. */}
       <OfflineRoom />
-      {/* Fixed to the bottom of the screen, so nothing on the page moves, and stacked so none
-          covers another: when signed in, the offer to add this device's hearts to the account
-          (M2); the offline line while the browser says it is offline; then, after an action
-          answered "restarting" (SurrealDB on Spot), when to try again. The area takes no presses;
-          only the hearts offer and the restart notice do. Each shown box brings its own 8 px top
-          gap, so the restart notice sits where it always has. */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <DeviceHeartsPrompt />
+      {/* Fixed to the bottom of the screen, stacked so none covers another: when signed in, the
+          offer to add this device's hearts to the account (M2), under the phone's full-screen
+          recorder; the offline line while the browser says it is offline; then, after an action
+          answered "restarting" (SurrealDB on Spot), when to try again. */}
+      <BottomArea offer={<DeviceHeartsPrompt />}>
         <OfflineLine />
         <RestartingNotice />
-      </div>
+      </BottomArea>
       {/* Browser crashes and unanswered calls, reported to api-user. */}
       <ErrorReports apiUserUrl={apiUserUrl()} />
     </>

@@ -37,7 +37,8 @@ const chunks = (ids: readonly string[]) =>
  * - The device's list stays as it is; hearts added are marked, so they aren't offered again. If
  *   some couldn't be added, the prompt stays, offering those, and says so.
  * - Not now asks again on the next page load. The root layout fixes it to the bottom of the
- *   screen, above the offline line and the restart notice, so nothing on the page moves.
+ *   screen, above the offline line and the restart notice but under the phone's full-screen
+ *   recorder, so nothing on the page moves and it never covers the recorder's buttons.
  */
 export function DeviceHeartsPrompt() {
   const session = usePersonalSession();
