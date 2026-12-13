@@ -189,7 +189,10 @@ test('a worker on a registry, by digest, goes into the disk file the way an upda
     readFileSync(script, 'utf8'),
     /bootc install to-disk [^\n]*\\\n\s+--bound-images "\$BOUND_IMAGES" "\$DEVICE"/,
   );
-  assert.ok(!r.lines.some((l) => l.includes(`pull --platform linux/amd64 ${worker}`)), r.lines.join('\n'));
+  assert.ok(
+    !r.lines.some((l) => l.includes(`pull --platform linux/amd64 ${worker}`)),
+    r.lines.join('\n'),
+  );
 });
 
 test("a worker built on this machine is copied from root's Podman store, and refused when it is not there", () => {
