@@ -20,6 +20,9 @@
 # CI does, and a PC's on an Intel or AMD one.
 set -euo pipefail
 
+# shellcheck source=tools/scripts/worker-bound-images.sh
+. "$(dirname "${BASH_SOURCE[0]}")/worker-bound-images.sh"
+
 target=
 source=
 output=
@@ -76,16 +79,17 @@ else
 fi
 
 # The program images the system names (bootc's bound images, today the media worker's) go into
-# the disk file with it, so a new machine runs them without downloading first. bootc install
-# copies them from root's Podman store: one named on a registry is pulled here; a localhost/ one
-# must already be there, as for the source.
+# the disk file with it, so a new machine runs them without downloading first. One on a registry
+# (by digest) is pulled by bootc itself into the disk's own store, as an update does on a
+# machine; a localhost/ one is copied from root's Podman store, so it must be there, as for the
+# source (tools/scripts/worker-bound-images.sh says why).
 bound="$(sudo podman run --rm --platform "linux/$arch" --entrypoint sh "$source" -c \
   'for f in /usr/lib/bootc/bound-images.d/*; do [ -e "$f" ] && sed -n "s/^Image=//p" "$f"; done; true')"
+# shellcheck disable=SC2086 # one image per word
+bound_mode="$(worker_bound_images_mode $bound)" || die "$source cannot be installed"
 for image in $bound; do
   if [[ "$image" == localhost/* ]]; then
     sudo podman image exists "$image" || die "$source names $image, which is not in root's Podman store"
-  else
-    sudo podman pull --platform "linux/$arch" "$image" >&2
   fi
 done
 
@@ -115,9 +119,10 @@ say "installing $source into $raw through $loop"
 sudo podman run --rm --privileged --pid=host --platform "linux/$arch" \
   --security-opt label=type:unconfined_t \
   -v /dev:/dev -v /run/udev:/run/udev:ro -v /var/lib/containers:/var/lib/containers \
-  -e DEVICE="$loop" -e TARGET="$target" -e TARGET_REF="$registry_image" \
+  -e DEVICE="$loop" -e TARGET="$target" -e TARGET_REF="$registry_image" -e BOUND_IMAGES="$bound_mode" \
   "$source" bash -euo pipefail -c '
-    bootc install to-disk --wipe --generic-image --target-imgref "$TARGET_REF" "$DEVICE"
+    bootc install to-disk --wipe --generic-image --target-imgref "$TARGET_REF" \
+      --bound-images "$BOUND_IMAGES" "$DEVICE"
     udevadm settle
     esp="$(lsblk -nrpo NAME,PARTTYPE "$DEVICE" | awk "tolower(\$2) == \"c12a7328-f81f-11d2-ba4b-00a0c93ec93b\" {print \$1}")"
     [ -n "$esp" ] || { echo "worker-disk: no EFI partition after install" >&2; exit 1; }
