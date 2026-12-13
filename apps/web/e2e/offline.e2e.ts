@@ -2,13 +2,34 @@ import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
+import { FAKE_MEDIA, frame, imitate, person, toUpload } from './recorder';
 
 // While the browser says it is offline (DH2, Joel 2026-12-12), a quiet "You’re offline." line
 // at the bottom of every page, gone when it says it is back; nothing else on the page changes.
 // Playwright's offline switch sets the browser's `navigator.onLine` and fires its `offline` and
 // `online` events. The share flow's save status while offline is in share.e2e.ts.
 
+// The browser's fake camera and microphone, for the phone recorder's test.
+test.use(FAKE_MEDIA);
+
 const line = (page: Page) => page.locator('[data-offline-line]');
+
+/**
+ * The control takes a press: the element at its centre is the control or inside it, and
+ * Playwright's trial click (which checks the same, without pressing) passes.
+ */
+async function expectTakesPresses(control: Locator) {
+  const hit = await control.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const at = document.elementFromPoint(
+      r.left + r.width / 2,
+      r.top + r.height / 2,
+    );
+    return at !== null && el.contains(at);
+  });
+  expect(hit, 'the element at its centre is the control').toBe(true);
+  await control.click({ trial: true, timeout: 2_000 });
+}
 
 /**
  * Nothing covers the control and it takes a press: it is wholly on screen and clear of the
@@ -23,16 +44,16 @@ async function expectUncovered(page: Page, control: Locator) {
   expect(box.y + box.height, 'above the offline line').toBeLessThanOrEqual(
     notice.y,
   );
-  const hit = await control.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    const at = document.elementFromPoint(
-      r.left + r.width / 2,
-      r.top + r.height / 2,
-    );
-    return at !== null && el.contains(at);
-  });
-  expect(hit, 'the element at its centre is the control').toBe(true);
-  await control.click({ trial: true, timeout: 2_000 });
+  await expectTakesPresses(control);
+}
+
+/** A public story hearted on this device, not yet offered to an account. */
+async function heartOnThisDevice(page: Page) {
+  await page.addInitScript((hearts) => {
+    if (window.localStorage.getItem('e2e-seeded')) return;
+    window.localStorage.setItem('e2e-seeded', '1');
+    window.localStorage.setItem('heisreal:device-hearts', hearts);
+  }, JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }));
 }
 
 /** Scrolled to the very end, at once (the site scrolls smoothly, which would take time). */
@@ -98,18 +119,10 @@ test('signed in, the offer to add this device’s hearts sits above the offline 
     `offline-hearts-${info.project.name}-r${info.repeatEachIndex}-t${info.retry}`
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '-');
-  await page.addInitScript(
-    ([s, hearts]) => {
-      window.localStorage.setItem('e2e-session', s);
-      if (window.localStorage.getItem('e2e-seeded')) return;
-      window.localStorage.setItem('e2e-seeded', '1');
-      window.localStorage.setItem('heisreal:device-hearts', hearts);
-    },
-    [
-      session,
-      JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }),
-    ] as const,
-  );
+  await page.addInitScript((s) => {
+    window.localStorage.setItem('e2e-session', s);
+  }, session);
+  await heartOnThisDevice(page);
   await page.goto(`${WEB_SIGNED_IN_URL}/about`);
   const prompt = page.locator('[data-device-hearts-prompt]');
   await expect(prompt).toBeVisible();
@@ -125,6 +138,35 @@ test('signed in, the offer to add this device’s hearts sits above the offline 
       prompt.getByRole('button', { name, exact: true }),
     );
   await expectNoHorizontalOverflow(page);
+});
+
+test.describe('the phone recorder', () => {
+  test('on a phone, with the hearts offer waiting, the full-screen recorder’s Back and Record take presses, online and offline (REQ-ERR-046)', async ({
+    context,
+    page,
+    request,
+  }, info) => {
+    test.skip(
+      info.project.name !== 'phone-320',
+      'the recorder fills the screen on phones only; the smallest one',
+    );
+    await person(page, request);
+    await heartOnThisDevice(page);
+    await imitate(page);
+    await toUpload(page);
+    await expect(page.locator('[data-device-hearts-prompt]')).toBeVisible();
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    const back = frame(page).getByRole('button', { name: 'Back' });
+    const record = page.getByRole('button', { name: 'Record', exact: true });
+    await expect(record).toBeEnabled();
+    for (const control of [back, record]) await expectTakesPresses(control);
+    // The offline line shows over the recorder and takes no presses.
+    await context.setOffline(true);
+    await expect(line(page)).toHaveText('You’re offline.');
+    await expect(line(page)).toBeInViewport();
+    for (const control of [back, record]) await expectTakesPresses(control);
+  });
 });
 
 test.describe('behaviour', () => {
