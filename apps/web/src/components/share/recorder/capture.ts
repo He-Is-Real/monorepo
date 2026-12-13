@@ -13,8 +13,15 @@ export type Facing = 'user' | 'environment';
 export type CameraProblem =
   /** The person (or the browser's settings, or an earlier "no") didn't allow it. */
   | 'denied'
-  /** No camera or microphone, or none that can give what was asked. */
+  /**
+   * Nothing the story needs: no camera and no microphone for a video, no microphone for a
+   * sound story. The browser asks nothing when a device is missing.
+   */
   | 'missing'
+  /** A video with a microphone but no camera. */
+  | 'no-camera'
+  /** A video with a camera but no microphone (a video asks for both together). */
+  | 'no-microphone'
   /** Another app or tab is using it, or the system wouldn't start it. */
   | 'busy'
   /** This browser can't record here (no recorder, or no type we take). */
@@ -73,8 +80,29 @@ export function cameraProblem(err: unknown): CameraProblem {
 }
 
 /**
+ * For a video the browser couldn't find devices for: which one this device lacks, from the
+ * kinds enumerateDevices lists (it lists each kind present even before the camera is allowed).
+ * Both there, or the browser can't say: the camera and microphone didn't start ('busy').
+ */
+async function whichMissing(): Promise<CameraProblem> {
+  let all: MediaDeviceInfo[];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    return 'missing';
+  }
+  const camera = all.some((d) => d.kind === 'videoinput');
+  const microphone = all.some((d) => d.kind === 'audioinput');
+  if (camera && microphone) return 'busy';
+  if (camera) return 'no-microphone';
+  if (microphone) return 'no-camera';
+  return 'missing';
+}
+
+/**
  * The live camera and microphone (or the microphone alone), or the reason it can't be had. A
  * camera that can't give what was asked (OverconstrainedError) is asked once more for anything.
+ * A video still missing a device says which one is missing.
  */
 export async function openCapture(
   kind: UploadFormat,
@@ -89,14 +117,15 @@ export async function openCapture(
   } catch (err) {
     const problem = cameraProblem(err);
     if (problem !== 'missing' || kind === 'audio') return problem;
-    if ((err as Error).name !== 'OverconstrainedError') return problem;
+    if ((err as Error).name !== 'OverconstrainedError') return whichMissing();
   }
   try {
     return await navigator.mediaDevices.getUserMedia(
       constraints(kind, facing, true, chosen),
     );
   } catch (err) {
-    return cameraProblem(err);
+    const problem = cameraProblem(err);
+    return problem === 'missing' ? whichMissing() : problem;
   }
 }
 

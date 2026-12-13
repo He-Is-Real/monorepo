@@ -229,6 +229,7 @@ Bring in the 24 existing testimonies. Before that:
 - ✅ The privacy notice says a recording stays on the device until it is used
 - ✅ On a computer, choose which camera and microphone to record with
 - ✅ The camera app button shows on phones and tablets only; a blocked camera says how to allow it again
+- ✅ A missing camera or microphone is named on its own, and the page says why the browser asked nothing
 - ✅ Recording after uploading a file keeps that file until "Use and upload this file", also after a reload; Continue waits for the recording's upload
 - ⚪ A phone signs in from the computer's QR code to record there
 

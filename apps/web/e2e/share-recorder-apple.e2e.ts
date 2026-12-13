@@ -199,15 +199,18 @@ test('a device out of memory for the recording leads to “Choose a file”, and
   expect((await me.uploads()).videos).toHaveLength(1);
 });
 
+// Chromium's fake camera and microphone are both listed, so a "not found" refusal blames neither:
+// they are there and didn't start (REQ-SHR-166). Which one is missing is in
+// share-recorder-missing.e2e.ts.
 for (const [name, problem, tryAgain] of [
   ['NotAllowedError', 'denied', true],
   ['SecurityError', 'denied', true],
-  ['NotFoundError', 'missing', true],
-  ['OverconstrainedError', 'missing', true],
+  ['NotFoundError', 'busy', true],
+  ['OverconstrainedError', 'busy', true],
   ['NotReadableError', 'busy', true],
   ['AbortError', 'busy', true],
 ] as const) {
-  test(`getUserMedia refusing with ${name} offers “Choose a file”, and on a phone the camera app (REQ-SHR-155)`, async ({
+  test(`getUserMedia refusing with ${name} offers “Choose a file”, and on a phone the camera app (REQ-SHR-155, REQ-SHR-166)`, async ({
     page,
     request,
   }, info) => {

@@ -92,7 +92,7 @@ test.describe('behaviour', () => {
     test.skip(info.project.name !== 'desktop-1280', 'a computer');
   });
 
-  test('cameras but no microphone: the page says the microphone is missing, not the camera (REQ-SHR-155)', async ({
+  test('cameras but no microphone: the page says the microphone is missing, not the camera (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,
   }) => {
@@ -122,7 +122,7 @@ test.describe('behaviour', () => {
     await ready(page);
   });
 
-  test('a microphone but no camera: the page says the camera is missing (REQ-SHR-155)', async ({
+  test('a microphone but no camera: the page says the camera is missing (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,
   }) => {
@@ -138,7 +138,7 @@ test.describe('behaviour', () => {
     await expect(blocked).toHaveAttribute('data-problem', 'no-camera');
   });
 
-  test('neither a camera nor a microphone: the page says both are missing (REQ-SHR-155)', async ({
+  test('neither a camera nor a microphone: the page says both are missing (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,
   }) => {
@@ -154,7 +154,7 @@ test.describe('behaviour', () => {
     await expect(blocked).toHaveAttribute('data-problem', 'missing');
   });
 
-  test('an audio story with no microphone: the page says the microphone is missing and why the browser didn’t ask (REQ-SHR-155)', async ({
+  test('an audio story with no microphone: the page says the microphone is missing and why the browser didn’t ask (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,
   }) => {
