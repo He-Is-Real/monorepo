@@ -63,7 +63,13 @@ describe.skipIf(!image)('the worker image', () => {
       'aac',
       '/w/sound.mp4',
     ]);
-    await ffmpeg(['-i', '/w/picture.jpeg', '-c:v', 'libwebp', '/w/picture.webp']);
+    await ffmpeg([
+      '-i',
+      '/w/picture.jpeg',
+      '-c:v',
+      'libwebp',
+      '/w/picture.webp',
+    ]);
   });
   afterAll(() => rm(dir, { recursive: true, force: true }));
 
