@@ -72,6 +72,28 @@ export function unsavedOf(
   ).map((field) => ({ field, text: local[field] }));
 }
 
+/**
+ * Keeps in draft `id`'s "Your unsaved changes" what `draft` (this tab's copy) had not saved and
+ * `latest` doesn't already say; each Reload adds, nothing kept is replaced. Answers them all.
+ */
+export function keepUnsaved(
+  owner: string,
+  id: string,
+  draft: { local: StoryFields; saved: StoryFields },
+  latest: StoryFields,
+): KeptChange[] | null {
+  const more = unsavedOf(draft.local, draft.saved, latest);
+  if (more.length === 0) return null;
+  const all = readKept(owner, id);
+  for (const m of more) {
+    if (!all.some((k) => k.field === m.field && k.text === m.text)) {
+      all.push(m);
+    }
+  }
+  writeKept(owner, id, all);
+  return all;
+}
+
 export interface KeptChanges {
   /** The open draft's kept words, oldest first. */
   changes: KeptChange[];
@@ -100,16 +122,8 @@ export function useKeptChanges(
 
   const keep = useCallback<KeptChanges['keep']>(
     (id, draft, latest) => {
-      const more = unsavedOf(draft.local, draft.saved, latest);
-      if (more.length === 0) return;
-      const all = readKept(owner, id);
-      for (const m of more) {
-        if (!all.some((k) => k.field === m.field && k.text === m.text)) {
-          all.push(m);
-        }
-      }
-      writeKept(owner, id, all);
-      setChanges(all);
+      const all = keepUnsaved(owner, id, draft, latest);
+      if (all) setChanges(all);
     },
     [owner],
   );

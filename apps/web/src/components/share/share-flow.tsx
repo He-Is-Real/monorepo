@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { goToTermsAgreement } from '@/components/consent/consent-prompts';
@@ -153,7 +146,7 @@ function SignedInFlow({
    */
   const [notOpened, setNotOpened] = useState<{
     id: string;
-    problem: ReactNode;
+    problem: ReturnType<typeof failure>;
   } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 

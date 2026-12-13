@@ -1912,7 +1912,7 @@ test.describe('behaviour', () => {
     return { me, notice, save };
   }
 
-  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, the late answer starts no second save, and Try again finds the words already there, not a conflict (REQ-SHR-168, REQ-SHR-169, REQ-ERR-010, REQ-SAV-001)', async ({
+  test('“Share my …” while the server holds its answers: the new story shows within the quiet tries’ 10 seconds with the notice and the stopped call’s reference, neither being back online nor the late answer starts a second save, and Try again finds the words already there, not a conflict (REQ-SHR-168, REQ-SHR-169, REQ-ERR-010, REQ-SAV-001, REQ-SAV-007)', async ({
     page,
     request,
   }) => {
@@ -1956,6 +1956,8 @@ test.describe('behaviour', () => {
 
     const pressed = Date.now();
     await page.getByRole('button', { name: 'Write my story' }).click();
+    // Back online while that try waits (REQ-SAV-007): it is still the draft's one save.
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
     await expect(
       page.getByRole('heading', { name: 'Prepare your story' }),
     ).toBeVisible({ timeout: 14_000 });
@@ -1993,7 +1995,7 @@ test.describe('behaviour', () => {
       .getByRole('button', { name: 'Continue “Words on the way”' })
       .click();
     await step(page, 'Write your story');
-    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT}And then.`);
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT}And then.`);
     await expect(page.getByText('changed in another tab')).toHaveCount(0);
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
@@ -2056,7 +2058,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('Try again on the unsent notice for a draft changed in another tab asks to reload, sends nothing more, and Reload keeps the new story (REQ-SAV-001, REQ-ERR-016, REQ-SHR-169)', async ({
+  test('Try again on the unsent notice for a draft changed in another tab asks to reload, sends nothing more, and Reload keeps the new story and this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-016, REQ-SHR-169)', async ({
     page,
     request,
   }) => {
@@ -2099,12 +2101,14 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Continue “Other tab”' }).click();
     await step(page, 'Write your story');
-    await expect(page.getByLabel('Title')).toHaveValue('Other tab');
-    await expect(page.getByLabel('Your story')).toHaveValue(TEXT);
+    await expect(field(page, 'Title')).toHaveValue('Other tab');
+    await expect(field(page, 'Your story')).toHaveValue(TEXT);
+    // This tab's unsaved words wait under "Your unsaved changes", never saved by themselves.
+    await expect(unsavedPanel(page)).toContainText(`${TEXT}And then.`);
     expect(patches).toBe(1);
   });
 
-  test('Try again on the unsent notice for a draft changed in another tab whose check can’t be read still asks to reload, with that read’s message and reference, and sends nothing more (REQ-SAV-001, REQ-ERR-010, REQ-ERR-016, REQ-SHR-169)', async ({
+  test('Try again on the unsent notice for a draft changed in another tab whose check can’t be read still asks to reload, with that read’s message and reference, sends nothing more, and Reload keeps this tab’s words under “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-ERR-010, REQ-ERR-016, REQ-SHR-169)', async ({
     page,
     request,
   }) => {
@@ -2171,7 +2175,8 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await page.getByRole('button', { name: 'Continue “Other tab”' }).click();
     await step(page, 'Write your story');
-    await expect(page.getByLabel('Your story')).toHaveValue(TEXT);
+    await expect(field(page, 'Your story')).toHaveValue(TEXT);
+    await expect(unsavedPanel(page)).toContainText(`${TEXT}And then.`);
     expect(patches).toBe(1);
   });
 

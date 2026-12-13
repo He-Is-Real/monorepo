@@ -243,7 +243,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    */
   const alive = useRef(true);
   const generation = useRef(0);
-  const away = useUnsent(api, owner, { state, alive, conflict });
+  const away = useUnsent(api, owner, { state, alive, conflict, resend });
   /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
   const intent = useRef(0);
   /**

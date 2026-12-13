@@ -1,6 +1,7 @@
 import { type MutableRefObject, useCallback, useRef, useState } from 'react';
 import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
+import { keepUnsaved } from './draft-kept';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
 import {
   dirty,
@@ -10,7 +11,7 @@ import {
   type Stored,
   writeStored,
 } from './draft-storage';
-import type { ShareApi } from './share-api';
+import { fieldsOf, type ShareApi, type StoryFields } from './share-api';
 
 /**
  * A draft put away by "Share my …" while its last changes hadn't reached us (REQ-SHR-168,
@@ -32,6 +33,8 @@ export interface Unsent {
    * shown with the ask to reload (as for the open draft, REQ-ERR-016).
    */
   unread?: { message: string; reference: string | null };
+  /** The latest version read by the check that found the change, if any (for Reload). */
+  latest?: StoryFields;
 }
 
 /** What the new story's first step shows (unsent-notice.tsx). */
@@ -42,7 +45,10 @@ export interface UnsentNotice {
   busy: boolean;
   /** The notice's Try again: sends that draft's kept copy. */
   tryAgain: () => Promise<void>;
-  /** The notice's Reload, once changed elsewhere: drops that draft's kept copy (REQ-SAV-001). */
+  /**
+   * The notice's Reload, once changed elsewhere: that draft's unsaved title and text go to its
+   * "Your unsaved changes" (REQ-SAV-006), and its kept copy goes (REQ-SAV-001).
+   */
   reload: () => Promise<void>;
 }
 
@@ -59,7 +65,7 @@ const passesByItself = (err: unknown): boolean =>
 
 type Sent =
   | { outcome: 'sent' | 'kept' }
-  | { outcome: 'changed'; unread?: Unsent['unread'] };
+  | { outcome: 'changed'; unread?: Unsent['unread']; latest?: StoryFields };
 
 /**
  * Sends the kept copy of draft `draftId` (not the one open). Answers `sent` when nothing of it is
@@ -78,6 +84,7 @@ async function sendKept(
   const state = { current: kept };
   const conflict = { current: false };
   let unread: Unsent['unread'];
+  let latest: StoryFields | undefined;
   /**
    * What an answer says (version, what the server has) goes on top of this tab's copy as it is
    * now, so words written there since this save read it stay (REQ-SHR-034).
@@ -129,10 +136,11 @@ async function sendKept(
         return 'same';
       }
       conflict.current = true;
+      latest = fieldsOf(story);
       return 'changed';
     },
   });
-  if (conflict.current) return { outcome: 'changed', unread };
+  if (conflict.current) return { outcome: 'changed', unread, latest };
   return { outcome: saved || !readStored(owner, draftId) ? 'sent' : 'kept' };
 }
 
@@ -151,10 +159,13 @@ export function useUnsent(
     state,
     alive,
     conflict,
+    resend,
   }: {
     state: MutableRefObject<Stored>;
     alive: MutableRefObject<boolean>;
     conflict: MutableRefObject<boolean>;
+    /** Back online meanwhile (draft-online.ts): a save stopped at the time limit isn't sent again. */
+    resend: MutableRefObject<boolean>;
   },
 ) {
   const [unsent, setUnsent] = useState<Unsent | null>(null);
@@ -215,6 +226,7 @@ export function useUnsent(
       const limit = new Promise<false>((r) => (timeUp = () => r(false)));
       const timer = setTimeout(() => {
         over = true;
+        resend.current = false;
         cancel.current?.abort();
         timeUp();
       }, QUIET_MS);
@@ -267,7 +279,7 @@ export function useUnsent(
           : null,
       );
     },
-    [conflict, hold, state],
+    [conflict, hold, resend, state],
   );
 
   const tryAgain = useCallback(async () => {
@@ -286,7 +298,12 @@ export function useUnsent(
       setUnsent((u) =>
         u === was
           ? sent.outcome === 'changed'
-            ? { ...was, changed: true, unread: sent.unread }
+            ? {
+                ...was,
+                changed: true,
+                unread: sent.unread,
+                latest: sent.latest,
+              }
             : null
           : u,
       );
@@ -298,6 +315,9 @@ export function useUnsent(
   const reload = useCallback(async () => {
     const was = unsent;
     if (!was?.changed) return;
+    const kept = readStored(owner, was.draftId);
+    // Not read since the refusal: what this tab last saved stands for the latest.
+    if (kept) keepUnsaved(owner, was.draftId, kept, was.latest ?? kept.saved);
     removeStored(owner, was.draftId);
     setUnsent((u) => (u === was ? null : u));
   }, [owner, unsent]);
