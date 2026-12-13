@@ -3,14 +3,16 @@
 #   linux/arm64 -> ghcr.io/he-is-real/worker-os-pi (Raspberry Pi 4 Model B)
 # Fedora's standard bootc base as shipped (CWB-1, CWB-3), plus our clock, watchdog, update,
 # hardening, console, Wi-Fi and disk-growing settings in rootfs/, and on the Pi only its start
-# files and Wi-Fi chip settings, and the certificate agent. No worker yet. How to build, test
-# and make a disk file: docs/runbooks/worker-os.md.
+# files and Wi-Fi chip settings, the certificate agent, and the media worker, from its own image
+# named by digest (MEDIA_WORKER_IMAGE, below). How to build, test and make a disk file:
+# docs/runbooks/worker-os.md.
 #
 # The certificate agent (apps/worker-agent) is one JavaScript file built from the monorepo
 # first and copied here as agent/agent.js (git ignores it):
 #
 #   pnpm nx run worker-agent:image-file
-#   sudo podman build --platform linux/arm64 -t localhost/worker-os-pi infra/worker-os
+#   sudo podman build --platform linux/arm64 --build-arg MEDIA_WORKER_IMAGE=localhost/media-worker:test \
+#     -t localhost/worker-os-pi infra/worker-os
 #
 # A new Fedora release is a new tag and digest here, as an ordinary pull request. Take the
 # digest of the multi-platform index (`skopeo inspect --raw docker://<tag> | sha256sum`), never
@@ -193,6 +195,64 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     may "$shellca" var_run_t file relabelfrom; \
     may "$shellca" "$(type_of "$ca")" file relabelto; \
     test "$denied" = 0
+
+# The media worker (CWA-31, CWA-44, TC9; docs/runbooks/worker-os.md, "The media worker"): one worker
+# image, the same on both machines, named here by digest (MEDIA_WORKER_IMAGE, which
+# .github/workflows/worker-os.yml builds and publishes first), so the system and the worker arrive
+# together (CWA-13). It is a bootc logically bound image: `bootc upgrade` and `bootc install` put
+# it in bootc's own store with the system, and the unit never pulls. Only the Pi starts it at
+# power-on, with transcription on; a PC takes no job until a person starts the worker by hand
+# (CWA-44), and then with transcription off unless they turn it on (TC9). A local build names a
+# local worker image: --build-arg MEDIA_WORKER_IMAGE=localhost/media-worker:test.
+# At every start, the program images the system does not name are removed (REQ-DIR-037,
+# worker-os-image-cleanup.service); the worker's image stays even where it is not started.
+# The checks fail the build if the image name is not a digest (or a local build), the Quadlet
+# file does not become a unit, or a tool the start-up script needs is missing.
+ARG MEDIA_WORKER_IMAGE
+RUN set -eux; \
+    case "$MEDIA_WORKER_IMAGE" in \
+      ghcr.io/he-is-real/media-worker@sha256:*) \
+        echo "$MEDIA_WORKER_IMAGE" | grep -Eqx 'ghcr\.io/he-is-real/media-worker@sha256:[0-9a-f]{64}' ;; \
+      localhost/media-worker:*) \
+        echo "$MEDIA_WORKER_IMAGE" | grep -Eqx 'localhost/media-worker:[A-Za-z0-9._-]{1,128}' ;; \
+      *) echo "MEDIA_WORKER_IMAGE must be ghcr.io/he-is-real/media-worker@sha256:<digest> or localhost/media-worker:<tag>" >&2; exit 1 ;; \
+    esac; \
+    unit=/usr/share/containers/systemd/media-worker.container; \
+    sed -i "s|^Image=@MEDIA_WORKER_IMAGE@\$|Image=$MEDIA_WORKER_IMAGE|" "$unit"; \
+    grep -qxF "Image=$MEDIA_WORKER_IMAGE" "$unit"; \
+    mkdir -p /usr/lib/bootc/bound-images.d; \
+    ln -s "$unit" /usr/lib/bootc/bound-images.d/media-worker.container; \
+    case "$TARGETARCH" in \
+      arm64) echo true > /usr/lib/worker-os/media-worker/transcribe-default; \
+             systemctl enable media-worker.path ;; \
+      amd64) echo false > /usr/lib/worker-os/media-worker/transcribe-default ;; \
+      *) exit 1 ;; \
+    esac; \
+    systemctl enable media-worker-identity.path worker-os-image-cleanup.service; \
+    bash -n /usr/libexec/worker-os/image-cleanup; \
+    QUADLET_UNIT_DIRS=/usr/share/containers/systemd \
+      /usr/lib/systemd/system-generators/podman-system-generator --dryrun > /tmp/quadlet.txt; \
+    grep -q '^ExecStart=/usr/bin/podman .* --user ${MEDIA_WORKER_UID}:${MEDIA_WORKER_GID} ' /tmp/quadlet.txt; \
+    grep -qF -- "--pull never" /tmp/quadlet.txt || grep -qF -- "--pull=never" /tmp/quadlet.txt; \
+    grep -qF " $MEDIA_WORKER_IMAGE" /tmp/quadlet.txt; \
+    rm /tmp/quadlet.txt; \
+    bash -n /usr/libexec/worker-os/media-worker-prepare; \
+    test -x /usr/libexec/worker-os/media-worker-prepare; \
+    rpm -q podman jq openssl; \
+    test -s /usr/lib/worker-os/media-worker/dev.env
+
+# media-worker-prepare runs as root but copies from the certificate agent's folder, which the
+# agent's account owns: checks/media-worker-prepare.sh proves it refuses a symlink or a file of
+# another owner there, so that account can never make root copy root's files. The accounts it
+# needs are made for the check only; /etc's account files are put back after it.
+RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/run --mount=type=tmpfs,target=/tmp \
+    --mount=type=bind,source=checks,target=/checks,ro \
+    set -eux; \
+    for f in passwd group shadow gshadow; do cp -a "/etc/$f" "/tmp/$f"; done; \
+    systemd-sysusers; \
+    /checks/media-worker-prepare.sh; \
+    for f in passwd group shadow gshadow; do cp -a "/tmp/$f" "/etc/$f"; done; \
+    rm -f /etc/passwd- /etc/group- /etc/shadow- /etc/gshadow- /etc/.pwd.lock
 
 # A machine takes a new image at its next restart (CWA-13, CWA-15). /boot is a folder of the root file
 # system, which ostree's generator bind-mounts on /boot. Booted by GRUB through EFI, so on both

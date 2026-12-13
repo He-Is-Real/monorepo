@@ -1,0 +1,7 @@
+# Copies the renewed certificate for the media worker (media-worker-identity.path).
+[Unit]
+Description=Copy a renewed certificate for the media worker
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/worker-os/media-worker-prepare identity

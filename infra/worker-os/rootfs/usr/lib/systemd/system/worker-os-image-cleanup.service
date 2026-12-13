@@ -1,0 +1,13 @@
+# Removes the program images this system does not run, at every start and so after every update
+# (REQ-DIR-037; /usr/libexec/worker-os/image-cleanup). `journalctl -u worker-os-image-cleanup`
+# lists what it removed.
+[Unit]
+Description=Remove program images this system does not run
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/worker-os/image-cleanup
+
+[Install]
+WantedBy=multi-user.target

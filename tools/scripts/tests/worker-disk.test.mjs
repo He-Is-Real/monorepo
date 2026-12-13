@@ -31,14 +31,21 @@ const write = (name, body) => {
   writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
   chmodSync(join(bin, name), 0o755);
 };
-// `sudo losetup -fP --show <file>` answers a made-up loop device; `sudo podman run` (the
-// install) succeeds unless INSTALL=fail; every other sudo call succeeds and does nothing.
+// `sudo losetup -fP --show <file>` answers a made-up loop device; `sudo podman run` lists the
+// image's bound images (BOUND) when run with --entrypoint sh, and is otherwise the install, which
+// succeeds unless INSTALL=fail; `sudo podman image exists` fails for MISSING; every other sudo
+// call succeeds and does nothing.
 write(
   'sudo',
   `echo "sudo $*" >> "${calls}"
 case "$1 $2" in
   "losetup -fP") echo /dev/loop-test ;;
-  "podman run") [ "$INSTALL" != fail ] ;;
+  "podman run")
+    case " $* " in
+      *" --entrypoint sh "*) [ -z "$BOUND" ] || printf '%s\\n' $BOUND ;;
+      *) [ "$INSTALL" != fail ] ;;
+    esac ;;
+  "podman image") [ "\${@: -1}" != "$MISSING" ] ;;
 esac`,
 );
 write('uname', '[ "$1" = -m ] && echo "$MACHINE" || /usr/bin/uname "$@"');
@@ -54,7 +61,13 @@ write(
 
 const run = (
   args,
-  { machine = 'x86_64', install = 'ok', mounted = 'no' } = {},
+  {
+    machine = 'x86_64',
+    install = 'ok',
+    mounted = 'no',
+    bound = '',
+    missing = '',
+  } = {},
 ) => {
   rmSync(calls, { force: true });
   const r = spawnSync('bash', [script, ...args], {
@@ -65,6 +78,8 @@ const run = (
       MACHINE: machine,
       INSTALL: install,
       MOUNTED: mounted,
+      BOUND: bound,
+      MISSING: missing,
     },
   });
   const recorded = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
@@ -122,7 +137,7 @@ test('installs a local image through its own loop device, pointed at the dev tag
   assert.equal(r.status, 0, r.stderr);
   const at = (prefix) => r.lines.findIndex((l) => l.startsWith(prefix));
   const attach = at(`sudo losetup -fP --show ${join(work, 'pi.img')}`);
-  const install = at('sudo podman run');
+  const install = at('sudo podman run --rm --privileged');
   const detach = at('sudo losetup -d /dev/loop-test');
   const compress = at(`xz -T0 ${join(work, 'pi.img')}`);
   assert.ok(
@@ -154,6 +169,33 @@ test('pulls the PC dev tag by default', () => {
   // An .img output is left uncompressed.
   assert.ok(!r.lines.some((l) => l.startsWith('xz')));
   assert.ok(existsSync(output));
+});
+
+test('puts the images the system names into the disk file: pulls one on a registry, refuses a local one that is not there', () => {
+  const worker = 'ghcr.io/he-is-real/media-worker@sha256:' + 'a'.repeat(64);
+  const pulled = run(['--target', 'pc', '--output', join(work, 'bound.img')], {
+    bound: worker,
+  });
+  assert.equal(pulled.status, 0, pulled.stderr);
+  const pull = pulled.lines.indexOf(
+    `sudo podman pull --platform linux/amd64 ${worker}`,
+  );
+  const install = pulled.lines.findIndex((l) =>
+    l.startsWith('sudo podman run --rm --privileged'),
+  );
+  assert.ok(pull >= 0 && pull < install, pulled.lines.join('\n'));
+
+  const local = 'localhost/media-worker:build';
+  const missing = run(
+    ['--target', 'pc', '--output', join(work, 'missing.img')],
+    { bound: local, missing: local },
+  );
+  assert.equal(missing.status, 1);
+  assert.match(
+    missing.stderr,
+    /names localhost\/media-worker:build, which is not in root's Podman store/,
+  );
+  assert.ok(!missing.lines.some((l) => l.startsWith('sudo losetup')));
 });
 
 test('a failed install leaves no loop device and no half-made file', () => {
