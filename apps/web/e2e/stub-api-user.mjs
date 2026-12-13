@@ -2677,7 +2677,8 @@ async function handle(req, res) {
   }
   // Test set-up only: a background write (as media processing finishing does) moves a story's
   // version on without changing anything the person wrote or chose
-  // (`POST /__e2e/sessions/<id>/processed?story=`).
+  // (`POST /__e2e/sessions/<id>/processed?story=`); with `&ready=1` the video host has also
+  // finished processing its video, so its owner's read reports the video's shape.
   const processed = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/processed$/.exec(
     path,
   );
@@ -2687,6 +2688,7 @@ async function handle(req, res) {
     );
     if (!st) return sendJson(res, 404, {});
     st.version += 1;
+    if (url.searchParams.get('ready') === '1') st.processing = 'ready';
     res.writeHead(204);
     return res.end();
   }

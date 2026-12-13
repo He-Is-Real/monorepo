@@ -108,6 +108,15 @@ async function person(
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
       ).json()) as { requests: number; images: Uploaded[] },
+    /** Our video host finishes processing the story's video: its read now reports the shape. */
+    videoReady: async (story: string) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/processed?story=${story}&ready=1`,
+          )
+        ).status(),
+      ).toBe(204),
   };
 }
 
@@ -1135,6 +1144,99 @@ test.describe('behaviour', () => {
     // The video's own 16:9 frame (160 × 90), enlarged 7 times with hard edges.
     const sent = await decoded(page, images[0].bytes ?? '');
     expect([sent.width, sent.height]).toEqual([1120, 630]);
+  });
+
+  test('a thumbnail from a moment of the video shows once on the page after it’s added, not again as the video at that moment (owner 2026-12-13; REQ-SHR-086)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    await page.getByRole('tab', { name: 'A moment from your video' }).click();
+    await expect(page.getByRole('slider', { name: 'Moment' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Use this moment' }).click();
+    await expect(page.getByText('Thumbnail added.')).toBeVisible();
+    // One thumbnail view: the added thumbnail, with its controls. The video stopped at that
+    // moment is the same picture again, so it isn't shown as well.
+    await expect(page.locator('[data-picture-preview]')).toHaveCount(1);
+    await expect(
+      page.getByLabel('Your video at the chosen moment'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Remove thumbnail' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Choose another thumbnail')).toBeVisible();
+    // Another moment can still be chosen.
+    await page.getByRole('tab', { name: 'A moment from your video' }).click();
+    await expect(page.getByRole('slider', { name: 'Moment' })).toBeVisible();
+  });
+
+  test('after Continue and Back, removing the thumbnail offers a new one straight away (owner 2026-12-13; REQ-SHR-081, REQ-SHR-090)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    await page.getByLabel('Choose a thumbnail').setInputFiles({
+      name: 'thumb.png',
+      mimeType: 'image/png',
+      buffer: await drawn(page, 1280, 720, 'image/png'),
+    });
+    await page.getByRole('button', { name: 'Use this thumbnail' }).click();
+    await expect(page.getByText('Thumbnail added.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Upload your video');
+    await page.getByRole('button', { name: 'Remove thumbnail' }).click();
+    await expect(
+      page.getByText('Thumbnail removed.', { exact: false }),
+    ).toBeVisible();
+    // Our video host hasn't finished the video yet, but this tab still has it: no wait.
+    await expect(page.locator('[data-thumbnail-waiting]')).toHaveCount(0);
+    await expect(page.getByLabel('Choose a thumbnail')).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: 'A moment from your video' }),
+    ).toBeVisible();
+  });
+
+  test('a thumbnail waiting for our video host turns into the chooser once the video is ready, with no reload (owner 2026-12-13; REQ-SHR-090)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    const story = new URL(page.url()).searchParams.get('draft') ?? '';
+    expect(story).not.toBe('');
+    // Carried on after a reload: this tab no longer has the file, and our video host is still
+    // processing it.
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Upload your video' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-thumbnail-waiting]')).toContainText(
+      'We’ll ask for your thumbnail once our video host has your video ready',
+    );
+    await expect(page.getByLabel('Choose a thumbnail')).toHaveCount(0);
+
+    await me.videoReady(story);
+    await expect(page.getByLabel('Choose a thumbnail')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.locator('[data-thumbnail-waiting]')).toHaveCount(0);
   });
 
   test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3, TC-9; REQ-SHR-091, REQ-SHR-092)', async ({
