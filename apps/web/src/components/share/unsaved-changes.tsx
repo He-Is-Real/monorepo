@@ -64,10 +64,7 @@ export function UnsavedChanges({
                   <span className="sr-only"> {LABEL[k.field]}</span>
                 </Button>
               </div>
-              <ScrollBox
-                label={BOX[k.field]}
-                className="mt-2 max-h-48"
-              >
+              <ScrollBox label={BOX[k.field]} className="mt-2 max-h-48">
                 <Text className="whitespace-pre-wrap">{k.text}</Text>
               </ScrollBox>
             </li>

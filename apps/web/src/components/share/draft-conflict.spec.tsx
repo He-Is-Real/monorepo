@@ -384,7 +384,11 @@ describe('Back online (REQ-SAV-007)', () => {
 
   /** A save on its way (held), then `online` fires while it still waits for its answer. */
   async function onlineWhileSaving(answers: (number | Error)[]) {
-    const { api, edits, release } = fakeApi([story(1, 'First.')], true, answers);
+    const { api, edits, release } = fakeApi(
+      [story(1, 'First.')],
+      true,
+      answers,
+    );
     render(<Harness api={api} />);
     expect(await screen.findByDisplayValue('First.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Your story'), {
