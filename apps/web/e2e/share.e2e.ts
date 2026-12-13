@@ -144,6 +144,49 @@ async function toWrite(page: Page) {
   await step(page, 'Write your story');
 }
 
+/** Copy buttons write here instead of the system clipboard, so the test can read what was copied. */
+const fakeClipboard = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'clipboard', {
+      get: () => ({
+        writeText: async (text: string) => {
+          (window as unknown as { copied?: string }).copied = text;
+        },
+      }),
+    });
+  });
+const copied = (page: Page) =>
+  page.evaluate(() => (window as unknown as { copied?: string }).copied);
+/** A field of the step's form (by its exact name: "Your unsaved changes" names its words too). */
+const field = (page: Page, name: string) =>
+  page.getByRole('textbox', { name, exact: true });
+const unsavedPanel = (page: Page) =>
+  page.getByRole('region', { name: 'Your unsaved changes' });
+const askedToReload = (page: Page) =>
+  page
+    .getByRole('main')
+    .getByRole('alert')
+    .filter({ hasText: 'Reload to see the latest version' });
+
+/**
+ * A saved draft, then the same story changed on another device while this tab types its own
+ * words: this tab's save is refused and it asks to reload (REQ-SAV-001).
+ */
+async function refusedSave(page: Page, me: Awaited<ReturnType<typeof person>>) {
+  await toWrite(page);
+  await field(page, 'Title').fill('Mine');
+  await field(page, 'Your story').fill(TEXT);
+  await saved(page);
+  const [story] = await me.stories();
+  await me.editElsewhere(story.id, story.version, {
+    title: 'From my phone',
+    body: `${TEXT} Theirs.`,
+  });
+  await field(page, 'Title').fill('My new title');
+  await field(page, 'Your story').fill(`${TEXT} Mine.`);
+  await expect(askedToReload(page)).toBeVisible();
+}
+
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.use({ colorScheme: scheme });
@@ -266,6 +309,21 @@ test('at 200% text on a 320 px phone, the testimony consent and sharing boxes ke
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Review and submit');
   await readable(/sharing this story on social media/);
+});
+
+test('“Your unsaved changes” fits the screen, with 44 px targets (REQ-SAV-006)', async ({
+  page,
+  request,
+}, info) => {
+  const me = await person(page, request, SIGNED_UP);
+  await refusedSave(page, me);
+  await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+  await expect(unsavedPanel(page)).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await expectAllTargets(page);
+  await shots(page, info.project.name, 'light', 'share-unsaved-changes', {
+    signedIn: true,
+  });
 });
 
 test.describe('behaviour', () => {
@@ -686,8 +744,8 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request, SIGNED_UP);
     await toWrite(page);
-    await page.getByLabel('Title').fill('Mine');
-    await page.getByLabel('Your story').fill(TEXT);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
     await saved(page);
     await expect(page).toHaveURL(/\/share\?draft=/);
 
@@ -702,31 +760,182 @@ test.describe('behaviour', () => {
     await saved(other);
 
     // This tab's next save is refused: it asks to reload and keeps its text on screen.
-    await page.getByLabel('Your story').fill(`${TEXT} Mine.`);
+    await field(page, 'Your story').fill(`${TEXT} Mine.`);
     const alert = page.getByRole('main').getByRole('alert');
     await expect(alert).toContainText(
       'This story was changed in another tab or window. Reload to see the latest version.',
     );
     await expect(alert.getByRole('button')).toHaveText(['Reload']);
-    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Mine.`);
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Mine.`);
     expect((await me.stories())[0]).toMatchObject({
       title: 'Other tab',
       body: `${TEXT} Theirs.`,
     });
 
-    // Reload: the other tab's version, whole; this tab's change is dropped.
+    // Reload: the other tab's version, whole; this tab's change is never merged into it.
     await alert.getByRole('button', { name: 'Reload' }).click();
     await expect(alert).toHaveCount(0);
-    await expect(page.getByLabel('Title')).toHaveValue('Other tab');
-    await expect(page.getByLabel('Your story')).toHaveValue(`${TEXT} Theirs.`);
+    await expect(field(page, 'Title')).toHaveValue('Other tab');
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
 
     // Autosave carries on from the latest version.
-    await page.getByLabel('Your story').fill(`${TEXT} After reloading.`);
+    await field(page, 'Your story').fill(`${TEXT} After reloading.`);
     await saved(page);
     expect((await me.stories())[0]).toMatchObject({
       title: 'Other tab',
       body: `${TEXT} After reloading.`,
     });
+  });
+
+  test('Reload after a refused save shows the latest version and keeps this tab’s unsaved words to copy or discard, through reloads, never sent (REQ-SAV-001, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await fakeClipboard(page);
+    await refusedSave(page, me);
+
+    // The newer version wins: this tab's words are on the server nowhere.
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(askedToReload(page)).toHaveCount(0);
+    await expect(field(page, 'Title')).toHaveValue('From my phone');
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
+    const panel = unsavedPanel(page);
+    await expect(panel).toContainText('My new title');
+    await expect(panel).toContainText(`${TEXT} Mine.`);
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    // Named apart from the editor's fields, for screen readers too: one "Title" field on the page.
+    await expect(
+      panel.getByRole('region', { name: 'Your unsaved title' }),
+    ).toHaveText('My new title');
+    await expect(
+      panel.getByRole('region', { name: 'Your unsaved story' }),
+    ).toHaveText(`${TEXT} Mine.`);
+    await expect(page.getByLabel('Title', { exact: true })).toHaveCount(1);
+
+    await panel.getByRole('button', { name: 'Copy Title' }).click();
+    await expect(
+      panel.getByRole('button', { name: 'Copied Title' }),
+    ).toBeVisible();
+    expect(await copied(page)).toBe('My new title');
+    await panel.getByRole('button', { name: 'Copy Your story' }).click();
+    expect(await copied(page)).toBe(`${TEXT} Mine.`);
+
+    // Typing goes on from the latest version; the panel's words are never sent with it.
+    await field(page, 'Your story').fill(`${TEXT} Pasted by hand.`);
+    await saved(page);
+    expect((await me.stories())[0]).toMatchObject({
+      title: 'From my phone',
+      body: `${TEXT} Pasted by hand.`,
+    });
+
+    // The panel stays through a reload of the tab, until Discard.
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Write your story' }),
+    ).toBeVisible();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    await unsavedPanel(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Write your story' }),
+    ).toBeVisible();
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} Pasted by hand.`,
+    );
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    expect((await me.stories())[0]).toMatchObject({
+      title: 'From my phone',
+      body: `${TEXT} Pasted by hand.`,
+    });
+  });
+
+  test('“Your unsaved changes” stays through the steps and goes once the story is sent, from this tab too (REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByText('Healing', { exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await step(page, 'Thank you for sharing your story');
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    expect(await me.stories()).toMatchObject([
+      { status: 'pending', title: 'From my phone', body: `${TEXT} Theirs.` },
+    ]);
+    // Nothing of them is left in this tab.
+    expect(
+      await page.evaluate(() =>
+        Object.keys(window.sessionStorage).filter((k) => k.includes(':kept:')),
+      ),
+    ).toEqual([]);
+  });
+
+  test('a draft whose save got no answer while offline saves by itself once back online, with no press (REQ-SAV-007)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+
+    await page.context().setOffline(true);
+    await field(page, 'Your story').fill(`${TEXT} Written offline.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    expect((await me.stories())[0].body).toBe(TEXT);
+
+    await page.context().setOffline(false);
+    await saved(page);
+    expect((await me.stories())[0].body).toBe(`${TEXT} Written offline.`);
+  });
+
+  test('offline while the story changed on another device: back online, the save is refused, and Reload keeps the words typed offline (REQ-SAV-007, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const [story] = await me.stories();
+
+    await page.context().setOffline(true);
+    await field(page, 'Your story').fill(`${TEXT} Written offline.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await me.editElsewhere(story.id, story.version, {
+      body: `${TEXT} From my phone.`,
+    });
+
+    await page.context().setOffline(false);
+    await expect(askedToReload(page)).toBeVisible();
+    expect((await me.stories())[0].body).toBe(`${TEXT} From my phone.`);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} From my phone.`,
+    );
+    await expect(unsavedPanel(page)).toContainText(`${TEXT} Written offline.`);
+    // The title was never changed here, so only the story's text is kept.
+    await expect(
+      unsavedPanel(page).getByRole('button', { name: /^Copy/ }),
+    ).toHaveCount(1);
   });
 
   test('a version moved on only by a background write: typing saves without asking (KC-24, REQ-SAV-001)', async ({
@@ -853,7 +1062,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
-  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves once back (REQ-ERR-046, REQ-ERR-047)', async ({
+  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
     context,
     page,
     request,
@@ -877,9 +1086,9 @@ test.describe('behaviour', () => {
     await expectNoHorizontalOverflow(page);
     expect(await me.stories()).toEqual([]);
 
+    // Back online, the kept story is sent with no press (REQ-SAV-007, DH1 B).
     await context.setOffline(false);
     await expect(line).toBeEmpty();
-    await page.getByRole('button', { name: 'Try saving again' }).click();
     await saved(page);
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });

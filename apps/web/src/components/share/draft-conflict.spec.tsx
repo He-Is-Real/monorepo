@@ -32,8 +32,11 @@ const stale = () =>
 function fakeApi(
   reads: (MyStory | Error)[],
   hold = false,
-  /** Each save's answer in turn: refused (412), or saved at that version. Default: refused. */
-  answers: ('stale' | number)[] = [],
+  /**
+   * Each save's answer in turn: refused (412), saved at that version, or that error (no
+   * answer). Default: refused.
+   */
+  answers: ('stale' | number | Error)[] = [],
 ) {
   const edits: { version: number; patch: Record<string, unknown> }[] = [];
   /** With `hold`, each save waits until `release()` before it's refused. */
@@ -51,6 +54,7 @@ function fakeApi(
         if (hold) await new Promise<void>((go) => waiting.push(go));
         const answer = answers.shift() ?? 'stale';
         if (answer === 'stale') throw stale();
+        if (answer instanceof Error) throw answer;
         return { id: 'story_1', version: answer };
       },
     ),
@@ -124,7 +128,7 @@ describe('A draft changed in another tab', () => {
     expect(edits).toHaveLength(1);
   });
 
-  it('Reload puts the latest version on the page and drops this page’s changes', async () => {
+  it('Reload puts the latest version on the page and keeps this page’s unsaved words apart, never in the draft (REQ-SAV-001, REQ-SAV-006)', async () => {
     const { api, edits } = fakeApi([story(1, 'First.'), story(2, 'Theirs.')]);
     await refusedSave(api);
 
@@ -139,9 +143,16 @@ describe('A draft changed in another tab', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     // Nothing was sent over the other tab's version.
     expect(edits).toHaveLength(1);
+    // The draft's own copy is gone; only "Your unsaved changes" keeps this tab's words.
     expect(
       Object.keys(window.sessionStorage).filter((k) => k.includes('story_1')),
-    ).toEqual([]);
+    ).toEqual(['heisreal:share:person_1:kept:story_1']);
+    expect(
+      JSON.parse(
+        window.sessionStorage.getItem('heisreal:share:person_1:kept:story_1') ??
+          '',
+      ),
+    ).toEqual([{ field: 'body', text: 'Mine.' }]);
   });
 
   it('when the latest version can’t be read, the text stays and Reload can be pressed again', async () => {
@@ -327,5 +338,148 @@ describe('A draft whose version only a background write moved on', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Reload to see the latest version.',
     );
+  });
+});
+
+describe('Back online (REQ-SAV-007)', () => {
+  const online = () =>
+    act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+
+  it('a save that got no answer is sent again by itself, at its version, with no press (REQ-SAV-007)', async () => {
+    const { api, edits } = fakeApi([story(1, 'First.')], false, [
+      new ApiUserUnavailable('offline'),
+      2,
+    ]);
+    await refusedSave(api);
+    expect(screen.getByTestId('status').textContent).toBe('offline');
+
+    await online();
+    expect(edits).toEqual([
+      { version: 1, patch: { body: 'Mine.' } },
+      { version: 1, patch: { body: 'Mine.' } },
+    ]);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+  });
+
+  it('a story changed elsewhere meanwhile asks to reload: nothing is overwritten (REQ-SAV-007, REQ-SAV-001)', async () => {
+    const { api, edits } = fakeApi(
+      [story(1, 'First.'), story(2, 'Theirs.')],
+      false,
+      [new ApiUserUnavailable('offline'), 'stale'],
+    );
+    await refusedSave(api);
+
+    await online();
+    expect(screen.getByTestId('status').textContent).toBe('conflict');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Reload to see the latest version.',
+    );
+    // Sent once more at the version it had; no retry at the newer one.
+    expect(edits.map((e) => e.version)).toEqual([1, 1]);
+    await online();
+    expect(edits).toHaveLength(2);
+  });
+
+  /** A save on its way (held), then `online` fires while it still waits for its answer. */
+  async function onlineWhileSaving(answers: (number | Error)[]) {
+    const { api, edits, release } = fakeApi(
+      [story(1, 'First.')],
+      true,
+      answers,
+    );
+    render(<Harness api={api} />);
+    expect(await screen.findByDisplayValue('First.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your story'), {
+      target: { value: 'Mine.' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+    });
+    expect(edits).toHaveLength(1);
+    await online();
+    return { edits, release };
+  }
+  const releaseNext = (release: () => void) =>
+    act(async () => {
+      release();
+    });
+
+  it('back online while a save waits: when that save then gets no answer, it is sent once more by itself, at its version (REQ-SAV-007)', async () => {
+    const { edits, release } = await onlineWhileSaving([
+      new ApiUserUnavailable('offline'),
+      2,
+    ]);
+    // The held save gets no answer: the page sends it again, with no edit and no other event.
+    await releaseNext(release);
+    expect(edits).toEqual([
+      { version: 1, patch: { body: 'Mine.' } },
+      { version: 1, patch: { body: 'Mine.' } },
+    ]);
+    await releaseNext(release);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+    expect(edits).toHaveLength(2);
+  });
+
+  it('one more try per time back online: no answer again leaves it kept on this device, offline, until the next (REQ-SAV-007)', async () => {
+    const { edits, release } = await onlineWhileSaving([
+      new ApiUserUnavailable('offline'),
+      new ApiUserUnavailable('offline'),
+      3,
+    ]);
+    await releaseNext(release);
+    await releaseNext(release);
+    expect(edits).toHaveLength(2);
+    expect(screen.getByTestId('status').textContent).toBe('offline');
+
+    await online();
+    await releaseNext(release);
+    expect(edits).toHaveLength(3);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+  });
+
+  it('back online while a save waits, then offline again before it fails: nothing more is sent (REQ-SAV-007)', async () => {
+    const { edits, release } = await onlineWhileSaving([
+      new ApiUserUnavailable('offline'),
+      2,
+    ]);
+    const onLine = jest.spyOn(window.navigator, 'onLine', 'get');
+    onLine.mockReturnValue(false);
+    try {
+      await releaseNext(release);
+      expect(edits).toHaveLength(1);
+      expect(screen.getByTestId('status').textContent).toBe('offline');
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+
+  it('back online while a save waits, then that save is refused as changed elsewhere: it asks to reload and sends nothing more (REQ-SAV-007, REQ-SAV-001)', async () => {
+    const { api, edits, release } = fakeApi(
+      [story(1, 'First.'), story(2, 'Theirs.')],
+      true,
+      ['stale'],
+    );
+    render(<Harness api={api} />);
+    expect(await screen.findByDisplayValue('First.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your story'), {
+      target: { value: 'Mine.' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+    });
+    await online();
+    await releaseNext(release);
+    expect(screen.getByTestId('status').textContent).toBe('conflict');
+    expect(edits).toHaveLength(1);
+  });
+
+  it('sends nothing when the server already has it all (REQ-SAV-007)', async () => {
+    const { api, edits } = fakeApi([story(1, 'First.')]);
+    render(<Harness api={api} />);
+    expect(await screen.findByDisplayValue('First.')).toBeTruthy();
+    await online();
+    expect(edits).toHaveLength(0);
   });
 });
