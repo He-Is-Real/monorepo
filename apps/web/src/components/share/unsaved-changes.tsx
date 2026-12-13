@@ -10,6 +10,15 @@ const LABEL: Record<KeptField, string> = {
 };
 
 /**
+ * Each kept field's box is named apart from the editor's own fields ("Title", "Your story"), so
+ * a screen reader moving by landmark or label never takes it for the field it edits.
+ */
+const BOX: Record<KeptField, string> = {
+  title: 'Your unsaved title',
+  body: 'Your unsaved story',
+};
+
+/**
  * "Your unsaved changes" (REQ-SAV-006, DH8): the words this tab had not saved when the person
  * reloaded their story after it changed elsewhere. Their own text, not an error (REQ-ERR-032),
  * so a plain panel: each field with Copy, and one Discard. Nothing here is ever sent.
@@ -56,7 +65,7 @@ export function UnsavedChanges({
                 </Button>
               </div>
               <ScrollBox
-                label={`${LABEL[k.field]}, not saved`}
+                label={BOX[k.field]}
                 className="mt-2 max-h-48"
               >
                 <Text className="whitespace-pre-wrap">{k.text}</Text>

@@ -234,6 +234,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const running = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
   /**
+   * The browser came back online while a save was on its way (draft-online.ts): if that save
+   * then gets no answer, it goes once more by itself (REQ-SAV-007). Each save started clears it,
+   * so one time back online sends at most one more save.
+   */
+  const resend = useRef(false);
+  /**
    * False once this flow is gone (the page left, or another person signed in: the flow is keyed
    * by its owner). A save still on its way then stops where it is: no further request, and
    * nothing written to this tab's storage for a person who has left (Codex #118 round 4).
@@ -347,6 +353,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       let ok = false;
       do {
         again.current = false;
+        resend.current = false;
         // Another draft opened meanwhile: this save's answer isn't the open draft's to show
         // (a save the open draft asked for still goes: the loop's condition).
         const mine = token();
@@ -362,6 +369,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         } catch (err) {
           ok = false;
           if (!isCurrent(mine)) continue;
+          // Sent before the browser was back online, and no answer: once more, as the same save
+          // (its version, If-Match), unless the browser is offline again.
+          if (
+            err instanceof ApiUserUnavailable &&
+            resend.current &&
+            navigator.onLine
+          ) {
+            again.current = true;
+            continue;
+          }
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
             // No attempt to keep the choice; the person chooses again.
             commit({
@@ -612,7 +629,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [commit],
   );
 
-  useSaveWhenOnline({ state, conflict, flush });
+  useSaveWhenOnline({ state, conflict, resend, flush });
 
   useEffect(() => {
     alive.current = true;

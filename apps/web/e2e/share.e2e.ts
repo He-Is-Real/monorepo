@@ -804,6 +804,14 @@ test.describe('behaviour', () => {
     await expect(panel).toContainText('My new title');
     await expect(panel).toContainText(`${TEXT} Mine.`);
     await expect(panel.getByRole('alert')).toHaveCount(0);
+    // Named apart from the editor's fields, for screen readers too: one "Title" field on the page.
+    await expect(
+      panel.getByRole('region', { name: 'Your unsaved title' }),
+    ).toHaveText('My new title');
+    await expect(
+      panel.getByRole('region', { name: 'Your unsaved story' }),
+    ).toHaveText(`${TEXT} Mine.`);
+    await expect(page.getByLabel('Title', { exact: true })).toHaveCount(1);
 
     await panel.getByRole('button', { name: 'Copy Title' }).click();
     await expect(
