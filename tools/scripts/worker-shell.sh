@@ -160,6 +160,6 @@ else
   ssh "${options[@]}" -T "developer@$address" -- "$@" || code=$?
 fi
 if [ "$code" -eq 255 ]; then
-  echo "worker-shell.sh: ssh couldn't connect to $machine ($address). Is the Cloudflare One Client connected (warp-cli status), and is the machine on?" >&2
+  echo "worker-shell.sh: ssh couldn't connect to $machine ($address). Is the Cloudflare One Client connected (warp-cli --accept-tos status), and is the machine on?" >&2
 fi
 exit "$code"

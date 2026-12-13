@@ -171,13 +171,16 @@ range, and only that range, to Cloudflare (CWA-6 D). Install it once:
 
 1. Download it from <https://developers.cloudflare.com/cloudflare-one/connections/connect-devices/warp/download-warp/>
    (Linux: Cloudflare's package repository there; Arch: the `cloudflare-warp-bin` AUR package),
-   and start its service (`sudo systemctl enable --now warp-svc` on Linux).
-2. Enrol it in our team: `warp-cli registration new holy-pine-4dfd` (or the app's Preferences →
+   and start its service (`sudo systemctl enable --now warp-svc` on Linux). Give every `warp-cli`
+   command `--accept-tos`: without it, a shell with no terminal (an agent's) gets only a request to
+   accept Cloudflare's terms.
+2. Enrol it in our team: `warp-cli --accept-tos registration new holy-pine-4dfd` (or the app's Preferences →
    Account → Login to Cloudflare Zero Trust, team `holy-pine-4dfd`). The team domain is
    `holy-pine-4dfd.cloudflareaccess.com` (Cloudflare dashboard → Zero Trust → Settings). A browser opens: enter your `@heisreal.today` email and
-   the one-time code Cloudflare emails you. Only emails in the cloudflare root's `shell_users`
-   are let in.
-3. `warp-cli connect`, then `warp-cli status` says `Connected`. Your other traffic is not sent
+   the one-time code Cloudflare emails you. When the browser then asks to open a
+   `com.cloudflare.warp` link, allow it: that link hands the sign-in to the client, and enrolment
+   does not finish without it. Only emails in the cloudflare root's `shell_users` are let in.
+3. `warp-cli --accept-tos connect`, then `warp-cli --accept-tos status` says `Connected`. Your other traffic is not sent
    through Cloudflare; only 10.213.0.0/16 is.
 
 Agents working for Joel use his developer's machine, so his client serves them too.
