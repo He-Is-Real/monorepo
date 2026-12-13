@@ -227,11 +227,12 @@ short-lived upload credentials.
   (api-user's keep the raw body for the webhook signatures; api-admin's read larger JSON and JSON
   Merge Patch); worker-enrol adds its parsers after its limiter (`configure.ts`). So an address
   over its limit gets the generic `500` whatever body it sends, never a `400` or `413`. **Every
-  group the APIs and worker-enrol use has `refusalLog: 'first'`** (REQ-LIM-021): an address's
+  group has `refusalLog: 'first'`**, the website's included (REQ-LIM-021): an address's
   first refused request in each window is logged (its wide event with `rate_limit.group` and
   `outcome: "rate_limited"`, without `client.ip`; an API reads that one request's body with its
-  own parsers first, so the line shows what the caller was attempting, and a body they refuse is left out),
-  and the rest are withheld unread: no line, no span.
+  own parsers first, so the line shows what the caller was attempting, and a body they refuse is left out;
+  the website's line has the method and path, as every page's does), and the rest are withheld
+  unread: no line, no span.
 - **IDs and slugs:** public queries use the slug (`GET /v1/stories/{slug}`); commands and admin
   routes use the ID.
 - **Pagination:** cursors only. `?limit=&cursor=` → `{ data, nextCursor }`, `nextCursor: null` on
