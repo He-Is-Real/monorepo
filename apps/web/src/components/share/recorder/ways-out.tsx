@@ -239,6 +239,8 @@ function why(
         : 'We couldn’t find a microphone, so your browser didn’t ask to use it. Plug one in, or turn it on in this device’s settings, then choose Try again.';
     case 'no-camera':
       return 'We couldn’t find a camera, so your browser didn’t ask to use it. Plug one in, or turn it on in this device’s settings, then choose Try again.';
+    case 'not-found':
+      return 'We couldn’t find the camera or microphone this needs, so your browser didn’t ask to use them. Check both are plugged in or turned on in this device’s settings, then choose Try again.';
     case 'no-microphone':
       return 'We couldn’t find a microphone, so your browser didn’t ask to use your camera. A video needs both. Plug a microphone in, or turn it on in this device’s settings, then choose Try again.';
     case 'busy':

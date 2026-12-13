@@ -151,6 +151,49 @@ test.describe('behaviour', () => {
     expect(await lastAsked(page)).toEqual({ camera: null, microphone: null });
   });
 
+  test('a picked camera still plugged in that doesn’t start says so and stays picked, with no switch to the browser’s own (REQ-SHR-160)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    const lists = recorderScreen(page, 'devices');
+    await expect(lists).toBeVisible();
+    await pick(page, 'Camera', 1);
+    await expect
+      .poll(async () => (await lastAsked(page)).camera)
+      .not.toBeNull();
+    const camera = (await lastAsked(page)).camera;
+
+    // The recorder closed and opened again while another app holds that camera: it's still
+    // listed, so it hasn't gone.
+    await frame(page).getByRole('button', { name: 'Back' }).click();
+    await page.evaluate(() => {
+      (window as unknown as { __gumError?: string }).__gumError =
+        'NotReadableError';
+    });
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await clearCalls(page);
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    const blocked = recorderScreen(page, 'blocked');
+    await expect(blocked).toHaveAttribute('data-problem', 'busy');
+    // One call, for the picked camera: the browser's own was never asked for.
+    expect((await order(page)).filter((c) => c === 'gum')).toHaveLength(1);
+    expect((await lastAsked(page)).camera).toBe(camera);
+
+    // The other app lets go: Try again opens the same camera.
+    await page.evaluate(() => {
+      delete (window as unknown as { __gumError?: string }).__gumError;
+    });
+    await blocked.getByRole('button', { name: 'Try again' }).click();
+    await expect(lists).toBeVisible();
+    expect((await lastAsked(page)).camera).toBe(camera);
+    expect((await inPreview(page)).camera).toBe(camera);
+  });
+
   test('an audio story has the Microphone list only (REQ-SHR-158)', async ({
     page,
     request,

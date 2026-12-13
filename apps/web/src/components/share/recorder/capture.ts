@@ -22,6 +22,8 @@ export type CameraProblem =
   | 'no-camera'
   /** A video with a camera but no microphone (a video asks for both together). */
   | 'no-microphone'
+  /** A video's devices not found, and the browser can't list which it has: neither is blamed. */
+  | 'not-found'
   /** Another app or tab is using it, or the system wouldn't start it. */
   | 'busy'
   /** This browser can't record here (no recorder, or no type we take). */
@@ -82,14 +84,14 @@ export function cameraProblem(err: unknown): CameraProblem {
 /**
  * For a video the browser couldn't find devices for: which one this device lacks, from the
  * kinds enumerateDevices lists (it lists each kind present even before the camera is allowed).
- * Both there, or the browser can't say: the camera and microphone didn't start ('busy').
+ * Both there: they didn't start ('busy'). The browser can't list them: 'not-found', blaming neither.
  */
 async function whichMissing(): Promise<CameraProblem> {
   let all: MediaDeviceInfo[];
   try {
     all = await navigator.mediaDevices.enumerateDevices();
   } catch {
-    return 'missing';
+    return 'not-found';
   }
   const camera = all.some((d) => d.kind === 'videoinput');
   const microphone = all.some((d) => d.kind === 'audioinput');
@@ -145,6 +147,25 @@ export async function blockedForSite(kind: UploadFormat): Promise<boolean> {
     ),
   );
   return states.includes('denied');
+}
+
+/**
+ * Whether the camera and microphone picked from the lists are still listed, so a refusal isn't
+ * them having gone (unplugged). True when the browser can't list them: no sign they've gone.
+ */
+export async function stillListed(chosen: Chosen): Promise<boolean> {
+  let all: MediaDeviceInfo[];
+  try {
+    all = await navigator.mediaDevices.enumerateDevices();
+  } catch {
+    return true;
+  }
+  const listed = (kind: MediaDeviceKind, id?: string) =>
+    !id || all.some((d) => d.kind === kind && d.deviceId === id);
+  return (
+    listed('videoinput', chosen.camera) &&
+    listed('audioinput', chosen.microphone)
+  );
 }
 
 /** Whether there's a second camera to flip to (asked only once the camera is allowed). */

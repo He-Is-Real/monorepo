@@ -154,6 +154,29 @@ test.describe('behaviour', () => {
     await expect(blocked).toHaveAttribute('data-problem', 'missing');
   });
 
+  test('not found, and the browser can’t list its devices: the page blames neither the camera nor the microphone (REQ-SHR-155, REQ-SHR-166)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await machine(page, { cameras: [OBSBOT], microphones: [] });
+    await page.addInitScript(() => {
+      navigator.mediaDevices.enumerateDevices = () =>
+        Promise.reject(new DOMException('No lists', 'NotSupportedError'));
+    });
+    await imitate(page);
+    await toUpload(page);
+    await turnOn(page);
+    const blocked = recorderScreen(page, 'blocked');
+    await expect(blocked.getByRole('alert')).toHaveText(
+      'We couldn’t find the camera or microphone this needs, so your browser didn’t ask to use them. Check both are plugged in or turned on in this device’s settings, then choose Try again.',
+    );
+    await expect(blocked).toHaveAttribute('data-problem', 'not-found');
+    await expect(
+      blocked.getByRole('button', { name: 'Try again' }),
+    ).toHaveCount(1);
+  });
+
   test('an audio story with no microphone: the page says the microphone is missing and why the browser didn’t ask (REQ-SHR-155, REQ-SHR-166)', async ({
     page,
     request,

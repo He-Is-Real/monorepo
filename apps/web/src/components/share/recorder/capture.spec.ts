@@ -129,7 +129,9 @@ test('a picked camera that has gone (unplugged) gives way to the browser’s own
   );
   unmount();
 
-  // The same visit, the recorder opened again: the picked camera first; it has gone.
+  // The same visit, the recorder opened again: the picked camera first; it has gone, so it's
+  // no longer listed.
+  devices = devices.filter((d) => d.deviceId !== 'cam-b');
   getUserMedia.mockImplementationOnce(async (c: Constraints) => {
     asked.push(c);
     throw new DOMException('Gone', 'OverconstrainedError');
