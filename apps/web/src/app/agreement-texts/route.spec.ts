@@ -55,9 +55,7 @@ describe('GET /agreement-texts while the database restarts', () => {
         'https://heisreal.example/agreement-texts?document=social-media-sharing-consent&from=1',
       ),
     );
-    expect(asked).toEqual([
-      '/v1/legal/documents/social-media-sharing-consent',
-    ]);
+    expect(asked).toEqual(['/v1/legal/documents/social-media-sharing-consent']);
     expect(res.status).toBe(503);
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(await res.json()).toEqual({
