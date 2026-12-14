@@ -1,5 +1,4 @@
 import { expect, test } from '@heisreal/policy-watch';
-import { execFileSync } from 'node:child_process';
 import {
   asPerson,
   cleanUp,
@@ -9,6 +8,7 @@ import {
   submitForReview,
   watchShare,
 } from './share-story';
+import { runCommand } from './run-command';
 
 // A video story end to end on dev (M2 plan PR 7): a Clerk test user shares a real 2-second clip
 // at /share, which api-user creates at Bunny Stream and signs, the browser uploads by TUS and
@@ -26,38 +26,42 @@ test('a test user shares a 2-second video: it reaches Bunny, and the story is pe
 }, info) => {
   test.setTimeout(PROCESSING_WAIT_MS + 6 * 60_000);
   const clip = info.outputPath('story.mp4');
-  execFileSync('ffmpeg', [
-    '-y',
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=size=320x180:rate=12:duration=2',
-    '-f',
-    'lavfi',
-    '-i',
-    'sine=frequency=440:duration=2',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '32',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '64k',
-    '-ac',
-    '1',
-    '-shortest',
-    '-movflags',
-    '+faststart',
-    clip,
-  ]);
+  await runCommand(
+    'ffmpeg',
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=320x180:rate=12:duration=2',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=2',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '32',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-ac',
+      '1',
+      '-shortest',
+      '-movflags',
+      '+faststart',
+      clip,
+    ],
+    { what: 'making the 2-second clip', timeoutMs: 2 * 60_000 },
+  );
   const shared = watchShare(page);
   try {
     const { storyId, videoId } = await startVideoStory(

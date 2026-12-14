@@ -1,7 +1,8 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { Surreal } from 'surrealdb';
 import { DEV_PROJECT } from '../src/app/config';
+import { runCommand } from './run-command';
 
 // A read-only look at dev's database for the developer tests, through the `backup` login: a
 // system VIEWER (infra/k8s/surrealdb/README.md) that changes nothing. It goes the way the media
@@ -30,13 +31,11 @@ function within<T>(promise: Promise<T>, what: string): Promise<T> {
   ]).finally(() => clearTimeout(timer));
 }
 
-/** `kubectl port-forward` to dev's SurrealDB on a free local port; resolves with that port. */
-function forward(): { port: Promise<number>; stop: () => void } {
-  const token = execFileSync(
-    'gcloud',
-    ['auth', 'application-default', 'print-access-token'],
-    { encoding: 'utf8' },
-  ).trim();
+/**
+ * `kubectl port-forward` to dev's SurrealDB on a free local port, signed in with `token`; `port`
+ * resolves with that port (the caller bounds the wait with `within`).
+ */
+function forward(token: string): { port: Promise<number>; stop: () => void } {
   const child = spawn(
     'kubectl',
     [
@@ -67,7 +66,7 @@ function forward(): { port: Promise<number>; stop: () => void } {
       ),
     );
   });
-  return { port, stop: () => child.kill() };
+  return { port, stop: () => child.kill('SIGKILL') };
 }
 
 /** A read-only session on dev's database; `close` ends it and the port-forward. */
@@ -75,7 +74,12 @@ export async function devDatabaseViewer(): Promise<{
   db: Surreal;
   close: () => Promise<void>;
 }> {
-  const tunnel = forward();
+  const token = await runCommand(
+    'gcloud',
+    ['auth', 'application-default', 'print-access-token'],
+    { what: 'your gcloud ADC access token', timeoutMs: STEP_MS },
+  );
+  const tunnel = forward(token);
   const db = new Surreal();
   try {
     const [port, [version]] = await Promise.all([

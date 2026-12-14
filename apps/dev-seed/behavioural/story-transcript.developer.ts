@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
-import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { devDatabaseViewer, storedParagraphs } from './dev-database';
+import { runCommand } from './run-command';
 import {
   cleanUp,
   PROCESSING_WAIT_MS,
@@ -42,6 +42,10 @@ const SPEAKER_IMAGE =
 const CAPTIONS_WAIT_MS = 20 * 60_000;
 /** From captions at Bunny to the transcript stored: one database write, retried on a conflict. */
 const TRANSCRIPT_WAIT_MS = 3 * 60_000;
+/** Speaking the sentence: Podman may first pull the image, and apt installs espeak-ng. */
+const SPEAKER_WAIT_MS = 5 * 60_000;
+/** ffmpeg makes a few seconds of video. */
+const FFMPEG_WAIT_MS = 2 * 60_000;
 
 interface StreamVideo {
   playlistUrl: string;
@@ -58,9 +62,9 @@ interface MyDataFile {
 }
 
 /** A few seconds of clear speech over a black picture, as `story.mp4` next to `wavPath`. */
-function makeSpokenClip(wavPath: string, clip: string) {
+async function makeSpokenClip(wavPath: string, clip: string) {
   const folder = dirname(wavPath);
-  execFileSync(
+  await runCommand(
     'podman',
     [
       'run',
@@ -75,38 +79,45 @@ function makeSpokenClip(wavPath: string, clip: string) {
         `espeak-ng -v en-gb -s 140 -w /out/speech.wav "$0"; chmod 644 /out/speech.wav`,
       SENTENCE,
     ],
-    { stdio: ['ignore', 'ignore', 'inherit'] },
+    {
+      what: 'speaking the sentence with espeak-ng',
+      timeoutMs: SPEAKER_WAIT_MS,
+    },
   );
-  execFileSync('ffmpeg', [
-    '-y',
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'color=c=black:size=320x180:rate=12',
-    '-i',
-    wavPath,
-    '-shortest',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '32',
-    '-pix_fmt',
-    'yuv420p',
-    '-c:a',
-    'aac',
-    '-b:a',
-    '64k',
-    '-ac',
-    '1',
-    '-movflags',
-    '+faststart',
-    clip,
-  ]);
+  await runCommand(
+    'ffmpeg',
+    [
+      '-y',
+      '-hide_banner',
+      '-loglevel',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'color=c=black:size=320x180:rate=12',
+      '-i',
+      wavPath,
+      '-shortest',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '32',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '64k',
+      '-ac',
+      '1',
+      '-movflags',
+      '+faststart',
+      clip,
+    ],
+    { what: 'making the spoken clip', timeoutMs: FFMPEG_WAIT_MS },
+  );
 }
 
 /**
@@ -150,7 +161,7 @@ test('a spoken video story sent for review gets captions at Bunny and a stored t
     PROCESSING_WAIT_MS + CAPTIONS_WAIT_MS + TRANSCRIPT_WAIT_MS + 10 * 60_000,
   );
   const clip = info.outputPath('story.mp4');
-  makeSpokenClip(info.outputPath('speech.wav'), clip);
+  await makeSpokenClip(info.outputPath('speech.wav'), clip);
   const shared = watchShare(page);
   try {
     const { storyId, videoId } = await startVideoStory(
