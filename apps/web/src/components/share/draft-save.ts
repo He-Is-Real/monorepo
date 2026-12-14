@@ -8,11 +8,14 @@ import {
 } from '@/lib/api-user';
 import { newReference, referenceOf } from '@/lib/reference';
 import { MAX_TRIES } from '@/lib/retries';
+import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import {
   dirty,
   forgetSubmitted,
+  readKnown,
   readStored,
   removeStored,
+  type Commit,
   type Stored,
   writeStored,
 } from './draft-storage';
@@ -25,6 +28,8 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import { noteCreated, noteSaved } from './draft-known';
+import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
 
@@ -72,7 +77,7 @@ export interface SaveContext {
   conflict: MutableRefObject<boolean>;
   /** The draft hook's generation: it steps on when another draft (or a new story) is opened. */
   generation: MutableRefObject<number>;
-  commit: (next: Stored) => void;
+  commit: Commit;
   setStatus: (status: SaveStatus) => void;
   /** Asks to reload (a second `412` in a row). */
   stop: () => void;
@@ -82,9 +87,9 @@ export interface SaveContext {
 }
 
 /** A draft no longer open: its copy on this device, kept only while the server lacks some of it. */
-function keep(owner: string, s: Stored) {
-  if (dirty(s)) writeStored(owner, s);
-  else removeStored(owner, s.draftId);
+function keep(hold: ShareHold, s: Stored) {
+  if (dirty(s)) writeStored(hold, s);
+  else removeStored(hold.owner, s.draftId);
 }
 
 const withoutCreate = (s: Stored): Stored => ({
@@ -97,10 +102,10 @@ const withoutCreate = (s: Stored): Stored => ({
  * A create refused for a story no longer open: its own copy (kept under no id, as a story not
  * created yet) forgets the key, so carrying it on makes a new create.
  */
-function forgetCreate(owner: string, createKey: string) {
-  const kept = readStored(owner, null);
+function forgetCreate(hold: ShareHold, createKey: string) {
+  const kept = readStored(hold.owner, null);
   if (kept && kept.createKey === createKey)
-    writeStored(owner, withoutCreate(kept));
+    writeStored(hold, withoutCreate(kept));
 }
 
 /** Something typed in a story not created yet. */
@@ -108,14 +113,14 @@ const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
 
 /** A new draft created after another draft was opened: kept on this device under its id. */
 function keepCreated(
-  owner: string,
+  hold: ShareHold,
   s: Stored,
   created: { id: string; version: number },
   sent: StoryFields,
-): false {
-  const kept = readStored(owner, null) ?? s;
-  removeStored(owner, null);
-  keep(owner, {
+): Stored {
+  const kept = readStored(hold.owner, null) ?? s;
+  removeStored(hold.owner, null);
+  const next: Stored = {
     ...kept,
     draftId: created.id,
     version: created.version,
@@ -124,8 +129,22 @@ function keepCreated(
     createSent: null,
     format: s.format,
     picture: null,
-  });
-  return false;
+  };
+  keep(hold, next);
+  return next;
+}
+
+/** `s` as our server has `story`: its words, version and picture. */
+export function asRead(s: Stored, story: MyStory): Stored {
+  const server = fieldsOf(story);
+  const picture = story.image?.path ?? null;
+  return {
+    ...s,
+    local: server,
+    saved: server,
+    version: story.version,
+    picture,
+  };
 }
 
 /** Saves what's on this device; true when the server has it all. Throws a refusal to show. */
@@ -145,14 +164,91 @@ export async function saveDraft({
   // Another draft opened while this save waited for an answer: what the answer says belongs to
   // the draft this save started for, kept in its copy on this device, never to the one open.
   // Every write after an await asks `moved()` first (draft-token.ts; Codex #438 rounds 2 and 3).
-  const open: OpenDraft = { state, generation, alive };
+  const open: OpenDraft = { owner, state, generation, alive };
+  /**
+   * Taken as this save starts: every write it makes carries it, so no answer writes anything for
+   * someone signed out meanwhile (share-storage.ts), whichever path it takes.
+   */
+  const hold = holdOf(owner);
+  const here = () => stillHeld(hold);
   /** The draft this save is for: no id yet for a new story, until its create answers. */
   const token = tokenOf(open);
   const moved = () => !isCurrent(open, token);
   /** A create refused for good: the next try is a new create, for the open draft or its own copy. */
   const dropCreate = (createKey: string) => {
-    if (!moved()) commit(withoutCreate(state.current));
-    else forgetCreate(owner, createKey);
+    if (!moved()) commit(withoutCreate(state.current), hold);
+    else forgetCreate(hold, createKey);
+  };
+  /**
+   * The newest words of a story not created yet: words typed while its create was on its way (the
+   * share page, while a page's resend made it) are in the copy kept under no id, so they stay to
+   * save next, never lost.
+   */
+  const newest = () => (readStored(owner, null) ?? state.current).local;
+  /**
+   * The share page put out of sight meanwhile (Next keeps a page left in the background, its
+   * effects stopped): `alive` is false, but this is still its draft. What a save answers then
+   * goes on its copy on this device, for a page's resend to send the rest (leave-warning.ts), and
+   * on the hidden page's own state, for when it is shown again.
+   */
+  const stillOpen = (draftId: string | null) =>
+    generation.current === token.gen && state.current.draftId === draftId;
+  /**
+   * The share page out of sight holding draft `draftId`, with nothing of it kept on this device
+   * (all saved, or its words changed back to what was saved): still this person's while this tab
+   * still knows the draft (draft-known.ts; signing out forgets it). A save answered then goes on
+   * the page's own state, so words it has that the server lacks are sent, never taken as saved.
+   */
+  const outOfSight = (draftId: string) =>
+    stillOpen(draftId) && readKnown(owner, draftId) ? state.current : null;
+  /** A create answered while the page was out of sight: its copy, with the newest words, moves. */
+  const handOver = (
+    createKey: string,
+    created: { id: string; version: number },
+    sent: StoryFields,
+  ): false => {
+    // Only while that copy is still this person's (never one forgotten for another person).
+    if (readStored(owner, null)?.createKey !== createKey) return false;
+    const next = keepCreated(hold, state.current, created, sent);
+    if (stillOpen(null)) state.current = next;
+    leftBehind(owner);
+    return false;
+  };
+  /** A create answered: from now on the draft is known by its id, wherever it is. */
+  const made = (
+    s: Stored,
+    createKey: string,
+    created: { id: string; version: number },
+    sent: StoryFields,
+  ): boolean | 'next' => {
+    if (!here()) return false;
+    // Made: from now on this draft is known by its id, its save under way included.
+    noteCreated(hold, createKey, created.id, created.version);
+    follow(owner, null, created.id);
+    // Gone meanwhile: its copy on this device moves to the story made. With no copy, a later
+    // visit by this person replays the create (same key and body) and recovers the draft.
+    if (!alive.current) return handOver(createKey, created, sent);
+    if (moved() || state.current.draftId !== null) {
+      keepCreated(hold, s, created, sent);
+      return false;
+    }
+    token.id = created.id; // the same draft, now with its id
+    const latest = newest();
+    removeStored(owner, null);
+    commit(
+      {
+        draftId: created.id,
+        version: created.version,
+        saved: sent,
+        local: latest,
+        createKey: null,
+        createSent: null,
+        format: s.format,
+        picture: null, // a new story has none
+      },
+      hold,
+    );
+    return 'next';
   };
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
@@ -167,7 +263,7 @@ export async function saveDraft({
     const createKey = s.createKey ?? newIdempotencyKey();
     const sent =
       s.createKey && s.createSent ? s.createSent : normalise(s.local);
-    commit({ ...s, createKey, createSent: sent });
+    commit({ ...s, createKey, createSent: sent }, hold);
     if (conflict.current) return false;
     setStatus('saving');
     let created;
@@ -187,24 +283,7 @@ export async function saveDraft({
       }
       throw err;
     }
-    // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
-    // visit by this person replays the create and recovers the draft.
-    if (!alive.current) return false;
-    if (moved() || state.current.draftId !== null)
-      return keepCreated(owner, s, created, sent);
-    token.id = created.id; // the same draft, now with its id
-    removeStored(owner, null);
-    commit({
-      draftId: created.id,
-      version: created.version,
-      saved: sent,
-      local: state.current.local,
-      createKey: null,
-      createSent: null,
-      format: s.format,
-      picture: null, // a new story has none
-    });
-    return 'next';
+    return made(s, createKey, created, sent);
   };
   /**
    * A save of the draft refused: after a `412`, `again` when the one check said nothing changed
@@ -242,6 +321,39 @@ export async function saveDraft({
     }
     throw err;
   };
+  /** A save answered: the draft's new version, and what the server now has. */
+  const saved = (
+    s: Stored,
+    draftId: string,
+    version: number,
+    patch: Record<string, unknown>,
+    sent: StoryFields,
+  ): 'next' | false => {
+    if (!here()) return false;
+    // The share page left meanwhile: the answer still goes on this tab's copy, if it is still
+    // there (never one forgotten for another person), so a later send starts from it.
+    const gone = !alive.current;
+    const mine = gone
+      ? (readStored(owner, draftId) ?? outOfSight(draftId))
+      : moved()
+        ? (readStored(owner, draftId) ?? s)
+        : state.current;
+    if (!mine) return false;
+    const has = { ...mine.saved };
+    for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
+      (has as Record<string, unknown>)[k] = sent[k];
+    }
+    noteSaved(hold, draftId, version);
+    if (gone || moved()) {
+      keep(hold, { ...mine, draftId, version, saved: has });
+      if (gone && stillOpen(draftId))
+        state.current = { ...state.current, version, saved: has };
+      if (gone) leftBehind(owner);
+      return false;
+    }
+    commit({ ...state.current, version, saved: has }, hold);
+    return 'next';
+  };
   /** What changed since the last save, sent as a merge patch at the draft's version. */
   const save = async (
     s: Stored,
@@ -269,18 +381,7 @@ export async function saveDraft({
         patch,
         signal,
       );
-      if (!alive.current) return false;
-      const mine = moved() ? (readStored(owner, draftId) ?? s) : state.current;
-      const saved = { ...mine.saved };
-      for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
-        (saved as Record<string, unknown>)[k] = sent[k];
-      }
-      if (moved()) {
-        keep(owner, { ...mine, draftId, version, saved });
-        return false;
-      }
-      commit({ ...state.current, version, saved });
-      return 'next';
+      return saved(s, draftId, version, patch, sent);
     } catch (err) {
       if (!alive.current || moved()) return false;
       return refused(err, draftId, retried);
@@ -339,11 +440,11 @@ export function saveFailure(err: unknown): {
         ? (referenceOf(err) ?? newReference())
         : null,
     message: needs
-      ? 'Your story is kept on this device. Please agree to the latest version to save it.'
+      ? 'Please agree to the latest version to save your story.'
       : plainMessage(
           err,
-          'Your story couldn’t be saved. It’s kept on this device; try again.',
-          'Your story is kept on this device.',
+          'Your story couldn’t be saved. Please try again.',
+          'Not saved yet. It will save when you’re back online.',
         ),
   };
 }

@@ -119,11 +119,14 @@ function saveText(draft: Draft): string {
     idle: '',
     unsaved:
       draft.format === 'written'
-        ? 'Kept on this device. It’s saved to your account once it has a title and some text.'
-        : 'Kept on this device. It’s saved to your account once it has a title.',
+        ? 'Not saved yet. It will save once it has a title and some text.'
+        : 'Not saved yet. It will save once it has a title.',
     saving: 'Saving…',
     saved: 'Draft saved',
-    offline: problemText(draft.noAnswer, 'Your story is kept on this device.'),
+    offline: problemText(
+      draft.noAnswer,
+      'Not saved yet. It will save when you’re back online.',
+    ),
     conflict: '',
     error: draft.error ?? '',
     submitted: '',
@@ -134,7 +137,7 @@ function saveText(draft: Draft): string {
 /**
  * What autosave is doing, said plainly. "Saving…" and "Draft saved" (Joel, 2026-11-14) are now
  * shown in the "Save Draft and Exit" button (Joel, 2026-11-22), so here they're for screen
- * readers only; what needs the person's attention stays as text: kept on this device, offline,
+ * readers only; what needs the person's attention stays as text: not saved yet, offline,
  * an error or a conflict, and a problem with "Save Draft and Exit". One polite live region.
  */
 export function SaveState({

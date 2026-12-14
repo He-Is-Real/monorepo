@@ -176,9 +176,150 @@ const askedToReload = (page: Page) =>
     .filter({ hasText: 'Reload to see the latest version' });
 
 /**
+ * Closes the page as a person closing the tab would (REQ-SAV-008): the type of the browser's own
+ * question if one is asked (it's dismissed, so the page stays), or null when the page just closes.
+ */
+async function closeAsks(page: Page): Promise<string | null> {
+  let asked: string | null = null;
+  const onDialog = (d: { type(): string; dismiss(): Promise<void> }) => {
+    asked = d.type();
+    void d.dismiss();
+  };
+  page.on('dialog', onDialog);
+  await page.close({ runBeforeUnload: true });
+  await expect
+    .poll(() => asked !== null || page.isClosed(), { timeout: 10_000 })
+    .toBe(true);
+  page.off('dialog', onDialog);
+  return asked;
+}
+
+/** The site header's link `name` (in the menu on phones). */
+async function headerLink(page: Page, name: string) {
+  const link = page
+    .getByRole('banner')
+    .getByRole('link', { name, exact: true })
+    .filter({ visible: true })
+    .first();
+  // On a phone the link is in the menu, which a tap before the page is ready leaves shut.
+  await expect(async () => {
+    if (!(await link.isVisible()))
+      await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(link).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await link.click();
+}
+
+/**
+ * Reloads the page as a person pressing reload would (REQ-SAV-008): the type of the browser's
+ * own question if one is asked (dismissed, so the page stays), or null when it just reloads.
+ */
+async function reloadAsks(page: Page): Promise<string | null> {
+  const asked = new Promise<string | null>((resolve) => {
+    page.once('dialog', (d) => {
+      resolve(d.type());
+      void d.dismiss();
+    });
+    page.once('load', () => resolve(null));
+  });
+  void page.evaluate(() => window.location.reload()).catch(() => undefined);
+  return asked;
+}
+
+/** Whether this tab still holds words for the person that our server hasn't got. */
+const unsavedLeft = (page: Page) =>
+  page.evaluate(() =>
+    Object.keys(window.sessionStorage).some((k) => {
+      if (!k.startsWith('heisreal:share:')) return false;
+      const v = JSON.parse(window.sessionStorage.getItem(k) ?? 'null');
+      if (Array.isArray(v)) return v.length > 0;
+      return (
+        !!v?.local &&
+        !!v?.saved &&
+        JSON.stringify(v.local) !== JSON.stringify(v.saved)
+      );
+    }),
+  );
+
+/**
  * A saved draft, then the same story changed on another device while this tab types its own
  * words: this tab's save is refused and it asks to reload (REQ-SAV-001).
  */
+/**
+ * A story typed while its create got no answer, more words typed after it, then on "About" back
+ * online: the create (with what it first sent) reaches the stub, and its answer waits. Answers a
+ * way to let it through; after it, a save sends the words typed since.
+ */
+async function createHeld(page: Page): Promise<() => void> {
+  await toWrite(page);
+  const create = `${STUB_USER_URL}/v1/stories`;
+  await page.route(create, (route) =>
+    route.request().method() === 'POST'
+      ? route.abort('connectionrefused')
+      : route.fallback(),
+  );
+  await field(page, 'Title').fill('Written offline');
+  await field(page, 'Your story').fill(TEXT);
+  await expect(page.locator('[data-save-state]')).toHaveAttribute(
+    'data-save-state',
+    'offline',
+  );
+  await field(page, 'Your story').fill(`${TEXT} Typed after.`);
+  await expect(page.locator('[data-save-state]')).toHaveAttribute(
+    'data-save-state',
+    'offline',
+  );
+  await headerLink(page, 'About');
+  await page.unroute(create);
+  let release = () => undefined as void;
+  const released = new Promise<void>((r) => (release = r));
+  let creates = 0;
+  await page.route(create, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    creates++;
+    if (creates === 1) await released;
+    return route.fallback();
+  });
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect.poll(() => creates).toBe(1);
+  return release;
+}
+
+/**
+ * From another page back to writing the story: the share page comes back as it was left (Next
+ * keeps it), or starts again from its first step, as Next chooses, sometimes just after showing
+ * it as it was. `created`: made on our server by now, so carried on from the first step's list.
+ */
+async function backToWriting(page: Page, created: boolean) {
+  await headerLink(page, 'Share your story');
+  const choose = page.getByRole('button', { name: 'Write my story' });
+  const carryOn = page.getByRole('button', {
+    name: 'Continue “Written offline”',
+  });
+  await expect(async () => {
+    if (await carryOn.isVisible()) await carryOn.click();
+    else if (!created && (await choose.isVisible())) {
+      await choose.click();
+      await page.getByRole('button', { name: 'Start writing' }).click();
+    }
+    await expect(field(page, 'Your story')).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+}
+
+/** On the share page, `text` replaces the story's words and is saved (retried if it restarts). */
+async function writeAndSave(page: Page, created: boolean, text: string) {
+  await expect(async () => {
+    if (!(await field(page, 'Your story').isVisible()))
+      await backToWriting(page, created);
+    await field(page, 'Your story').fill(text, { timeout: 1_000 });
+    await expect(field(page, 'Your story')).toHaveValue(text, {
+      timeout: 1_000,
+    });
+  }).toPass();
+  await saved(page);
+}
+
 async function refusedSave(page: Page, me: Awaited<ReturnType<typeof person>>) {
   await toWrite(page);
   await field(page, 'Title').fill('Mine');
@@ -808,6 +949,10 @@ test.describe('behaviour', () => {
     await expect(field(page, 'Title')).toHaveValue('From my phone');
     await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
     const panel = unsavedPanel(page);
+    await expect(panel).toContainText(
+      'Your story was changed somewhere else, so these words weren’t saved.',
+    );
+    await expect(panel).not.toContainText('this tab');
     await expect(panel).toContainText('My new title');
     await expect(panel).toContainText(`${TEXT} Mine.`);
     await expect(panel.getByRole('alert')).toHaveCount(0);
@@ -885,6 +1030,8 @@ test.describe('behaviour', () => {
         Object.keys(window.sessionStorage).filter((k) => k.includes(':kept:')),
       ),
     ).toEqual([]);
+    // Sent: closing the page asks nothing.
+    expect(await closeAsks(page)).toBeNull();
   });
 
   test('a draft whose save got no answer while offline saves by itself once back online, with no press (REQ-SAV-007)', async ({
@@ -1054,7 +1201,10 @@ test.describe('behaviour', () => {
       'offline',
     );
     await expect(page.locator('[data-save-state]')).toContainText(
-      'Your story is kept on this device',
+      'Not saved yet. It will save when you’re back online.',
+    );
+    await expect(page.locator('[data-save-state]')).not.toContainText(
+      'this device',
     );
     // A reload while it's down keeps the text (this tab's storage).
     await page.reload();
@@ -1069,7 +1219,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
-  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
+  test('offline while writing: the offline line shows, the save status says it will save when back online, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
     context,
     page,
     request,
@@ -1084,7 +1234,9 @@ test.describe('behaviour', () => {
     await page.getByLabel('Your story').fill(TEXT);
     const status = page.locator('[data-save-state]');
     await expect(status).toHaveAttribute('data-save-state', 'offline');
-    await expect(status).toContainText('Your story is kept on this device.');
+    await expect(status).toContainText(
+      'Not saved yet. It will save when you’re back online.',
+    );
     // Buttons stay as they are: nothing is greyed out because the browser is offline.
     await expect(
       page.getByRole('button', { name: 'Continue', exact: true }),
@@ -1098,6 +1250,539 @@ test.describe('behaviour', () => {
     await expect(line).toBeEmpty();
     await saved(page);
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
+  });
+
+  test('closing the page while words aren’t saved yet brings the browser’s own question; once saved, nothing is asked (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    // Moving between steps in the page asks nothing.
+    let asked = false;
+    page.on('dialog', () => {
+      asked = true;
+    });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Start writing' }).click();
+    await step(page, 'Write your story');
+    expect(asked).toBe(false);
+
+    await page.context().setOffline(true);
+    await field(page, 'Your story').fill(`${TEXT} Written offline.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    expect(await closeAsks(page)).toBe('beforeunload');
+    // Dismissed: the page and its words stay.
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} Written offline.`,
+    );
+
+    await page.context().setOffline(false);
+    await saved(page);
+    expect((await me.stories())[0].body).toBe(`${TEXT} Written offline.`);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('after a refused save, the page’s own Reload asks nothing; closing the page asks while the words wait under “Your unsaved changes”, and not after Discard (REQ-SAV-008, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    // Asked to reload, this tab's words aren't saved: closing asks first.
+    expect(await closeAsks(page)).toBe('beforeunload');
+    let asked = false;
+    page.on('dialog', () => {
+      asked = true;
+    });
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    expect(asked).toBe(false);
+    // Those words were never saved: closing asks until they're discarded.
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await unsavedPanel(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('a link to another page while words aren’t saved yet asks nothing; closing or reloading there asks; back online there, the words save by themselves and nothing is asked (REQ-SAV-008, REQ-SAV-007)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    // Our server doesn't answer, but the browser is online, so the site's pages still load.
+    const saves = `${STUB_USER_URL}/v1/stories/**`;
+    await page.route(saves, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    let asked = false;
+    page.on('dialog', () => {
+      asked = true;
+    });
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    expect(asked).toBe(false);
+    // Here too, while those words aren't saved: closing or reloading asks.
+    expect(await reloadAsks(page)).toBe('beforeunload');
+    await expect(page).toHaveURL(/\/about$/);
+
+    // Back online on this page: the kept words go by themselves, as the usual save.
+    await page.unroute(saves);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect
+      .poll(async () => (await me.stories())[0].body)
+      .toBe(`${TEXT} Not sent yet.`);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('back online on another page, a draft changed elsewhere meanwhile is not overwritten: it waits for the share page to ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const [story] = await me.stories();
+    const saves = `${STUB_USER_URL}/v1/stories/**`;
+    await page.route(saves, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await me.editElsewhere(story.id, story.version, {
+      body: `${TEXT} From my phone.`,
+    });
+    await page.unroute(saves);
+    let patches = 0;
+    await page.route(saves, (route) => {
+      if (route.request().method() === 'PATCH') patches++;
+      return route.fallback();
+    });
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect.poll(() => patches).toBe(1);
+    expect((await me.stories())[0].body).toBe(`${TEXT} From my phone.`);
+    // Still not saved: closing asks.
+    expect(await reloadAsks(page)).toBe('beforeunload');
+    // The share page, carrying the draft on, asks to reload (REQ-SAV-001).
+    await headerLink(page, 'Share your story');
+    await page.getByRole('button', { name: 'Continue “Mine”' }).click();
+    await expect(askedToReload(page)).toBeVisible();
+    // The share page's own save of the kept copy is refused too: the newer version stands.
+    expect((await me.stories())[0].body).toBe(`${TEXT} From my phone.`);
+  });
+
+  test('“My profile” in the account menu while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    await page.route(`${STUB_USER_URL}/v1/stories/**`, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    let asked = false;
+    page.on('dialog', (d) => {
+      asked = true;
+      void d.dismiss();
+    });
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('link', { name: 'My profile' }).click();
+    await expect(page).toHaveURL(/\/account$/);
+    expect(asked).toBe(false);
+  });
+
+  test('back online while the share page is open, a draft put away by “Share my …” saves by itself and its notice goes (REQ-SAV-007, REQ-SHR-170)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, {
+      ...SIGNED_UP,
+      testimony: 3,
+      stories: [
+        {
+          id: 'unsent',
+          title: 'Words on the way',
+          body: TEXT,
+          primaryFormat: 'written',
+        },
+      ],
+    });
+    await page.goto(SHARE);
+    await page
+      .getByRole('button', { name: 'Continue “Words on the way”' })
+      .click();
+    await step(page, 'Write your story');
+    const save = `${STUB_USER_URL}/v1/stories/unsent`;
+    await page.route(save, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'How would you like to share?');
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Prepare your story');
+    const notice = page.locator('[data-unsent]');
+    await expect(notice).toBeVisible();
+
+    await page.unroute(save);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect
+      .poll(async () => (await me.stories())[0].body)
+      .toBe(`${TEXT}And then.`);
+    await expect(notice).toHaveCount(0);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('back online on another page, the save of the kept words is the only one: “online” twice sends one, and the share page opening that draft waits for it, with no ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const saves = `${STUB_USER_URL}/v1/stories/**`;
+    await page.route(saves, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await page.unroute(saves);
+    // The first PATCH reaches the stub, and its answer waits until released.
+    let release = () => undefined as void;
+    const released = new Promise<void>((r) => (release = r));
+    let patches = 0;
+    await page.route(saves, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      patches++;
+      if (patches === 1) await released;
+      return route.fallback();
+    });
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect.poll(() => patches).toBe(1);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+
+    await headerLink(page, 'Share your story');
+    await page.getByRole('button', { name: 'Continue “Mine”' }).click();
+    expect(patches).toBe(1);
+    release();
+    await step(page, 'Write your story');
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} Not sent yet.`,
+    );
+    expect((await me.stories())[0].body).toBe(`${TEXT} Not sent yet.`);
+    expect(patches).toBe(1);
+    // Typing on saves on top of it: no ask to reload.
+    await field(page, 'Your story').fill(`${TEXT} And more.`);
+    await saved(page);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect((await me.stories())[0].body).toBe(`${TEXT} And more.`);
+    expect(patches).toBe(2);
+  });
+
+  test('back online on another page, a story never created yet is created once by itself (REQ-SAV-007, REQ-SAV-003)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const create = `${STUB_USER_URL}/v1/stories`;
+    await page.route(create, (route) =>
+      route.request().method() === 'POST'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Title').fill('Written offline');
+    await field(page, 'Your story').fill(TEXT);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    expect(await me.stories()).toEqual([]);
+    await page.unroute(create);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect.poll(async () => (await me.stories()).length).toBe(1);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await me.stories()).toMatchObject([
+      { title: 'Written offline', body: TEXT },
+    ]);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('back on the share page while its story is being created by itself: the page waits, then goes on from the story made, and what is typed then is saved (REQ-SAV-007, REQ-SAV-001, REQ-SHR-034)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    await backToWriting(page, false);
+    // The create is on its way. Its own (Next didn't put the page out of sight), or a send it
+    // waits for, taking no typing meanwhile (draft-hidden.spec.tsx): either way it ends here.
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saving',
+    );
+    release();
+    await expect(field(page, 'Your story')).not.toHaveAttribute('readonly');
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Typed after.`);
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed after.`]);
+
+    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${TEXT} And carried on.`,
+    ]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('back on the share page after a story was created by itself and its words saved: carrying on saves, with no ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    release();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed after.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+
+    await backToWriting(page, true);
+    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${TEXT} And carried on.`,
+    ]);
+  });
+
+  test('back online again while the save after a create is on its way: still one save at a time, and nothing asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    // The save after the create reaches the stub; the first one's answer waits until released.
+    let releaseSave = () => undefined as void;
+    const saveReleased = new Promise<void>((r) => (releaseSave = r));
+    let patches = 0;
+    let onTheirWay = 0;
+    let most = 0;
+    await page.route(`${STUB_USER_URL}/v1/stories/**`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      patches++;
+      most = Math.max(most, ++onTheirWay);
+      if (patches === 1) await saveReleased;
+      const response = await route.fetch();
+      onTheirWay--;
+      await route.fulfill({ response });
+    });
+    release();
+    await expect.poll(() => patches).toBe(1);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    releaseSave();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed after.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(most).toBe(1);
+    expect(patches).toBe(1);
+
+    await backToWriting(page, true);
+    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect(most).toBe(1);
+  });
+
+  test('back online on another page while the share page’s own save is still on its way: that save is the only one, and nothing is left unsaved or asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const saves = `${STUB_USER_URL}/v1/stories/**`;
+    let release = () => undefined as void;
+    const released = new Promise<void>((r) => (release = r));
+    let patches = 0;
+    await page.route(saves, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      patches++;
+      if (patches === 1) await released;
+      return route.fallback();
+    });
+    await field(page, 'Your story').fill(`${TEXT} On its way.`);
+    await expect.poll(() => patches).toBe(1);
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    release();
+    await expect
+      .poll(async () => (await me.stories())[0].body)
+      .toBe(`${TEXT} On its way.`);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(patches).toBe(1);
+    // Carried on: the words are there, saved, with no ask to reload.
+    await headerLink(page, 'Share your story');
+    await page.getByRole('button', { name: 'Continue “Mine”' }).click();
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} On its way.`);
+    await field(page, 'Your story').fill(`${TEXT} And on.`);
+    await saved(page);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect(patches).toBe(2);
+  });
+
+  test('a reconnect while the kept words’ send is failing tries again once that send has failed (REQ-SAV-007, REQ-ERR-034)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const saves = `${STUB_USER_URL}/v1/stories/**`;
+    await page.route(saves, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await page.unroute(saves);
+    // The first PATCH is held, then gets no answer; later ones go through.
+    let release = () => undefined as void;
+    const released = new Promise<void>((r) => (release = r));
+    let patches = 0;
+    await page.route(saves, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      patches++;
+      if (patches > 1) return route.fallback();
+      await released;
+      return route.abort('connectionrefused');
+    });
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    await expect.poll(() => patches).toBe(1);
+    // The connection drops and comes back while that send waits.
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    release();
+    await expect
+      .poll(async () => (await me.stories())[0].body)
+      .toBe(`${TEXT} Not sent yet.`);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+  });
+
+  test('the browser’s Back from the share page while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+    await headerLink(page, 'Share your story');
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Your story and your data');
+    await tick(page, ART9);
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Start writing' }).click();
+    await step(page, 'Write your story');
+    await page.route(`${STUB_USER_URL}/v1/stories**`, (route) =>
+      route.abort('connectionrefused'),
+    );
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    let asked = false;
+    page.on('dialog', (d) => {
+      asked = true;
+      void d.dismiss();
+    });
+    for (let i = 0; i < 6 && !page.url().endsWith('/about'); i++) {
+      await page.goBack();
+    }
+    await expect(page).toHaveURL(/\/about$/);
+    expect(asked).toBe(false);
   });
 
   test('text one person left in a shared tab is never shown to the next person (REQ-ACC-010)', async ({
@@ -1796,7 +2481,7 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034)', async ({
+  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them; closing the page asks first until it has (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034, REQ-SAV-008)', async ({
     page,
     request,
   }) => {
@@ -1855,6 +2540,9 @@ test.describe('behaviour', () => {
     await expect.poll(() => traces.length - before).toBe(4);
     await expect(reference).toHaveText(referenceOfTrace(traces.at(-1)));
     await expect(notice).toBeVisible();
+    // That draft's words aren't saved: closing the page asks first (REQ-SAV-008).
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await expect(notice).toBeVisible();
 
     await page.unroute(save);
     await notice.getByRole('button', { name: 'Try again' }).click();
@@ -1864,6 +2552,8 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Start writing' }).click();
     await step(page, 'Write your story');
     await expect(page.getByLabel('Title')).toHaveValue('');
+    // Everything saved: closing the page asks nothing.
+    expect(await closeAsks(page)).toBeNull();
   });
 
   /**
@@ -2334,6 +3024,79 @@ test.describe('behaviour', () => {
       await expect(
         notice.getByRole('button', { name: 'Try again' }),
       ).toHaveCount(0);
+      expect(patches).toBe(1);
+      expect((await me.stories())[0]).toMatchObject({
+        title: 'Other tab',
+        body: TEXT,
+      });
+    });
+  }
+
+  for (const ended of ['before', 'after'] as const) {
+    test(`“Share my …” after the open draft’s save was refused as changed in another tab and its check’s read failed ${ended} “Share my …”: the new story’s notice asks to reload with that read’s message and reference (REQ-SAV-001, REQ-ERR-010, REQ-ERR-016, REQ-SHR-170)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, {
+        ...SIGNED_UP,
+        testimony: 3,
+        stories: [
+          {
+            id: 'unsent',
+            title: 'Words on the way',
+            body: TEXT,
+            primaryFormat: 'written',
+          },
+        ],
+      });
+      await page.goto(SHARE);
+      await page
+        .getByRole('button', { name: 'Continue “Words on the way”' })
+        .click();
+      await step(page, 'Write your story');
+      const [story] = await me.stories();
+      await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+      const save = `${STUB_USER_URL}/v1/stories/unsent`;
+      let patches = 0;
+      await page.route(save, (route) => {
+        if (route.request().method() === 'PATCH') patches++;
+        return route.fallback();
+      });
+      // The read answers at once, or only once the new story's notice shows.
+      const traces = await failingRead(page, ended === 'before' ? 0 : 4_000);
+      await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+      await expect.poll(() => traces.length).toBe(1);
+      if (ended === 'before') {
+        // The open draft asks to reload with the read's message and reference (REQ-ERR-016).
+        await expect(askedToReload(page)).toContainText(
+          'Something went wrong. Please try again later.',
+        );
+        await expect(
+          askedToReload(page).locator('[data-reference-value]'),
+        ).toHaveText(referenceOfTrace(traces[0]));
+      }
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'Prepare your story');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'How would you like to share?');
+      await page.getByRole('button', { name: 'Write my story' }).click();
+      await step(page, 'Prepare your story');
+
+      const notice = page.locator('[data-unsent]');
+      await expect(notice).toContainText(
+        'This story was changed in another tab or window. Reload to see the latest version.',
+      );
+      await expect(notice).toContainText(
+        'Something went wrong. Please try again later.',
+        { timeout: 10_000 },
+      );
+      await expect(notice.locator('[data-reference-value]')).toHaveText(
+        referenceOfTrace(traces[0]),
+      );
+      await expect(
+        notice.getByRole('button', { name: 'Try again' }),
+      ).toHaveCount(0);
+      expect(traces).toHaveLength(1);
       expect(patches).toBe(1);
       expect((await me.stories())[0]).toMatchObject({
         title: 'Other tab',

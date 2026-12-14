@@ -1,0 +1,186 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
+import { goToTermsAgreement } from '@/components/consent/consent-prompts';
+import type { ApiUser } from '@/lib/api-user';
+import { PREFIX } from '@/lib/share-storage';
+import { onLeftBehind, track, underway } from './draft-sends';
+import { type Sent, sendKept } from './draft-unsent';
+import { dirty, type Stored } from './draft-storage';
+import { shareApi } from './share-api';
+
+/**
+ * Words not yet saved, on every page of the site (REQ-SAV-007, REQ-SAV-008; DH12, DH13): the
+ * signed-in person's words our server doesn't have are any draft's not yet saved (just typed,
+ * offline, a failed save, a change asked to reload, a draft put away by "Share my …") and the
+ * words under "Your unsaved changes" (REQ-SAV-006), never saved, until Discard or the story is
+ * sent. While there are any, closing the tab, reloading or typing another address brings the
+ * browser's own "Leave site?" question; no words of our own (browsers show only theirs). Moving
+ * between the site's pages stays in the page and Back is left alone: neither asks.
+ *
+ * When the browser is back online, on any page, each kept draft is sent by itself with the usual
+ * save (`sendKept`: its version, never overwriting; a story not created yet is created, once);
+ * one changed elsewhere stays kept, and the share page asks to reload when it is carried on. The
+ * draft the share flow has open is its own to send (draft-online.ts), and every save of a draft
+ * is the only one under way (draft-sends.ts), so nothing is sent twice.
+ */
+
+/** Set when the page itself loads another page that brings the person back (the terms). */
+let onPurpose = false;
+/**
+ * Who the header says is signed in now. A send of kept words goes on while they still are, even
+ * when the header's control is put on the page again as the person moves between pages.
+ */
+let signedIn: string | null = null;
+
+/** The draft each share flow on the page has open (null: a story not created yet). */
+const openInShare = new Map<object, string | null>();
+const isOpenInShare = (id: string | null) =>
+  [...openInShare.values()].includes(id);
+
+/** To the terms of use's own page, which brings the person back to this draft: nothing is asked. */
+export function toTermsKeepingWords() {
+  onPurpose = true;
+  goToTermsAgreement();
+}
+
+/** Whether what's kept under `key` holds words the server hasn't got (or never will). */
+function unsavedIn(key: string, value: unknown): boolean {
+  // "Your unsaved changes" (draft-kept.ts): a list of words, never saved by themselves.
+  if (key.includes(':kept:')) return Array.isArray(value) && value.length > 0;
+  return isDirtyDraft(value);
+}
+
+/** A draft's copy (draft-storage.ts) with something the server hasn't got. */
+function isDirtyDraft(value: unknown): value is Stored {
+  const s = value as Partial<Stored> | null;
+  return (
+    !!s &&
+    typeof s.local === 'object' &&
+    typeof s.saved === 'object' &&
+    dirty(s as Stored)
+  );
+}
+
+/** Each of `owner`'s kept entries in this tab: its key and what it holds. */
+function* keptOf(owner: string): Generator<[string, unknown]> {
+  const store = window.sessionStorage;
+  for (let i = 0; i < store.length; i++) {
+    const key = store.key(i);
+    if (key?.startsWith(`${PREFIX}${owner}:`))
+      yield [key, JSON.parse(store.getItem(key) ?? 'null')];
+  }
+}
+
+/** Whether `owner` has words in this tab the server hasn't got. */
+export function unsavedWords(owner: string): boolean {
+  try {
+    for (const [key, value] of keptOf(owner))
+      if (unsavedIn(key, value)) return true;
+  } catch {
+    // storage blocked or garbled: nothing known to be unsaved
+  }
+  return false;
+}
+
+/** `owner`'s drafts kept in this tab with changes the server hasn't got (null: not created yet). */
+function draftsToSend(owner: string): (string | null)[] {
+  const ids: (string | null)[] = [];
+  try {
+    for (const [, value] of keptOf(owner))
+      if (isDirtyDraft(value)) ids.push(value.draftId);
+  } catch {
+    // storage blocked or garbled: nothing to send
+  }
+  return ids;
+}
+
+/** The share flow has draft `draftId` open: its own resend sends it when back online. */
+export function useShareOpen(draftId: string | null) {
+  const me = useRef({}).current;
+  useEffect(() => {
+    openInShare.set(me, draftId);
+    return () => {
+      openInShare.delete(me);
+    };
+  }, [me, draftId]);
+}
+
+/** Sends `owner`'s kept drafts, one at a time, each as that draft's only save (draft-sends.ts). */
+async function sendAll(
+  api: ApiUser,
+  owner: string,
+  alive: { current: boolean },
+) {
+  const calls = shareApi(api);
+  for (const id of draftsToSend(owner)) {
+    if (!alive.current) return;
+    if (isOpenInShare(id)) continue;
+    // Already being saved (an earlier "online", the share page's save, the notice's Try
+    // again): this one waits for it. If it then failed while the browser is online again (this
+    // reconnect came during it), this one sends what is still kept; refused as changed
+    // elsewhere, it stays for the share page.
+    const under = underway(owner, id);
+    const ended = under
+      ? await under.then(
+          (r) => r,
+          () => null,
+        )
+      : null;
+    if ((ended as Sent | null)?.outcome === 'changed') continue;
+    if (!alive.current || !navigator.onLine || underway(owner, id)) continue;
+    // A failure leaves that draft kept, for the next time.
+    await track(owner, id, sendKept(calls, owner, id, alive)).catch(
+      () => undefined,
+    );
+  }
+}
+
+/**
+ * On every page, for the person signed in (`owner`, as the share flow names them, with `api`):
+ * the browser's question while words aren't saved, and sending kept drafts when back online.
+ */
+export function useKeptWords(
+  owner: string | null | undefined,
+  api: ApiUser | null,
+) {
+  useEffect(() => {
+    // Not known yet (still loading): what was known stands.
+    if (owner === undefined) return;
+    signedIn = owner;
+    if (!owner) return;
+    onPurpose = false;
+    // Gone only once someone else, or nobody, is signed in (not when this control is remounted).
+    const alive = {
+      get current() {
+        return signedIn === owner;
+      },
+    };
+    const ask = (e: BeforeUnloadEvent) => {
+      if (onPurpose || !unsavedWords(owner)) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    const online = () => {
+      if (api) void sendAll(api, owner, alive);
+    };
+    // Back from the page loaded on purpose (the browser's back-forward cache): ask again.
+    const back = () => {
+      onPurpose = false;
+    };
+    // A share page's save answered after the page was put out of sight (a story made, words
+    // saved): what that page still had is kept on this device, and sent from here while online.
+    const stopHearing = onLeftBehind((who) => {
+      if (who === owner && navigator.onLine) online();
+    });
+    window.addEventListener('beforeunload', ask);
+    window.addEventListener('online', online);
+    window.addEventListener('pageshow', back);
+    return () => {
+      stopHearing();
+      window.removeEventListener('beforeunload', ask);
+      window.removeEventListener('online', online);
+      window.removeEventListener('pageshow', back);
+    };
+  }, [owner, api]);
+}

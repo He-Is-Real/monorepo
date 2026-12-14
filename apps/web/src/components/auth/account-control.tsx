@@ -2,11 +2,23 @@
 
 import { SignOutButton, useAuth, useUser } from '@clerk/react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Popover } from 'radix-ui';
-import { cloneElement, type ReactElement, useEffect, useState } from 'react';
+import {
+  cloneElement,
+  type ReactElement,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { Button, PopoverPanel, Text } from '@heisreal/web-ui';
 import { useAccountBootstrap } from '@/components/auth/account-bootstrap';
-import { usePublishPersonalSession } from '@/lib/personal-session';
+import { useKeptWords } from '@/components/share/leave-warning';
+import { apiUser } from '@/lib/api-user';
+import {
+  personalApiUser,
+  usePublishPersonalSession,
+} from '@/lib/personal-session';
 import { signInHref } from '@/lib/return-path';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 
@@ -27,6 +39,22 @@ export function AccountControl({ apiUserUrl }: { apiUserUrl?: string }) {
     () => getToken(),
   );
   useForgetOthersShareStorage(isLoaded, isSignedIn ? userId : null);
+  // Words not yet saved, on every page: the browser's question, and sent when back online.
+  const owner = isLoaded ? (isSignedIn && userId) || null : undefined;
+  const api = useMemo(
+    () =>
+      owner && apiUserUrl
+        ? personalApiUser({
+            status: 'signed-in',
+            userId: owner,
+            apiUserUrl,
+            getToken: () => getToken(),
+          })
+        : null,
+    // getToken's identity changes on Clerk updates; the person is what matters.
+    [owner, apiUserUrl],
+  );
+  useKeptWords(owner, api);
 
   // Same size while Clerk loads, so the header doesn't jump.
   if (!isLoaded) return <div className="h-11 w-20" aria-hidden="true" />;
@@ -132,7 +160,7 @@ export function SignedInAccount({
             {name}
           </Text>
         </Text>
-        <a
+        <Link
           href="/account"
           className="mb-2 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -147,7 +175,7 @@ export function SignedInAccount({
             <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
           </svg>
           My profile
-        </a>
+        </Link>
         {signOut(
           <Button variant="outline" className="w-full">
             Sign out
@@ -252,6 +280,7 @@ export function FixtureSignedInAccount({
   const userId = held ? undefined : signedOut ? null : E2E_FIXTURE_USER_ID;
   useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
   usePublishPersonalSession(userId, apiUserUrl, e2eFixtureToken);
+  useFixtureKeptWords(userId, apiUserUrl);
   if (signedOut) return <SignedOutAccount />;
   return (
     <SignedInAccount
@@ -264,6 +293,28 @@ export function FixtureSignedInAccount({
       }
     />
   );
+}
+
+/**
+ * e2e fixture: words not yet saved, for the fixture person as the share flow names them (its
+ * token, share-client.tsx), with the stub api-user.
+ */
+function useFixtureKeptWords(
+  userId: string | null | undefined,
+  apiUserUrl?: string,
+) {
+  // Undefined while not known yet (as Clerk loading).
+  const [owner, setOwner] = useState<string | null>();
+  useEffect(() => {
+    if (userId === undefined) return;
+    if (!userId) return setOwner(null);
+    void e2eFixtureToken().then(setOwner);
+  }, [userId]);
+  const api = useMemo(
+    () => (owner && apiUserUrl ? apiUser(apiUserUrl, e2eFixtureToken) : null),
+    [owner, apiUserUrl],
+  );
+  useKeptWords(owner, api);
 }
 
 /** e2e fixture (E2E_FIXTURES): the signed-out control, without Clerk. */

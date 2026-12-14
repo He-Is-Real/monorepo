@@ -145,7 +145,10 @@ describe('A draft changed in another tab', () => {
     expect(edits).toHaveLength(1);
     // The draft's own copy is gone; only "Your unsaved changes" keeps this tab's words.
     expect(
-      Object.keys(window.sessionStorage).filter((k) => k.includes('story_1')),
+      Object.keys(window.sessionStorage).filter(
+        // What the tab knows of the draft (its version; no words) aside.
+        (k) => k.includes('story_1') && !k.includes(':known:'),
+      ),
     ).toEqual(['heisreal:share:person_1:kept:story_1']);
     expect(
       JSON.parse(

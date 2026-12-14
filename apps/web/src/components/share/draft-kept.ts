@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { PREFIX } from '@/lib/share-storage';
+import { PREFIX, setShareItem, type ShareHold } from '@/lib/share-storage';
 import { normalise, sameField, type StoryFields } from './share-api';
 
 /**
@@ -38,12 +38,9 @@ export function readKept(owner: string, draftId: string): KeptChange[] {
   }
 }
 
-function writeKept(owner: string, draftId: string, kept: KeptChange[]) {
-  try {
-    window.sessionStorage.setItem(KEY(owner, draftId), JSON.stringify(kept));
-  } catch {
-    // Storage blocked: the panel still shows them until the page goes.
-  }
+/** Storage blocked, or the person forgotten: the panel still shows them until the page goes. */
+function writeKept(hold: ShareHold, draftId: string, kept: KeptChange[]) {
+  setShareItem(hold, KEY(hold.owner, draftId), JSON.stringify(kept));
 }
 
 export function removeKept(owner: string, draftId: string) {
@@ -77,20 +74,20 @@ export function unsavedOf(
  * `latest` doesn't already say; each Reload adds, nothing kept is replaced. Answers them all.
  */
 export function keepUnsaved(
-  owner: string,
+  hold: ShareHold,
   id: string,
   draft: { local: StoryFields; saved: StoryFields },
   latest: StoryFields,
 ): KeptChange[] | null {
   const more = unsavedOf(draft.local, draft.saved, latest);
   if (more.length === 0) return null;
-  const all = readKept(owner, id);
+  const all = readKept(hold.owner, id);
   for (const m of more) {
     if (!all.some((k) => k.field === m.field && k.text === m.text)) {
       all.push(m);
     }
   }
-  writeKept(owner, id, all);
+  writeKept(hold, id, all);
   return all;
 }
 
@@ -102,6 +99,7 @@ export interface KeptChanges {
    * say. Each Reload adds; nothing kept is replaced.
    */
   keep: (
+    hold: ShareHold,
     id: string,
     draft: { local: StoryFields; saved: StoryFields },
     latest: StoryFields,
@@ -120,13 +118,10 @@ export function useKeptChanges(
     setChanges(draftId ? readKept(owner, draftId) : []);
   }, [owner, draftId]);
 
-  const keep = useCallback<KeptChanges['keep']>(
-    (id, draft, latest) => {
-      const all = keepUnsaved(owner, id, draft, latest);
-      if (all) setChanges(all);
-    },
-    [owner],
-  );
+  const keep = useCallback<KeptChanges['keep']>((hold, id, draft, latest) => {
+    const all = keepUnsaved(hold, id, draft, latest);
+    if (all) setChanges(all);
+  }, []);
 
   const discard = useCallback(() => {
     if (draftId) removeKept(owner, draftId);

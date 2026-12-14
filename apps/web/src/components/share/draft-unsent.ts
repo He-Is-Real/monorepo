@@ -1,8 +1,17 @@
-import { type MutableRefObject, useCallback, useRef, useState } from 'react';
+import {
+  type MutableRefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
+import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
+import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
+import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
   forgetSubmitted,
@@ -63,36 +72,44 @@ const passesByItself = (err: unknown): boolean =>
   err instanceof ApiUserUnavailable ||
   (err instanceof ApiUserProblem && err.status >= 500);
 
-type Sent =
+/** What a send of a kept copy ended with; `last` is that copy as it ended (id, version, saved). */
+export type Sent = (
   | { outcome: 'sent' | 'kept' }
-  | { outcome: 'changed'; unread?: Unsent['unread']; latest?: StoryFields };
+  | { outcome: 'changed'; unread?: Unsent['unread']; latest?: StoryFields }
+) & { last?: Stored };
 
 /**
- * Sends the kept copy of draft `draftId` (not the one open). Answers `sent` when nothing of it is
- * left to send (sent, nothing kept, or submitted meanwhile), `changed` when the story changed
- * elsewhere or the check after a refusal couldn't read it, `kept` when it can't be sent as it is
- * (a cleared title). Throws a failure to show.
+ * Sends the kept copy of draft `draftId` (not the one open; null: a story not created yet, which
+ * the usual create makes). Answers `sent` when nothing of it is left to send (sent, nothing kept,
+ * or submitted meanwhile), `changed` when the story changed elsewhere or the check after a
+ * refusal couldn't read it, `kept` when it can't be sent as it is (a cleared title). Throws a
+ * failure to show.
  */
-async function sendKept(
+export async function sendKept(
   api: ShareApi,
   owner: string,
-  draftId: string,
+  draftId: string | null,
   alive: MutableRefObject<boolean>,
 ): Promise<Sent> {
   const kept = readStored(owner, draftId);
   if (!kept || !dirty(kept)) return { outcome: 'sent' };
+  // Every write this send makes carries what it was taken with (share-storage.ts).
+  const hold = holdOf(owner);
   const state = { current: kept };
   const conflict = { current: false };
   let unread: Unsent['unread'];
   let latest: StoryFields | undefined;
   /**
-   * What an answer says (version, what the server has) goes on top of this tab's copy as it is
-   * now, so words written there since this save read it stay (REQ-SHR-034).
+   * What an answer says (id once created, version, what the server has, a create's key) goes on
+   * top of this tab's copy as it is now, so words written there since this save read it stay
+   * (REQ-SHR-034).
    */
-  const commit = (next: Stored) => {
-    const now = readStored(owner, draftId) ?? next;
-    state.current = { ...now, version: next.version, saved: next.saved };
-    if (dirty(state.current)) writeStored(owner, state.current);
+  const commit = (next: Stored, from: ShareHold) => {
+    const was = state.current.draftId;
+    const now = (next.draftId === was && readStored(owner, was)) || next;
+    const { draftId, version, saved, createKey, createSent } = next;
+    state.current = { ...now, draftId, version, saved, createKey, createSent };
+    if (dirty(state.current)) writeStored(from, state.current);
     else removeStored(owner, draftId);
   };
   const saved = await saveDraft({
@@ -111,22 +128,24 @@ async function sendKept(
     // something else is sent again. A read that fails keeps the ask to reload (nothing more of
     // this draft is sent), shown with that read's message and reference (REQ-ERR-016).
     whenStale: async () => {
+      const id = state.current.draftId;
+      if (!id) return 'unreadable';
       let story;
       try {
-        story = await api.story(draftId);
+        story = await api.story(id);
       } catch (err) {
         conflict.current = true;
         unread = readFailure(err);
         return 'unreadable';
       }
-      if (!alive.current) return 'unreadable';
+      if (!alive.current || !stillHeld(hold)) return 'unreadable';
       if (story.status !== 'editing') {
-        forgetSubmitted(owner, draftId);
+        forgetSubmitted(owner, id);
         return 'submitted';
       }
       const s = state.current;
       if (unchangedSince(story, s.saved, s.picture)) {
-        commit({ ...s, version: story.version });
+        commit({ ...s, version: story.version }, hold);
         return 'same';
       }
       conflict.current = true;
@@ -134,8 +153,10 @@ async function sendKept(
       return 'changed';
     },
   });
-  if (conflict.current) return { outcome: 'changed', unread, latest };
-  return { outcome: saved || !readStored(owner, draftId) ? 'sent' : 'kept' };
+  const last = state.current;
+  if (conflict.current) return { outcome: 'changed', unread, latest, last };
+  const gone = !readStored(owner, last.draftId);
+  return { outcome: saved || gone ? 'sent' : 'kept', last };
 }
 
 /**
@@ -179,32 +200,57 @@ export function useUnsent(
    */
   const unreadOf = useRef(new Map<string, Unsent['unread']>());
   /**
-   * The save of each draft under way once it is put away (the notice's, or a quiet try still
-   * running at the time limit): one per draft, kept with this hook (not the notice, which goes when
-   * the step changes), so Try again pressed again and carrying the draft on join it.
+   * The save of each draft under way once it is put away (the notice's, a quiet try still running
+   * at the time limit, or a page's resend when back online): one per draft (draft-sends.ts, not the
+   * notice, which goes when the step changes), so Try again pressed again and carrying the draft
+   * on join it.
    */
-  const sending = useRef(new Map<string, Promise<unknown>>());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
   /** `run` is draft `id`'s one save under way until it ends; Try again shows busy meanwhile. */
-  const hold = useCallback(<T>(id: string, run: Promise<T>): Promise<T> => {
-    sending.current.set(id, run);
-    setBusy((b) => new Set(b).add(id));
-    const done = () => {
-      if (sending.current.get(id) === run) sending.current.delete(id);
-      setBusy((b) => {
-        const next = new Set(b);
-        next.delete(id);
-        return next;
-      });
-    };
-    run.then(done, done);
-    return run;
-  }, []);
+  const hold = useCallback(
+    <T>(id: string, run: Promise<T>): Promise<T> => {
+      track(owner, id, run);
+      setBusy((b) => new Set(b).add(id));
+      const done = () => {
+        setBusy((b) => {
+          const next = new Set(b);
+          next.delete(id);
+          return next;
+        });
+      };
+      run.then(done, done);
+      return run;
+    },
+    [owner],
+  );
+
+  // A save of a put-away draft that ended elsewhere (a page's resend when back online): the
+  // notice says what it ended with, as for its own Try again.
+  useEffect(
+    () =>
+      onSendEnded((who, id, result) => {
+        const sent = result as Sent | undefined;
+        if (who !== owner || !id || !sent?.outcome || sent.outcome === 'kept')
+          return;
+        setUnsent((u) =>
+          u?.draftId !== id
+            ? u
+            : sent.outcome === 'changed'
+              ? {
+                  ...u,
+                  changed: true,
+                  unread: sent.unread,
+                  latest: sent.latest,
+                }
+              : null,
+        );
+      }),
+    [owner],
+  );
 
   const watch = useCallback(
     (save: (signal: AbortSignal) => Promise<boolean>) => {
-      const id = state.current.draftId;
       // The quiet tries' budget spent: no further save; the last failure stands.
       if (budget.current !== null && budget.current <= 0) {
         resend.current = false;
@@ -215,7 +261,26 @@ export function useUnsent(
       if (budget.current !== null) budget.current--;
       const mine = new AbortController();
       cancel.current = mine;
-      return save(mine.signal)
+      const id = state.current.draftId;
+      // A save of this draft already under way elsewhere (a put-away draft's Try again): this
+      // one waits for it. The share page shown again waits before it takes edits at all
+      // (draft-catch-up.ts), so the page never saves over a send it didn't start.
+      const under = underway(owner, id);
+      const ready = under
+        ? under.then(
+            () => undefined,
+            () => undefined,
+          )
+        : Promise.resolve();
+      // This save is that draft's one under way too, so a page's resend joins it, under its id
+      // once it has one.
+      const run = ready.then(() => {
+        const now = state.current.draftId;
+        if (now !== null) follow(owner, id, now);
+        return save(mine.signal);
+      });
+      pageSaves.add(run);
+      return track(owner, id, run)
         .catch((err: unknown) => {
           failed.current = err;
           if (id) failedOf.current.set(id, err);
@@ -225,12 +290,17 @@ export function useUnsent(
           if (cancel.current === mine) cancel.current = null;
         });
     },
-    [resend, state],
+    [owner, resend, state],
   );
 
-  /** The check after draft `id`'s refused save couldn't read it (draft-stale.ts). */
+  /**
+   * The check after draft `id`'s refused save couldn't read it (draft-stale.ts). A check that
+   * began before "Share my …" may end after: that draft's notice, if shown, says why.
+   */
   const readFailed = useCallback((id: string, err: unknown) => {
-    unreadOf.current.set(id, readFailure(err));
+    const unread = readFailure(err);
+    unreadOf.current.set(id, unread);
+    setUnsent((u) => (u?.draftId === id ? { ...u, changed: true, unread } : u));
   }, []);
 
   /** Another quiet try may start: tries left, not refused, and a failure that may pass by itself. */
@@ -257,7 +327,8 @@ export function useUnsent(
     async (flush: () => Promise<boolean>, still: () => boolean) => {
       failed.current = null;
       const id = state.current.draftId;
-      if (id) unreadOf.current.delete(id);
+      // A read that failed while the ask to reload stands (the latch) is still why: kept.
+      if (id && !conflict.current) unreadOf.current.delete(id);
       // A save already under way is the first of the three tries.
       budget.current = cancel.current ? MAX_TRIES - 1 : MAX_TRIES;
       // The time limit cancels the save under way: it counts as no answer, with its reference.
@@ -276,8 +347,7 @@ export function useUnsent(
         const sent = await Promise.race([run, limit]);
         // Still under way at the time limit (e.g. its check after a refusal): it stays that
         // draft's one save, and what it ends with updates the notice.
-        if (over && id && !sending.current.has(id))
-          void hold(id, run).then((ok) => ended(id, ok));
+        if (over && id) void hold(id, run).then((ok) => ended(id, ok));
         return sent;
       };
       let sent = false;
@@ -304,14 +374,14 @@ export function useUnsent(
           : null,
       );
     },
-    [another, conflict, ended, hold, resend, state],
+    [another, conflict, ended, hold, owner, resend, state],
   );
 
   const tryAgain = useCallback(async () => {
     const was = unsent;
     if (!api || !was || was.changed) return;
     const id = was.draftId;
-    const under = sending.current.get(id);
+    const under = underway(owner, id);
     if (under) {
       await under.catch(() => undefined);
       return;
@@ -342,16 +412,24 @@ export function useUnsent(
     if (!was?.changed) return;
     const kept = readStored(owner, was.draftId);
     // Not read since the refusal: what this tab last saved stands for the latest.
-    if (kept) keepUnsaved(owner, was.draftId, kept, was.latest ?? kept.saved);
+    if (kept)
+      keepUnsaved(holdOf(owner), was.draftId, kept, was.latest ?? kept.saved);
     removeStored(owner, was.draftId);
     setUnsent((u) => (u === was ? null : u));
   }, [owner, unsent]);
 
-  const story = useCallback(async (from: ShareApi, id: string) => {
-    const under = sending.current.get(id);
-    if (under) await under.catch(() => undefined);
-    return from.story(id);
-  }, []);
+  const story = useCallback(
+    async (from: ShareApi, id: string) => {
+      const hold = holdOf(owner);
+      const under = underway(owner, id);
+      if (under) await under.catch(() => undefined);
+      const read = await from.story(id);
+      // Put on the page: this tab knows the draft now (draft-known.ts), if they're still here.
+      noteSaved(hold, id, read.version);
+      return read;
+    },
+    [owner],
+  );
 
   // Carried on from "Your drafts": the page saves its kept copy now, not the notice.
   const shown =

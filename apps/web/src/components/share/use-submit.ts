@@ -157,7 +157,9 @@ export function useSubmit(o: SubmitOptions) {
       if (!draft.conflicted()) setProblem(NOT_SAVED);
     } catch (err) {
       if (here(from))
-        setProblem(failure(err, 'Your story is kept on this device.'));
+        setProblem(
+          failure(err, 'Not saved yet. It will save when you’re back online.'),
+        );
     }
     setSavingDraft(false);
   }

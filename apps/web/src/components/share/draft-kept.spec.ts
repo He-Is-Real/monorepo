@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { readKept, unsavedOf, useKeptChanges } from './draft-kept';
 import { EMPTY_FIELDS, type StoryFields } from './share-api';
+import { forgetShareStorageExcept, holdOf } from '@/lib/share-storage';
 
 // "Your unsaved changes" (REQ-SAV-006, DH8): which of this tab's words are kept on Reload, and
 // how they stay in the tab until Discard. The panel itself is in share.e2e.ts.
@@ -37,12 +38,14 @@ describe('unsavedOf', () => {
 
 describe('useKeptChanges', () => {
   it('adds on each Reload, keeps the words in this tab, and Discard removes them (REQ-SAV-006)', () => {
+    forgetShareStorageExcept('person_1'); // signed in, as the header does
     const { result, rerender } = renderHook(
       ({ id }) => useKeptChanges('person_1', id),
       { initialProps: { id: 'story_1' as string | null } },
     );
     act(() =>
       result.current.keep(
+        holdOf('person_1'),
         'story_1',
         { local: f('Mine', 'First.'), saved: f('Old', 'First.') },
         f('Theirs', 'First.'),
@@ -50,6 +53,7 @@ describe('useKeptChanges', () => {
     );
     act(() =>
       result.current.keep(
+        holdOf('person_1'),
         'story_1',
         { local: f('Mine', 'Again.'), saved: f('Theirs', 'First.') },
         f('Theirs', 'Later.'),

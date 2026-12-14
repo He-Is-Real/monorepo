@@ -1,4 +1,5 @@
 import type { MutableRefObject } from 'react';
+import { holdOf, type ShareHold } from '@/lib/share-storage';
 import type { Stored } from './draft-storage';
 
 /**
@@ -13,10 +14,13 @@ export interface DraftToken {
   readonly gen: number;
   /** The draft's id; none yet for a new story, until its create answers (`created`). */
   id: string | null;
+  /** What every write its answer makes carries (share-storage.ts): none once signed out since. */
+  readonly hold: ShareHold;
 }
 
 /** What says which draft is open: the hook's refs. */
 export interface OpenDraft {
+  owner: string;
   state: MutableRefObject<Stored>;
   generation: MutableRefObject<number>;
   /** False once the flow is gone (left, or another person signed in). */
@@ -27,6 +31,7 @@ export interface OpenDraft {
 export const tokenOf = (open: OpenDraft): DraftToken => ({
   gen: open.generation.current,
   id: open.state.current.draftId,
+  hold: holdOf(open.owner),
 });
 
 /**

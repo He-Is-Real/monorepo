@@ -3,7 +3,7 @@
 import { plainProblem, restartingProblem } from '@/components/errors/problem';
 import { useCallback, useState } from 'react';
 import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
-import { PREFIX } from '@/lib/share-storage';
+import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
 import type { UploadFormat } from './media-file';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 import { sameFile, useUploadRequest } from './upload-request';
@@ -54,7 +54,8 @@ export function mediaName(owner: string, draftId: string): string | null {
 function writeKept(owner: string, draftId: string, kept: Kept | null) {
   try {
     if (kept) {
-      window.sessionStorage.setItem(
+      setShareItem(
+        holdOf(owner),
         keptKey(owner, draftId),
         JSON.stringify(kept),
       );

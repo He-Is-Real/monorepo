@@ -93,6 +93,7 @@ export function WriteStep({
               size="standard"
               maxLength={TITLE_MAX}
               value={draft.fields.title}
+              readOnly={draft.catchingUp}
               onChange={(e) => draft.update({ title: e.target.value })}
             />
             <TitleCount title={draft.fields.title} />
@@ -106,6 +107,7 @@ export function WriteStep({
               className="min-h-72"
               maxLength={limits.storyText.max}
               value={draft.fields.body}
+              readOnly={draft.catchingUp}
               onChange={(e) => draft.update({ body: e.target.value })}
             />
             <FieldHint className="mt-1">
