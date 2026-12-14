@@ -751,13 +751,19 @@ test.describe('behaviour', () => {
     const me = await person(page, request);
     const clock = await controlledClock(page);
     await audioDraft(page, info);
+    // A link out while words are unsaved loads a new page, after the browser asks (REQ-SAV-008):
+    // the page goes away within this one by the browser's Forward instead, as it can by Back.
+    await follow(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await page.goBack();
+    await expect(page.getByLabel('Title')).toHaveValue('My testimony, spoken');
     const hold = await holdSaves(page);
     await clock.pause();
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await clock.typingPause();
     await hold.reached;
     await clock.resume();
-    await follow(page, 'About');
+    await page.goForward();
     await expect(page).toHaveURL(/\/about$/);
     await follow(page, 'Share your story');
     hold.release();
