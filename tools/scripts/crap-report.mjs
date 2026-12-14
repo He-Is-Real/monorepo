@@ -103,12 +103,12 @@
 // - A trace holds every value the scripts expand, secrets included (start.sh's API tokens):
 //   nothing prints a trace line, and the report reads only those four fields. The trace folder
 //   is mode 0700 and is removed on every way out (withTraceFolder below: when the runs end or
-//   throw, and on SIGINT or SIGTERM); --skip-tests and every run remove one an earlier run left,
-//   and the workflow's last step removes it whatever happened. DIR/coverage/bash-coverage.json
-//   keeps only which commands ran, for --skip-tests. This holds for the scripts as they are: a
-//   script that closes or redirects the trace's file descriptor, changes BASH_XTRACEFD, or is
-//   run as `bash -x` while the trace file cannot be opened sends its trace to stderr or stdout.
-//   None in scope does; look for it when a script joins the scope.
+//   throw, and on SIGHUP, SIGINT or SIGTERM); --skip-tests and every run remove one an earlier
+//   run left, and the workflow's last step removes it whatever happened.
+//   DIR/coverage/bash-coverage.json keeps only which commands ran, for --skip-tests. This holds
+//   for the scripts as they are: a script that closes or redirects the trace's file descriptor,
+//   changes BASH_XTRACEFD, or is run as `bash -x` while the trace file cannot be opened sends its
+//   trace to stderr or stdout. None in scope does; look for it when a script joins the scope.
 // Without shfmt the report has no bash rows and lists that as a failed run.
 //
 // The parts live in tools/scripts/crap-report/: coverage.mjs (the sums), functions.mjs (complexity
@@ -230,7 +230,7 @@ const TRACED_TESTS = [
 ];
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
 
-// The traced runs' processes, stopped with the report on SIGINT or SIGTERM.
+// The traced runs' processes, stopped with the report on SIGHUP, SIGINT or SIGTERM.
 const running = new Set();
 
 /** Runs a command, its output on ours → a promise of whether it exited 0. */
@@ -297,21 +297,28 @@ async function tracePrepareCheck(dir) {
   ]);
 }
 
-const EXIT_ON = { SIGINT: 130, SIGTERM: 143 };
+// Signal → [exit code, signal sent to the running tests]. SIGHUP is passed on as SIGTERM: node
+// --test exits on SIGHUP without stopping the test file it is running, which then runs on.
+const EXIT_ON = {
+  SIGHUP: [129, 'SIGTERM'],
+  SIGINT: [130, 'SIGINT'],
+  SIGTERM: [143, 'SIGTERM'],
+};
 
 /**
  * Runs traced(dir) with dir a new trace folder (mode 0700: only this user reaches the traces) and
- * removes the folder on every way out: when traced settles or throws, and on SIGINT or SIGTERM,
- * which also stop the running tests and exit with 130 or 143. A bash still running then finds no
- * folder and runs untraced (traceStartup). The container writes there as root: rootless podman
- * (the runner's) maps that root to this user; rootful root writes past the mode, its files land
- * in this user's folder, readable (the container's umask) and removable (the folder is ours).
+ * removes the folder on every way out: when traced settles or throws, and on SIGHUP (the terminal
+ * closed), SIGINT or SIGTERM, which also stop the running tests and exit with 129, 130 or 143. A
+ * bash still running then finds no folder and runs untraced (traceStartup). The container writes
+ * there as root: rootless podman (the runner's) maps that root to this user; rootful root writes
+ * past the mode, its files land in this user's folder, readable (the container's umask) and
+ * removable (the folder is ours).
  */
 async function withTraceFolder(dir, traced) {
   const remove = () => rmSync(dir, { recursive: true, force: true });
-  const handlers = Object.entries(EXIT_ON).map(([signal, code]) => {
+  const handlers = Object.entries(EXIT_ON).map(([signal, [code, passOn]]) => {
     const handler = () => {
-      for (const child of running) child.kill(signal);
+      for (const child of running) child.kill(passOn);
       remove();
       process.exit(code);
     };
