@@ -6,6 +6,8 @@
  * a story not created yet is one draft too (no id), so it is never created twice (REQ-SAV-003).
  */
 const sends = new Map<string, Promise<unknown>>();
+/** The share page's own saves (`watch`, draft-unsent.ts): never one it waits for (draft-catch-up.ts). */
+export const pageSaves = new WeakSet<Promise<unknown>>();
 type Ended = (owner: string, id: string | null, result: unknown) => void;
 const listeners = new Set<Ended>();
 

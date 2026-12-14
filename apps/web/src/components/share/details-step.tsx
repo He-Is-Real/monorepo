@@ -77,6 +77,7 @@ export function DetailsStep({
               maxLength={80}
               autoComplete="given-name"
               value={draft.fields.bylineName}
+              readOnly={draft.catchingUp}
               onChange={(e) => draft.update({ bylineName: e.target.value })}
             />
             <FieldHint className="mt-1">
@@ -96,6 +97,7 @@ export function DetailsStep({
               className="min-h-24"
               maxLength={5000}
               value={draft.fields.description}
+              readOnly={draft.catchingUp}
               onChange={(e) => draft.update({ description: e.target.value })}
             />
             <FieldHint className="mt-1">

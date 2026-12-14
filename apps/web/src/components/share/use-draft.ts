@@ -5,7 +5,8 @@ import { ApiUserProblem, ApiUserUnavailable, isNoAnswer } from '@/lib/api-user';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 import { useWhenStale } from './draft-stale';
 import { type KeptChanges, removeKept, useKeptChanges } from './draft-kept';
-import { reconcile } from './draft-known';
+import { useCatchUp } from './draft-catch-up';
+import { idOf } from './draft-known';
 import { useSaveWhenOnline } from './draft-online';
 import { type UnsentNotice, useUnsent } from './draft-unsent';
 import {
@@ -17,6 +18,7 @@ import {
 } from './draft-save';
 import {
   dirty,
+  forgetKnown,
   forgetSubmitted,
   readStored,
   removeStored,
@@ -89,6 +91,10 @@ export type StaleOutcome =
 
 export interface Draft {
   draftId: string | null;
+  /** Shown again while a send of this draft by a page's resend ends: no edits (draft-catch-up.ts). */
+  catchingUp: boolean;
+  /** The draft's id, or the one its create made (null: not created yet; draft-known.ts). */
+  openAs: string | null;
   /**
    * Steps on when another draft or a new story is put on the page (not when it is asked for), never
    * when this draft's first save gives it its id: work waiting on a draft can tell the two apart
@@ -243,6 +249,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    * nothing written to this tab's storage for a person who has left (Codex #118 round 4).
    */
   const alive = useRef(true);
+  // Shown again while a page's resend sends this draft: no edits or saves (draft-catch-up.ts).
+  const [catching, wait] = [useRef(false), useRef<() => boolean>(() => false)];
   const generation = useRef(0);
   const away = useUnsent(api, owner, { state, alive, conflict, resend });
   /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
@@ -335,7 +343,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (conflict.current) return false;
+    if (conflict.current || wait.current()) return false;
     if (running.current) {
       again.current = true;
       return running.current;
@@ -403,6 +411,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const update = useCallback(
     (change: Partial<StoryFields>) => {
+      if (wait.current()) return;
       const s = state.current;
       commit({ ...s, local: { ...s.local, ...change } });
       // Asked to reload: the text stays on screen, and nothing is saved until then.
@@ -571,6 +580,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const forget = useCallback(
     (draftId: string) => {
       removeStored(owner, draftId);
+      forgetKnown(owner, draftId);
       removeKept(owner, draftId); // sent: "Your unsaved changes" go too
       // A story not created yet is this draft's own copy only while this draft is open.
       if (state.current.draftId === draftId) removeStored(owner, null);
@@ -621,23 +631,23 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   useSaveWhenOnline({ state, conflict, resend, flush });
+  const { catchingUp, waiting } = useCatchUp({
+    ...{ owner, state, alive, catching, commit, setStatus, load, flush },
+  });
+  wait.current = waiting;
 
   useEffect(() => {
     alive.current = true;
-    // Shown again (Next keeps a page out of sight): the draft as this tab knows it now.
-    const now = reconcile(owner, state.current);
-    if (now !== state.current) {
-      commit(now);
-      if (!dirty(now)) setStatus('saved');
-    }
     return () => {
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, [commit, owner]);
+  }, []);
 
   return {
     draftId: state.current.draftId,
+    catchingUp,
+    openAs: idOf(owner, state.current),
     generation: generation.current,
     version: state.current.version,
     format: state.current.format ?? 'written',

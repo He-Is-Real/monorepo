@@ -85,6 +85,15 @@ export function writeKnown(owner: string, draftId: string, known: Known) {
   }
 }
 
+/** The draft was sent: what this tab knew of it goes. */
+export function forgetKnown(owner: string, draftId: string) {
+  try {
+    window.sessionStorage.removeItem(KNOWN_KEY(owner, draftId));
+  } catch {
+    // nothing to do
+  }
+}
+
 /** The draft first created with `createKey`, if this tab knows it. */
 export function createdWith(owner: string, createKey: string): string | null {
   const start = KNOWN_KEY(owner, '');
@@ -146,11 +155,7 @@ export function settleSubmit(owner: string, draftId: string) {
  */
 export function forgetSubmitted(owner: string, draftId: string) {
   removeStored(owner, draftId);
-  try {
-    window.sessionStorage.removeItem(KNOWN_KEY(owner, draftId));
-  } catch {
-    // nothing to do
-  }
+  forgetKnown(owner, draftId);
   removeKept(owner, draftId);
   settleSubmit(owner, draftId);
 }

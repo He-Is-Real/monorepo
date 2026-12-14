@@ -9,8 +9,7 @@ import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
 import { keepUnsaved } from './draft-kept';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
-import { reconcile } from './draft-known';
-import { follow, onSendEnded, track, underway } from './draft-sends';
+import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
   forgetSubmitted,
@@ -258,17 +257,17 @@ export function useUnsent(
       if (budget.current !== null) budget.current--;
       const mine = new AbortController();
       cancel.current = mine;
-      // Goes on from what this tab knows of the draft now (draft-known.ts), not from what the
-      // page held: it may have been out of sight while a page's resend created or saved it.
-      const know = () => {
-        state.current = reconcile(owner, state.current);
-      };
-      know();
       const id = state.current.draftId;
-      // A save of this draft already under way elsewhere (a page's resend when back online):
-      // this one waits, then goes on from what that one ended with.
+      // A save of this draft already under way elsewhere (a put-away draft's Try again): this
+      // one waits for it. The share page shown again waits before it takes edits at all
+      // (draft-catch-up.ts), so the page never saves over a send it didn't start.
       const under = underway(owner, id);
-      const ready = under ? under.then(know, know) : Promise.resolve();
+      const ready = under
+        ? under.then(
+            () => undefined,
+            () => undefined,
+          )
+        : Promise.resolve();
       // This save is that draft's one under way too, so a page's resend joins it, under its id
       // once it has one.
       const run = ready.then(() => {
@@ -276,6 +275,7 @@ export function useUnsent(
         if (now !== null) follow(owner, id, now);
         return save(mine.signal);
       });
+      pageSaves.add(run);
       return track(owner, id, run)
         .catch((err: unknown) => {
           failed.current = err;
