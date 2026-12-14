@@ -39,8 +39,11 @@ export function agreementNeeded(
 export const themeGone = (chosen: string[], fresh: ThemeCategory[]) =>
   chosen.some((id) => !fresh.some((c) => c.themes.some((t) => t.id === id)));
 
-/** A failure on our side (#206): the database restarting, named, else only the plain message. */
-export function failure(err: unknown, kept: string): React.ReactNode {
+/**
+ * A failure on our side (#206): the database restarting, named, else only the plain message
+ * ("We couldn't reach He Is Real…" when the call got no answer), then `kept` if given.
+ */
+export function failure(err: unknown, kept?: string): React.ReactNode {
   const restarting = restartWait(err);
   return restarting !== undefined
     ? restartingProblem(err, restarting, kept)

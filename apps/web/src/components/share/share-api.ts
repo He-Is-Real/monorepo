@@ -358,6 +358,7 @@ export function shareApi(api: ApiUser) {
       fields: StoryFields,
       idempotencyKey: string,
       format: StoryFormat = 'written',
+      signal?: AbortSignal,
     ) => {
       const n = normalise(fields);
       return commandResult(
@@ -373,14 +374,20 @@ export function shareApi(api: ApiUser) {
             themeIds: n.themeIds,
           },
           idempotencyKey,
+          signal,
         }),
       );
     },
-    edit: async (id: string, version: number, patch: Record<string, unknown>) =>
+    edit: async (
+      id: string,
+      version: number,
+      patch: Record<string, unknown>,
+      signal?: AbortSignal,
+    ) =>
       commandResult(
         await api.command<CommandResult>(
           `/v1/stories/${encodeURIComponent(id)}`,
-          { method: 'PATCH', body: patch, version, mergePatch: true },
+          { method: 'PATCH', body: patch, version, mergePatch: true, signal },
         ),
       ),
     /**
