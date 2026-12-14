@@ -17,4 +17,5 @@ export const STATIC_PAGES: readonly StaticPage[] = [
   { path: '/contact', changeFrequency: 'yearly' },
   { path: '/privacy', changeFrequency: 'yearly' },
   { path: '/terms', changeFrequency: 'yearly' },
+  { path: '/accessibility', changeFrequency: 'yearly' },
 ];

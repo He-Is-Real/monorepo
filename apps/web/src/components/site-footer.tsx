@@ -46,8 +46,8 @@ function LinkGroup({
 }
 
 /**
- * The site footer (home.html's): who we are, the site's pages, the legal pages and the
- * cookie notice. The site stores only what's strictly necessary (the theme the visitor picks;
+ * The site footer (home.html's): who we are, the site's pages, the legal pages, the
+ * accessibility statement (WC4) and the cookie notice. The site stores only what's strictly necessary (the theme the visitor picks;
  * Clerk's sign-in cookies), so PECR asks for information, not consent: a line here and the
  * details on /privacy#cookies, no banner.
  */
@@ -88,7 +88,7 @@ export function SiteFooter() {
               How we use cookies
             </TextLink>
           </p>
-          <ul className="flex gap-6">
+          <ul className="flex flex-wrap gap-x-6">
             <li>
               <Link href="/privacy" className={linkClass}>
                 Privacy notice
@@ -97,6 +97,11 @@ export function SiteFooter() {
             <li>
               <Link href="/terms" className={linkClass}>
                 Terms
+              </Link>
+            </li>
+            <li>
+              <Link href="/accessibility" className={linkClass}>
+                Accessibility
               </Link>
             </li>
           </ul>

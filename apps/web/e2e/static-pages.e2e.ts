@@ -30,6 +30,7 @@ const PAGES = [
   { path: '/contact', h1: 'Get in touch', cta: 'Email info@heisreal.today' },
   { path: '/privacy', h1: 'Privacy notice' },
   { path: '/terms', h1: 'Terms of use' },
+  { path: '/accessibility', h1: 'Accessibility' },
 ] as const;
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -68,6 +69,10 @@ for (const scheme of ['light', 'dark'] as const) {
           footer.getByRole('link', { name: 'Privacy notice' }),
         );
         await expectTarget(page, footer.getByRole('link', { name: 'Terms' }));
+        await expectTarget(
+          page,
+          footer.getByRole('link', { name: 'Accessibility' }),
+        );
         await expectTarget(
           page,
           footer.getByRole('link', { name: 'How we use cookies' }),
@@ -253,6 +258,29 @@ test.describe('behaviour', () => {
       'bunny_stream_settings_…',
       '__clerk_db_jwt',
     ]);
+  });
+
+  test('the footer leads to the Accessibility page: the standard, the known gaps and how to tell us, through Contact (REQ-LOOK-052)', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    await page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: 'Accessibility' })
+      .click();
+    await expect(page).toHaveURL(/\/accessibility$/);
+    const main = page.getByRole('main');
+    await expect(main).toContainText('WCAG) 2.2 at level AA');
+    await expect(main.getByRole('heading', { level: 3 })).toHaveText([
+      'Captions and transcripts',
+      'Descriptions of pictures',
+      'Parts made by other companies',
+    ]);
+    await expect(main).toContainText('A photo shared with this story');
+    for (const company of ['Bunny', 'Clerk', 'Stripe'])
+      await expect(main).toContainText(company);
+    await main.getByRole('link', { name: 'Contact page' }).click();
+    await expect(page).toHaveURL(/\/contact$/);
   });
 
   test('Contact’s email button writes to the right address (REQ-CON-037)', async ({

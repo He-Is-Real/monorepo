@@ -26,10 +26,10 @@ These rules are revisited when more stories come through.
 
 ## Where the transcript and captions go
 
-- **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. (planned) [TC4]
+- **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. [TC4]
 - **REQ-TRN-011** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. [TC5]
 - **REQ-TRN-012** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. [TC3]
-- **REQ-TRN-013** When the system transcribes a file, it uploads captions keeping every word to the video host as WebVTT; our database never stores captions, and the video host's own transcription stays off. (planned) [TC2]
+- **REQ-TRN-013** When the system transcribes a file, it uploads captions keeping every word to the video host as WebVTT; our database never stores captions, and the video host's own transcription stays off. [TC2]
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. [TC1]
 - **REQ-TRN-020** A story page's transcript starts with the line "Made automatically from the video. It may contain mistakes.", saying "from the recording" instead of "from the video" for an audio story. [TC10]
 - **REQ-TRN-015** When a story waits for review, a Moderator can approve it before its transcript is ready; approval never waits for the transcript. [TC7]

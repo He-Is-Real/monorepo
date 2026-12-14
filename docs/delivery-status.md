@@ -153,6 +153,8 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ One look for pop-up panels, FAQ questions kept as they are, matching ticks and keyboard outlines, one field label
 - ✅ One look each for headings, text and links, with a check that keeps pages from restyling them
 - ✅ Every icon is one of the site's own line icons, never an emoji, with a check that keeps emoji out
+- ✅ Every page is checked automatically against the WCAG 2.2 AA accessibility standard, in light and dark, signed in and as staff too
+- ✅ An Accessibility page, linked from the footer, says what the site aims for, what doesn't meet it yet and how to tell us
 - ⚪ Final docs
 - ⚪ Two-step sign-in for staff: deferred until we're happy to pay for it
 
@@ -172,7 +174,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
 - ✅ Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript
-- 🟡 Transcribing each video or audio story when it is sent for review: the transcript's place in the database, the job that asks for it once the video host has the file, saving the transcript and sending its captions to the video host are built, and approval doesn't wait for it; these jobs wait in a queue of their own that only a worker with transcription turned on takes, off on a PC unless a developer turns it on by hand; the speech-to-text program for the Raspberry Pi and PCs is built and published with each update, and a PC can transcribe when a developer turns it on; the worker machines now carry the worker, which the Raspberry Pi starts by itself with transcription on, while a PC takes no jobs unless a developer starts it; left: Joel making the worker's published package public, then trying it on dev
+- ✅ Transcribing each video or audio story when it is sent for review, on the Raspberry Pi, with captions on the video and the transcript saved; tried on dev
 - ✅ Site search finds a published story by the words of its transcript
 - ✅ "Download my data" includes each file's transcript
 - ✅ The "Transcript" button beside Share on a story page, opening the timed paragraphs beside or under the player

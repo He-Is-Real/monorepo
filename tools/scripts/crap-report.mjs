@@ -71,9 +71,10 @@
 //   (LINENO) and the function (FUNCNAME). When that file cannot be opened the trace stays off
 //   (set -x would write to stderr, so to the job log) and the script runs untraced: its commands
 //   count as not run. A bash started as sh or in POSIX mode reads no BASH_ENV, so a test runs a
-//   script as `bash script`. media-worker-prepare's check runs again in a throwaway container
-//   (crap-report/prepare-check.Containerfile), where the scripts have their installed paths.
-//   start.sh runs only in the worker image's tests: it has no trace.
+//   script as `bash script`. A script that reads or writes fixed paths runs in a throwaway
+//   container (crap-report/worker-machine.Containerfile) at its installed path: the tests do so
+//   through tools/scripts/tests/worker-machine.mjs, which passes BASH_ENV in, and
+//   media-worker-prepare's check runs again in it here.
 // - Matching: a trace line is placed by the script (by checkout path or installed path), the
 //   function, and a line within a command's lines, here-documents included (bash gives a command
 //   spanning lines its first line or its last). Inside $( ) and <( ) bash's line numbers drift,
@@ -148,6 +149,7 @@ import {
   readExceptions,
 } from './crap-report/exceptions.mjs';
 import { complexities, complexityLinter } from './crap-report/functions.mjs';
+import { ensureImage, IMAGE } from './crap-report/worker-machine-image.mjs';
 import { logLines, markdown } from './crap-report/report.mjs';
 
 export {
@@ -217,14 +219,16 @@ function runWithCoverage(config, dir) {
   return result.status === 0;
 }
 
-// The tests that run the bash in scope, run again with bash's trace on. start.sh runs only in
-// the worker image's tests, which need the image built: too slow here, so it has no trace.
+// The tests that run the bash in scope, run again with bash's trace on.
 const TRACED_TESTS = [
   'tools/scripts/tests/worker-os-image-cleanup.test.mjs',
   'tools/scripts/tests/worker-identity.test.mjs',
+  'tools/scripts/tests/worker-tunnel-token.test.mjs',
+  'tools/scripts/tests/worker-shell-ca.test.mjs',
+  'tools/scripts/tests/worker-shell-session.test.mjs',
+  'tools/scripts/tests/media-worker-start.test.mjs',
 ];
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
-const CHECK_IMAGE = 'crap-report-prepare-check';
 
 // The traced runs' processes, stopped with the report on SIGINT or SIGTERM.
 const running = new Set();
@@ -257,44 +261,40 @@ function traceTests(dir) {
 
 /**
  * Runs media-worker-prepare's check, as the worker image's build runs it, in a throwaway root
- * container (crap-report/prepare-check.Containerfile) with the trace on; true when it passed.
+ * container (crap-report/worker-machine.Containerfile) with the trace on; true when it passed.
  */
 async function tracePrepareCheck(dir) {
   writeFileSync(join(dir, 'container-startup.sh'), traceStartup('/trace'));
   const rootfs = join(repo, 'infra/worker-os/rootfs');
   const mount = (from, to) => ['-v', `${from}:${to}:ro`];
-  return (
-    (await spawnTraced('podman', [
-      'build',
-      '-q',
-      '-t',
-      CHECK_IMAGE,
-      '-f',
-      'tools/scripts/crap-report/prepare-check.Containerfile',
-      'tools/scripts/crap-report',
-    ])) &&
-    spawnTraced('podman', [
-      'run',
-      '--rm',
-      '--security-opt',
-      'label=disable',
-      ...mount(
-        join(rootfs, 'usr/libexec/worker-os/media-worker-prepare'),
-        '/usr/libexec/worker-os/media-worker-prepare',
-      ),
-      ...mount(
-        join(rootfs, 'usr/lib/worker-os/media-worker/dev.env'),
-        '/usr/lib/worker-os/media-worker/dev.env',
-      ),
-      ...mount(join(repo, dirname(PREPARE_CHECK)), '/checks'),
-      '-v',
-      `${dir}:/trace`,
-      '-e',
-      'BASH_ENV=/trace/container-startup.sh',
-      CHECK_IMAGE,
-      `/checks/${basename(PREPARE_CHECK)}`,
-    ])
-  );
+  // The same image as the tests' (tools/scripts/tests/worker-machine.mjs), built once for both.
+  try {
+    await ensureImage();
+  } catch (e) {
+    console.error(e.message);
+    return false;
+  }
+  return spawnTraced('podman', [
+    'run',
+    '--rm',
+    '--security-opt',
+    'label=disable',
+    ...mount(
+      join(rootfs, 'usr/libexec/worker-os/media-worker-prepare'),
+      '/usr/libexec/worker-os/media-worker-prepare',
+    ),
+    ...mount(
+      join(rootfs, 'usr/lib/worker-os/media-worker/dev.env'),
+      '/usr/lib/worker-os/media-worker/dev.env',
+    ),
+    ...mount(join(repo, dirname(PREPARE_CHECK)), '/checks'),
+    '-v',
+    `${dir}:/trace`,
+    '-e',
+    'BASH_ENV=/trace/container-startup.sh',
+    IMAGE,
+    `/checks/${basename(PREPARE_CHECK)}`,
+  ]);
 }
 
 const EXIT_ON = { SIGINT: 130, SIGTERM: 143 };

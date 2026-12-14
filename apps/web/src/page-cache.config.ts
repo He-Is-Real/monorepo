@@ -18,6 +18,7 @@ export const PAGE_CACHE = {
   '/greatest-story': { dev: 'release', prod: 'release' },
   '/get-ready': { dev: 'release', prod: 'release' },
   '/contact': { dev: 'release', prod: 'release' },
+  '/accessibility': { dev: 'release', prod: 'release' },
   // Its Stripe buttons are the deployment's settings: a new setting is a new deploy.
   '/donate': { dev: 'release', prod: 'release' },
 

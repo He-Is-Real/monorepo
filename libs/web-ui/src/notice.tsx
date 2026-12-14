@@ -85,6 +85,9 @@ function Notice({
       data-kind={kind}
       className={cn(
         'flex items-start gap-[10px] rounded-xl border-l-4 px-[14px] py-[11px] text-foreground [overflow-wrap:anywhere]',
+        // On the tint, links take the stronger link colour: the plain one is 4.33:1 on the info
+        // tint in light, under the 4.5:1 WCAG 1.4.3 asks of small text (as on the drop-down's tint).
+        '[&_[data-slot=text-link]]:text-link-hover',
         KIND[kind].box,
         className,
       )}

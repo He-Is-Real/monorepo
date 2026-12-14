@@ -112,7 +112,7 @@ test.describe('/admin/block-list', () => {
       'No note yet',
     );
     await page
-      .getByRole('button', { name: 'Edit the note on 2001:db8::1' })
+      .getByRole('button', { name: 'Edit note on 2001:db8::1' })
       .click();
     // The limit counts characters as api-admin does: 500 emoji fit, 501 don't.
     const box = ipEntry.getByLabel('Why is it blocked?');

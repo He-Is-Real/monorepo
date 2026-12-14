@@ -28,6 +28,10 @@ env:
   # gitleaks_<version>_checksums.txt).
   GITLEAKS_VERSION: 8.30.1
   GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+  # Keep in step with mise.toml (Renovate bumps both; the checksum by hand: the release publishes
+  # none, so take the linux.x86_64.tar.xz asset's sha256 digest from the GitHub release page).
+  SHELLCHECK_VERSION: 0.12.0
+  SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
   # Keep in step with mise.toml and crap-report.yml (Renovate bumps them; the checksum by hand, the
   # sha256 digest GitHub shows for the release's shfmt_v<version>_linux_amd64).
   SHFMT_VERSION: 3.15.0
@@ -87,6 +91,12 @@ jobs:
           curl -fsSLo "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/bin" gitleaks
+      # Used by tools/scripts/shellcheck.sh below.
+      - name: Install shellcheck
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/shellcheck.tar.xz" "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "$SHELLCHECK_SHA256  $RUNNER_TEMP/shellcheck.tar.xz" | sha256sum -c -
+          tar xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP/bin" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
       # The commits this PR or push adds. A new branch's first push has no `before`: last commit.
       - name: Scan new commits for secrets
         env:
@@ -108,6 +118,8 @@ jobs:
       # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
       # rule; workflow permissions.
       - run: node --test tools/scripts/tests/*.test.mjs
+      # Every tracked shell script, found by name or shebang; any finding fails the run.
+      - run: tools/scripts/shellcheck.sh
       # For terraform:test: `tofu test` of every module with tests (the cluster planner, dev-only flags, the dev-seed login, signed media links and the
       # migration and identity hashes), offline with mock providers or plan-only runs, so it
       # blocks merges here rather than in tofu-plan.yml (not a required check). No sign-in.
