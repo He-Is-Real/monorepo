@@ -149,6 +149,7 @@ import {
   readExceptions,
 } from './crap-report/exceptions.mjs';
 import { complexities, complexityLinter } from './crap-report/functions.mjs';
+import { ensureImage, IMAGE } from './crap-report/worker-machine-image.mjs';
 import { logLines, markdown } from './crap-report/report.mjs';
 
 export {
@@ -228,8 +229,6 @@ const TRACED_TESTS = [
   'tools/scripts/tests/media-worker-start.test.mjs',
 ];
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
-// The same image as the tests' (tools/scripts/tests/worker-machine.mjs).
-const CHECK_IMAGE = 'crap-report-worker-machine';
 
 // The traced runs' processes, stopped with the report on SIGINT or SIGTERM.
 const running = new Set();
@@ -268,38 +267,34 @@ async function tracePrepareCheck(dir) {
   writeFileSync(join(dir, 'container-startup.sh'), traceStartup('/trace'));
   const rootfs = join(repo, 'infra/worker-os/rootfs');
   const mount = (from, to) => ['-v', `${from}:${to}:ro`];
-  return (
-    (await spawnTraced('podman', [
-      'build',
-      '-q',
-      '-t',
-      CHECK_IMAGE,
-      '-f',
-      'tools/scripts/crap-report/worker-machine.Containerfile',
-      'tools/scripts/crap-report',
-    ])) &&
-    spawnTraced('podman', [
-      'run',
-      '--rm',
-      '--security-opt',
-      'label=disable',
-      ...mount(
-        join(rootfs, 'usr/libexec/worker-os/media-worker-prepare'),
-        '/usr/libexec/worker-os/media-worker-prepare',
-      ),
-      ...mount(
-        join(rootfs, 'usr/lib/worker-os/media-worker/dev.env'),
-        '/usr/lib/worker-os/media-worker/dev.env',
-      ),
-      ...mount(join(repo, dirname(PREPARE_CHECK)), '/checks'),
-      '-v',
-      `${dir}:/trace`,
-      '-e',
-      'BASH_ENV=/trace/container-startup.sh',
-      CHECK_IMAGE,
-      `/checks/${basename(PREPARE_CHECK)}`,
-    ])
-  );
+  // The same image as the tests' (tools/scripts/tests/worker-machine.mjs), built once for both.
+  try {
+    await ensureImage();
+  } catch (e) {
+    console.error(e.message);
+    return false;
+  }
+  return spawnTraced('podman', [
+    'run',
+    '--rm',
+    '--security-opt',
+    'label=disable',
+    ...mount(
+      join(rootfs, 'usr/libexec/worker-os/media-worker-prepare'),
+      '/usr/libexec/worker-os/media-worker-prepare',
+    ),
+    ...mount(
+      join(rootfs, 'usr/lib/worker-os/media-worker/dev.env'),
+      '/usr/lib/worker-os/media-worker/dev.env',
+    ),
+    ...mount(join(repo, dirname(PREPARE_CHECK)), '/checks'),
+    '-v',
+    `${dir}:/trace`,
+    '-e',
+    'BASH_ENV=/trace/container-startup.sh',
+    IMAGE,
+    `/checks/${basename(PREPARE_CHECK)}`,
+  ]);
 }
 
 const EXIT_ON = { SIGINT: 130, SIGTERM: 143 };

@@ -3,7 +3,10 @@
 // from the public halves the image carries. sshd runs it before it starts, so any doubt stops sshd
 // and nobody gets a shell (CWA-5). The real script runs unchanged on a throwaway machine
 // (./worker-machine.mjs) with the image's real public halves and the machine's identity folder and
-// /run/worker-shell as folders of the test's own. Skipped where Podman is not installed.
+// /run/worker-shell as folders of the test's own. A container has no SELinux labels, so with
+// SELinux made to look enforcing a stand-in `stat` reports each file's type from /report/types
+// (`<path> <type>` lines; a stand-in `restorecon` rewrites that file as a relabel would); the
+// script's own comparison and refusal are real. Skipped where Podman is not installed.
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
@@ -28,19 +31,38 @@ const work = workFolder('worker-shell-ca');
 const CAS = 'infra/worker-os/rootfs/usr/lib/worker-os/shell-ca';
 const devCa = readFileSync(inRepo(`${CAS}/dev.pub`), 'utf8');
 
+const KEY = '/var/lib/worker-identity/machine-key.pem';
+const COPY = '/run/worker-shell/shell-ca.pub';
+const label = (type) => `system_u:object_r:${type}:s0`;
+
+/**
+ * A stand-in stat: `stat -c %C <file>` gives the type /report/types names for the file (no line:
+ * fails, as stat does for a file it cannot label); anything else is the real stat.
+ */
+const STAT = `#!/bin/sh
+if [ "$1" = -c ] && [ "$2" = %C ] && [ $# -eq 3 ]; then
+  type=$(awk -v f="$3" '$1 == f { print $2 }' /report/types 2>/dev/null)
+  [ -n "$type" ] || { echo "stat: cannot read the context of $3" >&2; exit 1; }
+  echo "${label('$type')}"
+  exit 0
+fi
+exec /usr/bin/stat "$@"
+`;
+
 let n = 0;
 /**
  * A machine whose enrolment wrote environment (no file when undefined) and a machine key (unless
  * key is false), with the image's public halves, or cas (a folder here) in their place.
- * selinux: SELinux looks enforcing (/sys/fs/selinux/enforce); restorecon: a stand-in restorecon
- * that records what it was asked to relabel.
+ * types: SELinux looks enforcing (/sys/fs/selinux/enforce) and the files have these types
+ * ({ [path]: type }); relabel: a stand-in restorecon that records what it was asked to relabel
+ * and gives those files these types.
  */
-function machine({
+async function machine({
   environment,
   key = true,
   cas = `${inRepo(CAS)}`,
-  selinux = false,
-  restorecon = false,
+  types,
+  relabel,
 } = {}) {
   const dir = join(work, `machine-${(n += 1)}`);
   const identity = join(dir, 'identity');
@@ -58,7 +80,11 @@ function machine({
   };
   const podmanOptions = [];
   let stubs;
-  if (selinux) {
+  const lines = (t) =>
+    Object.entries(t)
+      .map(([f, type]) => `${f} ${type}\n`)
+      .join('');
+  if (types) {
     // The container hides /sys/fs/selinux; a folder of ours takes /sys/fs's place, with
     // SELinux's switch in it and room for the cgroup mount.
     const fs = join(dir, 'sys-fs');
@@ -66,16 +92,19 @@ function machine({
     mkdirSync(join(fs, 'cgroup'));
     mounts['/sys/fs'] = fs;
     podmanOptions.push('--security-opt', 'unmask=/sys/fs/selinux');
-  }
-  if (restorecon) {
     stubs = join(dir, 'stubs');
+    put(join(report, 'types'), lines(types));
+    put(join(stubs, 'stat'), STAT, 0o755);
+  }
+  if (relabel) {
+    put(join(report, 'relabelled'), lines(relabel));
     put(
       join(stubs, 'restorecon'),
-      '#!/bin/sh\necho "$*" >>/report/restorecon\n',
+      '#!/bin/sh\necho "$*" >>/report/restorecon\ncp /report/relabelled /report/types\n',
       0o755,
     );
   }
-  const r = runOnMachine({
+  const r = await runOnMachine({
     script: 'infra/worker-os/rootfs/usr/libexec/worker-os/shell-ca',
     installed: '/usr/libexec/worker-os/shell-ca',
     mounts,
@@ -96,8 +125,8 @@ function machine({
 test(
   "a machine enrolled in dev trusts dev's shell-ca: sshd gets a copy anyone may read (CWA-5)",
   { skip },
-  () => {
-    const r = machine({ environment: 'dev\n' });
+  async () => {
+    const r = await machine({ environment: 'dev\n' });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stderr, '');
     assert.deepEqual(r.written, ['shell-ca.pub']);
@@ -109,11 +138,11 @@ test(
 test(
   "a machine enrolled in prod trusts prod's shell-ca, not dev's (CWA-5)",
   { skip },
-  () => {
+  async () => {
     const cas = join(work, 'both-cas');
     put(join(cas, 'dev.pub'), devCa);
     put(join(cas, 'prod.pub'), 'ecdsa-sha2-nistp256 AAAAprod shell-ca prod\n');
-    const r = machine({ environment: ' prod \n', cas });
+    const r = await machine({ environment: ' prod \n', cas });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.ca, 'ecdsa-sha2-nistp256 AAAAprod shell-ca prod\n');
   },
@@ -136,8 +165,8 @@ const REFUSED = [
   ],
 ];
 for (const [what, environment, says] of REFUSED) {
-  test(`refuses ${what}: no shell (CWA-5)`, { skip }, () => {
-    const r = machine({ environment });
+  test(`refuses ${what}: no shell (CWA-5)`, { skip }, async () => {
+    const r = await machine({ environment });
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, says);
     assert.deepEqual(r.written, []);
@@ -147,18 +176,18 @@ for (const [what, environment, says] of REFUSED) {
 test(
   'refuses a machine whose enrolment wrote no environment: no shell (CWA-5)',
   { skip },
-  () => {
-    const r = machine();
+  async () => {
+    const r = await machine();
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /environment: No such file or directory/);
     assert.deepEqual(r.written, []);
   },
 );
 
-test('refuses an empty public half: no shell (CWA-5)', { skip }, () => {
+test('refuses an empty public half: no shell (CWA-5)', { skip }, async () => {
   const cas = join(work, 'empty-ca');
   put(join(cas, 'dev.pub'), '');
-  const r = machine({ environment: 'dev\n', cas });
+  const r = await machine({ environment: 'dev\n', cas });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /this image has no shell-ca for dev yet; no shell/);
   assert.deepEqual(r.written, []);
@@ -167,8 +196,8 @@ test('refuses an empty public half: no shell (CWA-5)', { skip }, () => {
 test(
   'refuses a machine with no machine key yet (sshd would have no host key): no shell',
   { skip },
-  () => {
-    const r = machine({ environment: 'dev\n', key: false });
+  async () => {
+    const r = await machine({ environment: 'dev\n', key: false });
     assert.equal(r.status, 1);
     assert.match(
       r.stderr,
@@ -178,38 +207,81 @@ test(
   },
 );
 
+const NO_RESTORECON =
+  "worker-shell: no restorecon; checking the files' SELinux types as they are\n";
+
 test(
-  'with SELinux enforcing and no restorecon, a host key or copy without the type sshd may read stops sshd: no shell',
+  'with SELinux enforcing and no restorecon, a host key and copy both of the type sshd may read start sshd (CWA-5)',
   { skip },
-  () => {
-    const r = machine({ environment: 'dev\n', selinux: true });
-    assert.equal(r.status, 1);
-    assert.match(
-      r.stderr,
-      /no restorecon; checking the files' SELinux types as they are/,
-    );
-    assert.match(
-      r.stderr,
-      /\/var\/lib\/worker-identity\/machine-key\.pem has SELinux type .*, not sshd_key_t; sshd could not read it; no shell/,
-    );
+  async () => {
+    const r = await machine({
+      environment: 'dev\n',
+      types: { [KEY]: 'sshd_key_t', [COPY]: 'sshd_key_t' },
+    });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, NO_RESTORECON);
+    assert.equal(r.ca, devCa);
+  },
+);
+
+for (const [what, types, file, type] of [
+  [
+    'a host key without the type sshd may read',
+    { [KEY]: 'var_lib_t', [COPY]: 'sshd_key_t' },
+    KEY,
+    'var_lib_t',
+  ],
+  [
+    'a shell-ca copy without the type sshd may read',
+    { [KEY]: 'sshd_key_t', [COPY]: 'var_run_t' },
+    COPY,
+    'var_run_t',
+  ],
+  ['a host key whose type cannot be read', { [COPY]: 'sshd_key_t' }, KEY, ''],
+]) {
+  test(
+    `with SELinux enforcing and no restorecon, ${what} stops sshd: no shell (CWA-5)`,
+    { skip },
+    async () => {
+      const r = await machine({ environment: 'dev\n', types });
+      assert.equal(r.status, 1);
+      assert.equal(
+        r.stderr.replace(/^stat: .*\n/m, ''),
+        `${NO_RESTORECON}worker-shell: ${file} has SELinux type ${type || 'unknown'}, not sshd_key_t; sshd could not read it; no shell\n`,
+      );
+    },
+  );
+}
+
+test(
+  'with SELinux enforcing, relabels the host key and the copy at every start, then checks the types they got: sshd starts (CWA-5)',
+  { skip },
+  async () => {
+    const r = await machine({
+      environment: 'dev\n',
+      types: { [KEY]: 'var_lib_t', [COPY]: 'var_run_t' },
+      relabel: { [KEY]: 'sshd_key_t', [COPY]: 'sshd_key_t' },
+    });
+    assert.equal(r.restorecon, `${KEY} ${COPY}\n`);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stderr, '');
   },
 );
 
 test(
-  'with SELinux enforcing, relabels the host key and the copy at every start, then still checks their types: no shell when they are wrong',
+  'with SELinux enforcing, a copy still of the wrong type after relabelling stops sshd: no shell (CWA-5)',
   { skip },
-  () => {
-    const r = machine({
+  async () => {
+    const r = await machine({
       environment: 'dev\n',
-      selinux: true,
-      restorecon: true,
+      types: { [KEY]: 'var_lib_t', [COPY]: 'var_run_t' },
+      relabel: { [KEY]: 'sshd_key_t', [COPY]: 'var_run_t' },
     });
-    assert.equal(
-      r.restorecon,
-      '/var/lib/worker-identity/machine-key.pem /run/worker-shell/shell-ca.pub\n',
-    );
+    assert.equal(r.restorecon, `${KEY} ${COPY}\n`);
     assert.equal(r.status, 1);
-    assert.doesNotMatch(r.stderr, /no restorecon/);
-    assert.match(r.stderr, /not sshd_key_t; sshd could not read it; no shell/);
+    assert.equal(
+      r.stderr,
+      `worker-shell: ${COPY} has SELinux type var_run_t, not sshd_key_t; sshd could not read it; no shell\n`,
+    );
   },
 );

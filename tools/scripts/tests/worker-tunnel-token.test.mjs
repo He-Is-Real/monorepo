@@ -77,7 +77,7 @@ let n = 0;
  * A machine enrolled with identity (fields left out when undefined), Google answering with token
  * unless a service in failing refuses, and kept as the copy on disk (none when undefined).
  */
-function machine({
+async function machine({
   identity = IDENTITY,
   enrolled = true,
   secret = { payload: { data: Buffer.from(TOKEN).toString('base64') } },
@@ -111,7 +111,7 @@ function machine({
   );
   for (const host of failing) put(join(paths.google, `${host}.fail`), '');
   if (kept !== undefined) put(join(paths.keep, 'tunnel-token'), kept, 0o640);
-  const r = runOnMachine({
+  const r = await runOnMachine({
     script: 'infra/worker-os/rootfs/usr/libexec/worker-os/tunnel-token',
     installed: '/usr/libexec/worker-os/tunnel-token',
     stubs,
@@ -146,8 +146,8 @@ function machine({
 test(
   "fetches the token with the machine's own certificate as the workers' account, keeps a copy only root and cloudflared can read, and (re)starts the tunnel (CWA-8a)",
   { skip },
-  () => {
-    const r = machine();
+  async () => {
+    const r = await machine();
     assert.equal(r.status, 0, r.stderr);
     // 1. The certificate, as the subject token, to the federation's provider.
     const leaf = new X509Certificate(certificate).raw.toString('base64');
@@ -195,8 +195,8 @@ test(
 test(
   'with the same token as the copy kept, leaves the copy and only makes sure the tunnel runs (CWA-8a)',
   { skip },
-  () => {
-    const r = machine({ kept: TOKEN });
+  async () => {
+    const r = await machine({ kept: TOKEN });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.kept, TOKEN);
     assert.equal(r.systemctl, '--no-block start worker-tunnel.service\n');
@@ -207,8 +207,8 @@ test(
 test(
   'a changed token replaces the copy kept and restarts the tunnel (CWA-8a)',
   { skip },
-  () => {
-    const r = machine({ kept: OLD_TOKEN });
+  async () => {
+    const r = await machine({ kept: OLD_TOKEN });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.kept, TOKEN);
     assert.equal(r.keptMode, 0o640);
@@ -250,8 +250,8 @@ for (const { what, failing, secret, says } of FAILURES) {
   test(
     `when ${what}, uses the copy kept on disk and starts the tunnel with it (CWA-8a)`,
     { skip },
-    () => {
-      const r = machine({ failing, secret, kept: OLD_TOKEN });
+    async () => {
+      const r = await machine({ failing, secret, kept: OLD_TOKEN });
       assert.equal(r.status, 0, r.stderr);
       assert.match(r.stderr, says);
       assert.match(r.stderr, /using the tunnel token kept on disk/);
@@ -263,8 +263,8 @@ for (const { what, failing, secret, says } of FAILURES) {
   test(
     `when ${what} and no copy is kept, fails and keeps nothing`,
     { skip },
-    () => {
-      const r = machine({ failing, secret });
+    async () => {
+      const r = await machine({ failing, secret });
       assert.equal(r.status, 1);
       assert.match(r.stderr, says);
       assert.deepEqual(r.keepFolder, []);
@@ -276,8 +276,8 @@ for (const { what, failing, secret, says } of FAILURES) {
 test(
   'before enrolment (no identity), fails without asking Google',
   { skip },
-  () => {
-    const r = machine({ enrolled: false });
+  async () => {
+    const r = await machine({ enrolled: false });
     assert.equal(r.status, 1);
     assert.match(
       r.stderr,
@@ -291,8 +291,8 @@ test(
 test(
   'before enrolment, still starts the tunnel with a copy kept (CWA-8a)',
   { skip },
-  () => {
-    const r = machine({ enrolled: false, kept: OLD_TOKEN });
+  async () => {
+    const r = await machine({ enrolled: false, kept: OLD_TOKEN });
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stderr, /using the tunnel token kept on disk/);
     assert.equal(r.systemctl, '--no-block start worker-tunnel.service\n');
@@ -318,8 +318,8 @@ for (const [field, name] of Object.entries(NAMES)) {
     test(
       `refuses an identity.json whose ${field} is ${kind}, without asking Google`,
       { skip },
-      () => {
-        const r = machine({ identity: { ...IDENTITY, [field]: value } });
+      async () => {
+        const r = await machine({ identity: { ...IDENTITY, [field]: value } });
         assert.equal(r.status, 1);
         assert.match(r.stderr, new RegExp(`identity.json has no ${name}`));
         assert.equal(r.curl, '');
@@ -332,8 +332,8 @@ for (const [field, name] of Object.entries(NAMES)) {
 test(
   'refuses a machine certificate it cannot read, without asking Google',
   { skip },
-  () => {
-    const r = machine({ pem: 'not a certificate\n' });
+  async () => {
+    const r = await machine({ pem: 'not a certificate\n' });
     assert.equal(r.status, 1);
     assert.match(r.stderr, /cannot read the certificate/);
     assert.equal(r.curl, '');
