@@ -31,6 +31,21 @@ export function track<T>(
   return run;
 }
 
+/**
+ * The save of `owner`'s draft `from` under way now is also draft `to`'s, until it ends: a story
+ * not created yet keeps its one save under way once its create gives it an id (draft-known.ts).
+ */
+export function follow(owner: string, from: string | null, to: string) {
+  const run = sends.get(keyOf(owner, from));
+  if (!run || from === to) return;
+  const key = keyOf(owner, to);
+  sends.set(key, run);
+  const done = () => {
+    if (sends.get(key) === run) sends.delete(key);
+  };
+  run.then(done, done);
+}
+
 /** Hears every tracked save end (a failed one with no answer); answers a way to stop hearing. */
 export function onSendEnded(listener: Ended): () => void {
   listeners.add(listener);

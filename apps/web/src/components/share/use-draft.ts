@@ -5,6 +5,7 @@ import { ApiUserProblem, ApiUserUnavailable, isNoAnswer } from '@/lib/api-user';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 import { useWhenStale } from './draft-stale';
 import { type KeptChanges, removeKept, useKeptChanges } from './draft-kept';
+import { reconcile } from './draft-known';
 import { useSaveWhenOnline } from './draft-online';
 import { type UnsentNotice, useUnsent } from './draft-unsent';
 import {
@@ -623,11 +624,17 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   useEffect(() => {
     alive.current = true;
+    // Shown again (Next keeps a page out of sight): the draft as this tab knows it now.
+    const now = reconcile(owner, state.current);
+    if (now !== state.current) {
+      commit(now);
+      if (!dirty(now)) setStatus('saved');
+    }
     return () => {
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
     };
-  }, []);
+  }, [commit, owner]);
 
   return {
     draftId: state.current.draftId,

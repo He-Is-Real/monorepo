@@ -25,7 +25,8 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
-import { leftBehind } from './draft-sends';
+import { noteCreated, noteSaved } from './draft-known';
+import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
 
@@ -216,6 +217,10 @@ export async function saveDraft({
       }
       throw err;
     }
+    // Made: from now on this draft is known by its id, its save under way included.
+    noteCreated(owner, createKey, created.id);
+    noteSaved(owner, created.id, created.version, sent);
+    follow(owner, null, created.id);
     // Gone meanwhile: its copy on this device moves to the story made. With no copy, a later
     // visit by this person replays the create (same key and body) and recovers the draft.
     if (!alive.current) return handOver(createKey, created, sent);
@@ -295,6 +300,7 @@ export async function saveDraft({
     for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
       (has as Record<string, unknown>)[k] = sent[k];
     }
+    noteSaved(owner, draftId, version, has);
     if (gone || moved()) {
       keep(owner, { ...mine, draftId, version, saved: has });
       if (gone && stillOpen(draftId))

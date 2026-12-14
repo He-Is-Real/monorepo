@@ -242,6 +242,69 @@ const unsavedLeft = (page: Page) =>
  * A saved draft, then the same story changed on another device while this tab types its own
  * words: this tab's save is refused and it asks to reload (REQ-SAV-001).
  */
+/**
+ * A story typed while its create got no answer; then, on "About", back online: the create's answer
+ * waits. Meanwhile back on the share page, more words, and away to "About" again. Answers a way
+ * to let the create's answer through.
+ */
+async function createHeldWhileTyping(page: Page): Promise<() => void> {
+  await toWrite(page);
+  const create = `${STUB_USER_URL}/v1/stories`;
+  await page.route(create, (route) =>
+    route.request().method() === 'POST'
+      ? route.abort('connectionrefused')
+      : route.fallback(),
+  );
+  await field(page, 'Title').fill('Written offline');
+  await field(page, 'Your story').fill(TEXT);
+  await expect(page.locator('[data-save-state]')).toHaveAttribute(
+    'data-save-state',
+    'offline',
+  );
+  await headerLink(page, 'About');
+  await page.unroute(create);
+  let release = () => undefined as void;
+  const released = new Promise<void>((r) => (release = r));
+  let creates = 0;
+  await page.route(create, async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    creates++;
+    if (creates === 1) await released;
+    return route.fallback();
+  });
+  await page.context().setOffline(true);
+  await page.context().setOffline(false);
+  await expect.poll(() => creates).toBe(1);
+  await writeAgain(page, TEXT, `${TEXT} Typed while it was made.`);
+  await headerLink(page, 'About');
+  await expect(page).toHaveURL(/\/about$/);
+  return release;
+}
+
+/**
+ * From another page back to writing the story with `text`, then writing `next` there: the share
+ * page comes back as it was left (Next keeps it), or starts again from its first step, as Next
+ * chooses, sometimes just after showing it as it was. The words typed stay either way.
+ */
+async function writeAgain(page: Page, text: string, next: string) {
+  await headerLink(page, 'Share your story');
+  const choose = page.getByRole('button', { name: 'Write my story' });
+  const carryOn = page.getByRole('button', {
+    name: 'Continue “Written offline”',
+  });
+  const story = field(page, 'Your story');
+  await expect(async () => {
+    if (await carryOn.isVisible()) await carryOn.click();
+    else if (await choose.isVisible()) {
+      await choose.click();
+      await page.getByRole('button', { name: 'Start writing' }).click();
+    }
+    expect([text, next]).toContain(await story.inputValue({ timeout: 1_000 }));
+    await story.fill(next, { timeout: 1_000 });
+    await expect(story).toHaveValue(next, { timeout: 1_000 });
+  }).toPass();
+}
+
 async function refusedSave(page: Page, me: Awaited<ReturnType<typeof person>>) {
   await toWrite(page);
   await field(page, 'Title').fill('Mine');
@@ -1501,57 +1564,80 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    await toWrite(page);
-    const create = `${STUB_USER_URL}/v1/stories`;
-    await page.route(create, (route) =>
-      route.request().method() === 'POST'
-        ? route.abort('connectionrefused')
-        : route.fallback(),
-    );
-    await field(page, 'Title').fill('Written offline');
-    await field(page, 'Your story').fill(TEXT);
-    await expect(page.locator('[data-save-state]')).toHaveAttribute(
-      'data-save-state',
-      'offline',
-    );
-    await headerLink(page, 'About');
-    await page.unroute(create);
-    // The create reaches the stub; its answer waits until released.
-    let release = () => undefined as void;
-    const released = new Promise<void>((r) => (release = r));
-    let creates = 0;
-    await page.route(create, async (route) => {
-      if (route.request().method() !== 'POST') return route.fallback();
-      creates++;
-      if (creates === 1) await released;
-      return route.fallback();
-    });
-    await page.context().setOffline(true);
-    await page.context().setOffline(false);
-    await expect.poll(() => creates).toBe(1);
-
-    // Back on the share page meanwhile: more words, then away again. The page comes back as it
-    // was left (Next keeps it), or starts again from its first step, as Next chooses.
-    await headerLink(page, 'Share your story');
-    const choose = page.getByRole('button', { name: 'Write my story' });
-    await expect(async () => {
-      if (await choose.isVisible()) {
-        await choose.click();
-        await page.getByRole('button', { name: 'Start writing' }).click();
-      }
-      await expect(field(page, 'Your story')).toHaveValue(TEXT, {
-        timeout: 1_000,
-      });
-    }).toPass();
-    await field(page, 'Your story').fill(`${TEXT} Typed while it was made.`);
-    await headerLink(page, 'About');
-    await expect(page).toHaveURL(/\/about$/);
+    const release = await createHeldWhileTyping(page);
     release();
     await expect
       .poll(async () => (await me.stories()).map((x) => x.body))
       .toEqual([`${TEXT} Typed while it was made.`]);
     await expect.poll(() => unsavedLeft(page)).toBe(false);
     expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('back on the share page after a story was created by itself and its words saved: carrying on saves, with no ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeldWhileTyping(page);
+    release();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed while it was made.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+
+    await writeAgain(
+      page,
+      `${TEXT} Typed while it was made.`,
+      `${TEXT} And carried on.`,
+    );
+    await saved(page);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${TEXT} And carried on.`,
+    ]);
+  });
+
+  test('back online again while the words typed during a create are on their way: still one save at a time, and nothing asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeldWhileTyping(page);
+    // The save after the create reaches the stub; the first one's answer waits until released.
+    let releaseSave = () => undefined as void;
+    const saveReleased = new Promise<void>((r) => (releaseSave = r));
+    let patches = 0;
+    let onTheirWay = 0;
+    let most = 0;
+    await page.route(`${STUB_USER_URL}/v1/stories/**`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      patches++;
+      most = Math.max(most, ++onTheirWay);
+      if (patches === 1) await saveReleased;
+      const response = await route.fetch();
+      onTheirWay--;
+      await route.fulfill({ response });
+    });
+    release();
+    await expect.poll(() => patches).toBe(1);
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+    releaseSave();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed while it was made.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(most).toBe(1);
+    expect(patches).toBe(1);
+
+    await writeAgain(
+      page,
+      `${TEXT} Typed while it was made.`,
+      `${TEXT} And carried on.`,
+    );
+    await saved(page);
+    await expect(askedToReload(page)).toHaveCount(0);
+    expect(most).toBe(1);
   });
 
   test('back online on another page while the share page’s own save is still on its way: that save is the only one, and nothing is left unsaved or asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({

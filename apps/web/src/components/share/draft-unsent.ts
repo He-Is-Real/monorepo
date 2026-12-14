@@ -9,7 +9,8 @@ import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
 import { keepUnsaved } from './draft-kept';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
-import { onSendEnded, track, underway } from './draft-sends';
+import { reconcile } from './draft-known';
+import { follow, onSendEnded, track, underway } from './draft-sends';
 import {
   dirty,
   forgetSubmitted,
@@ -247,7 +248,6 @@ export function useUnsent(
 
   const watch = useCallback(
     (save: (signal: AbortSignal) => Promise<boolean>) => {
-      const id = state.current.draftId;
       // The quiet tries' budget spent: no further save; the last failure stands.
       if (budget.current !== null && budget.current <= 0) {
         resend.current = false;
@@ -258,34 +258,25 @@ export function useUnsent(
       if (budget.current !== null) budget.current--;
       const mine = new AbortController();
       cancel.current = mine;
-      // A save of this draft already under way elsewhere (a page's resend when back online):
-      // this one waits, then goes on from what it ended with (its id, version, what it saved).
-      const under = underway(owner, id);
-      const adopt = (last: Stored | undefined) => {
-        const s = state.current;
-        if (!last || (s.draftId !== null && s.draftId !== last.draftId)) return;
-        const { draftId, version, saved, createKey, createSent } = last;
-        state.current = {
-          ...s,
-          draftId,
-          version,
-          saved,
-          createKey,
-          createSent,
-        };
+      // Goes on from what this tab knows of the draft now (draft-known.ts), not from what the
+      // page held: it may have been out of sight while a page's resend created or saved it.
+      const know = () => {
+        state.current = reconcile(owner, state.current);
       };
-      const ready = under
-        ? under.then(
-            (r) => adopt((r as Sent | undefined)?.last),
-            () => undefined,
-          )
-        : Promise.resolve();
-      // This save is that draft's one under way too, so a page's resend joins it.
-      return track(
-        owner,
-        id,
-        ready.then(() => save(mine.signal)),
-      )
+      know();
+      const id = state.current.draftId;
+      // A save of this draft already under way elsewhere (a page's resend when back online):
+      // this one waits, then goes on from what that one ended with.
+      const under = underway(owner, id);
+      const ready = under ? under.then(know, know) : Promise.resolve();
+      // This save is that draft's one under way too, so a page's resend joins it, under its id
+      // once it has one.
+      const run = ready.then(() => {
+        const now = state.current.draftId;
+        if (now !== null) follow(owner, id, now);
+        return save(mine.signal);
+      });
+      return track(owner, id, run)
         .catch((err: unknown) => {
           failed.current = err;
           if (id) failedOf.current.set(id, err);
