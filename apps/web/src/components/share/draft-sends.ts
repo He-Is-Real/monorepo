@@ -1,0 +1,40 @@
+/**
+ * One save at a time for each of a person's drafts in this tab, whoever started it: the share
+ * flow's "Share my …" notice and quiet tries (draft-unsent.ts), or a page's resend when back
+ * online (leave-warning.ts; REQ-SAV-007). A save that starts while another of the same draft is
+ * under way waits for it, or joins it, and so never races it with an old version (REQ-SAV-001);
+ * a story not created yet is one draft too (no id), so it is never created twice (REQ-SAV-003).
+ */
+const sends = new Map<string, Promise<unknown>>();
+type Ended = (owner: string, id: string | null, result: unknown) => void;
+const listeners = new Set<Ended>();
+
+const keyOf = (owner: string, id: string | null) => `${owner}\n${id ?? ''}`;
+
+/** The save of `owner`'s draft `id` (null: the story not created yet) under way, if any. */
+export const underway = (owner: string, id: string | null) =>
+  sends.get(keyOf(owner, id));
+
+/** `run` is that draft's one save until it ends; then each listener hears what it answered. */
+export function track<T>(
+  owner: string,
+  id: string | null,
+  run: Promise<T>,
+): Promise<T> {
+  const key = keyOf(owner, id);
+  sends.set(key, run);
+  const done = (result?: unknown) => {
+    if (sends.get(key) === run) sends.delete(key);
+    for (const listener of listeners) listener(owner, id, result);
+  };
+  run.then(done, () => done());
+  return run;
+}
+
+/** Hears every tracked save end (a failed one with no answer); answers a way to stop hearing. */
+export function onSendEnded(listener: Ended): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}

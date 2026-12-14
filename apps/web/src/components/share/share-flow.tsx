@@ -118,7 +118,7 @@ function SignedInFlow({
   const nav = useStepNav();
   const { step, setStep, go, moved } = nav;
   const guard = useLeaveGuard();
-  useShareOpen();
+  useShareOpen(draft.draftId);
   /** Where to go back to after the consent step, when a save or submission asked for it. */
   const resumeAt = useRef<Step | null>(null);
   /** The draft id this visit's address holds (?draft=…), so it's written only when it changes. */

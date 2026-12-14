@@ -2,6 +2,7 @@
 
 import { SignOutButton, useAuth, useUser } from '@clerk/react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Popover } from 'radix-ui';
 import {
   cloneElement,
@@ -157,7 +158,7 @@ export function SignedInAccount({
             {name}
           </Text>
         </Text>
-        <a
+        <Link
           href="/account"
           className="mb-2 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -172,7 +173,7 @@ export function SignedInAccount({
             <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
           </svg>
           My profile
-        </a>
+        </Link>
         {signOut(
           <Button variant="outline" className="w-full">
             Sign out

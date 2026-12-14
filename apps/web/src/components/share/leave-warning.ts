@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
 import { PREFIX } from '@/lib/share-storage';
+import { track, underway } from './draft-sends';
 import { sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
 import { shareApi } from './share-api';
@@ -17,16 +18,19 @@ import { shareApi } from './share-api';
  * browser's own "Leave site?" question; no words of our own (browsers show only theirs). Moving
  * between the site's pages stays in the page and Back is left alone: neither asks.
  *
- * When the browser is back online on a page without the share flow, each kept draft is sent by
- * itself with the usual save (`sendKept`: its version, never overwriting); one changed elsewhere
- * stays kept, and the share page asks to reload when it is carried on. With the share flow open,
- * its own resend does it (draft-online.ts), so nothing is sent twice.
+ * When the browser is back online, on any page, each kept draft is sent by itself with the usual
+ * save (`sendKept`: its version, never overwriting; a story not created yet is created, once);
+ * one changed elsewhere stays kept, and the share page asks to reload when it is carried on. The
+ * draft the share flow has open is its own to send (draft-online.ts), and every save of a draft
+ * is the only one under way (draft-sends.ts), so nothing is sent twice.
  */
 
 /** Set when the page itself loads another page that brings the person back (the terms). */
 let onPurpose = false;
-/** How many share flows are on the page now (`useShareOpen`). */
-let shareOpen = 0;
+/** The draft each share flow on the page has open (null: a story not created yet). */
+const openInShare = new Map<object, string | null>();
+const isOpenInShare = (id: string | null) =>
+  [...openInShare.values()].includes(id);
 
 /** To the terms of use's own page, which brings the person back to this draft: nothing is asked. */
 export function toTermsKeepingWords() {
@@ -73,26 +77,48 @@ export function unsavedWords(owner: string): boolean {
   return false;
 }
 
-/** The ids of `owner`'s drafts kept in this tab with changes the server hasn't got. */
-function draftsToSend(owner: string): string[] {
-  const ids: string[] = [];
+/** `owner`'s drafts kept in this tab with changes the server hasn't got (null: not created yet). */
+function draftsToSend(owner: string): (string | null)[] {
+  const ids: (string | null)[] = [];
   try {
     for (const [, value] of keptOf(owner))
-      if (isDirtyDraft(value) && value.draftId) ids.push(value.draftId);
+      if (isDirtyDraft(value)) ids.push(value.draftId);
   } catch {
     // storage blocked or garbled: nothing to send
   }
   return ids;
 }
 
-/** The share flow is on the page: its own resend handles being back online. */
-export function useShareOpen() {
+/** The share flow has draft `draftId` open: its own resend sends it when back online. */
+export function useShareOpen(draftId: string | null) {
+  const me = useRef({}).current;
   useEffect(() => {
-    shareOpen++;
+    openInShare.set(me, draftId);
     return () => {
-      shareOpen--;
+      openInShare.delete(me);
     };
-  }, []);
+  }, [me, draftId]);
+}
+
+/** Sends `owner`'s kept drafts, one at a time, each as that draft's only save (draft-sends.ts). */
+async function sendAll(
+  api: ApiUser,
+  owner: string,
+  alive: { current: boolean },
+) {
+  const calls = shareApi(api);
+  for (const id of draftsToSend(owner)) {
+    if (!alive.current) return;
+    if (isOpenInShare(id)) continue;
+    const under = underway(owner, id);
+    // Already being sent (an earlier "online", or the notice's Try again): that one stands.
+    if (under) await under.catch(() => undefined);
+    // A failure leaves that draft kept, for the next time.
+    else
+      await track(owner, id, sendKept(calls, owner, id, alive)).catch(
+        () => undefined,
+      );
+  }
 }
 
 /**
@@ -110,15 +136,7 @@ export function useKeptWords(owner: string | null, api: ApiUser | null) {
       e.returnValue = '';
     };
     const online = () => {
-      if (!api || shareOpen > 0) return;
-      const calls = shareApi(api);
-      void (async () => {
-        // One at a time, each the usual save; a failure leaves that draft kept.
-        for (const id of draftsToSend(owner)) {
-          if (!alive.current) return;
-          await sendKept(calls, owner, id, alive).catch(() => undefined);
-        }
-      })();
+      if (api) void sendAll(api, owner, alive);
     };
     // Back from the page loaded on purpose (the browser's back-forward cache): ask again.
     const back = () => {
