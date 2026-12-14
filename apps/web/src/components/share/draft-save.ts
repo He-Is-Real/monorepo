@@ -25,6 +25,7 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
+import { leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
 
@@ -112,10 +113,10 @@ function keepCreated(
   s: Stored,
   created: { id: string; version: number },
   sent: StoryFields,
-): false {
+): Stored {
   const kept = readStored(owner, null) ?? s;
   removeStored(owner, null);
-  keep(owner, {
+  const next: Stored = {
     ...kept,
     draftId: created.id,
     version: created.version,
@@ -124,8 +125,9 @@ function keepCreated(
     createSent: null,
     format: s.format,
     picture: null,
-  });
-  return false;
+  };
+  keep(owner, next);
+  return next;
 }
 
 /** Saves what's on this device; true when the server has it all. Throws a refusal to show. */
@@ -161,6 +163,27 @@ export async function saveDraft({
    */
   const newest = () => (readStored(owner, null) ?? state.current).local;
   /**
+   * The share page put out of sight meanwhile (Next keeps a page left in the background, its
+   * effects stopped): `alive` is false, but this is still its draft. What a save answers then
+   * goes on its copy on this device, for a page's resend to send the rest (leave-warning.ts), and
+   * on the hidden page's own state, for when it is shown again.
+   */
+  const stillOpen = (draftId: string | null) =>
+    generation.current === token.gen && state.current.draftId === draftId;
+  /** A create answered while the page was out of sight: its copy, with the newest words, moves. */
+  const handOver = (
+    createKey: string,
+    created: { id: string; version: number },
+    sent: StoryFields,
+  ): false => {
+    // Only while that copy is still this person's (never one forgotten for another person).
+    if (readStored(owner, null)?.createKey !== createKey) return false;
+    const next = keepCreated(owner, state.current, created, sent);
+    if (stillOpen(null)) state.current = next;
+    leftBehind(owner);
+    return false;
+  };
+  /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
    */
@@ -193,11 +216,13 @@ export async function saveDraft({
       }
       throw err;
     }
-    // Gone meanwhile: the copy on this device (with the key and body) stays, so a later
-    // visit by this person replays the create and recovers the draft.
-    if (!alive.current) return false;
-    if (moved() || state.current.draftId !== null)
-      return keepCreated(owner, s, created, sent);
+    // Gone meanwhile: its copy on this device moves to the story made. With no copy, a later
+    // visit by this person replays the create (same key and body) and recovers the draft.
+    if (!alive.current) return handOver(createKey, created, sent);
+    if (moved() || state.current.draftId !== null) {
+      keepCreated(owner, s, created, sent);
+      return false;
+    }
     token.id = created.id; // the same draft, now with its id
     const latest = newest();
     removeStored(owner, null);
@@ -249,6 +274,37 @@ export async function saveDraft({
     }
     throw err;
   };
+  /** A save answered: the draft's new version, and what the server now has. */
+  const saved = (
+    s: Stored,
+    draftId: string,
+    version: number,
+    patch: Record<string, unknown>,
+    sent: StoryFields,
+  ): 'next' | false => {
+    // The share page left meanwhile: the answer still goes on this tab's copy, if it is still
+    // there (never one forgotten for another person), so a later send starts from it.
+    const gone = !alive.current;
+    const mine = gone
+      ? readStored(owner, draftId)
+      : moved()
+        ? (readStored(owner, draftId) ?? s)
+        : state.current;
+    if (!mine) return false;
+    const has = { ...mine.saved };
+    for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
+      (has as Record<string, unknown>)[k] = sent[k];
+    }
+    if (gone || moved()) {
+      keep(owner, { ...mine, draftId, version, saved: has });
+      if (gone && stillOpen(draftId))
+        state.current = { ...state.current, version, saved: has };
+      if (gone) leftBehind(owner);
+      return false;
+    }
+    commit({ ...state.current, version, saved: has });
+    return 'next';
+  };
   /** What changed since the last save, sent as a merge patch at the draft's version. */
   const save = async (
     s: Stored,
@@ -276,25 +332,7 @@ export async function saveDraft({
         patch,
         signal,
       );
-      // The share page left meanwhile: the answer still goes on this tab's copy, if it is still
-      // there (never one forgotten for another person), so a later send starts from it.
-      const gone = !alive.current;
-      const mine = gone
-        ? readStored(owner, draftId)
-        : moved()
-          ? (readStored(owner, draftId) ?? s)
-          : state.current;
-      if (!mine) return false;
-      const saved = { ...mine.saved };
-      for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
-        (saved as Record<string, unknown>)[k] = sent[k];
-      }
-      if (gone || moved()) {
-        keep(owner, { ...mine, draftId, version, saved });
-        return false;
-      }
-      commit({ ...state.current, version, saved });
-      return 'next';
+      return saved(s, draftId, version, patch, sent);
     } catch (err) {
       if (!alive.current || moved()) return false;
       return refused(err, draftId, retried);

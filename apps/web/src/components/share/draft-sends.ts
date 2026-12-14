@@ -38,3 +38,22 @@ export function onSendEnded(listener: Ended): () => void {
     listeners.delete(listener);
   };
 }
+
+type Behind = (owner: string) => void;
+const behind = new Set<Behind>();
+
+/**
+ * A share page put out of sight (Next keeps a page left in the background) had a save answered:
+ * `owner`'s words it still had are now kept on this device, for a page's resend to send.
+ */
+export function leftBehind(owner: string) {
+  for (const listener of behind) listener(owner);
+}
+
+/** Hears `leftBehind`; answers a way to stop hearing. */
+export function onLeftBehind(listener: Behind): () => void {
+  behind.add(listener);
+  return () => {
+    behind.delete(listener);
+  };
+}

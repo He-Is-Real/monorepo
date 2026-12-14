@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
 import { PREFIX } from '@/lib/share-storage';
-import { track, underway } from './draft-sends';
+import { onLeftBehind, track, underway } from './draft-sends';
 import { type Sent, sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
 import { shareApi } from './share-api';
@@ -27,6 +27,12 @@ import { shareApi } from './share-api';
 
 /** Set when the page itself loads another page that brings the person back (the terms). */
 let onPurpose = false;
+/**
+ * Who the header says is signed in now. A send of kept words goes on while they still are, even
+ * when the header's control is put on the page again as the person moves between pages.
+ */
+let signedIn: string | null = null;
+
 /** The draft each share flow on the page has open (null: a story not created yet). */
 const openInShare = new Map<object, string | null>();
 const isOpenInShare = (id: string | null) =>
@@ -134,11 +140,22 @@ async function sendAll(
  * On every page, for the person signed in (`owner`, as the share flow names them, with `api`):
  * the browser's question while words aren't saved, and sending kept drafts when back online.
  */
-export function useKeptWords(owner: string | null, api: ApiUser | null) {
+export function useKeptWords(
+  owner: string | null | undefined,
+  api: ApiUser | null,
+) {
   useEffect(() => {
+    // Not known yet (still loading): what was known stands.
+    if (owner === undefined) return;
+    signedIn = owner;
     if (!owner) return;
     onPurpose = false;
-    const alive = { current: true };
+    // Gone only once someone else, or nobody, is signed in (not when this control is remounted).
+    const alive = {
+      get current() {
+        return signedIn === owner;
+      },
+    };
     const ask = (e: BeforeUnloadEvent) => {
       if (onPurpose || !unsavedWords(owner)) return;
       e.preventDefault();
@@ -151,11 +168,16 @@ export function useKeptWords(owner: string | null, api: ApiUser | null) {
     const back = () => {
       onPurpose = false;
     };
+    // A share page's save answered after the page was put out of sight (a story made, words
+    // saved): what that page still had is kept on this device, and sent from here while online.
+    const stopHearing = onLeftBehind((who) => {
+      if (who === owner && navigator.onLine) online();
+    });
     window.addEventListener('beforeunload', ask);
     window.addEventListener('online', online);
     window.addEventListener('pageshow', back);
     return () => {
-      alive.current = false;
+      stopHearing();
       window.removeEventListener('beforeunload', ask);
       window.removeEventListener('online', online);
       window.removeEventListener('pageshow', back);

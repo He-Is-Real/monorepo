@@ -1530,11 +1530,19 @@ test.describe('behaviour', () => {
     await page.context().setOffline(false);
     await expect.poll(() => creates).toBe(1);
 
-    // Back on the share page meanwhile: more words, then away again.
+    // Back on the share page meanwhile: more words, then away again. The page comes back as it
+    // was left (Next keeps it), or starts again from its first step, as Next chooses.
     await headerLink(page, 'Share your story');
-    await page.getByRole('button', { name: 'Write my story' }).click();
-    await page.getByRole('button', { name: 'Start writing' }).click();
-    await expect(field(page, 'Your story')).toHaveValue(TEXT);
+    const choose = page.getByRole('button', { name: 'Write my story' });
+    await expect(async () => {
+      if (await choose.isVisible()) {
+        await choose.click();
+        await page.getByRole('button', { name: 'Start writing' }).click();
+      }
+      await expect(field(page, 'Your story')).toHaveValue(TEXT, {
+        timeout: 1_000,
+      });
+    }).toPass();
     await field(page, 'Your story').fill(`${TEXT} Typed while it was made.`);
     await headerLink(page, 'About');
     await expect(page).toHaveURL(/\/about$/);

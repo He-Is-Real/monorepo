@@ -40,7 +40,7 @@ export function AccountControl({ apiUserUrl }: { apiUserUrl?: string }) {
   );
   useForgetOthersShareStorage(isLoaded, isSignedIn ? userId : null);
   // Words not yet saved, on every page: the browser's question, and sent when back online.
-  const owner = (isLoaded && isSignedIn && userId) || null;
+  const owner = isLoaded ? (isSignedIn && userId) || null : undefined;
   const api = useMemo(
     () =>
       owner && apiUserUrl
@@ -278,7 +278,7 @@ export function FixtureSignedInAccount({
   const userId = held ? undefined : signedOut ? null : E2E_FIXTURE_USER_ID;
   useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
   usePublishPersonalSession(userId, apiUserUrl, e2eFixtureToken);
-  useFixtureKeptWords(!!userId, apiUserUrl);
+  useFixtureKeptWords(userId, apiUserUrl);
   if (signedOut) return <SignedOutAccount />;
   return (
     <SignedInAccount
@@ -297,12 +297,17 @@ export function FixtureSignedInAccount({
  * e2e fixture: words not yet saved, for the fixture person as the share flow names them (its
  * token, share-client.tsx), with the stub api-user.
  */
-function useFixtureKeptWords(signedIn: boolean, apiUserUrl?: string) {
-  const [owner, setOwner] = useState<string | null>(null);
+function useFixtureKeptWords(
+  userId: string | null | undefined,
+  apiUserUrl?: string,
+) {
+  // Undefined while not known yet (as Clerk loading).
+  const [owner, setOwner] = useState<string | null>();
   useEffect(() => {
-    if (!signedIn) return setOwner(null);
+    if (userId === undefined) return;
+    if (!userId) return setOwner(null);
     void e2eFixtureToken().then(setOwner);
-  }, [signedIn]);
+  }, [userId]);
   const api = useMemo(
     () => (owner && apiUserUrl ? apiUser(apiUserUrl, e2eFixtureToken) : null),
     [owner, apiUserUrl],
