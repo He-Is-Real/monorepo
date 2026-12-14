@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-13
+Where the build is, in plain words. **Last updated:** 2026-12-14
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -171,7 +171,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
 - ✅ Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript
-- 🟡 Transcribing each video or audio story when it is sent for review: the transcript's place in the database, the job that asks for it once the video host has the file, saving the transcript and sending its captions to the video host are built, and approval doesn't wait for it; these jobs wait in a queue of their own that only a worker with transcription turned on takes, off on a PC unless a developer turns it on by hand; the speech-to-text program for the Raspberry Pi and PCs is built and published with each update, and a PC can transcribe when a developer turns it on; the worker machines now carry the worker, which the Raspberry Pi starts by itself with transcription on, while a PC takes no jobs unless a developer starts it; left: Joel making the worker's published package public, then trying it on dev
+- ✅ Transcribing each video or audio story when it is sent for review, on the Raspberry Pi, with captions on the video and the transcript saved; tried on dev
 - ✅ Site search finds a published story by the words of its transcript
 - ✅ "Download my data" includes each file's transcript
 - ✅ The "Transcript" button beside Share on a story page, opening the timed paragraphs beside or under the player
