@@ -124,19 +124,24 @@ export function readStored(owner: string, id: string | null): Stored | null {
   }
 }
 
-export function writeStored(owner: string, s: Stored) {
+/** Keeps `s` in this tab; false when storage refused (the words then live on the page only). */
+export function writeStored(owner: string, s: Stored): boolean {
   try {
     window.sessionStorage.setItem(KEY(owner, s.draftId), JSON.stringify(s));
+    return true;
   } catch {
     // Storage blocked: the text still lives on screen and goes to the server.
+    return false;
   }
 }
 
-export function removeStored(owner: string, id: string | null) {
+/** Forgets the copy kept under `id`; false when storage refused (an older copy stays). */
+export function removeStored(owner: string, id: string | null): boolean {
   try {
     window.sessionStorage.removeItem(KEY(owner, id));
+    return true;
   } catch {
-    // nothing to do
+    return false;
   }
 }
 

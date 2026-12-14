@@ -5,6 +5,7 @@ import { track, underway } from './draft-sends';
 import { sendKept } from './draft-unsent';
 import type { MyStory, ShareApi, StoryFields } from './share-api';
 import { useDraft } from './use-draft';
+import { forgetShareStorageExcept } from '@/lib/share-storage';
 
 // REQ-SAV-007, REQ-SAV-001 (DH13): Next keeps a page the person moved away from mounted but
 // hidden (cacheComponents, React's Activity). A page's resend can then create or save the share
@@ -26,7 +27,11 @@ function fakeApi() {
     version: 0,
     fields: null,
   };
-  const gates: { create?: Promise<void>; edit?: Promise<void> } = {};
+  const gates: {
+    create?: Promise<void>;
+    edit?: Promise<void>;
+    story?: Promise<void>;
+  } = {};
   const api = {
     create: jest.fn(async (sent: StoryFields) => {
       await gates.create;
@@ -55,6 +60,7 @@ function fakeApi() {
       },
     ),
     story: jest.fn(async (): Promise<MyStory> => {
+      await gates.story;
       const f = server.fields as StoryFields;
       return {
         id: 'story_1',
@@ -74,7 +80,7 @@ function fakeApi() {
     }),
   } as unknown as ShareApi;
   /** The next create (or save) waits until the answer is let through. */
-  const hold = (what: 'create' | 'edit') => {
+  const hold = (what: 'create' | 'edit' | 'story') => {
     let go = () => undefined as void;
     gates[what] = new Promise<void>((r) => (go = r));
     return () => {
@@ -429,6 +435,68 @@ describe('The share page shown again after a save of its own answered out of sig
 
     expect(valueOf('Your story')).toBe('First. Mine. Newest.');
     expect(fake.server.fields?.body).toBe('First. Mine. Newest.');
+    expect(status()).toBe('saved');
+  });
+
+  it('signed out while a read and a save of the draft are on their way: their answers keep nothing in this tab (REQ-SAV-007)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    const letSave = fake.hold('edit');
+    type('Your story', 'First. More.');
+    await press('Save now');
+    expect(fake.edits).toHaveLength(1);
+    const letRead = fake.hold('story');
+    await press('Continue'); // read again, held
+    type('Your story', 'First.'); // as saved: nothing kept
+    // Signed out: the page goes, and the tab forgets everything the share flow kept.
+    view.unmount();
+    forgetShareStorageExcept(null);
+    letRead();
+    await settle();
+    letSave();
+    await settle();
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it('signed out while only a read of the draft is on its way: its answer keeps nothing in this tab (REQ-SAV-007)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    const letRead = fake.hold('story');
+    await press('Continue');
+    view.unmount();
+    forgetShareStorageExcept(null);
+    letRead();
+    await settle();
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it('words changed back to what was saved, when the device couldn’t forget the older copy, stay and are sent once the page is shown again (REQ-SAV-007, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    (fake.api.edit as jest.Mock).mockRejectedValueOnce(
+      new ApiUserUnavailable('No answer'),
+    );
+    type('Your story', 'First. Older edit.');
+    await press('Save now');
+    expect(status()).toBe('offline');
+    // Back to what was saved; the device refuses to forget the older copy.
+    const forget = jest
+      .spyOn(Storage.prototype, 'removeItem')
+      .mockImplementation(() => {
+        throw new Error('SecurityError');
+      });
+    type('Your story', 'First.');
+    forget.mockRestore();
+    view.rerender(<Page api={fake.api} shown={false} />);
+
+    await resendOf(fake, 'story_1'); // the older copy: "First. Older edit."
+    expect(fake.server.fields?.body).toBe('First. Older edit.');
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    await settle();
+
+    expect(valueOf('Your story')).toBe('First.');
+    expect(fake.server.fields?.body).toBe('First.');
     expect(status()).toBe('saved');
   });
 });

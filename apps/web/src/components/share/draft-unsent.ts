@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
+import { stillHere } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
 import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
@@ -92,6 +93,7 @@ export async function sendKept(
 ): Promise<Sent> {
   const kept = readStored(owner, draftId);
   if (!kept || !dirty(kept)) return { outcome: 'sent' };
+  const here = stillHere(owner);
   const state = { current: kept };
   const conflict = { current: false };
   let unread: Unsent['unread'];
@@ -135,7 +137,7 @@ export async function sendKept(
         unread = readFailure(err);
         return 'unreadable';
       }
-      if (!alive.current) return 'unreadable';
+      if (!alive.current || !here()) return 'unreadable';
       if (story.status !== 'editing') {
         forgetSubmitted(owner, id);
         return 'submitted';
@@ -416,11 +418,12 @@ export function useUnsent(
 
   const story = useCallback(
     async (from: ShareApi, id: string) => {
+      const here = stillHere(owner);
       const under = underway(owner, id);
       if (under) await under.catch(() => undefined);
       const read = await from.story(id);
-      // Put on the page: this tab knows the draft now (draft-known.ts).
-      noteSaved(owner, id, read.version);
+      // Put on the page: this tab knows the draft now (draft-known.ts), if they're still here.
+      if (here()) noteSaved(owner, id, read.version);
       return read;
     },
     [owner],
