@@ -339,11 +339,11 @@ export function saveFailure(err: unknown): {
         ? (referenceOf(err) ?? newReference())
         : null,
     message: needs
-      ? 'Your story is kept on this device. Please agree to the latest version to save it.'
+      ? 'Please agree to the latest version to save your story.'
       : plainMessage(
           err,
-          'Your story couldn’t be saved. It’s kept on this device; try again.',
-          'Your story is kept on this device.',
+          'Your story couldn’t be saved. Please try again.',
+          'Not saved yet. It will save when you’re back online.',
         ),
   };
 }

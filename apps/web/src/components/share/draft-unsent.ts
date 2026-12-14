@@ -228,9 +228,14 @@ export function useUnsent(
     [resend, state],
   );
 
-  /** The check after draft `id`'s refused save couldn't read it (draft-stale.ts). */
+  /**
+   * The check after draft `id`'s refused save couldn't read it (draft-stale.ts). A check that
+   * began before "Share my …" may end after: that draft's notice, if shown, says why.
+   */
   const readFailed = useCallback((id: string, err: unknown) => {
-    unreadOf.current.set(id, readFailure(err));
+    const unread = readFailure(err);
+    unreadOf.current.set(id, unread);
+    setUnsent((u) => (u?.draftId === id ? { ...u, changed: true, unread } : u));
   }, []);
 
   /** Another quiet try may start: tries left, not refused, and a failure that may pass by itself. */
@@ -257,7 +262,8 @@ export function useUnsent(
     async (flush: () => Promise<boolean>, still: () => boolean) => {
       failed.current = null;
       const id = state.current.draftId;
-      if (id) unreadOf.current.delete(id);
+      // A read that failed while the ask to reload stands (the latch) is still why: kept.
+      if (id && !conflict.current) unreadOf.current.delete(id);
       // A save already under way is the first of the three tries.
       budget.current = cancel.current ? MAX_TRIES - 1 : MAX_TRIES;
       // The time limit cancels the save under way: it counts as no answer, with its reference.

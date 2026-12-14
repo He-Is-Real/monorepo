@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-13
+Where the build is, in plain words. **Last updated:** 2026-12-14
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -82,6 +82,7 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 - ✅ Drafts save on their own, with "Save Draft and Exit"
 - ✅ A draft changed in another tab asks to reload; nothing is merged, a video finishing processing doesn't interrupt, and Reload keeps the person's unsaved words to copy or discard
 - ✅ A draft that couldn't be saved while offline saves by itself when the connection comes back
+- ✅ Save messages say only whether the story is saved, not where it's kept, and closing the page with words not yet saved asks first
 - ✅ A draft that won't open, or a draft's last changes not yet saved when a new story starts, is said plainly, with Try again
 - ✅ Limits on how much and how often people can share, and how big a picture can be (admins can change them)
 - ✅ My submissions: see each story's status, edit or delete it

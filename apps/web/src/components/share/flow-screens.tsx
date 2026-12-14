@@ -64,7 +64,7 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
       <Heading level={2} role="alert" className="mb-3">
         Something went wrong
       </Heading>
-      <p>Please try again later. Anything you wrote on this device is kept.</p>
+      <p>Please try again later. Anything you wrote is kept.</p>
       <ErrorReference className="mt-1 mb-6" />
       <button type="button" className={primary} onClick={onRetry}>
         Try again

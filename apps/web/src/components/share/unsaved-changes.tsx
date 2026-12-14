@@ -50,9 +50,9 @@ export function UnsavedChanges({
           Your unsaved changes
         </Heading>
         <Text size="small" tone="quiet" className="mt-1">
-          Your story was changed somewhere else, so these words from this tab
-          weren’t saved. They stay here until you discard them. Copy anything
-          you want back into your story.
+          Your story was changed somewhere else, so these words weren’t saved.
+          They stay here until you discard them. Copy anything you want back
+          into your story.
         </Text>
         <ul className="mt-4 space-y-4">
           {changes.map((k, i) => (

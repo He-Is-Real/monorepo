@@ -176,6 +176,25 @@ const askedToReload = (page: Page) =>
     .filter({ hasText: 'Reload to see the latest version' });
 
 /**
+ * Closes the page as a person closing the tab would (REQ-SAV-008): the type of the browser's own
+ * question if one is asked (it's dismissed, so the page stays), or null when the page just closes.
+ */
+async function closeAsks(page: Page): Promise<string | null> {
+  let asked: string | null = null;
+  const onDialog = (d: { type(): string; dismiss(): Promise<void> }) => {
+    asked = d.type();
+    void d.dismiss();
+  };
+  page.on('dialog', onDialog);
+  await page.close({ runBeforeUnload: true });
+  await expect
+    .poll(() => asked !== null || page.isClosed(), { timeout: 10_000 })
+    .toBe(true);
+  page.off('dialog', onDialog);
+  return asked;
+}
+
+/**
  * A saved draft, then the same story changed on another device while this tab types its own
  * words: this tab's save is refused and it asks to reload (REQ-SAV-001).
  */
@@ -808,6 +827,10 @@ test.describe('behaviour', () => {
     await expect(field(page, 'Title')).toHaveValue('From my phone');
     await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
     const panel = unsavedPanel(page);
+    await expect(panel).toContainText(
+      'Your story was changed somewhere else, so these words weren’t saved.',
+    );
+    await expect(panel).not.toContainText('this tab');
     await expect(panel).toContainText('My new title');
     await expect(panel).toContainText(`${TEXT} Mine.`);
     await expect(panel.getByRole('alert')).toHaveCount(0);
@@ -885,6 +908,8 @@ test.describe('behaviour', () => {
         Object.keys(window.sessionStorage).filter((k) => k.includes(':kept:')),
       ),
     ).toEqual([]);
+    // Sent: closing the page asks nothing.
+    expect(await closeAsks(page)).toBeNull();
   });
 
   test('a draft whose save got no answer while offline saves by itself once back online, with no press (REQ-SAV-007)', async ({
@@ -1054,7 +1079,10 @@ test.describe('behaviour', () => {
       'offline',
     );
     await expect(page.locator('[data-save-state]')).toContainText(
-      'Your story is kept on this device',
+      'Not saved yet. It will save when you’re back online.',
+    );
+    await expect(page.locator('[data-save-state]')).not.toContainText(
+      'this device',
     );
     // A reload while it's down keeps the text (this tab's storage).
     await page.reload();
@@ -1069,7 +1097,7 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
   });
 
-  test('offline while writing: the offline line shows, the save status says the story is kept, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
+  test('offline while writing: the offline line shows, the save status says it will save when back online, nothing is greyed out, and it saves by itself once back (REQ-ERR-046, REQ-ERR-047, REQ-SAV-007)', async ({
     context,
     page,
     request,
@@ -1084,7 +1112,9 @@ test.describe('behaviour', () => {
     await page.getByLabel('Your story').fill(TEXT);
     const status = page.locator('[data-save-state]');
     await expect(status).toHaveAttribute('data-save-state', 'offline');
-    await expect(status).toContainText('Your story is kept on this device.');
+    await expect(status).toContainText(
+      'Not saved yet. It will save when you’re back online.',
+    );
     // Buttons stay as they are: nothing is greyed out because the browser is offline.
     await expect(
       page.getByRole('button', { name: 'Continue', exact: true }),
@@ -1098,6 +1128,62 @@ test.describe('behaviour', () => {
     await expect(line).toBeEmpty();
     await saved(page);
     expect((await me.stories())[0]).toMatchObject({ title: 'Offline' });
+  });
+
+  test('closing the page while words aren’t saved yet brings the browser’s own question; once saved, nothing is asked (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    // Moving between steps in the page asks nothing.
+    let asked = false;
+    page.on('dialog', () => {
+      asked = true;
+    });
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Start writing' }).click();
+    await step(page, 'Write your story');
+    expect(asked).toBe(false);
+
+    await page.context().setOffline(true);
+    await field(page, 'Your story').fill(`${TEXT} Written offline.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    expect(await closeAsks(page)).toBe('beforeunload');
+    // Dismissed: the page and its words stay.
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} Written offline.`,
+    );
+
+    await page.context().setOffline(false);
+    await saved(page);
+    expect((await me.stories())[0].body).toBe(`${TEXT} Written offline.`);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('after a refused save, the page’s own Reload asks nothing, and nor does closing the page once reloaded (REQ-SAV-008, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    // Asked to reload, this tab's words aren't saved: closing asks first.
+    expect(await closeAsks(page)).toBe('beforeunload');
+    let asked = false;
+    page.on('dialog', () => {
+      asked = true;
+    });
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    expect(asked).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
   });
 
   test('text one person left in a shared tab is never shown to the next person (REQ-ACC-010)', async ({
@@ -1796,7 +1882,7 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034)', async ({
+  test('“Share my …” while the open draft’s last changes haven’t reached us: tried again quietly three times, then the new story’s first step says so with the call’s reference, and Try again sends them; closing the page asks first until it has (REQ-SHR-169, REQ-SHR-170, REQ-ERR-010, REQ-ERR-033, REQ-ERR-034, REQ-SAV-008)', async ({
     page,
     request,
   }) => {
@@ -1855,6 +1941,9 @@ test.describe('behaviour', () => {
     await expect.poll(() => traces.length - before).toBe(4);
     await expect(reference).toHaveText(referenceOfTrace(traces.at(-1)));
     await expect(notice).toBeVisible();
+    // That draft's words aren't saved: closing the page asks first (REQ-SAV-008).
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await expect(notice).toBeVisible();
 
     await page.unroute(save);
     await notice.getByRole('button', { name: 'Try again' }).click();
@@ -1864,6 +1953,8 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Start writing' }).click();
     await step(page, 'Write your story');
     await expect(page.getByLabel('Title')).toHaveValue('');
+    // Everything saved: closing the page asks nothing.
+    expect(await closeAsks(page)).toBeNull();
   });
 
   /**
@@ -2334,6 +2425,74 @@ test.describe('behaviour', () => {
       await expect(
         notice.getByRole('button', { name: 'Try again' }),
       ).toHaveCount(0);
+      expect(patches).toBe(1);
+      expect((await me.stories())[0]).toMatchObject({
+        title: 'Other tab',
+        body: TEXT,
+      });
+    });
+  }
+
+  for (const ended of ['before', 'after'] as const) {
+    test(`“Share my …” after the open draft’s save was refused as changed in another tab and its check’s read failed ${ended} “Share my …”: the new story’s notice asks to reload with that read’s message and reference (REQ-SAV-001, REQ-ERR-010, REQ-ERR-016, REQ-SHR-170)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, {
+        ...SIGNED_UP,
+        testimony: 3,
+        stories: [
+          {
+            id: 'unsent',
+            title: 'Words on the way',
+            body: TEXT,
+            primaryFormat: 'written',
+          },
+        ],
+      });
+      await page.goto(SHARE);
+      await page
+        .getByRole('button', { name: 'Continue “Words on the way”' })
+        .click();
+      await step(page, 'Write your story');
+      const [story] = await me.stories();
+      await me.editElsewhere(story.id, story.version, { title: 'Other tab' });
+      const save = `${STUB_USER_URL}/v1/stories/unsent`;
+      let patches = 0;
+      await page.route(save, (route) => {
+        if (route.request().method() === 'PATCH') patches++;
+        return route.fallback();
+      });
+      // The read answers at once, or only once the new story's notice shows.
+      const traces = await failingRead(page, ended === 'before' ? 0 : 4_000);
+      await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+      await expect.poll(() => traces.length).toBe(1);
+      if (ended === 'before') {
+        // Asked to reload only once the check's read has ended.
+        await expect(askedToReload(page)).toBeVisible();
+      }
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'Prepare your story');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await step(page, 'How would you like to share?');
+      await page.getByRole('button', { name: 'Write my story' }).click();
+      await step(page, 'Prepare your story');
+
+      const notice = page.locator('[data-unsent]');
+      await expect(notice).toContainText(
+        'This story was changed in another tab or window. Reload to see the latest version.',
+      );
+      await expect(notice).toContainText(
+        'Something went wrong. Please try again later.',
+        { timeout: 10_000 },
+      );
+      await expect(notice.locator('[data-reference-value]')).toHaveText(
+        referenceOfTrace(traces[0]),
+      );
+      await expect(
+        notice.getByRole('button', { name: 'Try again' }),
+      ).toHaveCount(0);
+      expect(traces).toHaveLength(1);
       expect(patches).toBe(1);
       expect((await me.stories())[0]).toMatchObject({
         title: 'Other tab',

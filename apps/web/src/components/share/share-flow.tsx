@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
-import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import { type Account, type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
@@ -31,6 +30,7 @@ import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
 import { goToStep, StepNav, stepOrder, useStepNav } from './step-nav';
 import { LeaveGuardProvider, useLeaveGuard } from './recorder/leave-guard';
+import { toTermsKeepingWords, useLeaveWarning } from './leave-warning';
 import { usePictureGate } from './story-picture';
 import { failure } from './submit-problems';
 import { UnsentNotice } from './unsent-notice';
@@ -114,6 +114,7 @@ function SignedInFlow({
 }) {
   const calls = useMemo(() => shareApi(api), [api]);
   const draft = useDraft(calls, owner);
+  useLeaveWarning(owner);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
   const { step, setStep, go, moved } = nav;
@@ -299,11 +300,11 @@ function SignedInFlow({
 
   // A save or submission was refused until the person agrees (a newer version was saved while they
   // wrote): the testimony consent's step, then back to where they were; the terms of use on their
-  // own page, coming back to this draft. The draft stays on this device meanwhile.
+  // own page, coming back to this draft. The draft stays in this tab meanwhile.
   const askAgreement = useCallback(
     async (which: 'testimony-consent' | 'terms-of-use', from: Step) => {
       if (which === 'terms-of-use') {
-        goToTermsAgreement();
+        toTermsKeepingWords();
         return;
       }
       try {
