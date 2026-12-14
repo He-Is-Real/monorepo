@@ -5,6 +5,7 @@ node = "24" # same major as .nvmrc; pnpm comes from package.json's packageManage
 kubeconform = "0.8.0"
 opentofu = "1.13.2"
 gitleaks = "8.30.1"
+shfmt = "3.15.0" # the CRAP report's bash syntax trees
 # Vendor CLIs used by hand (docs/tooling-and-accounts.md). CI doesn't need them.
 "npm:clerk" = "4.1.0"
 "npm:@bunny.net/cli" = "0.21.1"
