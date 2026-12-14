@@ -1319,7 +1319,8 @@ test.describe('behaviour', () => {
     await headerLink(page, 'Share your story');
     await page.getByRole('button', { name: 'Continue “Mine”' }).click();
     await expect(askedToReload(page)).toBeVisible();
-    expect(patches).toBe(1);
+    // The share page's own save of the kept copy is refused too: the newer version stands.
+    expect((await me.stories())[0].body).toBe(`${TEXT} From my phone.`);
   });
 
   test('the browser’s Back from the share page while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({

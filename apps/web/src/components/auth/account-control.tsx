@@ -39,7 +39,7 @@ export function AccountControl({ apiUserUrl }: { apiUserUrl?: string }) {
   );
   useForgetOthersShareStorage(isLoaded, isSignedIn ? userId : null);
   // Words not yet saved, on every page: the browser's question, and sent when back online.
-  const owner = isLoaded && isSignedIn ? userId : null;
+  const owner = (isLoaded && isSignedIn && userId) || null;
   const api = useMemo(
     () =>
       owner && apiUserUrl
