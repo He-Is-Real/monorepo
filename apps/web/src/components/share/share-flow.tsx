@@ -30,7 +30,7 @@ import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
 import { goToStep, StepNav, stepOrder, useStepNav } from './step-nav';
 import { LeaveGuardProvider, useLeaveGuard } from './recorder/leave-guard';
-import { toTermsKeepingWords, useLeaveWarning } from './leave-warning';
+import { toTermsKeepingWords, useShareOpen } from './leave-warning';
 import { usePictureGate } from './story-picture';
 import { failure } from './submit-problems';
 import { UnsentNotice } from './unsent-notice';
@@ -118,7 +118,7 @@ function SignedInFlow({
   const nav = useStepNav();
   const { step, setStep, go, moved } = nav;
   const guard = useLeaveGuard();
-  useLeaveWarning(owner, guard);
+  useShareOpen();
   /** Where to go back to after the consent step, when a save or submission asked for it. */
   const resumeAt = useRef<Step | null>(null);
   /** The draft id this visit's address holds (?draft=…), so it's written only when it changes. */

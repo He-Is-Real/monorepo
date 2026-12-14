@@ -73,7 +73,7 @@ type Sent =
  * elsewhere or the check after a refusal couldn't read it, `kept` when it can't be sent as it is
  * (a cleared title). Throws a failure to show.
  */
-async function sendKept(
+export async function sendKept(
   api: ShareApi,
   owner: string,
   draftId: string,
