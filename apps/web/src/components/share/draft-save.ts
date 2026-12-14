@@ -77,6 +77,8 @@ export interface SaveContext {
   /** Asks to reload (a second `412` in a row). */
   stop: () => void;
   whenStale: () => Promise<StaleOutcome>;
+  /** Cancels this save's call under way, which then counts as no answer (REQ-SHR-169). */
+  signal?: AbortSignal;
 }
 
 /** A draft no longer open: its copy on this device, kept only while the server lacks some of it. */
@@ -138,6 +140,7 @@ export async function saveDraft({
   setStatus,
   stop,
   whenStale,
+  signal,
 }: SaveContext): Promise<boolean> {
   // Another draft opened while this save waited for an answer: what the answer says belongs to
   // the draft this save started for, kept in its copy on this device, never to the one open.
@@ -169,7 +172,12 @@ export async function saveDraft({
     setStatus('saving');
     let created;
     try {
-      created = await api.create(sent, createKey, s.format ?? 'written');
+      created = await api.create(
+        sent,
+        createKey,
+        s.format ?? 'written',
+        signal,
+      );
     } catch (err) {
       if (!alive.current) return false;
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
@@ -255,7 +263,12 @@ export async function saveDraft({
     setStatus('saving');
     try {
       const sent = normalise(s.local);
-      const { version } = await api.edit(draftId, s.version ?? 0, patch);
+      const { version } = await api.edit(
+        draftId,
+        s.version ?? 0,
+        patch,
+        signal,
+      );
       if (!alive.current) return false;
       const mine = moved() ? (readStored(owner, draftId) ?? s) : state.current;
       const saved = { ...mine.saved };
@@ -292,6 +305,15 @@ export async function saveDraft({
   }
   return !moved() && !dirty(state.current);
 }
+
+/** What a read of the story that failed shows: its message and reference (REQ-ERR-016). */
+export const readFailure = (err: unknown) => ({
+  message: plainMessage(
+    err,
+    'The latest version couldn’t be loaded. Please try again.',
+  ),
+  reference: isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
+});
 
 /**
  * What a failed save shows: the agreement it waits for (plan 4e), the reference of a failure on

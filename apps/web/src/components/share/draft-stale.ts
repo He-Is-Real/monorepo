@@ -21,6 +21,11 @@ export interface StaleContext {
   setStatus: (status: SaveStatus) => void;
   /** Why the story couldn't be read (shown with the conflict), or null: it could. */
   showRead: (err: unknown) => void;
+  /**
+   * The read failed, told even once the draft is no longer open: a draft put away by "Share my …"
+   * keeps why for its notice (draft-unsent.ts).
+   */
+  readFailed: (id: string, err: unknown) => void;
   /** Asks to reload. */
   stop: () => void;
 }
@@ -32,7 +37,7 @@ export interface StaleContext {
  */
 export function useWhenStale(o: StaleContext) {
   const { api, owner, state, alive, conflict, again, timer } = o;
-  const { token, isCurrent, commit, setStatus, showRead, stop } = o;
+  const { token, isCurrent, commit, setStatus, showRead, readFailed, stop } = o;
   /**
    * The check under way, shared by every write of the same draft refused meanwhile; a check for
    * a draft no longer open is never joined (the hook's `replaced` drops it).
@@ -64,6 +69,7 @@ export function useWhenStale(o: StaleContext) {
       try {
         story = await api.story(id);
       } catch (err) {
+        readFailed(id, err);
         if (!isCurrent(mine)) return 'overtaken';
         unread.current = true;
         // Still asked to reload, with why the story couldn't be read.
@@ -114,6 +120,7 @@ export function useWhenStale(o: StaleContext) {
     commit,
     setStatus,
     showRead,
+    readFailed,
     stop,
   ]);
 
