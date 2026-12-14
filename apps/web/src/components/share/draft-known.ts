@@ -1,3 +1,4 @@
+import type { ShareHold } from '@/lib/share-storage';
 import {
   createdWith,
   readKnown,
@@ -20,19 +21,18 @@ import {
 
 /** The story first sent under `createKey` was created as draft `id`, at `version`. */
 export function noteCreated(
-  owner: string,
+  hold: ShareHold,
   createKey: string,
   id: string,
   version: number,
 ) {
-  writeKnown(owner, id, { version, createKey });
+  writeKnown(hold, id, { version, createKey });
 }
 
 /** Draft `id` is at `version` on our server (as this tab last saved it). */
-export function noteSaved(owner: string, id: string, version: number) {
-  const was = readKnown(owner, id);
-  if (!was || was.version <= version)
-    writeKnown(owner, id, { ...was, version });
+export function noteSaved(hold: ShareHold, id: string, version: number) {
+  const was = readKnown(hold.owner, id);
+  if (!was || was.version <= version) writeKnown(hold, id, { ...was, version });
 }
 
 /** The draft id `s` is, or was created as (null: not created yet). */

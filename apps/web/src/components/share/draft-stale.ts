@@ -1,5 +1,5 @@
 import { type MutableRefObject, useCallback, useRef } from 'react';
-import { forgetSubmitted, type Stored } from './draft-storage';
+import { type Commit, forgetSubmitted, type Stored } from './draft-storage';
 import { unchangedSince } from './draft-save';
 import type { DraftToken } from './draft-token';
 import type { MyStory, ShareApi } from './share-api';
@@ -17,7 +17,7 @@ export interface StaleContext {
   timer: MutableRefObject<ReturnType<typeof setTimeout> | null>;
   token: () => DraftToken;
   isCurrent: (token: DraftToken) => boolean;
-  commit: (next: Stored) => void;
+  commit: Commit;
   setStatus: (status: SaveStatus) => void;
   /** Why the story couldn't be read (shown with the conflict), or null: it could. */
   showRead: (err: unknown) => void;
@@ -95,7 +95,7 @@ export function useWhenStale(o: StaleContext) {
       if (unchangedSince(story, s.saved, s.picture)) {
         // Only something else moved it on (e.g. a video finishing processing): carry on.
         conflict.current = false;
-        commit({ ...s, version: story.version });
+        commit({ ...s, version: story.version }, mine.hold);
         return 'same';
       }
       setStatus('conflict');

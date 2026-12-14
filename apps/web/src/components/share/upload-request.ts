@@ -8,7 +8,7 @@ import {
   StaleVersion,
 } from '@/lib/api-user';
 import type { AgreementName } from '@/lib/legal-text';
-import { PREFIX } from '@/lib/share-storage';
+import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 import type { StaleOutcome } from './use-draft';
 
@@ -72,7 +72,8 @@ function writeAttempt(
 ) {
   try {
     if (a) {
-      window.sessionStorage.setItem(
+      setShareItem(
+        holdOf(owner),
         attemptKey(owner, slot, draftId),
         JSON.stringify(a),
       );

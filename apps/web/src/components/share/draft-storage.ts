@@ -1,5 +1,10 @@
 import { newIdempotencyKey } from '@/lib/api-user';
-import { PREFIX } from '@/lib/share-storage';
+import {
+  holdOf,
+  PREFIX,
+  setShareItem,
+  type ShareHold,
+} from '@/lib/share-storage';
 import { removeKept } from './draft-kept';
 import {
   mergePatch,
@@ -39,6 +44,12 @@ export interface Stored {
 }
 
 /**
+ * Puts `next` on the page and keeps it on this device, under `hold` (share-storage.ts): taken
+ * when the read, save or create that answered with `next` started, or now for typing.
+ */
+export type Commit = (next: Stored, hold: ShareHold) => void;
+
+/**
  * A submission being tried: its Idempotency-Key, the story version it was sent at and its body
  * (plan 4e: the social media sharing consent's version, if ticked), all sent again as they were.
  */
@@ -74,15 +85,9 @@ export function readKnown(owner: string, draftId: string): Known | null {
   }
 }
 
-export function writeKnown(owner: string, draftId: string, known: Known) {
-  try {
-    window.sessionStorage.setItem(
-      KNOWN_KEY(owner, draftId),
-      JSON.stringify(known),
-    );
-  } catch {
-    // Storage blocked: the page goes on from what it holds.
-  }
+/** Storage blocked, or its person forgotten since `hold`: the page goes on from what it holds. */
+export function writeKnown(hold: ShareHold, draftId: string, known: Known) {
+  setShareItem(hold, KNOWN_KEY(hold.owner, draftId), JSON.stringify(known));
 }
 
 /** The draft was sent: what this tab knew of it goes. */
@@ -124,16 +129,12 @@ export function readStored(owner: string, id: string | null): Stored | null {
   }
 }
 
-/** Keeps `s` in this tab; false when storage refused (the words then live on the page only). */
-export function writeStored(owner: string, s: Stored): boolean {
-  try {
-    window.sessionStorage.setItem(KEY(owner, s.draftId), JSON.stringify(s));
-    return true;
-  } catch {
-    // Storage blocked: the text still lives on screen and goes to the server.
-    return false;
-  }
-}
+/**
+ * Keeps `s` in this tab for `hold`'s person; false when storage refused (the words then live on
+ * the page only) or that person was forgotten since `hold` was taken (signed out).
+ */
+export const writeStored = (hold: ShareHold, s: Stored): boolean =>
+  setShareItem(hold, KEY(hold.owner, s.draftId), JSON.stringify(s));
 
 /** Forgets the copy kept under `id`; false when storage refused (an older copy stays). */
 export function removeStored(owner: string, id: string | null): boolean {
@@ -207,13 +208,11 @@ export function beginSubmit(
     version,
     ...(share ? { share } : {}),
   };
-  try {
-    window.sessionStorage.setItem(
-      SUBMIT_KEY(owner, draftId),
-      JSON.stringify(attempt),
-    );
-  } catch {
-    // storage blocked: kept for this call only
-  }
+  // Storage blocked: kept for this call only.
+  setShareItem(
+    holdOf(owner),
+    SUBMIT_KEY(owner, draftId),
+    JSON.stringify(attempt),
+  );
   return attempt;
 }

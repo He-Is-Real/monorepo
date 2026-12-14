@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
-import { stillHere } from '@/lib/share-storage';
+import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
 import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
@@ -93,7 +93,8 @@ export async function sendKept(
 ): Promise<Sent> {
   const kept = readStored(owner, draftId);
   if (!kept || !dirty(kept)) return { outcome: 'sent' };
-  const here = stillHere(owner);
+  // Every write this send makes carries what it was taken with (share-storage.ts).
+  const hold = holdOf(owner);
   const state = { current: kept };
   const conflict = { current: false };
   let unread: Unsent['unread'];
@@ -103,12 +104,12 @@ export async function sendKept(
    * top of this tab's copy as it is now, so words written there since this save read it stay
    * (REQ-SHR-034).
    */
-  const commit = (next: Stored) => {
+  const commit = (next: Stored, from: ShareHold) => {
     const was = state.current.draftId;
     const now = (next.draftId === was && readStored(owner, was)) || next;
     const { draftId, version, saved, createKey, createSent } = next;
     state.current = { ...now, draftId, version, saved, createKey, createSent };
-    if (dirty(state.current)) writeStored(owner, state.current);
+    if (dirty(state.current)) writeStored(from, state.current);
     else removeStored(owner, draftId);
   };
   const saved = await saveDraft({
@@ -137,14 +138,14 @@ export async function sendKept(
         unread = readFailure(err);
         return 'unreadable';
       }
-      if (!alive.current || !here()) return 'unreadable';
+      if (!alive.current || !stillHeld(hold)) return 'unreadable';
       if (story.status !== 'editing') {
         forgetSubmitted(owner, id);
         return 'submitted';
       }
       const s = state.current;
       if (unchangedSince(story, s.saved, s.picture)) {
-        commit({ ...s, version: story.version });
+        commit({ ...s, version: story.version }, hold);
         return 'same';
       }
       conflict.current = true;
@@ -411,19 +412,20 @@ export function useUnsent(
     if (!was?.changed) return;
     const kept = readStored(owner, was.draftId);
     // Not read since the refusal: what this tab last saved stands for the latest.
-    if (kept) keepUnsaved(owner, was.draftId, kept, was.latest ?? kept.saved);
+    if (kept)
+      keepUnsaved(holdOf(owner), was.draftId, kept, was.latest ?? kept.saved);
     removeStored(owner, was.draftId);
     setUnsent((u) => (u === was ? null : u));
   }, [owner, unsent]);
 
   const story = useCallback(
     async (from: ShareApi, id: string) => {
-      const here = stillHere(owner);
+      const hold = holdOf(owner);
       const under = underway(owner, id);
       if (under) await under.catch(() => undefined);
       const read = await from.story(id);
       // Put on the page: this tab knows the draft now (draft-known.ts), if they're still here.
-      if (here()) noteSaved(owner, id, read.version);
+      noteSaved(hold, id, read.version);
       return read;
     },
     [owner],

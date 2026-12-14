@@ -1,6 +1,10 @@
 import React, { Activity } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { ApiUserUnavailable, StaleVersion } from '@/lib/api-user';
+import {
+  ApiUserProblem,
+  ApiUserUnavailable,
+  StaleVersion,
+} from '@/lib/api-user';
 import { track, underway } from './draft-sends';
 import { sendKept } from './draft-unsent';
 import type { MyStory, ShareApi, StoryFields } from './share-api';
@@ -498,5 +502,79 @@ describe('The share page shown again after a save of its own answered out of sig
     expect(valueOf('Your story')).toBe('First.');
     expect(fake.server.fields?.body).toBe('First.');
     expect(status()).toBe('saved');
+  });
+});
+
+describe('Signed out while the share page is still on screen', () => {
+  // Sign out clears the tab's share keys on the click, before the page goes.
+  const signOut = () => act(async () => forgetShareStorageExcept(null));
+
+  async function carriedOn(fake: ReturnType<typeof fakeApi>) {
+    fake.server.version = 1;
+    fake.server.fields = {
+      title: 'Written before',
+      body: 'First.',
+      description: '',
+      bylineName: '',
+      themeIds: [],
+    };
+    render(<Page api={fake.api} shown />);
+    await press('Continue');
+    expect(valueOf('Your story')).toBe('First.');
+  }
+
+  it('a create refused after it keeps nothing in this tab (REQ-SAV-007)', async () => {
+    const fake = fakeApi();
+    let refuse = () => undefined as void;
+    (fake.api.create as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_, no) => {
+          refuse = () =>
+            no(
+              new ApiUserProblem({
+                type: 'about:blank',
+                title: 'Not allowed',
+                status: 422,
+              }),
+            );
+        }),
+    );
+    render(<Page api={fake.api} shown />);
+    type('Title', 'Mine');
+    type('Your story', 'Words.');
+    await press('Save now');
+    await signOut();
+    refuse();
+    await settle();
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it('a save refused as changed, then its read, keep nothing in this tab (REQ-SAV-007, REQ-SAV-001)', async () => {
+    const fake = fakeApi();
+    await carriedOn(fake);
+    // Moved on elsewhere with the same words (as a video finishing would).
+    fake.server.version = 2;
+    const letRead = fake.hold('story');
+    type('Your story', 'First. More.');
+    await press('Save now');
+    await settle();
+    expect(fake.api.story).toHaveBeenCalledTimes(2);
+    await signOut();
+    letRead();
+    await settle();
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it('a save answered after it keeps nothing in this tab (REQ-SAV-007)', async () => {
+    const fake = fakeApi();
+    await carriedOn(fake);
+    const letSave = fake.hold('edit');
+    type('Your story', 'First. More.');
+    await press('Save now');
+    type('Your story', 'First. More. Most.');
+    await signOut();
+    letSave();
+    await settle();
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
   });
 });

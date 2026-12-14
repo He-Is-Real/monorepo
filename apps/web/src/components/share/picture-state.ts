@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { PREFIX } from '@/lib/share-storage';
+import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
 import { type Photo, type Prepared, release } from './picture-file';
 import type { StoryPicture } from './share-api';
 
@@ -123,7 +123,8 @@ export function keepPictureName(
 ) {
   try {
     if (kept)
-      window.sessionStorage.setItem(
+      setShareItem(
+        holdOf(owner),
         nameKey(owner, draftId),
         JSON.stringify(kept),
       );

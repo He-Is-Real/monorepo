@@ -6,25 +6,46 @@
 export const PREFIX = 'heisreal:share:';
 
 /**
- * Each time this tab forgot people's share keys: whose it kept (`keep`, everyone else's gone), or
- * whose alone it forgot (`only`). An answer that arrives after its person was forgotten here
- * writes nothing for them (`stillHere`).
+ * Whose share keys this tab keeps now, each with the number it was taken on with: forgetting
+ * someone takes them off; taking them on again (the same person signing back in) gives a new
+ * number. Only the people kept now are here: nothing of anyone forgotten stays.
  */
-const forgotten: { keep?: string | null; only?: string }[] = [];
+const kept = new Map<string, number>();
+let taken = 0;
 
 /**
- * For work that starts now for `owner` (a read or a save of their draft): whether they are still
- * the one whose keys this tab keeps, asked before the answer writes anything under their keys.
- * Signing out, another person signing in, or their account deleted, since then: false.
+ * What every write under a person's keys carries (`setShareItem`): who it's for, and the number
+ * they were kept with when the work that writes started. Take it when a read, a save or a create
+ * starts (an answer then writes with it), or just before writing, for a write from typing.
  */
-export function stillHere(owner: string): () => boolean {
-  const since = forgotten.length;
-  return () =>
-    forgotten
-      .slice(since)
-      .every((f) =>
-        f.only !== undefined ? f.only !== owner : f.keep === owner,
-      );
+export interface ShareHold {
+  readonly owner: string;
+  readonly epoch: number | undefined;
+}
+
+/** For work starting now for `owner`. */
+export const holdOf = (owner: string): ShareHold => ({
+  owner,
+  epoch: kept.get(owner),
+});
+
+/** False once its person was forgotten here since it was taken (signed out, account deleted). */
+export const stillHeld = (hold: ShareHold) =>
+  hold.epoch !== undefined && kept.get(hold.owner) === hold.epoch;
+
+/**
+ * The one way the submit flow writes to this tab's storage: under `hold`'s person's keys only,
+ * and nothing once they were forgotten since `hold` was taken. False when refused or blocked.
+ */
+export function setShareItem(hold: ShareHold, key: string, value: string) {
+  if (!stillHeld(hold) || !key.startsWith(`${PREFIX}${hold.owner}:`))
+    return false;
+  try {
+    window.sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false; // storage blocked or full
+  }
 }
 
 /**
@@ -33,9 +54,10 @@ export function stillHere(owner: string): () => boolean {
  * sign-out leaves the page before telling it): whoever is signed in now, or nobody, is enough.
  */
 export function forgetShareStorageExcept(owner: string | null) {
-  // The same person kept again changes nothing (each share page visit asks).
-  if (forgotten.at(-1)?.keep !== owner || forgotten.at(-1)?.only !== undefined)
-    forgotten.push({ keep: owner });
+  // The same person kept again keeps their number (each share page visit asks).
+  for (const someone of [...kept.keys()])
+    if (someone !== owner) kept.delete(someone);
+  if (owner !== null && !kept.has(owner)) kept.set(owner, ++taken);
   try {
     const store = window.sessionStorage;
     for (let i = store.length - 1; i >= 0; i--) {
@@ -54,7 +76,7 @@ export function forgetShareStorageExcept(owner: string | null) {
 
 /** Forgets what the submit flow kept in this tab for `owner` only (their account was deleted). */
 export function forgetShareStorageOf(owner: string) {
-  forgotten.push({ only: owner });
+  kept.delete(owner);
   try {
     const store = window.sessionStorage;
     for (let i = store.length - 1; i >= 0; i--) {

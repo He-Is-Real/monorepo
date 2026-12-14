@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiUserProblem, ApiUserUnavailable, isNoAnswer } from '@/lib/api-user';
-import { forgetShareStorageExcept } from '@/lib/share-storage';
+import {
+  forgetShareStorageExcept,
+  holdOf,
+  type ShareHold,
+} from '@/lib/share-storage';
 import { useWhenStale } from './draft-stale';
 import { type KeptChanges, useKeptChanges } from './draft-kept';
 import { useCatchUp } from './draft-catch-up';
@@ -13,10 +17,12 @@ import {
   canCreate,
   readFailure,
   saveDraft,
+  asRead,
   saveFailure,
   unchangedSince,
 } from './draft-save';
 import {
+  type Commit,
   dirty,
   forgetSubmitted,
   readStored,
@@ -260,18 +266,19 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    * The one guard (draft-token.ts): every await below takes a token when it starts and asks
    * `isCurrent` before it writes state, status, an error or this tab's copy of the open draft.
    */
-  const open = useRef<OpenDraft>({ state, generation, alive }).current;
+  const open = useRef<OpenDraft>({ owner, state, generation, alive }).current;
+  open.owner = owner;
   const token = useCallback(() => tokenOf(open), [open]);
   const isCurrent = useCallback(
     (t: DraftToken) => isCurrentOf(open, t),
     [open],
   );
 
-  const commit = useCallback(
-    (next: Stored) => {
+  const commit = useCallback<Commit>(
+    (next, hold) => {
       state.current = next;
       unwritten.current = !(dirty(next) || !next.draftId
-        ? writeStored(owner, next)
+        ? writeStored(hold, next)
         : removeStored(owner, next.draftId)); // the server has it all
       render((n) => n + 1);
     },
@@ -317,7 +324,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     forgetShareStorageExcept(owner);
     const stored = readStored(owner, null);
     if (stored && !state.current.draftId) {
-      commit(stored);
+      commit(stored, holdOf(owner));
       setStatus(canCreate(stored.local, stored.format) ? 'unsaved' : 'idle');
     }
   }, [commit, owner]);
@@ -382,10 +389,13 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           }
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
             // No attempt to keep the choice; the person chooses again.
-            commit({
-              ...state.current,
-              local: { ...state.current.local, themeIds: [] },
-            });
+            commit(
+              {
+                ...state.current,
+                local: { ...state.current.local, themeIds: [] },
+              },
+              mine.hold,
+            );
             setThemesChanged((n) => n + 1);
           }
           const failed = saveFailure(err);
@@ -415,14 +425,14 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     (change: Partial<StoryFields>) => {
       if (wait.current()) return;
       const s = state.current;
-      commit({ ...s, local: { ...s.local, ...change } });
+      commit({ ...s, local: { ...s.local, ...change } }, holdOf(owner));
       // Asked to reload: the text stays on screen, and nothing is saved until then.
       if (conflict.current) return;
       setStatus(s.draftId ? 'saving' : 'unsaved');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
     },
-    [commit, flush],
+    [commit, flush, owner],
   );
 
   /**
@@ -431,24 +441,18 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    * latest is shown.
    */
   const catchUp = useCallback(
-    (story: MyStory, stored: Stored): boolean => {
+    (story: MyStory, stored: Stored, hold: ShareHold): boolean => {
       if (stored.version === story.version) return true;
-      if (!dirty(state.current)) {
-        const server = fieldsOf(story);
-        commit({
-          ...state.current,
-          local: server,
-          saved: server,
-          version: story.version,
-          picture: story.image?.path ?? null,
-        });
-        return true;
-      }
-      if (!unchangedSince(story, stored.saved, stored.picture)) {
+      const s = state.current;
+      if (dirty(s) && !unchangedSince(story, stored.saved, stored.picture)) {
         stop();
         return false;
       }
-      commit({ ...state.current, version: story.version });
+      // Nothing unsaved: the latest is shown. Else only its version moved on.
+      const next = dirty(s)
+        ? { ...s, version: story.version }
+        : asRead(s, story);
+      commit(next, hold);
       return true;
     },
     [commit, stop],
@@ -472,34 +476,26 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   /** Puts a draft just read on the page (`load`); false when it has been submitted meanwhile. */
   const install = useCallback(
-    (id: string, story: MyStory): boolean => {
+    (id: string, story: MyStory, hold: ShareHold): boolean => {
       if (story.status !== 'editing') {
         forgetSubmitted(owner, id);
         return false;
       }
       if (id !== state.current.draftId) replaced();
       setSubmittedBefore(!!story.submittedAt);
-      const server = fieldsOf(story);
       const stored = readStored(owner, id);
       if (!stored) {
-        commit({
-          draftId: id,
-          version: story.version,
-          saved: server,
-          local: server,
-          createKey: null,
-          createSent: null,
-          format: story.primaryFormat,
-          picture: story.image?.path ?? null,
-        });
+        const format = story.primaryFormat;
+        const none = { createKey: null, createSent: null, format };
+        commit(asRead({ ...state.current, draftId: id, ...none }, story), hold);
         setStatus('saved');
         return true;
       }
       // Text from before a reload: carry on from it. If the story changed since and this tab
       // has unsaved changes, the same check as after a 412 (KC-24): only a version moved on by
       // something else carries on; anything changed asks to reload. With none, show the latest.
-      commit({ ...stored, draftId: id, format: story.primaryFormat });
-      if (!catchUp(story, stored)) return true;
+      commit({ ...stored, draftId: id, format: story.primaryFormat }, hold);
+      if (!catchUp(story, stored, hold)) return true;
       setStatus(dirty(state.current) ? 'saving' : 'saved');
       if (dirty(state.current)) void flush();
       return true;
@@ -530,7 +526,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       if (!alive.current) return false;
       // Another draft or a new story was asked for, or opened, meanwhile: this answer changes nothing.
       if (!still()) return null;
-      return install(id, story);
+      return install(id, story, from.hold);
     },
     [api, flush, install, isCurrent, token, away.story],
   );
@@ -566,15 +562,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       return;
     }
     setSubmittedBefore(!!story.submittedAt);
-    const server = fieldsOf(story);
-    kept.keep(id, state.current, server); // the latest wins; this tab's words stay apart
-    commit({
-      ...state.current,
-      local: server,
-      saved: server,
-      version: story.version,
-      picture: story.image?.path ?? null,
-    });
+    // The latest wins; this tab's words stay apart.
+    kept.keep(from.hold, id, state.current, fieldsOf(story));
+    commit(asRead(state.current, story), from.hold);
     setReloads((n) => n + 1);
     setStatus('saved');
   }, [api, commit, isCurrent, kept, owner, showRead, token, unread]);
@@ -595,7 +585,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     async (format?: StoryFormat): Promise<boolean> => {
       const mine = ++intent.current;
       if (!state.current.draftId) {
-        if (format) commit({ ...state.current, format });
+        if (format) commit({ ...state.current, format }, holdOf(owner));
         return true;
       }
       // What's typed reaches the server first (the save waiting to start, too); if it can't, it
@@ -607,28 +597,32 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       replaced();
       setSubmittedBefore(false);
       setStatus('idle');
-      commit({
-        draftId: null,
-        version: null,
-        saved: EMPTY_FIELDS,
-        local: EMPTY_FIELDS,
-        createKey: null,
-        createSent: null,
-        format: format ?? 'written',
-      });
+      commit(
+        {
+          draftId: null,
+          version: null,
+          saved: EMPTY_FIELDS,
+          local: EMPTY_FIELDS,
+          createKey: null,
+          createSent: null,
+          format: format ?? 'written',
+        },
+        from.hold,
+      );
       return true;
     },
-    [commit, flush, isCurrent, replaced, token, away.put],
+    [commit, flush, isCurrent, owner, replaced, token, away.put],
   );
 
   const knowPicture = useCallback(
-    (path: string | null) => commit({ ...state.current, picture: path }),
-    [commit],
+    (path: string | null) =>
+      commit({ ...state.current, picture: path }, holdOf(owner)),
+    [commit, owner],
   );
 
   const setVersion = useCallback(
-    (version: number) => commit({ ...state.current, version }),
-    [commit],
+    (version: number) => commit({ ...state.current, version }, holdOf(owner)),
+    [commit, owner],
   );
 
   useSaveWhenOnline({ state, conflict, resend, flush });
