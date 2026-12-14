@@ -631,9 +631,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   useSaveWhenOnline({ state, conflict, resend, flush });
-  const { catchingUp, waiting } = useCatchUp({
-    ...{ owner, state, alive, catching, commit, setStatus, load, flush },
-  });
+  const hold = { owner, state, alive, catching, conflict, commit, setStatus };
+  const { catchingUp, waiting } = useCatchUp({ ...hold, load, flush });
   wait.current = waiting;
 
   useEffect(() => {

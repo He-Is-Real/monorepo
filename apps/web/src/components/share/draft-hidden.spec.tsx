@@ -1,6 +1,6 @@
 import React, { Activity } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { ApiUserUnavailable } from '@/lib/api-user';
+import { ApiUserUnavailable, StaleVersion } from '@/lib/api-user';
 import { track, underway } from './draft-sends';
 import { sendKept } from './draft-unsent';
 import type { MyStory, ShareApi, StoryFields } from './share-api';
@@ -38,7 +38,12 @@ function fakeApi() {
       async (id: string, at: number, patch: Record<string, unknown>) => {
         edits.push({ id, version: at, patch });
         await gates.edit;
-        if (at !== server.version) throw new Error(`stale: ${at}`);
+        if (at !== server.version)
+          throw new StaleVersion({
+            type: 'about:blank',
+            title: 'Stale',
+            status: 412,
+          });
         server.version++;
         const was = server.fields as StoryFields;
         server.fields = {
@@ -110,6 +115,9 @@ function Writing({ api }: { api: ShareApi }) {
       </button>
       <button type="button" onClick={() => draft.forget('story_1')}>
         Sent
+      </button>
+      <button type="button" onClick={() => void draft.reload()}>
+        Reload
       </button>
       <p data-testid="status">{draft.status}</p>
     </>
@@ -322,5 +330,105 @@ describe('A draft sent', () => {
     expect(Object.keys(window.sessionStorage).length).toBeGreaterThan(0);
     await press('Sent');
     expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+});
+
+describe('The share page shown again after a save of its own answered out of sight', () => {
+  /** Draft `story_1` at version 1 on our server, with "First.", carried on in the page. */
+  async function carriedOn(fake: ReturnType<typeof fakeApi>) {
+    fake.server.version = 1;
+    fake.server.fields = {
+      title: 'Written before',
+      body: 'First.',
+      description: '',
+      bylineName: '',
+      themeIds: [],
+    };
+    const view = render(<Page api={fake.api} shown />);
+    await press('Continue');
+    expect(valueOf('Your story')).toBe('First.');
+    return view;
+  }
+
+  it('words changed back while that save was on its way are sent: the page and our server end the same (REQ-SAV-001, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    const letSave = fake.hold('edit');
+    type('Your story', 'First. More.');
+    await press('Save now');
+    expect(fake.edits).toHaveLength(1);
+    type('Your story', 'First.'); // as saved before: nothing kept on this device
+    view.rerender(<Page api={fake.api} shown={false} />);
+    letSave();
+    await settle();
+    expect(fake.server.fields?.body).toBe('First. More.');
+
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    await press('Save now');
+    await settle();
+    expect(valueOf('Your story')).toBe('First.');
+    expect(fake.server.fields?.body).toBe('First.');
+    expect(status()).toBe('saved');
+  });
+
+  it('asked to reload, it still asks when shown again during a page’s resend of that draft, and Reload works (REQ-SAV-001, REQ-SAV-007)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    // Changed elsewhere meanwhile.
+    fake.server.version = 2;
+    fake.server.fields = { ...fake.server.fields!, body: 'Theirs.' };
+    type('Your story', 'Mine.');
+    await press('Save now');
+    await settle();
+    expect(status()).toBe('conflict');
+
+    view.rerender(<Page api={fake.api} shown={false} />);
+    const letSave = fake.hold('edit');
+    const resend = resendOf(fake, 'story_1');
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    expect(status()).toBe('conflict');
+    letSave();
+    await act(async () => {
+      await resend.catch(() => undefined);
+    });
+    await settle();
+    expect(status()).toBe('conflict');
+
+    await press('Reload');
+    await settle();
+    expect(valueOf('Your story')).toBe('Theirs.');
+    expect(status()).toBe('saved');
+  });
+
+  it('words this tab couldn’t keep on the device stay on the page and are sent once it is shown again (REQ-SAV-007, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const view = await carriedOn(fake);
+    (fake.api.edit as jest.Mock).mockRejectedValueOnce(
+      new ApiUserUnavailable('No answer'),
+    );
+    type('Your story', 'First. Mine.');
+    await press('Save now');
+    expect(status()).toBe('offline');
+    // Storage refuses this one write: the newest words are only on the page.
+    const write = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('QuotaExceededError');
+      });
+    type('Your story', 'First. Mine. Newest.');
+    write.mockRestore();
+    view.rerender(<Page api={fake.api} shown={false} />);
+
+    await resendOf(fake, 'story_1'); // the copy kept before: "First. Mine."
+    expect(fake.server.fields?.body).toBe('First. Mine.');
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    await settle();
+
+    expect(valueOf('Your story')).toBe('First. Mine. Newest.');
+    expect(fake.server.fields?.body).toBe('First. Mine. Newest.');
+    expect(status()).toBe('saved');
   });
 });

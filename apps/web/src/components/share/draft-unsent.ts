@@ -8,6 +8,7 @@ import {
 import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
 import { keepUnsaved } from './draft-kept';
+import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
 import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
@@ -417,7 +418,10 @@ export function useUnsent(
     async (from: ShareApi, id: string) => {
       const under = underway(owner, id);
       if (under) await under.catch(() => undefined);
-      return from.story(id);
+      const read = await from.story(id);
+      // Put on the page: this tab knows the draft now (draft-known.ts).
+      noteSaved(owner, id, read.version);
+      return read;
     },
     [owner],
   );

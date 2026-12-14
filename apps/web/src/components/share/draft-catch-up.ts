@@ -10,6 +10,7 @@ import { behind, idOf } from './draft-known';
 import { pageSaves, underway } from './draft-sends';
 import { canCreate } from './draft-save';
 import { dirty, readStored, type Stored } from './draft-storage';
+import { mergePatch, normalise } from './share-api';
 import type { SaveStatus } from './use-draft';
 
 /**
@@ -27,6 +28,7 @@ export function useCatchUp({
   state,
   alive,
   catching,
+  conflict,
   commit,
   setStatus,
   load,
@@ -37,6 +39,8 @@ export function useCatchUp({
   alive: MutableRefObject<boolean>;
   /** Read at once by edits and saves (not on the next render). */
   catching: MutableRefObject<boolean>;
+  /** Asked to reload (changed elsewhere): the page keeps asking while it waits. */
+  conflict: MutableRefObject<boolean>;
   commit: (next: Stored) => void;
   setStatus: (status: SaveStatus) => void;
   load: (id: string) => Promise<boolean | null>;
@@ -46,24 +50,44 @@ export function useCatchUp({
   /** Steps on each time the page is shown: a catch-up for an earlier showing stops. */
   const shown = useRef(0);
 
-  /** Opens the draft afresh, as a first visit does. */
+  /**
+   * Opens the draft afresh, as a first visit does. Words only the page has (typed after its copy
+   * on this device was last written, when storage refused a write) are the newest: they stay on
+   * the page, unsaved, and are sent (the page is the only place words are typed).
+   */
   const reopen = useCallback(async () => {
     const s = state.current;
+    const typed = dirty(s) ? s.local : null;
     const id = idOf(owner, s);
+    const keepTyped = () => {
+      const now = state.current;
+      // Only on this draft: the page may have moved on meanwhile (a new story started).
+      const same =
+        now.draftId === id && (id !== null || now.createKey === s.createKey);
+      if (
+        same &&
+        typed &&
+        Object.keys(mergePatch(typed, normalise(now.local))).length
+      )
+        commit({ ...now, local: typed });
+    };
     if (id === null) {
       // Still not created: its own copy on this device, if any (the same create key).
       const kept = readStored(owner, null);
       if (kept && kept.createKey === s.createKey) commit(kept);
+      keepTyped();
       const now = state.current;
       setStatus(canCreate(now.local, now.format) ? 'unsaved' : 'idle');
       return;
     }
     try {
       await load(id);
+      keepTyped();
     } catch (err) {
       // Not read (offline): its copy on this device, if any; else what the page holds.
       const kept = readStored(owner, id);
       if (kept) commit(kept);
+      keepTyped();
       setStatus(err instanceof ApiUserUnavailable ? 'offline' : 'error');
     }
   }, [commit, load, owner, setStatus, state]);
@@ -78,7 +102,8 @@ export function useCatchUp({
       const showing = shown.current;
       catching.current = true;
       setCatchingUp(true);
-      latest.current.setStatus('saving');
+      // Asked to reload: that stays, with Reload (nothing is saved until then).
+      if (!conflict.current) latest.current.setStatus('saving');
       void (async () => {
         await under?.then(
           () => undefined,
@@ -89,10 +114,11 @@ export function useCatchUp({
         if (!alive.current || shown.current !== showing) return;
         catching.current = false;
         setCatchingUp(false);
-        if (dirty(state.current)) void latest.current.flush();
+        if (conflict.current) latest.current.setStatus('conflict');
+        else if (dirty(state.current)) void latest.current.flush();
       })();
     },
-    [alive, catching, state],
+    [alive, catching, conflict, state],
   );
 
   /** The send of this draft under way that the page didn't start, if any. */

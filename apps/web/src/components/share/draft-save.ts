@@ -11,6 +11,7 @@ import { MAX_TRIES } from '@/lib/retries';
 import {
   dirty,
   forgetSubmitted,
+  readKnown,
   readStored,
   removeStored,
   type Stored,
@@ -171,6 +172,14 @@ export async function saveDraft({
    */
   const stillOpen = (draftId: string | null) =>
     generation.current === token.gen && state.current.draftId === draftId;
+  /**
+   * The share page out of sight holding draft `draftId`, with nothing of it kept on this device
+   * (all saved, or its words changed back to what was saved): still this person's while this tab
+   * still knows the draft (draft-known.ts; signing out forgets it). A save answered then goes on
+   * the page's own state, so words it has that the server lacks are sent, never taken as saved.
+   */
+  const outOfSight = (draftId: string) =>
+    stillOpen(draftId) && readKnown(owner, draftId) ? state.current : null;
   /** A create answered while the page was out of sight: its copy, with the newest words, moves. */
   const handOver = (
     createKey: string,
@@ -290,7 +299,7 @@ export async function saveDraft({
     // there (never one forgotten for another person), so a later send starts from it.
     const gone = !alive.current;
     const mine = gone
-      ? readStored(owner, draftId)
+      ? (readStored(owner, draftId) ?? outOfSight(draftId))
       : moved()
         ? (readStored(owner, draftId) ?? s)
         : state.current;
