@@ -11,6 +11,7 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { browseFilters } from './helpers';
+import { FAKE_MEDIA, imitate, recorderScreen, timer } from './recorder';
 import {
   SIGNED_IN_NAME,
   STUB_USER_URL,
@@ -39,6 +40,10 @@ import {
 //
 // Animations are off (reduced motion, which the site honours), so nothing is measured halfway
 // through a fade.
+//
+// The recorder's screens run on the browser's fake camera and microphone, as the recorder's own
+// tests do (FAKE_MEDIA, set for the whole file: launch options can't change inside a group).
+test.use(FAKE_MEDIA);
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 /**
  * The only elements colour contrast skips, each with its reason:
@@ -529,6 +534,82 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.locator('[data-picture-preview] img')).toBeVisible();
       await expectAccessible(page);
     });
+
+    for (const [format, device] of [
+      ['video', 'camera'],
+      ['audio', 'microphone'],
+    ] as const) {
+      test(`signed in: the ${format} recorder, from its intro to the review, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
+        page,
+        request,
+      }) => {
+        await person(page, request);
+        await imitate(page);
+        await toUpload(page, format);
+        await page.getByRole('button', { name: 'Record now' }).click();
+        await expect(recorderScreen(page, 'intro')).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: `Turn on ${device}` }),
+        ).toBeVisible();
+        await expectAccessible(page);
+
+        await page.getByRole('button', { name: `Turn on ${device}` }).click();
+        await expect(
+          page.getByRole('button', { name: 'Record', exact: true }),
+        ).toBeEnabled();
+        await expectAccessible(page);
+
+        await page.getByRole('button', { name: 'Record', exact: true }).click();
+        await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+        await expect(timer(page)).toContainText('0:01');
+        await expectAccessible(page);
+
+        await page.getByRole('button', { name: 'Pause' }).click();
+        await expect(page.getByText('Paused.', { exact: true })).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: 'Resume' }),
+        ).toBeVisible();
+        await expectAccessible(page);
+
+        await page.getByRole('button', { name: 'Resume' }).click();
+        await page.getByRole('button', { name: 'Stop' }).click();
+        const review = recorderScreen(page, 'review');
+        await expect(
+          review.getByText(/^Your recording, \d+:\d\d$/),
+        ).toBeVisible();
+        await expect(
+          review.getByRole('button', { name: 'Use and upload this file' }),
+        ).toBeEnabled();
+        await expectAccessible(page);
+      });
+
+      for (const permission of ['denied', 'prompt'] as const) {
+        test(`signed in: the ${format} recorder when the ${device} is refused${permission === 'denied' ? ' and blocked for the site' : ''} meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
+          page,
+          request,
+        }) => {
+          await person(page, request);
+          await imitate(page, { permission });
+          await toUpload(page, format);
+          // getUserMedia refuses, as share-recorder-permission.e2e.ts makes it.
+          await page.evaluate(() => {
+            (window as unknown as { __gumError?: string }).__gumError =
+              'NotAllowedError';
+          });
+          await page.getByRole('button', { name: 'Record now' }).click();
+          await page.getByRole('button', { name: `Turn on ${device}` }).click();
+          const blocked = recorderScreen(page, 'blocked');
+          await expect(blocked).toHaveAttribute(
+            'data-site-blocked',
+            String(permission === 'denied'),
+          );
+          await expect(
+            blocked.getByRole('button', { name: 'Try again' }),
+          ).toBeVisible();
+          await expectAccessible(page, { error: true });
+        });
+      }
+    }
 
     for (const ready of [true, false]) {
       test(`signed in: my story’s preview, its video ${ready ? 'ready' : 'still with Bunny'}, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
