@@ -73,10 +73,11 @@ export function markdown({
   const over = (n) => rows.filter((r) => r.crap > n).length;
   const failed = runs.filter((r) => !r.passed);
   const lines = [
-    '## CRAP report (services)',
+    '## CRAP report (services and worker bash scripts)',
     '',
     'CRAP = complexity² × (1 − coverage)³ + complexity, per function; coverage from the unit and',
-    `integration tests. A score over ${threshold}, or over the function's own ceiling in`,
+    "integration tests, and for bash from bash's own trace of the tests that run the scripts. A",
+    `score over ${threshold}, or over the function's own ceiling in`,
     `\`${EXCEPTIONS}\`, is a warning, never a failure. Full list in the \`crap-report\` artifact.`,
     '',
   ];
@@ -105,7 +106,7 @@ export function markdown({
     lines.push('### Functions this pull request adds or changes', '');
     if (changed.length === 0) {
       lines.push(
-        'None: the pull request adds or changes no service function.',
+        'None: the pull request adds or changes no function in scope.',
         '',
       );
     } else {
@@ -124,7 +125,7 @@ export function markdown({
         '',
       );
     }
-    lines.push('### All services', '');
+    lines.push('### All services and bash scripts', '');
   }
   lines.push(
     `| Functions | CRAP over 30 | CRAP over 100 |`,

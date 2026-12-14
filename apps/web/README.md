@@ -114,7 +114,7 @@ dropped. **Signed out, hearts are the device's own** (Joel, 2026-10-28;
 `src/lib/device-hearts.ts`): kept in this browser's local storage (`heisreal:device-hearts`,
 listed on /privacy) with no expiry, and nothing reaches our servers. "My favourites"
 (`/favourites`; `/account/favourites` redirects there; in the header signed out, the account menu signed in) then lists them, its cards read by web's server
-from api-public-read by id (`deviceHeartCards`, anonymous: no login). Signed in, a press
+from api-public-read by id (`GET /heart-cards`, anonymous: no login). Signed in, a press
 refused because the latest terms aren't agreed keeps the heart on the device and goes to
 `/consent/terms` (only from a press, so it can't loop). Device hearts never go into an account by
 themselves: once signed in and agreed to the latest terms, `src/components/favourites/device-hearts-prompt.tsx`

@@ -423,3 +423,18 @@ export function withReference(message: string): RegExp {
     `^${escaped}Reference: [0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12} Copy$`,
   );
 }
+
+/**
+ * The reference shown for a call (REQ-ERR-010): the trace id its `traceparent` header carried,
+ * written as a UUID. The API's log line for that call has the same one.
+ */
+export function referenceOfTrace(traceparent: string | undefined): string {
+  const traceId = /^00-([0-9a-f]{32})-[0-9a-f]{16}-0[01]$/.exec(
+    traceparent ?? '',
+  )?.[1];
+  expect(traceId, `a traceparent: ${traceparent}`).toBeDefined();
+  return (traceId ?? '').replace(
+    /^(.{8})(.{4})(.{4})(.{4})(.{12})$/,
+    '$1-$2-$3-$4-$5',
+  );
+}

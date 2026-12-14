@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ChoiceCards, Heading, Quiet, Text } from '@heisreal/web-ui';
 import type { MyStory, StoryFormat } from './share-api';
 import { SubmissionsLeft, UploadsLeft, uploadsState } from './allowance';
@@ -6,15 +6,24 @@ import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { Actions, primary, secondary, StepHeading } from './step-layout';
 import { fileLimits } from './upload-panel';
 
+/** A draft from "Your drafts" that didn't open, and the message under it (REQ-SHR-168). */
+export interface NotOpened {
+  id: string;
+  problem: ReactNode;
+}
+
 /** The first step: how to share (written, video or audio), or carry on with a draft. */
 export function ChooseStep({
   heading,
   drafts,
+  notOpened,
   onStart,
   onContinue,
 }: {
   heading: HeadingRef;
   drafts: MyStory[];
+  /** A draft whose Continue failed, and the message shown under it (REQ-SHR-168). */
+  notOpened: NotOpened | null;
   onStart: (format: StoryFormat) => Promise<void>;
   onContinue: (id: string) => Promise<void>;
 }) {
@@ -122,10 +131,20 @@ export function ChooseStep({
                 >
                   Continue
                 </button>
+                {notOpened?.id === d.id && (
+                  <Text role="alert" tone="danger" className="basis-full">
+                    {notOpened.problem}
+                  </Text>
+                )}
               </li>
             ))}
           </ul>
         </section>
+      )}
+      {notOpened && !drafts.some((d) => d.id === notOpened.id) && (
+        <Text role="alert" tone="danger" className="mt-8">
+          {notOpened.problem}
+        </Text>
       )}
       <Actions>
         <a href="/get-ready" className={secondary}>

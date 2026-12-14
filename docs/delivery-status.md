@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-13
+Where the build is, in plain words. **Last updated:** 2026-12-14
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -80,7 +80,9 @@ Almost everything is built. One step is left: Joel connects his PC to the video 
 - ✅ A banner tells every visitor when the privacy notice has changed
 - ✅ Share a written, video or audio story, with a picture
 - ✅ Drafts save on their own, with "Save Draft and Exit"
-- ✅ A draft changed in another tab asks to reload, like the admin pages; nothing is merged, and a video finishing processing doesn't interrupt
+- ✅ A draft changed in another tab asks to reload; nothing is merged, a video finishing processing doesn't interrupt, and Reload keeps the person's unsaved words to copy or discard
+- ✅ A draft that couldn't be saved while offline saves by itself when the connection comes back
+- ✅ A draft that won't open, or a draft's last changes not yet saved when a new story starts, is said plainly, with Try again
 - ✅ Limits on how much and how often people can share, and how big a picture can be (admins can change them)
 - ✅ My submissions: see each story's status, edit or delete it
 - ✅ Delete my account, with all its stories and files
@@ -129,6 +131,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ Anything the system tries again stops after three tries, then the nightly clean-up picks it up or an error is logged
 - ✅ A quiet "You're offline." line at the bottom of every page while the device has no connection
 - ✅ An error is logged when a player on a page someone left stays more than a second, or starts again
+- ✅ An error is logged when the browser recorder can't start, with the browser's reason and whether a camera and microphone were found, never their names
 - ✅ Each request's timeline (where the time went) in Axiom, from its reference, and a table of how fast every part of the services answers
 - ✅ One timeline for a whole page visit, and for a video from upload to finished file
 - ✅ Axiom's log storage is managed with the rest of our setup, and agents can read logs there
@@ -168,7 +171,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
 - ✅ Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript
-- 🟡 Transcribing each video or audio story when it is sent for review: the transcript's place in the database, the job that asks for it once the video host has the file, saving the transcript and sending its captions to the video host are built, and approval doesn't wait for it; these jobs wait in a queue of their own that only a worker with transcription turned on takes, off on a PC unless a developer turns it on by hand; the speech-to-text program for the Raspberry Pi and PCs is built and published with each update, and a PC can transcribe when a developer turns it on; the worker machines now carry the worker, which the Raspberry Pi starts by itself with transcription on, while a PC takes no jobs unless a developer starts it; left: Joel making the worker's published package public, then trying it on dev
+- ✅ Transcribing each video or audio story when it is sent for review, on the Raspberry Pi, with captions on the video and the transcript saved; tried on dev
 - ✅ Site search finds a published story by the words of its transcript
 - ✅ "Download my data" includes each file's transcript
 - ✅ The "Transcript" button beside Share on a story page, opening the timed paragraphs beside or under the player

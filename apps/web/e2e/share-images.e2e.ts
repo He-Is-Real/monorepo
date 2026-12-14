@@ -108,6 +108,15 @@ async function person(
       (await (
         await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/uploads`)
       ).json()) as { requests: number; images: Uploaded[] },
+    /** Our video host finishes processing the story's video: its read now reports the shape. */
+    videoReady: async (story: string) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/processed?story=${story}&ready=1`,
+          )
+        ).status(),
+      ).toBe(204),
   };
 }
 
@@ -166,13 +175,19 @@ async function toVideo(page: Page) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByRole('button', { name: 'Upload my video' }).click();
   await step(page, 'Upload your video');
-  await page.getByLabel('Title').fill('Twenty years of searching');
+  await field(page, 'Title').fill('Twenty years of searching');
 }
 
 const step = (page: Page, name: string) =>
   expect(page.getByRole('heading', { level: 2, name })).toBeFocused();
 const alert = (page: Page, text: string) =>
   page.getByRole('alert').filter({ hasText: text });
+/**
+ * A field of the step's form, by its exact name: after Reload, "Your unsaved changes" names the
+ * words it keeps ("Your unsaved title"), which a loose label match would find too.
+ */
+const field = (page: Page, name: string) =>
+  page.getByRole('textbox', { name, exact: true });
 
 /** A picture drawn in the page, as the browser encodes it (`image/jpeg` or `image/png`). */
 async function drawn(page: Page, width: number, height: number, type: string) {
@@ -292,7 +307,7 @@ test('a written story’s picture is previewed at its real shape, and the step f
 }) => {
   await person(page, request);
   await toWrite(page);
-  await page.getByLabel('Title').fill('A picture of where it happened');
+  await field(page, 'Title').fill('A picture of where it happened');
   await page
     .getByLabel('Your story')
     .fill('It happened on a hill. '.repeat(10));
@@ -332,7 +347,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -418,7 +433,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -468,7 +483,7 @@ test.describe('behaviour', () => {
   /** A written story with its text, on the Write step. */
   async function written(page: Page) {
     await toWrite(page);
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -484,12 +499,12 @@ test.describe('behaviour', () => {
    * as a replacement not added (nothing is asked of api-user).
    */
   const chooseUnsent = async (page: Page, width: number, height: number) => {
-    await page.getByLabel('Title').fill('');
+    await field(page, 'Title').fill('');
     await choose(page, width, height);
     await expect(
       alert(page, 'Write your title and your story first'),
     ).toBeVisible();
-    await page.getByLabel('Title').fill('A picture of where it happened');
+    await field(page, 'Title').fill('A picture of where it happened');
   };
   const isImageEdit = (r: { method(): string; postDataJSON(): unknown }) =>
     r.method() === 'PATCH' &&
@@ -799,7 +814,7 @@ test.describe('behaviour', () => {
     // then edits the title: its save is refused, and the page asks to reload.
     const [first] = (await me.uploads()).images;
     await me.otherTab(first.story, 1280, 720);
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
 
     // A picture chosen now is not asked for: nothing can replace the other tab's.
@@ -809,7 +824,7 @@ test.describe('behaviour', () => {
 
     // Reload: the story as it is now, the other tab's picture with it.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).not.toHaveValue(
+    await expect(field(page, 'Title')).not.toHaveValue(
       'Where it happened, on the hill',
     );
     const preview = page.locator('[data-picture-preview]');
@@ -834,7 +849,7 @@ test.describe('behaviour', () => {
 
     // Another tab takes the picture off; this tab's next save is refused.
     await me.editElsewhere(first.story, { image: null });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
     // A picture chosen now stays on this device only.
     await choose(page, 600, 1200);
@@ -864,7 +879,7 @@ test.describe('behaviour', () => {
     });
 
     await me.editElsewhere(first.story, { title: 'From the other tab' });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
     const before = patches.length;
 
@@ -877,7 +892,7 @@ test.describe('behaviour', () => {
 
     // Reload: the other tab's title, and the picture still on the story.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toBeVisible();
   });
 
@@ -917,7 +932,7 @@ test.describe('behaviour', () => {
 
     // Reload: the other tab's title, and the picture still on the story.
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toBeVisible();
     expect(patches).toHaveLength(1);
   });
@@ -952,7 +967,7 @@ test.describe('behaviour', () => {
     await expect(alert(page, 'couldn’t be saved yet')).toBeVisible();
     expect(asked).toHaveLength(1);
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
-    await expect(page.getByLabel('Title')).toHaveValue('From the other tab');
+    await expect(field(page, 'Title')).toHaveValue('From the other tab');
     await expect(page.locator('[data-picture-preview]')).toHaveCount(0);
     expect(asked).toHaveLength(1);
   });
@@ -978,7 +993,7 @@ test.describe('behaviour', () => {
 
     // Another tab takes the picture off; this tab's next save is refused.
     await me.editElsewhere(first.story, { image: null });
-    await page.getByLabel('Title').fill('Where it happened, on the hill');
+    await field(page, 'Title').fill('Where it happened, on the hill');
     await expect(alert(page, 'Reload to see the latest version')).toBeVisible();
 
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
@@ -1137,6 +1152,99 @@ test.describe('behaviour', () => {
     expect([sent.width, sent.height]).toEqual([1120, 630]);
   });
 
+  test('a thumbnail from a moment of the video shows once on the page after it’s added, not again as the video at that moment (REQ-SHR-086)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    await page.getByRole('tab', { name: 'A moment from your video' }).click();
+    await expect(page.getByRole('slider', { name: 'Moment' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Use this moment' }).click();
+    await expect(page.getByText('Thumbnail added.')).toBeVisible();
+    // One thumbnail view: the added thumbnail, with its controls. The video stopped at that
+    // moment is the same picture again, so it isn't shown as well.
+    await expect(page.locator('[data-picture-preview]')).toHaveCount(1);
+    await expect(
+      page.getByLabel('Your video at the chosen moment'),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Remove thumbnail' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Choose another thumbnail')).toBeVisible();
+    // Another moment can still be chosen.
+    await page.getByRole('tab', { name: 'A moment from your video' }).click();
+    await expect(page.getByRole('slider', { name: 'Moment' })).toBeVisible();
+  });
+
+  test('after Continue and Back, removing the thumbnail offers a new one straight away (REQ-SHR-081, REQ-SHR-167)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    await page.getByLabel('Choose a thumbnail').setInputFiles({
+      name: 'thumb.png',
+      mimeType: 'image/png',
+      buffer: await drawn(page, 1280, 720, 'image/png'),
+    });
+    await page.getByRole('button', { name: 'Use this thumbnail' }).click();
+    await expect(page.getByText('Thumbnail added.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Upload your video');
+    await page.getByRole('button', { name: 'Remove thumbnail' }).click();
+    await expect(
+      page.getByText('Thumbnail removed.', { exact: false }),
+    ).toBeVisible();
+    // Our video host hasn't finished the video yet, but this tab still has it: no wait.
+    await expect(page.locator('[data-thumbnail-waiting]')).toHaveCount(0);
+    await expect(page.getByLabel('Choose a thumbnail')).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: 'A moment from your video' }),
+    ).toBeVisible();
+  });
+
+  test('a thumbnail waiting for our video host turns into the chooser once the video is ready, with no reload (REQ-SHR-090)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toVideo(page);
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(videoFile(info, 'landscape.webm', 'walk.webm'));
+    await expect(page.getByText(/^Uploaded: walk\.webm/)).toBeVisible();
+    const story = new URL(page.url()).searchParams.get('draft') ?? '';
+    expect(story).not.toBe('');
+    // Carried on after a reload: this tab no longer has the file, and our video host is still
+    // processing it.
+    await page.reload();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Upload your video' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-thumbnail-waiting]')).toContainText(
+      'We’ll ask for your thumbnail once our video host has your video ready',
+    );
+    await expect(page.getByLabel('Choose a thumbnail')).toHaveCount(0);
+
+    await me.videoReady(story);
+    await expect(page.getByLabel('Choose a thumbnail')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.locator('[data-thumbnail-waiting]')).toHaveCount(0);
+  });
+
   test('a new video takes the thumbnail off with no second request, says why, and Continue works (TC-3, TC-9; REQ-SHR-091, REQ-SHR-092)', async ({
     page,
     request,
@@ -1273,7 +1381,7 @@ test.describe('behaviour', () => {
   }) => {
     const me = await person(page, request);
     await toWrite(page);
-    await page.getByLabel('Title').fill('Pixel by pixel');
+    await field(page, 'Title').fill('Pixel by pixel');
     await page
       .getByLabel('Your story')
       .fill('It happened on a hill. '.repeat(10));
@@ -1385,7 +1493,7 @@ test.describe('behaviour', () => {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Write your story');
       await expect(page.getByText('Picture added.')).toBeVisible();
-      await expect(page.getByLabel('Title')).toHaveValue(
+      await expect(field(page, 'Title')).toHaveValue(
         'A picture of where it happened',
       );
       const { requests, images } = await me.uploads();

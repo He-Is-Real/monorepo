@@ -10,7 +10,8 @@
 // - `POST /v1/account/agreements/{agreement}` (plan 4e): the version the page showed, accepted only
 //   if it's the latest (legal-fixtures.mjs, which stub-api.mjs serves too), else 409
 //   `agreement_version_changed`. A seed's `staleOnce` lists texts whose next agreement (or the
-//   submission's sharing box) answers that 409 once, as if a newer version had just been saved.
+//   submission's sharing box) answers that 409 once, as if a newer version had just been saved;
+//   `sharingLatest` makes the sharing box accepted only at that version.
 //   `POST /__e2e/sessions/<id>/agreements` moves a session's versions after its page loaded, and
 //   `GET /__e2e/sessions/<id>/agreed` reads back what the page sent.
 // - `POST /v1/error-reports`: the browser's crash and no-answer reports, no sign-in;
@@ -1468,6 +1469,10 @@ function newSession(id, seed = {}) {
     // Texts whose next agreement (or submission's sharing box) answers 409
     // `agreement_version_changed` once, as if a newer version had just been saved.
     staleOnce: new Set(seed.staleOnce ?? []),
+    // The only sharing consent version a submission's sharing box is accepted at, when a test
+    // says a newer one than legal-fixtures.mjs's was saved: every other version answers 409
+    // `agreement_version_changed`, every time.
+    sharingLatest: seed.sharingLatest ?? LATEST['social-media-sharing-consent'],
     agreeRequests: [],
     trusted: seed.trusted ?? false,
     settings: { ...SETTINGS, ...(seed.settings ?? {}) },
@@ -2163,7 +2168,7 @@ async function handleShare(req, res, path, url, s) {
       if (
         share &&
         (s.staleOnce.delete('social-media-sharing-consent') ||
-          share.version !== LATEST['social-media-sharing-consent'])
+          share.version !== s.sharingLatest)
       )
         return p(409, 'Conflict', 'agreement_version_changed');
       if (st.status !== 'editing')
@@ -2677,7 +2682,8 @@ async function handle(req, res) {
   }
   // Test set-up only: a background write (as media processing finishing does) moves a story's
   // version on without changing anything the person wrote or chose
-  // (`POST /__e2e/sessions/<id>/processed?story=`).
+  // (`POST /__e2e/sessions/<id>/processed?story=`); with `&ready=1` the video host has also
+  // finished processing its video, so its owner's read reports the video's shape.
   const processed = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/processed$/.exec(
     path,
   );
@@ -2687,6 +2693,7 @@ async function handle(req, res) {
     );
     if (!st) return sendJson(res, 404, {});
     st.version += 1;
+    if (url.searchParams.get('ready') === '1') st.processing = 'ready';
     res.writeHead(204);
     return res.end();
   }

@@ -1,34 +1,29 @@
 'use client';
 
-import { newReference, referenceOf } from '@/lib/reference';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ApiUserProblem,
-  ApiUserUnavailable,
-  isNoAnswer,
-  isSystemError,
-  plainMessage,
-} from '@/lib/api-user';
+import { ApiUserProblem, ApiUserUnavailable, isNoAnswer } from '@/lib/api-user';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 import { useWhenStale } from './draft-stale';
+import { type KeptChanges, removeKept, useKeptChanges } from './draft-kept';
+import { useSaveWhenOnline } from './draft-online';
+import { type UnsentNotice, useUnsent } from './draft-unsent';
 import {
   canCreate,
+  readFailure,
   saveDraft,
   saveFailure,
   unchangedSince,
 } from './draft-save';
 import {
-  beginSubmit as beginStoredSubmit,
   dirty,
   forgetSubmitted,
-  keptSubmit as keptStoredSubmit,
   readStored,
   removeStored,
-  settleSubmit as settleStoredSubmit,
   type Stored,
   type SubmitAttempt,
   writeStored,
 } from './draft-storage';
+import { useSubmitAttempts } from './use-submit-attempts';
 import {
   EMPTY_FIELDS,
   fieldsOf,
@@ -53,10 +48,12 @@ import {
  * - The draft is created (`POST /v1/stories`, one Idempotency-Key kept across retries) once it
  *   has a title and some text: nothing is stored on the server before that.
  * - Then each pause in typing sends the changed fields as a merge patch with `If-Match`.
- * - A `412` (another tab, or a background write) stops autosaving and asks the person to reload,
- *   as the staff pages do (REQ-SAV-001, D70; Joel 2026-11-29): nothing is merged or
- *   overwritten. The text on screen stays until they press Reload, which puts the server's
- *   latest version on the page and drops this page's unsaved changes.
+ * - A `412` (another tab, or a background write) stops autosaving and asks the person to reload
+ *   (REQ-SAV-001): nothing is merged or overwritten. The text on screen stays until they press
+ *   Reload, which puts the server's latest version on the page and keeps this page's unsaved
+ *   title and text beside it, in "Your unsaved changes" (REQ-SAV-006, DH8; draft-kept.ts).
+ * - Kept changes are saved by themselves when the browser is back online (REQ-SAV-007, DH1;
+ *   draft-online.ts).
  */
 
 export type { SubmitAttempt } from './draft-storage';
@@ -107,6 +104,8 @@ export interface Draft {
    * changed) when another draft or new story was asked for while that save was under way.
    */
   startNew: (format?: StoryFormat) => Promise<boolean>;
+  /** A draft `startNew` put away whose last changes still haven't reached us (REQ-SHR-170). */
+  unsent: UnsentNotice;
   fields: StoryFields;
   status: SaveStatus;
   /**
@@ -143,10 +142,13 @@ export interface Draft {
    */
   load: (id: string) => Promise<boolean | null>;
   /**
-   * After a conflict: reads the story again and puts the server's version on the page, dropping
-   * this page's unsaved changes. If it can't be read, the conflict stays and `error` says why.
+   * After a conflict: reads the story again and puts the server's version on the page; this
+   * page's unsaved title and text go to `kept` (REQ-SAV-006). If it can't be read, the conflict
+   * stays and `error` says why.
    */
   reload: () => Promise<void>;
+  /** "Your unsaved changes": words kept by Reload, until discarded or the story is sent. */
+  kept: KeptChanges;
   /** Steps on each Reload, so what the page read of the story elsewhere (its picture) is read again. */
   reloads: number;
   /**
@@ -224,9 +226,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const conflict = useRef(false);
   const [submittedBefore, setSubmittedBefore] = useState(false);
   const [reloads, setReloads] = useState(0);
+  const kept = useKeptChanges(owner, state.current.draftId);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
+  /**
+   * The browser came back online while a save was on its way (draft-online.ts): if that save
+   * then gets no answer, it goes once more by itself (REQ-SAV-007). Each save started clears it,
+   * so one time back online sends at most one more save.
+   */
+  const resend = useRef(false);
   /**
    * False once this flow is gone (the page left, or another person signed in: the flow is keyed
    * by its owner). A save still on its way then stops where it is: no further request, and
@@ -234,6 +243,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    */
   const alive = useRef(true);
   const generation = useRef(0);
+  const away = useUnsent(api, owner, { state, alive, conflict, resend });
   /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
   const intent = useRef(0);
   /**
@@ -268,19 +278,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   /** Why the story couldn't be read (with the conflict, or on Reload), or null: it could. */
   const showRead = useCallback((err: unknown) => {
-    setError(
-      err === null
-        ? null
-        : plainMessage(
-            err,
-            'The latest version couldn’t be loaded. Please try again.',
-          ),
-    );
-    setErrorReference(
-      err !== null && isSystemError(err)
-        ? (referenceOf(err) ?? newReference())
-        : null,
-    );
+    const read = err === null ? null : readFailure(err);
+    setError(read?.message ?? null);
+    setErrorReference(read?.reference ?? null);
     setNoAnswer(err !== null && isNoAnswer(err));
   }, []);
 
@@ -297,6 +297,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     commit,
     setStatus,
     showRead,
+    readFailed: away.readFailed,
     stop,
   });
 
@@ -311,7 +312,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   }, [commit, owner]);
 
   const saveOnce = useCallback(
-    async (): Promise<boolean> =>
+    async (signal?: AbortSignal): Promise<boolean> =>
       api
         ? saveDraft({
             api,
@@ -324,6 +325,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             setStatus,
             stop,
             whenStale,
+            signal,
           })
         : false,
     [api, commit, owner, stop, whenStale],
@@ -341,11 +343,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       let ok = false;
       do {
         again.current = false;
+        resend.current = false;
         // Another draft opened meanwhile: this save's answer isn't the open draft's to show
         // (a save the open draft asked for still goes: the loop's condition).
         const mine = token();
         try {
-          ok = await saveOnce();
+          ok = await away.watch(saveOnce);
           if (!isCurrent(mine)) {
             ok = false;
             continue;
@@ -356,6 +359,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         } catch (err) {
           ok = false;
           if (!isCurrent(mine)) continue;
+          // Sent before the browser was back online, and no answer: once more, as the same save
+          // (its version, If-Match), unless the browser is offline again.
+          if (
+            err instanceof ApiUserUnavailable &&
+            resend.current &&
+            navigator.onLine
+          ) {
+            again.current = true;
+            continue;
+          }
           if (err instanceof ApiUserProblem && err.code === 'themes_changed') {
             // No attempt to keep the choice; the person chooses again.
             commit({
@@ -385,7 +398,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, isCurrent, saveOnce, token]);
+  }, [commit, isCurrent, saveOnce, token, away.watch]);
 
   const update = useCallback(
     (change: Partial<StoryFields>) => {
@@ -496,7 +509,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       const still = () => intent.current === mine && isCurrent(from);
       let story: MyStory;
       try {
-        story = await api.story(id);
+        story = await away.story(api, id);
       } catch (err) {
         // Overtaken, or the flow gone: the failure is no longer this page's to show.
         if (!still()) return null;
@@ -507,7 +520,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       if (!still()) return null;
       return install(id, story);
     },
-    [api, flush, install, isCurrent, token],
+    [api, flush, install, isCurrent, token, away.story],
   );
 
   const reload = useCallback(async () => {
@@ -542,6 +555,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     }
     setSubmittedBefore(!!story.submittedAt);
     const server = fieldsOf(story);
+    kept.keep(id, state.current, server); // the latest wins; this tab's words stay apart
     commit({
       ...state.current,
       local: server,
@@ -551,31 +565,19 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     });
     setReloads((n) => n + 1);
     setStatus('saved');
-  }, [api, commit, isCurrent, owner, showRead, token, unread]);
+  }, [api, commit, isCurrent, kept, owner, showRead, token, unread]);
 
   const forget = useCallback(
     (draftId: string) => {
       removeStored(owner, draftId);
+      removeKept(owner, draftId); // sent: "Your unsaved changes" go too
       // A story not created yet is this draft's own copy only while this draft is open.
       if (state.current.draftId === draftId) removeStored(owner, null);
     },
     [owner],
   );
 
-  const keptSubmit = useCallback(
-    (draftId: string, version: number) =>
-      keptStoredSubmit(owner, draftId, version),
-    [owner],
-  );
-  const beginSubmit = useCallback(
-    (draftId: string, version: number, share?: SocialMediaSharing) =>
-      beginStoredSubmit(owner, draftId, version, share),
-    [owner],
-  );
-  const settleSubmit = useCallback(
-    (draftId: string) => settleStoredSubmit(owner, draftId),
-    [owner],
-  );
+  const submits = useSubmitAttempts(owner);
 
   const startNew = useCallback(
     async (format?: StoryFormat): Promise<boolean> => {
@@ -587,7 +589,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       // What's typed reaches the server first (the save waiting to start, too); if it can't, it
       // stays on this device under the draft's id, and carrying on with that draft saves it.
       const from = token();
-      await flush();
+      await away.put(flush, () => intent.current === mine && isCurrent(from));
       // Overtaken meanwhile: another draft or new story asked for, or put on the page.
       if (intent.current !== mine || !isCurrent(from)) return false;
       replaced();
@@ -604,7 +606,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       });
       return true;
     },
-    [commit, flush, isCurrent, replaced, token],
+    [commit, flush, isCurrent, replaced, token, away.put],
   );
 
   const knowPicture = useCallback(
@@ -616,6 +618,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     (version: number) => commit({ ...state.current, version }),
     [commit],
   );
+
+  useSaveWhenOnline({ state, conflict, resend, flush });
 
   useEffect(() => {
     alive.current = true;
@@ -631,6 +635,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     version: state.current.version,
     format: state.current.format ?? 'written',
     startNew,
+    unsent: away.notice,
     fields: state.current.local,
     status,
     submittedBefore,
@@ -644,15 +649,14 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     load,
     reload,
     reloads,
+    kept,
     conflicted: () => conflict.current,
     changedElsewhere: stop,
     whenStale,
     knowPicture,
     forget,
     setVersion,
-    beginSubmit,
-    keptSubmit,
-    settleSubmit,
+    ...submits,
     current: () => ({
       draftId: state.current.draftId,
       version: state.current.version,

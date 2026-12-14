@@ -349,7 +349,7 @@ test('on a pull request the changed functions come first, or one line when there
   );
   assert.match(
     markdown({ rows: [r], runs, changed: [] }),
-    /None: the pull request adds or changes no service function\./,
+    /None: the pull request adds or changes no function in scope\./,
   );
   assert.doesNotMatch(markdown({ rows: [r], runs }), /pull request/);
 });

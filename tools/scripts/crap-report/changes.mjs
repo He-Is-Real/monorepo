@@ -1,5 +1,6 @@
 // The pull-request section's input (see ../crap-report.mjs): the functions the branch adds or
 // changes, from `git diff --unified=0` against the merge base, with their complexity on the base.
+// The file kinds (TypeScript, bash) each give a reader for their functions on the base.
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -168,8 +169,17 @@ const git = (...args) => {
   return r.stdout;
 };
 
-/** The service functions the branch changes against baseRef's merge base, with base complexity. */
-export async function changedSinceBase(eslint, functions, baseRef) {
+/**
+ * The functions the branch changes against baseRef's merge base, with base complexity. paths:
+ * where to diff; readBase(oldPath, text): the functions in a file's text on the base, or null
+ * when that file is not scored or cannot be parsed (its removals then fall back to the head lines
+ * around them).
+ */
+export async function changedSinceBase(
+  functions,
+  baseRef,
+  { paths, readBase },
+) {
   const mergeBase = git('merge-base', baseRef, 'HEAD').trim();
   const changes = parseDiff(
     git(
@@ -180,27 +190,16 @@ export async function changedSinceBase(eslint, functions, baseRef) {
       '--find-renames',
       `${mergeBase}...HEAD`,
       '--',
-      'apps',
-      'libs',
+      ...paths,
     ),
   );
-  // Each changed file's functions on the base, under its old path. A base file ESLint ignores
-  // or cannot parse is left out: its removals fall back to the head lines around them.
   const baseFunctions = new Map();
   for (const { oldPath } of changes.values()) {
-    if (!oldPath || !/\.tsx?$/.test(oldPath) || baseFunctions.has(oldPath)) {
-      continue;
-    }
-    const [result] = await eslint.lintText(
+    if (!oldPath || baseFunctions.has(oldPath)) continue;
+    const found = await readBase(oldPath, () =>
       git('show', `${mergeBase}:${oldPath}`),
-      { filePath: join(repo, oldPath) },
     );
-    if (
-      result &&
-      !result.messages.some((m) => m.ruleId !== 'crap/complexity')
-    ) {
-      baseFunctions.set(oldPath, functionsIn(result, oldPath));
-    }
+    if (found) baseFunctions.set(oldPath, found);
   }
   const touched = touchedFunctions(functions, changes, baseFunctions);
   return {
@@ -216,3 +215,18 @@ export async function changedSinceBase(eslint, functions, baseRef) {
     })),
   };
 }
+
+/**
+ * The base reader for TypeScript: a base file ESLint ignores or cannot parse gives null. Text is
+ * read only for a .ts or .tsx path.
+ */
+export const typescriptBase = (eslint) => async (oldPath, text) => {
+  if (!/\.tsx?$/.test(oldPath)) return null;
+  const [result] = await eslint.lintText(text(), {
+    filePath: join(repo, oldPath),
+  });
+  if (!result || result.messages.some((m) => m.ruleId !== 'crap/complexity')) {
+    return null;
+  }
+  return functionsIn(result, oldPath);
+};

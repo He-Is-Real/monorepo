@@ -1,8 +1,9 @@
 name: CRAP report
 
 # CRAP per function in the services (Joel 2026-12-01): the unit and integration tests again with
-# V8 coverage, joined to ESLint's complexity (tools/scripts/crap-report.mjs). A report, never a
-# gate. Its own workflow so neither CI (and its required `main` check) nor the deploy, which waits
+# V8 coverage, joined to ESLint's complexity (tools/scripts/crap-report.mjs); and the worker
+# machines' bash scripts, their tests run with bash's trace, joined to shfmt's syntax tree (SHS-1).
+# A report, never a gate. Its own workflow so neither CI (and its required `main` check) nor the deploy, which waits
 # for the whole CI workflow (tofu-apply.yml through gh-wait-run.sh), ever waits for it. A failure
 # (a test run that failed under coverage, or the script) shows red here only. The summary goes to
 # the run page; the full list is the crap-report artifact.
@@ -13,6 +14,12 @@ on:
 
 # Nothing by default; the job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
+
+# Keep in step with mise.toml and ci.yml (Renovate bumps them; the checksum by hand, the sha256
+# digest GitHub shows for the release's shfmt_v<version>_linux_amd64).
+env:
+  SHFMT_VERSION: 3.15.0
+  SHFMT_SHA256: f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
 
 concurrency:
   group: crap-report-${{ github.ref }}
@@ -39,6 +46,16 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The bash scripts' syntax trees. Their traces stay on the runner: the report reads only
+      # file, line, function and command name from them and deletes them (crap-report.mjs, "Bash");
+      # the last step deletes them too, should the job be cancelled first.
+      - name: Install shfmt
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSLo "$RUNNER_TEMP/bin/shfmt" "https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64"
+          echo "$SHFMT_SHA256  $RUNNER_TEMP/bin/shfmt" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/shfmt"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       # On a pull request, BASE_REF is the target branch and the report starts with the functions
       # the pull request adds or changes; on a push it is empty.
       - run: node tools/scripts/crap-report.mjs --out "$RUNNER_TEMP/crap-report" ${BASE_REF:+--base "origin/$BASE_REF"}
@@ -54,3 +71,7 @@ jobs:
             ${{ runner.temp }}/crap-report/crap-report.md
           if-no-files-found: warn
           retention-days: 90
+      # Raw bash traces hold every value the scripts expanded: gone, whatever happened above.
+      - if: always()
+        name: Remove bash traces
+        run: rm -rf "$RUNNER_TEMP/crap-report/coverage/bash-trace"

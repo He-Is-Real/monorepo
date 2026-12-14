@@ -73,6 +73,16 @@
     },
     {
       customType: 'regex',
+      description: 'shfmt in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['SHFMT_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'shfmt',
+      packageNameTemplate: 'mvdan/sh',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
       description: 'kubeconform in the workflows (checksum beside it)',
       managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
       matchStrings: ['KUBECONFORM_VERSION: v(?<currentValue>\\d[^\\s]*)'],
@@ -230,6 +240,15 @@
       automerge: false,
       prBodyNotes: [
         "**Before merging:** set `SHELLCHECK_SHA256` in `.github/workflows/ci.yml` to the sha256 digest GitHub shows for the release's `shellcheck-v<version>.linux.x86_64.tar.xz` asset (the release publishes no checksum file), fix any new findings `tools/scripts/shellcheck.sh` reports, and push to this branch. Renovate can't update checksums, so CI fails until then.",
+      ],
+    },
+    {
+      matchDepNames: ['shfmt'],
+      groupName: 'shfmt',
+      groupSlug: 'shfmt',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `SHFMT_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/crap-report.yml` to the sha256 digest GitHub shows for the release's `shfmt_v<version>_linux_amd64` asset and push to this branch. Renovate can't update checksums, so CI fails until then.",
       ],
     },
     // mise looks kubeconform up by git tag; the workflows' regex managers use GitHub releases.

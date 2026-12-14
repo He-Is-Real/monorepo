@@ -32,6 +32,10 @@ env:
   # none, so take the linux.x86_64.tar.xz asset's sha256 digest from the GitHub release page).
   SHELLCHECK_VERSION: 0.12.0
   SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+  # Keep in step with mise.toml and crap-report.yml (Renovate bumps them; the checksum by hand, the
+  # sha256 digest GitHub shows for the release's shfmt_v<version>_linux_amd64).
+  SHFMT_VERSION: 3.15.0
+  SHFMT_SHA256: f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
 
 jobs:
   # Everything but the browser tests, which run beside it in shards (e2e-build, e2e).
@@ -74,6 +78,12 @@ jobs:
           tar xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP/bin" kubeconform
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
+      # The CRAP report's bash syntax trees, for tools/scripts/tests/crap-report-bash.test.mjs.
+      - name: Install shfmt
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/bin/shfmt" "https://github.com/mvdan/sh/releases/download/v${SHFMT_VERSION}/shfmt_v${SHFMT_VERSION}_linux_amd64"
+          echo "$SHFMT_SHA256  $RUNNER_TEMP/bin/shfmt" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/shfmt"
       # Secret scanning with the default rules plus Bunny keys (.gitleaks.toml), which GitHub's
       # own scanning doesn't know. Also used by tools/scripts/tests/gitleaks-bunny.test.mjs.
       - name: Install gitleaks

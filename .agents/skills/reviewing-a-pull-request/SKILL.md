@@ -62,7 +62,10 @@ Read every changed file in full, not only the changed lines, and search for call
    `AGENTS.md`, "Tests": never a unit test just for coverage), or raising the function's ceiling with
    a reason in `tools/crap-exceptions.json`. Judge both the reason and the ceiling value (the score
    rounded up, never higher); say so as a finding when either is not sensible, or when a warning is
-   left unresolved. A warning alone never blocks a merge.
+   left unresolved. A warning alone never blocks a merge. The list includes the worker machines' bash
+   scripts ("Bash function …", "Bash script body"): their coverage comes only from the tests listed in
+   `TRACED_TESTS` in `tools/scripts/crap-report.mjs`, so a new test of a script counts once it is
+   listed there.
 7. Run the security and data-protection pass: entry points and where data ends up; data flow; the same
    protection on every sibling path; inputs a checker and its consumer read differently; error paths that
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
