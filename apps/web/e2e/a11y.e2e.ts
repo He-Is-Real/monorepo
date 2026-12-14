@@ -443,6 +443,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await continueButton(page).click();
       await step(page, 'Add some details');
       await page.getByText('Healing', { exact: true }).click();
+      // Ticking a theme autosaves: the save button is disabled at half opacity, then enabled
+      // a moment before its opacity is back to 1. Scan once the save has finished.
+      const save = page.getByRole('button', {
+        name: 'Save Draft and Exit',
+        exact: true,
+      });
+      await expect(save).toBeEnabled();
+      await expect(save).toHaveCSS('opacity', '1');
       await expectAccessible(page);
       await continueButton(page).click();
       await step(page, 'Review and submit');
