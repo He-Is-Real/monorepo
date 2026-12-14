@@ -384,6 +384,20 @@ test.describe('behaviour', () => {
     ).toBeLessThan(0);
     await expect(cards(page)).toHaveCount(30);
     await expect(page).toHaveURL(/[?&]pages=2$/);
+    // The footer stays where the reader is, above it the new stories: resting there loads one
+    // page per arrival, as one scroll down does, not the whole list.
+    await nearEndSettled(page);
+    await expect(cards(page)).toHaveCount(30);
+    // Each new jump there is noticed again.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await nearEndSettled(page);
+    await page.evaluate(() =>
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'instant',
+      }),
+    );
+    await expect(cards(page)).toHaveCount(45);
   });
 
   test('Back from a story shows the same loaded list', async ({ page }) => {
