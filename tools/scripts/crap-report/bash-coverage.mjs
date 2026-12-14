@@ -141,29 +141,39 @@ export function at(hit, command) {
 // Compound commands bash traces itself; the tree has no command of theirs (left out of the sums).
 const SELF_TRACED = new Set(['for', 'select', 'case']);
 
-// The passes in which trace lines claim commands: a literal name before a name that is not
-// literal ("$cmd"), and a command whose line is compared before one inside a substitution.
+// The passes in which trace lines claim commands. A literal name claims a command of that name
+// that no other trace line claimed. A trace line no literal name explains belongs to a command
+// whose first word is not literal ("$cmd"): it goes to the first such command at its place,
+// claimed already or not, so the several names one "$cmd" ran under mark that one command and
+// never a later one. A "$cmd" whose line is compared comes before a literal name inside a
+// substitution, where the line is not compared and any same-named trace line would fit.
 const PASSES = [
-  (hit, c) => c.name === hit.name && !c.inSubstitution,
-  (hit, c) => c.name === hit.name && c.inSubstitution,
-  (hit, c) => c.name === null && !hit.assign && !c.inSubstitution,
-  (hit, c) => c.name === null && !hit.assign && c.inSubstitution,
+  { fits: (hit, c) => c.name === hit.name && !c.inSubstitution },
+  {
+    fits: (hit, c) => c.name === null && !hit.assign && !c.inSubstitution,
+    shared: true,
+  },
+  { fits: (hit, c) => c.name === hit.name && c.inSubstitution },
+  {
+    fits: (hit, c) => c.name === null && !hit.assign && c.inSubstitution,
+    shared: true,
+  },
 ];
 
 /**
  * Distinct trace lines (function, line, name, kind) and one file's commands → the commands
- * counted as run. Each trace line claims at most one command: in each pass in turn, the first in
- * source order at its place, of its kind (assignment or not), that no other trace line claimed.
+ * counted as run. Each trace line marks at most one command, the first in source order at its
+ * place and of its kind (assignment or not) that a pass allows it (PASSES).
  */
 export function claimed(hits, commands) {
   const ordered = [...commands].sort(before);
   const run = new Set();
   let left = hits.filter((h) => !SELF_TRACED.has(h.name));
-  for (const fits of PASSES) {
+  for (const { fits, shared } of PASSES) {
     left = left.filter((hit) => {
       const c = ordered.find(
         (command) =>
-          !run.has(command) &&
+          (shared || !run.has(command)) &&
           Boolean(command.assign) === hit.assign &&
           fits(hit, command) &&
           at(hit, command),

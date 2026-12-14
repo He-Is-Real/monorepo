@@ -78,27 +78,36 @@
 //   function, and a line within a command's lines, here-documents included (bash gives a command
 //   spanning lines its first line or its last). Inside $( ) and <( ) bash's line numbers drift,
 //   so there the line is not compared. Each distinct trace line (function, line, name, and
-//   whether it is an assignment) counts at most one command as run (claimed in bash-coverage.mjs):
-//   in four passes, a command of the same name outside a substitution, then one inside one, then
-//   a command whose first word is not literal ("$prepare", never claimed by an assignment)
-//   outside, then inside. In each pass it takes the first command in source order that no other
-//   trace line took. The `for`, `select` and `case` lines bash traces claim nothing.
+//   whether it is an assignment) marks at most one command as run (claimed in bash-coverage.mjs),
+//   in four passes: a command of the same name outside a substitution; then a command whose
+//   first word is not literal ("$prepare", never marked by an assignment) outside one; then a
+//   command of the same name inside a substitution; then a not-literal one inside. A literal
+//   name takes the first command in source order that no other trace line took. A not-literal
+//   command takes every trace line left at its place, so the several names it ran under mark
+//   that one command and none after it. The `for`, `select` and `case` lines bash traces mark
+//   nothing.
 //   Errs low (a command that ran counts as not run): two commands alike at one place, as
-//   `a && a` or `a | a` (one trace line, one command); a command run under a name the tree
-//   does not show (`e\cho` traces as echo, which matches no command named e\cho).
-//   Errs high (a command that did not run counts as run) only where a trace line comes from no
-//   command of that row: a command run from a string (eval, a trap handler) on the same line as
-//   a same-named command or a "$cmd" one; the `((` of an arithmetic `for` on the line of a
-//   `(( ))`; a second assignment (`a=1 b=2`, or `b=2 cmd`) on the line of an assignment-only
-//   command to that variable; and two functions of the same name in one script, whose
-//   substitutions share their trace lines. Within one function, which of its commands a trace
-//   line claims does not change the score.
+//   `a && a` or `a | a` (one trace line, one command); a second "$cmd" at the place of the
+//   first, or a command in $( ) on a "$cmd" command's lines; a command run under a name the
+//   tree does not show (`e\cho` traces as echo, which matches no command named e\cho).
+//   Errs high (a command that did not run counts as run) where a trace line comes from no
+//   command of that row, in the cases known: a command run from a string (eval, a trap handler)
+//   on the same line as a same-named command or a "$cmd" one; the `((` of an arithmetic `for`
+//   on the line of a `(( ))`; a second assignment (`a=1 b=2`, or `b=2 cmd`) on the line of an
+//   assignment-only command to that variable; and two functions of the same name in one
+//   script, whose substitutions share their trace lines. Inside $( ), where the line is not
+//   compared, a command that ran can also stand in for a same-named one in another $( ) of the
+//   function that did not. Within one function, which of its commands a trace line marks does
+//   not change the score.
 // - A trace holds every value the scripts expand, secrets included (start.sh's API tokens):
 //   nothing prints a trace line, and the report reads only those four fields. The trace folder
 //   is mode 0700 and is removed on every way out (withTraceFolder below: when the runs end or
 //   throw, and on SIGINT or SIGTERM); --skip-tests and every run remove one an earlier run left,
 //   and the workflow's last step removes it whatever happened. DIR/coverage/bash-coverage.json
-//   keeps only which commands ran, for --skip-tests.
+//   keeps only which commands ran, for --skip-tests. This holds for the scripts as they are: a
+//   script that closes or redirects the trace's file descriptor, changes BASH_XTRACEFD, or is
+//   run as `bash -x` while the trace file cannot be opened sends its trace to stderr or stdout.
+//   None in scope does; look for it when a script joins the scope.
 // Without shfmt the report has no bash rows and lists that as a failed run.
 //
 // The parts live in tools/scripts/crap-report/: coverage.mjs (the sums), functions.mjs (complexity

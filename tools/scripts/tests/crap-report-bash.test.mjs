@@ -245,6 +245,27 @@ test(
 );
 
 test(
+  'a "$cmd" run under several names counts once: its other names do not mark a later "$cmd" or a command in $( ) as run',
+  { skip },
+  () => {
+    const later = scored(
+      'names-later',
+      'f() {\n  for cmd in true false; do "$cmd"; done; return; "$never"\n}\nf\n',
+      [],
+    );
+    // "$cmd" and return ran; "$never" did not.
+    assert.equal(later["Bash function 'f'"].coverage, 0.667);
+    const substituted = scored(
+      'names-substituted',
+      'f() {\n  for cmd in true false; do "$cmd"; done\n  return\n  x=$(true)\n  y=$(false)\n}\nf\n',
+      [],
+    );
+    // Of "$cmd", return, x=, true, y= and false, only the first two ran.
+    assert.equal(substituted["Bash function 'f'"].coverage, 0.333);
+  },
+);
+
+test(
   'two same-named commands at one place count once even when both ran (a && a)',
   { skip },
   () => {
