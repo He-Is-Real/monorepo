@@ -2,7 +2,7 @@
 
 Who: anyone building the site and the services behind it.
 Data: none.
-Next id: REQ-DIR-039
+Next id: REQ-DIR-040
 
 These lines say what we build with today. None is a promise to users; the behaviour files hold those. Engineering may change anything not written here, as long as every behaviour still holds. Changing a line on this page comes to the founder with the reason, the cost and the benefit.
 
@@ -59,6 +59,7 @@ These lines say what we build with today. None is a promise to users; the behavi
 ## Website look
 
 - **REQ-DIR-020** One library holds the website's building blocks. Use its pieces first; page-level styling is the last resort. [BE-2]
+- **REQ-DIR-039** The website aims for WCAG 2.2 at level AA. [WC1]
 
 ## Testing
 

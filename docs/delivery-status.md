@@ -152,6 +152,8 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ✅ One look for pop-up panels, FAQ questions kept as they are, matching ticks and keyboard outlines, one field label
 - ✅ One look each for headings, text and links, with a check that keeps pages from restyling them
 - ✅ Every icon is one of the site's own line icons, never an emoji, with a check that keeps emoji out
+- ✅ Every page is checked automatically against the WCAG 2.2 AA accessibility standard, in light and dark, signed in and as staff too
+- ✅ An Accessibility page, linked from the footer, says what the site aims for, what doesn't meet it yet and how to tell us
 - ⚪ Final docs
 - ⚪ Two-step sign-in for staff: deferred until we're happy to pay for it
 

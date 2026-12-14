@@ -89,9 +89,15 @@ export function ReviewSummary({
       {draft.format === 'written'
         ? row(
             'Your story',
-            <p className="max-h-64 overflow-y-auto whitespace-pre-wrap">
+            // Scrolls inside itself, so Tab reaches it and the arrow keys scroll it (WCAG 2.1.1).
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a named scrolling region, as ScrollBox
+            <section
+              aria-label="Your story"
+              tabIndex={0}
+              className="max-h-64 overflow-y-auto whitespace-pre-wrap"
+            >
               {f.body}
-            </p>,
+            </section>,
             'write',
           )
         : row(

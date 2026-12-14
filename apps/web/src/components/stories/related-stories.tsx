@@ -72,8 +72,13 @@ export function RelatedStories({ stories }: { stories: StorySummary[] }) {
                         // eslint-disable-next-line @heisreal/web-ui/no-text-look -- the stand-in for a missing picture, decoration no piece draws
                         <span className="flex h-10 w-full items-center justify-center rounded-md bg-surface text-xs text-faint">
                           {s.primaryFormat === 'written' ? (
-                            // eslint-disable-next-line @heisreal/web-ui/no-text-look -- as above
-                            <span className="font-semibold text-link">Aa</span>
+                            <span
+                              // eslint-disable-next-line @heisreal/web-ui/no-text-look -- as above
+                              className="font-semibold text-link"
+                              data-decoration=""
+                            >
+                              Aa
+                            </span>
                           ) : (
                             <Icon name="play" className="size-4" />
                           )}

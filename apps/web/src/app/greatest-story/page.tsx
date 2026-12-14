@@ -117,6 +117,7 @@ function PartText({ part, number }: { part: Part; number: number }) {
     <div>
       <p
         aria-hidden="true"
+        data-decoration=""
         // eslint-disable-next-line @heisreal/web-ui/no-text-look -- the giant faded part number is decoration no text piece draws (styling order, step 4)
         className="mb-2 text-5xl leading-none font-bold text-brand/25 sm:text-7xl"
       >

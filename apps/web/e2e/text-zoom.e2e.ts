@@ -30,6 +30,7 @@ const PAGES = [
   '/contact',
   '/privacy',
   '/terms',
+  '/accessibility',
   '/donate',
   '/stories/no-such-story',
 ];

@@ -2,6 +2,7 @@ import nextEslintPluginNext from '@next/eslint-plugin-next';
 import nx from '@nx/eslint-plugin';
 import webUi from '@heisreal/web-ui/eslint';
 import baseConfig from '../../eslint.config.mjs';
+import { a11yWarnings } from '../../tools/eslint/a11y.mjs';
 import {
   aliasEscapePatterns,
   aliasEscapeSelectors,
@@ -118,6 +119,8 @@ export default [
   // The web library's checks (libs/web-ui/eslint): text boxes are its Input and Textarea, and
   // colours are the theme's meaning names, never raw ones.
   ...webUi.configs.pages,
+  // jsx-a11y's recommended rules, as warnings only (WC7, tools/eslint/a11y.mjs).
+  ...a11yWarnings,
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.mjs'],
     // Specs and e2e tests never ship and may inspect responses; the rules cover everything that

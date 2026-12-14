@@ -98,12 +98,14 @@ export function SignedInAccount({
         aria-label={`Account: ${name}`}
         className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-2 rounded-lg px-1 text-sm text-secondary-text transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent sm:pr-2"
       >
+        {/* The initial is drawn, not written (WCAG 2.5.3, label in name): as text it would make
+            the visible words "B Bartholomew", which the spoken name "Account: Bartholomew …"
+            doesn't contain. */}
         <span
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
-        >
-          {initial}
-        </span>
+          data-initial={initial}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground before:content-[attr(data-initial)]"
+        />
         <span
           aria-hidden="true"
           className="hidden min-w-0 truncate font-medium text-foreground sm:inline"

@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin.
 Data: none.
-Next id: REQ-LOOK-051
+Next id: REQ-LOOK-053
 
 ## Every page
 
@@ -14,6 +14,8 @@ Next id: REQ-LOOK-051
 - **REQ-LOOK-048** Every choice that changes what a list shows (search, sort, filter, tab) is kept in the page's address, so a link, Back and a reload show the same list. [KC-2]
   Not: which group of limits is open on the Limits page; that is a section of a form, not a list.
 - **REQ-LOOK-049** When another website tries to show one of the site's pages inside a frame, the browser shows nothing of it; the same holds for every API answer. [HDR-1]
+- **REQ-LOOK-051** Every page meets WCAG 2.2 at level AA, in light and dark, for Visitors, Signed-in people, Moderators and Admins; the Accessibility page names the known gaps. [WC2]
+- **REQ-LOOK-052** The footer links an Accessibility page that names the standard the site aims for, the parts that don't meet it yet, and the Contact page for reporting a problem. [WC4]
 
 ## Pieces
 
