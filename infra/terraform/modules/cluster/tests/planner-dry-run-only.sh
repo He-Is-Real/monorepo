@@ -59,7 +59,7 @@ echo "As the planner, in database:"
 expect allow "dry-run create ConfigMap" as_planner -n database create configmap c1 --from-literal=a=1 --dry-run=server
 expect deny "create ConfigMap" as_planner -n database create configmap c1 --from-literal=a=1
 refusal=$(as_planner -n database create configmap c1 --from-literal=a=1 2>&1 || true)
-if echo "$refusal" | grep -q 'may only send dry-run requests'; then
+if grep -q 'may only send dry-run requests' <<<"$refusal"; then
   echo "ok   the refusal comes from the admission policy (RBAC allows create)"
 else
   echo "FAIL the refusal didn't come from the admission policy: $refusal"
@@ -80,7 +80,12 @@ expect deny "dry-run create ConfigMap in another namespace" as_planner -n other 
 expect deny "create Namespace" as_planner create namespace evil
 echo "Anyone else is unaffected:"
 expect allow "admin creates a ConfigMap" k -n database create configmap c3 --from-literal=a=1
-k -n database get configmap existing -o jsonpath='{.data.a}' | grep -qx 1 && echo "ok   the planner's patch never landed" || { echo "FAIL the planner's patch landed"; failures=$((failures + 1)); }
+if value="$(k -n database get configmap existing -o jsonpath='{.data.a}')" && [ "$value" = 1 ]; then
+  echo "ok   the planner's patch never landed"
+else
+  echo "FAIL the planner's patch landed"
+  failures=$((failures + 1))
+fi
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures check(s) failed"
