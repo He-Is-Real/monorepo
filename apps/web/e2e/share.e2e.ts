@@ -1168,7 +1168,7 @@ test.describe('behaviour', () => {
     expect(await closeAsks(page)).toBeNull();
   });
 
-  test('after a refused save, the page’s own Reload asks nothing, and nor does closing the page once reloaded (REQ-SAV-008, REQ-SAV-006)', async ({
+  test('after a refused save, the page’s own Reload asks nothing; closing the page asks while the words wait under “Your unsaved changes”, and not after Discard (REQ-SAV-008, REQ-SAV-006)', async ({
     page,
     request,
   }) => {
@@ -1183,7 +1183,63 @@ test.describe('behaviour', () => {
     await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
     await expect(unsavedPanel(page)).toContainText('My new title');
     expect(asked).toBe(false);
+    // Those words were never saved: closing asks until they're discarded.
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await unsavedPanel(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(unsavedPanel(page)).toHaveCount(0);
     expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('a link in the header while words aren’t saved yet brings the browser’s own question; once saved, it just goes (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    // Our server doesn't answer, but the browser is online: the site's own pages still load
+    // within this one (offline, they'd load as a new page and the browser would ask anyway).
+    const saves = `${STUB_USER_URL}/v1/stories**`;
+    await page.route(saves, (route) => route.abort('connectionrefused'));
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    const stories = async () => {
+      const link = page
+        .getByRole('link', { name: 'Stories', exact: true })
+        .filter({ visible: true })
+        .first();
+      // Phones: in the menu, which may still be open from the last press.
+      if (!(await link.isVisible())) {
+        await page.getByRole('button', { name: 'Menu' }).click();
+      }
+      await link.click();
+    };
+    const asked = new Promise<string>((resolve) =>
+      page.once('dialog', (d) => {
+        resolve(d.type());
+        void d.dismiss();
+      }),
+    );
+    await stories();
+    expect(await asked).toBe('beforeunload');
+    // Stayed: the words are still on the page.
+    await expect(field(page, 'Your story')).toHaveValue(TEXT);
+    await expect(page).toHaveURL(/\/share/);
+
+    await page.unroute(saves);
+    await field(page, 'Your story').fill(`${TEXT} Saved.`);
+    await saved(page);
+    expect((await me.stories())[0].body).toBe(`${TEXT} Saved.`);
+    let again = false;
+    page.on('dialog', () => {
+      again = true;
+    });
+    await stories();
+    await expect(page).toHaveURL(/\/stories/);
+    expect(again).toBe(false);
   });
 
   test('text one person left in a shared tab is never shown to the next person (REQ-ACC-010)', async ({
@@ -2468,8 +2524,13 @@ test.describe('behaviour', () => {
       await page.getByLabel('Your story').fill(`${TEXT}And then.`);
       await expect.poll(() => traces.length).toBe(1);
       if (ended === 'before') {
-        // Asked to reload only once the check's read has ended.
-        await expect(askedToReload(page)).toBeVisible();
+        // The open draft asks to reload with the read's message and reference (REQ-ERR-016).
+        await expect(askedToReload(page)).toContainText(
+          'Something went wrong. Please try again later.',
+        );
+        await expect(
+          askedToReload(page).locator('[data-reference-value]'),
+        ).toHaveText(referenceOfTrace(traces[0]));
       }
       await page.getByRole('button', { name: 'Back', exact: true }).click();
       await step(page, 'Prepare your story');

@@ -114,11 +114,11 @@ function SignedInFlow({
 }) {
   const calls = useMemo(() => shareApi(api), [api]);
   const draft = useDraft(calls, owner);
-  useLeaveWarning(owner);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
   const { step, setStep, go, moved } = nav;
   const guard = useLeaveGuard();
+  useLeaveWarning(owner, guard);
   /** Where to go back to after the consent step, when a save or submission asked for it. */
   const resumeAt = useRef<Step | null>(null);
   /** The draft id this visit's address holds (?draft=…), so it's written only when it changes. */

@@ -353,8 +353,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             ok = false;
             continue;
           }
-          setError(null);
-          setErrorReference(null);
+          // Asked to reload: the check said why, with a read that failed (REQ-ERR-016); kept.
+          if (!conflict.current) showRead(null);
           setAgreementNeeded(null);
         } catch (err) {
           ok = false;
@@ -398,7 +398,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, isCurrent, saveOnce, token, away.watch]);
+  }, [commit, isCurrent, saveOnce, showRead, token, away.watch]);
 
   const update = useCallback(
     (change: Partial<StoryFields>) => {
