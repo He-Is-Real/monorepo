@@ -218,8 +218,7 @@ export async function saveDraft({
       throw err;
     }
     // Made: from now on this draft is known by its id, its save under way included.
-    noteCreated(owner, createKey, created.id);
-    noteSaved(owner, created.id, created.version, sent);
+    noteCreated(owner, createKey, created.id, created.version);
     follow(owner, null, created.id);
     // Gone meanwhile: its copy on this device moves to the story made. With no copy, a later
     // visit by this person replays the create (same key and body) and recovers the draft.
@@ -300,7 +299,7 @@ export async function saveDraft({
     for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
       (has as Record<string, unknown>)[k] = sent[k];
     }
-    noteSaved(owner, draftId, version, has);
+    noteSaved(owner, draftId, version);
     if (gone || moved()) {
       keep(owner, { ...mine, draftId, version, saved: has });
       if (gone && stillOpen(draftId))

@@ -156,3 +156,93 @@ describe('The share page out of sight while its story is made by a page’s rese
     expect(underway(OWNER, 'story_1')).toBeUndefined();
   });
 });
+
+describe('The share page in sight while a page’s resend makes its story', () => {
+  it('words typed while the save after the create is on its way win: they reach the server, and nothing is left kept or asked to reload (REQ-SAV-007, REQ-SAV-001, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    (fake.api.create as jest.Mock).mockRejectedValueOnce(
+      new ApiUserUnavailable('No answer'),
+    );
+    render(<Page api={fake.api} shown />);
+    type('Title', 'Written offline');
+    type('Your story', 'First.');
+    await saveNow();
+    expect(screen.getByTestId('status').textContent).toBe('offline');
+
+    // The resend's create waits; more words meanwhile, so the save after it sends them.
+    const letCreate = fake.hold('create');
+    const letSave = fake.hold('edit');
+    const resend = track(
+      OWNER,
+      null,
+      sendKept(fake.api, OWNER, null, { current: true }),
+    );
+    type('Your story', 'First. More.');
+    letCreate();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(fake.edits).toEqual([
+      { id: 'story_1', version: 1, body: 'First. More.' },
+    ]);
+
+    // That save on its way, the page still holding a story not created yet: newer words.
+    type('Your story', 'First. More. New words.');
+    const saving = saveNow();
+    letSave();
+    await act(async () => {
+      await resend;
+    });
+    await saving;
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(screen.getByLabelText('Your story')).toHaveProperty(
+      'value',
+      'First. More. New words.',
+    );
+    expect(fake.edits.at(-1)).toEqual({
+      id: 'story_1',
+      version: 2,
+      body: 'First. More. New words.',
+    });
+    expect(fake.api.create).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+    const kept = Object.keys(window.sessionStorage).filter(
+      (k) => !k.includes(':known:'),
+    );
+    expect(kept).toEqual([]);
+  });
+  it('words typed after the resend made the story and saved everything reach the server too, with no ask to reload (REQ-SAV-007, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    (fake.api.create as jest.Mock).mockRejectedValueOnce(
+      new ApiUserUnavailable('No answer'),
+    );
+    render(<Page api={fake.api} shown />);
+    type('Title', 'Written offline');
+    type('Your story', 'First.');
+    await saveNow();
+    await act(async () => {
+      await track(
+        OWNER,
+        null,
+        sendKept(fake.api, OWNER, null, { current: true }),
+      );
+    });
+    expect(fake.edits).toEqual([]);
+
+    // The page still holds a story not created yet: newer words, then a save.
+    type('Your story', 'First. Then.');
+    await saveNow();
+    expect(fake.api.create).toHaveBeenCalledTimes(2);
+    expect(fake.edits).toEqual([
+      { id: 'story_1', version: 1, body: 'First. Then.' },
+    ]);
+    expect(screen.getByTestId('status').textContent).toBe('saved');
+    const kept = Object.keys(window.sessionStorage).filter(
+      (k) => !k.includes(':known:'),
+    );
+    expect(kept).toEqual([]);
+  });
+});

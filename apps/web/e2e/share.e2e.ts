@@ -201,9 +201,12 @@ async function headerLink(page: Page, name: string) {
     .getByRole('link', { name, exact: true })
     .filter({ visible: true })
     .first();
-  if (!(await link.isVisible())) {
-    await page.getByRole('button', { name: 'Menu' }).click();
-  }
+  // On a phone the link is in the menu, which a tap before the page is ready leaves shut.
+  await expect(async () => {
+    if (!(await link.isVisible()))
+      await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(link).toBeVisible({ timeout: 1_000 });
+  }).toPass();
   await link.click();
 }
 
@@ -275,7 +278,7 @@ async function createHeldWhileTyping(page: Page): Promise<() => void> {
   await page.context().setOffline(true);
   await page.context().setOffline(false);
   await expect.poll(() => creates).toBe(1);
-  await writeAgain(page, TEXT, `${TEXT} Typed while it was made.`);
+  await writeAgain(page, TEXT, `${TEXT} Typed while it was made.`, false);
   await headerLink(page, 'About');
   await expect(page).toHaveURL(/\/about$/);
   return release;
@@ -286,7 +289,13 @@ async function createHeldWhileTyping(page: Page): Promise<() => void> {
  * page comes back as it was left (Next keeps it), or starts again from its first step, as Next
  * chooses, sometimes just after showing it as it was. The words typed stay either way.
  */
-async function writeAgain(page: Page, text: string, next: string) {
+async function writeAgain(
+  page: Page,
+  text: string,
+  next: string,
+  /** Made on our server by now: carried on from the first step's list, never started anew. */
+  created = true,
+) {
   await headerLink(page, 'Share your story');
   const choose = page.getByRole('button', { name: 'Write my story' });
   const carryOn = page.getByRole('button', {
@@ -295,7 +304,7 @@ async function writeAgain(page: Page, text: string, next: string) {
   const story = field(page, 'Your story');
   await expect(async () => {
     if (await carryOn.isVisible()) await carryOn.click();
-    else if (await choose.isVisible()) {
+    else if (!created && (await choose.isVisible())) {
       await choose.click();
       await page.getByRole('button', { name: 'Start writing' }).click();
     }

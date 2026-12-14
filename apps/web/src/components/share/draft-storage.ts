@@ -53,6 +53,54 @@ const KEY = (owner: string, id: string | null) =>
   `${PREFIX}${owner}:${id ?? 'new'}`;
 const SUBMIT_KEY = (owner: string, draftId: string) =>
   `${PREFIX}${owner}:submit:${draftId}`;
+const KNOWN_KEY = (owner: string, draftId: string) =>
+  `${PREFIX}${owner}:known:${draftId}`;
+
+/**
+ * What this tab last knew of a draft on our server (draft-known.ts): its version, and the key
+ * its create was sent with. No words: those are only in the draft's own copy, while unsaved.
+ */
+export interface Known {
+  version: number;
+  createKey?: string;
+}
+
+export function readKnown(owner: string, draftId: string): Known | null {
+  try {
+    const raw = window.sessionStorage.getItem(KNOWN_KEY(owner, draftId));
+    return raw ? (JSON.parse(raw) as Known) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeKnown(owner: string, draftId: string, known: Known) {
+  try {
+    window.sessionStorage.setItem(
+      KNOWN_KEY(owner, draftId),
+      JSON.stringify(known),
+    );
+  } catch {
+    // Storage blocked: the page goes on from what it holds.
+  }
+}
+
+/** The draft first created with `createKey`, if this tab knows it. */
+export function createdWith(owner: string, createKey: string): string | null {
+  const start = KNOWN_KEY(owner, '');
+  try {
+    const store = window.sessionStorage;
+    for (let i = 0; i < store.length; i++) {
+      const key = store.key(i);
+      if (!key?.startsWith(start)) continue;
+      const known = JSON.parse(store.getItem(key) ?? 'null') as Known | null;
+      if (known?.createKey === createKey) return key.slice(start.length);
+    }
+  } catch {
+    // storage blocked or garbled: not known
+  }
+  return null;
+}
 
 /** Whether this device has something the server hasn't. */
 export const dirty = (s: Stored) =>
@@ -98,6 +146,11 @@ export function settleSubmit(owner: string, draftId: string) {
  */
 export function forgetSubmitted(owner: string, draftId: string) {
   removeStored(owner, draftId);
+  try {
+    window.sessionStorage.removeItem(KNOWN_KEY(owner, draftId));
+  } catch {
+    // nothing to do
+  }
   removeKept(owner, draftId);
   settleSubmit(owner, draftId);
 }
