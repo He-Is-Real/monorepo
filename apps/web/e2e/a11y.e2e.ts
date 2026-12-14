@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { copyFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   test,
 } from './policy-watch';
@@ -22,21 +25,60 @@ import {
 // error notices, form errors). Any violation fails the test.
 //
 // Two passes per state. Every rule but colour contrast runs on the whole page, so focusable
-// content hidden from screen readers still fails. Colour contrast skips decoration hidden from
-// screen readers (`aria-hidden="true"`), which WCAG 1.4.3 exempts: the giant faded part numbers
-// on The Greatest Story are the known case.
+// content hidden from screen readers still fails. Colour contrast skips only the decoration
+// listed in DECORATION, which WCAG 1.4.3 exempts (pure decoration, no information); text that is
+// hidden from screen readers but still read by sighted people (the account button's name, a
+// card's NEW) keeps its contrast check.
 //
 // Parts drawn by other companies are left out: they are named as known gaps on the
 // Accessibility page (WC4), and we can't change them. Stripe's Donate button is the one these
 // servers draw (Bunny's player and Clerk's sign-in are stand-ins here).
 //
+// Every state is scanned only once it has drawn what it is for: its own h1, the data or controls
+// it loads, and no "Loading…" or error left on it (a page still loading has little to fail).
+//
 // Animations are off (reduced motion, which the site honours), so nothing is measured halfway
 // through a fade.
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const DECORATION = '[aria-hidden="true"]';
+/**
+ * The only elements colour contrast skips, each with its reason:
+ * - `[data-decoration]` on The Greatest Story's giant faded part numbers ("01", "02"…): hidden
+ *   from screen readers; each part's heading says what the part is.
+ * - `[data-decoration]` on the "Aa" in a related written story's thumbnail without a picture: a
+ *   stand-in for the picture, hidden from screen readers; the story's title is beside it.
+ */
+const DECORATION = '[data-decoration]';
 const OTHER_COMPANIES = 'stripe-buy-button';
+/** Stripe's Buy Button script as donate.e2e.ts stands in for it: one button per element. */
+const STRIPE_STAND_IN = `
+customElements.define('stripe-buy-button', class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const button = document.createElement('button');
+    button.textContent = 'Stripe: ' + this.getAttribute('buy-button-id');
+    this.attachShadow({ mode: 'open' }).append(button);
+  }
+});
+`;
+const FIXTURES = join(__dirname, 'fixtures');
 
-async function expectAccessible(page: Page) {
+/**
+ * Nothing on the page is still loading, and (unless the state is an error) no error is shown:
+ * every error the site shows carries a reference (REQ-ERR-008).
+ */
+async function expectSettled(page: Page, error: boolean) {
+  // Stripe's element keeps its own "Loading…" text under the button it draws over it.
+  await expect(
+    page
+      .getByText(/^Loading\b/)
+      .filter({ visible: true })
+      .and(page.locator(`:not(${OTHER_COMPANIES})`)),
+  ).toHaveCount(0);
+  if (!error) await expect(page.locator('[data-reference]')).toHaveCount(0);
+}
+
+async function expectAccessible(page: Page, { error = false } = {}) {
+  await expectSettled(page, error);
   await page.evaluate(() => document.fonts.ready);
   const everything = await new AxeBuilder({ page })
     .withTags(TAGS)
@@ -57,10 +99,16 @@ async function expectAccessible(page: Page) {
   expect(violations, page.url()).toEqual([]);
 }
 
-/** A page, once its one h1 shows (the page has drawn, scripts included). */
-async function open(page: Page, url: string) {
+/** A page, once its own h1 shows and, when given, what it loads. */
+async function open(
+  page: Page,
+  url: string,
+  h1: string | RegExp,
+  loaded?: (page: Page) => Locator,
+) {
   await page.goto(url);
-  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText(h1);
+  if (loaded) await expect(loaded(page).first()).toBeVisible();
 }
 
 /** A signed-in person of their own in the stub api-user; `prefix` sets the role. */
@@ -81,28 +129,84 @@ async function person(
   );
 }
 
-const PUBLIC = [
-  '/',
-  '/stories',
-  '/stories/video-story',
-  '/stories/audio-story',
-  '/stories/image-story',
-  '/stories/long-story',
-  '/about',
-  '/greatest-story',
-  '/get-ready',
-  '/next-steps',
-  '/faqs',
-  '/contact',
-  '/donate',
-  '/sign-in',
-  '/privacy',
-  '/privacy/versions/1',
-  '/terms',
-  '/terms/versions/1',
-  '/accessibility',
-  '/share',
-  '/no-such-page',
+/** The share flow's step showing, its heading focused. */
+const step = (page: Page, name: string) =>
+  expect(
+    page.getByRole('heading', { level: 2, name, exact: true }),
+  ).toBeFocused();
+const tick = (page: Page, words: RegExp) =>
+  page.locator('label').filter({ hasText: words }).click();
+const ART9 = /I agree to the testimony consent/;
+const TEXT =
+  'I was lost for years, and I did not think anyone could reach me. '.repeat(5);
+const continueButton = (page: Page) =>
+  page.getByRole('button', { name: 'Continue', exact: true });
+
+/** A picture drawn in the page, as the browser encodes it. */
+async function drawn(page: Page, width: number, height: number) {
+  const bytes = await page.evaluate(
+    async ([w, h]) => {
+      const c = new OffscreenCanvas(w, h);
+      const ctx = c.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      ctx.fillStyle = '#4e9ba0';
+      ctx.fillRect(0, 0, w, h);
+      const blob = await c.convertToBlob({ type: 'image/png' });
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    },
+    [width, height],
+  );
+  return {
+    name: 'picture.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(bytes),
+  };
+}
+
+/** Choose → consent → Prepare → the upload step of a new video or audio story. */
+async function toUpload(page: Page, format: 'video' | 'audio') {
+  await page.goto(`${WEB_SIGNED_IN_URL}/share`);
+  await page
+    .locator('label')
+    .filter({
+      hasText:
+        format === 'audio' ? 'Upload an audio file' : 'Upload a video file',
+    })
+    .click();
+  await page.getByRole('button', { name: `Share my ${format}` }).click();
+  await step(page, 'Your story and your data');
+  await tick(page, ART9);
+  await continueButton(page).click();
+  await step(page, 'Prepare your story');
+  const file = format === 'video' ? 'video' : 'audio file';
+  await page.getByRole('button', { name: `Upload my ${file}` }).click();
+  await step(page, `Upload your ${file}`);
+}
+
+const STORY_CARDS = (page: Page) => page.locator('main ul.masonry > li');
+
+/** Each public page: its h1, and what it loads in the browser, if anything. */
+const PUBLIC: [string, string | RegExp, ((page: Page) => Locator)?][] = [
+  ['/', /Is God Real\?/],
+  ['/stories', 'God Stories', STORY_CARDS],
+  ['/stories/video-story', 'Test story: a tall video'],
+  ['/stories/audio-story', 'Test story: audio'],
+  ['/stories/image-story', 'Test story: a wide image'],
+  ['/stories/long-story', 'Test story: a long written story'],
+  ['/about', 'The heart behind He Is Real'],
+  ['/greatest-story', /The Greatest Story/],
+  ['/get-ready', 'Get ready to share'],
+  ['/next-steps', 'Next steps'],
+  ['/faqs', 'Frequently asked questions'],
+  ['/contact', 'Get in touch'],
+  ['/donate', 'Giving isn’t open yet'],
+  ['/sign-in', 'Welcome'],
+  ['/privacy', 'Privacy notice'],
+  ['/privacy/versions/1', 'Privacy notice'],
+  ['/terms', 'Terms of use'],
+  ['/terms/versions/1', 'Terms of use'],
+  ['/accessibility', 'Accessibility'],
+  ['/share', 'Share your story'],
+  ['/no-such-page', 'We couldn’t find that page'],
 ];
 
 const SENT = '2026-10-20T12:00:00.000Z';
@@ -142,19 +246,94 @@ const MY_STORIES = {
   ].map((s) => ({ ...s, themeIds: ['healing'] })),
 };
 
-const STAFF = [
-  ['moderator-', '/moderation'],
-  ['moderator-', '/moderation?state=hidden'],
-  ['moderator-', '/moderation/mod_written'],
-  ['moderator-', '/moderation/mod_published'],
-  ['admin-', '/moderation/mod_video'],
-  ['admin-', '/admin'],
-  ['admin-', '/admin/themes'],
-  ['admin-', '/admin/limits'],
-  ['admin-', '/admin/consent'],
-  ['admin-', '/admin/staff'],
-  ['admin-', '/admin/block-list'],
-] as const;
+/** A video draft ready to send, its file at Bunny; `ready`: Bunny has processed it. */
+const videoDraft = (ready: boolean) => ({
+  testimony: 3,
+  stories: [
+    {
+      id: 'v1',
+      title: 'My video',
+      primaryFormat: 'video',
+      body: null,
+      bylineName: 'Ann',
+      description: 'How I found hope',
+      themeIds: ['healing'],
+      videoId: '00000000-0000-4000-8000-0000000000aa',
+      uploaded: true,
+      ...(ready ? { processing: 'ready' } : {}),
+    },
+  ],
+});
+
+const historyLoaded = (page: Page) => page.locator('[data-history-entry]');
+const adminMenuLoaded = (page: Page) =>
+  page.getByRole('navigation', { name: 'Admin pages' }).getByRole('link', {
+    name: 'Staff',
+  });
+/** Each moderation and admin page: who sees it, its h1, and the data it loads once signed in. */
+const STAFF: [string, string, string, (page: Page) => Locator][] = [
+  [
+    'moderator-',
+    '/moderation',
+    'Moderation',
+    (p) => p.locator('[data-list-item]'),
+  ],
+  [
+    'moderator-',
+    '/moderation?state=hidden',
+    'Moderation',
+    (p) => p.locator('[data-list-item]'),
+  ],
+  [
+    'moderator-',
+    '/moderation/mod_written',
+    'A habit that became a faith',
+    historyLoaded,
+  ],
+  [
+    'moderator-',
+    '/moderation/mod_published',
+    'Found on a Tuesday',
+    historyLoaded,
+  ],
+  [
+    'admin-',
+    '/moderation/mod_video',
+    'The night I stopped running',
+    historyLoaded,
+  ],
+  ['admin-', '/admin', 'Admin', adminMenuLoaded],
+  [
+    'admin-',
+    '/admin/themes',
+    'Themes',
+    (p) => p.locator('[data-theme="Grief"]'),
+  ],
+  [
+    'admin-',
+    '/admin/limits',
+    'Submission limits',
+    (p) => p.getByLabel('Longest story'),
+  ],
+  [
+    'admin-',
+    '/admin/consent',
+    'Consent & legal',
+    (p) => p.locator('[data-preview]'),
+  ],
+  [
+    'admin-',
+    '/admin/staff',
+    'Staff',
+    (p) => p.locator('[data-staff-member="joel@heisreal.today"]'),
+  ],
+  [
+    'admin-',
+    '/admin/block-list',
+    'Block list',
+    (p) => p.locator('[data-blocked="spammer@example.com"]'),
+  ],
+];
 
 for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
@@ -167,9 +346,9 @@ for (const scheme of ['light', 'dark'] as const) {
       );
     });
 
-    for (const path of PUBLIC) {
+    for (const [path, h1, loaded] of PUBLIC) {
       test(`${path} meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({ page }) => {
-        await open(page, path);
+        await open(page, path, h1, loaded);
         await expectAccessible(page);
       });
     }
@@ -177,7 +356,21 @@ for (const scheme of ['light', 'dark'] as const) {
     test('Donate with Stripe’s buttons meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,
     }) => {
-      await open(page, `${WEB_LIVE_URL}/donate`);
+      // Stripe's script answered by a stand-in that draws a button in the element's shadow DOM,
+      // as donate.e2e.ts does: nothing reaches Stripe, and the buttons finish loading.
+      await page.route(
+        /^https:\/\/([a-z0-9-]+\.)*stripe\.(com|network)\//,
+        (route) =>
+          route.request().url() === 'https://js.stripe.com/v3/buy-button.js'
+            ? route.fulfill({
+                contentType: 'text/javascript',
+                body: STRIPE_STAND_IN,
+              })
+            : route.abort(),
+      );
+      await open(page, `${WEB_LIVE_URL}/donate`, 'Support this work', (p) =>
+        p.getByRole('button', { name: /^Stripe: / }),
+      );
       await expectAccessible(page);
     });
 
@@ -186,40 +379,46 @@ for (const scheme of ['light', 'dark'] as const) {
       request,
     }) => {
       await person(page, request, MY_STORIES);
-      await open(page, `${WEB_SIGNED_IN_URL}/account`);
-      await expect(page.getByText('Published one')).toBeVisible();
+      await open(page, `${WEB_SIGNED_IN_URL}/account`, /./, (p) =>
+        p.getByText('Published one'),
+      );
       await expectAccessible(page);
 
-      await open(page, `${WEB_SIGNED_IN_URL}/stories`);
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/stories`,
+        'God Stories',
+        STORY_CARDS,
+      );
+      const account = page.getByRole('button', {
+        name: `Account: ${SIGNED_IN_NAME}`,
+      });
+      await expect(account).toBeVisible();
       await expectAccessible(page);
-      await page
-        .getByRole('button', { name: `Account: ${SIGNED_IN_NAME}` })
-        .click();
+      await account.click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expectAccessible(page);
     });
 
-    test('signed in: each step of sharing a written story, and its errors, meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
+    test('signed in: each step of sharing a written story, its picture, and a form error meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
+      context,
       page,
       request,
     }) => {
       await person(page, request);
-      await open(page, `${WEB_SIGNED_IN_URL}/share`);
+      await open(page, `${WEB_SIGNED_IN_URL}/share`, 'Share your story', (p) =>
+        p.getByRole('heading', { name: 'How would you like to share?' }),
+      );
       await expectAccessible(page);
       await page.getByRole('button', { name: 'Write my story' }).click();
-      await expect(
-        page.getByRole('heading', { name: 'Your story and your data' }),
-      ).toBeVisible();
+      await step(page, 'Your story and your data');
       await expectAccessible(page);
-      await page
-        .locator('label')
-        .filter({ hasText: /I agree to the testimony consent/ })
-        .click();
-      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await tick(page, ART9);
+      await continueButton(page).click();
+      await step(page, 'Prepare your story');
+      await expectAccessible(page);
       await page.getByRole('button', { name: 'Start writing' }).click();
-      await expect(
-        page.getByRole('heading', { name: 'Write your story' }),
-      ).toBeVisible();
+      await step(page, 'Write your story');
       await page.getByLabel('Title').fill('Only a title');
       // A form error: a draft needs some of the story before it can be saved.
       await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
@@ -227,18 +426,157 @@ for (const scheme of ['light', 'dark'] as const) {
         page.getByRole('alert').filter({ hasText: 'first' }),
       ).toBeVisible();
       await expectAccessible(page);
+
+      await page.getByLabel('Your story').fill(TEXT);
+      await expect(page.getByText('Drag it here, or')).toBeVisible();
+      await page
+        .getByLabel('Choose a picture')
+        .setInputFiles(await drawn(page, 900, 1200));
+      await expect(page.locator('[data-picture-preview] img')).toBeVisible();
+      await expectAccessible(page);
+
+      await continueButton(page).click();
+      await step(page, 'Add some details');
+      await page.getByText('Healing', { exact: true }).click();
+      await expectAccessible(page);
+      await continueButton(page).click();
+      await step(page, 'Review and submit');
+      await expectAccessible(page);
+
+      // The last step, for a story already sent, in a page of its own so that only that
+      // person's session is set in it.
+      await page.close();
+      const done = await context.newPage();
+      await person(done, request, {
+        testimony: 3,
+        stories: [
+          {
+            id: 'sent',
+            status: 'pending',
+            title: 'How I found hope',
+            body: TEXT,
+            primaryFormat: 'written',
+            themeIds: ['healing'],
+          },
+        ],
+      });
+      await done.goto(`${WEB_SIGNED_IN_URL}/share?draft=sent`);
+      await expect(
+        done.getByRole('heading', {
+          level: 2,
+          name: 'Thank you for sharing your story',
+        }),
+      ).toBeVisible();
+      await expectAccessible(done);
     });
 
-    test('signed in: agreeing to the terms meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
+    test('signed in: sharing a video, its upload and its thumbnail, to Review, meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,
       request,
-    }) => {
-      await person(page, request, {}, 'unaccepted');
-      await open(page, `${WEB_SIGNED_IN_URL}/consent/terms`);
+    }, info) => {
+      await person(page, request);
+      await toUpload(page, 'video');
+      await expect(
+        page.getByText(/MP4, MOV or WebM, up to 4 GB and 15 minutes/),
+      ).toBeVisible();
+      await expectAccessible(page);
+      await page.getByLabel('Title').fill('Twenty years of searching');
+      const video = info.outputPath('clip.mp4');
+      copyFileSync(join(FIXTURES, 'portrait.mp4'), video);
+      await page.getByLabel('Choose a file').setInputFiles(video);
+      await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+      await expect(page.locator('[data-upload-phase]')).toHaveAttribute(
+        'data-upload-phase',
+        'done',
+      );
+      await expect(page.getByText('Add a thumbnail (optional)')).toBeVisible();
+      await expectAccessible(page);
+
+      // The thumbnail's crop box, then the thumbnail added.
+      await page
+        .getByLabel('Choose a thumbnail')
+        .setInputFiles(await drawn(page, 1200, 1200));
+      await expect(page.locator('[data-cropper]')).toBeVisible();
+      await expectAccessible(page);
+      await page.getByRole('button', { name: 'Use this thumbnail' }).click();
+      await expect(page.getByText('Thumbnail added.')).toBeVisible();
+      await expectAccessible(page);
+
+      await continueButton(page).click();
+      await step(page, 'Add some details');
+      await page.getByText('Hope', { exact: true }).click();
+      await continueButton(page).click();
+      await step(page, 'Review and submit');
+      await expect(page.getByText('Your video', { exact: true })).toBeVisible();
       await expectAccessible(page);
     });
 
-    for (const [role, path] of STAFF) {
+    test('signed in: sharing an audio file and its picture meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
+      page,
+      request,
+    }, info) => {
+      await person(page, request);
+      await toUpload(page, 'audio');
+      await expectAccessible(page);
+      await page.getByLabel('Title').fill('My testimony, spoken');
+      const audio = info.outputPath('spoken.mp3');
+      writeFileSync(audio, Buffer.alloc(256 * 1024, 7));
+      await page.getByLabel('Choose a file').setInputFiles(audio);
+      await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+      await page
+        .getByLabel('Choose a picture')
+        .setInputFiles(await drawn(page, 1200, 1200));
+      await expect(page.locator('[data-picture-preview] img')).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    for (const ready of [true, false]) {
+      test(`signed in: my story’s preview, its video ${ready ? 'ready' : 'still with Bunny'}, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
+        page,
+        request,
+      }) => {
+        await person(page, request, videoDraft(ready));
+        await open(
+          page,
+          `${WEB_SIGNED_IN_URL}/account/stories/v1/preview`,
+          'My video',
+          (p) =>
+            ready
+              ? p.locator('iframe[title="Video: My video"]')
+              : p.locator('[data-preview-later]'),
+        );
+        await expect(page.locator('[data-preview-banner]')).toContainText(
+          'Only you can see this preview',
+        );
+        await expectAccessible(page);
+      });
+    }
+
+    for (const [document, seed, prefix] of [
+      ['terms', {}, 'unaccepted'],
+      ['testimony', { testimony: 1 }, ''],
+    ] as const) {
+      test(`signed in: agreeing to the ${document === 'terms' ? 'terms' : 'testimony consent'}, with its text opened, meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
+        page,
+        request,
+      }) => {
+        await person(page, request, seed, prefix);
+        await open(page, `${WEB_SIGNED_IN_URL}/consent/${document}`, /./, (p) =>
+          p.locator('[data-agreement]'),
+        );
+        await expect(page).toHaveURL(new RegExp(`/consent/${document}`));
+        await expectAccessible(page);
+        // The text opened and, for a changed text, what changed shown.
+        await page.locator('[data-folded-text] summary').click();
+        await expect(page.locator('[data-folded-text]')).toHaveAttribute(
+          'open',
+        );
+        if (document === 'testimony') await page.getByRole('switch').click();
+        await expectAccessible(page);
+      });
+    }
+
+    for (const [role, path, h1, loaded] of STAFF) {
       test(`${role.slice(0, -1)}: ${path} meets WCAG 2.2 AA (REQ-LOOK-051)`, async ({
         page,
       }) => {
@@ -246,26 +584,51 @@ for (const scheme of ['light', 'dark'] as const) {
           (s) => window.localStorage.setItem('e2e-session', s),
           `${role}${randomUUID().slice(0, 8)}`,
         );
-        await open(page, `${WEB_SIGNED_IN_URL}${path}`);
+        await open(page, `${WEB_SIGNED_IN_URL}${path}`, h1, loaded);
         await expectAccessible(page);
       });
     }
 
+    test('the site’s error page, for a failure on the server and a crash in the browser, meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
+      page,
+    }) => {
+      await open(page, '/something-went-wrong', 'Something went wrong', (p) =>
+        p.locator('main [data-reference]'),
+      );
+      await expectAccessible(page, { error: true });
+
+      // Our page's JavaScript fails in the browser: the stories' layout can't watch its size.
+      await page.addInitScript(() => {
+        window.ResizeObserver = class {
+          constructor() {
+            throw new Error('e2e: a crash in the page');
+          }
+        } as unknown as typeof ResizeObserver;
+      });
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/stories`,
+        'This page stopped working',
+        (p) => p.locator('main [data-reference]'),
+      );
+      await expectAccessible(page, { error: true });
+    });
+
     test('open states: the phone menu, the Filters panel, an opened FAQ and a story’s transcript meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,
     }) => {
-      await open(page, '/faqs');
+      await open(page, '/faqs', 'Frequently asked questions');
       await page.getByRole('main').getByRole('button').first().click();
       await expect(
         page.getByRole('main').getByRole('button').first(),
       ).toHaveAttribute('aria-expanded', 'true');
       await expectAccessible(page);
 
-      await open(page, '/stories');
+      await open(page, '/stories', 'God Stories', STORY_CARDS);
       await browseFilters(page);
       await expectAccessible(page);
 
-      await open(page, '/stories/transcript-audio');
+      await open(page, '/stories/transcript-audio', /./);
       await page
         .getByRole('button', { name: 'Transcript', exact: true })
         .click();
@@ -290,7 +653,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }) => {
       // Loading more while offline: the notice and its Try again.
       await page.goto('/stories');
-      await expect(page.locator('main ul.masonry > li')).toHaveCount(15);
+      await expect(STORY_CARDS(page)).toHaveCount(15);
       await context.setOffline(true);
       // To the end of the list itself: with reduced motion the page jumps rather than scrolls,
       // and the page's bottom on a phone is past the list's end by more than a screen.
@@ -298,14 +661,14 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(
         page.getByRole('button', { name: 'Try again' }),
       ).toBeVisible();
-      await expectAccessible(page);
+      await expectAccessible(page, { error: true });
       await context.setOffline(false);
 
       await page.goto(`${WEB_DOWN_URL}/stories`);
       await expect(
         page.getByText('Something went wrong. Please try again later.'),
       ).toBeVisible();
-      await expectAccessible(page);
+      await expectAccessible(page, { error: true });
     });
 
     test('open states: a theme’s dialog, a form error and an “Are you sure?” step in admin meet WCAG 2.2 AA (REQ-LOOK-051)', async ({
@@ -315,7 +678,9 @@ for (const scheme of ['light', 'dark'] as const) {
         (s) => window.localStorage.setItem('e2e-session', s),
         `admin-${randomUUID().slice(0, 8)}`,
       );
-      await open(page, `${WEB_SIGNED_IN_URL}/admin/themes`);
+      await open(page, `${WEB_SIGNED_IN_URL}/admin/themes`, 'Themes', (p) =>
+        p.locator('[data-theme="Grief"]'),
+      );
       await page
         .locator('[data-theme="Grief"]')
         .getByRole('button', { name: 'Grief', exact: true })
@@ -323,7 +688,9 @@ for (const scheme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog', { name: 'Grief' })).toBeVisible();
       await expectAccessible(page);
 
-      await open(page, `${WEB_SIGNED_IN_URL}/admin/staff`);
+      await open(page, `${WEB_SIGNED_IN_URL}/admin/staff`, 'Staff', (p) =>
+        p.locator('[data-staff-member="joel@heisreal.today"]'),
+      );
       await page.getByLabel('Email').fill('ann@example.com');
       await page.getByRole('button', { name: 'Add' }).click();
       await expect(
@@ -346,12 +713,24 @@ for (const scheme of ['light', 'dark'] as const) {
         (s) => window.localStorage.setItem('e2e-session', s),
         `moderator-${randomUUID().slice(0, 8)}`,
       );
-      await open(page, `${WEB_SIGNED_IN_URL}/moderation/mod_video`);
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/moderation/mod_video`,
+        'The night I stopped running',
+        historyLoaded,
+      );
       await page.getByRole('button', { name: 'Reject' }).first().click();
+      await expect(page.getByLabel('Your note to the person')).toBeVisible();
       await expectAccessible(page);
 
-      await open(page, `${WEB_SIGNED_IN_URL}/moderation/mod_published`);
+      await open(
+        page,
+        `${WEB_SIGNED_IN_URL}/moderation/mod_published`,
+        'Found on a Tuesday',
+        historyLoaded,
+      );
       await page.getByRole('button', { name: 'Take down' }).first().click();
+      await expect(page.getByLabel('Why it’s being taken down')).toBeVisible();
       await expectAccessible(page);
     });
   });
