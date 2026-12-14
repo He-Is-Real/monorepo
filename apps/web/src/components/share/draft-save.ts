@@ -155,6 +155,12 @@ export async function saveDraft({
     else forgetCreate(owner, createKey);
   };
   /**
+   * The newest words of a story not created yet: words typed while its create was on its way (the
+   * share page, while a page's resend made it) are in the copy kept under no id, so they stay to
+   * save next, never lost.
+   */
+  const newest = () => (readStored(owner, null) ?? state.current).local;
+  /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
    */
@@ -193,12 +199,13 @@ export async function saveDraft({
     if (moved() || state.current.draftId !== null)
       return keepCreated(owner, s, created, sent);
     token.id = created.id; // the same draft, now with its id
+    const latest = newest();
     removeStored(owner, null);
     commit({
       draftId: created.id,
       version: created.version,
       saved: sent,
-      local: state.current.local,
+      local: latest,
       createKey: null,
       createSent: null,
       format: s.format,
@@ -269,13 +276,20 @@ export async function saveDraft({
         patch,
         signal,
       );
-      if (!alive.current) return false;
-      const mine = moved() ? (readStored(owner, draftId) ?? s) : state.current;
+      // The share page left meanwhile: the answer still goes on this tab's copy, if it is still
+      // there (never one forgotten for another person), so a later send starts from it.
+      const gone = !alive.current;
+      const mine = gone
+        ? readStored(owner, draftId)
+        : moved()
+          ? (readStored(owner, draftId) ?? s)
+          : state.current;
+      if (!mine) return false;
       const saved = { ...mine.saved };
       for (const k of Object.keys(patch) as (keyof StoryFields)[]) {
         (saved as Record<string, unknown>)[k] = sent[k];
       }
-      if (moved()) {
+      if (gone || moved()) {
         keep(owner, { ...mine, draftId, version, saved });
         return false;
       }

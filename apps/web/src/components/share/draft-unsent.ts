@@ -280,8 +280,12 @@ export function useUnsent(
             () => undefined,
           )
         : Promise.resolve();
-      return ready
-        .then(() => save(mine.signal))
+      // This save is that draft's one under way too, so a page's resend joins it.
+      return track(
+        owner,
+        id,
+        ready.then(() => save(mine.signal)),
+      )
         .catch((err: unknown) => {
           failed.current = err;
           if (id) failedOf.current.set(id, err);
@@ -348,8 +352,7 @@ export function useUnsent(
         const sent = await Promise.race([run, limit]);
         // Still under way at the time limit (e.g. its check after a refusal): it stays that
         // draft's one save, and what it ends with updates the notice.
-        if (over && id && !underway(owner, id))
-          void hold(id, run).then((ok) => ended(id, ok));
+        if (over && id) void hold(id, run).then((ok) => ended(id, ok));
         return sent;
       };
       let sent = false;

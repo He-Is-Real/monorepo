@@ -5,7 +5,7 @@ import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
 import { PREFIX } from '@/lib/share-storage';
 import { track, underway } from './draft-sends';
-import { sendKept } from './draft-unsent';
+import { type Sent, sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
 import { shareApi } from './share-api';
 
@@ -110,14 +110,23 @@ async function sendAll(
   for (const id of draftsToSend(owner)) {
     if (!alive.current) return;
     if (isOpenInShare(id)) continue;
+    // Already being saved (an earlier "online", the share page's save, the notice's Try
+    // again): this one waits for it. If it then failed while the browser is online again (this
+    // reconnect came during it), this one sends what is still kept; refused as changed
+    // elsewhere, it stays for the share page.
     const under = underway(owner, id);
-    // Already being sent (an earlier "online", or the notice's Try again): that one stands.
-    if (under) await under.catch(() => undefined);
+    const ended = under
+      ? await under.then(
+          (r) => r,
+          () => null,
+        )
+      : null;
+    if ((ended as Sent | null)?.outcome === 'changed') continue;
+    if (!alive.current || !navigator.onLine || underway(owner, id)) continue;
     // A failure leaves that draft kept, for the next time.
-    else
-      await track(owner, id, sendKept(calls, owner, id, alive)).catch(
-        () => undefined,
-      );
+    await track(owner, id, sendKept(calls, owner, id, alive)).catch(
+      () => undefined,
+    );
   }
 }
 
