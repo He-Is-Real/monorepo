@@ -1,0 +1,183 @@
+/// <reference lib="dom" />
+// DOM types: the caption check runs inside Bunny's player page.
+import { expect, test } from '@heisreal/policy-watch';
+import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
+import { signCdnUrl, signEmbedUrl } from '@heisreal/story-cards';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import BUNNY_MEDIA from '../src/app/bunny-media.json';
+import { DEV_PROJECT } from '../src/app/config';
+import { WEB_URL } from './playwright.config';
+
+// A caption file at Bunny needs the same signed link as the video (TC11). Bunny's own edge
+// rule `allow_captions` switches the Stream pull zone's token check off for `.vtt`; ours
+// (`bunnynet_pullzone_edgerule.stream_captions_token`, modules/bunny) switches it back on.
+// Developer-run (`pnpm nx run dev-seed:upload-spike`): it reads the Stream library key and the
+// token key, which CI's behavioural job can't. Needs ffmpeg with libx264 and your gcloud ADC.
+//
+// It makes a throwaway video in the dev library (a 6-second test picture), adds a caption track
+// through Bunny's API, and deletes the video at the end, whatever happened. Bunny's encoding
+// queue for the dev library can take about 20 minutes, hence the long wait.
+const STREAM_API = `https://video.bunnycdn.com/library/${BUNNY_MEDIA.libraryId}`;
+const CAPTION = 'Throwaway caption for the signed link check';
+const VTT = `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n${CAPTION}\n`;
+const ENCODING_WAIT_MS = 30 * 60_000;
+// Bunny's Stream zone refuses requests without a referrer from the player.
+const headers = { referer: `${WEB_URL}/` };
+
+let libraryKey: string;
+let tokenKey: string;
+
+async function secret(name: string) {
+  const [version] = await new SecretManagerServiceClient().accessSecretVersion(
+    { name: `projects/${DEV_PROJECT}/secrets/${name}/versions/latest` },
+  );
+  const value = version.payload?.data?.toString() ?? '';
+  expect(value, name).not.toBe('');
+  return value;
+}
+
+test.beforeAll(async () => {
+  libraryKey = await secret('bunny-stream-api-key');
+  tokenKey = await secret('bunny-stream-token-key');
+});
+
+const stream = (
+  path: string,
+  init: { method?: string; body?: BodyInit; type?: string } = {},
+) =>
+  fetch(`${STREAM_API}${path}`, {
+    method: init.method ?? 'GET',
+    body: init.body,
+    redirect: 'error',
+    headers: {
+      AccessKey: libraryKey,
+      Accept: 'application/json',
+      ...(init.type ? { 'content-type': init.type } : {}),
+    },
+  });
+
+async function expectOk(res: Response, what: string) {
+  expect(res.status, `${what}: ${await res.clone().text()}`).toBe(200);
+  return res;
+}
+
+/** Status and body of a caption URL, with the token hidden in messages. */
+async function fetchCaption(url: string) {
+  const res = await fetch(url, { headers, redirect: 'error' });
+  return { status: res.status, body: res.status === 200 ? await res.text() : '' };
+}
+
+test('a caption file at Bunny loads only with a signed link, and the player still shows it (REQ-TRN-021)', async ({
+  page,
+}, info) => {
+  test.setTimeout(ENCODING_WAIT_MS + 5 * 60_000);
+  const clip = info.outputPath('clip.mp4');
+  execFileSync('ffmpeg', [
+    '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25',
+    '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip,
+  ]);
+
+  const created = await expectOk(
+    await stream('/videos', {
+      method: 'POST',
+      type: 'application/json',
+      body: JSON.stringify({ title: 'Throwaway: caption signed-link check' }),
+    }),
+    'creating the throwaway video',
+  );
+  const videoId = ((await created.json()) as { guid: string }).guid;
+  console.log(`throwaway video ${videoId}`);
+  try {
+    await expectOk(
+      await stream(`/videos/${videoId}`, {
+        method: 'PUT',
+        type: 'application/octet-stream',
+        body: readFileSync(clip),
+      }),
+      'uploading the clip',
+    );
+    await expectOk(
+      await stream(`/videos/${videoId}/captions/en`, {
+        method: 'POST',
+        type: 'application/json',
+        body: JSON.stringify({
+          srclang: 'en',
+          label: 'English',
+          captionsFile: Buffer.from(VTT).toString('base64'),
+        }),
+      }),
+      'adding the caption track',
+    );
+    const video = async () =>
+      (await (await stream(`/videos/${videoId}`)).json()) as {
+        status: number;
+        playlistUrl: string;
+      };
+    const host = new URL((await video()).playlistUrl).host;
+    const path = `${videoId}/captions/en.vtt`;
+    const expires = Math.floor(Date.now() / 1000) + 60 * 60;
+
+    // Without a signed link, or with a forged one, Bunny refuses the caption file, as it refuses
+    // the playlist. The file is on Bunny's storage within moments; poll past that.
+    await expect
+      .poll(async () => (await fetchCaption(`https://${host}/${path}`)).status, {
+        message: 'the caption file without a token',
+        timeout: 3 * 60_000,
+        intervals: [10_000],
+      })
+      .toBe(403);
+    expect(
+      (await fetchCaption(`https://${host}/${path}?token=HS256-forged&expires=${expires}`))
+        .status,
+      'the caption file with a forged token',
+    ).toBe(403);
+    expect(
+      (await fetchCaption(`https://${host}/${videoId}/playlist.m3u8`)).status,
+      'the playlist without a token',
+    ).toBe(403);
+
+    // With a link signed as api-public-read signs the thumbnail, it loads.
+    const signed = await fetchCaption(signCdnUrl(host, path, tokenKey, expires)!);
+    expect(signed.status, 'the caption file with a signed link').toBe(200);
+    expect(signed.body).toContain(CAPTION);
+
+    // In Bunny's player, opened with a signed embed link as the story page opens it, the
+    // captions still show. The player needs the encoded video.
+    await expect
+      .poll(async () => (await video()).status, {
+        message: `Bunny encoding the throwaway video (status 4 = finished) within ${ENCODING_WAIT_MS / 60_000} minutes`,
+        timeout: ENCODING_WAIT_MS,
+        intervals: [30_000],
+      })
+      .toBe(4);
+    const captionResponses: number[] = [];
+    page.on('response', (r) => {
+      if (new URL(r.url()).pathname.endsWith('.vtt'))
+        captionResponses.push(r.status());
+    });
+    await page.setExtraHTTPHeaders(headers);
+    await page.goto(
+      signEmbedUrl(BUNNY_MEDIA.libraryId, videoId, tokenKey, expires)!,
+    );
+    await page.locator('media-play-button').first().click();
+    await page.locator('media-captions-button').first().click();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            Array.from(document.querySelector('video')?.textTracks ?? [])
+              .flatMap((t) => Array.from(t.cues ?? []))
+              .map((c) => (c as VTTCue).text),
+          ),
+        { message: "the caption cues in Bunny's player", timeout: 30_000 },
+      )
+      .toContain(CAPTION);
+    expect(captionResponses.length).toBeGreaterThan(0);
+    expect(captionResponses.every((s) => s === 200)).toBe(true);
+  } finally {
+    const deleted = await stream(`/videos/${videoId}`, { method: 'DELETE' });
+    console.log(`throwaway video ${videoId} deleted: ${deleted.status}`);
+  }
+});

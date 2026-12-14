@@ -268,3 +268,26 @@ resource "bunnynet_pullzone" "images" {
 data "bunnynet_pullzone" "stream" {
   id = bunnynet_stream_library.media.pullzone
 }
+
+# TC11 (Joel, 14 December 2026): a caption file holds every word of a testimony, so it needs
+# the same signed link as the video. Bunny puts its own edge rule `allow_captions` on every
+# Stream pull zone, switching token auth off for `.vtt`; this rule switches it back on, and
+# Bunny applies an "enable" over a "disable" whatever their order. Only this rule is
+# managed: OpenTofu never owns the Stream pull zone or Bunny's own rules. Follows the
+# Stream CDN switch, so turning CDN token auth off (rollback) removes it too.
+resource "bunnynet_pullzone_edgerule" "stream_captions_token" {
+  count = var.token_auth.stream_cdn ? 1 : 0
+
+  pullzone    = bunnynet_stream_library.media.pullzone
+  enabled     = true
+  description = "require_token_captions"
+  action      = "EnableTokenAuthentication"
+  match_type  = "MatchAny"
+  triggers = [{
+    type       = "UrlExtension"
+    match_type = "MatchAny"
+    patterns   = ["vtt"]
+    parameter1 = null
+    parameter2 = null
+  }]
+}

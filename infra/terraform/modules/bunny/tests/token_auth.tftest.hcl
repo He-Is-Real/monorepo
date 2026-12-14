@@ -148,3 +148,33 @@ run "site_assets_collection_in_the_media_library" {
     error_message = "The site-assets collection is in the media library."
   }
 }
+
+# TC11: Bunny's own allow_captions rule switches token auth off for caption files; ours switches
+# it back on, on the library's own pull zone, and goes with the Stream CDN switch.
+run "caption_files_need_a_token" {
+  command = plan
+
+  assert {
+    condition = (
+      length(bunnynet_pullzone_edgerule.stream_captions_token) == 1 &&
+      bunnynet_pullzone_edgerule.stream_captions_token[0].pullzone == 103 &&
+      bunnynet_pullzone_edgerule.stream_captions_token[0].enabled &&
+      bunnynet_pullzone_edgerule.stream_captions_token[0].action == "EnableTokenAuthentication" &&
+      bunnynet_pullzone_edgerule.stream_captions_token[0].triggers[0].type == "UrlExtension" &&
+      bunnynet_pullzone_edgerule.stream_captions_token[0].triggers[0].patterns == tolist(["vtt"])
+    )
+    error_message = "The Stream pull zone checks the token for .vtt caption files (TC11)."
+  }
+}
+
+run "caption_rule_follows_the_stream_cdn_switch" {
+  command = plan
+  variables {
+    token_auth = { stream_embed = true, stream_cdn = false, images = true }
+  }
+
+  assert {
+    condition     = length(bunnynet_pullzone_edgerule.stream_captions_token) == 0
+    error_message = "With Stream CDN token auth off, the caption rule goes too."
+  }
+}
