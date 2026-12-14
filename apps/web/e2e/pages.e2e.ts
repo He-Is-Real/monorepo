@@ -356,6 +356,36 @@ test.describe('behaviour', () => {
     );
   });
 
+  // A screen-reader user jumping to the footer landmark, a scroll position restored at the
+  // bottom, or End on a short screen: the reader lands past the list's end in one jump, without
+  // scrolling through it. On a 320 px phone the footer is taller than the screen, so the end
+  // is then above the screen, never below it.
+  test('a jump straight to the bottom of the page, past the end of the list, loads more (REQ-BRW-028)', async ({
+    page,
+  }, info) => {
+    test.skip(
+      info.project.name !== 'phone-320',
+      'only on the phone is the footer taller than the screen',
+    );
+    await page.goto('/stories');
+    await expect(cards(page)).toHaveCount(15);
+    await nearEndSettled(page);
+    await page.evaluate(() =>
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'instant',
+      }),
+    );
+    // The end of the list is above the screen: the jump went past it.
+    expect(
+      await page
+        .locator('[data-near-end]')
+        .evaluate((end) => end.getBoundingClientRect().bottom),
+    ).toBeLessThan(0);
+    await expect(cards(page)).toHaveCount(30);
+    await expect(page).toHaveURL(/[?&]pages=2$/);
+  });
+
   test('Back from a story shows the same loaded list', async ({ page }) => {
     // Loads past the second page wait, so the list stops at 30: where 30 cards still end near
     // the screen's bottom, it would otherwise load a third page at once, sometimes before the
