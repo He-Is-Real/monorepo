@@ -22,5 +22,9 @@ export default defineConfig({
     baseURL: WEB_URL,
     browserName: 'chromium',
     trace: 'off', // a trace would record the signed links
+    // Each click, page load or wait for a response stops within a minute, so a stalled step
+    // (seen once in sign-in) fails there, not at a long test's overall limit.
+    actionTimeout: 60_000,
+    navigationTimeout: 60_000,
   },
 });

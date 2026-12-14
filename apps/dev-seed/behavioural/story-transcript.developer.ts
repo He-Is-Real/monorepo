@@ -1,4 +1,4 @@
-import { expect, test } from '@heisreal/policy-watch';
+import { expect, type Page, test } from '@heisreal/policy-watch';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -35,6 +35,8 @@ const SPEAKER_IMAGE =
  * file plays once its model is loaded: minutes, not seconds.
  */
 const CAPTIONS_WAIT_MS = 20 * 60_000;
+/** From captions at Bunny to the transcript stored: one database write, retried on a conflict. */
+const TRANSCRIPT_WAIT_MS = 3 * 60_000;
 
 interface StreamVideo {
   playlistUrl: string;
@@ -102,13 +104,25 @@ function makeSpokenClip(wavPath: string, clip: string) {
   ]);
 }
 
+/** The person's "Download my data" file, as /account hands it over. */
+async function downloadMyData(page: Page): Promise<MyDataFile> {
+  await page.goto('/account');
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  return JSON.parse(
+    await readFile(await (await download).path(), 'utf8'),
+  ) as MyDataFile;
+}
+
 const video = async (videoId: string) =>
   (await (await stream(`/videos/${videoId}`)).json()) as StreamVideo;
 
 test('a spoken video story sent for review gets captions at Bunny and a stored transcript (REQ-TRN-010, REQ-TRN-013)', async ({
   page,
 }, info) => {
-  test.setTimeout(PROCESSING_WAIT_MS + CAPTIONS_WAIT_MS + 10 * 60_000);
+  test.setTimeout(
+    PROCESSING_WAIT_MS + CAPTIONS_WAIT_MS + TRANSCRIPT_WAIT_MS + 10 * 60_000,
+  );
   const clip = info.outputPath('story.mp4');
   makeSpokenClip(info.outputPath('speech.wav'), clip);
   const shared = watchShare(page);
@@ -171,19 +185,33 @@ test('a spoken video story sent for review gets captions at Bunny and a stored t
     console.log(`caption words: ${cues}`);
     for (const word of HEARD) expect(cues.toLowerCase()).toContain(word);
 
-    // The transcript is stored on the story's file: "Download my data" hands it over.
-    await page.goto('/account');
-    const download = page.waitForEvent('download', { timeout: 60_000 });
-    await page.getByRole('button', { name: 'Download my data' }).click();
-    const file = JSON.parse(
-      await readFile(await (await download).path(), 'utf8'),
-    ) as MyDataFile;
-    const upload = file.uploads.find(
-      (u) => u.storyId === storyId && u.bunnyVideoId === videoId,
+    // The transcript is stored on the story's file: "Download my data" hands it over. The
+    // result writer adds the captions at Bunny before it stores the transcript (transcriptFor in
+    // apps/workflow/src/app/transcribe.ts), and that write may be retried: download again until
+    // it's there.
+    let upload: MyDataFile['uploads'][number] | undefined;
+    await expect
+      .poll(
+        async () => {
+          upload = (await downloadMyData(page)).uploads.find(
+            (u) => u.storyId === storyId && u.bunnyVideoId === videoId,
+          );
+          if (!upload) return 'the story’s video is not in my data';
+          return upload.transcript?.length
+            ? 'stored'
+            : 'the story’s video has no transcript yet';
+        },
+        {
+          message: `the transcript in "Download my data" within ${TRANSCRIPT_WAIT_MS / 60_000} minutes of the captions reaching Bunny`,
+          timeout: TRANSCRIPT_WAIT_MS,
+          intervals: [15_000],
+        },
+      )
+      .toBe('stored');
+    console.log(
+      `transcript stored ${Math.round((Date.now() - sentAt) / 1000)} s after sending`,
     );
-    expect(upload, 'the story’s video in my data').toBeDefined();
     const transcript = upload?.transcript ?? [];
-    expect(transcript.length).toBeGreaterThan(0);
     const starts = transcript.map((p) => p.startMs);
     expect(starts.every(Number.isInteger)).toBe(true);
     expect([...starts].sort((a, b) => a - b)).toEqual(starts);
