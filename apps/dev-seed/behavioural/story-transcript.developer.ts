@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { devDatabaseViewer, storedParagraphs } from './dev-database';
@@ -44,6 +45,13 @@ const CAPTIONS_WAIT_MS = 20 * 60_000;
 const TRANSCRIPT_WAIT_MS = 3 * 60_000;
 /** Speaking the sentence: Podman may first pull the image, and apt installs espeak-ng. */
 const SPEAKER_WAIT_MS = 5 * 60_000;
+/**
+ * The speaker container's own lifetime, a little under SPEAKER_WAIT_MS: killing `podman run` at its
+ * deadline leaves the container running, so Podman kills the container itself first.
+ */
+const SPEAKER_CONTAINER_S = SPEAKER_WAIT_MS / 1000 - 30;
+/** Force-removing the speaker container. */
+const REMOVE_WAIT_MS = 30_000;
 /** ffmpeg makes a few seconds of video. */
 const FFMPEG_WAIT_MS = 2 * 60_000;
 
@@ -61,14 +69,31 @@ interface MyDataFile {
   }[];
 }
 
+/** Force-removes the container `name`, if it is still there. */
+async function removeContainer(name: string) {
+  await runCommand(
+    'podman',
+    ['rm', '--force', '--ignore', '--time', '0', name],
+    {
+      what: 'removing the speaker container',
+      timeoutMs: REMOVE_WAIT_MS,
+    },
+  );
+}
+
 /** A few seconds of clear speech over a black picture, as `story.mp4` next to `wavPath`. */
 async function makeSpokenClip(wavPath: string, clip: string) {
   const folder = dirname(wavPath);
-  await runCommand(
+  const name = `heisreal-speaker-${randomUUID()}`;
+  const speaking = runCommand(
     'podman',
     [
       'run',
       '--rm',
+      '--name',
+      name,
+      '--timeout',
+      String(SPEAKER_CONTAINER_S),
       '-v',
       `${folder}:/out:Z`,
       SPEAKER_IMAGE,
@@ -84,6 +109,14 @@ async function makeSpokenClip(wavPath: string, clip: string) {
       timeoutMs: SPEAKER_WAIT_MS,
     },
   );
+  // Whatever happened, leave no container behind; a failure to speak is the error that matters.
+  try {
+    await speaking;
+  } catch (err) {
+    await removeContainer(name).catch(() => undefined);
+    throw err;
+  }
+  await removeContainer(name);
   await runCommand(
     'ffmpeg',
     [
