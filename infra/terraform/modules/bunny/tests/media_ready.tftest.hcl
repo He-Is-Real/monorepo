@@ -24,6 +24,7 @@ mock_provider "bunnynet" {
 mock_provider "google" {}
 
 variables {
+  account_api_key    = "mock-account-key"
   project_id         = "heisreal-dev"
   environment        = "dev"
   upload_key_readers = ["serviceAccount:api-user@heisreal-dev.iam.gserviceaccount.com"]

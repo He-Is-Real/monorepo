@@ -143,3 +143,16 @@ variable "stream_webhook_url" {
     error_message = "stream_webhook_url is api-user's https address ending /v1/webhooks/bunny."
   }
 }
+
+variable "account_api_key" {
+  description = "The Bunny account API key (bunny-account-api-key, read ephemerally in the root), for the library settings the provider can't manage (terraform_data.stream_library_setting). Never in state or plans."
+  type        = string
+  sensitive   = true
+  ephemeral   = true
+}
+
+variable "captions_in_playlist" {
+  description = "TC12: Bunny lists a video's captions in its HLS master playlist (EnableCaptionsInPlaylist), so the player fetches them with the playlist's token."
+  type        = bool
+  default     = true
+}

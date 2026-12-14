@@ -20,6 +20,7 @@ mock_provider "bunnynet" {
 mock_provider "google" {}
 
 variables {
+  account_api_key     = "mock-account-key"
   project_id          = "heisreal-dev"
   environment         = "dev"
   signing_key_readers = []

@@ -20,6 +20,7 @@ mock_provider "bunnynet" {
 mock_provider "google" {}
 
 variables {
+  account_api_key     = "mock-account-key"
   project_id          = "heisreal-dev"
   environment         = "dev"
   signing_key_readers = ["serviceAccount:api-public-read@heisreal-dev.iam.gserviceaccount.com"]
@@ -176,5 +177,37 @@ run "caption_rule_follows_the_stream_cdn_switch" {
   assert {
     condition     = length(bunnynet_pullzone_edgerule.stream_captions_token) == 0
     error_message = "With Stream CDN token auth off, the caption rule goes too."
+  }
+}
+
+# TC12: OpenTofu runs the checked-in script that sets the library's "captions in the HLS
+# playlist", for this library, again whenever the library or the wanted value changes. The key
+# reaches it only through the provisioner's environment (an ephemeral variable), never in input.
+run "captions_listed_in_the_playlist" {
+  command = plan
+
+  assert {
+    condition = (
+      terraform_data.stream_library_setting.input.library_id == 102 &&
+      terraform_data.stream_library_setting.triggers_replace[0] == 102 && terraform_data.stream_library_setting.triggers_replace[1] == true &&
+      fileexists(terraform_data.stream_library_setting.input.script)
+    )
+    error_message = "The library-setting script runs for the media library with captions in the playlist on (TC12)."
+  }
+  assert {
+    condition     = !anytrue([for v in values(terraform_data.stream_library_setting.input) : strcontains(tostring(v), "mock-account-key")])
+    error_message = "The account key is never stored in the resource's input (state)."
+  }
+}
+
+run "captions_in_playlist_can_be_turned_off" {
+  command = plan
+  variables {
+    captions_in_playlist = false
+  }
+
+  assert {
+    condition     = terraform_data.stream_library_setting.triggers_replace[0] == 102 && terraform_data.stream_library_setting.triggers_replace[1] == false
+    error_message = "Turning the setting off changes the trigger, so the script runs again with false."
   }
 }

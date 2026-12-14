@@ -124,6 +124,9 @@ module "bunny" {
   environment = "dev"
   region      = "europe-west2"
 
+  # For the library settings the provider lacks (TC12's captions in the playlist).
+  account_api_key = ephemeral.google_secret_manager_secret_version.bunny_account_api_key.secret_data
+
   # Signed, expiring links everywhere; api-public-read signs them for
   # published stories, api-user for the cards of a person's favourites
   # (hearts, M2), and api-admin one-hour links for moderators (M3 plan PR 1).

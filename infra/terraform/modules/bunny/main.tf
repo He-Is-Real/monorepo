@@ -281,8 +281,11 @@ resource "bunnynet_pullzone_edgerule" "stream_captions_token" {
   pullzone    = bunnynet_stream_library.media.pullzone
   enabled     = true
   description = "require_token_captions"
-  action      = "EnableTokenAuthentication"
-  match_type  = "MatchAny"
+  # Bunny numbers a new rule after its own three (0-2) and returns 3; left unset, the provider
+  # plans 0 and the apply fails as an inconsistent result, tainting the rule.
+  priority   = 3
+  action     = "EnableTokenAuthentication"
+  match_type = "MatchAny"
   triggers = [{
     type       = "UrlExtension"
     match_type = "MatchAny"
@@ -290,4 +293,45 @@ resource "bunnynet_pullzone_edgerule" "stream_captions_token" {
     parameter1 = null
     parameter2 = null
   }]
+}
+
+# TC12 (Joel, 14 December 2026: "TC12 try option A first, report back. set this script as one
+# to run in tofu"): with the caption rule above, the player can't fetch a .vtt it names by an
+# unsigned URL. Bunny's "captions in the HLS playlist" library setting lists them in the master
+# playlist instead (EXT-X-MEDIA), so the player asks for them with the playlist's token. No
+# provider release (0.19.2 to 0.21.1) has the setting, so OpenTofu runs a script that sets it
+# (scripts/stream-library-setting.sh: reads it, writes only when it differs). It runs again when
+# the library or the wanted value changes. A dashboard change is not seen as drift.
+# On destroy it sets Bunny's default (false) back, reading the account key from Secret Manager
+# (a destroy-time provisioner can only use self). Removing this block doesn't run that: set
+# captions_in_playlist = false and apply first.
+resource "terraform_data" "stream_library_setting" {
+  triggers_replace = [bunnynet_stream_library.media.id, var.captions_in_playlist]
+  input = {
+    library_id = bunnynet_stream_library.media.id
+    project    = var.project_id
+    script     = "${path.module}/scripts/stream-library-setting.sh"
+  }
+
+  provisioner "local-exec" {
+    command = self.input.script
+    environment = {
+      LIBRARY_ID    = self.input.library_id
+      SETTING       = "EnableCaptionsInPlaylist"
+      VALUE         = tostring(var.captions_in_playlist)
+      BUNNY_API_KEY = var.account_api_key
+    }
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = self.input.script
+    environment = {
+      LIBRARY_ID       = self.input.library_id
+      SETTING          = "EnableCaptionsInPlaylist"
+      VALUE            = "false"
+      BUNNY_KEY_SECRET = "bunny-account-api-key"
+      GCP_PROJECT      = self.input.project
+    }
+  }
 }
