@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@heisreal/policy-watch';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { devDatabaseViewer, storedParagraphs } from './dev-database';
 import {
   cleanUp,
   PROCESSING_WAIT_MS,
@@ -20,7 +21,11 @@ import {
 // Developer-run (`pnpm nx run dev-seed:upload-spike`): it reads the Stream library key, which
 // CI's behavioural job can't, and needs a worker with transcription on to be running. Needs
 // ffmpeg with libx264, Podman (espeak-ng speaks the sentence in a throwaway container, as
-// apps/media-worker/recogniser/smoke-test.sh does) and your gcloud ADC.
+// apps/media-worker/recogniser/smoke-test.sh does), your gcloud ADC and the dev cluster's kubectl
+// context (dev-database.ts: it waits for the stored transcript read-only, not through the export).
+// "Download my data" allows 2 exports an hour per address (dataExport in
+// libs/http/src/lib/rate-limit/limits.ts), so the test exports once, and so a third run within
+// the hour fails at the export.
 // What's left behind: nothing of the story (share-story.ts, cleanUp).
 
 /** Spoken by espeak-ng; the words below come out of Parakeet reliably (smoke-test.sh). */
@@ -104,11 +109,32 @@ function makeSpokenClip(wavPath: string, clip: string) {
   ]);
 }
 
-/** The person's "Download my data" file, as /account hands it over. */
+/**
+ * The person's "Download my data" file, as /account hands it over. A refused export is a plain
+ * 500 with no download (the limiter answers as any server error), most often because earlier runs
+ * used the 2 an hour: say so rather than wait for a download that won't come.
+ */
 async function downloadMyData(page: Page): Promise<MyDataFile> {
   await page.goto('/account');
+  const answered = page.waitForResponse(
+    (r) =>
+      new URL(r.url()).pathname === '/v1/account/export' &&
+      r.request().method() === 'GET',
+    { timeout: 60_000 },
+  );
   const download = page.waitForEvent('download', { timeout: 60_000 });
+  // Awaited below only when the export answered 200.
+  download.catch(() => undefined);
   await page.getByRole('button', { name: 'Download my data' }).click();
+  const status = (await answered).status();
+  expect(
+    status,
+    status === 500
+      ? 'export limit reached: "Download my data" allows 2 exports an hour per address, and ' +
+          'earlier runs may have used them; wait an hour and run again (or the export failed: ' +
+          "read api-user's log)"
+      : '"Download my data" export',
+  ).toBe(200);
   return JSON.parse(
     await readFile(await (await download).path(), 'utf8'),
   ) as MyDataFile;
@@ -185,33 +211,49 @@ test('a spoken video story sent for review gets captions at Bunny and a stored t
     console.log(`caption words: ${cues}`);
     for (const word of HEARD) expect(cues.toLowerCase()).toContain(word);
 
-    // The transcript is stored on the story's file: "Download my data" hands it over. The
-    // result writer adds the captions at Bunny before it stores the transcript (transcriptFor in
-    // apps/workflow/src/app/transcribe.ts), and that write may be retried: download again until
-    // it's there.
-    let upload: MyDataFile['uploads'][number] | undefined;
-    await expect
-      .poll(
-        async () => {
-          upload = (await downloadMyData(page)).uploads.find(
-            (u) => u.storyId === storyId && u.bunnyVideoId === videoId,
-          );
-          if (!upload) return 'the story’s video is not in my data';
-          return upload.transcript?.length
-            ? 'stored'
-            : 'the story’s video has no transcript yet';
-        },
-        {
-          message: `the transcript in "Download my data" within ${TRANSCRIPT_WAIT_MS / 60_000} minutes of the captions reaching Bunny`,
-          timeout: TRANSCRIPT_WAIT_MS,
-          intervals: [15_000],
-        },
-      )
-      .toBe('stored');
+    // The result writer adds the captions at Bunny before it stores the transcript (transcriptFor
+    // in apps/workflow/src/app/transcribe.ts), and that write may be retried. Wait for it on the
+    // story's file, read-only: the export allows only 2 an hour, so it is not the thing to poll.
+    const viewer = await devDatabaseViewer();
+    try {
+      await expect
+        .poll(
+          async () => {
+            const paragraphs = await storedParagraphs(
+              viewer.db,
+              storyId,
+              videoId,
+            );
+            if (paragraphs === null)
+              return 'the story has no file for the video';
+            return paragraphs > 0
+              ? 'stored'
+              : 'the video has no transcript yet';
+          },
+          {
+            message: `the transcript stored on dev within ${TRANSCRIPT_WAIT_MS / 60_000} minutes of the captions reaching Bunny`,
+            timeout: TRANSCRIPT_WAIT_MS,
+            intervals: [10_000],
+          },
+        )
+        .toBe('stored');
+    } finally {
+      await viewer.close();
+    }
     console.log(
       `transcript stored ${Math.round((Date.now() - sentAt) / 1000)} s after sending`,
     );
+
+    // The person gets it from "Download my data": one export.
+    const upload = (await downloadMyData(page)).uploads.find(
+      (u) => u.storyId === storyId && u.bunnyVideoId === videoId,
+    );
+    expect(upload, 'the story’s video in "Download my data"').toBeDefined();
     const transcript = upload?.transcript ?? [];
+    expect(
+      transcript.length,
+      'paragraphs in the exported transcript',
+    ).toBeGreaterThan(0);
     const starts = transcript.map((p) => p.startMs);
     expect(starts.every(Number.isInteger)).toBe(true);
     expect([...starts].sort((a, b) => a - b)).toEqual(starts);
