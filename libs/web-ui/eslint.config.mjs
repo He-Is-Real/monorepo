@@ -1,6 +1,7 @@
 import nx from '@nx/eslint-plugin';
 import baseConfig from '../../eslint.config.mjs';
 import webUi from './eslint/index.mjs';
+import { a11yWarnings } from '../../tools/eslint/a11y.mjs';
 import {
   serverEntryPointPaths,
   serverEntryPointSelectors,
@@ -23,4 +24,6 @@ export default [
   },
   // Its own colours are the theme's too (eslint/index.mjs).
   ...webUi.configs.library,
+  // jsx-a11y's recommended rules, as warnings only (WC7, tools/eslint/a11y.mjs).
+  ...a11yWarnings,
 ];

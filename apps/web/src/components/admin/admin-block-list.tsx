@@ -396,7 +396,8 @@ function BlockEntry({
             variant="outline"
             wrap
             disabled={busy}
-            aria-label={`Edit the note on ${e.value}`}
+            // Starts with its visible words (WCAG 2.5.3, label in name).
+            aria-label={`Edit note on ${e.value}`}
             onClick={() => setEditing(e.note ?? '')}
           >
             Edit note

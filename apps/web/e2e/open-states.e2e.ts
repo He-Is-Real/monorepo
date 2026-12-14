@@ -82,6 +82,7 @@ test(`body text runs to at most ${LINE_LIMIT} characters a line (REQ-LOOK-037)`,
     '/contact',
     '/privacy',
     '/terms',
+    '/accessibility',
     '/donate',
   ]) {
     await page.goto(path);
