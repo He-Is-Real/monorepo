@@ -27,8 +27,10 @@ const LOCK = join(tmpdir(), `crap-report-worker-machine-${hash}.lock`);
 const LIMIT_MS = 5 * 60 * 1000;
 
 const exists = () =>
-  spawnSync('podman', ['image', 'exists', IMAGE], { timeout: 60_000 })
-    .status === 0;
+  spawnSync('podman', ['image', 'exists', IMAGE], {
+    timeout: 60_000,
+    killSignal: 'SIGKILL',
+  }).status === 0;
 
 /** Takes the lock → true, or false while another process holds it (a lock past the limit is taken over). */
 function takeLock() {
@@ -57,21 +59,29 @@ function build() {
       { stdio: ['ignore', 'ignore', 'pipe'] },
     );
     const release = () => {
-      child.kill();
+      child.kill('SIGKILL');
       rmSync(LOCK, { recursive: true, force: true });
     };
     process.on('exit', release);
-    const timer = setTimeout(() => child.kill(), LIMIT_MS);
-    let stderr = '';
-    child.stderr.on('data', (d) => (stderr += d));
-    child.on('close', (code) => {
+    const finish = (error) => {
       clearTimeout(timer);
       process.off('exit', release);
       rmSync(LOCK, { recursive: true, force: true });
+      done(error);
+    };
+    // At the limit the build is killed and this settles at once: a build that ignores the signal,
+    // or never closes its output, cannot hold the tests.
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish(`no image after ${LIMIT_MS / 60000} minutes`);
+    }, LIMIT_MS);
+    let stderr = '';
+    child.stderr.on('data', (d) => (stderr += d));
+    child.on('close', (code) => {
       const lines = stderr.trim().split('\n');
-      done(code === 0 ? '' : lines[lines.length - 1] || `exit ${code}`);
+      finish(code === 0 ? '' : lines[lines.length - 1] || `exit ${code}`);
     });
-    child.on('error', (e) => done(e.message));
+    child.on('error', (e) => finish(e.message));
   });
 }
 

@@ -113,15 +113,19 @@ const MACHINE = {
   RECOGNISER_IMAGE: 'ghcr.io/example/recogniser',
 };
 
-// After the run: the work folder's mode, then every file on the machine holding either token,
-// leaving out the test's own records (/report), the kernel's (/proc, /sys, /dev) and the trace.
+// After the run: the work folder's mode, then every file left on the machine that holds either
+// token, leaving out the test's own records (/report), the kernel's (/proc, /sys, /dev but not
+// the writable /dev/shm and /dev/mqueue) and the trace; the last line says the search ran. It
+// sees what is there once the script has ended, not a file written and removed meanwhile.
 const AFTER = `stat -c %a /var/lib/media-worker
 sed -n 's/^\\(APP_API_TOKEN\\|DAPR_API_TOKEN\\)=//p' /report/node >/report/tokens 2>/dev/null
 [ -s /report/tokens ] || exit 0
-find / \\( -path /proc -o -path /sys -o -path /dev -o -path /report${
+{ find / \\( -path /proc -o -path /sys -o -path /dev -o -path /report${
   traceFolder ? ` -o -path '${traceFolder}'` : ''
-} \\) -prune -o -type f -print0 | xargs -0 grep -lF -f /report/tokens 2>/dev/null | sed 's/^/holds a token: /'
-true`;
+} \\) -prune -o -type f -print0
+  find /dev/shm /dev/mqueue -type f -print0 2>/dev/null
+} | xargs -0 grep -lF -f /report/tokens 2>/dev/null | sed 's/^/holds a token: /'
+echo 'token search done'`;
 
 let n = 0;
 /**
@@ -190,18 +194,25 @@ async function start({
   };
 }
 
-/** The tokens: URL-safe, the same for the worker and Dapr, two of them, in no file and not in the output. */
+/**
+ * The tokens: URL-safe, the same for the worker and Dapr, two of them, in no file left on the
+ * machine and not in the output. A failure names the token, never its value: the log is public.
+ */
 function tokensKept(r) {
   for (const name of ['APP_API_TOKEN', 'DAPR_API_TOKEN']) {
     const token = r.worker[name];
-    assert.match(token, /^[A-Za-z0-9_-]{43}$/);
-    assert.equal(r.daprdEnv[name], token);
+    assert.ok(/^[A-Za-z0-9_-]{43}$/.test(token ?? ''), `${name} malformed`);
+    assert.ok(r.daprdEnv[name] === token, `${name} differs for Dapr`);
     assert.ok(
       !r.stdout.includes(token) && !r.stderr.includes(token),
       `${name} printed`,
     );
   }
-  assert.notEqual(r.worker.APP_API_TOKEN, r.worker.DAPR_API_TOKEN);
+  assert.ok(
+    r.worker.APP_API_TOKEN !== r.worker.DAPR_API_TOKEN,
+    'the two tokens are the same',
+  );
+  assert.ok(r.after.includes('token search done'), 'the token search ran');
   assert.deepEqual(r.tokenFiles, []);
 }
 
@@ -270,7 +281,7 @@ test(
 );
 
 test(
-  'makes new API tokens at every start, in memory only: they reach no file on the machine and no output (CWA-31)',
+  'makes new API tokens at every start: no file left on the machine holds them, and no output (CWA-31)',
   { skip },
   async () => {
     const first = await start();
@@ -278,7 +289,10 @@ test(
     tokensKept(first);
     tokensKept(second);
     for (const name of ['APP_API_TOKEN', 'DAPR_API_TOKEN'])
-      assert.notEqual(first.worker[name], second.worker[name], name);
+      assert.ok(
+        first.worker[name] !== second.worker[name],
+        `${name} is the same at the second start`,
+      );
   },
 );
 

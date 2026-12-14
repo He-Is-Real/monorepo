@@ -36,7 +36,8 @@ export const traceFolder = process.env.BASH_ENV
 
 /** false, or why the tests skip here. */
 export const skip =
-  spawnSync('podman', ['--version'], { timeout: 20_000 }).status === 0
+  spawnSync('podman', ['--version'], { timeout: 20_000, killSignal: 'SIGKILL' })
+    .status === 0
     ? false
     : 'Podman is not installed (the worker scripts run in a throwaway container)';
 
@@ -47,12 +48,16 @@ const removeContainer = (name) => {
   spawnSync('podman', ['rm', '-f', '-t', '0', name], {
     stdio: 'ignore',
     timeout: 20_000,
+    killSignal: 'SIGKILL',
   });
   containers.delete(name);
 };
 const removeFolder = (folder) => {
   if (!skip)
-    spawnSync('podman', ['unshare', 'rm', '-rf', folder], { timeout: 20_000 });
+    spawnSync('podman', ['unshare', 'rm', '-rf', folder], {
+      timeout: 20_000,
+      killSignal: 'SIGKILL',
+    });
   spawnSync('rm', ['-rf', folder]);
   folders.delete(folder);
 };
