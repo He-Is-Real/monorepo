@@ -1,0 +1,196 @@
+import { expect, test } from '@heisreal/policy-watch';
+import { execFileSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { dirname } from 'node:path';
+import {
+  cleanUp,
+  PROCESSING_WAIT_MS,
+  startVideoStory,
+  stream,
+  submitForReview,
+  watchShare,
+} from './share-story';
+
+// A spoken video story is transcribed on dev, end to end (docs/runbooks/media.md, "Transcripts
+// and captions"): the test user shares a few seconds of clear speech at /share and sends it for
+// review; once Bunny has processed it, the database opens a transcribe job, a worker with
+// transcription on (the Raspberry Pi, REQ-TRN-019) recognises the speech, and the result writer
+// adds the captions to the video at Bunny and stores the transcript. The test reads the captions
+// as Bunny serves them, and the transcript as "Download my data" hands it to the person.
+// Developer-run (`pnpm nx run dev-seed:upload-spike`): it reads the Stream library key, which
+// CI's behavioural job can't, and needs a worker with transcription on to be running. Needs
+// ffmpeg with libx264, Podman (espeak-ng speaks the sentence in a throwaway container, as
+// apps/media-worker/recogniser/smoke-test.sh does) and your gcloud ADC.
+// What's left behind: nothing of the story (share-story.ts, cleanUp).
+
+/** Spoken by espeak-ng; the words below come out of Parakeet reliably (smoke-test.sh). */
+const SENTENCE =
+  'Hello. This is a test of the speech recogniser. It runs on the Raspberry Pi.';
+const HEARD = ['hello', 'test', 'raspberry'];
+/** smoke-test.sh's base: Debian's espeak-ng, pinned by digest. */
+const SPEAKER_IMAGE =
+  'docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016';
+/**
+ * Bunny's processing, the queue and the recogniser on the Pi, which takes about as long as the
+ * file plays once its model is loaded: minutes, not seconds.
+ */
+const CAPTIONS_WAIT_MS = 20 * 60_000;
+
+interface StreamVideo {
+  playlistUrl: string;
+  captions: { srclang: string; label: string }[];
+  smartGenerateStatus: unknown;
+}
+
+interface MyDataFile {
+  uploads: {
+    storyId: string;
+    bunnyVideoId: string | null;
+    transcript: { startMs: number; text: string }[] | null;
+  }[];
+}
+
+/** A few seconds of clear speech over a black picture, as `story.mp4` next to `wavPath`. */
+function makeSpokenClip(wavPath: string, clip: string) {
+  const folder = dirname(wavPath);
+  execFileSync(
+    'podman',
+    [
+      'run',
+      '--rm',
+      '-v',
+      `${folder}:/out:Z`,
+      SPEAKER_IMAGE,
+      'sh',
+      '-c',
+      'set -e; export DEBIAN_FRONTEND=noninteractive; ' +
+        'apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends espeak-ng >/dev/null 2>&1; ' +
+        `espeak-ng -v en-gb -s 140 -w /out/speech.wav "$0"; chmod 644 /out/speech.wav`,
+      SENTENCE,
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+  execFileSync('ffmpeg', [
+    '-y',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=black:size=320x180:rate=12',
+    '-i',
+    wavPath,
+    '-shortest',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'veryfast',
+    '-crf',
+    '32',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '64k',
+    '-ac',
+    '1',
+    '-movflags',
+    '+faststart',
+    clip,
+  ]);
+}
+
+const video = async (videoId: string) =>
+  (await (await stream(`/videos/${videoId}`)).json()) as StreamVideo;
+
+test('a spoken video story sent for review gets captions at Bunny and a stored transcript (REQ-TRN-010, REQ-TRN-013)', async ({
+  page,
+}, info) => {
+  test.setTimeout(PROCESSING_WAIT_MS + CAPTIONS_WAIT_MS + 10 * 60_000);
+  const clip = info.outputPath('story.mp4');
+  makeSpokenClip(info.outputPath('speech.wav'), clip);
+  const shared = watchShare(page);
+  try {
+    const { storyId, videoId } = await startVideoStory(
+      page,
+      shared,
+      clip,
+      'Behavioural transcript test',
+    );
+    await submitForReview(page, videoId);
+    const sentAt = Date.now();
+    console.log(`story ${storyId}, video ${videoId}: sent for review`);
+
+    // The captions reach the video at Bunny: one track, ours, in the language heard.
+    await expect
+      .poll(async () => (await video(videoId)).captions.length, {
+        message:
+          'captions at Bunny (is a worker with transcription on running?)',
+        timeout: CAPTIONS_WAIT_MS,
+        intervals: [15_000],
+      })
+      .toBeGreaterThan(0);
+    console.log(
+      `captions at Bunny ${Math.round((Date.now() - sentAt) / 1000)} s after sending`,
+    );
+    const atBunny = await video(videoId);
+    expect(atBunny.captions.map((c) => c.srclang)).toEqual(['en']);
+    // Bunny's own transcription never ran on it (it would add its own tracks and set this).
+    expect(atBunny.smartGenerateStatus).toBeNull();
+
+    // The WebVTT file as Bunny serves it, on the library's CDN host. Bunny's CDN token check
+    // doesn't cover caption files: they load without a token (and not with the playlist's
+    // token-in-path form), unlike the playlist and thumbnails.
+    const captionsUrl = `https://${new URL(atBunny.playlistUrl).host}/${videoId}/captions/en.vtt`;
+    // Listed on the video before its file reaches Bunny's storage: give it a moment.
+    let vtt = '';
+    await expect
+      .poll(
+        async () => {
+          const res = await fetch(captionsUrl, { redirect: 'error' });
+          vtt = res.status === 200 ? await res.text() : '';
+          return res.status;
+        },
+        {
+          message: 'the captions file',
+          timeout: 3 * 60_000,
+          intervals: [10_000],
+        },
+      )
+      .toBe(200);
+    expect(vtt.startsWith('WEBVTT')).toBe(true);
+    expect(vtt).toMatch(
+      /(\d\d:)?\d\d:\d\d\.\d{3} --> (\d\d:)?\d\d:\d\d\.\d{3}/,
+    );
+    const cues = vtt
+      .split(/\r?\n/)
+      .filter((l) => l && !l.includes('-->') && !/^(WEBVTT|\d+$)/.test(l))
+      .join(' ');
+    console.log(`caption words: ${cues}`);
+    for (const word of HEARD) expect(cues.toLowerCase()).toContain(word);
+
+    // The transcript is stored on the story's file: "Download my data" hands it over.
+    await page.goto('/account');
+    const download = page.waitForEvent('download', { timeout: 60_000 });
+    await page.getByRole('button', { name: 'Download my data' }).click();
+    const file = JSON.parse(
+      await readFile(await (await download).path(), 'utf8'),
+    ) as MyDataFile;
+    const upload = file.uploads.find(
+      (u) => u.storyId === storyId && u.bunnyVideoId === videoId,
+    );
+    expect(upload, 'the story’s video in my data').toBeDefined();
+    const transcript = upload?.transcript ?? [];
+    expect(transcript.length).toBeGreaterThan(0);
+    const starts = transcript.map((p) => p.startMs);
+    expect(starts.every(Number.isInteger)).toBe(true);
+    expect([...starts].sort((a, b) => a - b)).toEqual(starts);
+    const words = transcript.map((p) => p.text).join(' ');
+    console.log(`transcript: ${words}`);
+    for (const word of HEARD) expect(words.toLowerCase()).toContain(word);
+  } finally {
+    await cleanUp(page, shared);
+  }
+});
