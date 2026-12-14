@@ -297,7 +297,13 @@ async function tracePrepareCheck(dir) {
   ]);
 }
 
-const EXIT_ON = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
+// Signal → [exit code, signal sent to the running tests]. SIGHUP is passed on as SIGTERM: node
+// --test exits on SIGHUP without stopping the test file it is running, which then runs on.
+const EXIT_ON = {
+  SIGHUP: [129, 'SIGTERM'],
+  SIGINT: [130, 'SIGINT'],
+  SIGTERM: [143, 'SIGTERM'],
+};
 
 /**
  * Runs traced(dir) with dir a new trace folder (mode 0700: only this user reaches the traces) and
@@ -310,9 +316,9 @@ const EXIT_ON = { SIGHUP: 129, SIGINT: 130, SIGTERM: 143 };
  */
 async function withTraceFolder(dir, traced) {
   const remove = () => rmSync(dir, { recursive: true, force: true });
-  const handlers = Object.entries(EXIT_ON).map(([signal, code]) => {
+  const handlers = Object.entries(EXIT_ON).map(([signal, [code, passOn]]) => {
     const handler = () => {
-      for (const child of running) child.kill(signal);
+      for (const child of running) child.kill(passOn);
       remove();
       process.exit(code);
     };
