@@ -201,12 +201,9 @@ async function headerLink(page: Page, name: string) {
     .getByRole('link', { name, exact: true })
     .filter({ visible: true })
     .first();
-  // On a phone the link is in the menu, which a tap before the page is ready leaves shut.
-  await expect(async () => {
-    if (!(await link.isVisible()))
-      await page.getByRole('button', { name: 'Menu' }).click();
-    await expect(link).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  // On a phone the link is in the menu: one tap on Menu opens it.
+  if (!(await link.isVisible()))
+    await page.getByRole('button', { name: 'Menu' }).click();
   await link.click();
 }
 

@@ -316,3 +316,44 @@ test('the phone menu stays open, focus where it was, when JavaScript arrives', a
   await expect(nav).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+// A tap on Menu at the moment React takes over opens the menu too (OB10). React looks at the
+// disclosure, then swaps in the button a moment later; a tap in between opened the disclosure
+// just before it was replaced, and the button's menu started shut. The tap lands in that gap
+// every time: the first time the page reads whether the disclosure is open (React looking),
+// the summary is tapped straight after.
+test('a tap on Menu just as JavaScript arrives opens the phone menu', async ({
+  page,
+}, info) => {
+  test.skip(
+    !['phone-320', 'iphone-se'].includes(info.project.name),
+    '320 and 375 px',
+  );
+  await page.addInitScript(() => {
+    const open = Object.getOwnPropertyDescriptor(
+      HTMLDetailsElement.prototype,
+      'open',
+    );
+    if (!open?.get) return;
+    const read = open.get;
+    Object.defineProperty(HTMLDetailsElement.prototype, 'open', {
+      ...open,
+      get(this: HTMLDetailsElement) {
+        const value = read.call(this);
+        const summary = this.matches('[data-mobile-nav]')
+          ? this.querySelector('summary')
+          : null;
+        if (summary && !document.documentElement.dataset['tapped']) {
+          document.documentElement.dataset['tapped'] = '';
+          queueMicrotask(() => summary.click());
+        }
+        return value;
+      },
+    });
+  });
+  await page.goto('/about');
+  await expect(page.locator('html')).toHaveAttribute('data-tapped', '');
+  const button = page.getByRole('button', { name: 'Menu' });
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+});
