@@ -58,4 +58,5 @@ export {
   CameraFrame,
   type CameraFrameProps,
   cameraButtonVariants,
+  OVER_CAMERA_FRAME,
 } from './camera-frame';

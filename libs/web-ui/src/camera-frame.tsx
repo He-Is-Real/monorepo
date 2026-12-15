@@ -40,11 +40,77 @@ export interface CameraFrameProps {
   className?: string;
 }
 
+/** Elements that stay reachable over a full-screen frame mark themselves with this (no presses, only notices). */
+export const OVER_CAMERA_FRAME = 'data-over-camera-frame';
+
+/**
+ * Makes everything outside `frame` inert (out of the keyboard's and screen readers' reach): the
+ * siblings of the frame and of each of its ancestors up to `<body>`. Leaves alone what was
+ * already inert and what is marked `OVER_CAMERA_FRAME`. Returns the undo.
+ */
+function inertOutside(frame: HTMLElement): () => void {
+  const made: HTMLElement[] = [];
+  for (
+    let node: HTMLElement = frame;
+    node.parentElement && node !== document.body;
+    node = node.parentElement
+  ) {
+    for (const sibling of Array.from(node.parentElement.children)) {
+      if (
+        sibling === node ||
+        !(sibling instanceof HTMLElement) ||
+        sibling.inert ||
+        sibling.hasAttribute(OVER_CAMERA_FRAME) ||
+        ['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META'].includes(
+          sibling.tagName,
+        )
+      )
+        continue;
+      sibling.inert = true;
+      made.push(sibling);
+    }
+  }
+  return () => {
+    for (const el of made) el.inert = false;
+  };
+}
+
+/**
+ * While the frame fills a phone's screen, everything else on the page is inert, so Tab, Shift+Tab
+ * and a screen reader stay in the frame instead of reaching the controls it covers (REQ-LOOK-051:
+ * WCAG 2.2 focus order and focus not obscured). Undone when the frame stops filling the screen
+ * (wider than 640 px, `fill` off) or goes. Inert, not a modal dialog, so nothing about how the
+ * frame shows changes.
+ */
+function useInertOutside(
+  frame: React.RefObject<HTMLElement | null>,
+  fill: boolean,
+) {
+  React.useEffect(() => {
+    const el = frame.current;
+    if (!fill || !el || typeof window.matchMedia !== 'function') return;
+    // Tailwind's `sm` (40rem): from there the frame is a box in the page.
+    const wide = window.matchMedia('(min-width: 40rem)');
+    let undo: (() => void) | null = null;
+    const apply = () => {
+      undo?.();
+      undo = wide.matches ? null : inertOutside(el);
+    };
+    apply();
+    wide.addEventListener('change', apply);
+    return () => {
+      wide.removeEventListener('change', apply);
+      undo?.();
+    };
+  }, [frame, fill]);
+}
+
 /**
  * The share page's recorder (Joel, 2026-12-10, BR3): the camera's picture on the media black,
  * the timer over its top edge, a note and the buttons over its bottom edge, in white
  * (`on-media`) on a veil. On a phone it fills the screen while it shows; from 640 px it is a 16:9
- * box in the page with rounded corners. Pages put a `<video>` (or for sound alone a picture) in
+ * box in the page with rounded corners. While it fills the screen, the rest of the page is inert.
+ * Pages put a `<video>` (or for sound alone a picture) in
  * it and pass layout only.
  */
 export function CameraFrame({
@@ -56,8 +122,11 @@ export function CameraFrame({
   label,
   className,
 }: CameraFrameProps) {
+  const ref = React.useRef<HTMLElement>(null);
+  useInertOutside(ref, fill);
   return (
     <section
+      ref={ref}
       aria-label={label}
       data-camera-frame=""
       className={cn(

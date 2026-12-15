@@ -918,7 +918,10 @@ test.describe('the phone’s full-screen recorder', () => {
   const isInert = (control: Locator) =>
     control.evaluate((el) => el.closest('[inert]') !== null);
 
-  /** Tab and Shift+Tab from the frame's controls never leave it; what it covers is inert. */
+  /**
+   * Tab and Shift+Tab from the frame's controls never reach the page it covers, which is inert;
+   * the offline line and restart notice over it stay readable.
+   */
   async function expectFocusKeptIn(page: Page, at: string) {
     const f = frame(page);
     await expect(f, at).toBeVisible();
@@ -926,12 +929,19 @@ test.describe('the phone’s full-screen recorder', () => {
       expect(await isInert(control), `${at}: covered content is inert`).toBe(
         true,
       );
+    expect(
+      await isInert(page.locator('[data-over-camera-frame]')),
+      `${at}: the notices over the frame stay readable`,
+    ).toBe(false);
     for (const key of ['Tab', 'Shift+Tab']) {
       await f.getByRole('button').first().focus();
       for (let i = 0; i < 8; i++) {
         await page.keyboard.press(key);
-        const inside = await f.evaluate((el) =>
-          el.contains(document.activeElement),
+        // In the frame, or out of the page to the browser's own controls (no element has focus).
+        const inside = await f.evaluate(
+          (el) =>
+            el.contains(document.activeElement) ||
+            document.activeElement === document.body,
         );
         expect(inside, `${at}: focus after ${key} ×${i + 1}`).toBe(true);
       }
