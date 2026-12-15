@@ -243,6 +243,59 @@ test.describe('behaviour', () => {
     ).toContain('autoplay=false');
   });
 
+  // SB30: Back shows a kept page again (cacheComponents) with the player link from the first
+  // visit. Links last 6 to 7 hours (REQ-BRW-045), so Back after longer showed Bunny's
+  // expired-link message instead of the story. A link that has expired is signed again first,
+  // as a reload would (REQ-ACS-018), and the expired one is never loaded.
+  test('Back to a story page after its player link has expired signs it again and plays, never loading the expired link (REQ-BRW-045, REQ-ACS-018)', async ({
+    page,
+    request,
+  }) => {
+    const slug = `expiry-test-${randomUUID().slice(0, 8)}`;
+    const stub = `http://127.0.0.1:${STUB_PORT}`;
+    expect(
+      (await request.post(`${stub}/__test/story?slug=${slug}`)).status(),
+    ).toBe(204);
+    await page.clock.install();
+    await page.goto(`/stories/${slug}`);
+    const frame = page.locator(`iframe[title="Video: Expiry test ${slug}"]`);
+    await expect(frame).toBeVisible();
+    const id = /\/embed\/1\/([^?]+)/.exec(
+      (await frame.getAttribute('src')) ?? '',
+    )?.[1];
+    expect(id).toBeTruthy();
+    /** The expiry, in seconds, of every player link of this story loaded from now on. */
+    const loads: number[] = [];
+    page.on('request', (r) => {
+      if (r.url().startsWith(embed(id ?? '')))
+        loads.push(Number(new URL(r.url()).searchParams.get('expires')));
+    });
+
+    await page.getByRole('link', { name: 'He Is Real Today, home' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    // Seven hours away: the page's clock, and the signing clock with it.
+    await page.clock.fastForward('07:00:00');
+    expect(
+      (
+        await request.post(`${stub}/__test/sign-later?slug=${slug}&hours=7`)
+      ).status(),
+    ).toBe(204);
+    await page.goBack({ waitUntil: 'commit' });
+    await expect(page).toHaveURL(new RegExp(`/stories/${slug}$`));
+    await expect(frame).toBeVisible();
+    await expect.poll(() => loaded(page, id ?? '')).toBe(1);
+    const now = await page.evaluate(() => Math.floor(Date.now() / 1000));
+    expect(loads.length).toBeGreaterThan(0);
+    for (const expires of loads) expect(expires).toBeGreaterThan(now);
+    expect(
+      Number(
+        new URL((await frame.getAttribute('src')) ?? '').searchParams.get(
+          'expires',
+        ),
+      ),
+    ).toBeGreaterThan(now);
+  });
+
   test('a playing card’s Close is a real target: the heart steps aside while it plays', async ({
     page,
   }) => {

@@ -5,6 +5,7 @@ import { reportPlayer } from '@/lib/error-reports';
 import { PlayerFrame } from './player-frame';
 
 jest.mock('@/lib/error-reports', () => ({ reportPlayer: jest.fn() }));
+jest.mock('next/navigation', () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 
 // A blanked player frame that stays in its hidden page (CPF1 A, CPF2 A, CPF3 A; Joel 2026-12-11
 // and 12): still there 1 s after its page was hidden is reported once (`player_lingered`), and

@@ -13,7 +13,7 @@ const none: BrowseFilters = {
 
 describe('parseBrowseSearch (the browse page’s URL)', () => {
   it('defaults to the newest stories, one page', () => {
-    expect(parseBrowseSearch({})).toEqual({ filters: none, pages: 1 });
+    expect(parseBrowseSearch({})).toEqual({ filters: none, pages: 1, after: null });
   });
 
   it('sorts by best match with a search, unless asked otherwise', () => {
