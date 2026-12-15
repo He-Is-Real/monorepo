@@ -284,7 +284,7 @@ export function commandResult(
     typeof d.id !== 'string' ||
     !d.id ||
     (id !== undefined && d.id !== id) ||
-    !Number.isInteger(d.version)
+    !isVersion(d.version)
   ) {
     throw new ApiUserUnavailable('api-user answered without the result');
   }

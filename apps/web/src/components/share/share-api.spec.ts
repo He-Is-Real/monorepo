@@ -130,3 +130,45 @@ describe('Reading one story', () => {
     );
   });
 });
+
+// Kept words also go when a save or a submit succeeds, so only a result for that story counts.
+describe('Saving and submitting a story', () => {
+  const commanding = (data: unknown): ApiUser => ({
+    get: () => Promise.reject(new Error('not used')),
+    command: async <T>() => ({
+      status: 200,
+      data: data as T,
+      etag: null,
+      location: null,
+    }),
+  });
+  const save = (data: unknown) =>
+    shareApi(commanding(data)).edit('story_1', 1, { title: 'New' });
+  const submit = (data: unknown) =>
+    shareApi(commanding(data)).submit('story_1', 1, 'key');
+
+  describe.each([
+    ['save', save],
+    ['submit', submit],
+  ])('%s', (_, send) => {
+    it.each([
+      ['nothing', undefined],
+      ['another story', { id: 'story_2', version: 2 }],
+      ['no version', { id: 'story_1' }],
+      ['version 0', { id: 'story_1', version: 0 }],
+      ['a version below 0', { id: 'story_1', version: -1 }],
+    ])(
+      'counts an answer with %s as no usable answer (REQ-SHR-034, REQ-SAV-008)',
+      async (_, answer) => {
+        await expect(send(answer)).rejects.toBeInstanceOf(ApiUserUnavailable);
+      },
+    );
+
+    it('takes the story’s own result (REQ-SHR-034)', async () => {
+      await expect(send({ id: 'story_1', version: 2 })).resolves.toEqual({
+        id: 'story_1',
+        version: 2,
+      });
+    });
+  });
+});
