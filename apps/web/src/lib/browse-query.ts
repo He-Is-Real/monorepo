@@ -38,7 +38,8 @@ export const MAX_PAGES = 10;
  */
 const AFTER_MAX_CHARS = 300;
 
-const Q_MAX_CHARS = 200;
+/** A search's most characters (Unicode code points), as api-public-read counts them. */
+export const Q_MAX_CHARS = 200;
 const SORTS: readonly BrowseSort[] = ['latest', 'oldest', 'relevance'];
 
 type SearchParams = Record<string, string | string[] | undefined>;
