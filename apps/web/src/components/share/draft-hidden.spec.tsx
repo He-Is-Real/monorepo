@@ -27,10 +27,11 @@ function fakeApi() {
     version: number;
     patch: Record<string, unknown>;
   }[] = [];
-  const server: { version: number; fields: StoryFields | null } = {
-    version: 0,
-    fields: null,
-  };
+  const server: {
+    version: number;
+    fields: StoryFields | null;
+    status: MyStory['status'];
+  } = { version: 0, fields: null, status: 'editing' };
   const gates: {
     create?: Promise<void>;
     edit?: Promise<void>;
@@ -47,6 +48,13 @@ function fakeApi() {
       async (id: string, at: number, patch: Record<string, unknown>) => {
         edits.push({ id, version: at, patch });
         await gates.edit;
+        if (server.status !== 'editing')
+          throw new ApiUserProblem({
+            type: 'about:blank',
+            title: 'Locked',
+            status: 409,
+            code: 'story_locked',
+          });
         if (at !== server.version)
           throw new StaleVersion({
             type: 'about:blank',
@@ -69,7 +77,7 @@ function fakeApi() {
       return {
         id: 'story_1',
         version: server.version,
-        status: 'editing',
+        status: server.status,
         title: f.title,
         description: f.description,
         body: f.body,
@@ -577,4 +585,144 @@ describe('Signed out while the share page is still on screen', () => {
     await settle();
     expect(Object.keys(window.sessionStorage)).toEqual([]);
   });
+});
+
+describe('The share page going on from a story this tab already made, its read when shown again failed', () => {
+  /**
+   * The resend made the story (its "First." sent); the page comes back holding it as not created,
+   * its first read fails, and the read its save then makes waits. Answers how to let that through.
+   */
+  async function readingAgain(fake: ReturnType<typeof fakeApi>) {
+    const view = await offlineStory(fake, { body: 'First.' });
+    await resendOf(fake, null);
+    (fake.api.story as jest.Mock).mockRejectedValueOnce(
+      new ApiUserUnavailable('No answer'),
+    );
+    const letRead = fake.hold('story');
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    expect(fake.api.story).toHaveBeenCalledTimes(2);
+    expect(status()).toBe('saving');
+    return { view, letRead };
+  }
+  const NEW = `heisreal:share:${OWNER}:new`;
+
+  it('that read fails too: the words stay, and the next save goes on from the story made (REQ-SAV-007, REQ-SAV-003)', async () => {
+    const fake = fakeApi();
+    const view = await offlineStory(fake, { body: 'First.' });
+    await resendOf(fake, null);
+    (fake.api.story as jest.Mock)
+      .mockRejectedValueOnce(new ApiUserUnavailable('No answer'))
+      .mockRejectedValueOnce(new ApiUserUnavailable('No answer'));
+    view.rerender(<Page api={fake.api} shown />);
+    await settle();
+    expect(status()).toBe('offline');
+    expect(valueOf('Your story')).toBe('First.');
+
+    type('Your story', 'First. More.');
+    await press('Save now');
+    await settle();
+    expect(status()).toBe('saved');
+    expect(fake.api.create).toHaveBeenCalledTimes(2); // the one with no answer, then the resend's
+    expect(fake.edits).toEqual([
+      { id: 'story_1', version: 1, patch: { body: 'First. More.' } },
+    ]);
+    expect(keptKeys()).toEqual([]);
+  });
+
+  it('words typed while it is read are kept and saved on the story made (REQ-SAV-007, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const { letRead } = await readingAgain(fake);
+    type('Your story', 'First. Typed meanwhile.');
+    letRead();
+    await settle();
+    expect(valueOf('Your story')).toBe('First. Typed meanwhile.');
+    expect(fake.server.fields?.body).toBe('First. Typed meanwhile.');
+    expect(fake.api.create).toHaveBeenCalledTimes(2);
+    expect(status()).toBe('saved');
+    expect(keptKeys()).toEqual([]);
+  });
+
+  it('sent for review elsewhere, with words typed while it is read: nothing of it is left in this tab, and it is never created again (REQ-SAV-008, REQ-SAV-003)', async () => {
+    const fake = fakeApi();
+    const { letRead } = await readingAgain(fake);
+    fake.server.status = 'pending';
+    type('Your story', 'First. Typed meanwhile.');
+    expect(keptKeys()).toEqual([NEW]);
+    letRead();
+    await settle();
+    expect(status()).toBe('submitted');
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+    // The save its typing set off finds it sent, too.
+    await press('Save now');
+    await settle();
+    expect(status()).toBe('submitted');
+    expect(fake.api.create).toHaveBeenCalledTimes(2);
+    expect(Object.keys(window.sessionStorage)).toEqual([]);
+  });
+
+  it('sent for review elsewhere: another new story kept in this tab stays (REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const { letRead } = await readingAgain(fake);
+    fake.server.status = 'pending';
+    const other = JSON.stringify({ createKey: 'another-story' });
+    window.sessionStorage.setItem(NEW, other);
+    letRead();
+    await settle();
+    expect(status()).toBe('submitted');
+    expect(window.sessionStorage.getItem(NEW)).toBe(other);
+  });
+});
+
+describe('Typing that goes on through every round of a save', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ['with no pause until the last round has answered', 0, 'Words 3'],
+    ['with a pause in each round', 1_300, 'Words 3'],
+    ['but nothing typed in the last round', 0, 'Words 2'],
+  ])(
+    '%s: the page never stays on saving, and ends saved with every word (REQ-SAV-002)',
+    async (_, pause, last) => {
+      const fake = fakeApi();
+      // Each call waits until the test answers it.
+      const waiting: (() => void)[] = [];
+      const answer = () => waiting.shift()?.();
+      const { create, edit } = fake.api;
+      const held =
+        <A extends unknown[], R>(call: (...a: A) => Promise<R>) =>
+        async (...a: A) => {
+          await new Promise<void>((r) => waiting.push(r));
+          return call(...a);
+        };
+      fake.api.create = held(create);
+      fake.api.edit = held(edit);
+      jest.useFakeTimers();
+      const tick = (ms: number) =>
+        act(async () => {
+          await jest.advanceTimersByTimeAsync(ms);
+        });
+      render(<Page api={fake.api} shown />);
+      type('Title', 'Mine');
+      type('Your story', 'Words');
+      fireEvent.click(screen.getByRole('button', { name: 'Save now' }));
+      await tick(0);
+      // The create, then two saves of what was typed since: the three rounds.
+      for (const round of [1, 2, 3]) {
+        expect(waiting).toHaveLength(1);
+        if (`Words ${round}` <= last) type('Your story', `Words ${round}`);
+        await tick(pause);
+        answer();
+        await tick(0);
+      }
+      // All three used. The typing pause ends: its save goes, if there is anything left to save.
+      await tick(1_200);
+      answer();
+      await tick(0);
+      expect(waiting).toHaveLength(0);
+      expect(status()).toBe('saved');
+      expect(fake.server.fields?.body).toBe(last);
+      expect(keptKeys()).toEqual([]);
+    },
+  );
 });
