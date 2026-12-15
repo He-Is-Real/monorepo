@@ -329,7 +329,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- about the files being fit to show, so only a moderator's approval checks it (storyStatusLog_step):
 -- a system restore and the hiding of an approved story never do.
 -- - The upload cooldown: a file's upload link may still be used to replace what the moderator
---   watched, until the last link signed for it (storyFile at, or renewedAt for a resume) has run
+--   watched, until the last link signed for it (storyFile at, or renewedAt for a resume or a
+--   picture's replayed request) has run
 --   its length (fn::upload::link_lifetime). Refused while $now is before that; the message gives
 --   the time, rounded up to the second, from which it can be approved.
 -- - An open media job: a check or render for the story's media file or picture that hasn't
@@ -1629,8 +1630,9 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
     ELSE { fn::person::live($after.person) };
   };
 -- After a change to a file:
--- - a resume (renewedAt): the link is signed again only if this commits. The story must
---   still be the person's, editable and showing this file, and the person must have the latest
+-- - a resume or a replayed picture request (renewedAt; a picture's since SB24): the link is
+--   signed again only if this commits. The story must still be the person's, editable and
+--   showing this file (its media file or its picture), and the person must have the latest
 --   terms of use and testimony consent, as for a new upload (plan 4e). The fence makes it
 --   conflict with a draft's deletion (story_fence), so housekeeping never deletes a draft whose
 --   link was just signed, and a resume never signs a link for a draft that was just deleted;
@@ -1653,7 +1655,8 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
   WHEN $event = 'UPDATE' THEN {
     LET $s = (SELECT * FROM ONLY $after.story);
     IF $after.renewedAt != $before.renewedAt {
-      IF $s = NONE OR $s.submitter != $after.person OR $s.mediaFile != $after.id {
+      IF $s = NONE OR $s.submitter != $after.person
+        OR ($s.mediaFile != $after.id AND $s.image.file != $after.id) {
         THROW 'nothing_to_resume: the story is gone or no longer shows this file';
       };
       IF fn::story::status_of($s) != 'editing' { THROW 'story_cmd:locked' };
@@ -1697,8 +1700,10 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
       };
     };
   };
--- api-user's login, before it signs a link for `$video` again: renews the row (above). NONE if
--- there is no such file for this person's story.
+-- api-user's login, before it signs a link for `$video` again (a video or audio file's resume,
+-- or a picture's replayed request: then `$video` is the picture's path): renews the row (above),
+-- so the moderators' wait (fn::story::approval_wait) runs from the new link. NONE if there is no
+-- such file for this person's story.
 DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: record<user>, $video: string) {
   RETURN (UPDATE type::record('storyFile', $video) SET renewedAt = time::now()
     WHERE story = $story AND person = $person RETURN VALUE renewedAt)[0];

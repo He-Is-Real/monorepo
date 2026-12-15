@@ -81,7 +81,8 @@ export class UploadsStore {
   }
 
   /**
-   * The video's row renewed (fn::upload::renew), which counts as touching the draft. It
+   * The file's row renewed (fn::upload::renew): a video's on a resume, a picture's on a
+   * replayed request (`videoId` is then its path). It counts as touching the draft. It
    * conflicts with housekeeping deleting the draft as abandoned, so if the deletion wins, the
    * retry finds no draft and answers nothing. Throws the database's refusal as it is.
    */
