@@ -83,6 +83,53 @@ const subscribe = (listener: () => void) => {
 };
 const IDLE: AccountBootstrap = { status: 'idle' };
 
+/** The person signed in now and how to ask api-user for them, as the header last said. */
+let signedIn: { userId: string; baseUrl: string; getToken: GetToken } | null =
+  null;
+/** Steps on with each read: an older one still on its way changes nothing. */
+let reads = 0;
+
+/** Reads the signed-in person's account: loading until api-user answers. */
+function read() {
+  if (!signedIn) return;
+  const { userId, baseUrl, getToken } = signedIn;
+  const mine = ++reads;
+  // Signed out, another person, or read again meanwhile.
+  const over = () => state.userId !== userId || reads !== mine;
+  set(userId, { status: 'loading' });
+  apiUser(baseUrl, getToken)
+    .get<Account>('/v1/account')
+    .then(({ data }) => {
+      if (over()) return;
+      set(
+        userId,
+        data ? { status: 'ready', account: data } : { status: 'failed' },
+      );
+    })
+    .catch((err: unknown) => {
+      if (over()) return;
+      set(userId, {
+        status: 'failed',
+        reference: referenceOf(err),
+        noAnswer: isNoAnswer(err),
+      });
+    });
+}
+
+/**
+ * api-user has just refused the person for newer terms of use: what this page knew of their
+ * account is out of date, an agreement made on it included, so it is read again.
+ */
+export function termsRefused(): void {
+  if (confirmed) delete confirmed.termsOfUse;
+  read();
+}
+
+/** Whether the person is known to be on the latest terms of use. */
+export const termsUpToDate = (): boolean =>
+  state.bootstrap.status === 'ready' &&
+  state.bootstrap.account.termsOfUse.upToDate;
+
 /**
  * Runs the bootstrap for the signed-in person (`userId`, Clerk's user id; null when signed
  * out), against api-user at `baseUrl` (none: nothing happens). Returns its state, for the
@@ -95,28 +142,13 @@ export function useAccountBootstrap(
 ): AccountBootstrap {
   useEffect(() => {
     if (!userId || !baseUrl) {
+      signedIn = null;
       if (state.userId !== null) set(null, IDLE);
       return;
     }
+    signedIn = { userId, baseUrl, getToken };
     if (state.userId === userId) return; // already called for this person on this page load
-    set(userId, { status: 'loading' });
-    apiUser(baseUrl, getToken)
-      .get<Account>('/v1/account')
-      .then(({ data }) => {
-        if (state.userId !== userId) return; // signed out or switched meanwhile
-        set(
-          userId,
-          data ? { status: 'ready', account: data } : { status: 'failed' },
-        );
-      })
-      .catch((err: unknown) => {
-        if (state.userId === userId)
-          set(userId, {
-            status: 'failed',
-            reference: referenceOf(err),
-            noAnswer: isNoAnswer(err),
-          });
-      });
+    read();
     // Not getToken: its identity changes on Clerk updates, and the person is what matters.
   }, [userId, baseUrl]);
 

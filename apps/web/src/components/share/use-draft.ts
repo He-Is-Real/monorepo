@@ -363,6 +363,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         // Another draft opened meanwhile: this save's answer isn't the open draft's to show
         // (a save the open draft asked for still goes: the loop's condition).
         const mine = token();
+        setAgreementNeeded(null); // refused again, it asks again
         try {
           ok = await away.watch(saveOnce);
           if (!isCurrent(mine)) {
@@ -371,7 +372,6 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
           }
           // Asked to reload: the check said why, with a read that failed (REQ-ERR-016); kept.
           if (!conflict.current) showRead(null);
-          setAgreementNeeded(null);
         } catch (err) {
           ok = false;
           if (!isCurrent(mine)) continue;
@@ -643,6 +643,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     return () => {
       alive.current = false;
       if (timer.current) clearTimeout(timer.current);
+      // Asked for on its own page: shown again, only the next refusal asks again.
+      setAgreementNeeded(null);
     };
   }, []);
 

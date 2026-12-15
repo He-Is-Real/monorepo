@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
+import { backWithoutAgreeing } from '@/components/consent/consent-prompts';
 import { type Account, type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
@@ -260,7 +261,7 @@ function SignedInFlow({
   }, [calls, newStory, forgetVideo]);
 
   useEffect(() => {
-    void start();
+    if (!visit.current || !backWithoutAgreeing()) void start(); // else left as it was
   }, [start]);
 
   // After an upload is counted, and back on Choose: the numbers shown and the drafts listed

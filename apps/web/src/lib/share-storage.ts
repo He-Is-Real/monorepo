@@ -132,6 +132,10 @@ export function getShareItem(key: string): string | null {
   }
 }
 
+/** Whether only the page holds what is kept under `key` (storage refused it): a page load ends it. */
+export const onlyOnPage = (key: string): boolean =>
+  typeof onPage.get(key) === 'string';
+
 /** Forgets what is kept under `key`; an older copy that storage won't delete is never read. */
 export function removeShareItem(key: string) {
   payOwed();
