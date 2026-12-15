@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
+import { STUB_USER_URL } from './servers';
 import {
   FAKE_MEDIA,
   frame,
@@ -1031,4 +1032,118 @@ test.describe('the phone’s full-screen recorder', () => {
       offer.getByRole('button', { name: 'Add', exact: true }),
     );
   });
+  test('the restart notice over it stays in reach: Tab gets to its Copy, which takes presses and copies (REQ-LOOK-051, REQ-ERR-010)', async ({
+    context,
+    page,
+    request,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    // The next save answers "restarting": the notice shows, with its reference and Copy.
+    let restarting = true;
+    await page.route(`${STUB_USER_URL}/**`, async (route) => {
+      const method = route.request().method();
+      if (!restarting || method === 'GET' || method === 'OPTIONS')
+        return route.fallback();
+      restarting = false;
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        headers: {
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'retry-after': '61',
+        },
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Service restarting',
+          status: 503,
+          code: 'service_restarting',
+          restartingSince: '2026-11-07T12:00:00.000Z',
+          retryAfterSeconds: 61,
+        }),
+      });
+    });
+    await page.getByLabel('Title').fill('Recorded in the page, again');
+    const notice = page.locator('[data-restarting-notice]');
+    await expect(notice).toContainText('Our compute is currently restarting');
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeFocused();
+    const copy = notice.getByRole('button', { name: 'Copy the reference' });
+    expect(await isInert(copy)).toBe(false);
+    // Tab from the frame's last control reaches it.
+    await frame(page).getByRole('button').last().focus();
+    let reached = false;
+    for (let i = 0; i < 4 && !reached; i++) {
+      await page.keyboard.press('Tab');
+      reached = await copy.evaluate((el) => el === document.activeElement);
+    }
+    expect(reached, 'Tab reaches Copy').toBe(true);
+    await expectTakesPresses(copy);
+    await copy.click();
+    await expect(copy).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      await notice.locator('[data-reference-value]').innerText(),
+    );
+  });
+});
+
+test('a leave question open as the screen narrows to a phone’s stays usable; after Stay, the covered page is out of reach and focus is in the recorder (REQ-LOOK-051, REQ-SHR-152)', async ({
+  page,
+  request,
+}, info) => {
+  test.skip(
+    info.project.name !== 'desktop-1280',
+    'recording at a computer’s width, then narrowing to a phone’s',
+  );
+  await person(page, request);
+  await imitate(page);
+  await toUpload(page);
+  await startRecording(page);
+  const dialog = page.getByRole('dialog', {
+    name: 'Leave without your recording?',
+  });
+  await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  // The frame now fills the screen.
+  await expect
+    .poll(async () => (await frame(page).boundingBox())?.width)
+    .toBe(320);
+  // The question is still a working modal: open, not inert, and focus stays in it.
+  await expect(dialog).toBeVisible();
+  expect(
+    await dialog.evaluate(
+      (el) => (el as HTMLDialogElement).open && el.closest('[inert]') === null,
+    ),
+  ).toBe(true);
+  const stay = dialog.getByRole('button', { name: 'Stay' }).last();
+  await stay.focus();
+  await expect(stay).toBeFocused();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    expect(
+      await dialog.evaluate((el) => el.contains(document.activeElement)),
+      `Tab ×${i + 1} stays in the question`,
+    ).toBe(true);
+  }
+  await stay.click();
+  await expect(dialog).toBeHidden();
+  // Back at the recorder: the page it covers is inert, and focus is in the recorder.
+  await expect
+    .poll(() =>
+      page
+        .getByRole('button', { name: 'Save Draft and Exit' })
+        .evaluate((el) => el.closest('[inert]') !== null),
+    )
+    .toBe(true);
+  await expect
+    .poll(() =>
+      frame(page).evaluate((el) => el.contains(document.activeElement)),
+    )
+    .toBe(true);
 });
