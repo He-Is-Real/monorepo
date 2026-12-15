@@ -33,6 +33,11 @@ const TIMEOUT_MS = 15_000;
 export const SLOW_CAPTIONS_MS = 1000;
 /** A captions language as the transcribe answer gives it: `en`, `pt`, `fil` (lower-case ISO 639). */
 export const CAPTION_LANGUAGE = /^[a-z]{2,3}$/;
+/**
+ * A captions language as Bunny may list it, ours or not (`en`, `en-auto`, `pt-BR`): anything it
+ * lists can be read by anyone, so all of it is listed and can be deleted.
+ */
+const LISTED_LANGUAGE = /^[A-Za-z0-9]{1,8}(-[A-Za-z0-9]{1,8}){0,4}$/;
 /** Bunny's video ids are GUIDs; anything else never reaches a URL. */
 const VIDEO_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -158,7 +163,9 @@ export class BunnyCaptionsApi implements BunnyCaptions {
       captions?: unknown;
     } | null;
     if (!video) throw new CaptionsCallFailed('bunny_bad_reply');
-    return captionLanguages(video.captions);
+    const languages = captionLanguages(video.captions);
+    if (!languages) throw new CaptionsCallFailed('bunny_bad_reply');
+    return languages;
   }
 
   async addCaptions(
@@ -181,7 +188,7 @@ export class BunnyCaptionsApi implements BunnyCaptions {
   }
 
   async deleteCaptions(videoId: string, srclang: string): Promise<void> {
-    if (!VIDEO_ID.test(videoId) || !CAPTION_LANGUAGE.test(srclang)) {
+    if (!VIDEO_ID.test(videoId) || !LISTED_LANGUAGE.test(srclang)) {
       throw new CaptionsCallFailed('bunny_error');
     }
     // https://docs.bunny.net/reference/video_deletecaption
@@ -191,18 +198,21 @@ export class BunnyCaptionsApi implements BunnyCaptions {
   }
 }
 
-/** The caption languages in a Bunny video object's `captions` (anything unexpected is skipped). */
-export function captionLanguages(captions: unknown): string[] {
-  if (!Array.isArray(captions)) return [];
-  return captions
-    .map((c) =>
-      c && typeof c === 'object'
-        ? (c as Record<string, unknown>)['srclang']
-        : undefined,
-    )
-    .filter(
-      (l): l is string => typeof l === 'string' && CAPTION_LANGUAGE.test(l),
-    );
+/**
+ * The caption languages in a Bunny video object's `captions`; none: empty. Null when it isn't
+ * what Bunny documents: never taken for "no captions", which would leave them readable.
+ */
+export function captionLanguages(captions: unknown): string[] | null {
+  if (captions === undefined || captions === null) return [];
+  if (!Array.isArray(captions)) return null;
+  const languages = captions.map(
+    (c) => (c as { srclang?: unknown } | null)?.srclang,
+  );
+  return languages.every(
+    (l): l is string => typeof l === 'string' && LISTED_LANGUAGE.test(l),
+  )
+    ? languages
+    : null;
 }
 
 type Env = Record<string, string | undefined>;
@@ -270,6 +280,8 @@ export interface CaptionsReport {
   slow: boolean;
   outcome: 'ok' | 'unchanged' | 'video_gone' | 'failed';
   failure_code?: string;
+  /** Set when the story couldn't be read (`db_unavailable`) and deleting its captions failed too. */
+  delete_failure_code?: string;
   tries: number;
 }
 

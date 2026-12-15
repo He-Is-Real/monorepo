@@ -138,12 +138,19 @@ interface SyncOptions {
 
 /**
  * Makes Bunny's captions on `target`'s video what it says (syncCaptions), then, after an upload
- * (a failed one too: Bunny may have stored it), reads that same video's file row again. A change saved while the upload was in flight (Hide,
- * Send back, an Edit that replaces the video) may have found nothing to delete before the upload
- * landed; if that video is no longer the published story's file with these captions, or can't
- * be read, its captions are deleted at once. Narrows the race to one read, not closed: the
- * nightly run is the backstop. Answers every report, in order; never throws. The caller records
- * them (the last one is the video's state).
+ * (a failed one too: Bunny may have stored it), reads that same video's file row again. A change
+ * saved while the upload was in flight (Hide, Send back, an Edit that replaces the video) may
+ * have found nothing to delete before the upload landed; if that video is no longer the published
+ * story's file with captions, its captions are deleted at once. Narrows the race to one read, not
+ * closed: the nightly run is the backstop.
+ *
+ * Fails closed: when that read fails the captions are deleted too, since they may be at Bunny
+ * only while the story is known to be published. That is a failure (`db_unavailable`, with
+ * `delete_failure_code` when the delete failed as well), even when the delete worked: a
+ * published story has lost its captions until the nightly run.
+ *
+ * Answers every report, in order; never throws. The caller records them (the last one is the
+ * video's state).
  */
 export async function syncChecked(
   db: SurrealQueryable,
@@ -154,12 +161,27 @@ export async function syncChecked(
   const report = await syncCaptions(bunny, target, options);
   // Any upload tried, even one that failed: Bunny may have stored it and lost the reply.
   if (report.upload_ms === undefined) return [report];
-  const after = await captionsWantedForVideo(db, target.videoId).catch(
-    () => undefined,
-  );
+  let unread = false;
+  const after = await captionsWantedForVideo(db, target.videoId).catch(() => {
+    unread = true;
+    return null;
+  });
   if (after?.captions) return [report];
   const unpublished = { videoId: target.videoId, captions: null };
-  return [report, await syncCaptions(bunny, unpublished, options)];
+  const undo = await syncCaptions(bunny, unpublished, options);
+  return [report, unread ? unreadReport(undo) : undo];
+}
+
+/** The delete made because the story couldn't be read: a failure, whatever the delete did. */
+function unreadReport(undo: CaptionsReport): CaptionsReport {
+  return {
+    ...undo,
+    outcome: 'failed',
+    failure_code: 'db_unavailable',
+    ...(undo.outcome === 'failed'
+      ? { delete_failure_code: undo.failure_code }
+      : {}),
+  };
 }
 
 /** The wanted state, or null (recorded as a failure) when the database didn't answer. */
@@ -178,7 +200,7 @@ async function readWanted(
 }
 
 /** A report for a story or video whose file couldn't be read (ids only). */
-function failedRead(id: string, reason: CaptionsReason): CaptionsReport {
+export function failedRead(id: string, reason: CaptionsReason): CaptionsReport {
   return {
     reason,
     video_id: id,

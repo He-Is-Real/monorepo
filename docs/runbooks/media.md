@@ -281,7 +281,11 @@ Each reads the story as it is now (published, still using that file), so the ste
 whichever change ran it, and running it twice does nothing more. After every upload the
 uploaded video's file and story are read again: if a Hide, Send back or an Edit that replaced
 the video was saved while the upload was in flight, that video's captions are deleted at once
-(a window of one read is left; the nightly chore is the backstop). Bunny's CDN cache is **not**
+(a window of one read is left; the nightly chore is the backstop). **If that read fails, the
+captions are deleted too**: they may be at Bunny only while the story is known to be published.
+A published story then has no captions until the nightly chore puts them back, so it is reported
+as a failure (`captions.failure_code: "db_unavailable"`, with `captions.delete_failure_code` when
+the delete failed as well). Bunny's CDN cache is **not**
 purged (D51: a purge needs the account key, which no service holds). How long a deleted caption
 file stays readable through the CDN is measured, not purged: the developer test
 `apps/dev-seed/behavioural/story-transcript.developer.ts` prints the seconds from the decision
@@ -289,7 +293,7 @@ until Bunny stops listing the captions, until the file stops answering 200 with 
 query, and until it stops answering 200 as a viewer fetches it.
 
 **A failure never undoes the change** (TC15 B). Unreachable or busy Bunny is tried 3 times in
-all; then the request's event has `captions.outcome: "failed"` and one ERROR line
+all, and a database read that fails counts as a failure too; then the request's event has `captions.outcome: "failed"` and one ERROR line
 `event: "retry_limit"`, `retry.what: "captions_at_bunny"`, `retry.id` the video id,
 `then: "nightly_cleanup"`. The nightly chore `captions-at-bunny` reads Bunny's paged video list
 (each video lists its caption languages), and for each story video that is wrong (captions while

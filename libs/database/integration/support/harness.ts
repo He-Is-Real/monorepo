@@ -100,6 +100,25 @@ sys.argv = sys.argv[1:]
 sys.exit(m.main())
 `;
 
+/**
+ * From now on every query on `db` whose text contains `text` fails, as when the database doesn't
+ * answer; call what it returns to put it right. Not a `vi.spyOn`: a query runs when it is
+ * awaited, and a spy awaits what its mock returns, so each query would run twice.
+ */
+export function failQueries(db: Surreal, text: string): () => void {
+  const query = db.query.bind(db) as (...args: unknown[]) => unknown;
+  db.query = ((...args: unknown[]) => {
+    if (String(args[0]).includes(text)) {
+      throw new Error('The database did not answer');
+    }
+    return query(...args);
+  }) as typeof db.query;
+  return () => {
+    // The class's own method again.
+    delete (db as Partial<Surreal>).query;
+  };
+}
+
 /** Runs SurrealQL and returns every statement's result as JSON; throws on the first error. */
 export async function run(
   db: SurrealQueryable,

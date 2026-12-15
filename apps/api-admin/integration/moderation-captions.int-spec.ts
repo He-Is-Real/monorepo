@@ -8,6 +8,7 @@ import {
   buildWorld,
   draft,
   edit,
+  failQueries,
   processed,
   run,
   statusOf,
@@ -194,6 +195,10 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });
+  afterEach(() => {
+    restoreReads?.();
+    restoreReads = null;
+  });
   beforeEach(() => {
     captions.down = false;
     captions.whileUploading = null;
@@ -273,6 +278,50 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
     expect((await decide(id, 'approve')).status).toBe(200);
     expect(await statusOf(migrator, id)).toBe('hidden');
     expect(captions.on(video)).toEqual([]);
+  });
+
+  /** The check after an upload can't read the file: every read of one by its video fails. */
+  let restoreReads: (() => void) | null = null;
+  const failCheckRead = () => {
+    restoreReads = failQueries(
+      app.get<Surreal>(SURREAL),
+      "type::record('storyFile', $video)",
+    );
+  };
+
+  it('a story that can’t be read after the upload has its captions deleted, reported as a failure with one ERROR line (REQ-TRN-022, REQ-TRN-023)', async () => {
+    const { id, video } = await sentVideo();
+    captions.whileUploading = async () => failCheckRead();
+    expect((await decide(id, 'approve')).status).toBe(200);
+    expect(captions.uploads.at(-1)).toMatchObject({ video });
+    expect(captions.on(video)).toEqual([]);
+    expect(captionsEvent(id)).toMatchObject({
+      outcome: 'failed',
+      failure_code: 'db_unavailable',
+      deleted: ['en'],
+    });
+    expect(captionsEvent(id)).not.toHaveProperty('delete_failure_code');
+    expect(entries.filter((e) => e['event'] === 'retry_limit')).toMatchObject([
+      { severity: 'ERROR', retry: { what: 'captions_at_bunny', id: video } },
+    ]);
+  });
+
+  it('when that delete fails too, both failures are reported (REQ-TRN-023)', async () => {
+    const { id, video } = await sentVideo();
+    captions.whileUploading = async () => {
+      failCheckRead();
+      captions.down = true;
+    };
+    expect((await decide(id, 'approve')).status).toBe(200);
+    expect(captions.on(video)).toEqual(['en']);
+    expect(captionsEvent(id)).toMatchObject({
+      outcome: 'failed',
+      failure_code: 'db_unavailable',
+      delete_failure_code: 'bunny_unreachable',
+    });
+    expect(entries.filter((e) => e['event'] === 'retry_limit')).toMatchObject([
+      { severity: 'ERROR', retry: { id: video, tries: 3 } },
+    ]);
   });
 
   it('an Edit that replaces the video while Approve is uploading leaves nothing on either video (REQ-TRN-022)', async () => {

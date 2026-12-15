@@ -3,6 +3,7 @@ import {
   agreeAll,
   createPeople,
   draft,
+  failQueries,
   grantUpload,
   loadApproval,
   processed,
@@ -14,7 +15,10 @@ import {
   trustSubmitters,
 } from '@heisreal/database/integration-testing';
 import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
-import type { BunnyCaptions } from '@heisreal/story-cards/captions';
+import {
+  type BunnyCaptions,
+  CaptionsCallFailed,
+} from '@heisreal/story-cards/captions';
 import type { Surreal } from 'surrealdb';
 import { captionsAtBunnyTask } from '../src/app/captions';
 import type { LibraryVideo, StreamLibrary } from '../src/app/stream';
@@ -27,6 +31,8 @@ class FakeBunny implements StreamLibrary, BunnyCaptions {
   readonly uploads: string[] = [];
   readonly deletes: string[] = [];
   down = false;
+  /** Bunny's reply about captions is not one we can read. */
+  unreadable = false;
   /** Runs while an upload is in flight, before it lands (a request racing the repair). */
   whileUploading: (() => Promise<void>) | null = null;
   on(video: string): string[] {
@@ -42,7 +48,7 @@ class FakeBunny implements StreamLibrary, BunnyCaptions {
       title: this.titles.get(guid) ?? '',
       created: new Date(),
       collectionId: null,
-      captions: this.on(guid),
+      captions: this.unreadable ? null : this.on(guid),
     }));
     return { videos, complete: true };
   }
@@ -51,6 +57,7 @@ class FakeBunny implements StreamLibrary, BunnyCaptions {
   }
   async listCaptions(video: string) {
     if (this.down) throw new Error('down');
+    if (this.unreadable) throw new CaptionsCallFailed('bunny_bad_reply');
     return this.has.has(video) ? this.on(video) : null;
   }
   async addCaptions(video: string, lang: string) {
@@ -150,6 +157,10 @@ describe('housekeeping: captions at Bunny', () => {
   beforeEach(() => {
     lines.length = 0;
   });
+  afterEach(() => {
+    restoreReads?.();
+    restoreReads = null;
+  });
   afterAll(async () => {
     LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
     await t?.close();
@@ -238,6 +249,68 @@ describe('housekeeping: captions at Bunny', () => {
     bunny.down = false;
     expect((await sweep(bunny)).deleted).toEqual([waiting]);
     expect(bunny.on(waiting)).toEqual([]);
+  });
+
+  /** Every read of a file by its video fails from now on. */
+  let restoreReads: (() => void) | null = null;
+  const failFileReads = () => {
+    restoreReads = failQueries(
+      housekeeping,
+      "type::record('storyFile', $video)",
+    );
+  };
+  const captionLines = (video: string) =>
+    lines.filter((l) => l['captions']?.video_id === video);
+
+  it('a story that can’t be read after a repair’s upload has its captions deleted and counts as failed (REQ-TRN-022, REQ-TRN-023)', async () => {
+    const bunny = new FakeBunny();
+    const missing = await story();
+    bunny.put(missing, []);
+    bunny.whileUploading = async () => failFileReads();
+    const result = await sweep(bunny);
+    expect(bunny.uploads).toEqual([`${missing} en`]);
+    expect(bunny.on(missing)).toEqual([]);
+    expect(result).toMatchObject({ failed: [missing], deleted: [] });
+    expect(captionLines(missing).at(-1)).toMatchObject({
+      severity: 'WARNING',
+      captions: {
+        outcome: 'failed',
+        failure_code: 'db_unavailable',
+        deleted: ['en'],
+      },
+    });
+    // The next night puts them back.
+    restoreReads?.();
+    expect((await sweep(bunny)).deleted).toEqual([missing]);
+    expect(bunny.on(missing)).toEqual(['en']);
+  });
+
+  it('a story that can’t be read before its repair is recorded and counts as failed (REQ-TRN-023)', async () => {
+    const bunny = new FakeBunny();
+    const missing = await story();
+    bunny.put(missing, []);
+    failFileReads();
+    expect(await sweep(bunny)).toMatchObject({
+      failed: [missing],
+      deleted: [],
+    });
+    expect(captionLines(missing)).toMatchObject([
+      { captions: { outcome: 'failed', failure_code: 'db_unavailable' } },
+    ]);
+  });
+
+  it('a video whose captions Bunny lists unreadably counts as failed, never as having none (REQ-TRN-023)', async () => {
+    const bunny = new FakeBunny();
+    const waiting = await story({ published: false });
+    bunny.put(waiting, ['en']);
+    bunny.unreadable = true;
+    expect(await sweep(bunny)).toMatchObject({
+      failed: [waiting],
+      deleted: [],
+    });
+    expect(captionLines(waiting)).toMatchObject([
+      { captions: { failure_code: 'bunny_bad_reply' } },
+    ]);
   });
 
   it('waits without Bunny’s key', async () => {

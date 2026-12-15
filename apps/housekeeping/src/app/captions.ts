@@ -3,6 +3,7 @@ import { note } from '@heisreal/logging/event';
 import { type CaptionsReport } from '@heisreal/story-cards/captions';
 import {
   captionsWantedForVideo,
+  failedRead,
   syncChecked,
 } from '@heisreal/story-cards/captions-store';
 import type { LibraryVideo } from './stream';
@@ -41,14 +42,17 @@ export function captionRepairs(
 ): string[] {
   const repairs: string[] = [];
   for (const v of videos) {
-    const at = v.captions ?? [];
+    const at = v.captions === undefined ? [] : v.captions;
     if (!published.has(v.guid)) {
-      if (at.length > 0 && known.has(v.guid)) repairs.push(v.guid);
+      if (at?.length !== 0 && known.has(v.guid)) repairs.push(v.guid);
       continue;
     }
     const lang = published.get(v.guid) ?? null;
+    // Unreadable (null): the repair asks Bunny for this video again, and reports it if it fails.
     const wrong =
-      at.some((l) => l !== lang) || (lang !== null && !at.includes(lang));
+      at === null ||
+      at.some((l) => l !== lang) ||
+      (lang !== null && !at.includes(lang));
     if (wrong) repairs.push(v.guid);
   }
   return repairs;
@@ -103,7 +107,7 @@ export const captionsAtBunnyTask: Task = {
     const { videos, complete } = await stream.list();
     const published = await publishedCaptions(ctx);
     const withCaptions = videos
-      .filter((v) => (v.captions ?? []).length > 0)
+      .filter((v) => v.captions === null || v.captions?.length)
       .map((v) => v.guid);
     const known = await knownVideos(ctx, withCaptions);
     const repairs = captionRepairs(videos, published, known);
@@ -120,6 +124,7 @@ export const captionsAtBunnyTask: Task = {
         () => undefined,
       );
       if (wanted === undefined) {
+        recordRepair(failedRead(video, 'nightly'));
         result.failed.push(video);
         continue;
       }

@@ -100,7 +100,7 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
           video(1, {
             captions: [
               { srclang: 'en', label: 'English' },
-              { srclang: 'not a language', label: '?' },
+              { srclang: 'en-auto', label: 'English (auto)' },
             ],
           }),
           video(2, {
@@ -108,7 +108,10 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
             dateUploaded: 'not a time',
             collectionId: 'site-assets-collection',
           }),
-          video(3, { dateUploaded: '2026-10-30T03:30:00+01:00' }),
+          video(3, {
+            dateUploaded: '2026-10-30T03:30:00+01:00',
+            captions: 'not a list',
+          }),
           { title: 'no guid' },
         ],
       },
@@ -123,7 +126,7 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
         title: 'story-1',
         created: new Date('2026-10-30T03:30:00.123Z'),
         collectionId: null,
-        captions: ['en'],
+        captions: ['en', 'en-auto'],
       },
       {
         guid: guid(2),
@@ -137,7 +140,7 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
         title: 'story-3',
         created: new Date('2026-10-30T02:30:00.000Z'),
         collectionId: null,
-        captions: [],
+        captions: null,
       },
     ]);
   });

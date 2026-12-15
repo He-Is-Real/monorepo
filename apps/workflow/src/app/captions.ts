@@ -1,6 +1,12 @@
 import { runQuery } from '@heisreal/database';
-import type { BunnyCaptions } from '@heisreal/story-cards/captions';
-import { syncStoryCaptions } from '@heisreal/story-cards/captions-store';
+import {
+  type BunnyCaptions,
+  recordCaptions,
+} from '@heisreal/story-cards/captions';
+import {
+  failedRead,
+  syncStoryCaptions,
+} from '@heisreal/story-cards/captions-store';
 import type { SurrealQueryable } from 'surrealdb';
 
 /**
@@ -23,17 +29,17 @@ interface StoryState {
   published: boolean;
 }
 
+/** The story using `video`; null when none does, `unread` when the database didn't answer. */
 async function storyOfVideo(
   db: SurrealQueryable,
   video: string,
-): Promise<StoryState | null> {
+): Promise<StoryState | null | 'unread'> {
   try {
     const row = (await runQuery(db, STORY_OF_VIDEO_SQL, { video })).at(-1) as
       StoryState | null | undefined;
     return row && typeof row.id === 'string' ? row : null;
   } catch {
-    // Unread: the nightly run puts the captions right if this write changed anything.
-    return null;
+    return 'unread';
   }
 }
 
@@ -52,9 +58,16 @@ export async function withCaptions<T>(
   const before = await storyOfVideo(db, video);
   const result = await work();
   const after = await storyOfVideo(db, video);
-  const story = after ?? before;
-  if (story && (before?.published || after?.published)) {
+  const reads = [after, before];
+  const unread = reads.includes('unread');
+  const stories = reads.filter((r) => r !== null && r !== 'unread');
+  const story = stories[0];
+  if (story && (unread || stories.some((r) => r.published))) {
+    // One unread side may have been published: the sync reads the story again itself.
     await syncStoryCaptions(db, captions, story.id, 'media_job');
+  } else if (unread) {
+    // Which story it is isn't known: an ERROR line, and the nightly run puts it right.
+    recordCaptions(failedRead(video, 'media_job'));
   }
   return result;
 }

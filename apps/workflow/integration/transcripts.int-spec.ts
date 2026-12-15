@@ -3,6 +3,7 @@ import {
   agreeAll,
   createPeople,
   draft,
+  failQueries,
   grantUpload,
   loadApproval,
   rows,
@@ -48,6 +49,8 @@ class FakeStream {
   deleted: { video: string; srclang: string }[] = [];
   readonly has = new Map<string, Set<string>>();
   refuse = false;
+  /** GET video answers captions we can't read. */
+  unreadable = false;
 
   /** The languages Bunny has on `video` now. */
   on = (video: string) => [...(this.has.get(video) ?? [])].sort();
@@ -66,7 +69,9 @@ class FakeStream {
     if (method === 'GET' && action === undefined) {
       return json(200, {
         guid: video,
-        captions: [...langs].map((l) => ({ srclang: l, label: l })),
+        captions: this.unreadable
+          ? 'unreadable'
+          : [...langs].map((l) => ({ srclang: l, label: l })),
       });
     }
     if (method === 'POST' && action === 'captions') {
@@ -515,6 +520,44 @@ describe('result writer: transcripts and captions', () => {
       await answerReady(story, video);
       expect(await statusOf(migrator, story)).toBe('approved');
       expect(stream.on(video)).toEqual(['en']);
+    });
+
+    it('captions Bunny lists unreadably, or under another kind of language tag, are never taken for none (REQ-TRN-022, REQ-TRN-023)', async () => {
+      const odd = await sentAndReady();
+      stream.has.set(odd.video, new Set(['en-auto']));
+      await post(`/v1/media-jobs/${odd.job}/transcript`, answer(odd.video));
+      expect(stream.on(odd.video)).toEqual([]);
+      const bad = await sentAndReady();
+      stream.unreadable = true;
+      await post(`/v1/media-jobs/${bad.job}/transcript`, answer(bad.video));
+      expect(lines.filter((l) => l['event'] === 'retry_limit')).toMatchObject([
+        { severity: 'ERROR', retry: { id: bad.video } },
+      ]);
+    });
+
+    it('a media answer whose story can’t be read is an ERROR line for the nightly run, never silence (REQ-TRN-023)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      await loadApproval(migrator, story);
+      stream.has.set(video, new Set(['en']));
+      const id = await check(video);
+      const restore = failQueries(workflow, 'AS published');
+      try {
+        expect(
+          await post(`/v1/media-jobs/${id}/answer`, {
+            videoId: video,
+            outcome: 'encoding',
+          }),
+        ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      } finally {
+        restore();
+      }
+      expect(lines.filter((l) => l['event'] === 'retry_limit')).toMatchObject([
+        {
+          severity: 'ERROR',
+          retry: { what: 'captions_at_bunny', id: video },
+        },
+      ]);
     });
 
     it('only for a transcribe job: a check’s id is refused (400)', async () => {
