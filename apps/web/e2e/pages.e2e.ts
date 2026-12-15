@@ -855,4 +855,24 @@ test.describe('without JavaScript', () => {
     await expect(cards(page)).toHaveCount(54);
     await expect(page.getByText('You’ve seen every story here.')).toBeVisible();
   });
+
+  // A URL rebuilds at most 10 pages (MAX_PAGES), so past 150 stories the link asked
+  // for an 11th page, got 10 again and reloaded the same list.
+  test('“Show more stories” still leads on past the 10 pages a link can rebuild, to the end (REQ-BRW-029)', async ({
+    page,
+  }) => {
+    await page.goto('/stories?theme=many_test&pages=10');
+    await expect(cards(page)).toHaveCount(150);
+    await expect(cards(page).last()).toContainText('Many stories test 150');
+    await page.getByRole('link', { name: 'Show more stories' }).click();
+    await expect(cards(page).first()).toContainText('Many stories test 151');
+    await expect(cards(page)).toHaveCount(15);
+    await page.getByRole('link', { name: 'Show more stories' }).click();
+    await expect(cards(page)).toHaveCount(20);
+    await expect(cards(page).last()).toContainText('Many stories test 170');
+    await expect(page.getByText('You’ve seen every story here.')).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Show more stories' }),
+    ).toHaveCount(0);
+  });
 });

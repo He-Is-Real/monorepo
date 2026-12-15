@@ -1558,10 +1558,12 @@ const collection = (req, res, body) => {
 };
 const readJson = (req) =>
   new Promise((resolve, fail) => {
-    let raw = '';
+    // Joined as bytes before decoding: a character split across two chunks stays whole.
+    const chunks = [];
     req.on('error', fail);
-    req.on('data', (c) => (raw += c));
+    req.on('data', (c) => chunks.push(c));
     req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
       try {
         resolve(raw ? JSON.parse(raw) : undefined);
       } catch {
@@ -1842,6 +1844,9 @@ const tusUploads = new Map();
 
 // An edit over a maximum is refused only if it makes it worse (Joel, 2026-10-30: trimming a draft
 // that's over a newly lowered limit is saved); `current` is the stored story, none on create.
+/** A text's length as api-user and the database count it: characters (code points). */
+const chars = (text) => [...text].length;
+
 function fieldErrors(b, allowed, s, current) {
   const errors = [];
   if (!b || typeof b !== 'object' || Array.isArray(b)) {
@@ -1860,7 +1865,7 @@ function fieldErrors(b, allowed, s, current) {
     errors.push({ pointer: '/title', message: '1–140 characters' });
   if (
     'description' in b &&
-    (typeof b.description !== 'string' || b.description.length > 5000)
+    (typeof b.description !== 'string' || chars(b.description) > 5000)
   )
     errors.push({
       pointer: '/description',
@@ -1870,8 +1875,8 @@ function fieldErrors(b, allowed, s, current) {
     'body' in b &&
     b.body !== null &&
     (typeof b.body !== 'string' ||
-      (b.body.length > s.settings.storyTextMax &&
-        b.body.length > (current?.body?.length ?? 0)))
+      (chars(b.body) > s.settings.storyTextMax &&
+        chars(b.body) > chars(current?.body ?? '')))
   )
     errors.push({
       pointer: '/body',
@@ -1880,7 +1885,7 @@ function fieldErrors(b, allowed, s, current) {
   if (
     'bylineName' in b &&
     b.bylineName !== null &&
-    (typeof b.bylineName !== 'string' || b.bylineName.trim().length > 80)
+    (typeof b.bylineName !== 'string' || chars(b.bylineName.trim()) > 80)
   )
     errors.push({ pointer: '/bylineName', message: 'at most 80 characters' });
   // Any number up to the hard ceiling: the settings' count is checked at submit only.
@@ -2220,7 +2225,7 @@ async function handleShare(req, res, path, url, s) {
       const written = (st.primaryFormat ?? 'written') === 'written';
       // Every limit in force applies at submit (Joel, 2026-10-30: no grandfathering).
       const { storyTextMax } = s.settings;
-      if (written && (st.body ?? '').length > storyTextMax)
+      if (written && chars(st.body ?? '') > storyTextMax)
         return p(400, 'Bad request', 'story_text_too_long', {
           detail: `Your story is longer than the current limit of ${storyTextMax} characters. Shorten it, then submit.`,
           limit: storyTextMax,

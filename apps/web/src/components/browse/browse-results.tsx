@@ -13,6 +13,7 @@ import {
   type BrowseFilters,
   browseHref,
   favouritesOn,
+  MAX_PAGES,
   parseBrowseSearch,
 } from '@/lib/browse-query';
 import { type CardLayout, type ColumnHeights, layoutFor } from '@/lib/masonry';
@@ -50,9 +51,17 @@ interface ListProps {
   cards: StorySummary[];
   nextCursor: string | null;
   pagesLoaded: number;
+  /** The cursor the list starts after (`?after=`), kept in the URL with the page count. */
+  after: string | null;
 }
 
-function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
+function BrowseList({
+  filters,
+  cards,
+  nextCursor,
+  pagesLoaded,
+  after,
+}: ListProps) {
   const [loaded, setLoaded] = useState<Loaded>(() => {
     const layout = layoutFor(cards);
     return {
@@ -132,11 +141,11 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       window.history.replaceState(
         null,
         '',
-        browseHref(filters, { pages, favourites }),
+        browseHref(filters, { pages, after, favourites }),
       );
       return true;
     },
-    [filters],
+    [filters, after],
   );
 
   // Back can restore an older render of this page from Next's router cache (the first page
@@ -226,10 +235,17 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
         )}
         {loaded.cursor && (
           // Without JavaScript nothing loads on its own and the button can't work: a link makes
-          // the server render one page more, however many pages are on screen.
+          // the server render one page more. Past the pages a link can rebuild (MAX_PAGES), it
+          // starts after the last story shown instead, so the next page is always reached.
           <noscript>
             <Button asChild variant="outline">
-              <a href={browseHref(filters, { pages: loaded.pages + 1 })}>
+              <a
+                href={
+                  loaded.pages < MAX_PAGES
+                    ? browseHref(filters, { pages: loaded.pages + 1, after })
+                    : browseHref(filters, { after: loaded.cursor })
+                }
+              >
                 Show more stories
               </a>
             </Button>

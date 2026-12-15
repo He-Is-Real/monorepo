@@ -61,11 +61,16 @@ function summaryOf(filters: Filters, themeNames: string[]): string | null {
   return null;
 }
 
-async function loadPages(filters: Filters, pages: number, keep: boolean) {
+async function loadPages(
+  filters: Filters,
+  pages: number,
+  after: string | null,
+  keep: boolean,
+) {
   const cards: StorySummary[] = [];
-  let cursor: string | null = null;
+  let cursor: string | null = after;
   let loaded = 0;
-  // Rebuilds what the reader had loaded (`?pages=`), one page after another.
+  // Rebuilds what the reader had loaded (`?pages=`, from `?after=`), one page after another.
   for (; loaded < pages; loaded++) {
     try {
       const page = await browseStories(
@@ -95,11 +100,11 @@ async function loadPages(filters: Filters, pages: number, keep: boolean) {
  */
 export default async function BrowsePage({ searchParams }: Props) {
   // Read here, outside the saved copy: each address's filters have their own copy.
-  const { filters, pages } = parseBrowseSearch(await searchParams);
+  const { filters, pages, after } = parseBrowseSearch(await searchParams);
   const { page, resultCount } = await cachedPage(
     '/stories',
-    (life) => savedPage(life, filters, pages),
-    () => Browse({ filters, pages, keep: false }),
+    (life) => savedPage(life, filters, pages, after),
+    () => Browse({ filters, pages, after, keep: false }),
   );
   // For the search's log event (lib/request-end.ts): the number of stories shown, kept with the
   // saved copy, so a copy served from memory says it too. Ignored when this was no search.
@@ -108,25 +113,32 @@ export default async function BrowsePage({ searchParams }: Props) {
 }
 
 /** A saved copy of one address's list (page-cache.config.ts), never one missing its stories. */
-async function savedPage(life: PageCacheLife, filters: Filters, pages: number) {
+async function savedPage(
+  life: PageCacheLife,
+  filters: Filters,
+  pages: number,
+  after: string | null,
+) {
   'use cache';
   cacheLife(life);
-  return Browse({ filters, pages, keep: true });
+  return Browse({ filters, pages, after, keep: true });
 }
 
 /** The page, and how many stories it shows (none known when the stories couldn't be loaded). */
 async function Browse({
   filters,
   pages,
+  after,
   keep,
 }: {
   filters: Filters;
   pages: number;
+  after: string | null;
   keep: boolean;
 }): Promise<{ page: ReactNode; resultCount: number | undefined }> {
   const [themes, result] = await Promise.all([
     keep ? listThemes() : listThemes().catch(whenUnavailable('browse', null)),
-    loadPages(filters, pages, keep),
+    loadPages(filters, pages, after, keep),
   ]);
   const categories = themes ?? [];
   // A theme that's gone (or never was) filters nothing, so it isn't named either.
@@ -233,6 +245,7 @@ async function Browse({
                 cards={result.cards}
                 nextCursor={result.cursor}
                 pagesLoaded={result.loaded}
+                after={after}
               />
             )
           }
