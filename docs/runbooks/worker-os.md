@@ -115,7 +115,9 @@ which name that index by its digest, or the worker's current `dev` digest when o
 changed. bootc takes each machine's own platform from the index: `bootc upgrade` on a machine and
 `bootc install --bound-images pull` in the disk script both pull it from the registry. All three are public packages on GitHub's container registry, tagged `dev` and
 `sha-<commit>` (CWA-3). It then publishes both disk files, which hold the worker image too, as a
-public pre-release named `worker-os-<date>-<commit>` (CWA-41).
+public pre-release named `worker-os-<date>-<commit>` (CWA-41). Only then do both system images'
+`dev` tags move, so a machine never follows an image without its release (if either machine's
+build fails, neither moves).
 
 ## Architecture
 
@@ -285,8 +287,9 @@ sequenceDiagram
   end
   CI->>CI: build the PC and Pi images naming the worker index by digest (or the current dev digest)
   CI->>CI: make both disk files, with the worker image in them
-  CI->>Reg: push worker-os-pc and worker-os-pi: the commit tag, move dev
+  CI->>Reg: push worker-os-pc and worker-os-pi: the commit tag
   CI->>CI: publish both disk files as a pre-release
+  CI->>Reg: move worker-os-pc's and worker-os-pi's dev to the released images
   Note over M: timer fires every 15 minutes, on the quarter hour
   M->>M: wait for the network and a set clock
   M->>Reg: what is behind the dev tag?
