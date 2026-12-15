@@ -7,15 +7,23 @@
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import {
+  BUILD_COMMAND,
   buildHoldingLock,
   HELD,
+  IMAGE,
 } from '../crap-report/worker-machine-image.mjs';
 import { tempFolder } from './temp-folder.mjs';
 
@@ -33,11 +41,30 @@ function setup() {
   return { lock: join(work, `lock-${n}`), folder };
 }
 const fake = (folder, mode) => [process.execPath, FAKE, folder, mode];
-/** Process ids of the stand-in builds that started, from their records. */
-const started = (folder) =>
+/** Process ids from the stand-in builds' records named <kind>-<pid> (started, step). */
+const records = (folder, kind) =>
   readdirSync(folder)
-    .filter((f) => f.startsWith('started-'))
-    .map((f) => Number(f.slice('started-'.length)));
+    .filter((f) => f.startsWith(`${kind}-`))
+    .map((f) => Number(f.slice(kind.length + 1)));
+const started = (folder) => records(folder, 'started');
+/** Whether another process could take the lock now. */
+const lockFree = (lock) =>
+  spawnSync('flock', ['-n', lock, 'true']).status === 0;
+/** Waits until the hold build and its step have both started → their process ids. */
+async function holding(folder) {
+  await until(
+    () =>
+      records(folder, 'holding').length === 1 &&
+      records(folder, 'step').length === 1,
+    'the build and its step had not started',
+  );
+  return [...records(folder, 'holding'), ...records(folder, 'step')];
+}
+/** Waits until none of pids runs and the lock is free (the kernel frees it as the last holder ends). */
+async function stoppedAndFree(pids, lock) {
+  await until(() => !pids.some(running), `${pids} still running`);
+  await until(() => lockFree(lock), 'the lock was still held');
+}
 const running = (pid) => {
   try {
     process.kill(pid, 0);
@@ -110,7 +137,7 @@ test('a build whose Node process was killed (SIGKILL) keeps the lock until it en
   assert.deepEqual(started(other), []);
 
   writeFileSync(join(folder, 'finish'), '');
-  await until(() => !running(build), 'the build had not ended');
+  await stoppedAndFree([build], lock);
   assert.equal(
     await buildHoldingLock({ lock, command: fake(other, 'ok') }),
     '',
@@ -121,9 +148,11 @@ test('a build whose Node process was killed (SIGKILL) keeps the lock until it en
 test('a build killed with SIGKILL leaves no lock behind: the next run builds at once', async () => {
   const { lock, folder } = setup();
   const first = buildHoldingLock({ lock, command: fake(folder, 'hold') });
-  await until(() => started(folder).length === 1, 'the build had not started');
-  process.kill(started(folder)[0], 'SIGKILL');
-  assert.equal(await first, 'exit 137');
+  const [build, step] = await holding(folder);
+  process.kill(build, 'SIGKILL');
+  assert.equal(await first, 'the build was killed (SIGKILL)');
+  process.kill(step, 'SIGKILL'); // podman's steps end with it; the stand-in's do not
+  await stoppedAndFree([build, step], lock);
   const other = setup().folder;
   assert.equal(
     await buildHoldingLock({ lock, command: fake(other, 'ok') }),
@@ -141,8 +170,10 @@ test('a build past the limit is stopped with its whole process group, and the lo
     }),
     /^no image after/,
   );
-  const [build] = started(folder);
-  await until(() => !running(build), 'the build was still running');
+  await stoppedAndFree(
+    [...records(folder, 'holding'), ...records(folder, 'step')],
+    lock,
+  );
   assert.equal(existsSync(join(folder, 'finish')), false);
   const other = setup().folder;
   assert.equal(
@@ -150,3 +181,90 @@ test('a build past the limit is stopped with its whole process group, and the lo
     '',
   );
 });
+
+test('when the Node process that started a build exits, the build and the step it started stop and the lock is free', async () => {
+  const { lock, folder } = setup();
+  const script = `
+    const m = await import(${JSON.stringify(MODULE)});
+    const { existsSync, readdirSync } = await import('node:fs');
+    m.buildHoldingLock(${JSON.stringify({ lock, command: fake(folder, 'hold') })});
+    setInterval(() => {
+      if (readdirSync(${JSON.stringify(folder)}).some((f) => f.startsWith('step-'))) process.exit(0);
+    }, 20);`;
+  const run = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    stdio: 'ignore',
+  });
+  assert.equal(await new Promise((done) => run.on('close', done)), 0);
+  await stoppedAndFree(await holding(folder), lock);
+});
+
+test('Ctrl-C on a test run that is building (SIGINT to the run) stops the build and the step it started, and frees the lock', async () => {
+  const { lock, folder } = setup();
+  const env = {
+    ...process.env,
+    WORKER_IMAGE_TEST: JSON.stringify({ lock, command: fake(folder, 'hold') }),
+  };
+  delete env.NODE_TEST_CONTEXT;
+  const run = spawn(
+    process.execPath,
+    [
+      '--test',
+      join(here, 'fixtures/worker-machine-image/interrupted.test.mjs'),
+    ],
+    { detached: true, stdio: 'ignore', env },
+  );
+  const ended = new Promise((done) => run.on('close', done));
+  try {
+    const pids = await holding(folder);
+    process.kill(-run.pid, 'SIGINT');
+    await ended;
+    await stoppedAndFree(pids, lock);
+  } finally {
+    try {
+      process.kill(-run.pid, 'SIGKILL');
+    } catch {
+      // ended
+    }
+  }
+});
+
+/** A stand-in podman for BUILD_COMMAND: records its calls; `image exists` answers per $HAS_IMAGE. */
+function stubPodman() {
+  const bin = join(work, `bin-${(n += 1)}`);
+  mkdirSync(bin);
+  const calls = join(bin, 'calls');
+  writeFileSync(
+    join(bin, 'podman'),
+    `#!/bin/sh\necho "$*" >> "${calls}"\n[ "$1 $2" != "image exists" ] || [ "$HAS_IMAGE" = yes ]\n`,
+    { mode: 0o755 },
+  );
+  return { bin, calls };
+}
+
+for (const [what, has, expected] of [
+  [
+    'another run built the image while this one waited for the lock: no second build',
+    'yes',
+    [`image exists ${IMAGE}`],
+  ],
+  [
+    "the image is still missing once the lock is taken: it is built, each RUN step in podman's process group (chroot isolation)",
+    'no',
+    [
+      `image exists ${IMAGE}`,
+      `build --isolation=chroot -q -t ${IMAGE} -f ${BUILD_COMMAND[5]} ${BUILD_COMMAND[6]}`,
+    ],
+  ],
+]) {
+  test(`under the lock the image is checked again: ${what}`, async () => {
+    const { lock } = setup();
+    const { bin, calls } = stubPodman();
+    const env = {
+      ...process.env,
+      PATH: `${bin}:${process.env.PATH}`,
+      HAS_IMAGE: has,
+    };
+    assert.equal(await buildHoldingLock({ lock, env }), '');
+    assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), expected);
+  });
+}

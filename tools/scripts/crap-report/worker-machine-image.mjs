@@ -35,29 +35,50 @@ const exists = () =>
   }).status === 0;
 
 /**
- * Runs the build while holding the lock → a promise of '' when it built, HELD when another
- * process's build holds the lock (nothing was run), or the build's last error line.
+ * The locked command: checks again that the image is missing (another run may have built it while
+ * this one waited for the lock), then builds it. --isolation=chroot runs each RUN step as a
+ * process of podman's own process group: with the default isolation a RUN step runs in its own
+ * session and keeps running when podman is killed.
+ */
+export const BUILD_COMMAND = [
+  'sh',
+  '-c',
+  'podman image exists "$1" || exec podman build --isolation=chroot -q -t "$1" -f "$2" "$3"',
+  'sh',
+  IMAGE,
+  CONTAINERFILE,
+  here,
+];
+
+/**
+ * Runs the build while holding the lock → a promise of '' when it built (or the image was there
+ * by then), HELD when another process's build holds the lock (nothing was run), or the build's
+ * last error line.
  *
  * The lock is the kernel's (flock(1) on a file in the temporary directory), held by the build's
- * own processes: flock, then timeout and podman, which inherit its file. The kernel releases it
- * the moment the last of them ends, however it ends, so no lock is ever left behind and none is
- * ever taken over or removed. A build whose Node process was killed (SIGKILL) keeps the lock until
- * it ends, so the next run waits for it instead of starting a second build beside it; timeout
- * stops such a build at the limit (SIGTERM, then SIGKILL 5 s later). The build runs in its own
- * process group, which is killed at the limit and when this process exits. flock(1) and
- * timeout(1) come with util-linux and coreutils.
- *   lock, command, limitMs: the tests' own (default: the image's lock, podman build, 5 minutes)
+ * own processes: flock --no-fork becomes timeout, which passes its file on to the shell and
+ * podman. The kernel releases it the moment the last of them ends, however it ends, so no lock is
+ * ever left behind and none is ever taken over or removed. A build whose Node process was killed
+ * (SIGKILL) keeps the lock until it ends, so the next run waits for it instead of starting a
+ * second build beside it; timeout stops such a build at the limit (SIGTERM, then SIGKILL 5 s
+ * later). The spawned process (timeout) leads the build's own process group, which is killed with
+ * SIGKILL at the limit and when this process exits (also on Ctrl-C in the script tests, whose
+ * temp-folder.mjs exits on SIGINT). flock(1) and timeout(1) come with util-linux and coreutils.
+ *   lock, command, limitMs, env: the tests' own (default: the image's lock, BUILD_COMMAND,
+ *   5 minutes, this environment)
  */
 export function buildHoldingLock({
   lock = LOCK,
-  command = ['podman', 'build', '-q', '-t', IMAGE, '-f', CONTAINERFILE, here],
+  command = BUILD_COMMAND,
   limitMs = LIMIT_MS,
+  env = process.env,
 } = {}) {
   return new Promise((done) => {
     const child = spawn(
       'flock',
       [
         '-n',
+        '--no-fork',
         '-E',
         String(HELD_EXIT),
         lock,
@@ -67,7 +88,7 @@ export function buildHoldingLock({
         String(limitMs / 1000),
         ...command,
       ],
-      { detached: true, stdio: ['ignore', 'ignore', 'pipe'] },
+      { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env },
     );
     const killGroup = () => {
       try {
@@ -93,7 +114,9 @@ export function buildHoldingLock({
     }, limitMs + 10_000);
     let stderr = '';
     child.stderr.on('data', (d) => (stderr += d));
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      // timeout dies by the signal that killed the build, so its status is that signal.
+      if (signal) return finish(`the build was killed (${signal})`);
       if (code === HELD_EXIT) return finish(HELD);
       if (code === 0) return finish('');
       if (code === 124)
