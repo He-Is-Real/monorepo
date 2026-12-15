@@ -1,10 +1,10 @@
 import { runQuery } from '@heisreal/database';
 import { note } from '@heisreal/logging/event';
+import { type CaptionsReport } from '@heisreal/story-cards/captions';
 import {
-  type CaptionsReport,
-  syncCaptions,
-} from '@heisreal/story-cards/captions';
-import { captionsWantedForVideo } from '@heisreal/story-cards/captions-store';
+  captionsWantedForVideo,
+  syncChecked,
+} from '@heisreal/story-cards/captions-store';
 import type { LibraryVideo } from './stream';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
@@ -19,9 +19,10 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   other language is deleted and its captions uploaded.
  * Bunny's paged video list says which captions each video has (a handful of calls, not one per
  * story); only the videos that need a repair are touched, each read again just before (the file
- * row and its story as they are now), so a story that changed meanwhile is left as it now is.
- * Each repair is an ERROR line (something earlier failed to do it); a repair that fails is in
- * the chore's ERROR line and tried again the next night.
+ * row and its story as they are now), and read again after an upload, so a story that changed
+ * meanwhile is left as it now is. Each repair is an ERROR line (something earlier failed to do
+ * it); a repair that fails is a WARNING line with its timings, counted in the chore's ERROR line
+ * and tried again the next night.
  */
 const PUBLISHED_SQL = `
   SELECT <string> record::id(mediaFile) AS video, mediaFile.captions.language AS language
@@ -72,13 +73,21 @@ async function knownVideos(
   return new Set(Array.isArray(ids) ? (ids as string[]) : []);
 }
 
-/** One ERROR line per repair: the in-request step that should have done it failed or never ran. */
-function repaired(report: CaptionsReport): void {
+/**
+ * One line per change a repair made or failed to make, with its timings: ERROR for a change made
+ * (the in-request step that should have done it failed or never ran), WARNING for one that
+ * failed (the chore's ERROR line counts it; the next night tries again).
+ */
+function recordRepair(report: CaptionsReport): void {
+  if (report.outcome !== 'ok' && report.outcome !== 'failed') return;
+  const failed = report.outcome === 'failed';
   note(
     { task: 'captions-at-bunny', captions: report },
     {
-      severity: 'ERROR',
-      message: `Captions at Bunny were wrong and are put right: video ${report.video_id}`,
+      severity: failed ? 'WARNING' : 'ERROR',
+      message: failed
+        ? `Captions at Bunny could not be put right: video ${report.video_id}`
+        : `Captions at Bunny were wrong and are put right: video ${report.video_id}`,
     },
   );
 }
@@ -115,15 +124,16 @@ export const captionsAtBunnyTask: Task = {
         continue;
       }
       if (wanted === null) continue;
-      const report = await syncCaptions(captions, wanted, {
+      // Checked after an upload: a Hide or Edit saved meanwhile wins (store's syncChecked).
+      const reports = await syncChecked(ctx.db, captions, wanted, {
         reason: 'nightly',
         upload: 'if_missing',
       });
-      if (report.outcome === 'failed') result.failed.push(video);
-      else if (report.outcome === 'ok') {
-        repaired(report);
+      reports.forEach(recordRepair);
+      if (reports.some((r) => r.outcome === 'failed'))
+        result.failed.push(video);
+      else if (reports.some((r) => r.outcome === 'ok'))
         result.deleted.push(video);
-      }
     }
     return result;
   },

@@ -7,6 +7,8 @@ import {
   loadApproval,
   processed,
   run,
+  statusOf,
+  step,
   submit,
   TestDatabase,
   trustSubmitters,
@@ -25,6 +27,8 @@ class FakeBunny implements StreamLibrary, BunnyCaptions {
   readonly uploads: string[] = [];
   readonly deletes: string[] = [];
   down = false;
+  /** Runs while an upload is in flight, before it lands (a request racing the repair). */
+  whileUploading: (() => Promise<void>) | null = null;
   on(video: string): string[] {
     return [...(this.has.get(video) ?? [])].sort();
   }
@@ -52,6 +56,9 @@ class FakeBunny implements StreamLibrary, BunnyCaptions {
   async addCaptions(video: string, lang: string) {
     if (this.down) throw new Error('down');
     this.uploads.push(`${video} ${lang}`);
+    const racing = this.whileUploading;
+    this.whileUploading = null;
+    await racing?.();
     this.has.get(video)?.add(lang);
   }
   async deleteCaptions(video: string, lang: string) {
@@ -192,13 +199,42 @@ describe('housekeeping: captions at Bunny', () => {
     expect((await sweep(bunny)).selected).toEqual([]);
   });
 
-  it('a repair that fails is left for the next night (REQ-TRN-023)', async () => {
+  it('a Hide saved while a repair is uploading leaves nothing at Bunny (REQ-TRN-022)', async () => {
+    const bunny = new FakeBunny();
+    const missing = await story();
+    bunny.put(missing, []);
+    const [{ story: id }] = (await run(
+      migrator,
+      `SELECT VALUE { story: <string> record::id(story) } FROM ONLY type::record('storyFile', $video)`,
+      { video: missing },
+    )) as unknown as [{ story: string }];
+    // A moderator hides the story (Hide finds nothing to delete) before the upload lands.
+    const admin = await t.service('api_admin');
+    bunny.whileUploading = async () => {
+      await step(admin, id, 'hiddenByModerator');
+    };
+    await sweep(bunny);
+    expect(await statusOf(migrator, id)).toBe('hidden');
+    expect(bunny.uploads).toEqual([`${missing} en`]);
+    expect(bunny.on(missing)).toEqual([]);
+  });
+
+  it('a repair that fails is left for the next night, its timings and failure recorded (REQ-TRN-023)', async () => {
     const bunny = new FakeBunny();
     const waiting = await story({ published: false });
     bunny.put(waiting, ['en']);
     bunny.down = true;
     const result = await sweep(bunny);
     expect(result.failed).toEqual([waiting]);
+    expect(
+      lines.find((l) => l['captions']?.video_id === waiting)?.['captions'],
+    ).toMatchObject({
+      reason: 'nightly',
+      outcome: 'failed',
+      duration_ms: expect.any(Number),
+      slow: false,
+      tries: expect.any(Number),
+    });
     bunny.down = false;
     expect((await sweep(bunny)).deleted).toEqual([waiting]);
     expect(bunny.on(waiting)).toEqual([]);

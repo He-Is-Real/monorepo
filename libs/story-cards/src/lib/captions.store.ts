@@ -81,6 +81,7 @@ export async function syncStoryCaptions(
   reason: CaptionsReason,
 ): Promise<CaptionsReport | null> {
   return syncWanted(
+    db,
     bunny,
     () => captionsWantedForStory(db, storyId),
     `story:${storyId}`,
@@ -102,36 +103,62 @@ export async function syncVideoCaptions(
   reason: CaptionsReason,
   upload: 'always' | 'if_missing' = 'always',
 ): Promise<CaptionsReport | null> {
-  return syncWanted(bunny, () => captionsWantedForVideo(db, videoId), videoId, {
-    reason,
-    upload,
-  });
+  return syncWanted(
+    db,
+    bunny,
+    () => captionsWantedForVideo(db, videoId),
+    videoId,
+    {
+      reason,
+      upload,
+    },
+  );
 }
 
-/**
- * Reads what is wanted, makes Bunny match and records it. After an upload it reads again: a
- * change that unpublished the story while this one was uploading may have deleted before the
- * upload landed, and the captions would stay readable until the nightly run. So it deletes
- * them at once instead; that delete's report is the one left on the request's event. Narrows the
- * race to one read, not closed: the nightly run is still the backstop. Never throws.
- */
+/** Reads what is wanted, makes Bunny match it ({@link syncChecked}) and records each change. */
 async function syncWanted(
+  db: SurrealQueryable,
   bunny: BunnyCaptions | null,
   read: () => Promise<CaptionsWanted | null>,
   id: string,
-  options: { reason: CaptionsReason; upload: 'always' | 'if_missing' },
+  options: SyncOptions,
 ): Promise<CaptionsReport | null> {
   if (!bunny) return null;
   const target = await readWanted(read, id, options.reason);
   if (!target) return null;
+  const reports = await syncChecked(db, bunny, target, options);
+  reports.forEach(recordCaptions);
+  return reports.at(-1) ?? null;
+}
+
+interface SyncOptions {
+  reason: CaptionsReason;
+  upload: 'always' | 'if_missing';
+}
+
+/**
+ * Makes Bunny's captions on `target`'s video what it says (syncCaptions), then, after an upload,
+ * reads that same video's file row again. A change saved while the upload was in flight (Hide,
+ * Send back, an Edit that replaces the video) may have found nothing to delete before the upload
+ * landed; if that video is no longer the published story's file with these captions, or can't
+ * be read, its captions are deleted at once. Narrows the race to one read, not closed: the
+ * nightly run is the backstop. Answers every report, in order; never throws. The caller records
+ * them (the last one is the video's state).
+ */
+export async function syncChecked(
+  db: SurrealQueryable,
+  bunny: BunnyCaptions,
+  target: CaptionsWanted,
+  options: SyncOptions,
+): Promise<CaptionsReport[]> {
   const report = await syncCaptions(bunny, target, options);
-  recordCaptions(report);
-  if (!report.uploaded) return report;
-  const after = await readWanted(read, id, options.reason);
-  if (!after || after.captions) return report;
-  const undo = await syncCaptions(bunny, after, options);
-  recordCaptions(undo);
-  return undo;
+  if (!report.uploaded) return [report];
+  const after = await captionsWantedForVideo(db, target.videoId).catch(
+    () => undefined,
+  );
+  if (after?.captions) return [report];
+  const unpublished = { videoId: target.videoId, captions: null };
+  return [report, await syncCaptions(bunny, unpublished, options)];
 }
 
 /** The wanted state, or null (recorded as a failure) when the database didn't answer. */

@@ -278,7 +278,10 @@ already holds):
 | Every night (chore `captions-at-bunny`)                                                                   | housekeeping        | puts every story video right (below)                              |
 
 Each reads the story as it is now (published, still using that file), so the step is the same
-whichever change ran it, and running it twice does nothing more. Bunny's CDN cache is **not**
+whichever change ran it, and running it twice does nothing more. After every upload the
+uploaded video's file and story are read again: if a Hide, Send back or an Edit that replaced
+the video was saved while the upload was in flight, that video's captions are deleted at once
+(a window of one read is left; the nightly chore is the backstop). Bunny's CDN cache is **not**
 purged (D51: a purge needs the account key, which no service holds). How long a deleted caption
 file stays readable through the CDN is measured, not purged: the developer test
 `apps/dev-seed/behavioural/story-transcript.developer.ts` prints the seconds from the decision
@@ -293,7 +296,8 @@ all; then the request's event has `captions.outcome: "failed"` and one ERROR lin
 its story isn't published, or a published story's video missing its captions or holding another
 language) reads that file and story again and puts Bunny right: one ERROR line per repair
 (`task: "captions-at-bunny"`, with the `captions` fields), since something earlier failed to do
-it. A repair that fails is in the chore's own ERROR line and tried the next night. Videos no story
+it. A repair that fails is a WARNING line with the same `captions` fields (timings,
+`failure_code`), is counted in the chore's own ERROR line and is tried the next night. Videos no story
 file names (site videos) are never touched.
 
 **The owner's figures.** Every change is timed on its event (`captions` group): `list_ms`,

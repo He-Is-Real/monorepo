@@ -7,6 +7,7 @@ import { SURREAL } from '@heisreal/database';
 import {
   buildWorld,
   draft,
+  edit,
   processed,
   run,
   statusOf,
@@ -254,6 +255,30 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
     expect(await statusOf(migrator, id)).toBe('hidden');
     expect(captions.uploads.at(-1)).toMatchObject({ video, lang: 'en' });
     expect(captions.on(video)).toEqual([]);
+  });
+
+  it('an Edit that replaces the video while Approve is uploading leaves nothing on either video (REQ-TRN-022)', async () => {
+    const { id, video } = await sentVideo();
+    const replacement = randomUUID();
+    // The owner presses Edit (it finds nothing to delete yet) and uploads a new video, before
+    // Approve's upload lands on the original.
+    captions.whileUploading = async () => {
+      await edit(ann, id);
+      await run(
+        migrator,
+        `CREATE type::record('storyFile', $replacement) CONTENT {
+           story: type::record('story', $id), person: user:ann, format: 'video',
+           contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 2, at: time::now() };
+         UPDATE type::record('story', $id)
+           SET mediaFile = type::record('storyFile', $replacement);`,
+        { id, replacement },
+      );
+    };
+    expect((await decide(id, 'approve')).status).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('editing');
+    expect(captions.uploads.at(-1)).toMatchObject({ video, lang: 'en' });
+    expect(captions.on(video)).toEqual([]);
+    expect(captions.on(replacement)).toEqual([]);
   });
 
   it('Send back from hidden deletes any copy a failed delete left at Bunny (REQ-TRN-022)', async () => {
