@@ -872,17 +872,27 @@ test.describe('behaviour', () => {
     // The story's text is the latest version's: it has arrived.
     await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
     await expect(title).toHaveValue('From my phone');
+    // The keyboard goes on. Chromium ended the word begun on the old title as that was replaced,
+    // and begins a new one (`compositionstart`): it goes on the latest title, never the old one.
+    for (const text of ['nih', 'nihao'])
+      await cdp.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    await cdp.send('Input.insertText', { text: '你好' });
+    await expect(title).toHaveValue('From my phone你好');
     await title.blur();
-    await expect(title).toHaveValue('From my phone');
+    await expect(title).toHaveValue('From my phone你好');
     // What is typed after it is saved, on the latest title.
     await title.focus();
     await page.keyboard.press('End');
     await page.keyboard.type('!');
-    await expect(title).toHaveValue('From my phone!');
+    await expect(title).toHaveValue('From my phone你好!');
     await saved(page);
     await expect
       .poll(async () => (await me.stories())[0].title)
-      .toBe('From my phone!');
+      .toBe('From my phone你好!');
   });
 
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({

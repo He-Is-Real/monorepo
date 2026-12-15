@@ -22,10 +22,14 @@ const ART9 = /I agree to the testimony consent/;
 const EMOJI = '🙏';
 
 /** A new person for this test: their session in the stub, and in the page's storage. */
-async function person(page: Page, request: APIRequestContext) {
+async function person(
+  page: Page,
+  request: APIRequestContext,
+  seed: object = {},
+) {
   const id = randomUUID().replace(/-/g, '');
   const res = await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}`, {
-    data: {},
+    data: seed,
   });
   expect(res.status()).toBe(204);
   await page.addInitScript((session) => {
@@ -200,4 +204,48 @@ test.describe('behaviour', () => {
       { bylineName: `${EMOJI.repeat(79)}你` },
     ]);
   });
+
+  // A text sent by another program can hold Windows line breaks (two characters each to the
+  // server); a text area shows each as one.
+  for (const [where, at, kept] of [
+    ['the end', 30, `${'a'.repeat(10)}\n${'b'.repeat(8)}\n${'c'.repeat(9)}`],
+    ['the middle', 5, `${'a'.repeat(9)}\n${'b'.repeat(8)}\n${'c'.repeat(10)}`],
+  ] as const) {
+    test(`in a story over a lowered limit that has Windows line breaks, one Backspace at ${where} takes out one character and nothing else (REQ-SHR-043)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, {
+        testimony: 3,
+        settings: { storyTextMin: 1, storyTextMax: 20 },
+        stories: [
+          {
+            id: 'windows',
+            title: 'From Windows',
+            body: `${'a'.repeat(10)}\r\n${'b'.repeat(8)}\r\n${'c'.repeat(10)}`,
+            primaryFormat: 'written',
+            themeIds: ['hope'],
+          },
+        ],
+      });
+      await page.goto(SHARE);
+      await page
+        .getByRole('button', { name: 'Continue “From Windows”' })
+        .click();
+      await step(page, 'Write your story');
+      // The server's count of the text as it has it.
+      await expect(page.getByText('32 / 20 characters.')).toBeVisible();
+      const story = page.getByLabel('Your story');
+      await caretAt(story, at);
+      await page.keyboard.press('Backspace');
+      await expect(story).toHaveValue(kept);
+      await expect(
+        page.getByText(`${kept.length} / 20 characters.`),
+      ).toBeVisible();
+      await expect.poll(async () => (await me.stories())[0].body).toBe(kept);
+      // Typing while still over adds nothing, and takes nothing out.
+      await page.keyboard.type('X');
+      await expect(story).toHaveValue(kept);
+    });
+  }
 });

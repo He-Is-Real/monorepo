@@ -122,14 +122,23 @@ export function PlayerFrame({
     }
     // Back shows a kept page with the link of the first visit; links last hours (REQ-BRW-045),
     // so after longer it has expired and the player would show Bunny's expired-link message.
-    // The page is read again for a new link, as a reload would (REQ-ACS-018). Once
-    // only: whatever link that brings is shown, so a wrong clock can't keep reading it.
-    if (expired(src.current)) {
+    // The page is read again for a new link, as a reload would (REQ-ACS-018). Once each time it
+    // is shown: whatever link that brings is shown, so a wrong clock can't keep reading it.
+    const renewExpired = () => {
+      if (!expired(src.current)) return;
       setHeld(src.current);
       startRereading(() => router.refresh());
-    }
+    };
+    renewExpired();
+    // The browser's own copy of the page (its back/forward cache) comes back as it was left,
+    // without running this effect again.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) renewExpired();
+    };
+    window.addEventListener('pageshow', onPageShow);
     setShown(true);
     return () => {
+      window.removeEventListener('pageshow', onPageShow);
       // The frame now, not one read at setup: after a reveal it is a new frame (its key).
       const el = frame.current;
       // `location.replace`, not `src`: changing a loaded frame's src adds an entry to the tab's

@@ -296,6 +296,62 @@ test.describe('behaviour', () => {
     ).toBeGreaterThan(now);
   });
 
+  // The browser's own copy of a page (its back/forward cache) comes back as it was left, with no
+  // effect run again: only `pageshow` says so. Playwright switches that cache off, so the test
+  // sends the event the browser sends.
+  test('a story page the browser itself kept, back after its player link has expired, signs it again, once (REQ-BRW-045, REQ-ACS-018)', async ({
+    page,
+    request,
+  }) => {
+    const slug = `expiry-test-${randomUUID().slice(0, 8)}`;
+    const stub = `http://127.0.0.1:${STUB_PORT}`;
+    expect(
+      (await request.post(`${stub}/__test/story?slug=${slug}`)).status(),
+    ).toBe(204);
+    await page.clock.install();
+    await page.goto(`/stories/${slug}`);
+    const frame = page.locator(`iframe[title="Video: Expiry test ${slug}"]`);
+    await expect(frame).toBeVisible();
+    const expires = async () =>
+      Number(
+        new URL((await frame.getAttribute('src')) ?? '').searchParams.get(
+          'expires',
+        ),
+      );
+    const first = await expires();
+    let rereads = 0;
+    page.on('request', (r) => {
+      if (
+        new URL(r.url()).pathname === `/stories/${slug}` &&
+        r.headers()['rsc'] &&
+        !r.headers()['next-router-prefetch']
+      )
+        rereads++;
+    });
+    const comesBack = () =>
+      page.evaluate(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      });
+    // Its link still good: nothing is read again.
+    await comesBack();
+    await page.clock.fastForward('07:00:00');
+    expect(rereads).toBe(0);
+    expect(
+      (
+        await request.post(`${stub}/__test/sign-later?slug=${slug}&hours=7`)
+      ).status(),
+    ).toBe(204);
+    await comesBack();
+    await expect.poll(expires).toBeGreaterThan(first);
+    const now = await page.evaluate(() => Math.floor(Date.now() / 1000));
+    expect(await expires()).toBeGreaterThan(now);
+    await comesBack();
+    await expect(frame).toBeVisible();
+    expect(rereads).toBe(1);
+  });
+
   test('a playing card’s Close is a real target: the heart steps aside while it plays', async ({
     page,
   }) => {
