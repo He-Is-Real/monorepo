@@ -111,3 +111,15 @@ describe('BrowseResults: races e2e can’t provoke', () => {
     replace.mockRestore();
   });
 });
+
+describe('BrowseResults: a failed load', () => {
+  it('shows the reference the load sent as its traceparent, which our log line for it carries (REQ-ERR-010)', async () => {
+    const reference = '01936f2e-0000-7000-8000-0000000000a1';
+    loadMore.mockResolvedValueOnce({ ok: false, noAnswer: false, reference });
+    renderResults();
+    await scrollToEnd();
+    expect(document.querySelector('[data-reference-value]')?.textContent).toBe(
+      reference,
+    );
+  });
+});

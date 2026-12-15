@@ -1155,6 +1155,45 @@ describe('video and audio uploads', () => {
     expect(again.body.uploadUrl).toEqual(expect.any(String));
   });
 
+  it('a replayed picture request renews its row, so the moderators’ wait runs from the fresh link (Joel, 2026-11-07)', async () => {
+    await person('ren');
+    const created = await call('POST', '/v1/stories', 'ren', {
+      body: { title: 'Words', primaryFormat: 'written', body: 'x'.repeat(250) },
+      headers: { 'idempotency-key': key() },
+    });
+    const id = created.body.id as string;
+    const PICTURE = {
+      format: 'image',
+      contentType: 'image/webp',
+      fileSizeBytes: 40_000,
+      width: 900,
+      height: 1200,
+      expectedImage: null,
+    };
+    const k = key();
+    const first = await upload('ren', id, 1, PICTURE, k);
+    expect(first.status).toBe(200);
+    const path = first.body.path as string;
+    const row = async () =>
+      (
+        await rows<{ at: Date; renewedAt?: Date }>(
+          migrator,
+          `SELECT at, renewedAt FROM type::record('storyFile', $path)`,
+          { path },
+        )
+      )[0];
+    expect((await row()).renewedAt).toBeUndefined();
+    // The answer was lost; the retry (same key) signs the same path again for another 10 minutes.
+    const again = await upload('ren', id, 1, PICTURE, k);
+    expect(again.status).toBe(200);
+    expect(again.body.path).toBe(path);
+    const renewed = await row();
+    expect(renewed.renewedAt).toBeDefined();
+    expect(
+      new Date(renewed.renewedAt as Date).getTime(),
+    ).toBeGreaterThanOrEqual(new Date(renewed.at).getTime());
+  });
+
   it('the picture check refuses a WebP whose chunks couldn’t be real: an odd RIFF size, a VP8X header not 10 bytes long, a VP8 or VP8L header too short to hold its size, a first chunk that runs past the end (Codex, #208 review)', async () => {
     const odd = await pictureStory('pod', 40_001);
     // 40,001 bytes as recorded and as stored, but a RIFF size (39,993) no RIFF file can have.

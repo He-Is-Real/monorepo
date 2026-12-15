@@ -84,11 +84,17 @@ export const errorName = (err: unknown) =>
 const messageOf = (err: unknown) =>
   err instanceof DatabaseQueryError ? err.message : String(err);
 
-/** A renewal's refusal (fn::upload::renew) as a problem. */
-export function renewRefusal(err: unknown): unknown {
+/**
+ * A renewal's refusal (fn::upload::renew) as a problem. `gone`: the problem for a file no
+ * longer on the story (a picture's replay says so in its own words).
+ */
+export function renewRefusal(
+  err: unknown,
+  gone: () => unknown = nothingToResume,
+): unknown {
   const message = messageOf(err);
   if (/story_cmd:locked/.test(message)) return storyLocked();
-  if (/nothing_to_resume/.test(message)) return nothingToResume();
+  if (/nothing_to_resume/.test(message)) return gone();
   // Plan 4e: a new link needs the latest terms of use and testimony consent, as a new upload does.
   return agreementRefusalOf(err) ?? err;
 }

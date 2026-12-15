@@ -68,6 +68,8 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'error' | 'noAnswer'
   >('idle');
+  // The failed load's reference: the one it sent, which web's log line for it carries (REQ-ERR-010).
+  const [reference, setReference] = useState<string>();
   const [announcement, setAnnouncement] = useState('');
   const list = useRef<HTMLUListElement>(null);
   const busy = useRef(false);
@@ -97,6 +99,7 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
       busy.current = false;
       if (!alive.current) return false;
       if (!result.ok) {
+        setReference(result.reference);
         setStatus(result.noAnswer ? 'noAnswer' : 'error');
         return false;
       }
@@ -201,7 +204,7 @@ function BrowseList({ filters, cards, nextCursor, pagesLoaded }: ListProps) {
             <Text role="alert" size="inherit" tone="quiet">
               {problemText(status === 'noAnswer')}
             </Text>
-            <ErrorReference />
+            <ErrorReference reference={reference} />
             <Button
               variant="outline"
 

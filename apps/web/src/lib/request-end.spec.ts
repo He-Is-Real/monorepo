@@ -110,6 +110,43 @@ describe('the story count of a search (LG-2g)', () => {
     );
   });
 
+  it('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, and their own count (LG-2, LG-2g)', () => {
+    const walking = search('walking');
+    const other = search('nothing-matches-this');
+    const walkingRender = renderPass(walking);
+    const otherRender = tracer().startSpan(
+      'BaseServer.handleRequest',
+      {
+        attributes: {
+          ...REQUEST_SPAN,
+          'next.route': '/_not-found',
+          'http.status_code': 404,
+        },
+      },
+      trace.setSpan(context.active(), other),
+    );
+    pageCounts(walkingRender, 1);
+    // Neither is written before its own page ends.
+    expect(entries.filter((e) => e['event'] === 'request')).toHaveLength(0);
+    otherRender.end();
+    walkingRender.end();
+    const requests = entries.filter((e) => e['event'] === 'request');
+    expect(requests).toHaveLength(2);
+    expect(requests.map((e) => [e['http']?.['route'], e['outcome']])).toEqual([
+      ['/_not-found', 'not_found'],
+      ['/stories', 'ok'],
+    ]);
+    for (const e of requests) {
+      expect(e['http']?.['duration_ms']).toEqual(expect.any(Number));
+    }
+    expect(searchEvent('walking')?.['search']).toMatchObject({
+      result_count: 1,
+    });
+    expect(searchEvent('nothing-matches-this')?.['search']).not.toHaveProperty(
+      'result_count',
+    );
+  });
+
   it('a page’s own count still reaches its search event (LG-2g)', () => {
     const render = renderPass(search('walking'));
     // Deeper in the page, as the stories page records it.

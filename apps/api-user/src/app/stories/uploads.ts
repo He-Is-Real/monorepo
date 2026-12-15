@@ -106,6 +106,15 @@ const EDITABLE = ['editing'];
 /** How many arrived pictures each instance remembers (GetStory skips the zone for them). */
 const ARRIVED_REMEMBERED = 10_000;
 
+/** A replayed picture request for a picture no longer on the story (409). */
+function pictureGone() {
+  return new ConflictException({
+    code: 'nothing_to_resume',
+    message:
+      'That picture is no longer on your story. Choose it again to add it.',
+  });
+}
+
 export class Uploads {
   /**
    * Pictures this instance has seen arrive. A path is only ever written once (its PUT is one use,
@@ -314,7 +323,12 @@ export class Uploads {
     };
   }
 
-  /** Another attempt with this key had committed first, with picture `granted`. */
+  /**
+   * Another attempt with this key had committed first, with picture `granted`. Its row is
+   * renewed before the PUT is signed again, as a video's resume is, so the moderators' wait
+   * (fn::story::approval_wait: the last link signed plus its 10 minutes) runs from this new
+   * link, not the first one.
+   */
   private async checkReplayedImage(
     person: SurrealQueryable,
     user: RecordId,
@@ -324,17 +338,19 @@ export class Uploads {
   ) {
     const draft = await this.store.draft(person, id);
     if (!EDITABLE.includes(draft.status)) throw storyLocked();
-    if (draft.imagePath !== granted) {
-      throw new ConflictException({
-        code: 'nothing_to_resume',
-        message:
-          'That picture is no longer on your story. Choose it again to add it.',
-      });
-    }
+    if (draft.imagePath !== granted) throw pictureGone();
     await this.requireAgreements(user);
     // A replay skips prepare's checks, so the picture meets the largest picture file in force
     // now before its PUT is signed again (Codex #253): refused as a fresh request would be.
     checkImage(input, await this.store.imageMaxBytes(person));
+    let renewed: unknown;
+    try {
+      renewed = await this.store.renew(user, id, granted);
+    } catch (err) {
+      // The database checks the same again; a refusal here lost a race with another change.
+      throw renewRefusal(err, pictureGone);
+    }
+    if (!renewed) throw pictureGone();
   }
 
   /**

@@ -373,10 +373,42 @@ describe('moderation, the decisions (api-admin)', () => {
         { id },
       ),
     ).toHaveLength(1);
-    // Later, with the page still open: the same.
-    expect((await decide(id, 'approve', tag)).body.code).toBe(
+    // Later, the losing moderator's page still open: the same.
+    const lost = a.status === 409 ? MOD : other;
+    expect((await decide(id, 'approve', tag, undefined, lost)).body.code).toBe(
       'already_decided',
     );
+  });
+
+  it('a moderator’s own decision sent again with the old review tag, the same or another, is refused as the story having changed, nothing written; never "another moderator" (REQ-MOD-062, REQ-MOD-063)', async () => {
+    const id = await waiting();
+    const { tag } = await open(id);
+    const note = { feedbackToSubmitter: NOTE };
+    const first = await decide(id, 'request-changes', tag, note);
+    expect(first.status).toBe(200);
+    const entries = () =>
+      rows(
+        migrator,
+        `SELECT VALUE action FROM storyStatusLog WHERE story = type::record('story', $id)
+           AND actor = 'moderator'`,
+        { id },
+      );
+    expect(await entries()).toHaveLength(1);
+    // The same decision sent again (a retry after a lost answer), another note, another
+    // action: each names a review the story has moved on from (the contract: 412 unless
+    // another moderator decided).
+    for (const [what, body] of [
+      ['request-changes', note],
+      ['request-changes', { feedbackToSubmitter: `${NOTE} more` }],
+      ['reject', note],
+    ] as const) {
+      const again = await decide(id, what, tag, body);
+      expect([again.status, again.body.code], what).toEqual([
+        412,
+        'stale_version',
+      ]);
+    }
+    expect(await entries()).toHaveLength(1);
   });
 
   it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too (REQ-SAV-001, REQ-MOD-063)', async () => {

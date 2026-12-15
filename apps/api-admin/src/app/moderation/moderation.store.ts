@@ -234,7 +234,9 @@ export interface EntryRow {
  * One decision, in one transaction: refused unless the story still points at the status entry and
  * the files the moderator reviewed, then the entry, which the database checks and which
  * moves the story. Two moderators at once write the same fence (the story's owner's), so the second
- * conflicts at commit; its retry finds the story's entry changed: "already decided". Answers
+ * conflicts at commit; its retry finds the story's entry changed: "already decided" when
+ * another moderator's entry is the newest (the contract), else "changed" (412), the deciding
+ * moderator's own earlier decision included, even the same one sent again. Answers
  * the story's version and what the next decision names. The table's permissions let api-admin
  * create only the six moderator actions; a refused create writes nothing and answers empty (no
  * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
@@ -242,11 +244,13 @@ export interface EntryRow {
  */
 const DECIDE_SQL = `BEGIN TRANSACTION;
   LET $story = type::record('story', $id);
-  LET $s = (SELECT currentStatus, currentStatus.actor AS actor, mediaFile,
+  LET $s = (SELECT currentStatus, currentStatus.actor AS actor, currentStatus.by AS decidedBy, mediaFile,
     image.file AS imageFile FROM ONLY $story);
   IF $s = NONE { THROW 'moderation_cmd:not_found' };
   IF $s.currentStatus != type::record('storyStatusLog', $entry) {
-    IF $s.actor = 'moderator' { THROW 'moderation_cmd:decided' };
+    IF $s.actor = 'moderator' AND $s.decidedBy != $by {
+      THROW 'moderation_cmd:decided'
+    };
     THROW 'moderation_cmd:changed';
   };
   IF $s.mediaFile != (IF $media != NONE { type::record('storyFile', $media) })

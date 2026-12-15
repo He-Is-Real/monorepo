@@ -219,7 +219,7 @@ function openRequest(
   };
 }
 
-test('two requests in flight with one visitor-sent trace are never matched to each other’s page (LG-2)', async () => {
+test('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, never the other’s (LG-2)', async () => {
   // A visitor can send the same traceparent on several requests. Both requests here stay open
   // until the test ends their bodies, so neither page can end first, whatever the load.
   const traceparent = '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01';
@@ -229,30 +229,44 @@ test('two requests in flight with one visitor-sent trace are never matched to ea
   const donate = openRequest('/donate', traceparent);
   const missing = openRequest('/no-such-page-shared-trace', traceparent);
 
-  // The server confirms both arrived together: the second's proxy finds the first held, and both
-  // are written at once, as the proxy knew them, while both are still open.
-  await expect.poll(() => shared('/donate').length).toBe(1);
-  await expect.poll(() => shared('/no-such-page-shared-trace').length).toBe(1);
+  // Both are held on the server, waiting for their own pages, before either ends: the server
+  // says so (an e2e-only route), so the two surely overlap there. Neither is written yet.
+  await expect
+    .poll(async () => {
+      const res = await fetch(
+        `${url}/e2e-held-requests?trace=0123456789abcdef0123456789abcdef`,
+      );
+      return ((await res.json()) as { held: number }).held;
+    })
+    .toBe(2);
+  expect(shared('/donate')).toHaveLength(0);
+  expect(shared('/no-such-page-shared-trace')).toHaveLength(0);
 
-  // The pages end with their own results (a page takes no POST; a missing page), and neither
-  // event is written again or given a route, a time or a result from a page.
+  // Each page ends with its own result (a page takes no POST; a missing page), and each event
+  // is written once, when its own page ends, with that page's route, result and time.
   expect(await missing.end()).toBe(404);
+  await expect.poll(() => shared('/no-such-page-shared-trace').length).toBe(1);
   expect(await donate.end()).toBe(405);
-  // Any write after the pages end would come with the response; a request after them is
-  // written after it (one server, one stdout).
+  await expect.poll(() => shared('/donate').length).toBe(1);
+  // Any second write would come with the response; a request after them is written after it
+  // (one server, one stdout).
   expect((await load('/get-ready')).status).toBe(200);
   await expect.poll(() => eventsFor('/get-ready').length).toBe(1);
   expect(shared('/donate')).toHaveLength(1);
   expect(shared('/no-such-page-shared-trace')).toHaveLength(1);
-  for (const event of [
-    ...shared('/donate'),
-    ...shared('/no-such-page-shared-trace'),
-  ]) {
-    expect(event.http).toMatchObject({ method: 'POST' });
-    expect(event.http).not.toHaveProperty('route');
+  const [notFound] = shared('/no-such-page-shared-trace');
+  expect(notFound).toMatchObject({
+    outcome: 'not_found',
+    http: { method: 'POST', route: '/_not-found' },
+  });
+  const [donated] = shared('/donate');
+  expect(donated.http).toMatchObject({ method: 'POST' });
+  // Never the other request's page.
+  expect(donated.http?.['route']).not.toBe('/_not-found');
+  expect(donated['outcome']).not.toBe('not_found');
+  for (const event of [notFound, donated]) {
+    expect(event.http).toHaveProperty('duration_ms');
     expect(event.http).not.toHaveProperty('status_code');
-    expect(event.http).not.toHaveProperty('duration_ms');
-    expect(event['outcome']).toBe('ok');
   }
 });
 
