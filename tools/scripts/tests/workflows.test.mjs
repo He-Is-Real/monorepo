@@ -125,22 +125,55 @@ test('tofu-plan.yml: its path filter covers tools/scripts/image-services.txt', (
   );
 });
 
-// A job that runs past a skipped one (`always()` or `!cancelled()`) doesn't carry that on: GitHub
-// skips every job after it whose own `if` has no such function, and the run still shows green. A
-// merge that changed only the worker's operating system skipped the release this way, so no machine
-// followed the new image.
-const runsPastSkipped = (job) => /always\(\)|!cancelled\(\)/.test(job.if ?? '');
+// A job that can run past a skipped one doesn't carry that on: GitHub skips every job after it
+// whose own `if` has no status function, and the run still shows green. A merge that changed only
+// the worker's operating system skipped the release this way, so no machine followed the new
+// image. A job that really wants every job before it to have succeeded says so with `success()`.
+const statusFunctions = (job) =>
+  [
+    ...String(job.if ?? '').matchAll(
+      /\b(always|cancelled|failure|success)\s*\(\s*\)/g,
+    ),
+  ].map(([, name]) => name);
+const needs = (job) => [job.needs ?? []].flat();
+/** → [job, the jobs it needs that can run past a skipped one] for each job that doesn't say. */
+const skippedUnawares = (jobs) =>
+  Object.entries(jobs)
+    .filter(([, job]) => statusFunctions(job).length === 0)
+    .map(([name, job]) => [
+      name,
+      needs(job).filter(
+        (n) =>
+          needs(jobs[n]).length > 0 &&
+          statusFunctions(jobs[n]).some((f) => f !== 'success'),
+      ),
+    ])
+    .filter(([, past]) => past.length > 0);
+
 for (const [file, { jobs = {} }] of Object.entries(workflows)) {
-  for (const [name, job] of Object.entries(jobs)) {
-    const past = [job.needs ?? []]
-      .flat()
-      .filter((n) => runsPastSkipped(jobs[n]));
-    if (past.length === 0) continue;
-    test(`${file}: job ${name} also runs when a job before ${past.join(', ')} was skipped`, () => {
-      assert.ok(
-        runsPastSkipped(job),
-        `give ${name} an if with !cancelled() and the results it needs`,
-      );
-    });
-  }
+  test(`${file}: no job is skipped unawares because one further back was`, () => {
+    assert.deepEqual(
+      skippedUnawares(jobs),
+      [],
+      'give each job an if with !cancelled() and the results it needs, or success()',
+    );
+  });
 }
+
+test('the check for jobs skipped unawares: what it flags and what it leaves', () => {
+  const after = (b, c) => ({
+    a: { if: 'github.event_name == 1' },
+    b: { needs: 'a', if: b },
+    c: { needs: ['b'], if: c },
+  });
+  for (const b of ['always()', '${{ !cancelled() }}', '! failure()'])
+    assert.deepEqual(skippedUnawares(after(b)), [['c', ['b']]], b);
+  for (const c of ['failure()', '! cancelled()', 'always()', 'success()'])
+    assert.deepEqual(skippedUnawares(after('always()', c)), [], c);
+  // b itself is skipped with a, or nothing comes before b that could be.
+  assert.deepEqual(skippedUnawares(after(undefined)), []);
+  assert.deepEqual(
+    skippedUnawares({ b: { if: 'always()' }, c: { needs: 'b' } }),
+    [],
+  );
+});
