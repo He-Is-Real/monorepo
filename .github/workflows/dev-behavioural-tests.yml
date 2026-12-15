@@ -32,9 +32,9 @@ jobs:
     needs: reset
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # No Google identity: the tests use the public dev URLs only.
     permissions:
       contents: read
+      id-token: write # keyless Google sign-in as ci-dev-tester (the staff test addresses only)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -61,4 +61,22 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.browsers.outputs.cache-primary-key }}
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: projects/236063168938/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: ci-dev-tester@heisreal-dev.iam.gserviceaccount.com
+      # Whoever knows a staff test account's address can sign in as it, and these logs are public.
+      # The random part is masked on its own too, so a URL-encoded address is hidden as well.
+      - name: Mask the staff test accounts' addresses
+        run: |
+          for secret in test-moderator-email test-admin-email; do
+            address=$(gcloud secrets versions access latest --secret "$secret" --project heisreal-dev)
+            if ! [[ "$address" =~ ^[a-z0-9]{40}\+clerk_test@heisreal\.today$ ]]; then
+              echo "::error::$secret isn't a staff test address"
+              exit 1
+            fi
+            echo "::add-mask::$address"
+            echo "::add-mask::${address%%+*}"
+          done
+      # Nothing of this job is uploaded as an artifact: those are public too.
       - run: pnpm nx run dev-seed:behavioural

@@ -40,6 +40,11 @@ output "ci_dev_seeder_email" {
   value       = google_service_account.ci_dev_seeder.email
 }
 
+output "ci_dev_tester_email" {
+  description = "Reads the staff test accounts' addresses in Dev behavioural tests (granted by the gcp root)."
+  value       = google_service_account.ci_dev_tester.email
+}
+
 output "bunny_account_api_key_secret" {
   description = "Secret Manager secret holding the Bunny.net account API key (value added by a developer; read by live/<env>/bunny)."
   value       = google_secret_manager_secret.bunny_account_api_key.secret_id

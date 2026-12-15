@@ -107,6 +107,14 @@ export const CLIPS = {
     durationSeconds: 20,
     toneHz: 262,
   },
+  'clip-11': {
+    kind: 'video',
+    label: 'DEV TEST · 16:9 · #11',
+    width: 640,
+    height: 360,
+    durationSeconds: 6,
+    toneHz: 294,
+  },
 } as const satisfies Record<string, ClipSpec>;
 
 export const IMAGES = {

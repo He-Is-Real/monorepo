@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test';
 // "Dev behavioural tests": the deployed dev site and APIs, right after a reset to
 // the dummy dataset (.github/workflows/dev-behavioural-tests.yml). Run locally against dev with
 // `pnpm nx run dev-seed:behavioural` (reset first: the tests expect exactly the dataset).
+// The staff tests read the staff test accounts' addresses with your gcloud ADC.
 // DEV_WEB_URL, DEV_API_URL (api-public-read), DEV_API_USER_URL and DEV_API_ADMIN_URL override
 // the dev URLs.
 const root = `${resolve(__dirname, '../../..')}/`;
@@ -19,9 +20,11 @@ export const API_ADMIN_URL =
   process.env['DEV_API_ADMIN_URL'] ??
   'https://api-admin-jbxp6odnsa-nw.a.run.app';
 
+/** Tests signed in as staff. */
+const STAFF_TESTS = 'moderation.behaviour.ts';
+
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.behaviour.ts',
   outputDir: `${root}test-output/behavioural/results`,
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
@@ -36,4 +39,25 @@ export default defineConfig({
     browserName: 'chromium',
     trace: 'retain-on-failure',
   },
+  projects: [
+    {
+      name: 'site',
+      testMatch: '*.behaviour.ts',
+      testIgnore: STAFF_TESTS,
+    },
+    {
+      // After every other test, since it publishes a story for a few seconds and they expect exactly
+      // the dataset. Nothing is recorded: a staff page or its requests can hold the staff test
+      // account's address (staff-session.ts), and CI's logs are public.
+      name: 'staff',
+      testMatch: STAFF_TESTS,
+      dependencies: ['site'],
+      use: {
+        trace: 'off',
+        screenshot: 'off',
+        video: 'off',
+        actionTimeout: 30_000,
+      },
+    },
+  ],
 });

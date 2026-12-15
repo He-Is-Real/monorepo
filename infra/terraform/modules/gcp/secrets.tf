@@ -66,11 +66,12 @@ resource "google_service_account_iam_member" "surrealdb_secrets_wi" {
 # Clerk's Backend API secret key (decisions 4 and 13). Terraform owns the
 # container; the value is human-supplied from the Clerk CLI as a new version
 # (runbook: infra/clerk/README.md). api-user and api-admin verify session tokens
-# without the network against the pinned public key. Three read it: api-user, to
+# without the network against the pinned public key. Four read it: api-user, to
 # delete an erased person's Clerk account (M2 plan PR 11); the nightly
-# housekeeping, to retry such a deletion that failed (housekeeping.tf); and
+# housekeeping, to retry such a deletion that failed (housekeeping.tf);
 # api-admin, to set staff roles from the Staff page and put the baseline admins
-# back on each start.
+# back on each start; and, in dev only, dev-seed, to make the staff test
+# accounts (test_staff.tf).
 resource "google_secret_manager_secret" "clerk_secret_key" {
   project   = var.project_id
   secret_id = "clerk-secret-key"

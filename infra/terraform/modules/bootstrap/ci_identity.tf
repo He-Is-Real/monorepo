@@ -14,6 +14,8 @@
 #                       main (same rule outside dev)
 #   ci-dev-seeder       reset-dev-data.yml / dev-behavioural-  start the dev-seed Job (the
 #                       tests.yml dispatched on main           gcp root grants it on that Job only)
+#   ci-dev-tester       dev-behavioural-tests.yml dispatched   read the two staff test accounts'
+#                       on main                                addresses (the gcp root grants it)
 #
 # The gates are computed from the token's claims, so a workflow on another
 # branch, another workflow file, or an automatic trigger cannot obtain the
@@ -68,10 +70,13 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.deploy_gate" = local.apply_gates.deploy_gate
     "attribute.bunny_gate"  = local.apply_gates.bunny_gate
     # Ci-dev-seeder. Only "Reset dev data" and "Dev behavioural tests" dispatched on main,
-    # so branch code never gets it; in those workflows only the reset job asks for an OIDC token
-    # (the test job can't sign in at all). Not as a reusable workflow called from elsewhere.
+    # so branch code never gets it. Not as a reusable workflow called from elsewhere.
     # Tests: tests/dev-seed-gate.test.mjs.
     "attribute.dev_seed_gate" = trimspace(templatefile("${path.module}/dev_seed_gate.cel.tftpl", {
+      repository = var.github_repository
+    }))
+    # Ci-dev-tester: the same, for "Dev behavioural tests" alone. Tests: tests/dev-test-gate.test.mjs.
+    "attribute.dev_test_gate" = trimspace(templatefile("${path.module}/dev_test_gate.cel.tftpl", {
       repository = var.github_repository
     }))
   }
@@ -199,6 +204,21 @@ resource "google_service_account_iam_member" "ci_dev_seeder_wif" {
   service_account_id = google_service_account.ci_dev_seeder.name
   role               = "roles/iam.workloadIdentityUser"
   member             = "${local.pool}/attribute.dev_seed_gate/allowed"
+}
+
+# --- dev tester: the test job of "Dev behavioural tests" ----------------
+# Reads the addresses of dev's two staff test accounts, so the tests can sign in as a Moderator and
+# an Admin. No project role: the gcp root grants it those two secrets only (test_staff.tf).
+resource "google_service_account" "ci_dev_tester" {
+  project      = google_project.this.project_id
+  account_id   = "ci-dev-tester"
+  display_name = "CI dev tester (Dev behavioural tests: staff test addresses)"
+}
+
+resource "google_service_account_iam_member" "ci_dev_tester_wif" {
+  service_account_id = google_service_account.ci_dev_tester.name
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "${local.pool}/attribute.dev_test_gate/allowed"
 }
 
 # --- deployer: manual applies ----------------------------------------------

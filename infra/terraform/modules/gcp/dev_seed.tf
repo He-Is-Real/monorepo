@@ -94,11 +94,20 @@ resource "google_cloud_run_v2_job" "dev_seed" {
           name  = "SURREAL_PASSWORD_SECRET"
           value = "surreal-dev-seed-password"
         }
+        env {
+          name  = "CLERK_SECRET_KEY_SECRET"
+          value = google_secret_manager_secret.clerk_secret_key.secret_id
+        }
       }
     }
   }
 
-  depends_on = [google_secret_manager_secret_iam_member.dev_seed]
+  depends_on = [
+    google_secret_manager_secret_iam_member.dev_seed,
+    google_secret_manager_secret_iam_member.dev_seed_clerk_key,
+    google_secret_manager_secret_iam_member.test_staff,
+    google_secret_manager_secret_version.test_staff,
+  ]
 }
 
 resource "google_cloud_run_v2_job_iam_member" "ci_dev_seeder" {

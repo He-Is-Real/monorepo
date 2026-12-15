@@ -1,10 +1,6 @@
 import { dummyText } from './text';
-import type {
-  Dataset,
-  StoryFixture,
-  ThemeCategoryFixture,
-  ThemeFixture,
-} from './types';
+import { CATEGORIES, THEMES } from './themes';
+import type { Dataset, StoryFixture } from './types';
 
 export * from './text';
 export * from './types';
@@ -29,51 +25,8 @@ const PEOPLE = [
   'seed_grace',
 ];
 const MODERATOR = 'seed_moderator';
-
-/** A fixed, valid ULID for fixture `n` of a kind, so ids (and ?theme= links) survive resets. */
-const seedId = (kind: 'CATEG' | 'THEME', n: number) =>
-  `01JBSEED${kind}${String(n).padStart(13, '0')}`;
-
-// The categories data script 0008 makes from the old groups (themes plan v3): Topics (the old
-// "theme" group, all highlighted), Journeys and Feelings. Other is the schema's fixed category.
-const CATEGORIES: ThemeCategoryFixture[] = [
-  { key: 'topics', id: seedId('CATEG', 1), name: 'Topics' },
-  { key: 'journeys', id: seedId('CATEG', 2), name: 'Journeys' },
-  { key: 'feelings', id: seedId('CATEG', 3), name: 'Feelings' },
-];
-
-// The browse list (project content/browse.md). Feelings highlights Hope, so home has more than
-// one row; Gratitude is highlighted with no story yet (shown, "No stories yet"); Waiting is
-// in Other and on one story only (related stories when none share a theme).
-const THEMES: ThemeFixture[] = (
-  [
-    ['healing', 'Healing', 'topics', true],
-    ['addiction', 'Addiction', 'topics', true],
-    ['loss', 'Loss', 'topics', true],
-    ['depression', 'Depression', 'topics', true],
-    ['relationships', 'Relationships', 'topics', true],
-    ['loneliness', 'Loneliness', 'topics', true],
-    ['illness', 'Illness', 'topics', true],
-    ['parenting', 'Parenting', 'topics', true],
-    ['faith', 'Faith', 'journeys', false],
-    ['answered-prayers', 'Answered Prayers', 'journeys', false],
-    ['forgiveness', 'Forgiveness', 'journeys', false],
-    ['salvation', 'Salvation', 'journeys', false],
-    ['doubt', 'Doubt', 'journeys', false],
-    ['hope', 'Hope', 'feelings', true],
-    ['peace', 'Peace', 'feelings', false],
-    ['grief', 'Grief', 'feelings', false],
-    ['joy', 'Joy', 'feelings', false],
-    ['gratitude', 'Gratitude', 'feelings', true],
-    ['waiting', 'Waiting', 'other', false],
-  ] as const
-).map(([key, name, category, highlighted], i) => ({
-  key,
-  id: seedId('THEME', i + 1),
-  name,
-  category,
-  ...(highlighted ? { highlighted: true as const } : {}),
-}));
+/** The story the moderation test approves and takes down on dev. */
+export const CAPTIONS_STORY = 'seed_v13';
 
 const FEEDBACK_CHANGES =
   'Thank you for sharing this. It is a test story, so this is test feedback: could you say a little more about what happened next? Take your time; we will read it again when you are ready.';
@@ -88,7 +41,7 @@ const TITLE_140 =
 const LONG_DESCRIPTION = dummyText(4800, 3);
 
 const STORIES: StoryFixture[] = [
-  // ------------------------------------------------------------- video (12)
+  // ------------------------------------------------------------- video (13)
   {
     id: 'seed_v01',
     slug: 'test-video-vertical-phone',
@@ -302,6 +255,35 @@ const STORIES: StoryFixture[] = [
     format: 'video',
     themes: [],
     status: 'draft',
+  },
+
+  {
+    // behavioural/moderation.behaviour.ts approves and takes down this one after every deploy, to
+    // see its captions reach Bunny and leave it. Captions are per Bunny video, so its clip is its own.
+    id: CAPTIONS_STORY,
+    slug: 'test-video-captions-approve-and-take-down',
+    title: 'Test video: approved and taken down after every deploy',
+    description:
+      'Dummy video story with captions, for the automated moderation test.',
+    bylineName: 'Ruth (test)',
+    submitter: 'seed_ruth',
+    format: 'video',
+    themes: ['hope'],
+    media: {
+      clip: 'clip-11',
+      processing: 'ready',
+      transcript: [
+        {
+          startMs: 0,
+          text: 'These are test captions. Nobody said these words.',
+        },
+      ],
+      captions: {
+        language: 'en',
+        vtt: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nThese are test captions. Nobody said these words.\n',
+      },
+    },
+    status: 'pending',
   },
 
   // ------------------------------------------------------------- audio (3)

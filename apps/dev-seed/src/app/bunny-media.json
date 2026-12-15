@@ -70,6 +70,13 @@
       "width": 1280,
       "height": 720,
       "durationSeconds": 20
+    },
+    "clip-11": {
+      "videoId": "f8ada68d-2de4-4c01-8d64-52edebda392a",
+      "thumbnailPath": "f8ada68d-2de4-4c01-8d64-52edebda392a/thumbnail.jpg",
+      "width": 640,
+      "height": 360,
+      "durationSeconds": 6
     }
   },
   "images": {

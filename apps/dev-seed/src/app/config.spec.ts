@@ -8,6 +8,7 @@ const DEV = {
   SURREAL_DATABASE: 'main',
   SURREAL_USER: 'dev_seed',
   SURREAL_PASSWORD_SECRET: 'surreal-dev-seed-password',
+  CLERK_SECRET_KEY_SECRET: 'clerk-secret-key',
 };
 
 describe('seedConfig', () => {

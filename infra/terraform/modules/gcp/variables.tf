@@ -491,6 +491,18 @@ variable "ci_dev_seeder_email" {
   default     = ""
 }
 
+variable "ci_dev_tester_email" {
+  description = "The CI identity (bootstrap root, ci-dev-tester) allowed to read the staff test accounts' addresses (test_staff.tf). Empty: none yet (bootstrap not applied)."
+  type        = string
+  default     = ""
+}
+
+variable "test_staff_rotation" {
+  description = "Bump to change both staff test accounts' addresses (test_staff.tf)."
+  type        = number
+  default     = 1
+}
+
 variable "media_ready" {
   description = <<-EOT
     Media ready (M2 plan item 13; D78, D126; media-worker-final.html): the media-jobs and

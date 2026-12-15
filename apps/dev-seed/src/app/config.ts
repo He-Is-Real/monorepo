@@ -9,6 +9,8 @@ export interface SeedConfig {
   /** The dev-only system user, `dev_seed`. */
   username: string;
   passwordSecret: string;
+  /** Clerk's Backend API key, for the staff test accounts (staff.ts). */
+  clerkKeySecret: string;
   project: string;
 }
 
@@ -42,6 +44,7 @@ export function seedConfig(env: NodeJS.ProcessEnv = process.env): SeedConfig {
     database: need('SURREAL_DATABASE'),
     username: need('SURREAL_USER'),
     passwordSecret: need('SURREAL_PASSWORD_SECRET'),
+    clerkKeySecret: need('CLERK_SECRET_KEY_SECRET'),
     project,
   };
 }

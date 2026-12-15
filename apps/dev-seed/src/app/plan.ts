@@ -8,6 +8,7 @@ import {
   type ImageId,
   imagePath,
 } from './media';
+import type { StaffAccount } from './staff';
 
 /** The schema's limits (libs/database/schema/schema-0*.surql), checked before anything is written. */
 export const LIMITS = {
@@ -44,6 +45,8 @@ export interface SeedVars {
   testAccounts: string[];
   /** Plan 4e: Clerk user ids of dev's test accounts put back to never having agreed. */
   newcomerAccounts: string[];
+  /** Dev's staff test accounts (staff.ts): the only test addresses left on the staff list. */
+  staff: StaffAccount[];
   moderator: string;
   /** The made-up email on the moderator's entries (example.com: test data only). */
   staffEmail: string;
@@ -79,6 +82,7 @@ export interface SeedVars {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
+const UPLOADED_BEFORE_MS = 2 * HOUR_MS;
 
 /**
  * The status log from draft to a story's final status, an hour apart, the last one at `end`
@@ -294,14 +298,7 @@ function storyUploadProblems(
   // A story points only at its own storyFile rows, so each upload belongs to one story;
   // another story with the same clip uses a placeholder of its own, and is never public.
   const placeholder = s.media?.placeholder;
-  if (placeholder !== undefined) {
-    if (!PLACEHOLDER.test(placeholder))
-      found.push(
-        `placeholder ${placeholder} isn't 00000000-0000-0000-0000-<12 hex>`,
-      );
-    if (s.status === 'approved')
-      found.push('a placeholder file is never public');
-  }
+  found.push(...placeholderProblems(s, placeholder));
   const key = placeholder ?? (s.media && `clip ${s.media.clip}`);
   for (const k of [key, s.image && `image ${s.image.file}`]) {
     if (!k) continue;
@@ -311,11 +308,25 @@ function storyUploadProblems(
   return found;
 }
 
+/** A story with no video of its own at Bunny, only a made-up id. */
+function placeholderProblems(s: StoryFixture, placeholder?: string): string[] {
+  if (placeholder === undefined) return [];
+  const found: string[] = [];
+  if (!PLACEHOLDER.test(placeholder))
+    found.push(
+      `placeholder ${placeholder} isn't 00000000-0000-0000-0000-<12 hex>`,
+    );
+  if (s.status === 'approved') found.push('a placeholder file is never public');
+  if (s.media?.captions)
+    found.push('a placeholder has no video at Bunny for its captions');
+  return found;
+}
+
 /** The variables for the seed script. Throws if the dataset or its uploads have a problem. */
 export function buildVars(
   data: Dataset,
   media: BunnyMedia,
-  now = new Date(),
+  { now = new Date(), staff = [] }: { now?: Date; staff?: StaffAccount[] } = {},
 ): SeedVars {
   const problems = datasetProblems(data, media);
   if (problems.length > 0) {
@@ -325,8 +336,10 @@ export function buildVars(
   }
   return {
     people: data.people,
-    testAccounts: data.testAccounts,
+    // The staff accounts too: signed up, and agreed to the latest texts, so no terms step.
+    testAccounts: [...data.testAccounts, ...staff.map((s) => s.clerkUserId)],
     newcomerAccounts: data.newcomerAccounts,
+    staff,
     moderator: data.moderator,
     staffEmail: `${data.moderator.replace(/^seed_/, '')}.test@example.com`,
     categories: data.categories.map(({ id, name }) => ({ id, name })),
@@ -363,6 +376,8 @@ export function buildVars(
               s.media.processing,
               s.media.placeholder,
               s.media.transcript,
+              s.media.captions,
+              now,
             )
           : undefined,
         image: s.image
@@ -390,6 +405,8 @@ function mediaFile(
   processing?: string,
   placeholder?: string,
   transcript?: NonNullable<StoryFixture['media']>['transcript'],
+  captions?: NonNullable<StoryFixture['media']>['captions'],
+  now = new Date(),
 ) {
   const uploaded = media.clips[clip];
   if (!uploaded) throw new Error(`${clip} hasn't been uploaded`);
@@ -405,6 +422,12 @@ function mediaFile(
       // The dummy files' sizes aren't recorded; nothing reads them for dev-seed's rows.
       sizeBytes: 1,
       storyVersion: 1,
+      // A processed file was uploaded a while ago: no one can approve a story within an hour of its
+      // file's upload link (REQ-MOD-088), which a file uploaded at the reset would be.
+      at:
+        processing === 'ready'
+          ? new Date(now.getTime() - UPLOADED_BEFORE_MS)
+          : undefined,
       ...(facts
         ? {
             thumbnailPath:
@@ -419,6 +442,7 @@ function mediaFile(
       processing,
       // Written as the result writer would after transcription (dev-seed is a system user).
       transcript,
+      captions,
     }),
   };
 }

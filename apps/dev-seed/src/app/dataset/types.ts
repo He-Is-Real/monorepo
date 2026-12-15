@@ -63,12 +63,15 @@ export interface StoryFixture {
    * Bunny: nothing is uploaded or deleted there for it (a delete answers 404, which counts as done).
    * `transcript`: the file's transcript as the transcript step would store it (REQ-TRN-007), made
    * up, so dev has one to show on the story page (REQ-TRN-014).
+   * `captions`: the file's captions, made up the same way (REQ-TRN-013). They go to Bunny when the
+   * story is approved, on the clip's own video, so never with a placeholder.
    */
   media?: {
     clip: ClipId;
     processing?: Processing;
     placeholder?: string;
     transcript?: { startMs: number; text: string }[];
+    captions?: { language: string; vtt: string };
   };
   /** Written only: the optional image. */
   image?: { file: ImageId; processing?: Processing };

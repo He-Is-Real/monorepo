@@ -1,6 +1,7 @@
 import { isPublished, STORY_STATUS } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import type { SeedVars } from './plan';
+import { TEST_STAFF_SUFFIX } from './staff';
 
 /**
  * The reset: one transaction that refuses to run anywhere but dev, wipes the content
@@ -21,7 +22,8 @@ import type { SeedVars } from './plan';
  * and, like the fixture people, agree to the latest terms of use and testimony consent.
  * Its newcomer accounts (newcomerAccounts) get a new row that has agreed to neither, so their
  * next sign-in meets the terms step, marked as dev-seed's so the nightly housekeeping never erases
- * them as accounts that never agreed (RQ-58).
+ * them as accounts that never agreed (RQ-58). Its staff test accounts (staff.ts) are treated like
+ * test accounts and are on the staff list.
  *
  * Wiped: story (every story, hand-made ones too: dev is for trying things, and resets are expected;
  * DVR-1 A), and through its cascade its status log, dev-seed's own storyFile rows,
@@ -103,6 +105,13 @@ FOR $clerk IN $newcomerAccounts {
   CREATE type::record('submitterLimits', record::id($u))
     SET user = $u, devSeed = true RETURN NONE;
 };
+-- DVT1: the staff test accounts are on the staff list as in Clerk (staff.ts), and an older test
+-- address is not.
+FOR $s IN $staff {
+  UPSERT type::record('staffMember', $s.email) SET email = $s.email, role = $s.role RETURN NONE;
+};
+DELETE staffMember WHERE string::ends_with(email, '${TEST_STAFF_SUFFIX}')
+  AND email NOT IN $staff.map(|$s| $s.email) RETURN NONE;
 FOR $c IN $categories {
   CREATE type::record('themeCategory', $c.id) CONTENT { name: $c.name } RETURN NONE;
 };

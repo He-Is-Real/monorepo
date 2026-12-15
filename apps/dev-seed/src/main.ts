@@ -3,9 +3,9 @@
  * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder or by
  * a developer with `gcloud run jobs execute dev-seed --region europe-west2 --wait`.
  *
- * Exit status: 0 reset done; 1 failed (nothing changed: the reset is one transaction);
+ * Exit status: 0 reset done; 1 failed (no data changed: the reset is one transaction);
  * 2 refused (not dev, or the dataset has a problem).
- * Prints counts and reasons, never a password, in the shared JSON log format (libs/logging).
+ * Prints counts and reasons, never a password or a staff test account's address, in the shared JSON log format (libs/logging).
  */
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { writeLog } from '@heisreal/logging';
@@ -18,6 +18,7 @@ import { DATASET } from './app/dataset';
 import type { BunnyMedia } from './app/media';
 import { buildVars } from './app/plan';
 import { reset } from './app/seed';
+import { ensureStaffAccounts, STAFF_EMAIL_SECRETS } from './app/staff';
 import bunnyMedia from './app/bunny-media.json';
 
 const CONNECT_TIMEOUT_MS = 15_000;
@@ -27,10 +28,10 @@ Logger.overrideLogger(new JsonLogger());
 
 async function main(): Promise<number> {
   let config;
-  let vars;
+  const media = bunnyMedia as BunnyMedia;
   try {
     config = seedConfig();
-    vars = buildVars(DATASET, bunnyMedia as BunnyMedia);
+    buildVars(DATASET, media); // the dataset's problems, before anything is touched
   } catch (err) {
     writeLog('ERROR', `dev-seed refused: ${(err as Error).message}`);
     return 2;
@@ -40,9 +41,22 @@ async function main(): Promise<number> {
     new SecretManagerServiceClient(),
     config.project,
   );
-  const password = await secrets.get(config.passwordSecret);
+  const [password, clerkKey, moderator, admin] = await Promise.all(
+    [
+      config.passwordSecret,
+      config.clerkKeySecret,
+      STAFF_EMAIL_SECRETS.Moderator,
+      STAFF_EMAIL_SECRETS.Admin,
+    ].map((name) => secrets.get(name)),
+  );
   const db = new Surreal();
   try {
+    // Clerk first: the reset records the accounts' Clerk ids.
+    const staff = await ensureStaffAccounts(clerkKey.trim(), {
+      Moderator: moderator,
+      Admin: admin,
+    });
+    const vars = buildVars(DATASET, media, { staff });
     await withTimeout(
       db.connect(config.url, {
         namespace: config.namespace,
@@ -69,7 +83,7 @@ async function main(): Promise<number> {
   } catch (err) {
     writeLog(
       'ERROR',
-      `dev-seed failed, nothing changed: ${(err as Error).message}`,
+      `dev-seed failed, dev's data not changed: ${(err as Error).message}`,
     );
     return 1;
   } finally {

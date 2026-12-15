@@ -6,11 +6,12 @@ import {
 } from '@heisreal/database/integration-testing';
 import { ERASE_ACCOUNT } from '@heisreal/database';
 import type { Surreal } from 'surrealdb';
-import { DATASET } from '../src/app/dataset';
+import { CAPTIONS_STORY, DATASET } from '../src/app/dataset';
 import bunnyMedia from '../src/app/bunny-media.json';
 import type { BunnyMedia } from '../src/app/media';
 import { buildVars, fakeUploads, stepsFor } from '../src/app/plan';
 import { reset, RESET_SQL } from '../src/app/seed';
+import type { StaffAccount } from '../src/app/staff';
 import { devDatabase } from '../testing';
 
 /**
@@ -345,6 +346,56 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       { clerk: 'user_tester_known', terms: true, testimony: true },
       { clerk: 'user_tester_new', terms: true, testimony: true },
     ]);
+  });
+
+  it('puts dev’s staff test accounts on the staff list, agreed to the latest texts, and takes an older test address off it (REQ-DEVS-006)', async () => {
+    const migrator = await t.migrator();
+    const account = (c: string, role: StaffAccount['role']): StaffAccount => ({
+      email: `${c.repeat(40)}+clerk_test@heisreal.today`,
+      role,
+      clerkUserId: `user_staff_${c}`,
+    });
+    const withStaff = (...staff: StaffAccount[]) =>
+      reset(seeder, buildVars(DATASET, fakeUploads(), { staff }));
+    const list = () =>
+      rows(migrator, 'SELECT email, role FROM staffMember ORDER BY email');
+    await run(
+      migrator,
+      `CREATE staffMember:\`ann@heisreal.today\`
+         SET email = 'ann@heisreal.today', role = 'Admin'`,
+    );
+    const moderator = account('m', 'Moderator');
+    await withStaff(moderator, account('b', 'Admin'));
+    await withStaff(moderator, account('c', 'Admin')); // a new address for the Admin
+    expect(await list()).toEqual([
+      { email: 'ann@heisreal.today', role: 'Admin' },
+      { email: account('c', 'Admin').email, role: 'Admin' },
+      { email: moderator.email, role: 'Moderator' },
+    ]);
+    expect(
+      await rows(
+        migrator,
+        `SELECT VALUE termsOfUse = fn::legal::latest('termsOfUseAgreement') FROM user
+           WHERE clerkUserId = 'user_staff_m'`,
+      ),
+    ).toEqual([true]);
+    await reset(seeder, vars());
+    await run(migrator, 'DELETE staffMember');
+  });
+
+  it('leaves the moderation test’s story ready for a moderator to approve at once, with captions on a video of its own', async () => {
+    const migrator = await t.migrator();
+    await reset(seeder, vars());
+    expect(
+      await rows(
+        migrator,
+        `SELECT currentStatus.status AS status, mediaFile.captions.language AS language,
+           fn::story::approval_wait($this, time::now()) AS wait,
+           fn::story::approval_problem($this) AS problem
+         FROM type::record('story', $id)`,
+        { id: CAPTIONS_STORY },
+      ),
+    ).toEqual([{ status: 'pending', language: 'en' }]);
   });
 
   it('remakes dev’s newcomer test accounts, new and agreed to nothing, so housekeeping never erases them (plan 4e, RQ-58)', async () => {
