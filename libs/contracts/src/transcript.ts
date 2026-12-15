@@ -37,7 +37,8 @@ export const MAX_PARAGRAPHS =
   1 + Math.floor((MAX_TRANSCRIPT_CHARS - 1) / MIN_FULL_PARAGRAPH_CHARS);
 
 /**
- * The longest captions file the worker sends with a transcript (TC2: WebVTT, every word kept):
+ * The longest captions file the worker sends with a transcript (WebVTT, every word kept; stored
+ * on the file, TC16, and checked again by the database's fn::captions::valid):
  * every word of the longest transcript, fillers too, and a time line per cue, with room to spare.
  */
 export const MAX_CAPTIONS_CHARS = 1_000_000;

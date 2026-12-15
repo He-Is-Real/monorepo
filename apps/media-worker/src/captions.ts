@@ -1,7 +1,7 @@
 import type { Segment } from './transcript-rules';
 
 /**
- * The captions the video host shows (TC2, REQ-TRN-013): a WebVTT file with one cue per segment
+ * The captions the video host shows while the story is published (TC13, REQ-TRN-013): a WebVTT file with one cue per segment
  * of the speech recognition, every word kept (no filler is removed: that is the transcript
  * step's, REQ-TRN-002, not the captions'). Each cue's text is the segment's, on one line, with
  * WebVTT's three special characters escaped, so no text can end a cue or start markup. Segments

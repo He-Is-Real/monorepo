@@ -281,6 +281,11 @@ their fence (see "Transactions").
   - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
     the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and `transcript` (TC3), of
     a file an approved story points at now.
+  - **`captions` (TC13, TC16):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
+    language (`fn::captions::valid`). Its own select rule: api-user, api-admin, workflow and
+    housekeeping only, never the person or the public read, even while the story is published.
+    Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
+    with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
     `storyFile_render`: of an audio file of the same story and person, itself `audio`), which
     `storyFile_attach` doesn't handle and which doesn't count towards any upload limit. For

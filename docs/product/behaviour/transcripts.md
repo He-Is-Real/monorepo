@@ -1,8 +1,8 @@
 # Transcripts and captions
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
-Data: a story file's transcript (`storyFile.transcript`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-021
+Data: a story file's transcript (`storyFile.transcript`) and captions (`storyFile.captions`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
+Next id: REQ-TRN-024
 
 The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
@@ -29,7 +29,11 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. [TC4]
 - **REQ-TRN-011** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. [TC5]
 - **REQ-TRN-012** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. [TC3]
-- **REQ-TRN-013** When the system transcribes a file, it uploads captions keeping every word to the video host as WebVTT; our database never stores captions, and the video host's own transcription stays off. [TC2]
+- **REQ-TRN-013** When the system transcribes a file, it stores captions keeping every word, as WebVTT in the one language detected, with the file's transcript; the video host's own transcription stays off. [TC16]
+- **REQ-TRN-021** Only the system reads a file's captions from our database; Visitors, signed-in people and the story's owner never get them from us. [TC16]
+- **REQ-TRN-022** While a story is published, the video host has its file's captions in their one language and no other; when the story stops being published, the system deletes them at the video host. [TC13]
+  Why: anyone with a video's id can fetch its caption file from the video host without a token.
+- **REQ-TRN-023** When putting captions on or taking them off the video host fails, the moderation decision or edit still stands, the system logs an error, and the nightly run puts the video host right. [TC15]
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. [TC1]
 - **REQ-TRN-020** A story page's transcript starts with the line "Made automatically from the video. It may contain mistakes.", saying "from the recording" instead of "from the video" for an audio story. [TC10]
 - **REQ-TRN-015** When a story waits for review, a Moderator can approve it before its transcript is ready; approval never waits for the transcript. [TC7]

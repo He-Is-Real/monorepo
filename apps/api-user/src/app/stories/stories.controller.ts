@@ -1,4 +1,10 @@
 import {
+  BUNNY_CAPTIONS,
+  type BunnyCaptions,
+  createBunnyCaptions,
+} from '@heisreal/story-cards/captions';
+import { syncStoryCaptions } from '@heisreal/story-cards/captions-store';
+import {
   BadRequestException,
   Body,
   Controller,
@@ -181,6 +187,8 @@ export class StoriesController {
     @Inject(MEDIA_JOBS) private readonly jobs: MediaJobs | null,
     /** How long DeleteStory waits for Bunny: all its deletions together. */
     @Inject(STORY_MEDIA_BUDGET_MS) budgetMs: number,
+    /** Bunny's captions on a published story's video (TC13): taken away by Edit. */
+    @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
   ) {
     this.service = service;
     this.uploads = new Uploads(service, bunny, images, urls);
@@ -425,9 +433,16 @@ export class StoriesController {
   ): Promise<CommandResult> {
     const sid = storyId(id);
     const version = ifMatchOf(ifMatch);
-    const result = await this.people.run(req, ({ session }) =>
-      new StoryCommands(session).startEditing(sid, version),
-    );
+    const result = await this.people.run(req, async ({ session }) => {
+      const edited = await new StoryCommands(session).startEditing(
+        sid,
+        version,
+      );
+      // TC13, TC14 A: a story taken down to edit has no captions at Bunny. Read as the person
+      // (who can't read captions: none wanted); never fails the Edit (TC15 B).
+      await syncStoryCaptions(session, this.captions, sid, 'edit');
+      return edited;
+    });
     res.status(HttpStatus.OK);
     res.setHeader('ETag', `"${result.version}"`);
     return result;
@@ -530,8 +545,13 @@ export class StoriesController {
       useFactory: (secrets: SecretsService) => createImageStore(secrets),
     },
     { provide: STORY_MEDIA_BUDGET_MS, useValue: DEFAULT_STORY_MEDIA_BUDGET_MS },
+    {
+      provide: BUNNY_CAPTIONS,
+      inject: [SecretsService],
+      useFactory: (secrets: SecretsService) => createBunnyCaptions(secrets),
+    },
   ],
-  exports: [BUNNY_STREAM, BUNNY_STORAGE, STORY_MEDIA_BUDGET_MS],
+  exports: [BUNNY_STREAM, BUNNY_STORAGE, STORY_MEDIA_BUDGET_MS, BUNNY_CAPTIONS],
 })
 export class BunnyStreamModule {}
 

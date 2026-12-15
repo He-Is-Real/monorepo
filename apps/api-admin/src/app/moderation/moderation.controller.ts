@@ -261,6 +261,8 @@ export class ModerationController {
     });
     // LGG-3: the decision's own read answers the title; plain on the event, never hashed.
     currentEvent()?.set({ story: { title: done.title } });
+    // TC14 A: its captions at Bunny follow the decision, once it is saved (never failing it).
+    await this.media.syncCaptions(id);
     res.setHeader('ETag', `"${done.tag}"`);
     return { id, version: done.version };
   }

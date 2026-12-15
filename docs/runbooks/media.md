@@ -10,6 +10,7 @@ loading again; we don't approve the story again.
 - Get a video loading again
 - Media ready
   - Transcripts and captions
+    - Captions at Bunny: only while the story is published
   - Send every open job again (media jobs stranded after a month or more without workers)
 - Where uploads land
 - Replaced and orphaned videos
@@ -251,10 +252,66 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    (no pass needed), downloads it to its job folder, runs the recogniser, turns the segments into
    paragraphs (`transcript-rules.ts`) and the captions into WebVTT with every word, checks both
    (`libs/contracts/src/transcript.ts`) and calls `POST .../transcript`.
-3. The writer checks them again, adds the captions to the video at Bunny (library key; Bunny's
-   "add caption", which replaces that language's captions), then stores the paragraphs as the
-   file's `transcript` and ends the job `applied`, in one transaction. Captions are never stored
-   by us.
+3. The writer checks them again, then stores the paragraphs as the file's `transcript` and the
+   captions as its `captions` (`{ language, vtt }`, TC16; our services read them, nobody else)
+   and ends the job `applied`, in one transaction. A story already published (TC7: approval never
+   waits for the transcript) gets its captions at Bunny at once; any other gets none there.
+
+#### Captions at Bunny: only while the story is published
+
+TC13 to TC16 (owner, 15 December 2026). Bunny serves a video's caption file at
+`https://<stream host>/<video id>/captions/<lang>.vtt` to anyone with the video id, with no
+token: its player can't sign caption requests (tried on dev, 14 and 15 December 2026). So the captions live in our database
+and are at Bunny only while the story is published (REQ-TRN-022). The service that changes the
+story does it in the same request, after the change is saved (TC14 A: no service calls another;
+`libs/story-cards/src/lib/captions.ts` and `captions.store.ts`, with the library key each
+already holds):
+
+| When                                                                                                      | Who                 | At Bunny                                                          |
+| --------------------------------------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------- |
+| Approve, Approve anyway, Show again                                                                       | api-admin           | delete every other language Bunny lists, then upload the captions |
+| Send back, Hide, Reject (any moderator decision that leaves the story unpublished)                        | api-admin           | delete every language Bunny lists                                 |
+| The owner presses Edit                                                                                    | api-user            | delete every language Bunny lists                                 |
+| A transcript arrives for a published story                                                                | the writer          | as Approve                                                        |
+| A media answer hides or shows a published story again (`hiddenBySystem`, `shownBySystem`, `fileUnusable`) | the writer          | as Send back, or as Approve                                       |
+| Deleting a story or an account                                                                            | api-user, api-admin | the whole video goes                                              |
+| Every night (chore `captions-at-bunny`)                                                                   | housekeeping        | puts every story video right (below)                              |
+
+Each reads the story as it is now (published, still using that file), so the step is the same
+whichever change ran it, and running it twice does nothing more. After every upload the
+uploaded video's file and story are read again: if a Hide, Send back or an Edit that replaced
+the video was saved while the upload was in flight, that video's captions are deleted at once
+(a window of one read is left; the nightly chore is the backstop). **If that read fails, the
+captions are deleted too**: they may be at Bunny only while the story is known to be published.
+A published story then has no captions until the nightly chore puts them back, so it is reported
+as a failure (`captions.failure_code: "db_unavailable"`, with `captions.delete_failure_code` when
+the delete failed as well). Bunny's CDN cache is **not**
+purged (D51: a purge needs the account key, which no service holds). How long a deleted caption
+file stays readable through the CDN is measured, not purged: the developer test
+`apps/dev-seed/behavioural/story-transcript.developer.ts` prints the seconds from the decision
+until Bunny stops listing the captions, until the file stops answering 200 with a cache-busting
+query, and until it stops answering 200 as a viewer fetches it.
+
+**A failure never undoes the change** (TC15 B). Unreachable or busy Bunny is tried 3 times in
+all, and a database read that fails counts as a failure too; then the request's event has `captions.outcome: "failed"` and one ERROR line
+`event: "retry_limit"`, `retry.what: "captions_at_bunny"`, `retry.id` the video id,
+`then: "nightly_cleanup"`. The nightly chore `captions-at-bunny` reads Bunny's paged video list
+(each video lists its caption languages), and for each story video that is wrong (captions while
+its story isn't published, or a published story's video missing its captions or holding another
+language) reads that file and story again and puts Bunny right: one ERROR line per repair
+(`task: "captions-at-bunny"`, with the `captions` fields), since something earlier failed to do
+it. A repair that fails is a WARNING line with the same `captions` fields (timings,
+`failure_code`), is counted in the chore's own ERROR line and is tried the next night. Videos no story
+file names (site videos) are never touched.
+
+**The owner's figures.** Every change is timed on its event (`captions` group): `list_ms`,
+`delete_ms`, `upload_ms`, `duration_ms` (the whole change, every try), `listed`, `deleted`,
+`uploaded`, `outcome` (`ok`, `unchanged`, `video_gone`, `failed`), `reason` (`moderation`, `edit`,
+`transcript`, `media_job`, `nightly`), and `slow: true` over 1 second. The owner (TC13): "log the
+metrics - if this takes longer than 1 second then we will need to consider a job instead of an
+internal api endpoint to trigger this on the server." In Axiom, `captions.duration_ms` over 1000
+is that signal: report it to the owner. A slow change is a WARNING only where it is its own line
+(outside a request); inside a request it is the `slow` field on the request's event.
 
 **The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1). On a worker machine it is part of the
 worker image (`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`), with the same
@@ -316,7 +373,7 @@ Its failure codes: `recognition_failed` (the recogniser stopped with an error or
 hours), `no_speech` (nothing left after the
 transcript step: music or silence), `transcript_invalid` (over the transcript's limits: 200,000
 characters, 10,000 in one paragraph), the render's `source_*` codes for the sound, `answer_rejected`
-(the writer refused the answer), and the writer's `bunny_*` codes for the captions. At 3 failures
+(the writer refused the answer). Bunny's caption calls are never the job's failure (above). At 3 failures
 the job gives up like any other; nothing retries it at night (the nightly retry opens checks
 only). Sending the story for review again with the file ready opens a new one.
 

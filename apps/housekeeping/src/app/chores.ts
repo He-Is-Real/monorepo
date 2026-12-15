@@ -8,6 +8,7 @@ import {
   oldMediaJobsTask,
   ourGiveUpsTask,
 } from './media-jobs';
+import { captionsAtBunnyTask } from './captions';
 import { neverAgreedAccountsTask } from './never-agreed';
 import { expiredRequestKeysTask } from './request-keys';
 import { oldSenderIpsTask } from './sender-ips';
@@ -20,7 +21,8 @@ import { orphanVideosTask } from './videos';
  * terms of use, 30 days old (RQ-58), before the queued deletions, so their Clerk accounts go the
  * same night,
  * then expired drafts, rejected stories and abandoned stories before orphaned videos, so
- * their videos are orphans the same night; the
+ * their videos are orphans the same night; captions at Bunny put right (only published stories'
+ * videos keep any, TC13), after the orphans are gone; the
  * files stories stopped showing, then the file rows that no longer count (whose media jobs
  * go with them), a new check of
  * each waiting story whose media job gave up on our side (Part 1a), then ended media jobs 30 days
@@ -39,6 +41,7 @@ export const CHORES: readonly Task[] = [
   rejectedStoriesTask,
   abandonedStoriesTask,
   orphanVideosTask,
+  captionsAtBunnyTask,
   detachedFilesTask,
   oldFileRowsTask,
   ourGiveUpsTask,

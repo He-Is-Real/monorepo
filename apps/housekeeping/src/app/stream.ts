@@ -1,3 +1,5 @@
+import { captionLanguages } from '@heisreal/story-cards/captions';
+
 /**
  * The stories' Bunny Stream library, as housekeeping sees it: list every video and delete one.
  * The library key (`bunny-stream-api-key`, read through the bunny root's stream_key_readers
@@ -10,6 +12,11 @@ export interface LibraryVideo {
   created: Date | null;
   /** The collection it's in (site videos are in `site-assets`); null for none. */
   collectionId: string | null;
+  /**
+   * The languages of the captions Bunny has on it (`en`); none: empty; null: Bunny's answer
+   * couldn't be read (captions.ts).
+   */
+  captions?: string[] | null;
 }
 
 export interface StreamLibrary {
@@ -78,6 +85,7 @@ export class BunnyStreamLibrary implements StreamLibrary {
             typeof raw.collectionId === 'string' && raw.collectionId !== ''
               ? raw.collectionId
               : null,
+          captions: captionLanguages(raw.captions),
         });
       }
       const total = typeof body.totalItems === 'number' ? body.totalItems : 0;

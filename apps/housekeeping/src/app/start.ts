@@ -1,4 +1,8 @@
 import { connectDatabase } from '@heisreal/database';
+import {
+  type BunnyCaptions,
+  BunnyCaptionsApi,
+} from '@heisreal/story-cards/captions';
 import type { SecretsService } from '@heisreal/secrets';
 import { Surreal } from 'surrealdb';
 import { RUNS } from './chores';
@@ -21,6 +25,8 @@ export interface Startup {
   /** The chores to run; by default the run config.run names (chores.ts RUNS). */
   chores?: readonly Task[];
   stream?: (libraryId: string, key: string) => StreamLibrary;
+  /** Bunny's caption calls, with the same library key (captions.ts). */
+  captions?: (libraryId: string, key: string) => BunnyCaptions;
   clerk?: (key: string) => ClerkUsers;
   images?: (zone: {
     name: string;
@@ -43,21 +49,18 @@ export async function startHousekeeping({
   log,
   chores = RUNS[config.run],
   stream = (libraryId, key) => new BunnyStreamLibrary(libraryId, key),
+  captions: bunnyCaptions,
   clerk: clerkUsers = (key) => new ClerkBackendUsers(key),
   images: imageZone = (zone) => new BunnyImageZone(zone),
   mediaJobs: mediaJobTopics = pubsubMediaJobs,
 }: Startup): Promise<number> {
   const { stream: streamKey, clerkKeySecret, images: imagesConfig } = config;
-  const library = await openWithKey(
-    async () => {
-      const key = (await secrets.get(streamKey.keySecret)).trim();
-      if (key === '') throw new Error(`Secret ${streamKey.keySecret} is empty`);
-      return stream(streamKey.libraryId, key);
-    },
+  const library = await openLibrary(
+    streamKey,
+    secrets,
     log,
-    "Bunny Stream's key can't be used",
-    (why) =>
-      `Bunny Stream's key (secret ${streamKey.keySecret}) can't be used, so video deletions wait: ${why}`,
+    stream,
+    bunnyCaptions,
   );
   const clerk = clerkKeySecret
     ? await openWithKey(
@@ -106,7 +109,7 @@ export async function startHousekeeping({
       start: chores.map((c) => c.name),
       dryRun: config.dryRun,
       maxDeletions: config.maxDeletions,
-      stream: library.client !== null,
+      stream: library.stream !== null,
       clerk: clerk.client !== null,
       images: images.client !== null,
     });
@@ -114,7 +117,8 @@ export async function startHousekeeping({
       chores,
       {
         db,
-        stream: library.client,
+        stream: library.stream,
+        captions: library.captions,
         clerk: clerk.client,
         images: images.client,
         mediaJobs,
@@ -128,6 +132,43 @@ export async function startHousekeeping({
   } finally {
     await db.close().catch(() => undefined);
   }
+}
+
+/**
+ * Bunny Stream's library and its caption calls, both with the library key; a key that can't be
+ * used is logged as an error, and video deletions and caption repairs wait.
+ */
+async function openLibrary(
+  streamKey: HousekeepingConfig['stream'],
+  secrets: SecretsService,
+  log: Log,
+  stream: NonNullable<Startup['stream']>,
+  bunnyCaptions: Startup['captions'] = (libraryId, key) =>
+    new BunnyCaptionsApi(libraryId, async () => key),
+): Promise<{
+  stream: StreamLibrary | null;
+  captions: BunnyCaptions | null;
+  failed: boolean;
+}> {
+  const { client, failed } = await openWithKey(
+    async () => {
+      const key = (await secrets.get(streamKey.keySecret)).trim();
+      if (key === '') throw new Error(`Secret ${streamKey.keySecret} is empty`);
+      return {
+        stream: stream(streamKey.libraryId, key),
+        captions: bunnyCaptions(streamKey.libraryId, key),
+      };
+    },
+    log,
+    "Bunny Stream's key can't be used",
+    (why) =>
+      `Bunny Stream's key (secret ${streamKey.keySecret}) can't be used, so video deletions and caption repairs wait: ${why}`,
+  );
+  return {
+    stream: client?.stream ?? null,
+    captions: client?.captions ?? null,
+    failed,
+  };
 }
 
 /** A client a key opens, or null when its work waits (no key set, or it can't be used). */

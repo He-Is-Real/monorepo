@@ -1447,6 +1447,38 @@ DEFINE FUNCTION OVERWRITE fn::transcript::valid($t: array<object>) {
     AND $t.startMs = array::sort(array::distinct($t.startMs))
     AND math::sum($t.map(|$p| string::len($p.text))) <= 200000;
 };
+-- The file's captions (TC13, TC16; owner 2026-12-15; REQ-TRN-013, REQ-TRN-022): one WebVTT file,
+-- every word kept, and its language, `{ language, vtt }`, from the same transcribe answer as the
+-- transcript. This reverses TC2 ("never stored in our database"): a caption file at Bunny can
+-- be read by anyone with the video id (Bunny's player can't sign caption requests, tried on dev),
+-- so it is put there only while the story is published, from this field (TC14 A: by the API
+-- that publishes, in the same request). One language only (TC16: "for now one is enough").
+-- NOT public, unlike the transcript: only our services read it (its own select rule, so
+-- story-field-visibility.int-spec.ts keeps it off the public list). Only the result writer
+-- writes it, with the transcript; nobody edits it.
+DEFINE FIELD OVERWRITE captions        ON storyFile TYPE option<object>
+  ASSERT $value = NONE OR fn::captions::valid($value)
+  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+      service:housekeeping],
+    FOR create NONE, FOR update WHERE $auth = service:workflow;
+DEFINE FIELD OVERWRITE captions.language ON storyFile TYPE string
+  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+      service:housekeeping],
+    FOR create NONE, FOR update WHERE $auth = service:workflow;
+DEFINE FIELD OVERWRITE captions.vtt      ON storyFile TYPE string
+  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+      service:housekeeping],
+    FOR create NONE, FOR update WHERE $auth = service:workflow;
+-- Captions the database keeps (TC16): exactly `language` (lower-case ISO 639, two or three
+-- letters: `en`, `fil`) and `vtt` (a WebVTT file: starts `WEBVTT`, at most 1,000,000
+-- characters, libs/contracts transcript.ts MAX_CAPTIONS_CHARS; transcripts.int-spec.ts tests
+-- the limit with it, so the two can't drift).
+DEFINE FUNCTION OVERWRITE fn::captions::valid($c: object) {
+  RETURN array::sort(object::keys($c)) = ['language', 'vtt']
+    AND type::is_string($c.language) AND string::matches($c.language, '^[a-z]{2,3}$')
+    AND type::is_string($c.vtt) AND string::starts_with($c.vtt, 'WEBVTT')
+    AND string::len($c.vtt) <= 1000000;
+};
 DEFINE INDEX OVERWRITE storyFile_person   ON storyFile FIELDS person, at;
 DEFINE INDEX OVERWRITE storyFile_story    ON storyFile FIELDS story;
 -- The clean-up's list, and the check that it is keeping up.

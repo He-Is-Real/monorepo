@@ -58,9 +58,10 @@ info:
     paragraphs with the written rules of the transcript step (`toParagraphs`,
     docs/product/behaviour/transcripts.md; no language model) and the captions into WebVTT with
     every word kept, checks both against the limits below, and calls `transcript`. The writer
-    checks them again, puts the captions on the video at Bunny with the library key (only the
-    writer holds it), then stores the paragraphs on the file's row and ends the job, in one
-    transaction. Captions are never stored in our database; Bunny's own transcription stays off.
+    checks them again, then stores the paragraphs and the captions on the file's row and ends the
+    job, in one transaction (TC13, TC16). Captions are at Bunny only while the story is published:
+    the service that publishes a story puts them there, and the writer does so at once only for a
+    story already approved (TC7). Bunny's own transcription stays off.
     A transcribe job never holds a story's review: a moderator may approve before it ends.
     Transcribe jobs go on their own topic, `transcribe-jobs` (TC9; every publisher sends them
     there, and every other kind on `media-jobs`), with the same `MediaJob` message and ordering
@@ -355,7 +356,7 @@ paths:
     post:
       tags: [Media ready]
       operationId: mediaJobTranscript
-      summary: Record a transcribe job's transcript and put its captions at Bunny
+      summary: Record a transcribe job's transcript and captions
       description: |
         The worker's answer to a `transcribe` job (TC1 to TC5): the paragraphs the transcript step
         made, the detected language and the captions. The writer checks the body (`400`
@@ -364,13 +365,15 @@ paths:
         written or sent, and the worker reports it as `answer_rejected`). A job that has ended
         answers its outcome and writes nothing. If the job's file isn't the one its story uses now
         (a new upload, removed, the story deleted): `gone`, and the job ends, with nothing sent to
-        Bunny. Otherwise the writer adds the captions to the video at Bunny (Bunny's "add
-        caption", base64 WebVTT for `language`, labelled with the language's English name; it
-        replaces that language's captions), then, in one transaction, stores the paragraphs as
-        the file's `transcript` and ends the job `applied`. Bunny refusing or unreachable counts as
-        the job's failure: the reply is then `/failed`'s and nothing is written. `503` while the
-        writer has no Bunny settings. `400` (`validation_failed`) for a job that isn't a
-        transcribe job; `video_mismatch` for another video than the job's.
+        Bunny. Otherwise, in one transaction, the writer stores the paragraphs as the file's
+        `transcript` and the captions as its `captions` (`{ language, vtt }`, TC16), and ends the
+        job `applied`. Then, only if the story is already published (TC7), it puts the captions on
+        the video at Bunny (Bunny's "add caption", base64 WebVTT for `language`, labelled with the
+        language's English name), deleting any other language Bunny lists; a story not published
+        gets none there (TC13). Bunny failing never fails the job: it is logged as an error and
+        the nightly housekeeping run repairs it (TC15), so the reply is always the job's
+        outcome (the failure reply stays in the schema for the worker's sake). `400` (`validation_failed`) for a job that isn't a transcribe job;
+        `video_mismatch` for another video than the job's.
       security:
         - mediaWorkerOidc: []
       x-milestone: M7
@@ -724,7 +727,7 @@ components:
     TranscriptAnswer:
       type: object
       description: |
-        A transcribe job's answer (TC1, TC2). The worker checks it against these limits before
+        A transcribe job's answer (TC1, TC16). The worker checks it against these limits before
         sending (libs/contracts transcript.ts `parseTranscript`, the same check the writer makes;
         the database checks the stored list again).
       required: [videoId, language, paragraphs, captions]
@@ -737,7 +740,7 @@ components:
           pattern: '^[a-z]{2,3}$'
           description: |
             The language the speech recognition detected, as a lower-case ISO 639 code (`en`,
-            `de`); `und` when it couldn't tell. The captions' language at Bunny.
+            `de`); `und` when it couldn't tell. The captions' language.
         paragraphs:
           type: array
           minItems: 1
@@ -754,7 +757,8 @@ components:
           maxLength: 1000000
           description: |
             The captions as a WebVTT file (starts `WEBVTT`): one cue per segment of the speech
-            recognition, every word kept (TC2). Sent on to Bunny, never stored by us.
+            recognition, every word kept. Stored on the file (TC16); at Bunny only while the story
+            is published (TC13).
     InferenceTask:
       type: object
       description: |

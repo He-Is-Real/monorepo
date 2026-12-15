@@ -6,6 +6,7 @@ import {
   Logger,
   Module,
 } from '@nestjs/common';
+import { SURREAL } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 import { SecretsService } from '@heisreal/secrets';
 import {
@@ -13,6 +14,12 @@ import {
   type BunnyStream,
   createBunnyStream,
 } from '@heisreal/story-cards/bunny-stream';
+import {
+  BUNNY_CAPTIONS,
+  type BunnyCaptions,
+  createBunnyCaptions,
+} from '@heisreal/story-cards/captions';
+import { syncStoryCaptions } from '@heisreal/story-cards/captions-store';
 import { loadImagesZone } from '@heisreal/story-cards/images-zone';
 import {
   DEFAULT_STORY_MEDIA_BUDGET_MS,
@@ -21,6 +28,7 @@ import {
 } from '@heisreal/story-cards/story-media';
 import { deleteStoryFolder } from '@heisreal/story-cards/upload-signing';
 import { currentEvent } from '@heisreal/logging/event';
+import type { Surreal } from 'surrealdb';
 
 /**
  * A deleted story's picture folder in the images zone, `stories/<id>/` (null when the zone is
@@ -57,7 +65,21 @@ export class StoryMedia {
     @Inject(STORY_FOLDERS) private readonly folders: StoryFolders | null,
     @Inject(STORY_MEDIA_BUDGET_MS) private readonly budgetMs: number,
     @Inject(PICTURE_CHECK_MS) private readonly pictureCheckMs: number,
+    @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
+    @Inject(SURREAL) private readonly db: Surreal,
   ) {}
+
+  /**
+   * TC13, TC14 A (owner 2026-12-15): after a moderator's decision is saved, the story's captions
+   * at Bunny follow it, in the same request: published (Approve, Show again) puts them there,
+   * after deleting any other language Bunny lists; any other state (Send back, Hide,
+   * Reject) deletes them. Read from the story as it is now, so it is right whatever the
+   * decision. Never fails the decision: a failure is one ERROR line and the nightly run repairs
+   * it (TC15 B). Off without the library key (logged at start-up).
+   */
+  async syncCaptions(storyId: string): Promise<void> {
+    await syncStoryCaptions(this.db, this.captions, storyId, 'moderation');
+  }
 
   /**
    * Joel, 2026-11-17: before a person's video story is approved (also "approve anyway",
@@ -176,6 +198,11 @@ const bunnyUnavailable = () =>
       useValue: DEFAULT_STORY_MEDIA_BUDGET_MS,
     },
     { provide: PICTURE_CHECK_MS, useValue: DEFAULT_PICTURE_CHECK_MS },
+    {
+      provide: BUNNY_CAPTIONS,
+      inject: [SecretsService],
+      useFactory: (secrets: SecretsService) => createBunnyCaptions(secrets),
+    },
     StoryMedia,
   ],
   exports: [StoryMedia],

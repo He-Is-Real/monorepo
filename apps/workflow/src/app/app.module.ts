@@ -7,6 +7,10 @@ import {
 import { HealthModule } from '@heisreal/health';
 import { LogKeysModule, ProblemFilter } from '@heisreal/http';
 import { SecretsModule, SecretsService } from '@heisreal/secrets';
+import {
+  BUNNY_CAPTIONS,
+  createBunnyCaptions,
+} from '@heisreal/story-cards/captions';
 import { WRITER_BUNNY, writerBunnyFromEnv } from './bunny';
 import { MediaJobsController } from './media-jobs.controller';
 import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
@@ -30,6 +34,12 @@ import { MEDIA_QUEUE, mediaQueueFromEnv } from './media-queue';
       provide: WRITER_BUNNY,
       inject: [SecretsService],
       useFactory: (secrets: SecretsService) => writerBunnyFromEnv(secrets),
+    },
+    // Bunny's captions on a published story's video (TC13, TC14 A): the same library key.
+    {
+      provide: BUNNY_CAPTIONS,
+      inject: [SecretsService],
+      useFactory: (secrets: SecretsService) => createBunnyCaptions(secrets),
     },
     { provide: MEDIA_QUEUE, useFactory: () => mediaQueueFromEnv() },
   ],

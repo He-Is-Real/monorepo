@@ -1,6 +1,6 @@
 import { toWebVtt } from './captions';
 
-/** The captions the video host shows (TC2): WebVTT, every word the recogniser heard. */
+/** The captions the video host shows while the story is published (TC13): WebVTT, every word the recogniser heard. */
 describe('the captions', () => {
   it('keep every word of every segment, fillers and repeats too, one cue each in time order (REQ-TRN-013)', () => {
     expect(

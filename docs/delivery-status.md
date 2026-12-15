@@ -175,6 +175,7 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - ⚪ Runs on Joel's machine, later church hardware, not Google Cloud
 - ✅ Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript
 - ✅ Transcribing each video or audio story when it is sent for review, on the Raspberry Pi, with captions on the video and the transcript saved; tried on dev
+- 🟡 Captions are saved with the story and shown on the video only while the story is published, put right every night; built, left: trying it on dev and giving Joel the timings
 - ✅ Site search finds a published story by the words of its transcript
 - ✅ "Download my data" includes each file's transcript
 - ✅ The "Transcript" button beside Share on a story page, opening the timed paragraphs beside or under the player
