@@ -1,5 +1,6 @@
 import { expect, test } from '@heisreal/policy-watch';
 import {
+  clerkEmailBox,
   codeSent,
   expectClerkTargetsFullSize,
   expectFitsScreen,
@@ -37,7 +38,7 @@ for (const viewport of [
     await page.getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL(/\/sign-in\?redirect_url=%2Fabout/);
 
-    await page.getByLabel(/email address/i).fill(TEST_USER);
+    await (await clerkEmailBox(page)).fill(TEST_USER);
     const sent = codeSent(page);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     // Email code: the code boxes take the fixed test code.

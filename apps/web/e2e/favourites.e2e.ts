@@ -577,6 +577,53 @@ test.describe('hearts', () => {
     await expect(page.getByText(NO_ANSWER)).toHaveCount(0);
   });
 
+  for (const back of ['after', 'before'] as const)
+    test(`when the card lookup for the offer fails because the connection dropped, the offer comes once it is back, also if it is back ${back} the lookup fails (REQ-FAV-005)`, async ({
+      context,
+      page,
+    }, info) => {
+      await useSession(page, sessionFor(info, `offer-offline-${back}`));
+      await seedDeviceHearts(page, [{ id: 'browse_04' }]);
+      let lookups = 0;
+      let fail = () => undefined as void;
+      const failed = new Promise<void>((r) => (fail = r));
+      await page.route(
+        (url) => url.pathname === '/heart-cards',
+        async (route) => {
+          lookups += 1;
+          if (lookups > 1) return route.fallback();
+          await failed;
+          return route.abort('internetdisconnected');
+        },
+      );
+      await countFetches(page);
+      await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+      await expect.poll(() => lookups).toBe(1);
+      await context.setOffline(true);
+      const line = page.locator('[data-offline-line]');
+      await expect(line).toHaveText('You’re offline.');
+      const prompt = page.locator('[data-device-hearts-prompt]');
+      if (back === 'after') {
+        fail();
+        await fetchesTakenIn(page);
+        await expect(prompt).toHaveCount(0);
+      }
+      await context.setOffline(false);
+      await expect(line).toBeEmpty();
+      if (back === 'before') fail();
+      await expect(prompt).toContainText(
+        'Add the story you hearted on this device to your account?',
+      );
+      expect(lookups).toBe(2);
+      // Coming back again asks nothing more: the offer is there.
+      await context.setOffline(true);
+      await expect(line).toHaveText('You’re offline.');
+      await context.setOffline(false);
+      await expect(line).toBeEmpty();
+      await expect(prompt).toBeVisible();
+      expect(lookups).toBe(2);
+    });
+
   test('“Not now” adds nothing; the prompt asks again on the next visit (REQ-FAV-005)', async ({
     page,
   }, info) => {

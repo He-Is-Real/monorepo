@@ -7,6 +7,7 @@ import { ErrorReports } from '@/components/errors/error-reports';
 import { BottomArea } from '@/components/bottom-area';
 import { DeviceHeartsPrompt } from '@/components/favourites/device-hearts-prompt';
 import { JsonLd } from '@/components/page/json-ld';
+import { ServerClock } from '@/components/page/server-clock';
 import { OfflineLine, OfflineRoom } from '@/components/offline/offline-line';
 import { RestartingNotice } from '@/components/restarting/restarting-message';
 import { SiteFooter } from '@/components/site-footer';
@@ -87,6 +88,7 @@ export default async function RootLayout({
   const clerkKey = e2eFixtures() ? undefined : clerkPublishableKey();
   const page = (
     <>
+      <ServerClock at={Date.now()} />
       <a
         href="#main"
         className={buttonVariants({

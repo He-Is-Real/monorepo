@@ -33,7 +33,7 @@ const chunks = (ids: readonly string[]) =>
  *   api-public-read), never from the person's account. Add's saves are idempotent, so stories
  *   already in the account are simply saved again.
  * - **The lookup is quiet.** If it fails (no answer, the database restarting, a failure), there's
- *   no prompt this time and nothing is said; a lookup with no answer is still reported
+ *   no prompt this time and nothing is said; it is made again when the browser comes back online; a lookup with no answer is still reported
  *   (REQ-ERR-013). It's a plain GET, cancelled after the time allowed, not a server action: Next
  *   runs those one at a time, so one with no answer held every later lookup (another tab's
  *   heart, signing in again) until the page was reloaded.
@@ -86,11 +86,28 @@ export function DeviceHeartsPrompt() {
     const ids = deviceHeartIdsToOffer();
     if (ids.length === 0) return;
     let cancelled = false;
+    // A lookup that fails while the connection is down is made again when the browser says it is
+    // back, which can be before the lookup gives up.
+    let failed = false;
+    let cameBack = false;
+    const lookAgain = () => {
+      if (!cancelled && failed && cameBack) setDeviceVersion((v) => v + 1);
+    };
+    const onOnline = () => {
+      cameBack = true;
+      lookAgain();
+    };
+    window.addEventListener('online', onOnline);
     (async () => {
       const offered: string[] = [];
       for (const chunk of chunks(ids)) {
         const cards = await loadHeartCards(chunk, { quiet: true });
-        if (!cards.ok) return; // can't tell now: no prompt this time
+        if (!cards.ok) {
+          // Can't tell now: no prompt until it can be asked again.
+          failed = true;
+          lookAgain();
+          return;
+        }
         const isPublic = new Set(cards.value.map((c) => c.id));
         offered.push(...chunk.filter((id) => isPublic.has(id)));
       }
@@ -99,8 +116,9 @@ export function DeviceHeartsPrompt() {
     })().catch(() => undefined);
     return () => {
       cancelled = true;
+      window.removeEventListener('online', onOnline);
     };
-    // deviceVersion: the device's list changed (here or in another tab).
+    // deviceVersion: the device's list changed (here or in another tab), or is to be looked up again.
   }, [userId, accepted, deviceVersion]);
 
   if (!offer || offer.owner !== userId)

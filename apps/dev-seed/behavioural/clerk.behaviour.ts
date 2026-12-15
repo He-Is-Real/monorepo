@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
 import {
+  clerkEmailBox,
   expectClerkEdges,
   expectClerkTargetsFullSize,
   expectFitsScreen,
@@ -48,6 +49,7 @@ for (const viewport of [
         const form = page.getByRole('region', {
           name: 'Sign in or create an account',
         });
+        await clerkEmailBox(page);
         await expect(form.getByLabel(/email address/i)).toBeVisible();
         await expect(page.getByRole('heading', { level: 1 })).toHaveText([
           'Welcome',
@@ -70,7 +72,7 @@ for (const viewport of [
         page,
       }) => {
         await page.goto('/sign-in');
-        await expect(page.getByLabel(/email address/i)).toBeVisible();
+        await clerkEmailBox(page);
         await expectClerkEdges(page);
       });
     });
@@ -111,7 +113,7 @@ test.describe('as a real visitor’s browser', () => {
     });
     expect(collector?.enabled ?? false).toBe(false);
     await page.goto('/sign-in');
-    await expect(page.getByLabel(/email address/i)).toBeVisible();
+    await clerkEmailBox(page);
     const keys = await page.evaluate(() => [
       ...Object.keys(localStorage),
       ...Object.keys(sessionStorage),
