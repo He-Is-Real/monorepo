@@ -373,10 +373,47 @@ describe('moderation, the decisions (api-admin)', () => {
         { id },
       ),
     ).toHaveLength(1);
-    // Later, with the page still open: the same.
-    expect((await decide(id, 'approve', tag)).body.code).toBe(
+    // Later, the losing moderator's page still open: the same.
+    const lost = a.status === 409 ? MOD : other;
+    expect((await decide(id, 'approve', tag, undefined, lost)).body.code).toBe(
       'already_decided',
     );
+  });
+
+  it('a moderator’s own decision sent again (a retry after a lost answer) succeeds quietly, writing nothing; their own different decision is told the story changed (SB25; REQ-MOD-062, REQ-MOD-063)', async () => {
+    const id = await waiting();
+    const { tag } = await open(id);
+    const note = { feedbackToSubmitter: NOTE };
+    const first = await decide(id, 'request-changes', tag, note);
+    expect(first.status).toBe(200);
+    const entries = () =>
+      rows(
+        migrator,
+        `SELECT VALUE action FROM storyStatusLog WHERE story = type::record('story', $id)
+           AND actor = 'moderator'`,
+        { id },
+      );
+    expect(await entries()).toHaveLength(1);
+    // The browser never saw that answer, so it sends the same decision again.
+    const again = await decide(id, 'request-changes', tag, note);
+    expect([again.status, again.body]).toEqual([200, first.body]);
+    expect(again.etag).toBe(first.etag);
+    expect(await entries()).toHaveLength(1);
+    // Not the same decision (another note, or another action): never written, and not
+    // "another moderator": the story moved on since that page was opened.
+    const otherNote = await decide(id, 'request-changes', tag, {
+      feedbackToSubmitter: `${NOTE} more`,
+    });
+    expect([otherNote.status, otherNote.body.code]).toEqual([
+      412,
+      'stale_version',
+    ]);
+    const otherAction = await decide(id, 'reject', tag, note);
+    expect([otherAction.status, otherAction.body.code]).toEqual([
+      412,
+      'stale_version',
+    ]);
+    expect(await entries()).toHaveLength(1);
   });
 
   it('decisions name what was reviewed (G14): a story that changed since is refused, a forged or missing tag too (REQ-SAV-001, REQ-MOD-063)', async () => {

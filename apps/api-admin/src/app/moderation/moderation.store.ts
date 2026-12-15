@@ -234,7 +234,11 @@ export interface EntryRow {
  * One decision, in one transaction: refused unless the story still points at the status entry and
  * the files the moderator reviewed, then the entry, which the database checks and which
  * moves the story. Two moderators at once write the same fence (the story's owner's), so the second
- * conflicts at commit; its retry finds the story's entry changed: "already decided". Answers
+ * conflicts at commit; its retry finds the story's entry changed: "already decided" when a
+ * moderator's entry is the newest (the contract: another moderator's decision), else "changed".
+ * The same decision sent again by the same moderator (a retry after a lost answer: the entry
+ * right after the one reviewed is theirs, with the same action and note) writes nothing and
+ * answers as the first did (SB25); their own different decision is "changed". Answers
  * the story's version and what the next decision names. The table's permissions let api-admin
  * create only the six moderator actions; a refused create writes nothing and answers empty (no
  * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
@@ -245,19 +249,30 @@ const DECIDE_SQL = `BEGIN TRANSACTION;
   LET $s = (SELECT currentStatus, currentStatus.actor AS actor, mediaFile,
     image.file AS imageFile FROM ONLY $story);
   IF $s = NONE { THROW 'moderation_cmd:not_found' };
-  IF $s.currentStatus != type::record('storyStatusLog', $entry) {
-    IF $s.actor = 'moderator' { THROW 'moderation_cmd:decided' };
-    THROW 'moderation_cmd:changed';
+  LET $reviewed = type::record('storyStatusLog', $entry);
+  IF $s.currentStatus != $reviewed {
+    LET $at = (SELECT VALUE at FROM ONLY $reviewed WHERE story = $story);
+    LET $since = IF $at = NONE { [] } ELSE {
+      SELECT VALUE id FROM storyStatusLog WHERE story = $story AND at > $at
+    };
+    LET $newest = (SELECT by, action, comment FROM ONLY $s.currentStatus);
+    LET $again = $since = [$s.currentStatus] AND $newest.by = $by
+      AND $newest.action = $action AND $newest.comment = $comment;
+    IF !$again {
+      IF $s.actor = 'moderator' AND $newest.by != $by { THROW 'moderation_cmd:decided' };
+      THROW 'moderation_cmd:changed';
+    };
+  } ELSE {
+    IF $s.mediaFile != (IF $media != NONE { type::record('storyFile', $media) })
+      OR $s.imageFile != (IF $image != NONE { type::record('storyFile', $image) }) {
+      THROW 'moderation_cmd:changed';
+    };
+    LET $e = (CREATE ONLY type::record('storyStatusLog', rand::ulid()) CONTENT {
+      story: $story, action: $action, by: $by, staffEmail: $staffEmail, comment: $comment,
+      skippedMediaWait: $skip
+    } RETURN id);
+    IF $e = NONE { THROW 'moderation_cmd:not_written' };
   };
-  IF $s.mediaFile != (IF $media != NONE { type::record('storyFile', $media) })
-    OR $s.imageFile != (IF $image != NONE { type::record('storyFile', $image) }) {
-    THROW 'moderation_cmd:changed';
-  };
-  LET $e = (CREATE ONLY type::record('storyStatusLog', rand::ulid()) CONTENT {
-    story: $story, action: $action, by: $by, staffEmail: $staffEmail, comment: $comment,
-    skippedMediaWait: $skip
-  } RETURN id);
-  IF $e = NONE { THROW 'moderation_cmd:not_written' };
   SELECT version, record::id(currentStatus) AS entry,
     IF mediaFile != NONE { record::id(mediaFile) } AS media,
     IF image != NONE { record::id(image.file) } AS image, title

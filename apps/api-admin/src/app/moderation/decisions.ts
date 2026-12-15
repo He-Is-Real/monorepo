@@ -6,11 +6,7 @@ import {
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  isMediaNotReadyError,
-  isTransactionConflict,
-  trimmedTextLength,
-} from '@heisreal/database';
+import { isMediaNotReadyError, trimmedTextLength } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 
 /**
@@ -140,10 +136,9 @@ export function decisionProblem(err: unknown): unknown {
   if (message.includes('moderation_cmd:not_found')) {
     return new NotFoundException();
   }
-  if (
-    message.includes('moderation_cmd:decided') ||
-    isTransactionConflict(err)
-  ) {
+  // Only the database's own word for another moderator's decision. A clash still there after
+  // its retries (retryOnConflict) is not one: it is the normal error (SB25).
+  if (message.includes('moderation_cmd:decided')) {
     return new ConflictException({
       code: 'already_decided',
       message: 'Another moderator has already decided this story',
