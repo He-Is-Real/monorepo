@@ -12,7 +12,8 @@ const BAR_SHARE = 0.38;
  * wouldn't fit comfortably (small or short screens, large text) it folds behind a "Show
  * changes" button; shown, it scrolls within what's left of the bar's share of the screen,
  * and it folds again when focus goes back to the page. The page keeps the focused box above
- * the bar (Codex reviews of #237).
+ * the bar (Codex reviews of #237). The bar moves with the page where the page ends, so the page
+ * jumps rather than glides while it shows: a press on a moving Save is missed.
  */
 export function SaveBar({
   changes,
@@ -41,6 +42,7 @@ export function SaveBar({
     const el = bar.current;
     if (!el) return;
     const root = document.documentElement;
+    root.style.scrollBehavior = 'auto';
     const measure = () => {
       const rem = parseFloat(getComputedStyle(root).fontSize);
       const cs = getComputedStyle(el);
@@ -75,7 +77,12 @@ export function SaveBar({
         setOpen(false);
       uncover();
     };
+    // Going to the box being typed in may have the page gliding already: stop there, and jump to it.
+    window.scrollTo({ top: window.scrollY, behavior: 'instant' });
     measure();
+    const typing = document.activeElement;
+    if (typing && typing !== document.body)
+      typing.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     window.addEventListener('resize', measure);
@@ -85,6 +92,7 @@ export function SaveBar({
       window.removeEventListener('resize', measure);
       document.removeEventListener('focusin', focusin);
       root.style.scrollPaddingBottom = '';
+      root.style.scrollBehavior = '';
     };
   }, []);
 
