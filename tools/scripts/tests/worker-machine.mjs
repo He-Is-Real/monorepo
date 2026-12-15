@@ -4,7 +4,8 @@
 // mounted read-only at the path it is installed at, so the script runs unchanged with its fixed
 // paths (/var/lib/worker-identity, /run/worker-shell, /opt/media-worker …). The test mounts
 // throwaway folders of its own at those paths and puts its stand-in programs first on PATH
-// (/stubs). No network, no systemd: nothing on this machine or the internet is touched.
+// (/stubs). No network, and no systemd but in bootMachine's: nothing on this machine or the
+// internet is touched.
 //
 // The script runs as `bash <script>` with BASH_ENV passed through (its folder mounted at the same
 // path), so the CRAP report traces it (tools/scripts/crap-report.mjs, "Bash"). The stand-ins are
@@ -227,6 +228,45 @@ export async function runOnMachine({
     r.stdout = r.stdout.slice(0, at);
   }
   return r;
+}
+
+/**
+ * Starts a machine with systemd as its first process, for units rather than one script → a promise
+ * of { name, exec }; exec(...command) runs a command on it as root → { stdout, stderr, status }.
+ * It is removed after the test file, or on a signal.
+ *   mounts: { [path on the machine]: path in the repository }, all read-only
+ */
+export async function bootMachine({ mounts }) {
+  await ensureImage();
+  const name = `worker-machine-${process.pid}-${randomBytes(4).toString('hex')}`;
+  containers.add(name);
+  const podman = (...args) =>
+    spawnSync('podman', args, {
+      encoding: 'utf8',
+      timeout: LIMIT_MS,
+      killSignal: 'SIGKILL',
+    });
+  const started = podman(
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    name,
+    '--systemd=always',
+    '--network',
+    'none',
+    '--security-opt',
+    'label=disable',
+    ...Object.entries(mounts).flatMap(([at, from]) => [
+      '-v',
+      `${inRepo(from)}:${at}:ro`,
+    ]),
+    IMAGE,
+    '/usr/lib/systemd/systemd',
+  );
+  if (started.status !== 0)
+    throw new Error(`the worker machine did not start: ${started.stderr}`);
+  return { name, exec: (...command) => podman('exec', name, ...command) };
 }
 
 /** Resolves once ready() is true, checking every 100 ms; rejects after the time limit naming what. */

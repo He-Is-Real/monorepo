@@ -8,11 +8,14 @@
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -36,14 +39,15 @@ let n = 0;
 /**
  * A lock file and a folder for the stand-in builds' records, new for each test. However test t
  * ends, its stand-in builds are told to finish and the lock is waited for, so a failed assertion
- * leaves no build running.
+ * leaves no build running. stop: async () => …, run first, for a build that does not watch for that.
  */
-function setup(t) {
+function setup(t, stop) {
   n += 1;
   const folder = join(work, `case-${n}`);
   mkdirSync(folder);
   const lock = join(work, `lock-${n}`);
   t.after(async () => {
+    await stop?.();
     writeFileSync(join(folder, 'finish'), '');
     const left = [...records(folder, 'holding'), ...records(folder, 'step')];
     await stoppedAndFree(left, lock);
@@ -313,6 +317,12 @@ test('Ctrl-C on a test run that is building (SIGINT to the run) stops the build 
   }
 });
 
+/** The base image the worker machine's Containerfile names. */
+const BASE = readFileSync(
+  join(here, '../crap-report/worker-machine.Containerfile'),
+  'utf8',
+).match(/^FROM (\S+)/m)[1];
+
 /** A stand-in podman for BUILD_COMMAND: records its calls; `image exists` answers per $HAS_IMAGE. */
 function stubPodman() {
   const bin = join(work, `bin-${(n += 1)}`);
@@ -337,7 +347,10 @@ for (const [what, has, expected] of [
     'no',
     [
       `image exists ${IMAGE}`,
-      `build --isolation=chroot -q -t ${IMAGE} -f ${BUILD_COMMAND[5]} ${BUILD_COMMAND[6]}`,
+      `image exists ${BASE}`,
+      `pull -q ${BASE}`,
+      `tag ${BASE} localhost/BUILD:base`,
+      `build --isolation=chroot --layers=false -q --from localhost/BUILD:base -t ${IMAGE} -f ${BUILD_COMMAND[5]} ${BUILD_COMMAND[6]}`,
     ],
   ],
 ]) {
@@ -350,16 +363,27 @@ for (const [what, has, expected] of [
       HAS_IMAGE: has,
     };
     assert.equal(await buildHoldingLock({ lock, env }), '');
-    assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), expected);
+    // Every call names the same build; BUILD stands for its name.
+    const made = readFileSync(calls, 'utf8');
+    const names = new Set(made.match(/worker-image-build-[0-9a-f]{16}/g));
+    assert.equal(names.size, 1, made);
+    assert.deepEqual(
+      made
+        .replaceAll([...names][0], 'BUILD')
+        .trim()
+        .split('\n'),
+      [
+        ...expected,
+        'untag localhost/BUILD:base localhost/BUILD:base',
+        'rm -f -i BUILD-working-container',
+      ],
+    );
+    assert.equal(readFileSync(lock, 'utf8'), '');
   });
 }
 
 // Real Podman: a RUN step of a chroot build is a process of the build's group, not a child that
 // ends with podman. Skipped where Podman is not installed.
-const BASE = readFileSync(
-  join(here, '../crap-report/worker-machine.Containerfile'),
-  'utf8',
-).match(/^FROM (\S+)/m)[1];
 const podman =
   spawnSync('podman', ['--version'], { timeout: 20_000 }).status === 0
     ? false
@@ -448,3 +472,129 @@ test(
     }
   },
 );
+
+/**
+ * A real build through BUILD_COMMAND's own script, of an image and Containerfile of
+ * this test's own. Its second RUN step leaves a marker file in the build's container, then sleeps,
+ * so the test can find that container's files in Podman's store whatever the container is called.
+ */
+function realBuild(t) {
+  const { lock, folder } = setup(t, () => stop());
+  const id = randomBytes(6).toString('hex');
+  const seconds = 600 + (parseInt(id, 16) % 1_000_000_000);
+  const tag = `localhost/worker-machine-image-test:${id}`;
+  const file = join(folder, 'Containerfile');
+  writeFileSync(
+    file,
+    `FROM ${BASE}\nRUN true\nRUN touch /marker-${id} && sleep ${seconds}\n`,
+  );
+  const run = buildHoldingLock({
+    lock,
+    command: [...BUILD_COMMAND.slice(0, 4), tag, file, folder, BASE],
+    ...LIMIT,
+  });
+  const step = () => processes((c) => c === `sleep ${seconds}`);
+  const build = {
+    lock,
+    folder,
+    run,
+    step,
+    podman: () =>
+      processes((c) => c.startsWith('podman build') && c.includes(tag)),
+    started: () =>
+      until(() => step().length === 1, 'the RUN step had not started', 180_000),
+    /** The marker's paths in Podman's store: none once the build's container is gone. */
+    left: () => filesInStore(`marker-${id}`),
+  };
+  const stop = async () => {
+    for (const pid of supervisors(folder)) process.kill(pid, 'SIGTERM');
+    await run;
+    for (const pid of build.podman()) process.kill(pid, 'SIGKILL');
+    for (const pid of step()) process.kill(pid, 'SIGKILL');
+    await until(() => lockFree(lock), 'the build had not stopped');
+    // Removes what the build left if its own supervisor could not.
+    await buildHoldingLock({ lock, command: ['true'] });
+  };
+  return build;
+}
+const unshared = (...args) =>
+  spawnSync('podman', ['unshare', ...args], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  }).stdout.trim();
+let store;
+function filesInStore(name) {
+  store ??= spawnSync('podman', ['info', '--format', '{{.Store.GraphRoot}}'], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  }).stdout.trim();
+  const found = unshared('find', store, '-maxdepth', '5', '-name', name);
+  return found ? found.split('\n') : [];
+}
+test(
+  "a real build that is killed leaves nothing in Podman's store, and another build from the same base image keeps its container",
+  { skip: podman, timeout: 300_000 },
+  async (t) => {
+    const killed = realBuild(t);
+    const other = realBuild(t);
+    await Promise.all([killed.started(), other.started()]);
+    assert.equal(killed.left().length > 0, true, 'no container to look for');
+    const others = other.left();
+    for (const pid of killed.podman()) process.kill(pid, 'SIGKILL');
+    assert.notEqual(await settled(killed.run), '');
+    assert.deepEqual(killed.left(), []);
+    assert.equal(lockFree(killed.lock), true);
+    assert.deepEqual(other.left(), others);
+    assert.equal(other.step().length, 1, 'the other build was stopped');
+  },
+);
+
+test(
+  'what a real build left because its supervisor was killed too is removed by the next run that takes the lock',
+  { skip: podman, timeout: 300_000 },
+  async (t) => {
+    const build = realBuild(t);
+    await build.started();
+    for (const pid of supervisors(build.folder)) process.kill(pid, 'SIGKILL');
+    await settled(build.run);
+    // Nothing of ours is left to clean up after the build; timeout stops it at the limit.
+    reachLimit(build.folder);
+    await until(() => build.step().length === 0, 'the RUN step still ran');
+    await until(() => lockFree(build.lock), 'the lock was still held');
+    assert.equal(build.left().length > 0, true, 'nothing was left behind');
+    assert.equal(
+      await buildHoldingLock({ lock: build.lock, command: ['true'] }),
+      '',
+    );
+    assert.deepEqual(build.left(), []);
+  },
+);
+
+test(
+  'a real build whose lock file was deleted while it ran still removes what it left, and leaves the file now at that path alone',
+  { skip: podman, timeout: 300_000 },
+  async (t) => {
+    const build = realBuild(t);
+    await build.started();
+    rmSync(build.lock);
+    const another = `worker-image-build-${'0'.repeat(16)}\n`;
+    writeFileSync(build.lock, another);
+    for (const pid of build.podman()) process.kill(pid, 'SIGKILL');
+    assert.notEqual(await settled(build.run), '');
+    assert.deepEqual(build.left(), []);
+    assert.equal(readFileSync(build.lock, 'utf8'), another);
+  },
+);
+
+test('a lock path that is a link is never written through: the build does not start', async (t) => {
+  const { lock, folder } = setup(t);
+  const target = join(folder, 'a-file-of-the-users');
+  writeFileSync(target, 'untouched');
+  symlinkSync(target, lock);
+  assert.match(
+    await buildHoldingLock({ lock, command: fake(folder, 'ok') }),
+    /^build-supervisor: fd 3 is not /,
+  );
+  assert.deepEqual(started(folder), []);
+  assert.equal(readFileSync(target, 'utf8'), 'untouched');
+});

@@ -7,9 +7,15 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ESLint } from 'eslint';
+import { tempFolder } from './temp-folder.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const eslint = new ESLint({ cwd: ROOT });
+// As on a fresh CI runner: Nx has no cached project graph, whatever this checkout has.
+process.env.NX_WORKSPACE_DATA_DIRECTORY = tempFolder('shape-lint-test-');
+// Off here, so it isn't run without the graph it needs: it would print a warning for every file.
+// These tests check only the shape rules; each project's own lint runs it with the graph.
+const overrideConfig = { rules: { '@nx/enforce-module-boundaries': 'off' } };
+const eslint = new ESLint({ cwd: ROOT, overrideConfig });
 
 async function rules(code, filePath) {
   const [result] = await eslint.lintText(code, { filePath });
@@ -22,7 +28,10 @@ const byProject = new Map();
 async function limitsBothWays(code, file) {
   const project = file.split('/').slice(0, 2).join('/');
   if (!byProject.has(project)) {
-    byProject.set(project, new ESLint({ cwd: join(ROOT, project) }));
+    byProject.set(
+      project,
+      new ESLint({ cwd: join(ROOT, project), overrideConfig }),
+    );
   }
   const found = {};
   for (const [name, linter] of [
@@ -200,4 +209,15 @@ describe('file size and complexity', () => {
       assert.equal(await eslint.isPathIgnored(join(ROOT, file)), true, file);
     }
   });
+});
+
+it('prints nothing while it lints: no warning per file for want of a project graph', async (t) => {
+  const printed = [];
+  for (const stream of [process.stdout, process.stderr]) {
+    t.mock.method(stream, 'write', (text) => printed.push(String(text)));
+  }
+  await rules('export const x = 1;', CONTROLLER);
+  await limitsBothWays('export const x = 1;', CONTROLLER);
+  t.mock.restoreAll();
+  assert.deepEqual(printed, []);
 });
