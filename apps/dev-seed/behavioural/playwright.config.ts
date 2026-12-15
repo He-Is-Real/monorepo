@@ -32,6 +32,8 @@ export default defineConfig({
   globalSetup: './warm-up.ts',
   retries: 0,
   timeout: 60_000,
+  // Over the internet: Clerk's sign-in box has taken longer than Playwright's 5 s to appear.
+  expect: { timeout: 15_000 },
   workers: 4,
   reporter: [['list'], ['./drop-page-snapshots.ts']],
   use: {
@@ -44,6 +46,8 @@ export default defineConfig({
       name: 'site',
       testMatch: '*.behaviour.ts',
       testIgnore: STAFF_TESTS,
+      // Runs after these tests, also when one of them failed (`dependencies` would skip it).
+      teardown: 'staff',
     },
     {
       // After every other test, since it publishes a story for a few seconds and they expect exactly
@@ -51,7 +55,6 @@ export default defineConfig({
       // account's address (staff-session.ts), and CI's logs are public.
       name: 'staff',
       testMatch: STAFF_TESTS,
-      dependencies: ['site'],
       use: {
         trace: 'off',
         screenshot: 'off',
