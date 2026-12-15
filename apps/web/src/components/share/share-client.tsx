@@ -2,7 +2,10 @@
 
 import { useAuth } from '@clerk/react';
 import { useEffect, useMemo, useState } from 'react';
-import { e2eFixtureToken } from '@/components/auth/account-control';
+import {
+  e2eFixturePerson,
+  e2eFixtureToken,
+} from '@/components/auth/account-control';
 import { apiUser } from '@/lib/api-user';
 import { personalApiUser } from '@/lib/personal-session';
 import type { ShareLegal } from '@/lib/share-legal';
@@ -64,11 +67,10 @@ export function ShareWithFixture({
   apiUserUrl: string;
   legal: ShareLegal;
 }) {
-  // The fixture person, per test session (e2eFixtureToken's): known after hydration, so the
-  // server's HTML matches.
+  // The fixture person: known after hydration, so the server's HTML matches.
   const [owner, setOwner] = useState('');
   useEffect(() => {
-    void e2eFixtureToken().then(setOwner);
+    setOwner(e2eFixturePerson());
   }, []);
   // One client per person, as with Clerk above. Next runs a kept page's effects again each time it
   // is shown: a new client made there would start the flow a second time, as Clerk's never does.

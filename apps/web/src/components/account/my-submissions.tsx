@@ -14,12 +14,8 @@ import {
   Text,
   TextLink,
 } from '@heisreal/web-ui';
-import {
-  type ApiUser,
-  ApiUserProblem,
-  ApiUserUnavailable,
-  StaleVersion,
-} from '@/lib/api-user';
+import { type ApiUser, ApiUserUnavailable, StaleVersion } from '@/lib/api-user';
+import { forgetStory, isGone } from '@/components/share/draft-storage';
 import { signInHref } from '@/lib/return-path';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { useOwnData, useOwnNotice } from './use-own-data';
@@ -91,11 +87,7 @@ export function MySubmissions() {
       );
     } catch (err) {
       // Gone already (an earlier try whose answer was lost): that's what was asked.
-      if (!(
-        command === 'delete' &&
-        err instanceof ApiUserProblem &&
-        err.status === 404
-      )) {
+      if (!(command === 'delete' && isGone(err))) {
         await own.reload(owner);
         if (err instanceof StaleVersion)
           return 'This story changed since the page loaded. It’s up to date now: check it, then try again.';
@@ -107,6 +99,8 @@ export function MySubmissions() {
       router.push(`/share?draft=${id}`);
       return null;
     }
+    // Only now: until it's confirmed, its unsaved words are still there to lose.
+    forgetStory(owner, story.id);
     say(owner, `“${story.title}” is deleted.`);
     await own.reload(owner);
     heading.current?.focus();

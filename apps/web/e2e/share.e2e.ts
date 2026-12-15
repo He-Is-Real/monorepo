@@ -99,6 +99,15 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
           })
         ).status(),
       ).toBe(200),
+    /** Another device deletes the story. */
+    deleteElsewhere: async (story: { id: string; version: number }) =>
+      expect(
+        (
+          await request.delete(`${STUB_USER_URL}/v1/stories/${story.id}`, {
+            headers: { ...auth, 'if-match': `"${story.version}"` },
+          })
+        ).ok(),
+      ).toBe(true),
     /** The person's stories as api-user has them. */
     stories: async () =>
       (
@@ -1779,6 +1788,112 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].body).toBe(`${TEXT} From my phone.`);
   });
 
+  /**
+   * The draft “Mine” with words our server didn't answer for, then on the person's profile. `saves`
+   * counts the saves sent from then on, which our server answers again.
+   */
+  async function unsavedThenProfile(page: Page) {
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const answerSaves = await savesUnanswered(page);
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await saysOffline(page);
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('link', { name: 'My profile' }).click();
+    await expect(page).toHaveURL(/\/account$/);
+    await answerSaves();
+    const saves: number[] = [];
+    page.on('response', (r) => {
+      if (r.request().method() === 'PATCH') saves.push(r.status());
+    });
+    return saves;
+  }
+  const backOnline = async (page: Page) => {
+    await page.context().setOffline(true);
+    await page.context().setOffline(false);
+  };
+
+  test('a story deleted from the profile takes its unsaved words with it: kept until the deletion is confirmed, then closing asks nothing, nothing more of it is sent, and the share page says nothing of it (REQ-PRO-021, REQ-SAV-008, REQ-SAV-007)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const saves = await unsavedThenProfile(page);
+    let release = () => undefined as void;
+    const released = new Promise<void>((r) => (release = r));
+    let deletes = 0;
+    await page.route(`${STUB_USER_URL}/v1/stories/**`, async (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      deletes++;
+      if (deletes === 1) return route.abort('connectionrefused');
+      await released;
+      return route.fallback();
+    });
+    const askDelete = async () => {
+      const confirm = page.getByRole('button', { name: 'Delete draft' });
+      if (!(await confirm.isVisible()))
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+      await confirm.click();
+    };
+    // Not deleted (no answer), then not known yet: the words are still there to lose.
+    await askDelete();
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await askDelete();
+    await expect.poll(() => deletes).toBe(2);
+    expect(await closeAsks(page)).toBe('beforeunload');
+
+    release();
+    await expect(page.locator('[data-notice]')).toContainText(
+      '“Mine” is deleted.',
+    );
+    expect(await me.stories()).toEqual([]);
+    expect(await unsavedLeft(page)).toBe(false);
+    await backOnline(page);
+    // The share page, kept as it was left, starts afresh with nothing to say of that story.
+    await headerLink(page, 'Share your story');
+    await expect(
+      page.getByRole('button', { name: 'Write my story' }),
+    ).toBeVisible();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(
+      0,
+    );
+    expect(saves).toEqual([]);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('a story deleted on another device takes its unsaved words with it once our server says it is gone: sent once when back online, then closing asks nothing (REQ-SAV-007, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const saves = await unsavedThenProfile(page);
+    await me.deleteElsewhere((await me.stories())[0]);
+    await backOnline(page);
+    await expect.poll(() => saves).toEqual([404]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('a story deleted on another device, opened here from its address: the page says it isn’t available, and closing asks nothing (REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await unsavedThenProfile(page);
+    const [story] = await me.stories();
+    await me.deleteElsewhere(story);
+    // Back, to the share page with the draft in its address.
+    await page.goBack();
+    await expect(
+      page.getByRole('heading', { name: 'This draft isn’t available' }),
+    ).toBeVisible();
+    expect(await closeAsks(page)).toBeNull();
+  });
+
   test('“My profile” in the account menu while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({
     page,
     request,
@@ -1807,6 +1922,80 @@ test.describe('behaviour', () => {
     await page.getByRole('link', { name: 'My profile' }).click();
     await expect(page).toHaveURL(/\/account$/);
     expect(asked).toBe(false);
+  });
+
+  test('a link to a draft that isn’t there, named “new”, leaves the story not created yet alone (REQ-SHR-034)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Only a title');
+    page.on('dialog', (d) => void d.accept());
+    await page.goto(`${SHARE}?draft=new`);
+    await expect(
+      page.getByRole('heading', { name: 'This draft isn’t available' }),
+    ).toBeVisible();
+    await page.getByRole('link', { name: 'Start a new story' }).click();
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await page.getByRole('button', { name: 'Start writing' }).click();
+    await expect(field(page, 'Title')).toHaveValue('Only a title');
+  });
+
+  test('a draft put away by “Share my …” unsent, then deleted from the profile: the share page no longer offers to send it, and closing asks nothing (REQ-PRO-021, REQ-SHR-170, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, {
+      ...SIGNED_UP,
+      testimony: 3,
+      stories: [
+        {
+          id: 'unsent',
+          title: 'Words on the way',
+          body: TEXT,
+          primaryFormat: 'written',
+        },
+      ],
+    });
+    await page.goto(SHARE);
+    await page
+      .getByRole('button', { name: 'Continue “Words on the way”' })
+      .click();
+    await step(page, 'Write your story');
+    const save = `${STUB_USER_URL}/v1/stories/unsent`;
+    await page.route(save, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.abort('connectionrefused')
+        : route.fallback(),
+    );
+    await page.getByLabel('Your story').fill(`${TEXT}And then.`);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'offline',
+    );
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'Prepare your story');
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await step(page, 'How would you like to share?');
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Prepare your story');
+    const notice = page.locator('[data-unsent]');
+    await expect(notice).toBeVisible();
+
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('link', { name: 'My profile' }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete draft' }).click();
+    await expect(page.locator('[data-notice]')).toContainText(
+      '“Words on the way” is deleted.',
+    );
+    expect(await me.stories()).toEqual([]);
+    await headerLink(page, 'Share your story');
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await step(page, 'Prepare your story');
+    await expect(notice).toHaveCount(0);
+    expect(await closeAsks(page)).toBeNull();
   });
 
   test('back online while the share page is open, a draft put away by “Share my …” saves by itself and its notice goes (REQ-SAV-007, REQ-SHR-170)', async ({
@@ -2336,10 +2525,12 @@ test.describe('behaviour', () => {
     });
     await page.evaluate((s) => {
       window.localStorage.setItem('e2e-session', s);
+      window.localStorage.setItem('e2e-person', 'user_e2eother');
     }, other);
     await first.leaveTab();
     await page.addInitScript((s) => {
       window.localStorage.setItem('e2e-session', s);
+      window.localStorage.setItem('e2e-person', 'user_e2eother');
     }, other);
     await page.reload();
     expect(

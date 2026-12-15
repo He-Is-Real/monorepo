@@ -24,7 +24,9 @@ import {
 import {
   type Commit,
   dirty,
+  forgetStory,
   forgetSubmitted,
+  isGone,
   readStored,
   removeStored,
   type Stored,
@@ -517,6 +519,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       try {
         story = await away.story(api, id);
       } catch (err) {
+        if (isGone(err)) forgetStory(owner, id);
         // Overtaken, or the flow gone: the failure is no longer this page's to show.
         if (!still()) return null;
         throw err;
@@ -526,7 +529,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       if (!still()) return null;
       return install(id, story, from.hold);
     },
-    [api, flush, install, isCurrent, token, away.story],
+    [api, flush, install, isCurrent, owner, token, away.story],
   );
 
   const reload = useCallback(async () => {

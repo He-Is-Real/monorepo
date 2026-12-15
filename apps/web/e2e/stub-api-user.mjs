@@ -116,6 +116,8 @@ const origins = (process.env.STUB_USER_ORIGINS ?? '')
   .filter(Boolean);
 const SESSION = /^Bearer e2e\.([A-Za-z0-9_-]{1,200})\.fixture$/;
 const FIXTURE_USER = 'user_e2efixture';
+/** The fixture person, or another one a test signs in (localStorage `e2e-person`). */
+const FIXTURE_PERSON = /^user_e2e[a-z0-9]{1,32}$/;
 /** The fixture token's session ('' for none), or null if it isn't the fixture person's. */
 function sessionOf(authorization) {
   const match = SESSION.exec(authorization ?? '');
@@ -124,7 +126,7 @@ function sessionOf(authorization) {
     const { sub, session } = JSON.parse(
       Buffer.from(match[1], 'base64url').toString('utf8'),
     );
-    if (sub !== FIXTURE_USER) return null;
+    if (!FIXTURE_PERSON.test(sub)) return null;
     return typeof session === 'string' && /^[a-z0-9-]{0,64}$/.test(session)
       ? session
       : null;

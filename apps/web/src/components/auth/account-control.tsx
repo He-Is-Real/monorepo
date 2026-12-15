@@ -221,6 +221,16 @@ export function SignInLink() {
 /** e2e only: the fixtures' signed-in person, as Clerk's user id. */
 export const E2E_FIXTURE_USER_ID = 'user_e2efixture';
 /**
+ * e2e only: who is signed in, as Clerk's user id names them everywhere on the page. The fixture
+ * person, unless a test puts another one in this browser (localStorage `e2e-person`).
+ */
+export const e2eFixturePerson = (): string => {
+  const other = window.localStorage.getItem('e2e-person');
+  return other && /^user_e2e[a-z0-9]{1,32}$/.test(other)
+    ? other
+    : E2E_FIXTURE_USER_ID;
+};
+/**
  * The fixture token: shaped like a session token (`header.payload.signature`, unsigned), whose
  * payload names the fixture person (`sub`, which the hearts check before sending) and, when a
  * test gives its browser one (localStorage `e2e-session`), its own session, so the stub keeps
@@ -229,7 +239,7 @@ export const E2E_FIXTURE_USER_ID = 'user_e2efixture';
 export const e2eFixtureToken = async (): Promise<string> => {
   const stored = window.localStorage.getItem('e2e-session');
   const session = stored && /^[a-z0-9-]{1,64}$/.test(stored) ? stored : '';
-  const payload = btoa(JSON.stringify({ sub: E2E_FIXTURE_USER_ID, session }))
+  const payload = btoa(JSON.stringify({ sub: e2eFixturePerson(), session }))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
@@ -296,8 +306,7 @@ export function FixtureSignedInAccount({
 }
 
 /**
- * e2e fixture: words not yet saved, for the fixture person as the share flow names them (its
- * token, share-client.tsx), with the stub api-user.
+ * e2e fixture: words not yet saved, for the fixture person, with the stub api-user.
  */
 function useFixtureKeptWords(
   userId: string | null | undefined,
@@ -307,8 +316,7 @@ function useFixtureKeptWords(
   const [owner, setOwner] = useState<string | null>();
   useEffect(() => {
     if (userId === undefined) return;
-    if (!userId) return setOwner(null);
-    void e2eFixtureToken().then(setOwner);
+    setOwner(userId && e2eFixturePerson());
   }, [userId]);
   const api = useMemo(
     () => (owner && apiUserUrl ? apiUser(apiUserUrl, e2eFixtureToken) : null),
