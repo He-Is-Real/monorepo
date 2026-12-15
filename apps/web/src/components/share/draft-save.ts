@@ -402,16 +402,26 @@ export async function saveDraft({
     setStatus('saving');
     const story = await api.story(id);
     if (!here() || moved()) return false;
-    if (story.status !== 'editing') {
-      forgetSubmitted(owner, id);
-      setStatus('submitted');
-      return false;
-    }
     const now = state.current;
     if (now.draftId === null) {
       follow(owner, null, id);
-      removeStored(owner, null);
+      // Its copy as not created goes (words typed meanwhile put it back), never another story's.
+      const copy = readStored(owner, null);
+      if (copy && copy.createKey === s.createKey) removeStored(owner, null);
       token.id = id; // the same draft, now with its id
+    }
+    if (story.status !== 'editing') {
+      forgetSubmitted(owner, id);
+      // Known by its id, so a save already asked for finds it sent, and never creates it again.
+      state.current = {
+        ...now,
+        draftId: id,
+        version: story.version,
+        createKey: null,
+        createSent: null,
+      };
+      setStatus('submitted');
+      return false;
     }
     const base = story.version === known.version ? asRead(now, story) : now;
     commit(

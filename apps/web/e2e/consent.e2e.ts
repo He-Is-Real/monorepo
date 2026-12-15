@@ -10,6 +10,7 @@ import {
   expectAllTargets,
   expectNoHorizontalOverflow,
   expectNotFoundPage,
+  watchStoriesOpening,
 } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
@@ -50,10 +51,6 @@ async function person(
 const tick = (page: Page, label: string | RegExp) =>
   page.locator('label').filter({ hasText: label }).click();
 const CONTINUE = { name: 'Continue', exact: true } as const;
-/** Stories after agreeing; on a small screen the list may already load more (`pages=`): timing. */
-const STORIES = new RegExp(
-  `^${WEB_SIGNED_IN_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/stories(\\?pages=\\d+)?$`,
-);
 
 test.describe('behaviour', () => {
   // eslint-disable-next-line no-empty-pattern
@@ -157,8 +154,10 @@ test.describe('behaviour', () => {
     await expect(text).toBeVisible();
 
     await tick(page, 'I agree to version 2 of the terms of use.');
+    const expectStoriesAtItsTop = await watchStoriesOpening(page);
     await page.getByRole('button', CONTINUE).click();
-    await expect(page).toHaveURL(STORIES);
+    await expect(page).toHaveURL(/\/stories/);
+    await expectStoriesAtItsTop(`${WEB_SIGNED_IN_URL}/stories`);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
     ]);
@@ -243,8 +242,10 @@ test.describe('behaviour', () => {
     await expect(changes).toHaveAttribute('aria-checked', 'false');
     await expect(form.locator('[data-legal-document]')).toBeVisible();
     await tick(page, 'I agree to version 2 of the terms of use.');
+    const expectStoriesAtItsTop = await watchStoriesOpening(page);
     await page.getByRole('button', CONTINUE).click();
-    await expect(page).toHaveURL(STORIES);
+    await expect(page).toHaveURL(/\/stories/);
+    await expectStoriesAtItsTop(`${WEB_SIGNED_IN_URL}/stories`);
     expect(await me.agreed()).toEqual([
       { document: 'terms-of-use', version: 2 },
       { document: 'terms-of-use', version: 2 },
@@ -482,6 +483,26 @@ test.describe('behaviour', () => {
     expect(await me.agreed()).toEqual([
       { document: 'testimony-consent', version: 3 },
     ]);
+  });
+
+  test('agreeing to the testimony consent with its text open returns to the top of Stories (REQ-CON-023)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { testimony: 1 });
+    await page.goto(
+      `${WEB_SIGNED_IN_URL}/consent/testimony?redirect_url=%2Fstories`,
+    );
+    const form = page.locator('[data-agreement="testimony-consent"]');
+    await form.getByText('Read the testimony consent (version 3)').click();
+    await form
+      .getByRole('switch', { name: 'Show what changed since version 1' })
+      .click();
+    await tick(page, 'I agree to version 3 of the testimony consent.');
+    const expectStoriesAtItsTop = await watchStoriesOpening(page);
+    await page.getByRole('button', CONTINUE).click();
+    await expect(page).toHaveURL(/\/stories/);
+    await expectStoriesAtItsTop(`${WEB_SIGNED_IN_URL}/stories`);
   });
 
   test('someone who never agreed to the testimony consent sees no banner', async ({

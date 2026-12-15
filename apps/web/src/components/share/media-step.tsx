@@ -8,9 +8,9 @@ import {
   Text,
 } from '@heisreal/web-ui';
 import type { MediaFacts } from '@/lib/video-shape';
+import { useLimitedField } from '@/lib/limited-field';
 import { ImagePanel, type ThumbnailVideo } from './image-panel';
 import { type MyStory, type ShareApi, TITLE_MAX } from './share-api';
-import { useLimitedField } from './limited-field';
 import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';

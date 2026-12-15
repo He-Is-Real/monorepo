@@ -163,6 +163,48 @@ export async function nearEndSettled(page: Page): Promise<boolean> {
 }
 
 /**
+ * Opening Stories from further down another page shows its top at once: never a place further
+ * down the list that then glides up, loading more stories on the way. `watchStoriesOpening` goes
+ * before the press, the check it returns after it.
+ */
+export async function watchStoriesOpening(page: Page) {
+  await page.evaluate(() => {
+    const tops: number[] = [];
+    (window as unknown as { storiesTops: number[] }).storiesTops = tops;
+    // Every frame with the list in the page: where its heading is on the screen. Not how far the
+    // page is scrolled: Next leaves that alone when the new page's top is on screen already.
+    const look = () => {
+      const heading = document
+        .querySelector('[data-near-end]')
+        ?.closest('main')
+        ?.querySelector('h1');
+      if (heading?.getClientRects().length)
+        tops.push(Math.round(heading.getBoundingClientRect().top));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  const loads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/more-stories')) loads.push(request.url());
+  });
+  return async (url: string) => {
+    await expect(page.locator('main ul.masonry > li').first()).toBeVisible();
+    await nearEndSettled(page);
+    const tops = await page.evaluate(
+      () => (window as unknown as { storiesTops: number[] }).storiesTops,
+    );
+    expect(tops.length, 'frames with the list in the page').toBeGreaterThan(0);
+    expect(
+      Math.min(...tops),
+      'highest the Stories heading was: above the screen if negative',
+    ).toBeGreaterThanOrEqual(0);
+    expect(loads, 'more stories loaded').toEqual([]);
+    await expect(page).toHaveURL(url);
+  };
+}
+
+/**
  * Records what a list's "loaded" live region (`[data-more-loaded]`) says, each change in turn,
  * from now on. Read with the function returned. Screen readers announce a change only, so a
  * page loaded after another must take it through something else (empty) and back.

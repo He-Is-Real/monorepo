@@ -8,9 +8,9 @@ import {
   Text,
   Textarea,
 } from '@heisreal/web-ui';
+import { useLimitedField } from '@/lib/limited-field';
 import { ImagePanel } from './image-panel';
 import { type ShareApi, TITLE_MAX } from './share-api';
-import { useLimitedField } from './limited-field';
 import { type HeadingRef, useLimits } from './share-steps';
 import { isEmpty, writeProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';

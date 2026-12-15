@@ -292,6 +292,28 @@ test.describe('moderation', () => {
     );
   });
 
+  test('an emoji counts as one character in the note, as the server counts it: 2,000 fit and are sent (REQ-MOD-056)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-emoji'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    await decisions(page).getByRole('button', { name: 'Send back' }).click();
+    const note = page.getByLabel('Your note to the person');
+    await note.fill('🙏'.repeat(2001));
+    await expect(note).toHaveValue('🙏'.repeat(2000));
+    await expect(decisions(page)).toContainText('2,000 / 2,000 characters');
+    // Full: typing in the middle adds nothing and takes nothing out.
+    await note.evaluate((el: HTMLTextAreaElement) =>
+      el.setSelectionRange(1000, 1000),
+    );
+    await page.keyboard.type('X');
+    await expect(note).toHaveValue('🙏'.repeat(2000));
+    await decisions(page).getByRole('button', { name: 'Send back' }).click();
+    await expect(notice(page)).toHaveText(
+      'Sent back. The person can read your note.',
+    );
+  });
+
   test('the first decision wins (D-1): the second moderator is told and the page refreshes (REQ-MOD-062, REQ-MOD-064)', async ({
     page,
   }) => {

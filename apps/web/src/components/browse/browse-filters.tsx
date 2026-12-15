@@ -7,8 +7,11 @@ import {
   type ReactNode,
   startTransition,
   useContext,
+  useEffect,
   useMemo,
   useOptimistic,
+  useRef,
+  useState,
 } from 'react';
 import type { StoryFormat } from '@heisreal/story-filters';
 import {
@@ -24,7 +27,9 @@ import {
   browseHref,
   FAVOURITES_PARAM,
   favouritesOn,
+  Q_MAX_CHARS,
 } from '@/lib/browse-query';
+import { useLimitedField } from '@/lib/limited-field';
 
 /** A filter's name over its control in the filters column and panel, as RadioGroup's. */
 export const FILTER_HEADING = cn(
@@ -73,15 +78,31 @@ export function BrowseSearch({ filters }: { filters: Filters }) {
       <label htmlFor="browse-q" className="sr-only">
         Search stories
       </label>
-      <SearchBox
-        id="browse-q"
-        name="q"
-        defaultValue={filters.q}
-        maxLength={200}
-        placeholder="Search stories…"
-        className="pl-4"
-      />
+      <SearchText initial={filters.q} />
     </Form>
+  );
+}
+
+/**
+ * The search box itself, starting again with the form (its key). Without JavaScript nothing limits
+ * what is typed; the page then searches for its first 200 characters (`sanitizeFilters`).
+ */
+function SearchText({ initial }: { initial: string }) {
+  const [text, setText] = useState(initial);
+  const box = useRef<HTMLInputElement>(null);
+  // Typed before the page's code ran: it stays, and is what the next key adds to.
+  useEffect(() => {
+    if (box.current) setText(box.current.value);
+  }, []);
+  return (
+    <SearchBox
+      ref={box}
+      id="browse-q"
+      name="q"
+      placeholder="Search stories…"
+      className="pl-4"
+      {...useLimitedField(text, Q_MAX_CHARS, setText)}
+    />
   );
 }
 

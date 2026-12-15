@@ -1,4 +1,4 @@
-import { limitInsert } from './share-api';
+import { limitInsert } from './limited-field';
 
 // A title box's edits limited to a number of characters (an emoji is one), as a native
 // maxLength limits them: only what was typed or pasted is cut (REQ-SHR-038).

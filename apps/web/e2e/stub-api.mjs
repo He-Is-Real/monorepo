@@ -27,7 +27,7 @@
 // port and not on the Go live port (404), so About's and Next Steps' players and their
 // placeholders are all seen.
 import { createHash } from 'node:crypto';
-import { createServer } from 'node:http';
+import { createServer as createHttpServer } from 'node:http';
 import { LEGAL_VERSIONS } from './legal-fixtures.mjs';
 
 const port = Number(process.env.STUB_PORT ?? 4310);
@@ -1142,6 +1142,13 @@ const handler = (mode) => (req, res) => {
     }),
   );
 };
+
+/**
+ * A server that never ends an idle connection: ending one as a test sends its next request on it
+ * fails that request with "socket hang up" (stub-disconnect.e2e.ts).
+ */
+const createServer = (onRequest) =>
+  createHttpServer({ keepAliveTimeout: 0 }, onRequest);
 
 createServer(handler('dev')).listen(port, '127.0.0.1');
 createServer(handler('live')).listen(livePort, '127.0.0.1');

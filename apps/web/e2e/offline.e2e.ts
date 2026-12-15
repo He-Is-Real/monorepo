@@ -124,12 +124,32 @@ test('signed in, the offer to add this device’s hearts sits above the offline 
   await page.goto(`${WEB_SIGNED_IN_URL}/about`);
   const prompt = page.locator('[data-device-hearts-prompt]');
   await expect(prompt).toBeVisible();
+  // The gap between the offer and the line under it, in every frame from here with the line there.
+  const gaps = await prompt.evaluateHandle((el) => {
+    const seen: number[] = [];
+    const look = () => {
+      const offer = el.querySelector(':scope > div');
+      const notice = document.querySelector('[data-offline-line] > div');
+      if (offer && notice)
+        seen.push(
+          notice.getBoundingClientRect().top -
+            offer.getBoundingClientRect().bottom,
+        );
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    return seen;
+  });
   await context.setOffline(true);
   await expect(line(page)).toHaveText('You’re offline.');
   await scrollToEnd(page);
   const offer = await prompt.locator('> div').boundingBox();
   const notice = await line(page).locator('> div').boundingBox();
   expect(offer!.y + offer!.height).toBeLessThanOrEqual(notice!.y);
+  // Nor did it cover the line for a moment before.
+  const seen = await gaps.evaluate((all) => all);
+  expect(seen.length, 'frames with the offline line').toBeGreaterThan(0);
+  expect(Math.min(...seen), 'the smallest gap').toBeGreaterThanOrEqual(0);
   for (const name of ['Not now', 'Add'])
     await expectUncovered(
       page,

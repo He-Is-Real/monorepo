@@ -1,10 +1,19 @@
 import { request as httpRequest } from 'node:http';
 import { expect, test } from './policy-watch';
-import { STUB_USER_PORT, STUB_USER_URL } from './servers';
+import {
+  STUB_CACHED_PORT,
+  STUB_DOWN_PORT,
+  STUB_LIVE_PORT,
+  STUB_PORT,
+  STUB_SLOW_PORT,
+  STUB_USER_PORT,
+  STUB_USER_URL,
+} from './servers';
 
 // The stub api-user (stub-api-user.mjs) outlives a client that drops its connection part-way
 // through sending a body: that one request ends and the next is served, so one cancelled
-// request can't fail every later test. One device: nothing here depends on the screen.
+// request can't fail every later test. Nor does any stub end a connection it keeps open for the
+// next request. One device: nothing here depends on the screen.
 
 // eslint-disable-next-line no-empty-pattern
 test.beforeEach(({}, info) => {
@@ -49,5 +58,25 @@ for (const [what, method, path, authorization] of [
       const res = await request.get(`${STUB_USER_URL}/health`);
       expect(res.status()).toBe(200);
     }
+  });
+}
+
+// Node's server ends a connection left idle for about 5 s, and says so in its Keep-Alive header. A
+// test that asks the stub again at that moment sends its request into a closing connection:
+// "socket hang up". A stub that never ends one sends no such header.
+for (const [name, port] of [
+  ['api-user', STUB_USER_PORT],
+  ['api-public-read', STUB_PORT],
+  ['api-public-read, live', STUB_LIVE_PORT],
+  ['api-public-read, down', STUB_DOWN_PORT],
+  ['api-public-read, cached', STUB_CACHED_PORT],
+  ['api-public-read, slow', STUB_SLOW_PORT],
+] as const) {
+  test(`the stub ${name} keeps an idle connection open for the next request`, async ({
+    request,
+  }) => {
+    const res = await request.get(`http://127.0.0.1:${port}/health`);
+    expect(res.headers()['connection']).toBe('keep-alive');
+    expect(res.headers()['keep-alive']).toBeUndefined();
   });
 }
