@@ -10,8 +10,8 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
  * one layer down, under the recorder (z-50, earlier in the page), so it never covers the
  * recorder's buttons (Codex, #451 round 2). While the recorder fills the screen the page outside it
  * is inert (keyboard and screen readers stay in it): the offer too, but not the lower layer, which
- * shows over the recorder and takes no presses, so its notices are still read out. Neither layer takes presses; only the boxes that ask
- * for them do. Each shown box brings its own 8 px top gap.
+ * shows over the recorder, so its notices are still read out and the restart notice's Copy still
+ * takes presses. Neither layer takes presses; only the boxes that ask for them do. Each shown box brings its own 8 px top gap.
  *
  * Page-level styling (styling order step 4): there is no library piece for a fixed bottom area.
  */

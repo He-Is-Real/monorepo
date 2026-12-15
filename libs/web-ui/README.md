@@ -265,8 +265,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   buttons below it, in white. On a phone (under 640 px) it fills the screen inside the safe areas;
   from 640 px it is a 16:9 box in the page. `fill={false}` for sound alone (a box in the page).
   While it fills the screen, everything outside it is `inert`, so keyboard and screen-reader
-  focus stay in it; a notice that shows over it and takes no presses (the offline line) carries
-  the `OVER_CAMERA_FRAME` attribute to stay readable.
+  focus stay in it; a notice that shows over it (the offline line, the restart notice and its
+  Copy) carries the `OVER_CAMERA_FRAME` attribute to stay readable and reachable.
   Its buttons are `cameraButtonVariants({ kind })`: `main` white (Record, Stop), `quiet` a white
   outline (Pause, Flip, Back).
 - `Icon`: the site's line icons (Joel, 9 December 2026: never an emoji or a text symbol for an

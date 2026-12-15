@@ -40,16 +40,29 @@ export interface CameraFrameProps {
   className?: string;
 }
 
-/** Elements that stay reachable over a full-screen frame mark themselves with this (no presses, only notices). */
+/** Notices shown over a full-screen frame mark themselves with this, so they and their controls stay reachable. */
 export const OVER_CAMERA_FRAME = 'data-over-camera-frame';
+
+/** Whether something is in the top layer: an open modal `<dialog>`, a full-screen element or an open popover. */
+function topLayerOpen(): boolean {
+  for (const selector of [':modal', ':popover-open', 'dialog[open]'])
+    try {
+      if (document.querySelector(selector)) return true;
+    } catch {
+      // A browser that doesn't know the selector has nothing open of that kind.
+    }
+  return false;
+}
 
 /**
  * Makes everything outside `frame` inert (out of the keyboard's and screen readers' reach): the
  * siblings of the frame and of each of its ancestors up to `<body>`. Leaves alone what was
- * already inert and what is marked `OVER_CAMERA_FRAME`. Returns the undo.
+ * already inert and what is marked `OVER_CAMERA_FRAME`. If focus was in what it made inert, it
+ * moves to the frame's first control. Returns the undo.
  */
 function inertOutside(frame: HTMLElement): () => void {
   const made: HTMLElement[] = [];
+  const focused = document.activeElement;
   for (
     let node: HTMLElement = frame;
     node.parentElement && node !== document.body;
@@ -59,19 +72,73 @@ function inertOutside(frame: HTMLElement): () => void {
       if (
         sibling === node ||
         !(sibling instanceof HTMLElement) ||
-        sibling.inert ||
+        sibling.hasAttribute('inert') ||
         sibling.hasAttribute(OVER_CAMERA_FRAME) ||
         ['SCRIPT', 'STYLE', 'TEMPLATE', 'LINK', 'META'].includes(
           sibling.tagName,
         )
       )
         continue;
-      sibling.inert = true;
+      sibling.setAttribute('inert', '');
       made.push(sibling);
     }
   }
+  if (focused && made.some((el) => el.contains(focused)))
+    frame
+      .querySelector<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      ?.focus();
   return () => {
-    for (const el of made) el.inert = false;
+    for (const el of made) el.removeAttribute('inert');
+  };
+}
+
+/**
+ * One owner of the page's inert state for every full-screen frame (Codex, #473 round 1). The
+ * newest frame wanting it is the one kept live; the page comes back only when the last frame
+ * lets go. While anything is in the top layer (a modal dialog such as the leave question, a
+ * full-screen element, a popover) nothing is made inert: the browser already keeps focus in a
+ * modal, and making it or its ancestors inert would leave it open with nothing pressable.
+ * Checked again whenever a dialog or popover opens or closes, or one comes or goes.
+ */
+const frames: HTMLElement[] = [];
+let undo: (() => void) | null = null;
+let watch: MutationObserver | null = null;
+
+function refresh() {
+  undo?.();
+  undo = null;
+  const top = frames.at(-1);
+  if (top && !topLayerOpen()) undo = inertOutside(top);
+}
+
+function claimFullScreen(frame: HTMLElement): () => void {
+  frames.push(frame);
+  if (!watch && typeof MutationObserver === 'function') {
+    let held = topLayerOpen();
+    watch = new MutationObserver(() => {
+      const now = topLayerOpen();
+      if (now === held) return;
+      held = now;
+      refresh();
+    });
+    watch.observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['open', 'popover'],
+    });
+  }
+  refresh();
+  return () => {
+    const at = frames.lastIndexOf(frame);
+    if (at !== -1) frames.splice(at, 1);
+    refresh();
+    if (frames.length === 0) {
+      watch?.disconnect();
+      watch = null;
+    }
   };
 }
 
@@ -91,16 +158,16 @@ function useInertOutside(
     if (!fill || !el || typeof window.matchMedia !== 'function') return;
     // Tailwind's `sm` (40rem): from there the frame is a box in the page.
     const wide = window.matchMedia('(min-width: 40rem)');
-    let undo: (() => void) | null = null;
+    let release: (() => void) | null = null;
     const apply = () => {
-      undo?.();
-      undo = wide.matches ? null : inertOutside(el);
+      release?.();
+      release = wide.matches ? null : claimFullScreen(el);
     };
     apply();
     wide.addEventListener('change', apply);
     return () => {
       wide.removeEventListener('change', apply);
-      undo?.();
+      release?.();
     };
   }, [frame, fill]);
 }

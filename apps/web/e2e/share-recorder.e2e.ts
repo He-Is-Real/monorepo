@@ -1124,13 +1124,23 @@ test('a leave question open as the screen narrows to a phone’s stays usable; a
   const stay = dialog.getByRole('button', { name: 'Stay' }).last();
   await stay.focus();
   await expect(stay).toBeFocused();
-  for (let i = 0; i < 6; i++) {
+  // Tab goes round the question's controls (or out to the browser's own, nothing focused),
+  // never to the page or the recorder, and comes back to Stay.
+  await dialog.getByRole('button').first().focus();
+  let backToStay = false;
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     expect(
-      await dialog.evaluate((el) => el.contains(document.activeElement)),
+      await dialog.evaluate(
+        (el) =>
+          el.contains(document.activeElement) ||
+          document.activeElement === document.body,
+      ),
       `Tab ×${i + 1} stays in the question`,
     ).toBe(true);
+    backToStay ||= await stay.evaluate((el) => el === document.activeElement);
   }
+  expect(backToStay, 'Tab reaches Stay').toBe(true);
   await stay.click();
   await expect(dialog).toBeHidden();
   // Back at the recorder: the page it covers is inert, and focus is in the recorder.
