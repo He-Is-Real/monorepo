@@ -13,9 +13,9 @@ name: OpenTofu apply
 #     review).
 #   - One run at a time (one concurrency group, never cancelled in progress). GitHub keeps at
 #     most one pending run and drops older pending ones; nothing is lost, because...
-#   - ...every run plans every root (gcp, cluster, bunny, stripe, axiom; images only when dispatched
-#     with `images`; never bootstrap, which is local-only). Unchanged roots plan "No changes"
-#     and skip their apply.
+#   - ...every run plans every root (gcp, cluster, bunny, stripe, axiom, cloudflare; images only
+#     when dispatched with `images`; never bootstrap or org, which are local-only). Unchanged
+#     roots plan "No changes" and skip their apply.
 #   - One target per run: `target` resolves main's HEAD once and every job checks out that SHA
 #     ($GITHUB_SHA and workflow_run.head_sha are never used). Main may have moved past the
 #     merge that started the run, so `target` then waits for the target's own Release Images and
@@ -27,8 +27,9 @@ name: OpenTofu apply
 #     is still main's newest and their applies follow. gcp applies after bunny (bunny grants gcp's
 #     services access to keys they read). stripe (donations' Stripe sandbox objects) and axiom
 #     (the logs dataset) depend on nothing and nothing waits on them.
-#     Wave 2: cluster (and images) read gcp's outputs. When gcp's plan changes nothing but Cloud
-#     Run images and no output (tools/scripts/tf-wave2.sh says `early`), they plan as soon as
+#     Wave 2: cluster, cloudflare (the worker shell's tunnels, #418) and images read gcp's
+#     outputs; cloudflare's jobs are cluster's with the root's name and its token masked. When
+#     gcp's plan changes nothing but Cloud Run images and no output (tools/scripts/tf-wave2.sh says `early`), they plan as soon as
 #     gcp's plan is ready, beside the CI wait (plan-cluster, plan-images); otherwise, or when
 #     gcp's plan fails, they plan after gcp's apply, against its fresh outputs
 #     (plan-cluster-late, plan-images-late; CIT4 D, 12 December 2026). Either way go-2 waits
@@ -56,12 +57,14 @@ name: OpenTofu apply
 # Recover from anything (a failed or superseded run, a failed CI or Release Images once
 # re-run green): dispatch this workflow. A re-run of Release Images starts a run by itself.
 #
-# Public repository: logs are world-readable. gcp, cluster and images plans hold no secrets and
-# go to the log. Bunny output never does: the jobs mask the Bunny keys, keep raw output in
+# Public repository: logs are world-readable. gcp, cluster, cloudflare and images plans hold no
+# secrets and go to the log (cloudflare's API token is read ephemerally and masked; its tunnel
+# tokens never enter state: tools/scripts/worker-tunnel-token.sh copies them straight into
+# Secret Manager). Bunny output never does: the jobs mask the Bunny keys, keep raw output in
 # gs://heisreal-dev-tfstate/dev/bunny/logs/ and publish only `tf.sh bunny plan-summary`. No
 # Bunny plan is ever an artifact.
 #
-# Identities: tf-deployer (gcp, cluster, images, stripe, axiom) and tf-bunny (bunny) are available only to
+# Identities: tf-deployer (gcp, cluster, images, stripe, axiom, cloudflare) and tf-bunny (bunny) are available only to
 # this file and tofu-drift.yml on main (deploy_gate and bunny_gate in modules/bootstrap).
 
 on:
@@ -735,6 +738,72 @@ jobs:
       object: ${{ steps.plan.outputs.object }}
     steps: *plan-cluster-steps
 
+  # The worker shell's Cloudflare tunnels (#418): reads gcp's worker machines and the
+  # media-worker identity, so wave 2 like cluster, with its API token masked before tofu runs.
+  plan-cloudflare:
+    needs: [target, plan-gcp]
+    if: needs.plan-gcp.outputs.wave2 == 'early'
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.target.outputs.sha }}
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (tf-deployer)
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      object: ${{ steps.plan.outputs.object }}
+    steps: &plan-cloudflare-steps
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: ./.github/actions/tofu
+        with:
+          service_account: ${{ env.DEPLOYER }}
+      - run: tools/scripts/tf.sh cloudflare-mask
+      - run: tools/scripts/tf.sh cloudflare init -input=false
+      - id: plan
+        run: |
+          code=0
+          tools/scripts/tf.sh cloudflare plan -input=false -detailed-exitcode -out="$RUNNER_TEMP/tfplan" -no-color || code=$?
+          main="$(git ls-remote origin refs/heads/main | cut -f1)"
+          {
+            echo "### dev/cloudflare at \`$SHA\`"
+            [ "$main" = "$SHA" ] || echo "**⚠ superseded by $main: this run applies nothing; the next run plans again.**"
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$code" in
+          0)
+            echo changes=false >> "$GITHUB_OUTPUT"
+            echo 'No changes.' >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          2)
+            # Per job: after a gcp re-plan both timings run, and only the late plan may apply.
+            object="$PLANS/cloudflare/$RUN-$GITHUB_JOB.tfplan"
+            gcloud storage cp --no-user-output-enabled "$RUNNER_TEMP/tfplan" "$object"
+            { echo changes=true; echo "object=$object"; } >> "$GITHUB_OUTPUT"
+            { echo '```'; tools/scripts/tf.sh cloudflare plan-summary "$RUNNER_TEMP/tfplan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            ;;
+          *)
+            echo "plan failed (exit $code)" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+            ;;
+          esac
+
+  plan-cloudflare-late:
+    needs: [target, plan-gcp, apply-gcp, stage-gcp, go-1]
+    if: >-
+      always() && (needs.plan-gcp.outputs.wave2 != 'early' || needs.apply-gcp.outputs.replanned == 'true') && needs.stage-gcp.outputs.result == 'ok' &&
+      (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true'))
+    runs-on: ubuntu-latest
+    env:
+      SHA: ${{ needs.target.outputs.sha }}
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (tf-deployer)
+    outputs:
+      changes: ${{ steps.plan.outputs.changes }}
+      object: ${{ steps.plan.outputs.object }}
+    steps: *plan-cloudflare-steps
+
   # Snapshot images (apps-scratch), opt-in: planning builds every app and the apply pushes
   # development builds. Releases to apps stay with images.yml.
   plan-images:
@@ -832,6 +901,8 @@ jobs:
       - go-1
       - plan-cluster
       - plan-cluster-late
+      - plan-cloudflare
+      - plan-cloudflare-late
       - plan-images
       - plan-images-late
     # A skipped plan job (the other timing, or images not requested) has no `changes`, so only
@@ -842,6 +913,9 @@ jobs:
       ((needs.plan-cluster.result == 'success' && needs.plan-cluster.outputs.changes == 'true' &&
       needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-cluster-late.result == 'success' && needs.plan-cluster-late.outputs.changes == 'true') ||
+      (needs.plan-cloudflare.result == 'success' && needs.plan-cloudflare.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
+      (needs.plan-cloudflare-late.result == 'success' && needs.plan-cloudflare-late.outputs.changes == 'true') ||
       (needs.plan-images.result == 'success' && needs.plan-images.outputs.changes == 'true' &&
       needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-images-late.result == 'success' && needs.plan-images-late.outputs.changes == 'true'))
@@ -892,6 +966,49 @@ jobs:
           tools/scripts/tf.sh cluster init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
           tools/scripts/tf-apply.sh cluster "$RUNNER_TEMP/tfplan"
+      # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
+      # Unused plans expire through the bucket's 7-day lifecycle rule.
+      - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
+
+  # Exactly one of plan-cloudflare and plan-cloudflare-late ran (the other's outputs are empty).
+  # A new tunnel's token goes to Secret Manager during the apply (worker-tunnel-token.sh).
+  apply-cloudflare:
+    needs:
+      [
+        target,
+        ci,
+        plan-gcp,
+        apply-gcp,
+        plan-cloudflare,
+        plan-cloudflare-late,
+        go-2,
+      ]
+    if: >-
+      always() && needs.ci.result == 'success' &&
+      ((needs.plan-cloudflare.result == 'success' && needs.plan-cloudflare.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
+      (needs.plan-cloudflare-late.result == 'success' && needs.plan-cloudflare-late.outputs.changes == 'true')) &&
+      needs.go-2.result == 'success' && needs.go-2.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (tf-deployer)
+    env:
+      OBJECT: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cloudflare.outputs.object || needs.plan-cloudflare-late.outputs.object }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+      - uses: ./.github/actions/tofu
+        with:
+          service_account: ${{ env.DEPLOYER }}
+      - run: tools/scripts/tf.sh cloudflare-mask
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
+      - run: |
+          tools/scripts/tf.sh cloudflare init -input=false
+          gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh cloudflare "$RUNNER_TEMP/tfplan"
       # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
@@ -978,6 +1095,46 @@ jobs:
           result="$(tools/scripts/tf-stage.sh "$PREV" true "$PLAN" "$CHANGES" "$GO" "$APPLY")"
           echo "result=$result" >> "$GITHUB_OUTPUT"
           echo "cluster: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Summary only: nothing waits on cloudflare.
+  stage-cloudflare:
+    needs:
+      - target
+      - plan-gcp
+      - apply-gcp
+      - stage-gcp
+      - go-1
+      - plan-cloudflare
+      - plan-cloudflare-late
+      - go-2
+      - apply-cloudflare
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      result: ${{ steps.stage.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.target.outputs.sha }}
+          sparse-checkout: tools/scripts
+      - id: stage
+        env:
+          PREV: >-
+            ${{ (needs.stage-gcp.outputs.result == 'ok' &&
+            (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true')))
+            && 'ok' || 'blocked: wave 1' }}
+          # The plan job plan-gcp's `wave2` chose, or -late after a gcp re-plan; result and changes
+          # are never empty when chosen, so && || is safe.
+          PLAN: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cloudflare.result || needs.plan-cloudflare-late.result }}
+          CHANGES: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cloudflare.outputs.changes || needs.plan-cloudflare-late.outputs.changes }}
+          GO: ${{ needs.go-2.outputs.go }}
+          APPLY: ${{ needs.apply-cloudflare.result }}
+        run: |
+          result="$(tools/scripts/tf-stage.sh "$PREV" true "$PLAN" "$CHANGES" "$GO" "$APPLY")"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "cloudflare: $result" | tee -a "$GITHUB_STEP_SUMMARY"
 
   stage-images:
     needs:
@@ -1106,6 +1263,8 @@ jobs:
       - plan-axiom
       - plan-cluster
       - plan-cluster-late
+      - plan-cloudflare
+      - plan-cloudflare-late
       - plan-images
       - plan-images-late
       - apply-gcp
@@ -1113,12 +1272,14 @@ jobs:
       - apply-stripe
       - apply-axiom
       - apply-cluster
+      - apply-cloudflare
       - apply-images
       - stage-gcp
       - stage-bunny
       - stage-stripe
       - stage-axiom
       - stage-cluster
+      - stage-cloudflare
       - stage-images
     if: >-
       always() && (needs.go-1.outputs.go == 'false' || needs.go-2.outputs.go == 'false')
@@ -1141,6 +1302,9 @@ jobs:
           CLUSTER: >-
             ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.result || needs.plan-cluster-late.result }},${{
             (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }},${{ needs.apply-cluster.result }}
+          CLOUDFLARE: >-
+            ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cloudflare.result || needs.plan-cloudflare-late.result }},${{
+            (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cloudflare.outputs.changes || needs.plan-cloudflare-late.outputs.changes }},${{ needs.apply-cloudflare.result }}
           IMAGES: >-
             ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.result || needs.plan-images-late.result }},${{
             (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.outputs.changes || needs.plan-images-late.outputs.changes }},${{ needs.apply-images.result }}
@@ -1151,7 +1315,7 @@ jobs:
           {
             read -r message
             read -r advice
-          } < <(tools/scripts/tf-superseded.sh "$newer" "gcp=$GCP" "bunny=$BUNNY" "stripe=$STRIPE" "axiom=$AXIOM" "cluster=$CLUSTER" "images=$IMAGES")
+          } < <(tools/scripts/tf-superseded.sh "$newer" "gcp=$GCP" "bunny=$BUNNY" "stripe=$STRIPE" "axiom=$AXIOM" "cluster=$CLUSTER" "cloudflare=$CLOUDFLARE" "images=$IMAGES")
           echo "::warning title=Superseded::$message"
           {
             echo "### ⚠ $message"

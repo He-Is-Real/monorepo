@@ -17,7 +17,7 @@
 # The tunnel token never enters state: Cloudflare makes the tunnel's secret, and the token is
 # read from Cloudflare's API and written straight into Secret Manager by
 # tools/scripts/worker-tunnel-token.sh, run once per tunnel by the terraform_data below. Applied
-# by a developer, as tf-deployer (not yet by tofu-apply.yml):
+# by tofu-apply.yml after merge (wave 2, after gcp), as tf-deployer; a developer, locally:
 #
 #   tools/scripts/tf.sh cloudflare init
 #   tools/scripts/tf.sh cloudflare plan -out=/tmp/cloudflare.tfplan

@@ -22,9 +22,12 @@ unsure() {
 
 # The tests' latest start: run_started_at is the latest attempt's, and a re-run of an older run
 # starts it again, so take the latest across the newest 100 runs. A re-run of an even older run
-# is missed, which only makes `since` earlier (an extra test run).
+# is missed, which only makes `since` earlier (an extra test run). Only runs a deploy dispatched
+# count (actor github-actions[bot]: tofu-apply.yml dispatches with its GITHUB_TOKEN, and a re-run
+# keeps the actor). A run by hand may test a branch, or be cancelled, so it never stands in for a
+# deploy's tests (#94).
 since="$(api 'workflows/dev-behavioural-tests.yml/runs?per_page=100' \
-  '[.workflow_runs[].run_started_at] | max // "1970-01-01T00:00:00Z"')" ||
+  '[.workflow_runs[] | select(.actor.login == "github-actions[bot]") | .run_started_at] | max // "1970-01-01T00:00:00Z"')" ||
   unsure "couldn't list the Dev behavioural tests runs"
 
 # Runs are listed newest first. Read pages until one reaches runs created before `since`: runs

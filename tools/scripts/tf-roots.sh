@@ -4,9 +4,9 @@
 #
 #   tools/scripts/tf-roots.sh changed <base> <head>
 #
-# Prints one root per line in plan order (gcp images cluster bunny stripe axiom), then cloudflare,
-# bootstrap and org (notices only: they are planned and applied locally). bunny, stripe and axiom
-# are notices too: PRs never plan them (tofu-plan.yml). Runs `git diff <base>...<head>` in the current
+# Prints one root per line in plan order (gcp images cluster bunny stripe axiom cloudflare), then
+# bootstrap and org (notices only: they are planned and applied locally). bunny, stripe, axiom and
+# cloudflare are notices too: PRs never plan them (tofu-plan.yml). Runs `git diff <base>...<head>` in the current
 # repository, so both commits must be fetched.
 # Exit codes: 64 usage, otherwise git's.
 set -euo pipefail
@@ -34,11 +34,11 @@ while IFS= read -r file; do
   "$tf"/live/dev/stripe/* | "$tf"/modules/stripe/*) selected[stripe]=1 ;;
   "$tf"/live/dev/axiom/*) selected[axiom]=1 ;;
   "$tf"/live/dev/cloudflare/* | "$tf"/modules/cloudflare/* | tools/scripts/worker-tunnel-token.sh) selected[cloudflare]=1 ;;
-  "$tf"/live/dev/images/* | tools/scripts/image-tag.sh) selected[images]=1 ;;
+  "$tf"/live/dev/images/* | tools/scripts/image-tag.sh | tools/scripts/image-services.*) selected[images]=1 ;;
   "$tf"/live/dev/bootstrap/* | "$tf"/modules/bootstrap/*) selected[bootstrap]=1 ;;
   "$tf"/live/org/* | "$tf"/modules/org/*) selected[org]=1 ;;
   tools/scripts/tf*.sh | .github/actions/tofu/* | .github/workflows/tofu-*.yml | mise.toml)
-    selected[gcp]=1 selected[cluster]=1 selected[bunny]=1 selected[stripe]=1 selected[axiom]=1
+    selected[gcp]=1 selected[cluster]=1 selected[bunny]=1 selected[stripe]=1 selected[axiom]=1 selected[cloudflare]=1
     ;;
   esac
 done <<< "$files"

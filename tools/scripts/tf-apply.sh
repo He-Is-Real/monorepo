@@ -31,9 +31,9 @@ usage() {
 [ $# -eq 2 ] || [ $# -eq 3 ] || usage
 root="$1" plan="$2" log="${3:-}"
 case "$root" in
-gcp | cluster | bunny | stripe | axiom) ;;
+gcp | cluster | bunny | stripe | axiom | cloudflare) ;;
 *)
-  echo "tf-apply.sh: '$root' is not a dev root this applies (gcp, cluster, bunny, stripe, axiom)" >&2
+  echo "tf-apply.sh: '$root' is not a dev root this applies (gcp, cluster, bunny, stripe, axiom, cloudflare)" >&2
   exit 64
   ;;
 esac

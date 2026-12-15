@@ -173,6 +173,9 @@ module "bunny" {
 
   # Where the library's videos live (Bunny made it with library 789855).
   stream_storage_zone = { id = 2014507, name = "vz-bd66cea0-80b" }
+  # ...and its pull zone, as a known value so a library change leaves the Stream token key's
+  # secret alone (#106). The library checks it is its own.
+  stream_pullzone_id = 6862352
 
   depends_on = [terraform_data.never_public]
 }
