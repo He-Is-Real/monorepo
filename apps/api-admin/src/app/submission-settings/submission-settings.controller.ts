@@ -176,7 +176,7 @@ export class SubmissionSettingsController {
   /**
    * UpdateSubmissionSettings: every limit, at the version read (If-Match; 412 if someone saved
    * since, 428 if missing). One transaction checks the version and writes; two admins saving
-   * at once conflict at commit, and the loser gets 412 too.
+   * at once conflict at commit, and the loser's retry gets 412 too.
    */
   @Put()
   @RequiresRole('Admin')

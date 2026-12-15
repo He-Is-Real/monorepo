@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  isTransactionConflict,
   requireWritten,
+  retryOnConflict,
   runQuery,
   SURREAL,
 } from '@heisreal/database';
@@ -38,8 +38,9 @@ export class SubmissionSettingsStore {
   /**
    * Saves every limit at `version`, naming `user` and their `role`; answers the new version.
    * One transaction checks the version and writes: `stale` when someone saved since (two
-   * admins saving at once conflict at commit, and the loser is stale too), `missing` when there
-   * is no record.
+   * admins saving at once conflict at commit, and the loser's retry finds the new version),
+   * `missing` when there is no record. A conflict that outlasts the retries is thrown: the
+   * normal error.
    */
   async save(input: {
     settings: Record<string, number>;
@@ -49,9 +50,11 @@ export class SubmissionSettingsStore {
   }): Promise<{ version: number } | 'stale' | 'missing'> {
     let results: unknown[];
     try {
-      results = (await runQuery(
-        this.db,
-        `BEGIN TRANSACTION;
+      results = (await retryOnConflict(
+        () =>
+          runQuery(
+            this.db,
+            `BEGIN TRANSACTION;
          LET $v = (SELECT VALUE version FROM ONLY submissionSettings:current);
          IF $v = NONE { THROW 'settings_cmd:not_found' };
          IF $v != $version { THROW 'settings_cmd:stale_version' };
@@ -59,17 +62,14 @@ export class SubmissionSettingsStore {
            MERGE object::extend($settings, { changedBy: $user, changedByRole: $role })
            RETURN version;
          COMMIT TRANSACTION;`,
-        input,
+            input,
+          ),
+        { record: 'submissionSettings:current' },
       )) as unknown[];
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (message.includes('settings_cmd:not_found')) return 'missing';
-      if (
-        message.includes('settings_cmd:stale_version') ||
-        isTransactionConflict(err)
-      ) {
-        return 'stale';
-      }
+      if (message.includes('settings_cmd:stale_version')) return 'stale';
       throw err;
     }
     return requireWritten<{ version: number }>(

@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  isTransactionConflict,
   retryOnConflict,
   requireWritten,
   runQuery,
@@ -74,7 +73,8 @@ export class ThemesStore {
 
   /**
    * Writes `changes` at `version` (see SAVE_SQL), naming `user` and their `role`; answers the new
-   * version, or `stale` when anyone saved since, including at the same moment.
+   * version, or `stale` when anyone saved since, including at the same moment. A conflict that
+   * outlasts the retries says nothing about another save, so it is thrown: the normal error.
    */
   async save(
     changes: ThemeChanges,
@@ -91,12 +91,7 @@ export class ThemesStore {
       )) as unknown[];
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      if (
-        message.includes('themes_cmd:stale_version') ||
-        isTransactionConflict(err)
-      ) {
-        return 'stale';
-      }
+      if (message.includes('themes_cmd:stale_version')) return 'stale';
       throw err;
     }
     return requireWritten<{ version: number }>(

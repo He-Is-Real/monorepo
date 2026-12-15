@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  isTransactionConflict,
   requireWritten,
+  retryOnConflict,
   runQuery,
   SURREAL,
 } from '@heisreal/database';
@@ -53,8 +53,9 @@ export class LegalDocumentsStore {
   /**
    * Saves `content` as version `version` of `document`, naming `user` as its publisher; the
    * database sets its release date. `changed` when it is refused: the database refuses a version
-   * that isn't one after the latest (`legal_version_number`); a record that already exists or a
-   * transaction conflict means another admin saved that number at the same moment.
+   * that isn't one after the latest (`legal_version_number`), or the number is already taken.
+   * Two admins saving one number at once conflict at commit, and the loser's retry is refused
+   * that way. A conflict that outlasts the retries is thrown: the normal error.
    */
   async publish(
     document: DocumentName,
@@ -63,21 +64,25 @@ export class LegalDocumentsStore {
   ): Promise<VersionRow | 'changed'> {
     let results: unknown[];
     try {
-      results = await runQuery(
-        this.db,
-        `BEGIN TRANSACTION;
+      results = await retryOnConflict(
+        () =>
+          runQuery(
+            this.db,
+            `BEGIN TRANSACTION;
          LET $row = (CREATE ONLY type::record($table, $version)
              CONTENT { content: $content, publishedBy: $user }
            RETURN record::id(id) AS version, release_date, id);
          IF $row = NONE { THROW 'the legal text version was not written' };
          $row;
          COMMIT TRANSACTION;`,
-        {
-          table: DOCUMENTS[document],
-          version: input.version,
-          content: input.content,
-          user,
-        },
+            {
+              table: DOCUMENTS[document],
+              version: input.version,
+              content: input.content,
+              user,
+            },
+          ),
+        { record: `${DOCUMENTS[document]}:${input.version}` },
       );
     } catch (err) {
       if (isSaveRefusal(err)) return 'changed';
@@ -93,8 +98,6 @@ export class LegalDocumentsStore {
 function isSaveRefusal(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err);
   return (
-    /\blegal_version_number:/.test(message) ||
-    /already exists/.test(message) ||
-    isTransactionConflict(err)
+    /\blegal_version_number:/.test(message) || /already exists/.test(message)
   );
 }

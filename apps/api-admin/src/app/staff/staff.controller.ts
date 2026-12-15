@@ -16,11 +16,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import {
-  DatabaseQueryError,
-  isTransactionConflict,
-  retryOnConflict,
-} from '@heisreal/database';
+import { DatabaseQueryError, retryOnConflict } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import { SecretsService } from '@heisreal/secrets';
@@ -225,9 +221,10 @@ export class Staff {
         record: `staffMember:${email}`,
       });
     } catch (err) {
-      // Put Clerk back as the table still says, then refuse.
+      // Put Clerk back as the table still says, then refuse. Only the database's own word says
+      // it was the last Admin; a conflict that outlasted its retries is the normal error.
       await this.toClerkAsTable(email);
-      if (isLastAdmin(err) || isTransactionConflict(err)) throw lastAdmin();
+      if (isLastAdmin(err)) throw lastAdmin();
       throw err;
     }
   }
