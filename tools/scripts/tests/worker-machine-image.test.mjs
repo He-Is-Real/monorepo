@@ -598,3 +598,35 @@ test('a lock path that is a link is never written through: the build does not st
   assert.deepEqual(started(folder), []);
   assert.equal(readFileSync(target, 'utf8'), 'untouched');
 });
+
+test("a build's name stays in the lock file until its tag is gone too: when untag fails, the next build tries again", async (t) => {
+  const { lock } = setup(t);
+  const bin = join(work, `bin-${(n += 1)}`);
+  mkdirSync(bin);
+  // A podman with the build's tag (the file `tag`) that cannot take it off while `broken` exists;
+  // removing the container always works.
+  writeFileSync(
+    join(bin, 'podman'),
+    `#!/bin/sh
+cd "${bin}"
+case "$1 $2" in
+untag*) [ ! -e broken ] && rm tag ;;
+"image exists") [ -e tag ] ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  for (const file of ['tag', 'broken']) writeFileSync(join(bin, file), '');
+  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}` };
+  const build = () => buildHoldingLock({ lock, env, command: ['true'] });
+
+  assert.equal(await build(), '');
+  assert.match(
+    readFileSync(lock, 'utf8'),
+    /^worker-image-build-[0-9a-f]{16}\n$/,
+  );
+  rmSync(join(bin, 'broken'));
+  assert.equal(await build(), '');
+  assert.equal(existsSync(join(bin, 'tag')), false);
+  assert.equal(readFileSync(lock, 'utf8'), '');
+});

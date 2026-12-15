@@ -120,7 +120,7 @@ const podman = (...args) =>
 
 /**
  * Removes what the builds named in the lock file left, and those in also → the names whose
- * container could not be removed, which stay in the file.
+ * container or tag is not confirmed gone, which stay in the file for the next build to try again.
  */
 function removeLeftovers(...also) {
   const names = [...new Set([...listedBuilds(), ...also])].filter((n) =>
@@ -129,8 +129,12 @@ function removeLeftovers(...also) {
   return names.filter((name) => {
     const base = `localhost/${name}:base`;
     // With the name given twice, only that name is taken off the image.
-    podman('untag', base, base);
-    return podman('rm', '-f', '-i', `${name}-working-container`) !== 0;
+    // untag also fails when there is no such tag; `image exists` answers 1 only then.
+    const untagged =
+      podman('untag', base, base) === 0 ||
+      podman('image', 'exists', base) === 1;
+    const removed = podman('rm', '-f', '-i', `${name}-working-container`) === 0;
+    return !(untagged && removed);
   });
 }
 
