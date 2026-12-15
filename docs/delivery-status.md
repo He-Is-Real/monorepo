@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-14
+Where the build is, in plain words. **Last updated:** 2026-12-15
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -276,5 +276,8 @@ Bring in the 24 existing testimonies. Before that:
 - **Dev servers sit in one London zone** until the Google billing account is upgraded.
 - **Old encrypted copies of our cloud set-up:** two are left and expire on their own around 7
   December 2026; check then that they're gone.
+- **Automatic dependency updates stopped on 13 November.** The settings are fine and run
+  cleanly by hand, but the hosted update service has not run on our code since; waits for Joel to
+  check its page on Mend's website. Security alerts found since then are fixed by hand.
 - **Before anything is posted to social media**, Joel decides how a deleted story is taken down
   from our own channels. Nothing posts yet.
