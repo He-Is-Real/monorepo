@@ -124,3 +124,23 @@ test('tofu-plan.yml: its path filter covers tools/scripts/image-services.txt', (
     ),
   );
 });
+
+// A job that runs past a skipped one (`always()` or `!cancelled()`) doesn't carry that on: GitHub
+// skips every job after it whose own `if` has no such function, and the run still shows green. A
+// merge that changed only the worker's operating system skipped the release this way, so no machine
+// followed the new image.
+const runsPastSkipped = (job) => /always\(\)|!cancelled\(\)/.test(job.if ?? '');
+for (const [file, { jobs = {} }] of Object.entries(workflows)) {
+  for (const [name, job] of Object.entries(jobs)) {
+    const past = [job.needs ?? []]
+      .flat()
+      .filter((n) => runsPastSkipped(jobs[n]));
+    if (past.length === 0) continue;
+    test(`${file}: job ${name} also runs when a job before ${past.join(', ')} was skipped`, () => {
+      assert.ok(
+        runsPastSkipped(job),
+        `give ${name} an if with !cancelled() and the results it needs`,
+      );
+    });
+  }
+}
