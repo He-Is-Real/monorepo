@@ -171,6 +171,14 @@ describe('result writer: transcripts and captions', () => {
         { video },
       )
     )[0]?.['transcript'];
+  const captionsOf = async (video: string) =>
+    (
+      await rows(
+        migrator,
+        `SELECT captions FROM ONLY type::record('storyFile', $video)`,
+        { video },
+      )
+    )[0]?.['captions'];
   /** A video story sent for review whose file Bunny has ready: its open transcribe job's id. */
   const sentAndReady = async () => {
     const story = await newStory();
@@ -296,7 +304,7 @@ describe('result writer: transcripts and captions', () => {
   });
 
   describe('the routes the worker calls', () => {
-    it('sound-link → a 2-minute link with no pass; transcript → captions on the video at Bunny, the transcript on the file, the job applied (REQ-TRN-007, REQ-TRN-013)', async () => {
+    it('sound-link → a 2-minute link with no pass; transcript of a story waiting for review → transcript and captions on the file, nothing at Bunny, the job applied (REQ-TRN-007, REQ-TRN-013)', async () => {
       const { video, job } = await sentAndReady();
       const link = await post(`/v1/media-jobs/${job}/sound-link`, {
         videoId: video,
@@ -311,21 +319,21 @@ describe('result writer: transcripts and captions', () => {
       expect(
         await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
-      // Every word in the captions; only the transcript step's paragraphs in our database.
-      expect(stream.captions).toEqual([
-        { video, srclang: 'en', label: 'English', vtt: CAPTIONS },
-      ]);
+      // TC13: anyone with the video id could read a caption file at Bunny, so it goes there
+      // only while the story is published. Every word stays in the captions on the file's row.
+      expect(stream.captions).toEqual([]);
       expect(await transcriptOf(video)).toEqual(PARAGRAPHS);
+      expect(await captionsOf(video)).toEqual({
+        language: 'en',
+        vtt: CAPTIONS,
+      });
       expect(await transcribeJob(video)).toMatchObject({ outcome: 'applied' });
-      expect(
-        JSON.stringify(await rows(migrator, 'SELECT * FROM storyFile')),
-      ).not.toContain('WEBVTT');
 
-      // The same answer again (a redelivery): its outcome, nothing sent to Bunny twice.
+      // The same answer again (a redelivery): its outcome, nothing sent to Bunny.
       expect(
         await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
-      expect(stream.captions).toHaveLength(1);
+      expect(stream.captions).toEqual([]);
     });
 
     it.each([
