@@ -76,9 +76,17 @@ export class StoryMedia {
    * Reject) deletes them. Read from the story as it is now, so it is right whatever the
    * decision. Never fails the decision: a failure is one ERROR line and the nightly run repairs
    * it (TC15 B). Off without the library key (logged at start-up).
+   * `takenDown`: the story's video when the decision leaves it unpublished, whose captions go even
+   * if the story can't be read (TC18 A); null when the decision publishes it.
    */
-  async syncCaptions(storyId: string): Promise<void> {
-    await syncStoryCaptions(this.db, this.captions, storyId, 'moderation');
+  async syncCaptions(storyId: string, takenDown: string | null): Promise<void> {
+    await syncStoryCaptions(
+      this.db,
+      this.captions,
+      storyId,
+      'moderation',
+      takenDown,
+    );
   }
 
   /**

@@ -434,13 +434,13 @@ export class StoriesController {
     const sid = storyId(id);
     const version = ifMatchOf(ifMatch);
     const result = await this.people.run(req, async ({ session }) => {
-      const edited = await new StoryCommands(session).startEditing(
-        sid,
-        version,
-      );
+      const { video, ...edited } = await new StoryCommands(
+        session,
+      ).startEditing(sid, version);
       // TC13, TC14 A: a story taken down to edit has no captions at Bunny. Read as the person
-      // (who can't read captions: none wanted); never fails the Edit (TC15 B).
-      await syncStoryCaptions(session, this.captions, sid, 'edit');
+      // (who can't read captions: none wanted); never fails the Edit (TC15 B). An Edit always
+      // leaves the story unpublished, so they go even if it can't be read (TC18 A).
+      await syncStoryCaptions(session, this.captions, sid, 'edit', video);
       return edited;
     });
     res.status(HttpStatus.OK);

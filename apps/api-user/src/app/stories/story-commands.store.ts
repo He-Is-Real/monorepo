@@ -262,7 +262,10 @@ export class StoryCommands {
    * address are kept, and it goes back on only after a moderator approves it again. No agreement
    * needed, and nothing in it changes.
    */
-  async startEditing(id: string, ifMatch: number): Promise<CommandResult> {
+  async startEditing(
+    id: string,
+    ifMatch: number,
+  ): Promise<CommandResult & { video: string | null }> {
     storyOnEvent(id);
     try {
       return await retryOnConflict(
@@ -278,7 +281,9 @@ export class StoryCommands {
            LET $e = (CREATE ONLY storyStatusLog CONTENT {
              story: type::record('story', $id), action: 'editStarted' } RETURN id);
            IF $e = NONE { THROW 'story_cmd:not_written' };
-           LET $u = (SELECT id, version, title FROM ONLY type::record('story', $id));
+           LET $u = (SELECT id, version, title,
+               IF mediaFile != NONE { <string> record::id(mediaFile) } AS video
+             FROM ONLY type::record('story', $id));
            $u;
            COMMIT TRANSACTION;`,
             { id, version: ifMatch, from: CAN_START_EDITING },
@@ -287,9 +292,14 @@ export class StoryCommands {
             id: string;
             version: number;
             title?: string;
+            video?: string | null;
           }>(results[results.length - 2], 'story');
           storyOnEvent(id, row.title);
-          return { id: recordKey(row.id), version: row.version };
+          return {
+            id: recordKey(row.id),
+            version: row.version,
+            video: row.video ?? null,
+          };
         },
         { record: `story:${id}` },
       );

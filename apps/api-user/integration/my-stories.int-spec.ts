@@ -11,6 +11,7 @@ import {
   approve,
   createPeople,
   draft,
+  failQueries,
   loadApproval,
   processed,
   submit as send,
@@ -366,7 +367,10 @@ describe('my stories: edit and delete', () => {
     expect((await remove('ann', id, 1)).status).toBe(404);
   });
 
-  it('Edit takes a published story’s captions away at Bunny (TC13) (REQ-TRN-022)', async () => {
+  it.each([
+    ['Edit takes a published story’s captions away at Bunny (TC13)', false],
+    ['Edit takes them away when the story can’t be read after it', true],
+  ])('%s (REQ-TRN-022)', async (_name, unread) => {
     const ann = await t.person('user_ann');
     const id = `capedit_${++keySeq}`;
     const video = randomUUID();
@@ -384,8 +388,29 @@ describe('my stories: edit and delete', () => {
     await processed(workflow, id);
     await loadApproval(migrator, id);
     captions.has.set(video, new Set(['en']));
-    const editing = await startEditing('ann', id, await versionOf(id));
-    expect(editing.status).toBe(200);
+    const version = await versionOf(id);
+    const db = app.get<Surreal>(SURREAL);
+    const newSession = db.newSession.bind(db);
+    const sessions = vi.spyOn(db, 'newSession');
+    if (unread) {
+      // The person's own session: the read after the saved Edit fails.
+      sessions.mockImplementation(async () => {
+        const session = await newSession();
+        failQueries(
+          session as unknown as Surreal,
+          'LET $f = IF $s.mediaFile != NONE',
+        );
+        return session;
+      });
+    }
+    const editing = await startEditing('ann', id, version).finally(() =>
+      sessions.mockRestore(),
+    );
+    // The answer is the contract's, with nothing added.
+    expect(editing).toEqual({
+      status: 200,
+      body: { id, version: version + 1 },
+    });
     expect(await statusOf(id)).toBe('editing');
     expect([...(captions.has.get(video) ?? [])]).toEqual([]);
   });

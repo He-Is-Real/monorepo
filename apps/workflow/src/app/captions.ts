@@ -1,10 +1,7 @@
 import { runQuery } from '@heisreal/database';
+import type { BunnyCaptions } from '@heisreal/story-cards/captions';
 import {
-  type BunnyCaptions,
-  recordCaptions,
-} from '@heisreal/story-cards/captions';
-import {
-  failedRead,
+  deleteUnreadCaptions,
   syncStoryCaptions,
 } from '@heisreal/story-cards/captions-store';
 import type { SurrealQueryable } from 'surrealdb';
@@ -47,6 +44,9 @@ async function storyOfVideo(
  * Runs a job's write (`work`), then puts the captions of the story using `video` right at Bunny
  * if it was or now is published. A refused or failed write throws as before, with nothing done
  * at Bunny; the captions step itself never throws (a failure is an ERROR line: TC15 B).
+ *
+ * The job's write may have hidden the story, so when the story can't be read `video`'s captions
+ * are deleted (TC18 A), unless the read after the write found it published.
  */
 export async function withCaptions<T>(
   db: SurrealQueryable,
@@ -64,10 +64,17 @@ export async function withCaptions<T>(
   const story = stories[0];
   if (story && (unread || stories.some((r) => r.published))) {
     // One unread side may have been published: the sync reads the story again itself.
-    await syncStoryCaptions(db, captions, story.id, 'media_job');
+    const published = after !== 'unread' && after?.published;
+    await syncStoryCaptions(
+      db,
+      captions,
+      story.id,
+      'media_job',
+      published ? null : video,
+    );
   } else if (unread) {
-    // Which story it is isn't known: an ERROR line, and the nightly run puts it right.
-    recordCaptions(failedRead(video, 'media_job'));
+    // Which story it is isn't known: deleted, an ERROR line, and the nightly run puts it right.
+    await deleteUnreadCaptions(captions, video, 'media_job');
   }
   return result;
 }
