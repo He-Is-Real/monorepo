@@ -3,8 +3,8 @@ name: writing-a-decision-doc
 description: >
   How to ask the owner to decide something, and how to answer the owner's questions in writing: one
   plain HTML decision doc in the project repository. Use whenever a decision at the database, API or
-  behaviour level is needed, several questions are open at once, or the owner asked questions that
-  need written answers. Also use when the owner answers on a decision doc and the page needs updating,
+  behaviour level is needed, a product, service or system is being chosen, several questions are open
+  at once, or the owner asked questions that need written answers. Also use when the owner answers on a decision doc and the page needs updating,
   and before ending a turn while a question in the thread still waits on the owner.
 ---
 
@@ -48,14 +48,16 @@ The agent whose thread the owner reads does both steps. A sub-agent that writes 
 A question that chooses between products, services or systems shows them side by side in one comparison table, so the owner can see on one row how they differ. It replaces the options table.
 
 - Each option is a column, headed with its letter, name and plan ("B. Linear, free"). The recommended option is column A, lightly tinted. Each thing compared is a row.
+- Once the owner has seen the page, each option keeps its letter and column, so an answer like "TK1 A" always means the same product. If the recommendation changes, move only the tint.
 - The first rows are what the owner asked for, in the owner's words. Then come the cost for our team size, the plan's limits, privacy and where data is stored, any new account or supplier, whether agents can use it, the set-up work, and how to leave later. Leave out a row that is the same for every option, unless the owner asked for it.
 - The last two rows are "Best reason to pick it" and "Main drawback".
-- A cell starts with the answer in a few words, then at most two short sentences on the catch. For example: "250. Our open bugs alone are about 80.", "By hand. Someone must paste the full link.", "Not checked."
+- A cell starts with the answer in a few words, then at most two short sentences on the catch. For example, in the row "Ticket limit": "250. Our open bugs alone are about 80."; in "Code links back to the ticket": "By hand. Someone must paste the full link."; in "Leaving later": "Not checked."
 - The answer is a coloured pill where the row has a good and a bad end: green does what was asked, amber works with a catch, red does not. The words carry the meaning without the colour. A line under the table explains the colours and gives the date the facts were checked.
-- Every fact is for the exact plan in the column heading and comes from the product's own current pages, linked in the footer. A cell says "My view" for an opinion and "Not checked" for a gap.
+- Every fact about a product is for the exact plan in the column heading and comes from the product's own current pages, linked in the footer. A cell says "My view" for an opinion and "Not checked" for a gap.
 - Compare at most five options. Name each ruled-out product below the questions with the one reason it fell.
 - The recommendation names the rows that decide it, and what would have to matter more for another option to win.
 - The table scrolls sideways inside its own box on a phone, with the row names fixed at the left.
+- When the question is answered, the table moves to the findings below the questions, with a line saying which option was chosen.
 
 ## Mockups
 
