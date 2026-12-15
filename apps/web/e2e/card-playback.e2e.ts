@@ -376,7 +376,7 @@ test.describe('behaviour', () => {
   });
 
   // A playing card asked for its link itself, so reading the page again brings it no new one
-  // (Home and Related keep their cards; the Stories list starts again). `pageshow`: as above.
+  // (Home, Related and favourites keep their cards; the Stories list starts again, below). `pageshow`: as above.
   test('a card left playing on a page the browser itself kept, back after its player link has expired, gets a new link, once, unstarted, and leaves focus and scroll alone (REQ-BRW-030, REQ-BRW-045)', async ({
     page,
   }) => {
@@ -445,6 +445,39 @@ test.describe('behaviour', () => {
     await comesBack();
     await expect(frame).toHaveCount(1);
     expect(asked).toBe(2);
+  });
+
+  test('on Stories, a card left playing on a page the browser itself kept is closed when it comes back after its player link has expired (REQ-BRW-045)', async ({
+    page,
+    request,
+  }) => {
+    const slug = `expiry-test-${randomUUID().slice(0, 8)}`;
+    expect(
+      (
+        await request.post(
+          `http://127.0.0.1:${STUB_PORT}/__test/story?slug=${slug}`,
+        )
+      ).status(),
+    ).toBe(204);
+    const title = `Expiry test ${slug}`;
+    await page.clock.install();
+    await page.goto(`/stories?theme=expiry_test&q=${slug}`);
+    let asked = 0;
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/card-player') asked++;
+    });
+    await playButton(page, title).click();
+    await expect(page.locator(`iframe[title="Video: ${title}"]`)).toBeVisible();
+    await page.clock.fastForward('07:00:00');
+    await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      );
+    });
+    // The list starts again from a new read of the page.
+    await expect(playButton(page, title)).toBeVisible();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    expect(asked).toBe(1);
   });
 
   test('a playing card’s Close is a real target: the heart steps aside while it plays', async ({

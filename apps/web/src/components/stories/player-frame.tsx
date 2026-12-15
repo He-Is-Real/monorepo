@@ -103,7 +103,7 @@ export function PlayerFrame({
    * Gets a new link in place of one that has expired, for a player whose link isn't the page's own
    * (a card's, asked for when pressed). Without it the page is read again.
    */
-  renew?: () => Promise<void>;
+  renew?: () => Promise<void> | void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(true);
@@ -138,7 +138,9 @@ export function PlayerFrame({
     const renewExpired = () => {
       if (!expired(src.current)) return;
       setHeld(src.current);
-      startRereading(() => renewing.current?.() ?? router.refresh());
+      startRereading(() =>
+        renewing.current ? renewing.current() : router.refresh(),
+      );
     };
     // A link asked for by a press is new here, whatever the browser's clock says.
     if (!renewing.current) renewExpired();

@@ -1,15 +1,18 @@
 'use client';
 
 import {
+  createContext,
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import { Text } from '@heisreal/web-ui';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { loadAnswered } from '@/lib/load-answered';
@@ -82,6 +85,12 @@ async function askForLink(slug: string): Promise<State> {
   return { status: 'playing', src: result.value.src };
 }
 
+/**
+ * A list that starts again each time its page is read (browse's): a card whose player link has
+ * expired has the page read again, which closes its player, rather than asking for a new link.
+ */
+export const RestartingList = createContext(false);
+
 export function CardPlayer({
   slug,
   title,
@@ -116,6 +125,8 @@ export function CardPlayer({
   const returnFocus = useRef(false);
   /** The player about to show answers a press, so it takes the focus. */
   const pressed = useRef(false);
+  const router = useRouter();
+  const listRestarts = useContext(RestartingList);
   const shown = active && state.status === 'playing' ? state.src : null;
 
   async function play() {
@@ -131,7 +142,7 @@ export function CardPlayer({
    * The player's link expired while the browser kept the page: a new one in its place, unstarted,
    * since nobody pressed play again (REQ-BRW-030). Nothing if it was closed or pressed meanwhile.
    */
-  async function renew() {
+  async function askAgain() {
     const answer = await askForLink(slug);
     const next: State =
       answer.status === 'playing'
@@ -139,6 +150,8 @@ export function CardPlayer({
         : answer;
     setState((now) => (now === state ? next : now));
   }
+
+  const renew = () => (listRestarts ? router.refresh() : askAgain());
 
   function stop() {
     returnFocus.current = true;
