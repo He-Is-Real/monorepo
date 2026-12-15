@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { WEB_URL } from './playwright.config';
 
-// A video's caption file at Bunny, as anyone can fetch it: no token (TC11). Captions are there only
+// A video's caption file at Bunny, as anyone can fetch it: no token. Captions are there only
 // while the story is published (REQ-TRN-022), and the owner wants to know how quickly they come and
 // go (TC13, TC14). Two ways to ask:
 // - `stored`: Bunny's storage answers. The CDN leaves the query out of its cache key, so a
