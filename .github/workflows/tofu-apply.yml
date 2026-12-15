@@ -36,6 +36,11 @@ name: OpenTofu apply
 #   - Superseded: if main moved, the plan summaries say so and go-1/go-2 apply nothing
 #     (go=false). The `superseded` job then warns and fails on purpose, so the run is red, not a
 #     green tick that looks like a deploy.
+#   - Stale saved plan (another apply, e.g. a local `tf.sh <root> apply`, changed the state
+#     after the plan; runs 47895235118, 49424237222): tools/scripts/tf-apply.sh plans again at
+#     the same commit and applies that, so the run doesn't fail. The concurrency group below
+#     can't prevent this: it only orders this workflow's own runs. Images still apply exactly
+#     their saved plan (their build output is checked against it).
 #   - Failed CI, failed, stale or superseded stops every later stage
 #     (tools/scripts/tf-stage.sh); "no changes" and "not selected" stop nothing.
 #   - Every plan is checked for locations outside the UK: `tf.sh <root>
@@ -427,11 +432,12 @@ jobs:
       - uses: ./.github/actions/tofu
         with:
           service_account: ${{ env.DEPLOYER }}
-      # Exactly the saved plan; OpenTofu refuses it if state changed meanwhile (stale).
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
       - run: |
           tools/scripts/tf.sh gcp init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
-          tools/scripts/tf.sh gcp apply -input=false -no-color "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh gcp "$RUNNER_TEMP/tfplan"
       # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
@@ -469,8 +475,9 @@ jobs:
             gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan" >> "$log" 2>&1 || code=$?
           fi
           if [ "$code" -eq 0 ]; then
+            # The saved plan, or a second one if it went stale; output only to the private log.
             step=apply
-            tools/scripts/tf.sh bunny apply -input=false -no-color "$RUNNER_TEMP/tfplan" >> "$log" 2>&1 || code=$?
+            tools/scripts/tf-apply.sh bunny "$RUNNER_TEMP/tfplan" "$log" || code=$?
           fi
           gcloud storage cp --no-user-output-enabled "$log" "$BUNNY_LOGS/$RUN-apply-bunny.log" ||
             echo "::warning::could not copy the private log"
@@ -503,11 +510,12 @@ jobs:
         with:
           service_account: ${{ env.DEPLOYER }}
       - run: tools/scripts/tf.sh stripe-mask
-      # Exactly the saved plan; OpenTofu refuses it if state changed meanwhile (stale).
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
       - run: |
           tools/scripts/tf.sh stripe init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
-          tools/scripts/tf.sh stripe apply -input=false -no-color "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh stripe "$RUNNER_TEMP/tfplan"
       # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
@@ -531,11 +539,12 @@ jobs:
         with:
           service_account: ${{ env.DEPLOYER }}
       - run: tools/scripts/tf.sh axiom-mask
-      # Exactly the saved plan; OpenTofu refuses it if state changed meanwhile (stale).
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
       - run: |
           tools/scripts/tf.sh axiom init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
-          tools/scripts/tf.sh axiom apply -input=false -no-color "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh axiom "$RUNNER_TEMP/tfplan"
       # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true
@@ -861,10 +870,12 @@ jobs:
       - uses: ./.github/actions/tofu
         with:
           service_account: ${{ env.DEPLOYER }}
+      # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
+      # this commit and applies that (dev only).
       - run: |
           tools/scripts/tf.sh cluster init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
-          tools/scripts/tf.sh cluster apply -input=false -no-color "$RUNNER_TEMP/tfplan"
+          tools/scripts/tf-apply.sh cluster "$RUNNER_TEMP/tfplan"
       # Only after a successful apply: a failed job keeps its plan so "Re-run failed jobs" works.
       # Unused plans expire through the bucket's 7-day lifecycle rule.
       - run: gcloud storage rm --no-user-output-enabled "$OBJECT" || true

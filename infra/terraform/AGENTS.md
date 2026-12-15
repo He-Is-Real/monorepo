@@ -22,8 +22,9 @@ in `README.md` beside this file.
   your branch to dev with `tf.sh <root> apply` (read the plan first) to see it work, instead of a
   ten-minute pipeline round trip per try. One branch on dev at a time, rebased on main first; when you
   drop the branch, apply main again so dev matches main. No approval is needed for dev.
-- After merge, `tofu-apply.yml` applies main to dev on its own (it applies exactly the plan it saved,
-  signing in only as `heisreal-dev` identities). `bootstrap` is applied locally only.
+- After merge, `tofu-apply.yml` applies main to dev on its own (it applies the plan it saved, or
+  plans again at the same commit if your local apply made that plan stale, signing in only as
+  `heisreal-dev` identities). `bootstrap` is applied locally only.
 - An apply to production needs one manual approval from a person (a developer). Outside dev, `tf-deployer` and `tf-bunny` reach
   `tofu-apply.yml` only in the `production` GitHub environment
   (`modules/bootstrap/production_approval.cel.tftpl`), which must require a reviewer. Never weaken that

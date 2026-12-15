@@ -115,9 +115,6 @@ jobs:
       - run: pnpm nx format:check
       # The WIF condition gating tf-cluster-planner, against GitHub OIDC claim fixtures.
       - run: node --test infra/terraform/modules/bootstrap/tests/*.test.mjs
-      # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
-      # rule; workflow permissions.
-      - run: node --test tools/scripts/tests/*.test.mjs
       # Every tracked shell script, found by name or shebang; any finding fails the run.
       - run: tools/scripts/shellcheck.sh
       # For terraform:test: `tofu test` of every module with tests (the cluster planner, dev-only flags, the dev-seed login, signed media links and the
@@ -127,6 +124,9 @@ jobs:
         with:
           tofu_version: ${{ env.TOFU_VERSION }}
           tofu_wrapper: false
+      # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
+      # rule; workflow permissions; tf-apply.sh against real tofu (after setup-opentofu).
+      - run: node --test tools/scripts/tests/*.test.mjs
       - run: pnpm nx affected -t lint test build typecheck validate
 
       # Schema and permission tests against a real SurrealDB (libs/database). The target starts
