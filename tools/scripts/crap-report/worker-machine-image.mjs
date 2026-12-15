@@ -2,12 +2,11 @@
 // report's media-worker-prepare check (../crap-report.mjs) and the worker scripts' tests
 // (../tests/worker-machine.mjs). Its tag carries a hash of the Containerfile, so a changed
 // Containerfile builds a new image and an unchanged one is never built again while Podman keeps
-// it. Test files run in parallel processes: a lock folder in the temporary directory lets one of
-// them build while the others wait for the image, and a lock older than the time limit (a build
-// that was killed) is taken over.
+// it. Test files run in parallel processes: a lock (buildHoldingLock) lets one of them build while
+// the others wait for the image.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -25,6 +24,9 @@ export const IMAGE = `crap-report-worker-machine:${hash}`;
 
 const LOCK = join(tmpdir(), `crap-report-worker-machine-${hash}.lock`);
 const LIMIT_MS = 5 * 60 * 1000;
+/** buildHoldingLock's answer when another process's build holds the lock. */
+export const HELD = 'held';
+const HELD_EXIT = 75; // flock -E: its exit code when the lock is held
 
 const exists = () =>
   spawnSync('podman', ['image', 'exists', IMAGE], {
@@ -32,54 +34,95 @@ const exists = () =>
     killSignal: 'SIGKILL',
   }).status === 0;
 
-/** Takes the lock → true, or false while another process holds it (a lock past the limit is taken over). */
-function takeLock() {
-  try {
-    mkdirSync(LOCK);
-    return true;
-  } catch {
-    let age = 0;
-    try {
-      age = Date.now() - statSync(LOCK).mtimeMs;
-    } catch {
-      return takeLock();
-    }
-    if (age < LIMIT_MS) return false;
-    rmSync(LOCK, { recursive: true, force: true });
-    return takeLock();
-  }
-}
+/**
+ * The locked command: checks again that the image is missing (another run may have built it while
+ * this one waited for the lock), then builds it. --isolation=chroot runs each RUN step as a
+ * process of podman's own process group: with the default isolation a RUN step runs in its own
+ * session and keeps running when podman is killed.
+ */
+export const BUILD_COMMAND = [
+  'sh',
+  '-c',
+  'podman image exists "$1" || exec podman build --isolation=chroot -q -t "$1" -f "$2" "$3"',
+  'sh',
+  IMAGE,
+  CONTAINERFILE,
+  here,
+];
 
-/** Runs podman build → a promise of its last error line, or '' when it built. */
-function build() {
+/**
+ * Runs the build while holding the lock → a promise of '' when it built (or the image was there
+ * by then), HELD when another process's build holds the lock (nothing was run), or the build's
+ * last error line.
+ *
+ * The lock is the kernel's (flock(1) on a file in the temporary directory), held by the build's
+ * own processes: flock --no-fork becomes timeout, which passes its file on to the shell and
+ * podman. The kernel releases it the moment the last of them ends, however it ends, so no lock is
+ * ever left behind and none is ever taken over or removed. A build whose Node process was killed
+ * (SIGKILL) keeps the lock until it ends, so the next run waits for it instead of starting a
+ * second build beside it; timeout stops such a build at the limit (SIGTERM, then SIGKILL 5 s
+ * later). The spawned process (timeout) leads the build's own process group, which is killed with
+ * SIGKILL at the limit and when this process exits (also on Ctrl-C in the script tests, whose
+ * temp-folder.mjs exits on SIGINT). flock(1) and timeout(1) come with util-linux and coreutils.
+ *   lock, command, limitMs, env: the tests' own (default: the image's lock, BUILD_COMMAND,
+ *   5 minutes, this environment)
+ */
+export function buildHoldingLock({
+  lock = LOCK,
+  command = BUILD_COMMAND,
+  limitMs = LIMIT_MS,
+  env = process.env,
+} = {}) {
   return new Promise((done) => {
     const child = spawn(
-      'podman',
-      ['build', '-q', '-t', IMAGE, '-f', CONTAINERFILE, here],
-      { stdio: ['ignore', 'ignore', 'pipe'] },
+      'flock',
+      [
+        '-n',
+        '--no-fork',
+        '-E',
+        String(HELD_EXIT),
+        lock,
+        'timeout',
+        '-k',
+        '5',
+        String(limitMs / 1000),
+        ...command,
+      ],
+      { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env },
     );
-    const release = () => {
-      child.kill('SIGKILL');
-      rmSync(LOCK, { recursive: true, force: true });
+    const killGroup = () => {
+      try {
+        process.kill(-child.pid, 'SIGKILL');
+      } catch {
+        // the group has ended
+      }
     };
-    process.on('exit', release);
-    const finish = (error) => {
+    process.on('exit', killGroup);
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
-      process.off('exit', release);
-      rmSync(LOCK, { recursive: true, force: true });
-      done(error);
+      process.off('exit', killGroup);
+      done(result);
     };
-    // At the limit the build is killed and this settles at once: a build that ignores the signal,
-    // or never closes its output, cannot hold the tests.
+    // At the limit the group is killed and this settles at once: a build that never closes its
+    // output cannot hold the tests.
     const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      finish(`no image after ${LIMIT_MS / 60000} minutes`);
-    }, LIMIT_MS);
+      killGroup();
+      finish(`no image after ${limitMs / 60000} minutes`);
+    }, limitMs + 10_000);
     let stderr = '';
     child.stderr.on('data', (d) => (stderr += d));
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
+      // timeout dies by the signal that killed the build, so its status is that signal.
+      if (signal) return finish(`the build was killed (${signal})`);
+      if (code === HELD_EXIT) return finish(HELD);
+      if (code === 0) return finish('');
+      if (code === 124)
+        return finish(`no image after ${limitMs / 60000} minutes`);
       const lines = stderr.trim().split('\n');
-      finish(code === 0 ? '' : lines[lines.length - 1] || `exit ${code}`);
+      finish(lines[lines.length - 1] || `exit ${code}`);
     });
     child.on('error', (e) => finish(e.message));
   });
@@ -92,15 +135,14 @@ export function ensureImage() {
     const until = Date.now() + LIMIT_MS;
     while (!exists()) {
       if (Date.now() > until) break;
-      if (!takeLock()) {
+      const started = Date.now();
+      const error = await buildHoldingLock();
+      if (error === HELD) {
         await wait(500);
         continue;
       }
-      const started = Date.now();
-      process.stderr.write(`worker-machine: building ${IMAGE}\n`);
-      const error = exists() ? '' : await build();
       process.stderr.write(
-        `worker-machine: ${error ? 'build failed' : 'built'} in ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
+        `worker-machine: ${IMAGE} ${error ? 'build failed' : 'built'} in ${((Date.now() - started) / 1000).toFixed(1)} s\n`,
       );
       if (error)
         throw new Error(
