@@ -1122,6 +1122,35 @@ test.describe('the phone’s full-screen recorder', () => {
     await expect(dialog.getByRole('button', { name: 'Yes' })).toBeFocused();
   });
 
+  test('a dialog opened without being modal in the covered page leaves focus on the recorder (REQ-LOOK-051)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    const record = page.getByRole('button', { name: 'Record', exact: true });
+    await expect(record).toBeFocused();
+    await page.evaluate(() => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'e2e-dialog';
+      const yes = document.createElement('button');
+      yes.textContent = 'Yes';
+      dialog.append(yes);
+      document.querySelector('header')?.append(dialog);
+      // Open, not modal: no showModal, and not show(), whose own focusing moves focus itself.
+      dialog.setAttribute('open', '');
+    });
+    await expect(page.locator('#e2e-dialog')).toBeVisible();
+    // Give the page's checks their turn, then focus is still where the person left it.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    );
+    await expect(record).toBeFocused();
+  });
+
   test('the restart notice over it stays in reach: Tab gets to its Copy, which takes presses and copies (REQ-LOOK-051, REQ-ERR-010)', async ({
     context,
     page,
