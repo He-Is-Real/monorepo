@@ -10,6 +10,7 @@ import {
   removeShareItem,
   setShareItem,
 } from '@/lib/share-storage';
+import { timeByServer } from '@/lib/server-clock';
 import type { UploadFormat } from './media-file';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 import { sameFile, useUploadRequest } from './upload-request';
@@ -207,7 +208,7 @@ export function useUploadLink({
       };
       const k = readKept(owner, ready.draftId);
       if (k && !k.done && sameFile(k, file)) {
-        if (Date.parse(k.target.expiresAt) - Date.now() > RENEW_MS) {
+        if (Date.parse(k.target.expiresAt) - timeByServer() > RENEW_MS) {
           return { target: k.target, draftId: ready.draftId };
         }
         const resumed = await carryOn(k, ready, request, gone);

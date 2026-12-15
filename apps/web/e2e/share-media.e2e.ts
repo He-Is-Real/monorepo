@@ -1291,6 +1291,52 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  // The link's hour is our server's: what the device's clock is set to says nothing about it. Set
+  // slow, a link that had run out was used again, and Bunny refused it; set fast, a good one was
+  // asked for again.
+  for (const [clock, hours] of [
+    ['slow', -2],
+    ['fast', 2],
+  ] as const) {
+    test(`on a device whose clock is 2 hours ${clock}, a stopped upload carries on with its link while that lasts, then with a new one (REQ-SHR-054)`, async ({
+      page,
+      request,
+    }, info) => {
+      const me = await person(page, request);
+      await page.clock.install({ time: Date.now() + hours * 3600_000 });
+      await toUpload(page);
+      await page.getByLabel('Title').fill('My video');
+      const path = clip(info.outputPath('clip.mp4'));
+      const links: unknown[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && r.url().endsWith('/upload-url'))
+          links.push(r.postDataJSON().resume ?? false);
+      });
+      // Each try waits for the panel to settle after its own refusal, never for the alert alone.
+      const stops = async () => {
+        await me.tus({ fail: 1 });
+        const refused = page.waitForResponse((r) => r.status() === 403);
+        await page.getByLabel('Choose a file').setInputFiles(path);
+        await refused;
+        await expect(phase(page)).toHaveAttribute(
+          'data-upload-phase',
+          'failed',
+        );
+        await expect(alert(page, 'The upload stopped')).toBeVisible();
+      };
+      await stops();
+      await stops();
+      expect(links).toEqual([false]);
+
+      // 56 minutes on, the link is about to run out.
+      await page.clock.fastForward('56:00');
+      await page.getByLabel('Choose a file').setInputFiles(path);
+      await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+      expect(links).toEqual([false, true]);
+      expect((await me.uploads()).videos).toMatchObject([{ done: true }]);
+    });
+  }
+
   test('leaving the step while the upload link is on its way starts no upload, and a late “nothing to resume” asks for no new video (Codex #133 rounds 3 and 4)', async ({
     page,
     request,
