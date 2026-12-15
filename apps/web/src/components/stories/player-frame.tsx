@@ -113,6 +113,9 @@ export function PlayerFrame({
   const [rereading, startRereading] = useTransition();
   const src = useRef(props.src);
   src.current = props.src;
+  const waiting = held !== null && held === props.src && rereading;
+  const alreadyWaiting = useRef(false);
+  alreadyWaiting.current = waiting;
   useLayoutEffect(() => {
     stopWatching.current?.();
     stopWatching.current = null;
@@ -131,9 +134,10 @@ export function PlayerFrame({
     };
     renewExpired();
     // The browser's own copy of the page (its back/forward cache) comes back as it was left,
-    // without running this effect again.
+    // without running this effect again. If it was left while being read again for this link, that
+    // read goes on, so one expired link is read again once.
     const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) renewExpired();
+      if (e.persisted && !alreadyWaiting.current) renewExpired();
     };
     window.addEventListener('pageshow', onPageShow);
     setShown(true);
@@ -160,7 +164,6 @@ export function PlayerFrame({
     },
     [ref, listener],
   );
-  const waiting = held !== null && held === props.src && rereading;
   return shown && !waiting ? (
     <iframe key={generation} {...props} ref={setRef} />
   ) : null;

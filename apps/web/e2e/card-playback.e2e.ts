@@ -298,8 +298,9 @@ test.describe('behaviour', () => {
 
   // The browser's own copy of a page (its back/forward cache) comes back as it was left, with no
   // effect run again: only `pageshow` says so. Playwright switches that cache off, so the test
-  // sends the event the browser sends.
-  test('a story page the browser itself kept, back after its player link has expired, signs it again, once (REQ-BRW-045, REQ-ACS-018)', async ({
+  // sends the event the browser sends. It can come again while the page is still being read: one
+  // expired link is read again once.
+  test('a story page the browser itself kept, back after its player link has expired, signs it again, once, however often it is shown meanwhile (REQ-BRW-045, REQ-ACS-018)', async ({
     page,
     request,
   }) => {
@@ -308,10 +309,32 @@ test.describe('behaviour', () => {
     expect(
       (await request.post(`${stub}/__test/story?slug=${slug}`)).status(),
     ).toBe(204);
+    const title = `Expiry test ${slug}`;
     await page.clock.install();
-    await page.goto(`/stories/${slug}`);
-    const frame = page.locator(`iframe[title="Video: Expiry test ${slug}"]`);
+    // Opened from its card: the server sends a story page's player before the page's code runs,
+    // but here the code itself adds it, so once it shows, it listens. (The card's Play button
+    // shows once the list's code runs.)
+    await page.goto(`/stories?theme=expiry_test&q=${slug}`);
+    await expect(playButton(page, title)).toBeVisible();
+    await page.getByRole('link', { name: title }).click();
+    await expect(page).toHaveURL(new RegExp(`/stories/${slug}$`));
+    const frame = page.locator(`iframe[title="Video: ${title}"]`);
     await expect(frame).toBeVisible();
+    /** Reads of the story page by its own code; each waits until `answer` is called. */
+    let rereads = 0;
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((r) => (answer = r));
+    await page.route(
+      (url) => url.pathname === `/stories/${slug}`,
+      async (route) => {
+        const headers = route.request().headers();
+        if (!headers['rsc'] || headers['next-router-prefetch'])
+          return route.fallback();
+        rereads++;
+        await answered;
+        return route.fallback();
+      },
+    );
     const expires = async () =>
       Number(
         new URL((await frame.getAttribute('src')) ?? '').searchParams.get(
@@ -319,15 +342,6 @@ test.describe('behaviour', () => {
         ),
       );
     const first = await expires();
-    let rereads = 0;
-    page.on('request', (r) => {
-      if (
-        new URL(r.url()).pathname === `/stories/${slug}` &&
-        r.headers()['rsc'] &&
-        !r.headers()['next-router-prefetch']
-      )
-        rereads++;
-    });
     const comesBack = () =>
       page.evaluate(() => {
         window.dispatchEvent(
@@ -337,6 +351,7 @@ test.describe('behaviour', () => {
     // Its link still good: nothing is read again.
     await comesBack();
     await page.clock.fastForward('07:00:00');
+    await expect(frame).toBeVisible();
     expect(rereads).toBe(0);
     expect(
       (
@@ -344,9 +359,17 @@ test.describe('behaviour', () => {
       ).status(),
     ).toBe(204);
     await comesBack();
-    await expect.poll(expires).toBeGreaterThan(first);
+    // The expired link's player is gone while the page is read.
+    await expect(frame).toHaveCount(0);
+    await expect.poll(() => rereads).toBe(1);
+    await comesBack();
+    await comesBack();
+    answer();
+    await expect(frame).toBeVisible();
+    expect(await expires()).toBeGreaterThan(first);
     const now = await page.evaluate(() => Math.floor(Date.now() / 1000));
     expect(await expires()).toBeGreaterThan(now);
+    // Shown again with the new link: nothing more to read.
     await comesBack();
     await expect(frame).toBeVisible();
     expect(rereads).toBe(1);
