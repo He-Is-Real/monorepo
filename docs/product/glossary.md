@@ -3,7 +3,7 @@
 Words with one meaning on the site and in the code. Actors are in `actors.md`.
 
 - **Admin**: the highest staff role, above Moderator. Code: role `Admin`. Not: Super Admin, SuperAdmin.
-- **Captions**: the short timed lines of every word said in a story's video or audio, shown in the player and kept by the video host only. Not: subtitles, transcript.
+- **Captions**: the short timed lines of every word said in a story's video or audio, shown in the player; stored with the story file, and at the video host only while the story is published. Code: `storyFile.captions`. Not: subtitles, transcript.
 - **Developer's machine**: the computer a developer or an agent working for one uses, where scripts such as `tools/scripts/tf.sh` run. Not: laptop, workstation, dev machine, local machine, developer's computer.
 - **Draft**: a story never sent for review; it is in the editing state with no status entry that moved it. Code: `editing`.
 - **Moderator**: the staff role that reviews stories. Code: role `Moderator`. Not: Admin, the old name for this role.

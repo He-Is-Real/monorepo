@@ -137,3 +137,42 @@ export async function storedParagraphs(
   );
   return rows[0]?.paragraphs ?? null;
 }
+
+/**
+ * The captions language dev has stored on this video's file (TC16: `storyFile.captions`), or
+ * `null` while it has none.
+ */
+export async function storedCaptionsLanguage(
+  db: Surreal,
+  storyId: string,
+  videoId: string,
+): Promise<string | null> {
+  const [rows] = await within(
+    db.query<[{ language?: string }[]]>(
+      `SELECT captions.language AS language FROM type::record('storyFile', $video)
+        WHERE story = type::record('story', $story);`,
+      { video: videoId, story: storyId },
+    ),
+    "reading the story's captions on dev",
+  );
+  return rows[0]?.language ?? null;
+}
+
+/** The story's state now and when its newest status entry was written (dev's clock). */
+export async function storyState(
+  db: Surreal,
+  storyId: string,
+): Promise<{ status: string; at: Date } | null> {
+  const [rows] = await within(
+    db.query<[{ status?: string; at?: string | Date }[]]>(
+      `SELECT currentStatus.status AS status, currentStatus.at AS at
+        FROM type::record('story', $story);`,
+      { story: storyId },
+    ),
+    "reading the story's state on dev",
+  );
+  const row = rows[0];
+  return row?.status && row.at
+    ? { status: row.status, at: new Date(String(row.at)) }
+    : null;
+}

@@ -4,7 +4,9 @@ import {
   createPeople,
   draft,
   grantUpload,
+  loadApproval,
   rows,
+  statusOf,
   submit,
   TestDatabase,
   trustSubmitters,
@@ -15,6 +17,11 @@ import { SURREAL } from '@heisreal/database';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { LOG_SINKS, type LogSink } from '@heisreal/logging/event';
+import {
+  BUNNY_CAPTIONS,
+  BunnyCaptionsApi,
+} from '@heisreal/story-cards/captions';
 import { BunnyLibrary, WRITER_BUNNY } from '../src/app/bunny';
 import { renderedJob } from '../src/app/render';
 import {
@@ -27,7 +34,10 @@ const LIBRARY = '424242';
 const LIBRARY_KEY = 'library-key-for-tests';
 const SOUND_HOST = 'sound.example.b-cdn.net';
 
-/** Bunny's "add caption" calls as the writer makes them, in memory; `refuse` answers 500. */
+/**
+ * Bunny's caption calls as the writer makes them, in memory: what each video has now (read
+ * through Bunny's GET video), every upload and every delete; `refuse` answers 500 to all.
+ */
 class FakeStream {
   captions: {
     video: string;
@@ -35,7 +45,12 @@ class FakeStream {
     label: string;
     vtt: string;
   }[] = [];
+  deleted: { video: string; srclang: string }[] = [];
+  readonly has = new Map<string, Set<string>>();
   refuse = false;
+
+  /** The languages Bunny has on `video` now. */
+  on = (video: string) => [...(this.has.get(video) ?? [])].sort();
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input));
@@ -45,8 +60,17 @@ class FakeStream {
     const [, video, action, lang] = url.pathname
       .replace(`/library/${LIBRARY}/videos`, '')
       .split('/');
-    if (init?.method === 'POST' && action === 'captions') {
-      const body = JSON.parse(String(init.body)) as {
+    const method = init?.method ?? 'GET';
+    const langs = this.has.get(video) ?? new Set<string>();
+    this.has.set(video, langs);
+    if (method === 'GET' && action === undefined) {
+      return json(200, {
+        guid: video,
+        captions: [...langs].map((l) => ({ srclang: l, label: l })),
+      });
+    }
+    if (method === 'POST' && action === 'captions') {
+      const body = JSON.parse(String(init?.body)) as {
         srclang: string;
         label: string;
         captionsFile: string;
@@ -58,6 +82,12 @@ class FakeStream {
         label: body.label,
         vtt: Buffer.from(body.captionsFile, 'base64').toString('utf8'),
       });
+      langs.add(lang);
+      return json(200, { success: true });
+    }
+    if (method === 'DELETE' && action === 'captions') {
+      this.deleted.push({ video, srclang: lang });
+      langs.delete(lang);
       return json(200, { success: true });
     }
     return json(404, {});
@@ -196,7 +226,14 @@ describe('result writer: transcripts and captions', () => {
     ...extra,
   });
 
+  // Every log line (the captions' ERROR line above all), kept here instead of stdout.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lines: Record<string, any>[] = [];
+  const sink: LogSink = { write: (_severity, entry) => lines.push(entry) };
+  const sinksBefore = [...LOG_SINKS];
+
   beforeAll(async () => {
+    LOG_SINKS.splice(0, LOG_SINKS.length, sink);
     t = await TestDatabase.create();
     migrator = await t.migrator();
     apiUser = await t.service('api_user');
@@ -232,6 +269,15 @@ describe('result writer: transcripts and captions', () => {
             (input, init) => stream.fetch(input, init),
           ),
       })
+      .overrideProvider(BUNNY_CAPTIONS)
+      .useFactory({
+        factory: () =>
+          new BunnyCaptionsApi(
+            LIBRARY,
+            async () => LIBRARY_KEY,
+            (input, init) => stream.fetch(input, init),
+          ),
+      })
       .overrideProvider(MEDIA_QUEUE)
       .useValue(queue)
       .compile();
@@ -242,8 +288,10 @@ describe('result writer: transcripts and captions', () => {
   beforeEach(() => {
     stream = new FakeStream();
     published.length = 0;
+    lines.length = 0;
   });
   afterAll(async () => {
+    LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
     await app?.close();
     await t?.close();
   });
@@ -391,17 +439,82 @@ describe('result writer: transcripts and captions', () => {
       expect(await transcriptOf(video)).toBeUndefined();
     });
 
-    it('Bunny refusing the captions counts as the job’s failure and writes no transcript (REQ-TRN-013)', async () => {
-      const { video, job } = await sentAndReady();
+    it('a transcript that arrives after approval puts its captions at Bunny at once, deleting any other language there (REQ-TRN-015, REQ-TRN-022)', async () => {
+      const { story, video, job } = await sentAndReady();
+      // TC7: approved before its transcript. An earlier transcript left German captions.
+      await loadApproval(migrator, story);
+      expect(await statusOf(migrator, story)).toBe('approved');
+      stream.has.set(video, new Set(['de']));
+      expect(
+        await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      expect(stream.captions).toEqual([
+        { video, srclang: 'en', label: 'English', vtt: CAPTIONS },
+      ]);
+      expect(stream.deleted).toEqual([{ video, srclang: 'de' }]);
+      expect(stream.on(video)).toEqual(['en']);
+      // Timed for the owner (TC13): the upload's time on the job's line.
+      const timed = lines.find((l) => l['captions']?.video_id === video);
+      expect(timed?.['captions']).toMatchObject({
+        reason: 'transcript',
+        want: 'published',
+        uploaded: 'en',
+        deleted: ['de'],
+        outcome: 'ok',
+        duration_ms: expect.any(Number),
+        upload_ms: expect.any(Number),
+      });
+    });
+
+    it('Bunny failing never fails the job: transcript and captions kept, one ERROR line for the nightly run (REQ-TRN-023)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await loadApproval(migrator, story);
       stream.refuse = true;
       expect(
         await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
-      ).toEqual({ status: 200, body: { retry: true } });
-      expect(await transcriptOf(video)).toBeUndefined();
-      expect(await transcribeJob(video)).toMatchObject({
-        failures: 1,
-        outcome: null,
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      expect(await transcriptOf(video)).toEqual(PARAGRAPHS);
+      expect(await captionsOf(video)).toEqual({
+        language: 'en',
+        vtt: CAPTIONS,
       });
+      expect(await transcribeJob(video)).toMatchObject({
+        outcome: 'applied',
+        failures: 0,
+      });
+      // A 500 can pass: tried three times in all (the retries rule), then the shared ERROR line.
+      expect(lines.filter((l) => l['event'] === 'retry_limit')).toEqual([
+        expect.objectContaining({
+          severity: 'ERROR',
+          retry: {
+            what: 'captions_at_bunny',
+            id: video,
+            tries: 3,
+            then: 'nightly_cleanup',
+          },
+        }),
+      ]);
+    });
+
+    it('a media answer that takes a published story off the site deletes its captions at Bunny; the same file ready again puts them back (REQ-TRN-022)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      await loadApproval(migrator, story);
+      stream.has.set(video, new Set(['en']));
+      // Bunny is encoding the video again: the site hides the story (hiddenBySystem).
+      expect(
+        await post(`/v1/media-jobs/${await check(video)}/answer`, {
+          videoId: video,
+          outcome: 'encoding',
+        }),
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      expect(await statusOf(migrator, story)).toBe('hidden');
+      expect(stream.deleted).toEqual([{ video, srclang: 'en' }]);
+      expect(stream.on(video)).toEqual([]);
+      // Ready again: the site shows it again (shownBySystem), and the captions go back.
+      await answerReady(story, video);
+      expect(await statusOf(migrator, story)).toBe('approved');
+      expect(stream.on(video)).toEqual(['en']);
     });
 
     it('only for a transcribe job: a check’s id is refused (400)', async () => {

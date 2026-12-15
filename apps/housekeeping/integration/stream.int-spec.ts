@@ -92,12 +92,17 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
     expect(asked.map((a) => a.page)).toEqual(['1', '2']);
   });
 
-  it('reads each video’s time as UTC, its collection, and skips an item with no id (REQ-DAT-011)', async () => {
+  it('reads each video’s time as UTC, its collection and caption languages, and skips an item with no id (REQ-DAT-011, REQ-TRN-022)', async () => {
     pages.set(1, {
       body: {
         totalItems: 4,
         items: [
-          video(1),
+          video(1, {
+            captions: [
+              { srclang: 'en', label: 'English' },
+              { srclang: 'not a language', label: '?' },
+            ],
+          }),
           video(2, {
             title: 7,
             dateUploaded: 'not a time',
@@ -118,18 +123,21 @@ describe('Bunny Stream library list, as the sweep of unused videos reads it', ()
         title: 'story-1',
         created: new Date('2026-10-30T03:30:00.123Z'),
         collectionId: null,
+        captions: ['en'],
       },
       {
         guid: guid(2),
         title: '',
         created: null,
         collectionId: 'site-assets-collection',
+        captions: [],
       },
       {
         guid: guid(3),
         title: 'story-3',
         created: new Date('2026-10-30T02:30:00.000Z'),
         collectionId: null,
+        captions: [],
       },
     ]);
   });

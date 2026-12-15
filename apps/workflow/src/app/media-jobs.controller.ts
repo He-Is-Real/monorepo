@@ -13,7 +13,12 @@ import {
 import { SURREAL } from '@heisreal/database';
 import { currentEvent, note } from '@heisreal/logging/event';
 import type { Surreal } from 'surrealdb';
+import {
+  BUNNY_CAPTIONS,
+  type BunnyCaptions,
+} from '@heisreal/story-cards/captions';
 import { BunnyCallFailed, WRITER_BUNNY, type WriterBunny } from './bunny';
+import { withCaptions } from './captions';
 import {
   answerFailed,
   answerJob,
@@ -58,6 +63,7 @@ export class MediaJobsController {
     @Inject(SURREAL) private readonly db: Surreal,
     @Inject(WRITER_BUNNY) private readonly bunny: WriterBunny | null,
     @Inject(MEDIA_QUEUE) private readonly queue: MediaQueue | null,
+    @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
   ) {}
 
   /**
@@ -79,6 +85,18 @@ export class MediaJobsController {
     const [job, video, answer] = this.parse(jobParam, body, parseMediaAnswer);
     // The time stale answers are ordered by, so a late or out-of-order answer is explained.
     jobFields({ arrived_at: arrivedAt });
+    // An answer can hide or show a published story: its captions at Bunny follow (TC13).
+    return withCaptions(this.db, this.captions, video, () =>
+      this.applyAnswer(job, video, answer, arrivedAt),
+    );
+  }
+
+  private async applyAnswer(
+    job: string,
+    video: string,
+    answer: ReturnType<typeof parseMediaAnswer>,
+    arrivedAt: string,
+  ): Promise<{ outcome: AnswerOutcome | 'gave_up' } | FailureReply> {
     const bunny = this.bunny;
     let result: AnswerResult;
     if (answer.outcome === 'failed') {
@@ -192,11 +210,11 @@ export class MediaJobsController {
     @Body() body: unknown,
   ): Promise<{ outcome: AnswerOutcome | 'gave_up' }> {
     const [job, video, done] = this.parse(jobParam, body, parseRendered);
-    const { outcome, check } = await renderedJob(
+    const { outcome, check } = await withCaptions(
       this.db,
-      job,
+      this.captions,
       video,
-      done,
+      () => renderedJob(this.db, job, video, done),
     ).catch((err: unknown) => this.refuse(err));
     jobFields({
       render_video_id: done.renderVideoId,
@@ -209,47 +227,36 @@ export class MediaJobsController {
   }
 
   /**
-   * A transcribe job's answer (TC1, TC2): the paragraphs, the detected language and the
-   * captions. The captions go to the video at Bunny, then the transcript onto the file's row and
-   * the job's end, in one transaction. 503 with Bunny off; Bunny refusing counts as the job's
-   * failure (reply as the failed route's).
+   * A transcribe job's answer (TC1, TC13, TC16): the paragraphs, the detected language and the
+   * captions. The transcript and the captions go onto the file's row with the job's end, in one
+   * transaction; then Bunny's captions are put right (a published story's go up at once, TC7).
+   * Bunny off or failing never fails the job: the nightly run repairs the captions (TC15 B).
    */
   @Post(':job/transcript')
   @HttpCode(HttpStatus.OK)
   async transcript(
     @Param('job') jobParam: string,
     @Body() body: unknown,
-  ): Promise<{ outcome: AnswerOutcome | 'gave_up' } | FailureReply> {
+  ): Promise<{ outcome: AnswerOutcome | 'gave_up' }> {
     const [job, video, answer] = this.parse(
       jobParam,
       body,
       parseTranscriptAnswer,
     );
-    const bunny = this.bunny;
-    if (!bunny) throw new ServiceUnavailableException('Bunny is off');
-    try {
-      const { outcome } = await transcriptFor(
-        this.db,
-        bunny,
-        job,
-        video,
-        answer,
-      );
-      // Counts and the language only, never the words.
-      jobFields({
-        result: outcome,
-        language: answer.language,
-        paragraphs: answer.paragraphs.length,
-      });
-      return { outcome };
-    } catch (err) {
-      if (!(err instanceof BunnyCallFailed)) return this.refuse(err);
-      const reply = await failJob(this.db, job, video, err.code).catch(
-        (e: unknown) => this.refuse(e),
-      );
-      jobFields({ failure_code: err.code, ...failure(reply) });
-      return reply;
-    }
+    const { outcome } = await transcriptFor(
+      this.db,
+      this.captions,
+      job,
+      video,
+      answer,
+    ).catch((err: unknown) => this.refuse(err));
+    // Counts and the language only, never the words.
+    jobFields({
+      result: outcome,
+      language: answer.language,
+      paragraphs: answer.paragraphs.length,
+    });
+    return { outcome };
   }
 
   /** The worker couldn't do the job: count it, then "try again later" or "give up". */
@@ -260,9 +267,9 @@ export class MediaJobsController {
     @Body() body: unknown,
   ): Promise<FailureReply> {
     const [job, video, code] = this.parse(jobParam, body, parseFailure);
-    const reply = await failJob(this.db, job, video, code).catch(
-      (err: unknown) => this.refuse(err),
-    );
+    const reply = await withCaptions(this.db, this.captions, video, () =>
+      failJob(this.db, job, video, code),
+    ).catch((err: unknown) => this.refuse(err));
     jobFields({ failure_code: code, ...failure(reply) });
     return reply;
   }

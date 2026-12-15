@@ -1,4 +1,5 @@
 import { retryLimitFields } from '@heisreal/logging/event';
+import type { BunnyCaptions } from '@heisreal/story-cards/captions';
 import type { SurrealQueryable } from 'surrealdb';
 import type { ClerkUsers } from './clerk';
 import type { ImageZone } from './images';
@@ -13,6 +14,11 @@ export interface TaskContext {
   db: SurrealQueryable;
   /** Bunny Stream, for orphan and queued video deletions; null: they wait. */
   stream: StreamLibrary | null;
+  /**
+   * Bunny's caption calls (the library key), for putting captions right (captions.ts); null or
+   * absent: they wait.
+   */
+  captions?: BunnyCaptions | null;
   /** Clerk's users, for queued account deletions; null or absent: they wait. */
   clerk?: ClerkUsers | null;
   /** The images storage zone, for queued picture deletions; null or absent: they wait. */

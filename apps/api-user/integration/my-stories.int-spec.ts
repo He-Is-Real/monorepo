@@ -10,6 +10,10 @@ import {
   agreeAll,
   approve,
   createPeople,
+  draft,
+  loadApproval,
+  processed,
+  submit as send,
   rows,
   run,
   STORY_TEXT_PADDING,
@@ -24,6 +28,10 @@ import {
   signUpload,
 } from '@heisreal/story-cards/bunny-stream';
 import { STORY_MEDIA_BUDGET_MS } from '@heisreal/story-cards/story-media';
+import {
+  BUNNY_CAPTIONS,
+  type BunnyCaptions,
+} from '@heisreal/story-cards/captions';
 import {
   BUNNY_STORAGE,
   type ImageStore,
@@ -74,9 +82,24 @@ class FakeStream implements BunnyStream {
   } as unknown as ImageStore;
 }
 
+/** Bunny's captions, in memory: the languages each video has. */
+class FakeCaptions implements BunnyCaptions {
+  readonly has = new Map<string, Set<string>>();
+  async listCaptions(video: string) {
+    return [...(this.has.get(video) ?? [])];
+  }
+  async addCaptions(video: string, lang: string) {
+    this.has.set(video, (this.has.get(video) ?? new Set()).add(lang));
+  }
+  async deleteCaptions(video: string, lang: string) {
+    this.has.get(video)?.delete(lang);
+  }
+}
+
 describe('my stories: edit and delete', () => {
   const contract = new Contract('api-user.yaml');
   const bunny = new FakeStream();
+  const captions = new FakeCaptions();
   let t: TestDatabase;
   let clerk: TestClerk;
   let migrator: Surreal;
@@ -222,6 +245,8 @@ describe('my stories: edit and delete', () => {
       .useValue(bunny)
       .overrideProvider(BUNNY_STORAGE)
       .useValue(bunny.zone)
+      .overrideProvider(BUNNY_CAPTIONS)
+      .useValue(captions)
       // A short wait for Bunny, so the stalled-Bunny case is quick (8 s in the service).
       .overrideProvider(STORY_MEDIA_BUDGET_MS)
       .useValue(300)
@@ -339,6 +364,30 @@ describe('my stories: edit and delete', () => {
     ).toEqual([[], [], []]);
     // A retry after a lost answer: it's gone.
     expect((await remove('ann', id, 1)).status).toBe(404);
+  });
+
+  it('Edit takes a published story’s captions away at Bunny (TC13) (REQ-TRN-022)', async () => {
+    const ann = await t.person('user_ann');
+    const id = `capedit_${++keySeq}`;
+    const video = randomUUID();
+    await draft(ann, id, { primaryFormat: 'video', body: undefined });
+    await run(
+      migrator,
+      `CREATE type::record('storyFile', $video) CONTENT {
+         story: type::record('story', $id), person: user:ann, format: 'video',
+         contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d };
+       UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $video);`,
+      { id, video },
+    );
+    await send(ann, id);
+    const workflow = await t.service('workflow');
+    await processed(workflow, id);
+    await loadApproval(migrator, id);
+    captions.has.set(video, new Set(['en']));
+    const editing = await startEditing('ann', id, await versionOf(id));
+    expect(editing.status).toBe(200);
+    expect(await statusOf(id)).toBe('editing');
+    expect([...(captions.has.get(video) ?? [])]).toEqual([]);
   });
 
   it('shows the owner the real status: hidden as hidden (G2), and a moderator’s note while sent back, rejected or taken down (MD-2) (REQ-ACS-009, REQ-PRO-002, REQ-PRO-004)', async () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  MAX_CAPTIONS_CHARS,
   MAX_PARAGRAPH_CHARS,
   MAX_PARAGRAPHS,
   MAX_TRANSCRIPT_CHARS,
@@ -261,6 +262,86 @@ describe('a story file’s transcript', () => {
         expect(await read(db)).toBeUndefined();
       }
       expect(await read(pat)).toEqual(TRANSCRIPT);
+    });
+  });
+
+  describe('its captions (TC13, TC16)', () => {
+    const CAPTIONS = {
+      language: 'en',
+      vtt: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.900\num, I grew up by the sea.\n',
+    };
+    const writeCaptions = (db: Surreal, video: string, captions: unknown) =>
+      outcome(
+        db,
+        `UPDATE type::record('storyFile', $video) SET captions = $captions RETURN NONE`,
+        { video, captions },
+      );
+    const storedCaptions = async (video: string) =>
+      (
+        await run(
+          migrator,
+          `SELECT VALUE captions FROM ONLY type::record('storyFile', $video)`,
+          { video },
+        )
+      ).at(-1) ?? undefined;
+
+    it('keeps one language and its WebVTT file, up to the contract’s limit, and refuses any other shape (REQ-TRN-013)', async () => {
+      const { video } = await videoStory();
+      expect(await writeCaptions(workflow, video, CAPTIONS)).toMatchObject({
+        ok: true,
+      });
+      expect(await storedCaptions(video)).toEqual(CAPTIONS);
+      const longest = {
+        language: 'fil',
+        vtt: 'WEBVTT' + 'x'.repeat(MAX_CAPTIONS_CHARS - 6),
+      };
+      expect(await writeCaptions(workflow, video, longest)).toMatchObject({
+        ok: true,
+      });
+      for (const wrong of [
+        { ...longest, vtt: longest.vtt + 'x' },
+        { language: 'EN', vtt: CAPTIONS.vtt },
+        { language: 'english', vtt: CAPTIONS.vtt },
+        { language: 'en', vtt: '1\n00:00:00,000 --> 00:00:01,000\n' },
+        { language: 'en' },
+        { ...CAPTIONS, label: 'English' },
+      ]) {
+        expect(await writeCaptions(workflow, video, wrong)).toMatchObject({
+          ok: false,
+        });
+      }
+      expect(await storedCaptions(video)).toEqual(longest);
+    });
+
+    it('only the result writer writes them (REQ-TRN-013)', async () => {
+      const { video } = await videoStory();
+      await writeCaptions(workflow, video, CAPTIONS);
+      const other = { language: 'de', vtt: 'WEBVTT\n' };
+      for (const db of [pat, apiUser, admin, housekeeping]) {
+        await writeCaptions(db, video, other);
+        await writeCaptions(db, video, undefined);
+      }
+      expect(await storedCaptions(video)).toEqual(CAPTIONS);
+    });
+
+    it('only our services read them, even while a published story uses the file; never the public or the owner (REQ-TRN-021)', async () => {
+      const { video } = await publishedStory();
+      await writeCaptions(workflow, video, CAPTIONS);
+      const read = async (db: Surreal) =>
+        (
+          await rows(
+            db,
+            `SELECT captions, transcript FROM type::record('storyFile', $video)`,
+            { video },
+          )
+        )[0];
+      const sam = await t.person('user_sam');
+      for (const db of [publicRead, sam, pat]) {
+        expect(await read(db)).not.toHaveProperty('captions');
+      }
+      for (const db of [apiUser, admin, workflow, housekeeping]) {
+        expect((await read(db))?.['captions']).toEqual(CAPTIONS);
+      }
     });
   });
 

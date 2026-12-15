@@ -30,6 +30,16 @@
       "import": "./src/lib/story-media.ts",
       "default": "./src/lib/story-media.ts"
     },
+    "./captions": {
+      "types": "./src/lib/captions.ts",
+      "import": "./src/lib/captions.ts",
+      "default": "./src/lib/captions.ts"
+    },
+    "./captions-store": {
+      "types": "./src/lib/captions.store.ts",
+      "import": "./src/lib/captions.store.ts",
+      "default": "./src/lib/captions.store.ts"
+    },
     "./package.json": "./package.json"
   },
   "nx": {
