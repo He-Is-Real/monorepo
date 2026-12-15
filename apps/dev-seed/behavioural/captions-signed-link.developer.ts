@@ -2,7 +2,11 @@
 // DOM types: the caption check runs inside Bunny's player page.
 import { expect, test } from '@heisreal/policy-watch';
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
-import { signCdnUrl, signEmbedUrl } from '@heisreal/story-cards';
+// The signing functions alone: the package's index pulls in Nest, which Playwright can't load.
+import {
+  signCdnUrl,
+  signEmbedUrl,
+} from '../../../libs/story-cards/src/lib/bunny-tokens';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import BUNNY_MEDIA from '../src/app/bunny-media.json';
@@ -29,9 +33,9 @@ let libraryKey: string;
 let tokenKey: string;
 
 async function secret(name: string) {
-  const [version] = await new SecretManagerServiceClient().accessSecretVersion(
-    { name: `projects/${DEV_PROJECT}/secrets/${name}/versions/latest` },
-  );
+  const [version] = await new SecretManagerServiceClient().accessSecretVersion({
+    name: `projects/${DEV_PROJECT}/secrets/${name}/versions/latest`,
+  });
   const value = version.payload?.data?.toString() ?? '';
   expect(value, name).not.toBe('');
   return value;
@@ -62,10 +66,19 @@ async function expectOk(res: Response, what: string) {
   return res;
 }
 
+/** A URL or playlist with every token hidden. */
+const redact = (text: string) =>
+  text
+    .replace(/token=[^&\s"/]+/g, 'token=…')
+    .replace(/bcdn_token=[^&/\s"]+/g, 'bcdn_token=…');
+
 /** Status and body of a caption URL, with the token hidden in messages. */
 async function fetchCaption(url: string) {
   const res = await fetch(url, { headers, redirect: 'error' });
-  return { status: res.status, body: res.status === 200 ? await res.text() : '' };
+  return {
+    status: res.status,
+    body: res.status === 200 ? await res.text() : '',
+  };
 }
 
 test('a caption file at Bunny loads only with a signed link, and the player still shows it (REQ-TRN-021)', async ({
@@ -74,9 +87,20 @@ test('a caption file at Bunny loads only with a signed link, and the player stil
   test.setTimeout(ENCODING_WAIT_MS + 5 * 60_000);
   const clip = info.outputPath('clip.mp4');
   execFileSync('ffmpeg', [
-    '-loglevel', 'error', '-y',
-    '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=25',
-    '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', clip,
+    '-loglevel',
+    'error',
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc=size=320x240:rate=25',
+    '-t',
+    '6',
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    clip,
   ]);
 
   const created = await expectOk(
@@ -122,15 +146,21 @@ test('a caption file at Bunny loads only with a signed link, and the player stil
     // Without a signed link, or with a forged one, Bunny refuses the caption file, as it refuses
     // the playlist. The file is on Bunny's storage within moments; poll past that.
     await expect
-      .poll(async () => (await fetchCaption(`https://${host}/${path}`)).status, {
-        message: 'the caption file without a token',
-        timeout: 3 * 60_000,
-        intervals: [10_000],
-      })
+      .poll(
+        async () => (await fetchCaption(`https://${host}/${path}`)).status,
+        {
+          message: 'the caption file without a token',
+          timeout: 3 * 60_000,
+          intervals: [10_000],
+        },
+      )
       .toBe(403);
     expect(
-      (await fetchCaption(`https://${host}/${path}?token=HS256-forged&expires=${expires}`))
-        .status,
+      (
+        await fetchCaption(
+          `https://${host}/${path}?token=HS256-forged&expires=${expires}`,
+        )
+      ).status,
       'the caption file with a forged token',
     ).toBe(403);
     expect(
@@ -139,7 +169,9 @@ test('a caption file at Bunny loads only with a signed link, and the player stil
     ).toBe(403);
 
     // With a link signed as api-public-read signs the thumbnail, it loads.
-    const signed = await fetchCaption(signCdnUrl(host, path, tokenKey, expires)!);
+    const signed = await fetchCaption(
+      signCdnUrl(host, path, tokenKey, expires)!,
+    );
     expect(signed.status, 'the caption file with a signed link').toBe(200);
     expect(signed.body).toContain(CAPTION);
 
@@ -152,10 +184,45 @@ test('a caption file at Bunny loads only with a signed link, and the player stil
         intervals: [30_000],
       })
       .toBe(4);
+    // TC12: with "captions in the HLS playlist" on, the signed master playlist lists the track.
+    // Bunny may write the playlist's subtitle entry a little after encoding: poll for it.
+    let master = { status: 0, body: '' };
+    let listed = true;
+    await expect(async () => {
+      master = await fetchCaption(
+        signCdnUrl(host, `${videoId}/playlist.m3u8`, tokenKey, expires)!,
+      );
+      expect(master.status).toBe(200);
+      expect(master.body).toMatch(/#EXT-X-MEDIA:TYPE=SUBTITLES/);
+    })
+      .toPass({ timeout: 10 * 60_000, intervals: [30_000] })
+      .catch(() => (listed = false));
+    console.log(`master playlist (${master.status}):\n${redact(master.body)}`);
+    // The thumbnail with a signed link, as api-public-read signs it, still loads.
+    const thumbnail = await fetch(
+      signCdnUrl(host, `${videoId}/thumbnail.jpg`, tokenKey, expires)!,
+      { headers, redirect: 'error' },
+    );
+    expect(thumbnail.status, 'the thumbnail with a signed link').toBe(200);
+
+    // Every request the player makes to the Stream CDN host, tokens hidden.
+    const playerRequests: string[] = [];
     const captionResponses: number[] = [];
+    const segmentResponses: number[] = [];
     page.on('response', (r) => {
-      if (new URL(r.url()).pathname.endsWith('.vtt'))
+      const url = new URL(r.url());
+      if (url.host !== host) return;
+      const signedHow = url.searchParams.has('token')
+        ? 'query token'
+        : /bcdn_token=/.test(url.pathname)
+          ? 'path token'
+          : 'no token';
+      playerRequests.push(
+        `${r.status()} ${redact(url.pathname)} (${signedHow})`,
+      );
+      if (/\.vtt$|\/captions\//.test(url.pathname))
         captionResponses.push(r.status());
+      if (/\.ts$|\.m4s$/.test(url.pathname)) segmentResponses.push(r.status());
     });
     await page.setExtraHTTPHeaders(headers);
     await page.goto(
@@ -163,19 +230,71 @@ test('a caption file at Bunny loads only with a signed link, and the player stil
     );
     await page.locator('media-play-button').first().click();
     await page.locator('media-captions-button').first().click();
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Array.from(document.querySelector('video')?.textTracks ?? [])
-              .flatMap((t) => Array.from(t.cues ?? []))
-              .map((c) => (c as VTTCue).text),
-          ),
-        { message: "the caption cues in Bunny's player", timeout: 30_000 },
-      )
-      .toContain(CAPTION);
-    expect(captionResponses.length).toBeGreaterThan(0);
+    let cues: string[] = [];
+    try {
+      await expect
+        .poll(
+          async () =>
+            (cues = await page.evaluate(() =>
+              (() => {
+                // The player's <video> sits inside media-chrome's shadow roots.
+                const found: HTMLVideoElement[] = [];
+                const walk = (r: Document | ShadowRoot) =>
+                  r.querySelectorAll('*').forEach((e) => {
+                    if (e instanceof HTMLVideoElement) found.push(e);
+                    if (e.shadowRoot) walk(e.shadowRoot);
+                  });
+                walk(document);
+                const v = found[0];
+                // The caption runs 0-5 s: hold the picture at 2 s.
+                if (v && (v.currentTime > 4 || v.ended)) v.currentTime = 2;
+                v?.pause();
+                return found.flatMap((x) => Array.from(x.textTracks));
+              })()
+                .flatMap((t) => Array.from(t.cues ?? []))
+                .map((c) => (c as VTTCue).text),
+            )),
+          { message: "the caption cues in Bunny's player", timeout: 30_000 },
+        )
+        .toContain(CAPTION);
+    } finally {
+      await page.screenshot({ path: info.outputPath('player.png') });
+      const tracks = await page.evaluate(() =>
+        (() => {
+          // The player's <video> sits inside media-chrome's shadow roots.
+          const found: HTMLVideoElement[] = [];
+          const walk = (r: Document | ShadowRoot) =>
+            r.querySelectorAll('*').forEach((e) => {
+              if (e instanceof HTMLVideoElement) found.push(e);
+              if (e.shadowRoot) walk(e.shadowRoot);
+            });
+          walk(document);
+          const v = found[0];
+          // The caption runs 0-5 s: hold the picture at 2 s.
+          if (v && (v.currentTime > 4 || v.ended)) v.currentTime = 2;
+          v?.pause();
+          return found.flatMap((x) => Array.from(x.textTracks));
+        })().map(
+          (t) =>
+            `${t.kind}/${t.language}/${t.label}/${t.mode}/${t.cues?.length ?? 0} cues`,
+        ),
+      );
+      console.log(
+        `player text tracks: ${JSON.stringify(tracks)}; cues: ${redact(JSON.stringify(cues))}`,
+      );
+      console.log(`player requests:\n${playerRequests.join('\n')}`);
+    }
+    expect(listed, 'a subtitle track in the signed master playlist').toBe(true);
+    expect(
+      captionResponses.length,
+      'the player fetched the captions',
+    ).toBeGreaterThan(0);
     expect(captionResponses.every((s) => s === 200)).toBe(true);
+    expect(
+      segmentResponses.length,
+      'the player fetched video segments',
+    ).toBeGreaterThan(0);
+    expect(segmentResponses.every((s) => s === 200)).toBe(true);
   } finally {
     const deleted = await stream(`/videos/${videoId}`, { method: 'DELETE' });
     console.log(`throwaway video ${videoId} deleted: ${deleted.status}`);
