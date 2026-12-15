@@ -375,6 +375,69 @@ test.describe('behaviour', () => {
     expect(rereads).toBe(1);
   });
 
+  // Whether a link has expired is a matter of the time that has passed, not of what the device's
+  // clock says: set hours slow, it would keep an expired link; hours fast, refuse a good one.
+  for (const [clock, hours] of [
+    ['slow', -8],
+    ['fast', 8],
+  ] as const)
+    test(`on a device whose clock is 8 hours ${clock}, a story’s player link is signed again only once it has expired (REQ-BRW-045)`, async ({
+      page,
+      request,
+    }) => {
+      const slug = `expiry-test-${randomUUID().slice(0, 8)}`;
+      const stub = `http://127.0.0.1:${STUB_PORT}`;
+      expect(
+        (await request.post(`${stub}/__test/story?slug=${slug}`)).status(),
+      ).toBe(204);
+      const title = `Expiry test ${slug}`;
+      await page.clock.install({ time: Date.now() + hours * 3600_000 });
+      await page.goto(`/stories?theme=expiry_test&q=${slug}`);
+      await expect(playButton(page, title)).toBeVisible();
+      let reads = 0;
+      page.on('request', (r) => {
+        const headers = r.headers();
+        if (
+          new URL(r.url()).pathname === `/stories/${slug}` &&
+          headers['rsc'] &&
+          !headers['next-router-prefetch']
+        )
+          reads++;
+      });
+      await page.getByRole('link', { name: title }).click();
+      const frame = page.locator(`iframe[title="Video: ${title}"]`);
+      await expect(frame).toBeVisible();
+      const expires = async () =>
+        Number(
+          new URL((await frame.getAttribute('src')) ?? '').searchParams.get(
+            'expires',
+          ),
+        );
+      const first = await expires();
+      const comesBack = () =>
+        page.evaluate(() => {
+          window.dispatchEvent(
+            new PageTransitionEvent('pageshow', { persisted: true }),
+          );
+        });
+      // An hour later it is still good.
+      await page.clock.fastForward('01:00:00');
+      await comesBack();
+      await expect(frame).toBeVisible();
+      expect(reads, 'reads of the story page, its link still good').toBe(1);
+
+      await page.clock.fastForward('06:00:00');
+      expect(
+        (
+          await request.post(`${stub}/__test/sign-later?slug=${slug}&hours=7`)
+        ).status(),
+      ).toBe(204);
+      await comesBack();
+      await expect.poll(() => reads).toBe(2);
+      await expect(frame).toBeVisible();
+      expect(await expires()).toBeGreaterThan(first);
+    });
+
   // A playing card asked for its link itself, so reading the page again brings it no new one
   // (Home, Related and favourites keep their cards; the Stories list starts again, below). `pageshow`: as above.
   test('a card left playing on a page the browser itself kept, back after its player link has expired, gets a new link, once, unstarted, and leaves focus and scroll alone (REQ-BRW-030, REQ-BRW-045)', async ({

@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportPlayer } from '@/lib/error-reports';
+import { timeByServer } from '@/lib/server-clock';
 
 /**
  * How long a blanked frame may stay in its hidden page before it is reported (CPF2 A, Joel
@@ -55,8 +56,8 @@ function watchBlankedFrame(el: HTMLIFrameElement): () => void {
 }
 
 /**
- * Whether a signed player link has expired by this browser's clock (Bunny's `expires`, in
- * seconds). A link without one never expires.
+ * Whether a signed player link has expired (Bunny's `expires`, in seconds, by a server's clock, so
+ * never judged by the device's). A link without one never expires.
  */
 function expired(src: string): boolean {
   let expires: number;
@@ -65,7 +66,7 @@ function expired(src: string): boolean {
   } catch {
     return false;
   }
-  return expires > 0 && expires * 1000 <= Date.now();
+  return expires > 0 && expires * 1000 <= timeByServer();
 }
 
 /**
@@ -134,7 +135,7 @@ export function PlayerFrame({
     // Back shows a kept page with the link of the first visit; links last hours (REQ-BRW-045),
     // so after longer it has expired and the player would show Bunny's expired-link message.
     // The page is read again for a new link, as a reload would (REQ-ACS-018). Once each time it
-    // is shown: whatever link that brings is shown, so a wrong clock can't keep reading it.
+    // is shown: whatever link that brings is shown, so nothing can keep reading it.
     const renewExpired = () => {
       if (!expired(src.current)) return;
       setHeld(src.current);
