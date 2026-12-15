@@ -1,4 +1,65 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/**
+ * How long Clerk may take to show its form. Its development service is slow now and then: usually
+ * the form is there 1 to 2 s after the page, but 9.5 s was measured (2026-12-15), waiting for
+ * Clerk's own answers.
+ */
+const CLERK_FORM_MS = 25_000;
+
+/** What the page says about Clerk: its form is there, it can't come, or what is still awaited. */
+function clerkState(page: Page) {
+  return page.evaluate(() => {
+    const clerk = (
+      window as unknown as { Clerk?: { loaded?: boolean; status?: string } }
+    ).Clerk;
+    if (document.querySelector('.cl-formFieldInput__identifier'))
+      return 'its form is there';
+    // Next keeps the page before this one, hidden, so only a heading on the screen counts.
+    const heading = [...document.querySelectorAll('main h1')].find(
+      (h) => h.getClientRects().length > 0,
+    )?.textContent;
+    if (heading === 'Something went wrong')
+      return 'FAILED: our own page is an error (or refused us: too many requests)';
+    if (clerk?.status === 'error')
+      return 'FAILED: Clerk says it could not load';
+    if (heading !== 'Welcome') return 'NOT THERE: this is not the sign-in page';
+    if (!clerk)
+      return performance
+        .getEntriesByType('resource')
+        .some((r) => r.name.includes('/clerk.browser.js'))
+        ? 'NOT LOADED: Clerk’s script was asked for and could not be fetched'
+        : 'SLOW: Clerk’s script has not arrived';
+    return clerk.loaded
+      ? 'NOT SHOWN: Clerk has loaded, but its form is not there'
+      : 'SLOW: Clerk’s script runs, but is still waiting for Clerk’s service';
+  });
+}
+
+/**
+ * The email box of Clerk's form on the sign-in page, once Clerk has shown it. Stops at once when it
+ * can't come, and says why it didn't: failed, or still slow after `CLERK_FORM_MS`.
+ */
+export async function clerkEmailBox(page: Page): Promise<Locator> {
+  let state = '';
+  await expect
+    .poll(
+      async () => {
+        // Between two pages there is nothing to ask: again in a moment.
+        state = await clerkState(page).catch(() => 'the page was changing');
+        return /^(its form is there|FAILED)/.test(state);
+      },
+      { timeout: CLERK_FORM_MS, message: 'Clerk’s sign-in form' },
+    )
+    .toBe(true)
+    .catch(() => undefined); // said below, with the reason
+  expect(state, `Clerk’s sign-in form, within ${CLERK_FORM_MS / 1000} s`).toBe(
+    'its form is there',
+  );
+  const box = page.getByLabel(/email address/i);
+  await expect(box).toBeVisible();
+  return box;
+}
 
 // Every control in Clerk's card, measured (44 px touch targets, apps/web/AGENTS.md). The web e2e suite
 // can't see these: its stand-in for Clerk is a plain box with nothing to press. One exception:

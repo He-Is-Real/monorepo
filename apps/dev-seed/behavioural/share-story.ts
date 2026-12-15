@@ -3,7 +3,7 @@ import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import BUNNY_MEDIA from '../src/app/bunny-media.json';
 import { DEV_PROJECT } from '../src/app/config';
 import { API_USER_URL } from './playwright.config';
-import { codeSent } from './clerk-card';
+import { clerkEmailBox, codeSent } from './clerk-card';
 
 // A video story shared on dev as a person shares it, for the developer tests
 // (story-upload.developer.ts, story-transcript.developer.ts). The test user (a `+clerk_test`
@@ -92,7 +92,7 @@ async function signIn(page: Page) {
     .getByRole('main')
     .getByRole('link', { name: 'Sign in', exact: true })
     .click();
-  await page.getByLabel(/email address/i).fill(TEST_USER);
+  await (await clerkEmailBox(page)).fill(TEST_USER);
   const sent = codeSent(page);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByLabel(/verification code/i)).toBeVisible();
