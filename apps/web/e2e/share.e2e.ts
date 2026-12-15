@@ -782,18 +782,30 @@ test.describe('behaviour', () => {
   });
 
   // A word being composed (an input method: Chinese, Japanese, Korean, phonetic keyboards) is
-  // left alone until it is chosen; only then is the limit applied (review of #481).
-  test('a title near the limit keeps an input method’s composition until a character is chosen (REQ-SHR-038)', async ({
+  // left alone until it is chosen; only then is the limit applied, and only then does the draft
+  // change (review of #481: a pause while composing autosaved a 141-character title, which the
+  // server refused). The page's clock is driven, so the autosave's wait passes at once.
+  test('a title near the limit keeps an input method’s composition until a character is chosen, and saves nothing over the limit meanwhile (REQ-SHR-038)', async ({
     page,
     request,
     browserName,
   }) => {
     test.skip(browserName !== 'chromium', 'composition is driven through CDP');
-    await person(page, request, SIGNED_UP);
+    await page.clock.install();
+    const me = await person(page, request, SIGNED_UP);
+    const sent: string[] = [];
+    page.on('request', (r) => {
+      if (!r.url().startsWith(`${STUB_USER_URL}/v1/stories`)) return;
+      const title = (r.postDataJSON() as { title?: unknown } | null)?.title;
+      if (typeof title === 'string') sent.push(title);
+    });
     await toWrite(page);
     const title = page.getByLabel('Title');
     const start = 'a'.repeat(139);
+    await page.getByLabel('Your story').fill(TEXT);
     await title.fill(start);
+    await page.clock.runFor(2_000);
+    await saved(page);
     await title.evaluate((el: HTMLInputElement) =>
       el.setSelectionRange(139, 139),
     );
@@ -804,9 +816,17 @@ test.describe('behaviour', () => {
       selectionEnd: 2,
     });
     await expect(title).toHaveValue(`${start}ni`);
+    // A pause longer than the autosave's wait, mid-word.
+    await page.clock.runFor(2_000);
+    await saved(page);
+    expect(sent.filter((t) => [...t.trim()].length > 140)).toEqual([]);
     await cdp.send('Input.insertText', { text: '你' });
     await expect(title).toHaveValue(`${start}你`);
     await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+    await page.clock.runFor(2_000);
+    await saved(page);
+    expect(sent.filter((t) => [...t.trim()].length > 140)).toEqual([]);
+    expect((await me.stories())[0].title).toBe(`${start}你`);
   });
 
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
