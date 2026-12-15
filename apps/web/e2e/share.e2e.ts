@@ -267,6 +267,10 @@ async function createHeld(page: Page): Promise<() => void> {
     'offline',
   );
   await headerLink(page, 'About');
+  // Arrived before anything else happens (SB53): while it loads, a lost connection makes Next
+  // load the whole page again, ending the create on its way, and a menu opened again closes when
+  // the page arrives.
+  await expect(page).toHaveURL(/\/about$/);
   await page.unroute(create);
   let release = () => undefined as void;
   const released = new Promise<void>((r) => (release = r));
