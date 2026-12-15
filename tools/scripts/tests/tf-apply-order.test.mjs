@@ -368,7 +368,7 @@ test('an early plan still applies only after gcp: go-2 needs stage-gcp ok and go
 test('cluster and images apply from whichever plan ran, still needing ci and go-2', () => {
   for (const [root, [early, late]] of Object.entries(wave2Jobs)) {
     const apply = workflow.jobs[`apply-${root}`];
-    for (const need of ['ci', 'go-2', early, late])
+    for (const need of ['ci', 'go-2', 'apply-gcp', early, late])
       assert.ok(apply.needs.includes(need), `apply-${root} must need ${need}`);
     for (const [ran, skipped] of [
       [early, late],
@@ -377,6 +377,8 @@ test('cluster and images apply from whichever plan ran, still needing ci and go-
       const needs = {
         ci: { result: 'success' },
         'go-2': goOn,
+        // The early jobs run only when plan-gcp chose early (and gcp wasn't planned again).
+        'plan-gcp': { outputs: { wave2: ran === early ? 'early' : 'late' } },
         [ran]: {
           result: 'success',
           outputs: { changes: 'true', object: 'gs://x' },

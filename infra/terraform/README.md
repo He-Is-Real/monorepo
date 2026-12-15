@@ -180,8 +180,12 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   while the run waited on CI). Then gcp, bunny, stripe, axiom and cluster plan again at the same
   commit and apply that second plan (`tools/scripts/tf-apply.sh`), so the run doesn't fail; the
   summary says "Saved plan is stale" and lists the second plan. If the other apply already made
-  the changes, nothing more is applied. Dev only: a production apply applies exactly the plan a
-  person approved. images still applies only its saved plan.
+  the changes, nothing more is applied. After a gcp re-plan, cluster and images plan again
+  after gcp's apply (`plan-cluster-late`, `plan-images-late`) even if gcp chose early, and the
+  early plans are not applied: they read gcp's outputs, and OpenTofu doesn't mark them stale
+  when gcp's state changes (`tools/scripts/tests/tf-apply-wave2.test.mjs`). Dev only: a
+  production apply applies exactly the plan a person approved. images still applies only its
+  saved plan.
 - **Superseded runs.** If `main` moves before a wave applies, its plan summaries say **"⚠ superseded by
   <sha>: this run applies nothing; the next run plans again."** and `go-1`/`go-2` apply nothing.
   Then the `superseded` job warns "Superseded by run N: …" and fails on purpose, so the run is red

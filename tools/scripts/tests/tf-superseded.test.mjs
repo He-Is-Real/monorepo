@@ -173,15 +173,17 @@ test('tofu-apply.yml: the superseded job is given every root’s plan and apply 
     assert.ok(job.needs.includes(`apply-${root}`), `needs apply-${root}`);
     const value = env[root.toUpperCase()];
     if (root === 'cluster' || root === 'images') {
-      // Wave 2 plans early or late (CIT4 D): the plan job plan-gcp's wave2 chose.
+      // Wave 2 plans early or late (CIT4 D): the plan job plan-gcp's wave2 chose, or late
+      // after a gcp re-plan (tf-apply.sh), when the early plans may be stale.
       assert.ok(
         job.needs.includes(`plan-${root}-late`),
         `needs plan-${root}-late`,
       );
+      const early = `(needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true')`;
       assert.equal(
         value,
-        `\${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-${root}.result || needs.plan-${root}-late.result }},` +
-          `\${{ needs.plan-${root}.outputs.changes || needs.plan-${root}-late.outputs.changes }},` +
+        `\${{ ${early} && needs.plan-${root}.result || needs.plan-${root}-late.result }},` +
+          `\${{ ${early} && needs.plan-${root}.outputs.changes || needs.plan-${root}-late.outputs.changes }},` +
           `\${{ needs.apply-${root}.result }}`,
       );
     } else

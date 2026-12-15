@@ -40,7 +40,10 @@ name: OpenTofu apply
 #     after the plan; runs 47895235118, 49424237222): tools/scripts/tf-apply.sh plans again at
 #     the same commit and applies that, so the run doesn't fail. The concurrency group below
 #     can't prevent this: it only orders this workflow's own runs. Images still apply exactly
-#     their saved plan (their build output is checked against it).
+#     their saved plan (their build output is checked against it). After a gcp re-plan
+#     (apply-gcp's `replanned`), wave 2 plans again on the -late jobs and the early plans are
+#     ignored: cluster and images read gcp's outputs, and OpenTofu doesn't mark their plans stale
+#     when gcp's state changes.
 #   - Failed CI, failed, stale or superseded stops every later stage
 #     (tools/scripts/tf-stage.sh); "no changes" and "not selected" stop nothing.
 #   - Every plan is checked for locations outside the UK: `tf.sh <root>
@@ -425,6 +428,10 @@ jobs:
       id-token: write # keyless Google auth (tf-deployer)
     env:
       OBJECT: ${{ needs.plan-gcp.outputs.object }}
+    outputs:
+      # true when the saved plan was stale and tf-apply.sh planned again: wave 2's early plans
+      # read gcp's outputs before that, so wave 2 plans again (the -late jobs).
+      replanned: ${{ steps.apply.outputs.replanned }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -434,7 +441,8 @@ jobs:
           service_account: ${{ env.DEPLOYER }}
       # The saved plan; if another apply made it stale meanwhile, tf-apply.sh plans again at
       # this commit and applies that (dev only).
-      - run: |
+      - id: apply
+        run: |
           tools/scripts/tf.sh gcp init -input=false
           gcloud storage cp --no-user-output-enabled "$OBJECT" "$RUNNER_TEMP/tfplan"
           tools/scripts/tf-apply.sh gcp "$RUNNER_TEMP/tfplan"
@@ -699,7 +707,8 @@ jobs:
             echo 'No changes.' >> "$GITHUB_STEP_SUMMARY"
             ;;
           2)
-            object="$PLANS/cluster/$RUN.tfplan"
+            # Per job: after a gcp re-plan both timings run, and only the late plan may apply.
+            object="$PLANS/cluster/$RUN-$GITHUB_JOB.tfplan"
             gcloud storage cp --no-user-output-enabled "$RUNNER_TEMP/tfplan" "$object"
             { echo changes=true; echo "object=$object"; } >> "$GITHUB_OUTPUT"
             { echo '```'; tools/scripts/tf.sh cluster plan-summary "$RUNNER_TEMP/tfplan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -711,9 +720,9 @@ jobs:
           esac
 
   plan-cluster-late:
-    needs: [target, plan-gcp, stage-gcp, go-1]
+    needs: [target, plan-gcp, apply-gcp, stage-gcp, go-1]
     if: >-
-      always() && needs.plan-gcp.outputs.wave2 != 'early' && needs.stage-gcp.outputs.result == 'ok' &&
+      always() && (needs.plan-gcp.outputs.wave2 != 'early' || needs.apply-gcp.outputs.replanned == 'true') && needs.stage-gcp.outputs.result == 'ok' &&
       (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true'))
     runs-on: ubuntu-latest
     env:
@@ -763,7 +772,8 @@ jobs:
           tar -cpzf "$RUNNER_TEMP/images-dist.tgz" $(printf 'apps/%s/dist ' $services)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: images-dist-${{ github.run_id }}
+          # Per job, like the plan object: the apply takes the build of the plan it applies.
+          name: images-dist-${{ github.run_id }}-${{ github.job }}
           path: ${{ runner.temp }}/images-dist.tgz
           retention-days: 7
       - uses: ./.github/actions/tofu
@@ -785,7 +795,8 @@ jobs:
             echo 'No changes.' >> "$GITHUB_STEP_SUMMARY"
             ;;
           2)
-            object="$PLANS/images/$RUN.tfplan"
+            # Per job: after a gcp re-plan both timings run, and only the late plan may apply.
+            object="$PLANS/images/$RUN-$GITHUB_JOB.tfplan"
             gcloud storage cp --no-user-output-enabled "$RUNNER_TEMP/tfplan" "$object"
             { echo changes=true; echo "object=$object"; } >> "$GITHUB_OUTPUT"
             { echo '```'; tools/scripts/tf.sh images plan-summary "$RUNNER_TEMP/tfplan"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -797,9 +808,9 @@ jobs:
           esac
 
   plan-images-late:
-    needs: [target, plan-gcp, stage-gcp, go-1]
+    needs: [target, plan-gcp, apply-gcp, stage-gcp, go-1]
     if: >-
-      always() && needs.plan-gcp.outputs.wave2 != 'early' && needs.stage-gcp.outputs.result == 'ok' &&
+      always() && (needs.plan-gcp.outputs.wave2 != 'early' || needs.apply-gcp.outputs.replanned == 'true') && needs.stage-gcp.outputs.result == 'ok' &&
       (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true')) &&
       github.event_name == 'workflow_dispatch' && inputs.images
     runs-on: ubuntu-latest
@@ -816,6 +827,7 @@ jobs:
   go-2:
     needs:
       - target
+      - apply-gcp
       - stage-gcp
       - go-1
       - plan-cluster
@@ -827,9 +839,11 @@ jobs:
     if: >-
       always() && needs.stage-gcp.outputs.result == 'ok' &&
       (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true')) &&
-      ((needs.plan-cluster.result == 'success' && needs.plan-cluster.outputs.changes == 'true') ||
+      ((needs.plan-cluster.result == 'success' && needs.plan-cluster.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-cluster-late.result == 'success' && needs.plan-cluster-late.outputs.changes == 'true') ||
-      (needs.plan-images.result == 'success' && needs.plan-images.outputs.changes == 'true') ||
+      (needs.plan-images.result == 'success' && needs.plan-images.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-images-late.result == 'success' && needs.plan-images-late.outputs.changes == 'true'))
     runs-on: ubuntu-latest
     env:
@@ -851,10 +865,12 @@ jobs:
 
   # Exactly one of plan-cluster and plan-cluster-late ran (the other's outputs are empty).
   apply-cluster:
-    needs: [target, ci, plan-cluster, plan-cluster-late, go-2]
+    needs:
+      [target, ci, plan-gcp, apply-gcp, plan-cluster, plan-cluster-late, go-2]
     if: >-
       always() && needs.ci.result == 'success' &&
-      ((needs.plan-cluster.result == 'success' && needs.plan-cluster.outputs.changes == 'true') ||
+      ((needs.plan-cluster.result == 'success' && needs.plan-cluster.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-cluster-late.result == 'success' && needs.plan-cluster-late.outputs.changes == 'true')) &&
       needs.go-2.result == 'success' && needs.go-2.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -862,7 +878,7 @@ jobs:
       contents: read
       id-token: write # keyless Google auth (tf-deployer)
     env:
-      OBJECT: ${{ needs.plan-cluster.outputs.object || needs.plan-cluster-late.outputs.object }}
+      OBJECT: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.outputs.object || needs.plan-cluster-late.outputs.object }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -882,10 +898,12 @@ jobs:
 
   # Exactly one of plan-images and plan-images-late ran (the other's outputs are empty).
   apply-images:
-    needs: [target, ci, plan-images, plan-images-late, go-2]
+    needs:
+      [target, ci, plan-gcp, apply-gcp, plan-images, plan-images-late, go-2]
     if: >-
       always() && needs.ci.result == 'success' &&
-      ((needs.plan-images.result == 'success' && needs.plan-images.outputs.changes == 'true') ||
+      ((needs.plan-images.result == 'success' && needs.plan-images.outputs.changes == 'true' &&
+      needs.apply-gcp.outputs.replanned != 'true') ||
       (needs.plan-images-late.result == 'success' && needs.plan-images-late.outputs.changes == 'true')) &&
       needs.go-2.result == 'success' && needs.go-2.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -893,7 +911,7 @@ jobs:
       contents: read
       id-token: write # keyless Google auth (tf-deployer)
     env:
-      OBJECT: ${{ needs.plan-images.outputs.object || needs.plan-images-late.outputs.object }}
+      OBJECT: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.outputs.object || needs.plan-images-late.outputs.object }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -901,7 +919,7 @@ jobs:
       # The build output plan-images planned; no rebuild.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: images-dist-${{ github.run_id }}
+          name: images-dist-${{ github.run_id }}-${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && 'plan-images' || 'plan-images-late' }}
           path: ${{ runner.temp }}
       - run: tar -xpzf "$RUNNER_TEMP/images-dist.tgz" -C "$GITHUB_WORKSPACE"
       - uses: ./.github/actions/tofu
@@ -926,6 +944,7 @@ jobs:
     needs:
       - target
       - plan-gcp
+      - apply-gcp
       - stage-gcp
       - go-1
       - plan-cluster
@@ -949,9 +968,10 @@ jobs:
             ${{ (needs.stage-gcp.outputs.result == 'ok' &&
             (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true')))
             && 'ok' || 'blocked: wave 1' }}
-          # The plan job plan-gcp's `wave2` chose; result is never empty, so && || is safe.
-          PLAN: ${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-cluster.result || needs.plan-cluster-late.result }}
-          CHANGES: ${{ needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }}
+          # The plan job plan-gcp's `wave2` chose, or -late after a gcp re-plan; result and changes
+          # are never empty when chosen, so && || is safe.
+          PLAN: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.result || needs.plan-cluster-late.result }}
+          CHANGES: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }}
           GO: ${{ needs.go-2.outputs.go }}
           APPLY: ${{ needs.apply-cluster.result }}
         run: |
@@ -963,6 +983,7 @@ jobs:
     needs:
       - target
       - plan-gcp
+      - apply-gcp
       - stage-gcp
       - go-1
       - plan-images
@@ -987,9 +1008,10 @@ jobs:
             (needs.go-1.result == 'skipped' || (needs.go-1.result == 'success' && needs.go-1.outputs.go == 'true')))
             && 'ok' || 'blocked: wave 1' }}
           SELECTED: ${{ github.event_name == 'workflow_dispatch' && inputs.images && 'true' || 'false' }}
-          # The plan job plan-gcp's `wave2` chose; result is never empty, so && || is safe.
-          PLAN: ${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-images.result || needs.plan-images-late.result }}
-          CHANGES: ${{ needs.plan-images.outputs.changes || needs.plan-images-late.outputs.changes }}
+          # The plan job plan-gcp's `wave2` chose, or -late after a gcp re-plan; result and changes
+          # are never empty when chosen, so && || is safe.
+          PLAN: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.result || needs.plan-images-late.result }}
+          CHANGES: ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.outputs.changes || needs.plan-images-late.outputs.changes }}
           GO: ${{ needs.go-2.outputs.go }}
           APPLY: ${{ needs.apply-images.result }}
         run: |
@@ -1117,11 +1139,11 @@ jobs:
           STRIPE: ${{ needs.plan-stripe.result }},${{ needs.plan-stripe.outputs.changes }},${{ needs.apply-stripe.result }}
           AXIOM: ${{ needs.plan-axiom.result }},${{ needs.plan-axiom.outputs.changes }},${{ needs.apply-axiom.result }}
           CLUSTER: >-
-            ${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-cluster.result || needs.plan-cluster-late.result }},${{
-            needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }},${{ needs.apply-cluster.result }}
+            ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.result || needs.plan-cluster-late.result }},${{
+            (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-cluster.outputs.changes || needs.plan-cluster-late.outputs.changes }},${{ needs.apply-cluster.result }}
           IMAGES: >-
-            ${{ needs.plan-gcp.outputs.wave2 == 'early' && needs.plan-images.result || needs.plan-images-late.result }},${{
-            needs.plan-images.outputs.changes || needs.plan-images-late.outputs.changes }},${{ needs.apply-images.result }}
+            ${{ (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.result || needs.plan-images-late.result }},${{
+            (needs.plan-gcp.outputs.wave2 == 'early' && needs.apply-gcp.outputs.replanned != 'true') && needs.plan-images.outputs.changes || needs.plan-images-late.outputs.changes }},${{ needs.apply-images.result }}
         run: |
           newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tofu-apply.yml/runs?per_page=20" \
             --jq "[.workflow_runs[] | select(.id > $GITHUB_RUN_ID)] | max_by(.run_number) | .run_number // empty" \

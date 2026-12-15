@@ -15,7 +15,8 @@
 #
 # With a private log (bunny), all tofu output goes there and the job log gets only fixed lines
 # and `tf.sh <root> plan-summary`; without one, tofu output goes to the job log as well.
-# The step summary gets a line for a stale plan, and the second plan's summary.
+# The step summary gets a line for a stale plan, and the second plan's summary. A stale plan
+# also sets the step output replanned=true.
 #
 # TF_SH overrides tf.sh (tests). Exit codes: 64 usage, 1 failure or refusal.
 set -euo pipefail
@@ -24,7 +25,7 @@ repo="$(cd "$(dirname "$0")/../.." && pwd)"
 tf_sh="${TF_SH:-$repo/tools/scripts/tf.sh}"
 
 usage() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 [ $# -eq 2 ] || [ $# -eq 3 ] || usage
@@ -68,6 +69,10 @@ if ! grep -q 'Saved plan is stale' "$scratch/out"; then
   echo "tf-apply.sh: $root apply failed (exit $status)"
   exit 1
 fi
+
+# Plans other roots made from this root's outputs before now may be stale too: tofu-apply.yml
+# plans wave 2 again when gcp says so.
+[ -z "${GITHUB_OUTPUT:-}" ] || echo replanned=true >> "$GITHUB_OUTPUT"
 
 note="Saved plan is stale: the $root state changed after this run planned (another apply ran). Planning again at this commit."
 echo "$note"
