@@ -5,7 +5,10 @@ import { ErrorReference } from '@/components/errors/error-reference';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo } from 'react';
-import { useAccountState } from '@/components/auth/account-bootstrap';
+import {
+  readAccount,
+  useAccountState,
+} from '@/components/auth/account-bootstrap';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { dismissTestimonyBanner } from '@/components/consent/consent-prompts';
 import {
@@ -80,7 +83,7 @@ export function AgreementPage({
       <Notice kind="danger" role="alert">
         <p>{problemText(account.noAnswer)}</p>
         <ErrorReference reference={account.reference} className="mt-1 mb-3" />
-        <Button variant="outline" wrap onClick={() => window.location.reload()}>
+        <Button variant="outline" wrap onClick={readAccount}>
           Try again
         </Button>
       </Notice>

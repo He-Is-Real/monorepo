@@ -1788,6 +1788,59 @@ test.describe('behaviour', () => {
       expect(asked).toEqual([]);
     });
 
+    test(`newer terms while writing, with the tab’s storage ${storage}, when the account can’t be read on the terms’ page: Try again reads it again on the page, asking nothing, and agreeing comes back to the words (REQ-ERR-001, REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      if (storage === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (storage === 'full') await fillTabStorage(page);
+      const asked: string[] = [];
+      page.on('dialog', (d) => {
+        asked.push(d.type());
+        void d.dismiss();
+      });
+      const account = `${STUB_USER_URL}/v1/account`;
+      let reads = 0;
+      await page.route(account, (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        reads++;
+        return route.fulfill({
+          status: 500,
+          headers: { 'access-control-allow-origin': '*' },
+        });
+      });
+      await me.agreements({ terms: 1 });
+      await field(page, 'Your story').fill(`${TEXT} Newer.`);
+      await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=/);
+      const notice = page
+        .getByRole('main')
+        .getByRole('alert')
+        .filter({ hasText: 'Something went wrong. Please try again later.' });
+      const tryAgain = notice.getByRole('button', { name: 'Try again' });
+      await expect(tryAgain).toBeVisible();
+      expect(reads).toBe(1);
+
+      // Still failing: the same notice, to try again from.
+      await tryAgain.click();
+      await expect.poll(() => reads).toBe(2);
+      await expect(tryAgain).toBeVisible();
+      expect(asked).toEqual([]);
+
+      await page.unroute(account);
+      await tryAgain.click();
+      await onTerms(page);
+      await agree(page);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newer.`);
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Newer.`);
+      expect(asked).toEqual([]);
+    });
+
     test(`newer terms before a story is created, with the tab’s storage ${storage}: its words are there after agreeing, and it is created then (REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
       page,
       request,

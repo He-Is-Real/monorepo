@@ -89,8 +89,11 @@ let signedIn: { userId: string; baseUrl: string; getToken: GetToken } | null =
 /** Steps on with each read: an older one still on its way changes nothing. */
 let reads = 0;
 
-/** Reads the signed-in person's account: loading until api-user answers. */
-function read() {
+/**
+ * Reads the signed-in person's account: loading until api-user answers. Also for Try again where
+ * that read failed, which keeps the page and what only it holds (words not saved yet).
+ */
+export function readAccount(): void {
   if (!signedIn) return;
   const { userId, baseUrl, getToken } = signedIn;
   const mine = ++reads;
@@ -122,7 +125,7 @@ function read() {
  */
 export function termsRefused(): void {
   if (confirmed) delete confirmed.termsOfUse;
-  read();
+  readAccount();
 }
 
 /** Whether the person is known to be on the latest terms of use. */
@@ -148,7 +151,7 @@ export function useAccountBootstrap(
     }
     signedIn = { userId, baseUrl, getToken };
     if (state.userId === userId) return; // already called for this person on this page load
-    read();
+    readAccount();
     // Not getToken: its identity changes on Clerk updates, and the person is what matters.
   }, [userId, baseUrl]);
 
