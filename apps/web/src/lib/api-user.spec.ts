@@ -91,3 +91,15 @@ it('sends nothing when the token is someone else’s', async () => {
   ).rejects.toBeInstanceOf(NotSignedIn);
   expect(sent).toHaveLength(1);
 });
+
+// The 30-second "no answer" timer outlives the call on purpose (it also cancels an answer that
+// stops halfway), but it must not keep a Node process alive: under Jest, a worker that ran these
+// tests was force-exited at the end of the run (open-bugs SB56).
+it('an answered call leaves no timer that keeps a Node process running', async () => {
+  const timers = () =>
+    process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
+  const before = timers();
+  global.fetch = answer(200, { ok: true }) as typeof fetch;
+  await apiUser(BASE, token).get('/v1/account/stories');
+  expect(timers()).toBe(before);
+});
