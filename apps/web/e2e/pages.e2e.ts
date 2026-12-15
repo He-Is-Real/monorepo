@@ -17,6 +17,7 @@ import {
   recordAnnouncements,
   shots,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { STUB_URL, WEB_DOWN_URL } from './servers';
 
 // M1 step 6b-1: home, browse and the story pages on every device in the matrix, light and dark
@@ -577,15 +578,17 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Search stories')).toHaveValue('');
   });
 
-  test('a failed load offers Try again, never retries on its own, and Try again works (REQ-ERR-001)', async ({
+  test('a failed load offers Try again, never retries on its own, and Try again works; its reference is the one the load sent (REQ-ERR-001, REQ-ERR-010)', async ({
     page,
   }) => {
     await page.goto('/stories');
     await expect(cards(page)).toHaveCount(15);
     // The first load gets an answer, an error.
     let loads = 0;
+    let sent = '';
     await page.route('**/more-stories*', (route) => {
       loads += 1;
+      if (loads === 1) sent = sentReference(route.request());
       return loads === 1
         ? route.fulfill({ status: 500, contentType: 'text/plain', body: '' })
         : route.continue();
@@ -596,6 +599,9 @@ test.describe('behaviour', () => {
     ).toBeVisible();
     await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
     await expect(page.getByText('Loading more stories…')).toHaveCount(0);
+    // The reference shown is the one the load sent, which web's log line for it carries (SB29).
+    expect(sent).not.toBe('');
+    expect(await shownReference(page.locator('main'))).toBe(sent);
     // At the end of the list again, nothing is asked for until the reader says so.
     await page.evaluate(() => window.scrollTo(0, 0));
     await nearEndSettled(page);
