@@ -1717,6 +1717,59 @@ test.describe('behaviour', () => {
     expect(await closeAsks(page)).toBeNull();
   });
 
+  // OB12: the wait takes no typing (the fields are read-only). Phone keyboards and
+  // other-language keyboards send words without key presses (an inserted text, a composition),
+  // so they are checked here too: none of their words show while it waits, as none could be
+  // kept, and once it has caught up the same input is kept and saved.
+  test('while the page waits for the create on its way, a phone keyboard’s and an other-language keyboard’s words change nothing; once it has caught up, they are kept and saved (REQ-SAV-007, REQ-SHR-034)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'keyboards through Chromium’s CDP');
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    await backToWriting(page, false);
+    const story = field(page, 'Your story');
+    const typed = `${TEXT} Typed after.`;
+    await expect(story).toHaveAttribute('readonly');
+    const cdp = await page.context().newCDPSession(page);
+    /** A phone keyboard's word, then a word composed on a Chinese keyboard, at the end. */
+    const keyboards = async () => {
+      await story.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      });
+      await cdp.send('Input.insertText', { text: ' Phone' });
+      await cdp.send('Input.imeSetComposition', {
+        text: 'ni',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      await cdp.send('Input.insertText', { text: '你' });
+    };
+    await keyboards();
+    await expect(story).toHaveValue(typed);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saving',
+    );
+
+    release();
+    await expect(story).not.toHaveAttribute('readonly');
+    await expect(story).toHaveValue(typed);
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([typed]);
+    await keyboards();
+    await expect(story).toHaveValue(`${typed} Phone你`);
+    await saved(page);
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${typed} Phone你`,
+    ]);
+    await expect(askedToReload(page)).toHaveCount(0);
+  });
+
   test('back on the share page after a story was created by itself and its words saved: carrying on saves, with no ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
     page,
     request,
