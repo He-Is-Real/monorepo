@@ -71,6 +71,26 @@ for (const [file, workflow] of Object.entries(workflows)) {
   }
 }
 
+// Dev's staff test accounts (apps/dev-seed/src/app/staff.ts): whoever knows an address can sign in
+// as it, and this repository's logs and artifacts are public.
+test('dev-behavioural-tests.yml: masks both staff test addresses before the tests, and uploads nothing', () => {
+  const { jobs } = workflows['dev-behavioural-tests.yml'];
+  const { steps } = jobs.test;
+  const secrets = [
+    ...readFileSync(
+      join(repo, 'apps/dev-seed/src/app/staff.ts'),
+      'utf8',
+    ).matchAll(/'(test-\w+-email)'/g),
+  ].map(([, name]) => name);
+  assert.equal(secrets.length, 2);
+  const mask = steps.findIndex((s) => s.run?.includes('::add-mask::'));
+  const tests = steps.findIndex((s) => s.run?.includes('dev-seed:behavioural'));
+  assert.ok(mask >= 0 && mask < tests, 'masked before the tests run');
+  for (const name of secrets) assert.ok(steps[mask].run.includes(name), name);
+  for (const { uses = '' } of Object.values(jobs).flatMap((j) => j.steps))
+    assert.doesNotMatch(uses, /upload/);
+});
+
 // Worker OS and the OpenTofu plan run when a script they run changes: every tools/scripts file
 // in a `run:` step, and every script those source (`. "$(dirname …)/x.sh"`), matches their
 // pull_request paths. Otherwise a change to that script alone skips the disk-file builds or the

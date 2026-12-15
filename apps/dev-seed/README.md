@@ -7,14 +7,15 @@ refuses unless its settings say dev, and the reset itself refuses unless the dat
 
 ## What it does
 
-One transaction, all or nothing (`src/app/seed.ts`):
+First it makes sure dev's two staff test accounts exist in Clerk (`src/app/staff.ts`, "Signing in as
+staff" below). Then one transaction, all or nothing (`src/app/seed.ts`):
 
 1. Checks `_setting:current`: environment `dev` (and that the terms of use and the testimony
    consent exist, which the migration seeds everywhere).
 2. Wipes the content: `story` (and with it `publicStory` and `moderationReview`), `idempotencyKey`,
    every theme and category but Other, and fixture people (`user:seed_*`) no longer in the dataset.
 3. Loads the dataset (`src/app/dataset`): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
-   categories (Topics, Journeys, Feelings) and their themes, and 26 stories. Each story is created as a draft and walked to its final state the way
+   categories (Topics, Journeys, Feelings) and their themes, and 27 stories. Each story is created as a draft and walked to its final state the way
    the services will (submit, pick up, decide), so versions, `submittedAt`, locks, feedback and
    reviews look real. Approved stories get their `publicStory` row.
 4. Agrees every fixture person to the latest terms of use and testimony consent (plan 4e): the
@@ -22,6 +23,7 @@ One transaction, all or nothing (`src/app/seed.ts`):
    the latest version, so a reset keeps when they agreed, and a newly saved version is agreed at
    the next reset. No fixture story has the optional social media sharing consent, so no dummy
    story may be shared beyond the dev site.
+5. Puts the two staff test accounts on the staff list, and takes off any older test address.
 
 Kept: people who signed in with Clerk (and their agreements), the legal texts' versions,
 settings and the migration ledger.
@@ -34,18 +36,19 @@ the real schema on every PR.
 
 ## The dataset
 
-`src/app/dataset/index.ts`. 12 video, 3 audio and 11 written stories; 16 approved, 4 waiting for
+`src/app/dataset/index.ts`. 13 video, 3 audio and 11 written stories; 16 approved, 5 waiting for
 review, 2 sent back with feedback, 1 rejected, 1 taken down by its author to edit, 2 drafts. Edge cases: anonymous
 byline, a 140-character title, 1 and 5 themes, a theme only one story has, a highlighted theme
 with no story, non-Latin text, a long description, written text at
-exactly 200 and 10,000 characters, and a short draft. `dataset.spec.ts` keeps it covering every story type and moderation state as it
+exactly 200 and 10,000 characters, a short draft, and a waiting video with stored captions and a clip
+of its own (`seed_v13`), which the behavioural tests approve and take down. `dataset.spec.ts` keeps it covering every story type and moderation state as it
 grows. The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
 
 ## Media (uploaded once)
 
 | What                                                                                    | Where                      |
 | --------------------------------------------------------------------------------------- | -------------------------- |
-| The spec: 7 video clips, 3 audio clips (at most 20 s), 5 WebP images with fake GPS EXIF | `src/app/media.ts`         |
+| The spec: 8 video clips, 3 audio clips (at most 20 s), 5 WebP images with fake GPS EXIF | `src/app/media.ts`         |
 | The generated files (not committed)                                                     | `tmp/dev-seed-media/`      |
 | What Bunny holds: video ids, encode results, image paths (committed, no keys)           | `src/app/bunny-media.json` |
 
@@ -68,7 +71,7 @@ For a new library (a new Bunny account or a recreated library), first empty the 
 `{ "libraryId": "", "clips": {}, "images": {} }`.
 
 **Uploaded on 2026-10-25** to the dev library (789855) and storage zone
-(`heisreal-dev-image-store`), after the first Bunny account was deleted: 7 video clips, 3 audio
+(`heisreal-dev-image-store`), after the first Bunny account was deleted (`clip-11` on 2026-12-15): 8 video clips, 3 audio
 clips and 5 images, all encoded with the spec's sizes and lengths. Bunny Stream accepts audio-only
 MP3s: it encodes them as a blank 1280x720 video at 360p, 480p and 720p (about 1 MB each), so
 `bunny-media.json` keeps their length; their width and height are their thumbnail's (below).
@@ -91,18 +94,18 @@ for Bunny's encode and refuses a size or length that doesn't match the spec. Unt
 
 ## Running it
 
-| Task                     | Command                                                                                                                                       |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Reset dev                | Actions → "Reset dev data" → Run workflow (main)                                                                                              |
-| Reset and test dev       | Actions → "Dev behavioural tests" → Run workflow (main)                                                                                       |
-| Reset dev by hand        | `gcloud run jobs execute dev-seed --region europe-west2 --project heisreal-dev --wait`                                                        |
-| Behavioural tests only   | `pnpm nx run dev-seed:behavioural` (after a reset)                                                                                            |
-| Developer tests (dev)    | `pnpm nx run dev-seed:upload-spike` (your gcloud ADC and ffmpeg; `*.developer.ts`)                                                            |
-| Transcript test (dev)    | `pnpm nx run dev-seed:upload-spike story-transcript` (also Podman, the dev cluster's kubectl context; a worker with transcription on, the Pi) |
-| Unit / integration tests | `pnpm nx test dev-seed`, `pnpm nx run dev-seed:test-integration` (Docker)                                                                     |
-| Dataset in other tests   | `@heisreal/dev-seed/testing`: `devDatabaseWithDataset()` (test-only; a devDependency)                                                         |
+| Task                     | Command                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| Reset dev                | Actions → "Reset dev data" → Run workflow (main)                                       |
+| Reset and test dev       | Actions → "Dev behavioural tests" → Run workflow (main)                                |
+| Reset dev by hand        | `gcloud run jobs execute dev-seed --region europe-west2 --project heisreal-dev --wait` |
+| Behavioural tests only   | `pnpm nx run dev-seed:behavioural` (after a reset; your gcloud ADC)                    |
+| Developer tests (dev)    | `pnpm nx run dev-seed:upload-spike` (your gcloud ADC and ffmpeg; `*.developer.ts`)     |
+| Full caption test (dev)  | "The full caption test" below                                                          |
+| Unit / integration tests | `pnpm nx test dev-seed`, `pnpm nx run dev-seed:test-integration` (Docker)              |
+| Dataset in other tests   | `@heisreal/dev-seed/testing`: `devDatabaseWithDataset()` (test-only; a devDependency)  |
 
-Exit status: 0 done, 1 failed (nothing changed), 2 refused.
+Exit status: 0 done, 1 failed (dev's data not changed), 2 refused.
 
 The behavioural tests (`behavioural/`) check the API (`api.behaviour.ts`), the pages
 (`web.behaviour.ts`) and media token auth (`media.behaviour.ts`): a published video's player,
@@ -110,7 +113,9 @@ thumbnail and HLS, an audio player and a written story's image are signed and lo
 unsigned or with a moved expiry get 403 from Bunny, and so do the images of unpublished stories
 (`image-02`, `image-05`); the story page's player plays (it fetches the HLS playlist); and on a
 320 px phone the real player's controls are at least 44 × 44 px and fit inside it (the web e2e
-stub can't prove this; the CSS is the library's custom head, `modules/bunny/player-head.html`). The media
+stub can't prove this; the CSS is the library's custom head, `modules/bunny/player-head.html`). `moderation.behaviour.ts` acts as staff (below): the Moderator
+approves `seed_v13` and takes it down, and its captions must be at Bunny only in between (it prints how
+long each took); an Admin opens an Admin-only page and the Moderator is refused it. The media
 checks need signing on in dev (`api_public_read_media`, `infra/terraform/README.md`, "Media token
 auth").
 
@@ -119,3 +124,47 @@ website's e2e tests do: a test fails when a page, a frame (Clerk's, Stripe's and
 worker reports that the page policy refused, or would refuse, a load. The policy has no report
 address, so this is where a refusal is caught (HDR-4). The failure lists each refusal's directive,
 address and page.
+
+## Signing in as staff
+
+Dev has two staff test accounts, a Moderator and an Admin (REQ-DEVS-006). A test signs in with
+`signInAsStaff(page, 'Moderator')` from `behavioural/staff-session.ts`; nobody clicks anything.
+
+**Their addresses are secret.** Anyone who knows one can sign in to dev as staff, because Clerk's
+development instance accepts one public code for every `+clerk_test` address, and this repository's
+CI logs are public. So:
+
+- The addresses are only in Secret Manager (`test-moderator-email`, `test-admin-email`), made by
+  OpenTofu (`infra/terraform/modules/gcp/test_staff.tf`). CI's test job and a developer's own
+  gcloud ADC read them.
+- The helper never types an address into the page. Don't assert on or print a page or answer that
+  shows one: the Staff page and, for staff, a story's history do.
+- Put a new test that signs in as staff in `STAFF_TESTS` (`behavioural/playwright.config.ts`): that
+  project records no trace, screenshot or video.
+- To change both: bump `test_staff_rotation`, apply, then run "Reset dev data".
+
+## The full caption test
+
+It shares a new spoken video on dev, waits for a worker to transcribe it, approves it and takes it
+down as the Moderator, and checks that the captions are at Bunny only in between. Nobody clicks
+anything.
+
+```bash
+pnpm nx run dev-seed:upload-spike --output-style=stream story-transcript
+```
+
+It prints each step and each timing as it happens.
+
+- **When:** recommended after a change to the media worker, the recogniser, the transcription job,
+  the captions or the Raspberry Pi's system image. It is the developer's judgement, never required
+  for a merge, and nothing runs it on a schedule. Every deploy already runs the quick check of
+  captions on a story that has them (`moderation.behaviour.ts`).
+- **How long:** a little over an hour. Nobody can approve a story within an hour of its upload link
+  (REQ-MOD-088), so the test waits that out; the transcript is ready well before.
+- **Needs:** a worker with transcription on (the Raspberry Pi), your gcloud ADC, `gh` signed in, the
+  dev cluster's kubectl context, Podman, and ffmpeg with libx264.
+- **Not during a deploy:** every deploy to dev ends with a reset, which deletes every story, the
+  test's too. The test won't start while a deploy or a reset is under way, and if one comes
+  while it runs it fails saying so. Run it again when no deploy is under way, and hold merges until
+  it is done.
+- **At most twice an hour:** it uses "Download my data", which allows two an hour.

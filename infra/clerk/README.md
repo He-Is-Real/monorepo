@@ -53,12 +53,12 @@ with it. About 900 bytes. That token, now expired, is the fixture in
 
 ## Keys
 
-| Key                  | Public? | Where                                                                                                                                             |
-| -------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Issuer (`iss`)       | yes     | `infra/terraform/live/dev/gcp/main.tf` (`clerk_issuer`): api-user's and api-admin's `CLERK_ISSUER`                                                |
-| JWT public key (PEM) | yes     | `infra/terraform/live/dev/cluster/clerk.auto.tfvars`: SurrealDB, and (linked into the gcp root) `CLERK_JWT_PUBLIC_KEY`                            |
-| Publishable key      | yes     | `infra/terraform/live/dev/gcp/main.tf` (`clerk_publishable_key`): `web`'s `CLERK_PUBLISHABLE_KEY`                                                 |
-| Secret key           | **no**  | Secret Manager `clerk-secret-key` (container from the `gcp` root). Read by api-user (erasure), housekeeping (retries) and api-admin (staff roles) |
+| Key                  | Public? | Where                                                                                                                                                                                               |
+| -------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Issuer (`iss`)       | yes     | `infra/terraform/live/dev/gcp/main.tf` (`clerk_issuer`): api-user's and api-admin's `CLERK_ISSUER`                                                                                                  |
+| JWT public key (PEM) | yes     | `infra/terraform/live/dev/cluster/clerk.auto.tfvars`: SurrealDB, and (linked into the gcp root) `CLERK_JWT_PUBLIC_KEY`                                                                              |
+| Publishable key      | yes     | `infra/terraform/live/dev/gcp/main.tf` (`clerk_publishable_key`): `web`'s `CLERK_PUBLISHABLE_KEY`                                                                                                   |
+| Secret key           | **no**  | Secret Manager `clerk-secret-key` (container from the `gcp` root). Read by api-user (erasure), housekeeping (retries), api-admin (staff roles) and, in dev only, dev-seed (the staff test accounts) |
 
 - **PEM from the JWKS** (read-only):
   `clerk api /jwks | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(require('crypto').createPublicKey({key:JSON.parse(s).keys[0],format:'jwk'}).export({type:'spki',format:'pem'})))"`
@@ -110,7 +110,8 @@ minutes on every instance, with no redeploy. Rotating it in the dashboard means 
 secret as a new version straight away; deliveries in those few minutes may be refused (`400`)
 and Svix retries them. The same holds for `clerk-secret-key`, which api-user (erasure), api-admin
 (staff roles on the Staff page, and the baseline admins on each start) and the nightly
-housekeeping (retrying a Clerk deletion that failed) read; housekeeping reads it once per run.
+housekeeping (retrying a Clerk deletion that failed) read; housekeeping and, in dev, dev-seed (the
+staff test accounts) read it once per run.
 
 The production instance needs a domain we own, so it waits for the domain cutover. It gets
 its own `prod.json`, keys and PEM.

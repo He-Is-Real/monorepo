@@ -188,6 +188,7 @@ module "gcp" {
   # with ci-dev-seeder, the Job exists but no CI identity may start it.
   dev_seed            = true
   ci_dev_seeder_email = try(local.bootstrap.ci_dev_seeder_email, "")
+  ci_dev_tester_email = try(local.bootstrap.ci_dev_tester_email, "")
 
   # Media ready (M2 plan item 13): the job and result topics in London, the media-worker
   # identity Joel's own gcloud login may act as (no key file), the private result writer

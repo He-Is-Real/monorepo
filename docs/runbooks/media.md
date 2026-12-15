@@ -286,11 +286,13 @@ captions are deleted too**: they may be at Bunny only while the story is known t
 A published story then has no captions until the nightly chore puts them back, so it is reported
 as a failure (`captions.failure_code: "db_unavailable"`, with `captions.delete_failure_code` when
 the delete failed as well). Bunny's CDN cache is **not**
-purged (D51: a purge needs the account key, which no service holds). How long a deleted caption
-file stays readable through the CDN is measured, not purged: the developer test
-`apps/dev-seed/behavioural/story-transcript.developer.ts` prints the seconds from the decision
-until Bunny stops listing the captions, until the file stops answering 200 with a cache-busting
-query, and until it stops answering 200 as a viewer fetches it.
+purged (D51: a purge needs the account key, which no service holds). **A caption
+file someone has fetched can therefore stay readable at its own address for up to 30 days after it is
+deleted**: Bunny sends `cache-control: max-age=2592000` and leaves the query out of the cache key, so
+a cache-busting query still gets the cached copy (measured 2026-12-15). Two tests print how long
+captions take to come and go, in Bunny's storage and through the CDN: a quick one after every
+deploy, and the full one a developer runs after a change to any of this (`apps/dev-seed/README.md`,
+"The full caption test").
 
 **A failure never undoes the change** (TC15 B). Unreachable or busy Bunny is tried 3 times in
 all, and a database read that fails counts as a failure too; then the request's event has `captions.outcome: "failed"` and one ERROR line

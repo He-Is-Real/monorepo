@@ -113,7 +113,7 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 | `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                                        | Pushes to `apps`                               |
 | `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                     | Pushes to `apps-scratch`                       |
 | `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                             | Starts the dev-seed Job (dummy data, no apply) |
-| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; the test job has no identity                                                              | Resets dev data, then tests the dev URLs       |
+| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; `ci-dev-tester` for the test job: only this workflow, dispatched on `main`                | Resets dev data, then tests the dev URLs       |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -258,6 +258,7 @@ kubectl -n database get secrets --as "$P"                                       
 | `ci-image-pusher`             | `images.yml` on a push to `main`                                         | push to `apps`                                                                                                                                                                                                                                                                                |
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
 | `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
+| `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                    |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -286,6 +287,10 @@ startup init creates only with `dev_seed_login`; its password is `surreal-dev-se
 Starting the Job is an operation, not an infrastructure change: no apply. `ci-dev-seeder` may
 start it from "Reset dev data" and "Dev behavioural tests" on `main`, nothing else. Media were
 uploaded once by a developer (`apps/dev-seed/README.md`); the Job never talks to Bunny.
+
+The Job also makes dev's two staff test accounts in Clerk (`modules/gcp/test_staff.tf`,
+`apps/dev-seed/README.md`, "Signing in as staff"). Their addresses are the secret: OpenTofu makes
+them, write-only. To change both, bump `test_staff_rotation`, apply, then run "Reset dev data".
 
 ## Database on Spot
 

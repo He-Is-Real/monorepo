@@ -2,6 +2,7 @@ import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { spawn } from 'node:child_process';
 import { Surreal } from 'surrealdb';
 import { DEV_PROJECT } from '../src/app/config';
+import { CAPTIONS_STORY } from '../src/app/dataset';
 import { runCommand } from './run-command';
 
 // A read-only look at dev's database for the developer tests, through the `backup` login: a
@@ -158,21 +159,14 @@ export async function storedCaptionsLanguage(
   return rows[0]?.language ?? null;
 }
 
-/** The story's state now and when its newest status entry was written (dev's clock). */
-export async function storyState(
-  db: Surreal,
-  storyId: string,
-): Promise<{ status: string; at: Date } | null> {
-  const [rows] = await within(
-    db.query<[{ status?: string; at?: string | Date }[]]>(
-      `SELECT currentStatus.status AS status, currentStatus.at AS at
-        FROM type::record('story', $story);`,
-      { story: storyId },
+/** When dev's dummy stories were last made: it moves on every reset, which makes them afresh. */
+export async function lastReset(db: Surreal): Promise<string> {
+  const [at] = await within(
+    db.query<[string | Date | null]>(
+      `SELECT VALUE createdAt FROM ONLY type::record('story', $story);`,
+      { story: CAPTIONS_STORY },
     ),
-    "reading the story's state on dev",
+    'reading when dev was last reset',
   );
-  const row = rows[0];
-  return row?.status && row.at
-    ? { status: row.status, at: new Date(String(row.at)) }
-    : null;
+  return String(at);
 }
