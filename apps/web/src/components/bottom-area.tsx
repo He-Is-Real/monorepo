@@ -2,6 +2,7 @@
 
 import { OVER_CAMERA_FRAME } from '@heisreal/web-ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 /**
  * The fixed area at the bottom of the screen, so nothing on the page moves, in two layers. The
@@ -28,18 +29,27 @@ export function BottomArea({
   useEffect(() => {
     const el = lower.current;
     if (!el) return;
+    // Moved at once, not in a later render: the offer would cover the line until then.
+    const fit = () => flushSync(() => setLift(el.offsetHeight));
     // The root layout is outside the pages' error boundary, so a browser whose ResizeObserver is
     // missing or fails must not take every page down: the offer keeps its own bottom spacing
     // instead, as before the offline line.
-    let watch: ResizeObserver;
+    let sizes: ResizeObserver;
     try {
-      watch = new ResizeObserver(() => setLift(el.offsetHeight));
+      sizes = new ResizeObserver(fit);
     } catch {
       return;
     }
     setLift(el.offsetHeight);
-    watch.observe(el);
-    return () => watch.disconnect();
+    // A box that comes, goes or changes its words is told of before the screen is drawn or a
+    // press can land; its size alone (a turned phone, larger text) as the screen is drawn.
+    const boxes = new MutationObserver(fit);
+    boxes.observe(el, { childList: true, subtree: true, characterData: true });
+    sizes.observe(el);
+    return () => {
+      boxes.disconnect();
+      sizes.disconnect();
+    };
   }, []);
   return (
     <>

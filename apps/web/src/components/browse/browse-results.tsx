@@ -2,6 +2,7 @@
 
 import { ErrorReference } from '@/components/errors/error-reference';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { RestartingList } from '@/components/stories/card-player';
 import {
   continueLayout,
   StoryMasonry,
@@ -43,7 +44,11 @@ interface Loaded {
  */
 export function BrowseResults(props: ListProps & { snapshot: string }) {
   const { snapshot, ...list } = props;
-  return <BrowseList key={snapshot} {...list} />;
+  return (
+    <RestartingList value={true}>
+      <BrowseList key={snapshot} {...list} />
+    </RestartingList>
+  );
 }
 
 interface ListProps {

@@ -1,20 +1,23 @@
 'use client';
 
 import {
+  createContext,
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import { Text } from '@heisreal/web-ui';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { loadAnswered } from '@/lib/load-answered';
 import { problemText } from '@/lib/try-again-later';
-import { PLAYER_ALLOW, PLAYER_MIN_HEIGHT } from './story-media';
+import { PLAYER_ALLOW, PLAYER_MIN_HEIGHT, playerSrc } from './story-media';
 import { PlayerFrame } from './player-frame';
 
 // A video or audio card's media area (story-card.tsx): pressing it plays the story in place, in
@@ -61,6 +64,33 @@ const messageOf = (failed: Extract<State, { status: 'error' }>) =>
 const cardPlayerHref = (slug: string) =>
   `/card-player?${new URLSearchParams({ slug })}`;
 
+/** Asks for a card's player link: its player's state with the new link, or why there is none. */
+async function askForLink(slug: string): Promise<State> {
+  const result = await loadAnswered<{ src: string } | 'gone'>(
+    cardPlayerHref(slug),
+    (body) => {
+      const src = (body as { src?: unknown } | null)?.src;
+      return typeof src === 'string' ? { src } : undefined;
+    },
+    { status: (status) => (status === 404 ? 'gone' : undefined) },
+  );
+  if (!result.ok)
+    return {
+      status: 'error',
+      reason: 'unavailable',
+      noAnswer: result.noAnswer,
+      reference: result.reference,
+    };
+  if (result.value === 'gone') return { status: 'error', reason: 'gone' };
+  return { status: 'playing', src: result.value.src };
+}
+
+/**
+ * A list that starts again each time its page is read (browse's): a card whose player link has
+ * expired has the page read again, which closes its player, rather than asking for a new link.
+ */
+export const RestartingList = createContext(false);
+
 export function CardPlayer({
   slug,
   title,
@@ -93,31 +123,35 @@ export function CardPlayer({
   const frame = useRef<HTMLIFrameElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
+  /** The player about to show answers a press, so it takes the focus. */
+  const pressed = useRef(false);
+  const router = useRouter();
+  const listRestarts = useContext(RestartingList);
   const shown = active && state.status === 'playing' ? state.src : null;
 
   async function play() {
     if (state.status === 'loading') return;
     setPlaying(id);
     setState({ status: 'loading' });
-    const result = await loadAnswered<{ src: string } | 'gone'>(
-      cardPlayerHref(slug),
-      (body) => {
-        const src = (body as { src?: unknown } | null)?.src;
-        return typeof src === 'string' ? { src } : undefined;
-      },
-      { status: (status) => (status === 404 ? 'gone' : undefined) },
-    );
-    if (!result.ok)
-      setState({
-        status: 'error',
-        reason: 'unavailable',
-        noAnswer: result.noAnswer,
-        reference: result.reference,
-      });
-    else if (result.value === 'gone')
-      setState({ status: 'error', reason: 'gone' });
-    else setState({ status: 'playing', src: result.value.src });
+    const answer = await askForLink(slug);
+    pressed.current = true;
+    setState(answer);
   }
+
+  /**
+   * The player's link expired while the browser kept the page: a new one in its place, unstarted,
+   * since nobody pressed play again (REQ-BRW-030). Nothing if it was closed or pressed meanwhile.
+   */
+  async function askAgain() {
+    const answer = await askForLink(slug);
+    const next: State =
+      answer.status === 'playing'
+        ? { ...answer, src: playerSrc(answer.src) ?? answer.src }
+        : answer;
+    setState((now) => (now === state ? next : now));
+  }
+
+  const renew = () => (listRestarts ? router.refresh() : askAgain());
 
   function stop() {
     returnFocus.current = true;
@@ -125,10 +159,13 @@ export function CardPlayer({
     setState({ status: 'idle' });
   }
 
-  // Into the player once it's there; back to the play button once it's closed.
+  // Into the player once it's there, if a press asked for it; back to the play button once it's
+  // closed.
   useEffect(() => {
-    if (shown) frame.current?.focus();
-    else if (returnFocus.current) {
+    if (shown) {
+      if (pressed.current) frame.current?.focus();
+      pressed.current = false;
+    } else if (returnFocus.current) {
       returnFocus.current = false;
       button.current?.focus();
     }
@@ -239,6 +276,7 @@ export function CardPlayer({
         </button>
         <PlayerFrame
           ref={holdFrame}
+          renew={renew}
           src={shown}
           title={`${kind}: ${title}`}
           allow={`autoplay; ${PLAYER_ALLOW}`}

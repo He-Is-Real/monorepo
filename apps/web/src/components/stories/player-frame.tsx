@@ -94,10 +94,16 @@ export const PlayerFrameListener = createContext<
  */
 export function PlayerFrame({
   ref,
+  renew,
   ...props
 }: Omit<ComponentProps<'iframe'>, 'src' | 'ref'> & {
   src: string;
   ref?: Ref<HTMLIFrameElement>;
+  /**
+   * Gets a new link in place of one that has expired, for a player whose link isn't the page's own
+   * (a card's, asked for when pressed). Without it the page is read again.
+   */
+  renew?: () => Promise<void> | void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [shown, setShown] = useState(true);
@@ -114,6 +120,8 @@ export function PlayerFrame({
   const src = useRef(props.src);
   src.current = props.src;
   const waiting = held !== null && held === props.src && rereading;
+  const renewing = useRef(renew);
+  renewing.current = renew;
   const alreadyWaiting = useRef(false);
   alreadyWaiting.current = waiting;
   useLayoutEffect(() => {
@@ -130,9 +138,12 @@ export function PlayerFrame({
     const renewExpired = () => {
       if (!expired(src.current)) return;
       setHeld(src.current);
-      startRereading(() => router.refresh());
+      startRereading(() =>
+        renewing.current ? renewing.current() : router.refresh(),
+      );
     };
-    renewExpired();
+    // A link asked for by a press is new here, whatever the browser's clock says.
+    if (!renewing.current) renewExpired();
     // The browser's own copy of the page (its back/forward cache) comes back as it was left,
     // without running this effect again. If it was left while being read again for this link, that
     // read goes on, so one expired link is read again once.

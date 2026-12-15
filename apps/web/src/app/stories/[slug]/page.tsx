@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 import { StoryTakeDown } from '@/components/moderation/story-take-down';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { RestartingMessage } from '@/components/restarting/restarting-message';
@@ -78,6 +79,8 @@ function StoryUnavailable({ slug }: { slug: string }) {
  * without them.
  */
 export default async function StoryPage({ params }: Props) {
+  // Read for each request, as every page is (the root layout): its media links are signed then.
+  await connection();
   const { slug } = await params;
   let result;
   try {
@@ -110,6 +113,7 @@ export default async function StoryPage({ params }: Props) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection();
   const { slug } = await params;
   try {
     const result = await getPublicStory(slug);

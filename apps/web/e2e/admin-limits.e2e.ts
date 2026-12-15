@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type Page, test } from './policy-watch';
+import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
   chooseOption,
@@ -16,11 +16,6 @@ import { WEB_SIGNED_IN_URL } from './servers';
 // (stub-api-user.mjs) keeps each test's limits apart by its session.
 // Joel, 2026-11-17: one group at a time, from a side list (768 px and up) or a "Group"
 // drop-down (phones), with a save bar that lists every unsaved change.
-
-// Filling a box further down makes the page glide to it, and the save bar at the page's end moves
-// with it: a press on Save while it glides starts and ends in different places, so it is no click.
-// With reduced motion the page is there at once, as it is for a person by the time they press.
-test.use({ reducedMotion: 'reduce' });
 
 async function useSession(page: Page, session: string) {
   await page.addInitScript(
@@ -48,6 +43,35 @@ async function showGroup(page: Page, name: string) {
 const saveBar = (page: Page) => page.locator('[data-save-bar]');
 const saveButton = (page: Page) =>
   saveBar(page).getByRole('button', { name: 'Save', exact: true });
+
+/**
+ * Records where the save bar is on the screen in every frame from now on that has it and the focus
+ * in `box`. The function returned waits until the bar has stayed put for 20 frames, then gives each
+ * place it was in.
+ */
+async function watchSaveBar(page: Page, box: Locator) {
+  const places = await box.evaluateHandle((el) => {
+    const seen: { top: number; frames: number }[] = [];
+    const look = () => {
+      const bar = document.querySelector('[data-save-bar]');
+      if (bar && document.activeElement === el) {
+        const top = Math.round(bar.getBoundingClientRect().top);
+        const last = seen.at(-1);
+        if (last?.top === top) last.frames++;
+        else seen.push({ top, frames: 1 });
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+    return seen;
+  });
+  return async () => {
+    await expect
+      .poll(() => places.evaluate((seen) => seen.at(-1)?.frames ?? 0))
+      .toBeGreaterThanOrEqual(20);
+    return places.evaluate((seen) => seen.map(({ top }) => top));
+  };
+}
 
 test('/admin/limits fits with 44 px targets, and its save bar and confirmation fit the screen', async ({
   page,
@@ -298,6 +322,36 @@ test.describe('/admin/limits', () => {
     await page.reload();
     await showGroup(page, 'Pictures');
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
+  });
+
+  // The site scrolls smoothly, and the bar moves with the page where it ends (a phone): a press
+  // that starts and ends in different places is no click, so Save did nothing.
+  test('the save bar holds still from the moment it shows, so a press on Save always lands (REQ-ADM-016)', async ({
+    page,
+  }) => {
+    await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
+    await showGroup(page, 'Pictures');
+    const picture = page.getByLabel('Largest picture file');
+    await expect(picture).toHaveValue('3072');
+    const toTheTop = () =>
+      page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+
+    // Typing in a box off the screen brings the box and the bar, both at once.
+    await toTheTop();
+    let places = await watchSaveBar(page, picture);
+    await picture.fill('199');
+    expect(await places(), 'where the bar was, typing').toHaveLength(1);
+    await expectFocusedAndUncovered(picture);
+
+    // A refused Save goes back to the box at once too.
+    await saveButton(page).focus();
+    await toTheTop();
+    places = await watchSaveBar(page, picture);
+    await saveButton(page).click();
+    await expect(picture).toBeFocused();
+    expect(await places(), 'where the bar was, refused').toHaveLength(1);
+    await expectFocusedAndUncovered(picture);
   });
 
   test('a stale save (another admin saved meanwhile) is refused and asks to reload (REQ-SAV-001, REQ-ADM-019)', async ({
