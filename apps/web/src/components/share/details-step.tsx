@@ -10,12 +10,17 @@ import {
   Textarea,
 } from '@heisreal/web-ui';
 import { ThemePicker } from '@/components/themes/theme-picker';
+import { useLimitedField } from './limited-field';
 import type { ThemeCategory } from './share-api';
 import { type HeadingRef, themeRule, useLimits } from './share-steps';
 import { detailsProblem } from './step-checks';
 import { StepHeading } from './step-layout';
 import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
 import type { Draft } from './use-draft';
+
+/** The most characters of each: the contract's `maxLength`, which api-user enforces too. */
+const NAME_MAX = 80;
+const DESCRIPTION_MAX = 5000;
 
 /** The optional first name and description, and the story's themes. */
 export function DetailsStep({
@@ -49,6 +54,16 @@ export function DetailsStep({
     // Only when the steps at the top ask (`checks` changes), with the values of that moment.
   }, [checks]);
   const exit = useSaveAndExit(draft);
+  const nameField = useLimitedField(
+    draft.fields.bylineName,
+    NAME_MAX,
+    (bylineName) => draft.update({ bylineName }),
+  );
+  const descriptionField = useLimitedField<HTMLTextAreaElement>(
+    draft.fields.description,
+    DESCRIPTION_MAX,
+    (description) => draft.update({ description }),
+  );
   return (
     <form
       noValidate
@@ -74,11 +89,9 @@ export function DetailsStep({
               // eslint-disable-next-line @heisreal/web-ui/no-text-look -- "Anonymous" reads as the name it will show, not a faint example (placeholder colour, no piece)
               className="placeholder:text-secondary-text focus:placeholder:text-transparent"
               placeholder="Anonymous"
-              maxLength={80}
               autoComplete="given-name"
-              value={draft.fields.bylineName}
               readOnly={draft.catchingUp}
-              onChange={(e) => draft.update({ bylineName: e.target.value })}
+              {...nameField}
             />
             <FieldHint className="mt-1">
               Shown with your story. Leave it empty to share as Anonymous.
@@ -95,10 +108,8 @@ export function DetailsStep({
             </FieldLabel>
             <Textarea
               className="min-h-24"
-              maxLength={5000}
-              value={draft.fields.description}
               readOnly={draft.catchingUp}
-              onChange={(e) => draft.update({ description: e.target.value })}
+              {...descriptionField}
             />
             <FieldHint className="mt-1">
               In a sentence or two, what is your story about?

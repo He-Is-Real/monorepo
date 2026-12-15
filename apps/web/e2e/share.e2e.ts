@@ -833,6 +833,58 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].title).toBe(`${start}你`);
   });
 
+  // Reload puts the latest version on the page; a word begun in the title while that version was
+  // still on its way ended by saving the old title over it.
+  test('a word being composed in the title as Reload brings the latest version never puts the old title back (REQ-SAV-006, REQ-SAV-001)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'composition is driven through CDP');
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    const [{ id }] = await me.stories();
+    let arrive = () => undefined as void;
+    const arrived = new Promise<void>((r) => (arrive = r));
+    let reads = 0;
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/${id}`,
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        reads++;
+        await arrived;
+        return route.fallback();
+      },
+    );
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect.poll(() => reads).toBe(1);
+    const title = field(page, 'Title');
+    await title.focus();
+    await page.keyboard.press('End');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', {
+      text: 'ni',
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await expect(title).toHaveValue('My new titleni');
+    arrive();
+    // The story's text is the latest version's: it has arrived.
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
+    await expect(title).toHaveValue('From my phone');
+    await title.blur();
+    await expect(title).toHaveValue('From my phone');
+    // What is typed after it is saved, on the latest title.
+    await title.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await expect(title).toHaveValue('From my phone!');
+    await saved(page);
+    await expect
+      .poll(async () => (await me.stories())[0].title)
+      .toBe('From my phone!');
+  });
+
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,
@@ -2136,12 +2188,15 @@ test.describe('behaviour', () => {
     const held = new Promise<void>((r) => (release = r));
     let arrived!: () => void;
     const arrival = new Promise<void>((r) => (arrived = r));
-    await page.route(`${STUB_USER_URL}/v1/stories/${id}`, async (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      arrived();
-      await held;
-      return route.fallback();
-    });
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/${id}`,
+      async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback();
+        arrived();
+        await held;
+        return route.fallback();
+      },
+    );
     await page.getByRole('button', { name: 'Submit for review' }).click();
     await arrival;
     await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
