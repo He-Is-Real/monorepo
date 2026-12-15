@@ -13,7 +13,9 @@ import { cn } from './cn';
  * - `long`: the words and the content sit together in a light panel with a fine edge (long
  *   reading: "Read the terms of use (version 3)"). On phones the content keeps a thin inset
  *   instead of hanging under the words; from `sm` it lines up under the words. Both insets are
- *   in px, not rem, so text at 200% doesn't double them and the reading keeps its width.
+ *   in px, not rem, so text at 200% doesn't double them and the reading keeps its width; so
+ *   are the summary's padding and the gap before its words, or with large text the words
+ *   would move right of the content under them (SB32).
  */
 function Disclosure({
   summary,
@@ -46,7 +48,7 @@ function Disclosure({
       <summary
         className={cn(
           'inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-link hover:text-link-hover [&::-webkit-details-marker]:hidden',
-          long && 'flex rounded-xl px-2.5',
+          long && 'flex gap-[8px] rounded-xl px-[10px]',
         )}
       >
         <span

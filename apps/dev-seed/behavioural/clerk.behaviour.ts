@@ -1,5 +1,9 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
-import { expectClerkTargetsFullSize, expectFitsScreen } from './clerk-card';
+import {
+  expectClerkEdges,
+  expectClerkTargetsFullSize,
+  expectFitsScreen,
+} from './clerk-card';
 
 // web on dev with the real Clerk dev instance, whose script loads from Clerk over the internet.
 // Moved from the web e2e suite (Codex review of #72, round 3): that suite runs without the
@@ -60,6 +64,14 @@ for (const viewport of [
         ).toBeVisible();
         await expectClerkTargetsFullSize(page);
         await expectFitsScreen(page, viewport.width);
+      });
+
+      test('Clerk’s email box and Google button have edges of 3:1 or more (REQ-LOOK-051)', async ({
+        page,
+      }) => {
+        await page.goto('/sign-in');
+        await expect(page.getByLabel(/email address/i)).toBeVisible();
+        await expectClerkEdges(page);
       });
     });
   }

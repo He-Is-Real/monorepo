@@ -30,6 +30,20 @@ export function SignInPanel({ returnTo }: { returnTo: string }) {
 }
 
 const TOUCH_TARGET = '2.75rem';
+/**
+ * The site's text box edge (`--input`: 3:1 or more on every surface, light and dark). Clerk draws
+ * its own edge as a 1 px shadow of `colorBorder` at about a tenth of its strength, 1.0:1 to
+ * 1.1:1 on the card, under WCAG 1.4.11's 3:1 (SB23); a border keeps Clerk's shadows, focus
+ * ring included, and edges the email box and the Google button as the site's own boxes are.
+ */
+const EDGE = {
+  // Clerk sets `border-width: 0` under `[data-variant]`, which outranks a plain element style.
+  '&, &[data-variant]': {
+    borderWidth: '1px',
+    borderStyle: 'solid',
+    borderColor: 'var(--input)',
+  },
+};
 
 const APPEARANCE = {
   variables: {
@@ -57,7 +71,8 @@ const APPEARANCE = {
     // 44 px touch targets (AGENTS.md). Clerk's controls are 32 px or smaller by default.
     // `button` is every Clerk button (Google, Continue, Edit, Resend, other methods…).
     button: { minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET },
-    formFieldInput: { minHeight: TOUCH_TARGET },
+    socialButtonsBlockButton: EDGE,
+    formFieldInput: { minHeight: TOUCH_TARGET, ...EDGE },
     // The code boxes sit under one real input, which takes their height.
     otpCodeFieldInput: { minHeight: TOUCH_TARGET },
     // The taller link would otherwise sit below its line ("Don't have any of these? Get help").

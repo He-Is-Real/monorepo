@@ -712,6 +712,26 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  // SB26: the field's maxLength counted UTF-16 units, so an emoji took two of the 140 and the
+  // title stopped at 70 emoji, though api-user and the database count it as one.
+  test('a title of 140 emoji fits: each counts as one character, as the server counts it (REQ-SHR-038)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    await title.fill('🙏'.repeat(141));
+    await expect(title).toHaveValue('🙏'.repeat(140));
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+    await page.getByLabel('Your story').fill(TEXT);
+    await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+    await expect(page).toHaveURL(/\/account#my-submissions$/);
+    expect(await me.stories()).toMatchObject([
+      { status: 'editing', title: '🙏'.repeat(140) },
+    ]);
+  });
+
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,

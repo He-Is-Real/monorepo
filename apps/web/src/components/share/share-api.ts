@@ -102,6 +102,19 @@ export interface StoryPicture {
  */
 export const TITLE_MAX = 140;
 
+/**
+ * A title's length as api-user (`[...s].length`) and the database (`string::len`) count it: in
+ * characters (Unicode code points), so an emoji is one. A field's `maxLength` counts UTF-16
+ * units instead, two for an emoji, and stopped a title of emoji at 70 (SB26).
+ */
+export const titleLength = (title: string) => [...title].length;
+
+/** The title as typed, cut to TITLE_MAX characters, as `maxLength` would cut it. */
+export const clipTitle = (title: string) =>
+  titleLength(title) > TITLE_MAX
+    ? [...title].slice(0, TITLE_MAX).join('')
+    : title;
+
 /** The contract's `SubmissionLimits`: the admin's settings and the person's own. */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };

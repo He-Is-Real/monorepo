@@ -95,13 +95,84 @@ async function expectAccessible(page: Page, { error = false } = {}) {
     .exclude(OTHER_COMPANIES)
     .exclude(DECORATION)
     .analyze();
-  const violations = [...everything.violations, ...contrast.violations].map(
-    (v) =>
-      `${v.id} (${v.help}): ${v.nodes
-        .map((n) => `${n.target.join(' ')} ${n.html.slice(0, 300)}`)
-        .join('; ')}`,
-  );
+  const violations = [
+    ...[...everything.violations, ...contrast.violations].map(
+      (v) =>
+        `${v.id} (${v.help}): ${v.nodes
+          .map((n) => `${n.target.join(' ')} ${n.html.slice(0, 300)}`)
+          .join('; ')}`,
+    ),
+    ...(await edgeProblems(page)),
+  ];
   expect(violations, page.url()).toEqual([]);
+}
+
+/** The controls whose edge axe doesn't check: the text boxes and the danger buttons. */
+const EDGED = [
+  '[data-slot="input"]',
+  '[data-slot="textarea"]',
+  '[data-slot="select-trigger"]',
+  '[data-slot="select-native"]',
+  '[data-slot="button"][data-variant="danger"]',
+].join(',');
+
+/**
+ * WCAG 1.4.11 (non-text contrast, WC1; axe doesn't check it), SB23: each text box's and danger
+ * button's edge (its border where it has one, else its fill) is at least 3:1 against what is
+ * behind it. Colours are composited in a canvas, as the browser paints them, ancestors' fills
+ * first. A disabled control is exempt, as WCAG allows.
+ */
+function edgeProblems(page: Page) {
+  return page.evaluate((selector) => {
+    const ctx = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true });
+    if (!ctx) return ['no canvas'];
+    const paint = (colours: string[]) => {
+      ctx.globalCompositeOperation = 'copy';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalCompositeOperation = 'source-over';
+      for (const c of colours) {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: number[], b: number[]) => {
+      const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+      return (x + 0.05) / (y + 0.05);
+    };
+    const found: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
+      if (el.getClientRects().length === 0) continue;
+      if (el.matches(':disabled') || el.closest('[aria-hidden="true"]'))
+        continue;
+      const behind: string[] = [];
+      for (let a = el.parentElement; a; a = a.parentElement)
+        behind.unshift(getComputedStyle(a).backgroundColor);
+      const style = getComputedStyle(el);
+      const back = paint(behind);
+      const fill = paint([...behind, style.backgroundColor]);
+      const edge =
+        parseFloat(style.borderTopWidth) >= 1
+          ? paint([...behind, style.backgroundColor, style.borderTopColor])
+          : fill;
+      const best = Math.max(ratio(edge, back), ratio(fill, back));
+      if (best < 3)
+        found.push(
+          `non-text contrast (WCAG 1.4.11): ${el.outerHTML.slice(0, 200)} has an edge of ${best.toFixed(2)}:1`,
+        );
+    }
+    return found;
+  }, EDGED);
 }
 
 /** A page, once its own h1 shows and, when given, what it loads. */

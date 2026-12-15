@@ -26,10 +26,12 @@
  * decoration only, never text.
  *
  * Dark, on --background (#111113): foreground 16.6:1, secondary text #a0a0a8 about 7:1, primary and
- * links (teal) 5.9:1, faint 3.5:1 (large text only). White on teal is 3.2:1 (fails AA), so
+ * links (teal) 5.9:1, faint 3.5:1 (large text only), text box edges (--input) 3.1:1 or more on
+ * every surface. White on teal is 3.2:1 (fails AA), so
  * text on teal is dark: 5.9:1 (Joel kept dark buttons this way). Danger: moderation's checked
  * reds (OT-1): danger text 6.3:1 on the background and 4.8:1 or more on every surface; a danger
- * button is the red at 80% with white text, 5.5:1 or more on every surface; the red as an edge
+ * button is the red at 80% with white text, 5.5:1 or more on every surface, edged in the full red
+ * (its fill alone is under 3:1 on the card and surface); the red as an edge
  * (borders, rings) 4.5:1 on the background and 3.4:1 or more on every surface. Warning #e6a23c
  * with near-black text 8.6:1.
  */
@@ -160,7 +162,9 @@
   --primary-foreground: #111113;
   --border: rgb(255 255 255 / 0.06);
   --border-hover: rgb(255 255 255 / 0.12);
-  --input: rgb(255 255 255 / 0.12);
+  /* A text box's edge: 3:1 or more against every surface and its own fill (WCAG 1.4.11, SB23;
+     3.1:1 on the surface, 3.5:1 on the card). White at 12% was 1.4:1. */
+  --input: #75757f;
   --ring: var(--brand);
 
   /* The red is 4.5:1 on the background only, so its words are lightened 25% (4.8:1 or more on

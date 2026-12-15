@@ -9,7 +9,7 @@ import {
 } from '@heisreal/web-ui';
 import type { MediaFacts } from '@/lib/video-shape';
 import { ImagePanel, type ThumbnailVideo } from './image-panel';
-import { type MyStory, type ShareApi, TITLE_MAX } from './share-api';
+import { type MyStory, type ShareApi, clipTitle } from './share-api';
 import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -133,9 +133,10 @@ export function MediaStep({
             <FieldLabel>Title</FieldLabel>
             <Input
               size="standard"
-              maxLength={TITLE_MAX}
               value={draft.fields.title}
-              onChange={(e) => draft.update({ title: e.target.value })}
+              onChange={(e) =>
+                draft.update({ title: clipTitle(e.target.value) })
+              }
             />
             <TitleCount title={draft.fields.title} />
             <FieldError className="mt-1" />

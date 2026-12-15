@@ -9,7 +9,7 @@ import {
   Textarea,
 } from '@heisreal/web-ui';
 import { ImagePanel } from './image-panel';
-import { type ShareApi, TITLE_MAX } from './share-api';
+import { type ShareApi, clipTitle } from './share-api';
 import { type HeadingRef, useLimits } from './share-steps';
 import { isEmpty, writeProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -91,10 +91,11 @@ export function WriteStep({
             <FieldLabel>Title</FieldLabel>
             <Input
               size="standard"
-              maxLength={TITLE_MAX}
               value={draft.fields.title}
               readOnly={draft.catchingUp}
-              onChange={(e) => draft.update({ title: e.target.value })}
+              onChange={(e) =>
+                draft.update({ title: clipTitle(e.target.value) })
+              }
             />
             <TitleCount title={draft.fields.title} />
             <FieldError className="mt-1" />
