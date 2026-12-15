@@ -380,7 +380,7 @@ describe('moderation, the decisions (api-admin)', () => {
     );
   });
 
-  it('a moderator’s own decision sent again (a retry after a lost answer) succeeds quietly, writing nothing; their own different decision is told the story changed (REQ-MOD-062, REQ-MOD-063)', async () => {
+  it('a moderator’s own decision sent again with the old review tag, the same or another, is refused as the story having changed, nothing written; never "another moderator" (REQ-MOD-062, REQ-MOD-063)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     const note = { feedbackToSubmitter: NOTE };
@@ -394,25 +394,20 @@ describe('moderation, the decisions (api-admin)', () => {
         { id },
       );
     expect(await entries()).toHaveLength(1);
-    // The browser never saw that answer, so it sends the same decision again.
-    const again = await decide(id, 'request-changes', tag, note);
-    expect([again.status, again.body]).toEqual([200, first.body]);
-    expect(again.etag).toBe(first.etag);
-    expect(await entries()).toHaveLength(1);
-    // Not the same decision (another note, or another action): never written, and not
-    // "another moderator": the story moved on since that page was opened.
-    const otherNote = await decide(id, 'request-changes', tag, {
-      feedbackToSubmitter: `${NOTE} more`,
-    });
-    expect([otherNote.status, otherNote.body.code]).toEqual([
-      412,
-      'stale_version',
-    ]);
-    const otherAction = await decide(id, 'reject', tag, note);
-    expect([otherAction.status, otherAction.body.code]).toEqual([
-      412,
-      'stale_version',
-    ]);
+    // The same decision sent again (a retry after a lost answer), another note, another
+    // action: each names a review the story has moved on from (the contract: 412 unless
+    // another moderator decided).
+    for (const [what, body] of [
+      ['request-changes', note],
+      ['request-changes', { feedbackToSubmitter: `${NOTE} more` }],
+      ['reject', note],
+    ] as const) {
+      const again = await decide(id, what, tag, body);
+      expect([again.status, again.body.code], what).toEqual([
+        412,
+        'stale_version',
+      ]);
+    }
     expect(await entries()).toHaveLength(1);
   });
 

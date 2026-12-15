@@ -169,6 +169,18 @@ export function holdUntilResponse(
 }
 
 /**
+ * How many requests with trace `traceId` are held now (e2e only: the shared-trace test's barrier,
+ * app/e2e-held-requests/route.ts). Never throws.
+ */
+export function heldRequests(traceId: string): number {
+  let n = 0;
+  for (const { event } of store().held.values()) {
+    if (event.traceId === traceId) n++;
+  }
+  return n;
+}
+
+/**
  * The request's event while it waits for its page, for `onRequestError`: only when `traceparent`
  * (the errored request's, as Next set it) names the same proxy pass, so an error is never put on
  * another request's event.

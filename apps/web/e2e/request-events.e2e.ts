@@ -229,6 +229,19 @@ test('two requests in flight with one visitor-sent trace each get their own page
   const donate = openRequest('/donate', traceparent);
   const missing = openRequest('/no-such-page-shared-trace', traceparent);
 
+  // Both are held on the server, waiting for their own pages, before either ends: the server
+  // says so (an e2e-only route), so the two surely overlap there. Neither is written yet.
+  await expect
+    .poll(async () => {
+      const res = await fetch(
+        `${url}/e2e-held-requests?trace=0123456789abcdef0123456789abcdef`,
+      );
+      return ((await res.json()) as { held: number }).held;
+    })
+    .toBe(2);
+  expect(shared('/donate')).toHaveLength(0);
+  expect(shared('/no-such-page-shared-trace')).toHaveLength(0);
+
   // Each page ends with its own result (a page takes no POST; a missing page), and each event
   // is written once, when its own page ends, with that page's route, result and time.
   expect(await missing.end()).toBe(404);
