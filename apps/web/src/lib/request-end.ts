@@ -27,12 +27,11 @@ import type {
  * given to `startTracing` (lib/tracing.ts), writes them when that request's render pass ends.
  *
  * - **Identity.** A held request is its proxy pass's span (the `traceparent` Next hands the
- *   proxy): the render pass that ends it must be that span's child, and `onRequestError` must name
- *   the same span. The trace id alone isn't enough, because a visitor can send the same
- *   `traceparent` on several requests. Where a trace id is shared anyway, nothing is matched by
- *   it: a request arriving while another with its trace is held writes both at once, as the
- *   proxy knew them, and every request with that trace in the next {@link HOLD_MAX_MS} is written
- *   at once too. Neither is ever given the other's route, result, time or story count.
+ *   proxy), and it is held under that span's id: the render pass that ends it must be that
+ *   span's child, and `onRequestError` must name the same span. Never by trace id alone: a
+ *   visitor can send the same `traceparent` on several requests, and Next gives each its own
+ *   proxy pass, so requests sharing a trace are each held and written with their own page's
+ *   route, result, time and story count, never another's (SB31).
  * - **No status.** Next sends a page's status with its first bytes and then sets the result it
  *   finds later (a missing story is sent as 200 with the "not found" page), and every page here is
  *   streamed, so the status sent isn't known: `http.status_code` is left off. `outcome` is the
@@ -41,8 +40,8 @@ import type {
  *   ({@link recordResultCount}), kept with its saved copy, so a copy served from memory still
  *   says it. It is taken only from inside the held request's own page: the spans started under
  *   its proxy pass after it was held ({@link RequestEnds} `onStart`). A page that outlived its
- *   hold can still be running when a later request with the same trace is held: its count is
- *   dropped, never given to that request. Still one search event per search: written here once.
+ *   hold can still be running when a later request with the same trace is held: its spans
+ *   belong to its own request, which is no longer held, so its count is dropped. Still one search event per search: written here once.
  * - Spans are recorded for this even where they aren't sent (locally, e2e): nothing more leaves
  *   the process.
  * - A held event whose page never ends is written after {@link HOLD_MAX_MS}, with what the
@@ -54,7 +53,7 @@ import type {
 
 /** How long an event waits for its page before it is written without it. */
 export const HOLD_MAX_MS = 60_000;
-/** Held (and shared traces remembered) at most at once; never unbounded memory. */
+/** Held at most at once; never unbounded memory. */
 const MAX_HELD = 5_000;
 /** A held request's page spans remembered at most; past that, its count is dropped. */
 const MAX_PAGE_SPANS = 1_000;
@@ -64,8 +63,6 @@ const NEXT_REQUEST_SPAN = 'BaseServer.handleRequest';
 interface Held {
   event: WideEvent;
   method: string;
-  /** The proxy pass's span: this request's identity. */
-  proxyPassSpanId: string;
   /** The spans of this request's page: started under its proxy pass while it is held. */
   pageSpans: Set<string>;
   /** The search this request made, written beside the event. */
@@ -77,17 +74,17 @@ interface Held {
 
 interface Store {
   active: boolean;
-  /** By trace id: at most one request per trace is held. */
+  /** By the proxy pass's span id: each request's own, even where a trace id is shared. */
   held: Map<string, Held>;
-  /** Trace ids two requests shared, oldest first, until when nothing is held for them. */
-  shared: Map<string, number>;
+  /** A held request's page span id → its proxy pass's span id (the key in `held`). */
+  pageOf: Map<string, string>;
 }
 
 const KEY = Symbol.for('heisreal.web.requestEnds');
 
 function store(): Store {
   const g = globalThis as { [KEY]?: Store };
-  return (g[KEY] ??= { active: false, held: new Map(), shared: new Map() });
+  return (g[KEY] ??= { active: false, held: new Map(), pageOf: new Map() });
 }
 
 /** The page's end, from its render pass's span. */
@@ -100,11 +97,12 @@ interface PageEnd {
  * Writes a held event and its search event: with the page's end when given, else as the proxy
  * knew them (and no story count). Never throws.
  */
-function finish(traceId: string, page?: PageEnd): void {
-  const { held } = store();
-  const entry = held.get(traceId);
+function finish(proxyPassSpanId: string, page?: PageEnd): void {
+  const { held, pageOf } = store();
+  const entry = held.get(proxyPassSpanId);
   if (!entry) return;
-  held.delete(traceId);
+  held.delete(proxyPassSpanId);
+  for (const spanId of entry.pageSpans) pageOf.delete(spanId);
   clearTimeout(entry.timer);
   const { event, method, search } = entry;
   const ms = event.elapsedMs();
@@ -140,20 +138,10 @@ function finish(traceId: string, page?: PageEnd): void {
   }
 }
 
-/** Whether two requests have shared this trace lately (forgetting the expired ones). */
-function isShared(s: Store, traceId: string, now: number): boolean {
-  for (const [id, until] of s.shared) {
-    if (until > now) break;
-    s.shared.delete(id);
-  }
-  return s.shared.has(traceId);
-}
-
 /**
  * Holds the proxy's event (and its search event) until the page is sent (see above). Ends its
  * span now: the span is the proxy's part of the work. `traceparent`: what Next handed the proxy
- * (its proxy pass's span). False when nothing would write them, or their trace is shared (see
- * Identity): the caller writes them at once.
+ * (its proxy pass's span). False when nothing would write them: the caller writes them at once.
  */
 export function holdUntilResponse(
   event: WideEvent,
@@ -164,23 +152,15 @@ export function holdUntilResponse(
   const s = store();
   const proxyPassSpanId = traceFromHeader(traceparent)?.parentSpanId;
   if (!s.active || !proxyPassSpanId) return false;
-  const now = Date.now();
-  if (isShared(s, event.traceId, now)) return false;
-  if (s.held.has(event.traceId)) {
-    // Two requests, one trace: neither is matched by it. The one held is written as it was.
-    if (s.shared.size >= MAX_HELD) s.shared.clear();
-    s.shared.set(event.traceId, now + HOLD_MAX_MS);
-    finish(event.traceId);
-    return false;
-  }
-  if (s.held.size >= MAX_HELD) return false;
+  // Next makes a new proxy pass for every request, so this is never already held; if it were,
+  // the request would be matched to nobody's page.
+  if (s.held.has(proxyPassSpanId) || s.held.size >= MAX_HELD) return false;
   event.endSpan();
-  const timer = setTimeout(() => finish(event.traceId), HOLD_MAX_MS);
+  const timer = setTimeout(() => finish(proxyPassSpanId), HOLD_MAX_MS);
   timer.unref?.();
-  s.held.set(event.traceId, {
+  s.held.set(proxyPassSpanId, {
     event,
     method,
-    proxyPassSpanId,
     pageSpans: new Set(),
     search,
     timer,
@@ -198,30 +178,22 @@ export function heldRequestEvent(
 ): WideEvent | undefined {
   const trace = traceFromHeader(traceparent);
   if (!trace?.parentSpanId) return undefined;
-  const entry = store().held.get(trace.traceId);
-  return entry?.proxyPassSpanId === trace.parentSpanId
-    ? entry.event
-    : undefined;
+  const entry = store().held.get(trace.parentSpanId);
+  return entry?.event.traceId === trace.traceId ? entry.event : undefined;
 }
 
 /**
  * The number of stories the stories page shows for this request (its first render, or the saved
  * copy's), for the search event the proxy holds for it. Ignored when the request made no search,
- * isn't held (its trace shared), or the page calling isn't the held request's own (see Story
- * count). Never throws.
+ * isn't held, or the page calling isn't a held request's own (see Story count). Never throws.
  */
 export function recordResultCount(count: number | undefined): void {
   try {
     const span = trace.getSpanContext(context.active());
-    const entry = span ? store().held.get(span.traceId) : undefined;
-    if (
-      span &&
-      entry?.search &&
-      entry.pageSpans.has(span.spanId) &&
-      count !== undefined
-    ) {
-      entry.resultCount = count;
-    }
+    const s = store();
+    const request = span ? s.pageOf.get(span.spanId) : undefined;
+    const entry = request ? s.held.get(request) : undefined;
+    if (entry?.search && count !== undefined) entry.resultCount = count;
   } catch {
     // never throws
   }
@@ -244,12 +216,14 @@ export class RequestEnds implements SpanProcessor {
     try {
       const parent = span.parentSpanContext?.spanId;
       if (!parent) return;
-      const { traceId, spanId } = span.spanContext();
-      const entry = store().held.get(traceId);
-      if (!entry || entry.pageSpans.size >= MAX_PAGE_SPANS) return;
-      if (parent === entry.proxyPassSpanId || entry.pageSpans.has(parent)) {
-        entry.pageSpans.add(spanId);
-      }
+      const s = store();
+      // Its parent is a held request's proxy pass, or a span of that request's page.
+      const request = s.held.has(parent) ? parent : s.pageOf.get(parent);
+      const entry = request ? s.held.get(request) : undefined;
+      if (!request || !entry || entry.pageSpans.size >= MAX_PAGE_SPANS) return;
+      const { spanId } = span.spanContext();
+      entry.pageSpans.add(spanId);
+      s.pageOf.set(spanId, request);
     } catch {
       // never throws
     }
@@ -259,13 +233,13 @@ export class RequestEnds implements SpanProcessor {
     try {
       const { attributes } = span;
       if (attributes['next.span_type'] !== NEXT_REQUEST_SPAN) return;
-      const { traceId } = span.spanContext();
-      const entry = store().held.get(traceId);
-      if (!entry) return;
-      if (span.parentSpanContext?.spanId !== entry.proxyPassSpanId) return;
+      const parent = span.parentSpanContext?.spanId;
+      const entry = parent ? store().held.get(parent) : undefined;
+      if (!parent || !entry) return;
+      if (span.spanContext().traceId !== entry.event.traceId) return;
       const route = attributes['next.route'] ?? attributes['http.route'];
       const status = attributes['http.status_code'];
-      finish(traceId, {
+      finish(parent, {
         route: typeof route === 'string' ? route : undefined,
         status: typeof status === 'number' ? status : undefined,
       });

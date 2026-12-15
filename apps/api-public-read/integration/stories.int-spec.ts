@@ -1,4 +1,4 @@
-import type { INestApplication } from '@nestjs/common';
+import { type INestApplication, Logger } from '@nestjs/common';
 import { run, TestDatabase } from '@heisreal/database/integration-testing';
 import { LOG_SINKS } from '@heisreal/logging/event';
 import { startPublicRead } from './app';
@@ -100,16 +100,20 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     },
   );
 
-  it('answers 503 service_restarting and a failing health check when the database is down, and logs both as restarting', async () => {
+  it('answers 503 service_restarting and a failing health check when the database is down, and logs both as restarting, the health check’s failure on its own request’s event (SB31)', async () => {
     const closed = await t.service('api_public_read');
     await closed.close();
     const events: Record<string, unknown>[] = [];
+    const lines: Record<string, unknown>[] = [];
     const sinksBefore = [...LOG_SINKS];
     LOG_SINKS.splice(0, LOG_SINKS.length, {
       write: (_severity, entry) => {
+        lines.push(entry);
         if (entry['event'] === 'request') events.push(entry);
       },
     });
+    // Nest's own lines (off in this app): a warning written through them would be its own line.
+    const warned = vi.spyOn(Logger.prototype, 'warn');
     const down = await startPublicRead(t, undefined, closed, {
       asMain: true,
     });
@@ -151,7 +155,21 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
           },
         });
       }
+      // The health check's own failure is on its request's event (its kind, never the
+      // database's text, and the timed query), never a line of its own (SB31).
+      const healthEvent = events.find(
+        (e) => (e['http'] as { route?: string }).route === '/health',
+      );
+      expect(healthEvent).toMatchObject({
+        error: { name: expect.any(String) },
+        db: { calls: 1, slowest: { name: 'health' } },
+      });
+      expect(
+        lines.filter((l) => /health check failed/i.test(String(l['message']))),
+      ).toEqual([]);
+      expect(warned).not.toHaveBeenCalled();
     } finally {
+      warned.mockRestore();
       LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
       await down.app.close();
     }
