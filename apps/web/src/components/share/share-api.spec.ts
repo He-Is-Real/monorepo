@@ -1,4 +1,4 @@
-import type { ApiUser } from '@/lib/api-user';
+import { type ApiUser, ApiUserUnavailable } from '@/lib/api-user';
 import { type MyStory, shareApi } from './share-api';
 
 const story = (id: string, submittedAt: string | null): MyStory => ({
@@ -59,5 +59,74 @@ describe('Share’s draft list', () => {
       '/v1/account/stories?status=editing&limit=50&cursor=c1',
       '/v1/account/stories?status=editing&limit=50&cursor=c%202',
     ]);
+  });
+});
+
+/** One answer, with 200, to every read. */
+const answering = (data: unknown): ApiUser => ({
+  get: async <T>() => ({
+    status: 200,
+    data: data as T,
+    etag: null,
+    location: null,
+  }),
+  command: () => Promise.reject(new Error('not used')),
+});
+
+// Words kept in the tab go or are replaced by what a read of their story says (submitted, changed
+// elsewhere), so an answer that isn't that story must never count as one.
+describe('Reading one story', () => {
+  const good = story('story_1', null);
+  const without = (key: keyof MyStory) => {
+    const rest: Partial<MyStory> = { ...good };
+    delete rest[key];
+    return rest;
+  };
+
+  it.each([
+    ['nothing', undefined],
+    ['null', null],
+    ['a list', [good]],
+    ['other JSON', { ok: true }],
+    ['a page of stories', { data: [good], nextCursor: null }],
+    ['another story', { ...good, id: 'story_2' }],
+    ['a status we don’t know', { ...good, status: 'archived' }],
+    ['no status', without('status')],
+    ['no version', without('version')],
+    ['a version that isn’t one', { ...good, version: 0 }],
+    ['no title', without('title')],
+    ['no text', without('body')],
+    ['text that isn’t text', { ...good, body: 5 }],
+    ['no description', without('description')],
+    ['no first name', without('bylineName')],
+    ['no format', without('primaryFormat')],
+    ['no themes', without('themes')],
+    ['themes without ids', { ...good, themes: [{}] }],
+    ['a picture without its path', { ...good, image: { url: null } }],
+  ])(
+    'counts an answer with %s as no usable answer (REQ-SHR-034, REQ-SAV-008)',
+    async (_, answer) => {
+      await expect(
+        shareApi(answering(answer)).story('story_1'),
+      ).rejects.toBeInstanceOf(ApiUserUnavailable);
+    },
+  );
+
+  it.each([
+    ['as it is', good],
+    ['every status', { ...good, status: 'rejected' }],
+    ['fields a newer API adds', { ...good, mood: 'glad', media: [{ new: 1 }] }],
+    ['parts the contract lets it leave out', without('image')],
+    [
+      'a picture with its path',
+      {
+        ...good,
+        image: { url: null, width: 1, height: 1, path: 'a', uploaded: true },
+      },
+    ],
+  ])('takes a story with %s (REQ-SHR-034)', async (_, answer) => {
+    await expect(shareApi(answering(answer)).story('story_1')).resolves.toBe(
+      answer,
+    );
   });
 });

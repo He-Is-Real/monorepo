@@ -222,13 +222,60 @@ export function mergePatch(
   return patch;
 }
 
+/** The contract's `StoryStatus`. */
+const STATUSES = ['editing', 'pending', 'approved', 'hidden', 'rejected'];
+const FORMATS: StoryFormat[] = ['video', 'audio', 'written'];
+const isText = (v: unknown) => typeof v === 'string';
+const isTextOrNull = (v: unknown) => v === null || isText(v);
+const isVersion = (v: unknown) => Number.isInteger(v) && (v as number) > 0;
+
 /**
- * A command's `{ id, version }`. A success without them (an empty or unexpected body) says
+ * Whether `data` is story `id` as the contract's `StoryMine` gives it: what the flow decides by or
+ * puts in place of the person's words. Anything else it has, or leaves out, is fine (web and the
+ * API deploy at different times).
+ */
+function isMyStory(data: unknown, id: string): data is MyStory {
+  const s = (data && typeof data === 'object' ? data : {}) as {
+    [K in keyof MyStory]?: unknown;
+  };
+  return (
+    s.id === id &&
+    isVersion(s.version) &&
+    STATUSES.includes(s.status as string) &&
+    FORMATS.includes(s.primaryFormat as StoryFormat) &&
+    isText(s.title) &&
+    isText(s.description) &&
+    isTextOrNull(s.body) &&
+    isTextOrNull(s.bylineName) &&
+    Array.isArray(s.themes) &&
+    s.themes.every((t) => isText(t?.id)) &&
+    (!s.image || isText((s.image as Partial<StoryPicture>).path))
+  );
+}
+
+/**
+ * GetStory: the person's own story `id`. The one read of it, since words kept in the tab go or are
+ * replaced by what it says: a success that isn't that story (a proxy or a deployment gone wrong)
+ * says nothing about it, so it counts as no usable answer, like {@link commandResult}.
+ */
+export async function readMyStory(api: ApiUser, id: string): Promise<MyStory> {
+  const { data } = await api.get<unknown>(
+    `/v1/account/stories/${encodeURIComponent(id)}`,
+  );
+  if (!isMyStory(data, id))
+    throw new ApiUserUnavailable('api-user answered without the story');
+  return data;
+}
+
+/**
+ * A command's `{ id, version }`, for the story it was about (`id`; none when it makes one). A
+ * success without them (an empty or unexpected body, another story's) says
  * nothing about what was done, so it counts as no answer (Codex #118 round 4): callers keep
  * their Idempotency-Key, body and the copy on this device, and try again.
  */
 export function commandResult(
   res: ApiUserResponse<CommandResult>,
+  id?: string,
 ): CommandResult {
   const d = res.data as Partial<CommandResult> | undefined;
   if (
@@ -236,6 +283,7 @@ export function commandResult(
     typeof d !== 'object' ||
     typeof d.id !== 'string' ||
     !d.id ||
+    (id !== undefined && d.id !== id) ||
     !Number.isInteger(d.version)
   ) {
     throw new ApiUserUnavailable('api-user answered without the result');
@@ -358,9 +406,7 @@ export function shareApi(api: ApiUser) {
       }
       return editing.filter((s) => !s.submittedAt);
     },
-    story: async (id: string) =>
-      (await api.get<MyStory>(`/v1/account/stories/${encodeURIComponent(id)}`))
-        .data as MyStory,
+    story: (id: string) => readMyStory(api, id),
     create: async (
       fields: StoryFields,
       idempotencyKey: string,
@@ -396,6 +442,7 @@ export function shareApi(api: ApiUser) {
           `/v1/stories/${encodeURIComponent(id)}`,
           { method: 'PATCH', body: patch, version, mergePatch: true, signal },
         ),
+        id,
       ),
     /**
      * RequestUpload (M2 plan PR 7): a TUS link for the draft's video (a new one, or `resume`), or
@@ -436,6 +483,7 @@ export function shareApi(api: ApiUser) {
             ...(share ? { body: { socialMediaSharingConsent: share } } : {}),
           },
         ),
+        id,
       ),
   };
 }
