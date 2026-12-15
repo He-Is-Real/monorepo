@@ -51,3 +51,23 @@ it('with two full-screen frames, the newest is live and the page stays inert unt
   expect(document.querySelectorAll('[inert]')).toHaveLength(0);
   page.remove();
 });
+
+it('a dialog that opens in the covered page while a frame fills the screen gets focus once the page is live again (REQ-LOOK-051)', async () => {
+  const covered = document.createElement('div');
+  document.body.append(covered);
+  const view = render(frame('Recorder'));
+  expect(inert(covered)).toBe(true);
+  // A dialog opens in the covered part; its own first focus found it inert, so focus is nowhere.
+  const dialog = document.createElement('dialog');
+  const yes = document.createElement('button');
+  yes.textContent = 'Yes';
+  dialog.append(yes);
+  covered.append(dialog);
+  (document.activeElement as HTMLElement | null)?.blur();
+  dialog.setAttribute('open', '');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(inert(dialog)).toBe(false);
+  expect(document.activeElement).toBe(yes);
+  view.unmount();
+  covered.remove();
+});

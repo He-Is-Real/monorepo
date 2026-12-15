@@ -1032,6 +1032,96 @@ test.describe('the phone’s full-screen recorder', () => {
       offer.getByRole('button', { name: 'Add', exact: true }),
     );
   });
+  test('a popover or full screen open as it opens holds the page live; when it closes, the covered page goes out of reach (REQ-LOOK-051)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await page.getByRole('button', { name: 'Record now' }).click();
+    // A popover in the top layer (manual: a click doesn't close it), and a button that puts an
+    // element full screen (it needs the person's press).
+    await page.evaluate(() => {
+      const pop = document.createElement('div');
+      pop.id = 'e2e-popover';
+      pop.popover = 'manual';
+      pop.textContent = 'A popover';
+      document.body.append(pop);
+      pop.showPopover();
+      const full = document.createElement('div');
+      full.id = 'e2e-full';
+      document.body.append(full);
+      const go = document.createElement('button');
+      go.id = 'e2e-go-full';
+      go.textContent = 'Full screen';
+      go.onclick = () => void full.requestFullscreen();
+      document.body.prepend(go);
+    });
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeEnabled();
+    const saveAndExit = page.getByRole('button', {
+      name: 'Save Draft and Exit',
+    });
+    expect(await isInert(saveAndExit)).toBe(false);
+    await page.evaluate(() =>
+      (document.getElementById('e2e-popover') as HTMLElement).hidePopover(),
+    );
+    await expect.poll(() => isInert(saveAndExit)).toBe(true);
+    // Full screen: the page is live while it lasts, and out of reach once it ends.
+    await page.evaluate(() =>
+      (document.getElementById('e2e-go-full') as HTMLElement).removeAttribute(
+        'inert',
+      ),
+    );
+    await page.locator('#e2e-go-full').dispatchEvent('click');
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement?.id))
+      .toBe('e2e-full');
+    await expect.poll(() => isInert(saveAndExit)).toBe(false);
+    await page.evaluate(() => document.exitFullscreen());
+    await expect
+      .poll(() => page.evaluate(() => document.fullscreenElement))
+      .toBeNull();
+    await expect.poll(() => isInert(saveAndExit)).toBe(true);
+  });
+
+  test('a question that opens while it fills the screen takes focus (REQ-LOOK-051)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await imitate(page);
+    await toUpload(page);
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeFocused();
+    const header = page.locator('header').first();
+    await expect.poll(() => isInert(header)).toBe(true);
+    // A modal dialog that opens in the covered page, as the library's Dialog opens one: showModal,
+    // then focus on its first control.
+    await page.evaluate(() => {
+      const dialog = document.createElement('dialog');
+      dialog.id = 'e2e-dialog';
+      dialog.setAttribute('aria-label', 'A question');
+      const yes = document.createElement('button');
+      yes.textContent = 'Yes';
+      const no = document.createElement('button');
+      no.textContent = 'No';
+      dialog.append(yes, no);
+      document.querySelector('header')!.append(dialog);
+      dialog.showModal();
+      yes.focus();
+    });
+    const dialog = page.locator('#e2e-dialog');
+    await expect.poll(() => isInert(dialog)).toBe(false);
+    await expect(dialog.getByRole('button', { name: 'Yes' })).toBeFocused();
+  });
+
   test('the restart notice over it stays in reach: Tab gets to its Copy, which takes presses and copies (REQ-LOOK-051, REQ-ERR-010)', async ({
     context,
     page,
