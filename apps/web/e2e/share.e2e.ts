@@ -917,10 +917,8 @@ test.describe('behaviour', () => {
       settings: { storyTextMin: 50, storyTextMax: 400 },
     });
     await toWrite(page);
-    await expect(page.getByLabel('Your story')).toHaveAttribute(
-      'maxlength',
-      '400',
-    );
+    await page.getByLabel('Your story').fill('x'.repeat(401));
+    await expect(page.getByLabel('Your story')).toHaveValue('x'.repeat(400));
     await page.getByLabel('Title').fill('Short and allowed');
     await page.getByLabel('Your story').fill('x'.repeat(60));
     await expect(
@@ -1788,7 +1786,6 @@ test.describe('behaviour', () => {
     await backToWriting(page, false);
     const story = field(page, 'Your story');
     const typed = `${TEXT} Typed after.`;
-    await expect(story).toHaveAttribute('readonly');
     const cdp = await page.context().newCDPSession(page);
     /** A phone keyboard's word, then a word composed on a Chinese keyboard, at the end. */
     const keyboards = async () => {
@@ -1804,12 +1801,19 @@ test.describe('behaviour', () => {
       });
       await cdp.send('Input.insertText', { text: '你' });
     };
-    await keyboards();
-    await expect(story).toHaveValue(typed);
-    await expect(page.locator('[data-save-state]')).toHaveAttribute(
-      'data-save-state',
-      'saving',
-    );
+    // Again if the share page restarts from its first step under it (backToWriting): the create
+    // is still on its way, so the page waits again.
+    await expect(async () => {
+      if (!(await story.isVisible())) await backToWriting(page, false);
+      await expect(story).toHaveAttribute('readonly', { timeout: 1_000 });
+      await keyboards();
+      await expect(story).toHaveValue(typed, { timeout: 1_000 });
+      await expect(page.locator('[data-save-state]')).toHaveAttribute(
+        'data-save-state',
+        'saving',
+        { timeout: 1_000 },
+      );
+    }).toPass();
 
     release();
     await expect(story).not.toHaveAttribute('readonly');
@@ -2188,15 +2192,12 @@ test.describe('behaviour', () => {
     const held = new Promise<void>((r) => (release = r));
     let arrived!: () => void;
     const arrival = new Promise<void>((r) => (arrived = r));
-    await page.route(
-      `${STUB_USER_URL}/v1/account/stories/${id}`,
-      async (route) => {
-        if (route.request().method() !== 'PATCH') return route.fallback();
-        arrived();
-        await held;
-        return route.fallback();
-      },
-    );
+    await page.route(`${STUB_USER_URL}/v1/stories/${id}`, async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      arrived();
+      await held;
+      return route.fallback();
+    });
     await page.getByRole('button', { name: 'Submit for review' }).click();
     await arrival;
     await expect(page.getByRole('button', { name: 'Saving…' })).toBeDisabled();
