@@ -75,6 +75,36 @@ describe('useKeptChanges', () => {
     expect(readKept('person_1', 'story_1')).toEqual([]);
   });
 
+  it('adds on each Reload when the browser’s storage is full, too (REQ-SAV-006)', () => {
+    forgetShareStorageExcept('person_1');
+    const { result } = renderHook(() => useKeptChanges('person_1', 'story_3'));
+    const reloadWith = (text: string) =>
+      act(() =>
+        result.current.keep(
+          holdOf('person_1'),
+          'story_3',
+          { local: f('Same', text), saved: f('Same', 'Old.') },
+          f('Same', 'Theirs.'),
+        ),
+      );
+    reloadWith('First.');
+    const full = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Full', 'QuotaExceededError');
+      });
+    reloadWith('Second.');
+    reloadWith('Third.');
+    full.mockRestore();
+    expect(result.current.changes.map((c) => c.text)).toEqual([
+      'First.',
+      'Second.',
+      'Third.',
+    ]);
+    act(() => result.current.discard());
+    expect(readKept('person_1', 'story_3')).toEqual([]);
+  });
+
   it('reads nothing from garbled storage (REQ-SAV-006)', () => {
     window.sessionStorage.setItem('heisreal:share:person_1:kept:story_1', '{');
     expect(readKept('person_1', 'story_1')).toEqual([]);

@@ -3,7 +3,13 @@
 import { plainProblem, restartingProblem } from '@/components/errors/problem';
 import { useCallback, useState } from 'react';
 import { ApiUserProblem, restartWait, StaleVersion } from '@/lib/api-user';
-import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
+import {
+  getShareItem,
+  holdOf,
+  PREFIX,
+  removeShareItem,
+  setShareItem,
+} from '@/lib/share-storage';
 import type { UploadFormat } from './media-file';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 import { sameFile, useUploadRequest } from './upload-request';
@@ -36,7 +42,7 @@ const keptKey = (owner: string, draftId: string) =>
 export function readKept(owner: string, draftId: string): Kept | null {
   try {
     return JSON.parse(
-      window.sessionStorage.getItem(keptKey(owner, draftId)) ?? 'null',
+      getShareItem(keptKey(owner, draftId)) ?? 'null',
     ) as Kept | null;
   } catch {
     return null;
@@ -52,17 +58,9 @@ export function mediaName(owner: string, draftId: string): string | null {
   return k?.done ? k.name : null;
 }
 function writeKept(owner: string, draftId: string, kept: Kept | null) {
-  try {
-    if (kept) {
-      setShareItem(
-        holdOf(owner),
-        keptKey(owner, draftId),
-        JSON.stringify(kept),
-      );
-    } else window.sessionStorage.removeItem(keptKey(owner, draftId));
-  } catch {
-    // storage blocked: this tab keeps it on screen only
-  }
+  const key = keptKey(owner, draftId);
+  if (kept) setShareItem(holdOf(owner), key, JSON.stringify(kept));
+  else removeShareItem(key);
 }
 
 type Ready = { draftId: string; version: number };

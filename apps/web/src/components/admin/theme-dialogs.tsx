@@ -14,9 +14,11 @@ import {
   Text,
   textVariants,
 } from '@heisreal/web-ui';
+import { useLimitedField } from '@/lib/limited-field';
 import {
   confirmsDelete,
   type EditTheme,
+  NAME_MAX,
   type Picture,
   tidyName,
 } from './themes-model';
@@ -72,6 +74,7 @@ export function ThemePanel({
 }) {
   const id = useId();
   const [name, setName] = useState(theme.name);
+  const nameField = useLimitedField(name, NAME_MAX, setName);
   const [where, setWhere] = useState(category);
   const [highlighted, setHighlighted] = useState(theme.highlighted);
   const first = useRef<HTMLInputElement>(null);
@@ -88,13 +91,7 @@ export function ThemePanel({
         <Field id={`${id}-name`}>
           <div>
             <FieldLabel>Name</FieldLabel>
-            <Input
-              ref={first}
-              size="standard"
-              maxLength={40}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
+            <Input ref={first} size="standard" {...nameField} />
           </div>
         </Field>
         <Field id={`${id}-category`}>

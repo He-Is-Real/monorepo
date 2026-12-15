@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { goToTermsAgreement } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
-import { PREFIX } from '@/lib/share-storage';
+import { getShareItem, shareKeysOf } from '@/lib/share-storage';
 import { onLeftBehind, track, underway } from './draft-sends';
 import { type Sent, sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
@@ -64,12 +64,8 @@ function isDirtyDraft(value: unknown): value is Stored {
 
 /** Each of `owner`'s kept entries in this tab: its key and what it holds. */
 function* keptOf(owner: string): Generator<[string, unknown]> {
-  const store = window.sessionStorage;
-  for (let i = 0; i < store.length; i++) {
-    const key = store.key(i);
-    if (key?.startsWith(`${PREFIX}${owner}:`))
-      yield [key, JSON.parse(store.getItem(key) ?? 'null')];
-  }
+  for (const key of shareKeysOf(owner))
+    yield [key, JSON.parse(getShareItem(key) ?? 'null')];
 }
 
 /** Whether `owner` has words in this tab the server hasn't got. */
@@ -78,7 +74,7 @@ export function unsavedWords(owner: string): boolean {
     for (const [key, value] of keptOf(owner))
       if (unsavedIn(key, value)) return true;
   } catch {
-    // storage blocked or garbled: nothing known to be unsaved
+    // garbled: nothing known to be unsaved
   }
   return false;
 }
@@ -90,7 +86,7 @@ function draftsToSend(owner: string): (string | null)[] {
     for (const [, value] of keptOf(owner))
       if (isDirtyDraft(value)) ids.push(value.draftId);
   } catch {
-    // storage blocked or garbled: nothing to send
+    // garbled: nothing to send
   }
   return ids;
 }

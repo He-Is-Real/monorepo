@@ -193,7 +193,10 @@ async function offlineStory(
 const resendOf = (fake: ReturnType<typeof fakeApi>, id: string | null) =>
   track(OWNER, id, sendKept(fake.api, OWNER, id, { current: true }));
 
-beforeEach(() => window.sessionStorage.clear());
+beforeEach(() => {
+  forgetShareStorageExcept(null);
+  window.sessionStorage.clear();
+});
 
 describe('The share page shown again while a page’s resend sends its draft', () => {
   it('waits for that send, without taking typing, then goes on from the story made: one create, saved at its version (REQ-SAV-007, REQ-SAV-001, REQ-SAV-003)', async () => {
@@ -420,7 +423,7 @@ describe('The share page shown again after a save of its own answered out of sig
     expect(status()).toBe('saved');
   });
 
-  it('words this tab couldn’t keep on the device stay on the page and are sent once it is shown again (REQ-SAV-007, REQ-SHR-034)', async () => {
+  it('words the browser’s storage refused are what a page’s resend sends, and stay on the page (REQ-SAV-007, REQ-SHR-034)', async () => {
     const fake = fakeApi();
     const view = await carriedOn(fake);
     (fake.api.edit as jest.Mock).mockRejectedValueOnce(
@@ -429,7 +432,7 @@ describe('The share page shown again after a save of its own answered out of sig
     type('Your story', 'First. Mine.');
     await press('Save now');
     expect(status()).toBe('offline');
-    // Storage refuses this one write: the newest words are only on the page.
+    // Storage refuses this one write: what it holds is the older copy.
     const write = jest
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -439,8 +442,8 @@ describe('The share page shown again after a save of its own answered out of sig
     write.mockRestore();
     view.rerender(<Page api={fake.api} shown={false} />);
 
-    await resendOf(fake, 'story_1'); // the copy kept before: "First. Mine."
-    expect(fake.server.fields?.body).toBe('First. Mine.');
+    await resendOf(fake, 'story_1');
+    expect(fake.server.fields?.body).toBe('First. Mine. Newest.');
     view.rerender(<Page api={fake.api} shown />);
     await settle();
     await settle();
@@ -482,7 +485,7 @@ describe('The share page shown again after a save of its own answered out of sig
     expect(Object.keys(window.sessionStorage)).toEqual([]);
   });
 
-  it('words changed back to what was saved, when the device couldn’t forget the older copy, stay and are sent once the page is shown again (REQ-SAV-007, REQ-SHR-034)', async () => {
+  it('words changed back to what was saved, when the device couldn’t forget the older copy: a page’s resend never sends that copy (REQ-SAV-007, REQ-SHR-034)', async () => {
     const fake = fakeApi();
     const view = await carriedOn(fake);
     (fake.api.edit as jest.Mock).mockRejectedValueOnce(
@@ -501,11 +504,11 @@ describe('The share page shown again after a save of its own answered out of sig
     forget.mockRestore();
     view.rerender(<Page api={fake.api} shown={false} />);
 
-    await resendOf(fake, 'story_1'); // the older copy: "First. Older edit."
-    expect(fake.server.fields?.body).toBe('First. Older edit.');
+    await resendOf(fake, 'story_1');
+    expect(fake.edits).toHaveLength(0); // the one with no answer was never heard
     view.rerender(<Page api={fake.api} shown />);
     await settle();
-    await settle();
+    await press('Save now');
 
     expect(valueOf('Your story')).toBe('First.');
     expect(fake.server.fields?.body).toBe('First.');

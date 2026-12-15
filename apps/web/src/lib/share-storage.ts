@@ -1,6 +1,7 @@
-// What the submit flow keeps in the tab's sessionStorage (components/share/use-draft.ts): a
-// person's unsaved text and unresolved submissions, under keys scoped to them (their Clerk user
-// id), so nothing of one person's is shown to, or sent as, the next person in the tab.
+// What the submit flow keeps in this tab (components/share/use-draft.ts): a person's unsaved text
+// and unresolved submissions, under keys scoped to them (their Clerk user id), so nothing of one
+// person's is shown to, or sent as, the next person in the tab. Kept in sessionStorage, or by the
+// page itself when the browser refuses it; every read, write and removal goes through here.
 
 /** Every key starts `heisreal:share:<owner>:`. */
 export const PREFIX = 'heisreal:share:';
@@ -34,19 +35,83 @@ export const stillHeld = (hold: ShareHold) =>
   hold.epoch !== undefined && kept.get(hold.owner) === hold.epoch;
 
 /**
- * The one way the submit flow writes to this tab's storage: under `hold`'s person's keys only,
- * and nothing once they were forgotten since `hold` was taken. False when refused or blocked.
+ * The entries the tab's sessionStorage refused (blocked or full), kept by the page itself: an
+ * entry's newest value, or null for one storage wouldn't delete. What is here wins over an older
+ * copy in storage. It lasts as long as the page: a full page load starts with none.
  */
-export function setShareItem(hold: ShareHold, key: string, value: string) {
-  if (!stillHeld(hold) || !key.startsWith(`${PREFIX}${hold.owner}:`))
-    return false;
+const onPage = new Map<string, string | null>();
+
+/** Puts `value` (null: nothing) under `key` in sessionStorage; false when refused. */
+function store(key: string, value: string | null): boolean {
   try {
-    window.sessionStorage.setItem(key, value);
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
     return true;
   } catch {
     return false; // storage blocked or full
   }
 }
+
+/** Keeps `value` (null: nothing) under `key`: in storage, else on the page. */
+function put(key: string, value: string | null) {
+  if (store(key, value)) onPage.delete(key);
+  else onPage.set(key, value);
+}
+
+/** Storage took something: what it refused before may fit now, so it lasts a page load again. */
+function retryRefused() {
+  for (const [key, value] of onPage) if (store(key, value)) onPage.delete(key);
+}
+
+/** Every share key kept now, in storage or on the page. */
+function keys(): string[] {
+  const all = new Set<string>();
+  try {
+    const { sessionStorage } = window;
+    for (let i = 0; i < sessionStorage.length; i++) {
+      const key = sessionStorage.key(i);
+      if (key?.startsWith(PREFIX)) all.add(key);
+    }
+  } catch {
+    // storage blocked: only what the page keeps
+  }
+  for (const [key, value] of onPage)
+    if (value === null) all.delete(key);
+    else all.add(key);
+  return [...all];
+}
+
+/**
+ * The one way the submit flow keeps something in this tab: under `hold`'s person's keys only,
+ * and nothing once they were forgotten since `hold` was taken. When storage refuses it, the page
+ * keeps it, and every reader here finds it just the same.
+ */
+export function setShareItem(hold: ShareHold, key: string, value: string) {
+  if (!stillHeld(hold) || !key.startsWith(`${PREFIX}${hold.owner}:`)) return;
+  put(key, value);
+  if (!onPage.has(key)) retryRefused();
+}
+
+/** What is kept under `key`, as last set; null: nothing. */
+export function getShareItem(key: string): string | null {
+  const here = onPage.get(key);
+  if (here !== undefined) return here;
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null; // storage blocked
+  }
+}
+
+/** Forgets what is kept under `key`; an older copy that storage won't delete is never read. */
+export function removeShareItem(key: string) {
+  put(key, null);
+  if (!onPage.has(key)) retryRefused();
+}
+
+/** The keys of everything kept for `owner`. */
+export const shareKeysOf = (owner: string): string[] =>
+  keys().filter((key) => key.startsWith(`${PREFIX}${owner}:`));
 
 /**
  * Forgets everything the submit flow kept in this tab except `owner`'s: everyone's when
@@ -58,32 +123,12 @@ export function forgetShareStorageExcept(owner: string | null) {
   for (const someone of [...kept.keys()])
     if (someone !== owner) kept.delete(someone);
   if (owner !== null && !kept.has(owner)) kept.set(owner, ++taken);
-  try {
-    const store = window.sessionStorage;
-    for (let i = store.length - 1; i >= 0; i--) {
-      const key = store.key(i);
-      if (
-        key?.startsWith(PREFIX) &&
-        (owner === null || !key.startsWith(`${PREFIX}${owner}:`))
-      ) {
-        store.removeItem(key);
-      }
-    }
-  } catch {
-    // storage blocked: nothing kept to forget
-  }
+  for (const key of keys())
+    if (owner === null || !key.startsWith(`${PREFIX}${owner}:`)) put(key, null);
 }
 
 /** Forgets what the submit flow kept in this tab for `owner` only (their account was deleted). */
 export function forgetShareStorageOf(owner: string) {
   kept.delete(owner);
-  try {
-    const store = window.sessionStorage;
-    for (let i = store.length - 1; i >= 0; i--) {
-      const key = store.key(i);
-      if (key?.startsWith(`${PREFIX}${owner}:`)) store.removeItem(key);
-    }
-  } catch {
-    // storage blocked: nothing kept to forget
-  }
+  for (const key of shareKeysOf(owner)) put(key, null);
 }

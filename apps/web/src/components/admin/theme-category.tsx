@@ -20,7 +20,14 @@ import {
   textLinkVariants,
   textVariants,
 } from '@heisreal/web-ui';
-import { type EditTheme, OTHER, type Picture, tidyName } from './themes-model';
+import { useLimitedField } from '@/lib/limited-field';
+import {
+  type EditTheme,
+  NAME_MAX,
+  OTHER,
+  type Picture,
+  tidyName,
+} from './themes-model';
 
 /**
  * While a save (and the reload after it) is in flight, nothing on the page can change: the
@@ -341,6 +348,9 @@ function NameInput({
   onDone: (name: string) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const field = useLimitedField(value, NAME_MAX, (name) =>
+    setValue(name.replace(/^\s+/u, '')),
+  );
   const done = useRef(false);
   const finish = (name: string) => {
     if (done.current) return;
@@ -352,11 +362,15 @@ function NameInput({
       size="standard"
       autoFocus
       aria-label={label}
-      maxLength={40}
-      value={value}
-      onChange={(e) => setValue(e.target.value.replace(/^\s+/u, ''))}
-      onBlur={() => finish(tidyName(value))}
+      {...field}
+      onBlur={(e) => {
+        // A word still being composed goes in the box first, so the box has the whole name.
+        field.onBlur(e);
+        finish(tidyName(e.currentTarget.value));
+      }}
       onKeyDown={(e) => {
+        // Enter and Escape here choose or drop the word being composed, not the name.
+        if (e.nativeEvent.isComposing) return;
         if (e.key === 'Enter') {
           e.preventDefault();
           finish(tidyName(value));

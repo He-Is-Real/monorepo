@@ -223,6 +223,47 @@ async function reloadAsks(page: Page): Promise<string | null> {
   return asked;
 }
 
+/** The tab's storage throws whenever it is used, as in a browser that blocks it. */
+const blockTabStorage = (page: Page) =>
+  page.addInitScript(() =>
+    Object.defineProperty(window, 'sessionStorage', {
+      get() {
+        throw new DOMException('Access is denied.', 'SecurityError');
+      },
+    }),
+  );
+
+/** Fills the tab's storage to its last character. */
+const fillTabStorage = (page: Page) =>
+  page.evaluate(() => {
+    let n = 0;
+    for (let size = 1 << 22; size >= 1; size >>= 1)
+      try {
+        for (;;) {
+          window.sessionStorage.setItem(`other:${n}`, 'x'.repeat(size));
+          n++;
+        }
+      } catch {
+        // No room for one this long: shorter ones next.
+      }
+  });
+
+/** Our server doesn't answer saves of a story; answers a way to let them through again. */
+async function savesUnanswered(page: Page): Promise<() => Promise<void>> {
+  const saves = `${STUB_USER_URL}/v1/stories/**`;
+  await page.route(saves, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.abort('connectionrefused')
+      : route.fallback(),
+  );
+  return () => page.unroute(saves);
+}
+const saysOffline = (page: Page) =>
+  expect(page.locator('[data-save-state]')).toHaveAttribute(
+    'data-save-state',
+    'offline',
+  );
+
 /** Whether this tab still holds words for the person that our server hasn't got. */
 const unsavedLeft = (page: Page) =>
   page.evaluate(() =>
@@ -1528,6 +1569,167 @@ test.describe('behaviour', () => {
       .poll(async () => (await me.stories())[0].body)
       .toBe(`${TEXT} Not sent yet.`);
     await expect.poll(() => unsavedLeft(page)).toBe(false);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  // A browser can refuse the tab's storage, blocked or full: unsaved words are then kept by the
+  // page itself, and everything that looks after them works the same.
+  for (const refused of ['blocked', 'full'] as const) {
+    const onSharePage = async (page: Page) => {
+      if (refused === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      if (refused === 'full') await fillTabStorage(page);
+    };
+
+    test(`with the tab’s storage ${refused}, a new story’s words stay in the box through its first save, and saving goes on (REQ-SAV-007, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      await onSharePage(page);
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      await expect(field(page, 'Your story')).toHaveValue(TEXT);
+      await field(page, 'Title').fill('Mine, longer');
+      await expect
+        .poll(async () => (await me.stories())[0])
+        .toMatchObject({ title: 'Mine, longer', body: TEXT });
+      await saved(page);
+      expect(await closeAsks(page)).toBeNull();
+    });
+
+    test(`with the tab’s storage ${refused}, closing asks while words aren’t saved, on another page too, and not once they are (REQ-SAV-008)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      if (refused === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Written offline');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (refused === 'full') await fillTabStorage(page);
+      const answerSaves = await savesUnanswered(page);
+      await field(page, 'Your story').fill(`${TEXT} Not sent.`);
+      expect(await closeAsks(page)).toBe('beforeunload');
+      await saysOffline(page);
+      expect(await closeAsks(page)).toBe('beforeunload');
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      expect(await closeAsks(page)).toBe('beforeunload');
+      await answerSaves();
+      await backToWriting(page, true);
+      await writeAndSave(page, `${TEXT} Sent now.`);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Sent now.`);
+      expect(await closeAsks(page)).toBeNull();
+    });
+
+    test(`with the tab’s storage ${refused}, unsaved words are still there after another page and back (REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      if (refused === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Written offline');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (refused === 'full') await fillTabStorage(page);
+      await savesUnanswered(page);
+      await field(page, 'Your story').fill(`${TEXT} Not sent.`);
+      await saysOffline(page);
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await backToWriting(page, true);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Not sent.`);
+    });
+
+    test(`with the tab’s storage ${refused}, a story not created yet is still there after another page and back (REQ-SHR-034, REQ-SAV-008)`, async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      await onSharePage(page);
+      await field(page, 'Title').fill('Only a title');
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await backToWriting(page, false);
+      await expect(field(page, 'Title')).toHaveValue('Only a title');
+      expect(await closeAsks(page)).toBe('beforeunload');
+    });
+
+    test(`with the tab’s storage ${refused}, back online on another page the unsaved words save by themselves, and nothing is asked then (REQ-SAV-007, REQ-SAV-008)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      if (refused === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (refused === 'full') await fillTabStorage(page);
+      const answerSaves = await savesUnanswered(page);
+      await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+      await saysOffline(page);
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await answerSaves();
+      const answered = page.waitForResponse(
+        (r) => r.request().method() === 'PATCH' && r.ok(),
+      );
+      await page.context().setOffline(true);
+      await page.context().setOffline(false);
+      await answered;
+      await expect
+        .poll(async () => (await me.stories())[0].body)
+        .toBe(`${TEXT} Not sent yet.`);
+      expect(await closeAsks(page)).toBeNull();
+    });
+  }
+
+  test('with the tab’s storage blocked, each Reload adds to “Your unsaved changes”, closing asks while they wait, and not after Discard (REQ-SAV-006, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await blockTabStorage(page);
+    await refusedSave(page, me);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    // Changed on the other device again, while this tab types again.
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, { title: 'Phone again' });
+    await field(page, 'Title').fill('My second title');
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(field(page, 'Title')).toHaveValue('Phone again');
+    await expect(unsavedPanel(page)).toContainText('My second title');
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    await expect(unsavedPanel(page)).toContainText(`${TEXT} Mine.`);
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await unsavedPanel(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(unsavedPanel(page)).toHaveCount(0);
+    expect(await closeAsks(page)).toBeNull();
+  });
+
+  test('with the tab’s storage blocked, nothing is asked once the story is sent, “Your unsaved changes” included (REQ-SAV-006, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await blockTabStorage(page);
+    await refusedSave(page, me);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(unsavedPanel(page)).toContainText('My new title');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByText('Healing', { exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    expect(await closeAsks(page)).toBe('beforeunload');
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await step(page, 'Thank you for sharing your story');
     expect(await closeAsks(page)).toBeNull();
   });
 
