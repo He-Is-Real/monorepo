@@ -40,7 +40,7 @@ variable "stream_storage_zone" {
 }
 
 variable "stream_pullzone_id" {
-  description = "The pull zone Bunny made for the Stream library (the library's pullzone attribute). A known value, so the zone and its token key are read at plan time: read through the library, any library change makes them unknown and writes a new version of the token key's secret (#106). A new environment applies the library first (-target), then sets this."
+  description = "The pull zone Bunny made for the Stream library (the library's pullzone attribute). A known value, so the zone and its token key are read at plan time: read through the library, any library change makes them unknown and writes a new version of the token key's secret (#106). In a new environment Bunny makes the zone only with the library: set this to 0 and apply; the library is created and the apply stops with \"stream_pullzone_id is not this Stream library's pull zone (N)\". Set it to N and apply again."
   type        = number
   nullable    = false
 }
