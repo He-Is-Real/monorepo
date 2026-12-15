@@ -92,25 +92,43 @@ describe('per-request person sessions on one connection (surrealdb.js)', () => {
     // Invalidate, then close: in that order nothing of the person stays on the long-lived
     // connection. Closed first, the invalidate fails ("Session not found") and, like skipping
     // it, leaves the connection holding the person's token and its renewal timer.
-    const timers = () =>
-      process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length;
-    const before = {
-      sessions: (await connection.sessions()).length,
-      timers: timers(),
-    };
+    //
+    // The renewal timer is watched itself, as it is set and cleared (OB11): a count of every
+    // timer in the process also counted others', and one of them ending meanwhile (an earlier
+    // test's, on a slow runner) failed this test.
+    const setTimer = vi.spyOn(globalThis, 'setTimeout');
+    const clearTimer = vi.spyOn(globalThis, 'clearTimeout');
+    const before = (await connection.sessions()).length;
     let attachedWhenCleared: boolean | undefined;
     let held!: SurrealSession;
-    await withPersonSession(connection, t.token('user_ann'), async (s) => {
-      held = s;
-      s.subscribe('auth', (auth) => {
-        if (auth === null) attachedWhenCleared = s.isValid;
+    let renewals: unknown[];
+    let cleared: unknown[];
+    try {
+      await withPersonSession(connection, t.token('user_ann'), async (s) => {
+        held = s;
+        s.subscribe('auth', (auth) => {
+          if (auth === null) attachedWhenCleared = s.isValid;
+        });
+        expect(await rows(s, 'RETURN $auth')).toEqual(['user:ann']);
       });
-      expect(await rows(s, 'RETURN $auth')).toEqual(['user:ann']);
-    });
+      // The token lasts 60 s: surrealdb.js sets a timer to renew it before then
+      // (#handleAuthChanged), the only timer of tens of seconds it sets.
+      renewals = setTimer.mock.calls.flatMap(([, ms], i) =>
+        typeof ms === 'number' && ms >= 30_000 && ms <= 60_000
+          ? [setTimer.mock.results[i]?.value]
+          : [],
+      );
+      cleared = clearTimer.mock.calls.map(([timer]) => timer);
+    } finally {
+      // Restoring also forgets the calls: read them first.
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+    }
+    expect(renewals).toHaveLength(1);
+    expect(cleared).toContain(renewals[0]);
     expect(attachedWhenCleared).toBe(true);
     expect(held.isValid).toBe(false);
-    expect((await connection.sessions()).length).toBe(before.sessions);
-    expect(timers()).toBe(before.timers);
+    expect((await connection.sessions()).length).toBe(before);
     expect(await rows(connection, 'RETURN $auth')).toEqual([
       'service:api_user',
     ]);
