@@ -95,6 +95,7 @@ esac
 
 changes="$("$tf_sh" "$root" plan-summary "$scratch/tfplan")" || exit 1
 echo "$changes"
+# shellcheck disable=SC2016 # literal Markdown fences
 printf 'Planned again:\n```\n%s\n```\n' "$changes" >> "$summary"
 
 status=0
