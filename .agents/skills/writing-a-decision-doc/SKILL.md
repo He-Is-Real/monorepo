@@ -4,7 +4,8 @@ description: >
   How to ask the owner to decide something, and how to answer the owner's questions in writing: one
   plain HTML decision doc in the project repository. Use whenever a decision at the database, API or
   behaviour level is needed, several questions are open at once, or the owner asked questions that
-  need written answers. Also use when the owner answers on a decision doc and the page needs updating.
+  need written answers. Also use when the owner answers on a decision doc and the page needs updating,
+  and before ending a turn while a question in the thread still waits on the owner.
 ---
 
 # Writing a decision doc
@@ -18,7 +19,16 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 - Questions for the owner never go in a chat list and never in a hosted doc (a Claude Doc or a chat artifact).
 - Every question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
 - A secret to hand over or a job for the owner to do is not a question: it goes in a card titled "not a decision, to do".
-- After every change to the page: commit, push, and open it in the owner's browser with `xdg-open <file>`. An unpushed page can be lost with the machine.
+- After every change to the page: commit and push. An unpushed page can be lost with the machine.
+
+## Showing the page to the owner
+
+The agent whose thread the owner reads does both steps. A sub-agent that writes a page sends back its absolute path instead.
+
+1. Open the page in the owner's browser with `xdg-open <file>` when a question on it starts waiting on the owner in this thread, and after every later change to the page. Do it without asking.
+2. While any question on the page is open, end every final message in the thread with a link to the page and the ids of the open questions. The owner may have closed the browser window, and an earlier link is hard to find in a long thread. Write the link as a Markdown link to the absolute path, then the `file://` address in backticks to paste into a browser. For example:
+
+   Waiting on you: WOS3 and WOS4 in [Worker OS base](/home/me/project/context/research/worker-os-base.html), `file:///home/me/project/context/research/worker-os-base.html`
 
 ## Each question
 
