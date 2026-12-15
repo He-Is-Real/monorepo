@@ -358,7 +358,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the footer’s “Browse stories” link opens the top of Stories at once, and scrolling inside a page stays smooth (REQ-BRW-028)', async ({
+  test('the footer’s “Browse stories” link opens the top of Stories at once, with the site’s smooth scrolling still set (REQ-BRW-028)', async ({
     page,
   }) => {
     await page.goto('/about');
