@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
 import {
   clerkEmailBox,
+  codeSent,
   expectClerkEdges,
   expectClerkTargetsFullSize,
   expectFitsScreen,
@@ -10,6 +11,10 @@ import {
 // Moved from the web e2e suite (Codex review of #72, round 3): that suite runs without the
 // network (local equals CI), with a stand-in for Clerk's Sign in, so the real one is checked
 // here, on the deployed site, after each deploy.
+
+// account.behaviour.ts's test user, for the email code step: no email is sent to a `+clerk_test`
+// address, and no code is typed here, so nobody is signed in.
+const TEST_USER = 'behavioural+clerk_test@example.com';
 
 async function expectFullSizeTarget(page: Page, name: string) {
   const button = page.getByRole('link', { name });
@@ -74,6 +79,20 @@ for (const viewport of [
         await page.goto('/sign-in');
         await clerkEmailBox(page);
         await expectClerkEdges(page);
+      });
+
+      test('Clerk’s email code boxes have edges of 3:1 or more (REQ-LOOK-051)', async ({
+        page,
+      }) => {
+        await page.goto('/sign-in');
+        await (await clerkEmailBox(page)).fill(TEST_USER);
+        const sent = codeSent(page);
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        expect((await sent).ok()).toBe(true);
+        await expect(page.getByLabel(/verification code/i)).toBeVisible();
+        await expectClerkEdges(page, [['a code box', '.cl-otpCodeFieldInput']]);
       });
     });
   }

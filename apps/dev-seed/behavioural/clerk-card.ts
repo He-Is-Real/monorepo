@@ -121,14 +121,21 @@ export function codeSent(page: Page) {
 }
 
 /**
- * WCAG 1.4.11 (non-text contrast, WC1): the email box's and the Google button's edges are
- * at least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
+ * WCAG 1.4.11 (non-text contrast, WC1): the edges of the email box and the Google button (or of
+ * `boxes`, on another step) are at least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
  * tenth of its strength (about 1.1:1 in dark, 1.3:1 in light), so the site gives them a border.
  * The edge is the best of the border and any 1 px ring shadow, composited over what's behind,
  * as the browser paints it.
  */
-export async function expectClerkEdges(page: Page) {
-  const found = await page.evaluate(() => {
+export async function expectClerkEdges(
+  page: Page,
+  /** What to measure: a name for the report, and where it is. Every match is measured. */
+  boxes: [name: string, selector: string][] = [
+    ['the email box', '.cl-formFieldInput__identifier'],
+    ['the Google button', '.cl-socialButtonsBlockButton__google'],
+  ],
+) {
+  const found = await page.evaluate((boxes) => {
     const ctx = document
       .createElement('canvas')
       .getContext('2d', { willReadFrequently: true });
@@ -163,15 +170,12 @@ export async function expectClerkEdges(page: Page) {
         .filter((layer) => / 0px 0px 0px [1-9][\d.]*px$/.test(layer))
         .map((layer) => layer.replace(/ 0px 0px 0px [\d.]+px$/, ''));
     const problems: string[] = [];
-    for (const [name, selector] of [
-      ['the email box', '.cl-formFieldInput__identifier'],
-      ['the Google button', '.cl-socialButtonsBlockButton__google'],
-    ]) {
-      const el = document.querySelector<HTMLElement>(selector);
-      if (!el) {
-        problems.push(`${name}: not found`);
-        continue;
-      }
+    const drawn = boxes.flatMap(([name, selector]) => {
+      const els = [...document.querySelectorAll<HTMLElement>(selector)];
+      if (els.length === 0) problems.push(`${name}: not found`);
+      return els.map((el) => ({ name, el }));
+    });
+    for (const { name, el } of drawn) {
       const behind: string[] = [];
       for (let a = el.parentElement; a; a = a.parentElement)
         behind.unshift(getComputedStyle(a).backgroundColor);
@@ -187,6 +191,6 @@ export async function expectClerkEdges(page: Page) {
       if (best < 3) problems.push(`${name}: its edge is ${best.toFixed(2)}:1`);
     }
     return problems;
-  });
+  }, boxes);
   expect(found, 'Clerk edges under 3:1 (WCAG 1.4.11)').toEqual([]);
 }
