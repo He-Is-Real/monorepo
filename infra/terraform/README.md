@@ -186,6 +186,12 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   when gcp's state changes (`tools/scripts/tests/tf-apply-wave2.test.mjs`). Dev only: a
   production apply applies exactly the plan a person approved. images still applies only its
   saved plan.
+- **A state lock held elsewhere is waited for.** In GitHub Actions, `tf.sh` gives every `plan` and
+  `apply` that takes the lock `-lock-timeout=5m`, so a local plan or apply on a developer's
+  machine makes the run wait for it instead of failing at once (run 49360370203). A lock still
+  held after 5 minutes (a crashed run's, say) fails the job as before; release it with
+  `tf.sh <root> force-unlock <id>` once nobody is using it. Plans with `-lock=false` take no lock
+  and don't wait. Locally, tofu still fails at once (`tools/scripts/tests/tf-sh.test.mjs`).
 - **Superseded runs.** If `main` moves before a wave applies, its plan summaries say **"⚠ superseded by
   <sha>: this run applies nothing; the next run plans again."** and `go-1`/`go-2` apply nothing.
   Then the `superseded` job warns "Superseded by run N: …" and fails on purpose, so the run is red

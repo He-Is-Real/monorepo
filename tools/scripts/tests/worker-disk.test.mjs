@@ -16,13 +16,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../worker-disk.sh', import.meta.url));
-const work = mkdtempSync(join(tmpdir(), 'worker-disk-test-'));
+const work = tempFolder('worker-disk-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 
 const calls = join(work, 'calls');

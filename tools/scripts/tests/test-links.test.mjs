@@ -5,15 +5,14 @@ import { spawnSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../test-links.mjs', import.meta.url));
 const good = fileURLToPath(
@@ -33,7 +32,7 @@ const cells = (row) => {
 };
 
 test('a test name with a backslash before a pipe stays in its own cell', () => {
-  const root = mkdtempSync(join(tmpdir(), 'test-links-'));
+  const root = tempFolder('test-links-');
   try {
     cpSync(good, join(root, 'repo'), { recursive: true });
     mkdirSync(join(root, 'repo/apps/web/e2e'), { recursive: true });

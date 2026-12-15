@@ -12,16 +12,16 @@
 //
 // Each container has a name this file keeps and a time limit; one that passes it is removed and
 // its test fails naming the script. On SIGINT or SIGTERM the containers and work folders still
-// here are removed before the process exits; after the test file, whatever is left. Without
+// here are removed before the process exits (./temp-folder.mjs); after the test file, whatever is
+// left. Without
 // Podman the tests skip; when the image cannot be built they fail saying so.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ensureImage, IMAGE } from '../crap-report/worker-machine-image.mjs';
+import { onStop, tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const LIMIT_MS = 30_000;
@@ -65,20 +65,13 @@ function cleanUp() {
   for (const name of [...containers]) removeContainer(name);
   for (const folder of [...folders]) removeFolder(folder);
 }
-for (const [signal, code] of [
-  ['SIGINT', 130],
-  ['SIGTERM', 143],
-]) {
-  process.once(signal, () => {
-    cleanUp();
-    process.exit(code);
-  });
-}
-after(cleanUp);
+// On SIGINT or SIGTERM (and after the file) temp-folder.mjs runs this before it removes its
+// folders, so Podman's files go through podman unshare first.
+onStop(cleanUp);
 
 /** A folder for one test file's machines, removed afterwards (Podman's own user owns some files). */
 export function workFolder(name) {
-  const work = mkdtempSync(join(tmpdir(), `${name}-test-`));
+  const work = tempFolder(`${name}-test-`);
   folders.add(work);
   return work;
 }

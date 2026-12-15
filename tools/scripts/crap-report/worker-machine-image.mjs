@@ -3,11 +3,17 @@
 // (../tests/worker-machine.mjs). Its tag carries a hash of the Containerfile, so a changed
 // Containerfile builds a new image and an unchanged one is never built again while Podman keeps
 // it. Test files run in parallel processes: a lock folder in the temporary directory lets one of
-// them build while the others wait for the image, and a lock older than the time limit (a build
-// that was killed) is taken over.
+// them build while the others wait for the image. A lock whose owner process has ended (a build
+// that was killed) is taken over at once, and one older than the time limit is taken over too.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -32,21 +38,43 @@ const exists = () =>
     killSignal: 'SIGKILL',
   }).status === 0;
 
-/** Takes the lock → true, or false while another process holds it (a lock past the limit is taken over). */
-function takeLock() {
+/** Whether the process that wrote the lock's owner file has ended (false while unknown). */
+function ownerEnded(lock) {
+  let pid;
   try {
-    mkdirSync(LOCK);
+    pid = Number(readFileSync(join(lock, 'owner'), 'utf8').trim());
+  } catch {
+    return false; // just made, its owner not written yet
+  }
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return e.code === 'ESRCH';
+  }
+}
+
+/**
+ * Takes the lock → true, or false while another process holds it. The lock folder names its owner
+ * (process id); a lock whose owner has ended (a build killed with SIGKILL, which no exit handler
+ * sees) is taken over at once, and any lock past the limit is taken over too.
+ */
+export function takeLock(lock = LOCK) {
+  try {
+    mkdirSync(lock);
+    writeFileSync(join(lock, 'owner'), `${process.pid}\n`);
     return true;
   } catch {
     let age = 0;
     try {
-      age = Date.now() - statSync(LOCK).mtimeMs;
+      age = Date.now() - statSync(lock).mtimeMs;
     } catch {
-      return takeLock();
+      return takeLock(lock);
     }
-    if (age < LIMIT_MS) return false;
-    rmSync(LOCK, { recursive: true, force: true });
-    return takeLock();
+    if (age < LIMIT_MS && !ownerEnded(lock)) return false;
+    rmSync(lock, { recursive: true, force: true });
+    return takeLock(lock);
   }
 }
 

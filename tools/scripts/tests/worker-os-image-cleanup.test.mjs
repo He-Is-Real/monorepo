@@ -9,10 +9,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(
   new URL(
@@ -21,7 +21,7 @@ const script = fileURLToPath(
   ),
 );
 const hasPodman = spawnSync('podman', ['--version']).status === 0;
-const work = mkdtempSync(join(tmpdir(), 'image-cleanup-test-'));
+const work = tempFolder('image-cleanup-test-');
 const env = {
   ...process.env,
   CONTAINERS_STORAGE_CONF: join(work, 'storage.conf'),

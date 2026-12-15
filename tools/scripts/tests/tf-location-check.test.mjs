@@ -4,15 +4,15 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const script = join(repo, 'tools/scripts/tf-location-check.sh');
-const scratch = mkdtempSync(join(tmpdir(), 'tf-location-check-test-'));
+const scratch = tempFolder('tf-location-check-test-');
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 // A `tofu providers schema -json` block: attribute names (string type) and nested blocks.

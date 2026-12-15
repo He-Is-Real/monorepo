@@ -4,11 +4,11 @@
 //   node --test tools/scripts/tests/building-dashboards.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const at = (p) => fileURLToPath(new URL(p, import.meta.url));
 const scripts = '../../../.agents/skills/building-dashboards/scripts/';
@@ -55,7 +55,7 @@ test('the reader resolves locals, heredocs and the dashboard settings', () => {
 
 // The fixture root with dashboard-good.tf changed by `edit`.
 const editedRoot = (edit) => {
-  const dir = mkdtempSync(join(tmpdir(), 'dashboards-'));
+  const dir = tempFolder('dashboards-');
   cpSync(fixture, dir, { recursive: true });
   const file = join(dir, 'dashboard-good.tf');
   writeFileSync(file, edit(readFileSync(file, 'utf8')));

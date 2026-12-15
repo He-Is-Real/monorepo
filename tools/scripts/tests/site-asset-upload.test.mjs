@@ -6,18 +6,12 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(
   new URL('../site-asset-upload.mjs', import.meta.url),
@@ -37,7 +31,7 @@ let requests;
 let echoKey = false;
 
 before(async () => {
-  dir = mkdtempSync(join(tmpdir(), 'site-asset-upload-'));
+  dir = tempFolder('site-asset-upload-');
   writeFileSync(
     join(dir, 'gcloud'),
     `#!/bin/sh\necho "$@" >> "${join(dir, 'gcloud.log')}"\nprintf '%s\\n' '${KEY}'\n`,

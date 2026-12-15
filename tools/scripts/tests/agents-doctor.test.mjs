@@ -7,15 +7,14 @@ import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   mkdirSync,
-  mkdtempSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../agents-doctor.mjs', import.meta.url));
 const run = (args) =>
@@ -35,7 +34,7 @@ test('the machine half reports and exits 0', () => {
 
 test('--repo: a skill and CLAUDE.md written with CRLF line endings pass', () => {
   // The script finds the repo from its own path, so run a copy inside a small temporary repo.
-  const root = mkdtempSync(join(tmpdir(), 'agents-doctor-'));
+  const root = tempFolder('agents-doctor-');
   try {
     mkdirSync(join(root, 'tools/scripts'), { recursive: true });
     copyFileSync(script, join(root, 'tools/scripts/agents-doctor.mjs'));

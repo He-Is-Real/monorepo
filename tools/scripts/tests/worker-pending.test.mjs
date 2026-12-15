@@ -15,13 +15,13 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../worker-pending.sh', import.meta.url));
-const work = mkdtempSync(join(tmpdir(), 'worker-pending-test-'));
+const work = tempFolder('worker-pending-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 
 const sha = (text) => createHash('sha256').update(text).digest('hex');

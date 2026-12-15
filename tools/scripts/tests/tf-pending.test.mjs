@@ -7,18 +7,12 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const pendingStep = parse(
@@ -81,7 +75,7 @@ const THIS_RUN = 999999;
 
 /** The step's `pending` output, given both workflows' runs and the jobs of each apply run. */
 function pending({ behavioural, tofu, jobs = {}, fail = [] }) {
-  const dir = mkdtempSync(join(tmpdir(), 'tf-pending-'));
+  const dir = tempFolder('tf-pending-');
   try {
     const bin = join(dir, 'bin');
     spawnSync('mkdir', [bin]);

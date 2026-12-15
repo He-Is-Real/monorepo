@@ -6,14 +6,7 @@
 //   node --test tools/scripts/tests/crap-report-bash.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import {
@@ -29,9 +22,10 @@ import {
   tracedName,
 } from '../crap-report.mjs';
 import { takeTraces } from '../crap-report/bash-coverage.mjs';
+import { tempFolder } from './temp-folder.mjs';
 
 const skip = !hasShfmt() && 'shfmt is not installed (mise install)';
-const work = mkdtempSync(join(tmpdir(), 'crap-bash-test-'));
+const work = tempFolder('crap-bash-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 
 /** A fixture script's rows, run with args (each a list) under the trace; by name. */

@@ -7,14 +7,7 @@
 //   node --test tools/scripts/tests/crap-report.test.mjs
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +28,7 @@ import {
   score,
   touchedFunctions,
 } from '../crap-report.mjs';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const at = (sl, sc, el, ec) => ({
@@ -119,7 +113,7 @@ test('the summary counts scores over 30 and 100 and names failed runs', () => {
 
 /** `git diff --unified=0` from files `before` to files `after`, in a scratch repository. */
 function diff(before, after) {
-  const dir = mkdtempSync(join(tmpdir(), 'crap-diff-'));
+  const dir = tempFolder('crap-diff-');
   const git = (...args) =>
     execFileSync(
       'git',
