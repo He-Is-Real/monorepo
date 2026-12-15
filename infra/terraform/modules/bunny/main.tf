@@ -107,6 +107,14 @@ resource "bunnynet_stream_library" "media" {
   # Media ready (M2 plan item 13): Bunny posts each video's "finished" and "failed" (and other
   # events, which api-user ignores) here, signed with the read-only key (secrets.tf).
   webhook_url = var.stream_webhook_url
+
+  # stream_pullzone_id must name this library's own pull zone: the signing key is read from it.
+  lifecycle {
+    postcondition {
+      condition     = var.stream_pullzone_id == self.pullzone
+      error_message = "stream_pullzone_id is not this Stream library's pull zone (${self.pullzone})."
+    }
+  }
 }
 
 # Site assets: videos that are part of the site itself (the founder's introduction on About),
@@ -264,7 +272,10 @@ resource "bunnynet_pullzone" "images" {
 
 # The pull zone Bunny made for the Stream library (embed and HLS delivery,
 # thumbnails). Read for its hostname and token auth key only; the library
-# resource manages its settings.
+# resource manages its settings. By its id passed in, never through the library:
+# any reference to the library makes OpenTofu read this only at apply when the
+# library changes, so the key is unknown and its secret gets a new version
+# (#106). The library checks the id is its own pull zone.
 data "bunnynet_pullzone" "stream" {
-  id = bunnynet_stream_library.media.pullzone
+  id = var.stream_pullzone_id
 }

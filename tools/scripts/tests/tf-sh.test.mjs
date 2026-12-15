@@ -710,6 +710,7 @@ test('bunny-mask needs secrets or state', () => {
 for (const [target, secret] of [
   ['stripe-mask', 'stripe-api-key'],
   ['axiom-mask', 'axiom-terraform-token'],
+  ['cloudflare-mask', 'cloudflare-api-token'],
 ]) {
   test(`${target} refused outside CI`, () => {
     const result = run([target]);

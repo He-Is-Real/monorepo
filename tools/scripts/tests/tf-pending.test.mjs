@@ -50,11 +50,20 @@ process.stdout.write(execFileSync('jq', ['-r', expr], { input: JSON.stringify(bo
 
 const t = (minute) =>
   new Date(Date.UTC(2026, 9, 25, 0, minute)).toISOString().replace('.000', '');
-const behaviouralRun = (id, created, started = created) => ({
+// tofu-apply.yml dispatches the tests with its GITHUB_TOKEN, so GitHub records the bot as the
+// run's actor (a re-run keeps it); a person's run by hand has that person as actor.
+const DISPATCHER = 'github-actions[bot]';
+const behaviouralRun = (
+  id,
+  created,
+  started = created,
+  actor = DISPATCHER,
+) => ({
   id,
   created_at: t(created),
   run_started_at: t(started),
   updated_at: t(started + 5),
+  actor: { login: actor },
 });
 const applyRun = (id, minute) => ({
   id,
@@ -183,4 +192,17 @@ test('the behavioural runs can’t be listed → pending', () => {
 
 test('the tests never ran, and no run applied anything → not pending', () => {
   assert.equal(pending({ behavioural: [], tofu: [applyRun(10, 20)] }), 'false');
+});
+
+test('a run by hand after the apply is not the deploy’s tests → still pending (#94)', () => {
+  assert.equal(
+    pending({
+      // Run 2 was started by a person (perhaps on a branch, or cancelled); only run 1 came from
+      // a deploy.
+      behavioural: [behaviouralRun(1, 0), behaviouralRun(2, 30, 30, 'joel')],
+      tofu: [applyRun(10, 20)],
+      jobs: { 10: [appliedJob(21)] },
+    }),
+    'true',
+  );
 });

@@ -127,7 +127,7 @@ test('the cloudflare root, its module and its token script select cloudflare', (
   }
 });
 
-test('the tofu tooling selects gcp, cluster, bunny, stripe and axiom', () => {
+test('the tofu tooling selects gcp, cluster, bunny, stripe, axiom and cloudflare', () => {
   for (const file of [
     'tools/scripts/tf.sh',
     'tools/scripts/tf-stage.sh',
@@ -135,13 +135,25 @@ test('the tofu tooling selects gcp, cluster, bunny, stripe and axiom', () => {
     '.github/workflows/tofu-apply.yml',
     'mise.toml',
   ]) {
-    assert.equal(changed(file), 'gcp\ncluster\nbunny\nstripe\naxiom', file);
+    assert.equal(
+      changed(file),
+      'gcp\ncluster\nbunny\nstripe\naxiom\ncloudflare',
+      file,
+    );
   }
 });
 
 test('images', () => {
   assert.equal(changed(`${tf}/live/dev/images/main.tf`), 'images');
   assert.equal(changed('tools/scripts/image-tag.sh'), 'images');
+});
+
+test('the image list selects images (#464)', () => {
+  for (const file of [
+    'tools/scripts/image-services.txt',
+    'tools/scripts/image-services.sh',
+  ])
+    assert.equal(changed(file), 'images', file);
 });
 
 test('app code selects nothing', () => {

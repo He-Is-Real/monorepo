@@ -32,7 +32,7 @@ live/dev/      one root per concern, applied in this order:
   bunny/       tofu-apply.yml after merge (as tf-bunny), or a developer state: dev/bunny (private)
   stripe/      tofu-apply.yml after merge, or a developer, Stripe sandbox state: dev/stripe
   axiom/       tofu-apply.yml after merge, or a developer, the logs dataset state: dev/axiom
-  cloudflare/  a developer, locally (not yet in tofu-apply.yml), after gcp    state: dev/cloudflare
+  cloudflare/  tofu-apply.yml after merge (after gcp), or a developer     state: dev/cloudflare
 live/org/      the organisation's settings (every project): an org admin, locally   state: org
 ```
 
@@ -105,15 +105,15 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 
 ## CI
 
-| Workflow                    | When                                                       | Identity                                                                                                         | Changes the cloud?                             |
-| --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `tofu-plan.yml`             | automatically on PRs touching infra                        | `tf-planner` (gcp, images; read-only); `tf-cluster-planner` (cluster, `cluster-plan` env)                        | Dry-run writes in `database`                   |
-| `tofu-apply.yml`            | every Release Images run (one per merge), dispatch         | `tf-deployer` (gcp, cluster, images, stripe, axiom), `tf-bunny` (bunny): only this workflow and drift, on `main` | Yes, dev only, no approval stop                |
-| `tofu-drift.yml`            | weekly (Monday 06:17 UTC) and dispatch                     | `tf-deployer` (gcp, cluster, stripe, axiom), `tf-planner` (bootstrap), `tf-bunny` (bunny)                        | No                                             |
-| `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                            | Pushes to `apps`                               |
-| `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                         | Pushes to `apps-scratch`                       |
-| `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                 | Starts the dev-seed Job (dummy data, no apply) |
-| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; the test job has no identity                                                  | Resets dev data, then tests the dev URLs       |
+| Workflow                    | When                                                       | Identity                                                                                                                     | Changes the cloud?                             |
+| --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `tofu-plan.yml`             | automatically on PRs touching infra                        | `tf-planner` (gcp, images; read-only); `tf-cluster-planner` (cluster, `cluster-plan` env)                                    | Dry-run writes in `database`                   |
+| `tofu-apply.yml`            | every Release Images run (one per merge), dispatch         | `tf-deployer` (gcp, cluster, images, stripe, axiom, cloudflare), `tf-bunny` (bunny): only this workflow and drift, on `main` | Yes, dev only, no approval stop                |
+| `tofu-drift.yml`            | weekly (Monday 06:17 UTC) and dispatch                     | `tf-deployer` (gcp, cluster, stripe, axiom, cloudflare), `tf-planner` (bootstrap), `tf-bunny` (bunny)                        | No                                             |
+| `images.yml`                | every push to `main` ("Release Images"; builds if changed) | `ci-image-pusher`: only `main` pushes                                                                                        | Pushes to `apps`                               |
+| `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                     | Pushes to `apps-scratch`                       |
+| `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                             | Starts the dev-seed Job (dummy data, no apply) |
+| `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; the test job has no identity                                                              | Resets dev data, then tests the dev URLs       |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -126,8 +126,8 @@ planner's dry-run-only policy on kind. `ci.yml`'s required job runs the modules'
 (`terraform:test`, `infra/terraform/test-modules.sh`; locally `pnpm nx run terraform:test`) and the
 database integration suite, so those block merges. Then the roots the PR
 touches (`tools/scripts/tf-roots.sh`) are planned with `-refresh=false -lock=false` (the planners
-can't take the lock or read secret values). **bunny, stripe and axiom are never planned on a PR** (tf-bunny is
-available only on `main`; tf-planner can't read the Stripe key or the Axiom token); bootstrap is planned and applied locally.
+can't take the lock or read secret values). **bunny, stripe, axiom and cloudflare are never planned on a PR** (tf-bunny is
+available only on `main`; tf-planner can't read the Stripe key, the Axiom token or the Cloudflare token); bootstrap is planned and applied locally.
 
 **Approve the cluster plan straight away.** A PR that touches the cluster root waits at the
 `cluster-plan` gate until someone approves it (the approval only lets the planner send dry runs;
@@ -150,8 +150,8 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   the images exist.
 - **One run at a time** (concurrency group `tofu-apply`, never cancelled in progress). GitHub keeps
   at most one pending run and drops older pending ones, which loses nothing because:
-- **every run plans every root** at `main` HEAD, resolved once by the first job (gcp, cluster and
-  bunny; images only when dispatched with `images`; never bootstrap). Unchanged roots say "No
+- **every run plans every root** at `main` HEAD, resolved once by the first job (gcp, bunny, stripe,
+  axiom, cluster and cloudflare; images only when dispatched with `images`; never bootstrap or org). Unchanged roots say "No
   changes" and skip their apply. If `main` moved past the merge that started the run, the first
   job waits for the new HEAD's Release Images (`tools/scripts/gh-wait-run.sh`); unless it
   succeeded, nothing plans (re-run Release Images: its completion starts a new run).
@@ -165,12 +165,12 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   checks the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
   once bunny applied or had no changes (bunny grants gcp's services access to keys they read at
   start-up, e.g. api-user's link-signing keys; a failed bunny plan or apply holds gcp back, and
-  wave 2 with it, until a dispatched run; `tools/scripts/tests/tf-apply-order.test.mjs`). Wave 2: cluster (and images)
+  wave 2 with it, until a dispatched run; `tools/scripts/tests/tf-apply-order.test.mjs`). Wave 2: cluster, cloudflare (and images)
   read gcp's outputs and always **apply after** gcp's apply. When gcp's plan changes nothing but
   Cloud Run service and job images (in place) and no output, they plan **as soon as gcp's plan is
-  ready**, beside the CI wait (`plan-cluster`, `plan-images`), and those saved plans apply;
-  otherwise they plan after gcp's apply, against its fresh outputs (`plan-cluster-late`,
-  `plan-images-late`). `plan-gcp` decides with `tools/scripts/tf-wave2.sh` (CIT4 D, 12 December
+  ready**, beside the CI wait (`plan-cluster`, `plan-cloudflare`, `plan-images`), and those saved
+  plans apply; otherwise they plan after gcp's apply, against its fresh outputs (the `-late`
+  jobs). `plan-gcp` decides with `tools/scripts/tf-wave2.sh` (CIT4 D, 12 December
   2026; OpenTofu doesn't check this rule, so keep the script strict:
   `tools/scripts/tests/tf-wave2.test.mjs`). If either changes, `go-2` checks again once gcp's
   stage is ok, and they apply.
@@ -857,8 +857,9 @@ plan.
   any other and two machines on one address.
 - **Identity:** tf-deployer, like stripe and axiom; it reads the API token from Secret Manager
   `cloudflare-api-token` (ephemeral, never in state; the secret and the grant are bootstrap's,
-  `modules/bootstrap/cloudflare.tf`). Not yet in `tofu-apply.yml`: a developer applies it
-  locally after gcp, planning to a saved file and applying that file.
+  `modules/bootstrap/cloudflare.tf`). `tofu-apply.yml` plans and applies it after merge, in wave
+  2 after gcp, with the token masked in its log (`tf.sh cloudflare-mask`); `tofu-drift.yml`
+  checks it weekly. A developer can still plan it locally.
 - If Cloudflare made the One-time PIN login method or the device enrolment application
   ("Warp Login App") itself when Zero Trust was turned on, the first apply fails with a
   duplicate: adopt it with an `import` block (ids from

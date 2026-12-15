@@ -39,6 +39,12 @@ variable "stream_storage_zone" {
   default = null
 }
 
+variable "stream_pullzone_id" {
+  description = "The pull zone Bunny made for the Stream library (the library's pullzone attribute). A known value, so the zone and its token key are read at plan time: read through the library, any library change makes them unknown and writes a new version of the token key's secret (#106). A new environment applies the library first (-target), then sets this."
+  type        = number
+  nullable    = false
+}
+
 variable "stream_resolutions" {
   description = "Stream encoding resolutions. Each one adds stored output, so keep the set small."
   type        = set(string)

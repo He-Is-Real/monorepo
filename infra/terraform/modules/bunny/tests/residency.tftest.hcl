@@ -20,6 +20,7 @@ mock_provider "bunnynet" {
 mock_provider "google" {}
 
 variables {
+  stream_pullzone_id  = 103
   project_id          = "heisreal-dev"
   environment         = "dev"
   signing_key_readers = []

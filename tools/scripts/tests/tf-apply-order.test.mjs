@@ -134,6 +134,10 @@ const ready = {
     'plan-images': { result: 'success', outputs: { changes: 'true' } },
     'go-2': { result: 'success', outputs: { go: 'true' } },
   },
+  'apply-cloudflare': {
+    'plan-cloudflare': { result: 'success', outputs: { changes: 'true' } },
+    'go-2': { result: 'success', outputs: { go: 'true' } },
+  },
 };
 
 test('every apply job is listed here', () => {
@@ -240,9 +244,12 @@ test('this workflow signs in only as dev identities, so it can never apply produ
 // Cloud Run images and no output (plan-gcp's `wave2` is early, tools/scripts/tf-wave2.sh), they
 // plan as soon as gcp's plan is ready, beside the CI wait; otherwise after gcp's apply, as
 // before. Exactly one plan job per root runs, and every gate stays on go-2 and the applies.
+// cloudflare (the worker shell's tunnels, #418) reads gcp's worker machines and media-worker
+// identity, so it is in wave 2 as cluster is.
 const wave2Jobs = {
   cluster: ['plan-cluster', 'plan-cluster-late'],
   images: ['plan-images', 'plan-images-late'],
+  cloudflare: ['plan-cloudflare', 'plan-cloudflare-late'],
 };
 const dispatchedImages = {
   'github.event_name': 'workflow_dispatch',
@@ -424,4 +431,52 @@ test("each wave 2 stage reads the plan job plan-gcp's wave2 chose", () => {
     assert.equal(value(env.PLAN, late_), 'success');
     assert.equal(value(env.CHANGES, late_), 'false');
   }
+});
+
+test('a cloudflare change goes to go-2, and its apply waits for it (#418)', () => {
+  const go2 = workflow.jobs['go-2'];
+  for (const [ran, skipped, wave2] of [
+    ['plan-cloudflare', 'plan-cloudflare-late', 'early'],
+    ['plan-cloudflare-late', 'plan-cloudflare', 'late'],
+  ]) {
+    assert.ok(go2.needs.includes(ran), `go-2 must need ${ran}`);
+    assert.equal(
+      evaluate(go2.if, {
+        ...wave1Done(wave2),
+        [ran]: { result: 'success', outputs: { changes: 'true' } },
+        [skipped]: { result: 'skipped', outputs: {} },
+      }),
+      true,
+      ran,
+    );
+  }
+});
+
+test('cloudflare is planned and applied as tf-deployer, with its token masked first (#418)', () => {
+  for (const name of ['plan-cloudflare', 'apply-cloudflare']) {
+    const steps = workflow.jobs[name].steps;
+    const auth = steps.findIndex((s) => s.uses === './.github/actions/tofu');
+    const mask = steps.findIndex(
+      (s) => s.run === 'tools/scripts/tf.sh cloudflare-mask',
+    );
+    const tofu = steps.findIndex((s) =>
+      /tf\.sh cloudflare (init|plan|apply)/.test(s.run ?? ''),
+    );
+    assert.equal(steps[auth].with.service_account, '${{ env.DEPLOYER }}', name);
+    assert.ok(auth < mask && mask < tofu, `${name}: sign in, mask, then tofu`);
+  }
+});
+
+test('a superseded run reports cloudflare too', () => {
+  const run = workflow.jobs.superseded.steps.find((s) =>
+    /tf-superseded\.sh/.test(s.run ?? ''),
+  );
+  assert.match(run.run, /"cloudflare=\$CLOUDFLARE"/);
+  for (const need of [
+    'plan-cloudflare',
+    'plan-cloudflare-late',
+    'apply-cloudflare',
+    'stage-cloudflare',
+  ])
+    assert.ok(workflow.jobs.superseded.needs.includes(need), need);
 });

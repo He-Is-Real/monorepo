@@ -8,8 +8,9 @@ name: OpenTofu plan
 # schema-checked. ci.yml's required job runs the modules' `tofu test` (terraform:test) and the
 # database integration suite.
 # Then the roots the PR touches (tools/scripts/tf-roots.sh) are planned without a refresh or
-# lock as tf-planner (gcp, images). bunny, stripe and axiom are never planned here: tf-bunny is only
-# available on main, and tf-planner can't read the Stripe key or the Axiom token. bootstrap and org (the
+# lock as tf-planner (gcp, images). bunny, stripe, axiom and cloudflare are never planned here:
+# tf-bunny is only available on main, and tf-planner can't read the Stripe key, the Axiom token
+# or the Cloudflare token. bootstrap and org (the
 # organisation's settings, live/org) are planned and applied locally.
 #
 # Every plan also gets the UK location check: `tf.sh <root> plan` runs
@@ -25,12 +26,13 @@ name: OpenTofu plan
 
 on:
   pull_request:
-    paths:
-      [
+    paths: [
         'infra/**',
         'libs/database/schema/**',
         'tools/scripts/tf*.sh',
         'tools/scripts/image-tag.sh',
+        # The image list: plan-images prunes every service on it, and the images root reads it.
+        'tools/scripts/image-services.*',
         '.github/actions/tofu/**',
         '.github/workflows/tofu-*.yml',
         'mise.toml',
@@ -160,7 +162,7 @@ jobs:
             echo '```'
             echo "${roots:-none}"
             echo '```'
-            echo "bunny, stripe, axiom: planned after merge on main (tofu-apply.yml); cloudflare, bootstrap, org: plan and apply locally."
+            echo "bunny, stripe, axiom, cloudflare: planned after merge on main (tofu-apply.yml); bootstrap, org: plan and apply locally."
           } >> "$GITHUB_STEP_SUMMARY"
 
   plan-gcp:

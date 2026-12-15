@@ -71,10 +71,10 @@ for (const [file, workflow] of Object.entries(workflows)) {
   }
 }
 
-// Worker OS runs when a script it runs changes: every tools/scripts file in a `run:` step, and
-// every script those source (`. "$(dirname …)/x.sh"`), matches its pull_request paths. Otherwise
-// a change to that script alone skips the disk-file builds. (tofu-plan.yml does not pass this yet:
-// it runs tools/scripts/image-services.sh outside its filter.)
+// Worker OS and the OpenTofu plan run when a script they run changes: every tools/scripts file
+// in a `run:` step, and every script those source (`. "$(dirname …)/x.sh"`), matches their
+// pull_request paths. Otherwise a change to that script alone skips the disk-file builds or the
+// plan (#464: tofu-plan.yml ran tools/scripts/image-services.sh outside its filter).
 const globRegExp = (glob) =>
   new RegExp(
     `^${glob
@@ -94,7 +94,7 @@ const sourced = (script, seen = new Set()) => {
   return seen;
 };
 
-for (const file of ['worker-os.yml']) {
+for (const file of ['worker-os.yml', 'tofu-plan.yml']) {
   const workflow = workflows[file];
   const paths = workflow.on.pull_request.paths;
   const run = Object.values(workflow.jobs ?? {})
@@ -113,3 +113,14 @@ for (const file of ['worker-os.yml']) {
     });
   }
 }
+
+// image-services.sh reads its list from image-services.txt, and the images root reads that file
+// too: a change to the list alone must still plan images (#464).
+test('tofu-plan.yml: its path filter covers tools/scripts/image-services.txt', () => {
+  const paths = workflows['tofu-plan.yml'].on.pull_request.paths;
+  assert.ok(
+    paths.some((glob) =>
+      globRegExp(glob).test('tools/scripts/image-services.txt'),
+    ),
+  );
+});

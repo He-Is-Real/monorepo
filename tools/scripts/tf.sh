@@ -9,6 +9,7 @@
 #   tools/scripts/tf.sh bunny-mask secrets|state    CI only: ::add-mask:: every Bunny key
 #   tools/scripts/tf.sh stripe-mask                 CI only: ::add-mask:: the Stripe API key
 #   tools/scripts/tf.sh axiom-mask                  CI only: ::add-mask:: the Axiom API token
+#   tools/scripts/tf.sh cloudflare-mask             CI only: ::add-mask:: the Cloudflare API token
 #
 # Roots: bootstrap|gcp|images|cluster|bunny|stripe|axiom|cloudflare|org.
 #
@@ -38,7 +39,7 @@ deployer="tf-deployer@${project}.iam.gserviceaccount.com"
 tf_bunny="tf-bunny@${project}.iam.gserviceaccount.com"
 
 usage() {
-  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 64
 }
 die() {
@@ -60,9 +61,10 @@ bootstrap | gcp | images | cluster | bunny | stripe | axiom | cloudflare | org) 
 bunny-cli | bunny-mask) root=bunny ;;
 stripe-mask) root=stripe ;;
 axiom-mask) root=axiom ;;
-*) usage_error "unknown root '$target' (expected $roots, bunny-cli, bunny-mask, stripe-mask or axiom-mask)" ;;
+cloudflare-mask) root=cloudflare ;;
+*) usage_error "unknown root '$target' (expected $roots, bunny-cli, bunny-mask, stripe-mask, axiom-mask or cloudflare-mask)" ;;
 esac
-case "$target" in stripe-mask | axiom-mask) ;; *) [ $# -ge 1 ] || usage ;; esac
+case "$target" in stripe-mask | axiom-mask | cloudflare-mask) ;; *) [ $# -ge 1 ] || usage ;; esac
 
 # Debug logs: provider logs include API responses, Bunny keys and Secret Manager payloads.
 for var in TF_LOG TF_LOG_CORE TF_LOG_PROVIDER TF_LOG_PATH; do
@@ -123,13 +125,17 @@ if [ "$target" = bunny-cli ]; then
   BUNNYNET_API_KEY="$key" exec bunny "$@"
 fi
 
-if [ "$target" = stripe-mask ] || [ "$target" = axiom-mask ]; then
-  # The stripe and axiom roots read their key themselves (ephemeral); this only hides it from the
-  # rest of the job's log, should an error ever quote it. Prints nothing but ::add-mask:: lines.
+if [ "$target" = stripe-mask ] || [ "$target" = axiom-mask ] || [ "$target" = cloudflare-mask ]; then
+  # The stripe, axiom and cloudflare roots read their key themselves (ephemeral); this only hides
+  # it from the rest of the job's log, should an error ever quote it. Prints nothing but
+  # ::add-mask:: lines.
   [ "${GITHUB_ACTIONS:-}" = true ] || die "$target runs only in GitHub Actions"
   [ $# -eq 0 ] || usage_error "$target takes no arguments"
-  secret=stripe-api-key
-  [ "$target" = stripe-mask ] || secret=axiom-terraform-token
+  case "$target" in
+  stripe-mask) secret=stripe-api-key ;;
+  axiom-mask) secret=axiom-terraform-token ;;
+  cloudflare-mask) secret=cloudflare-api-token ;;
+  esac
   key="$(gcloud_as secrets versions access latest --secret="$secret" 2> /dev/null)" || {
     echo "$target: failed" >&2
     exit 1
