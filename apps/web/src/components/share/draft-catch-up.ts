@@ -30,7 +30,6 @@ export function useCatchUp({
   alive,
   catching,
   conflict,
-  unwritten,
   commit,
   setStatus,
   load,
@@ -43,8 +42,6 @@ export function useCatchUp({
   catching: MutableRefObject<boolean>;
   /** Asked to reload (changed elsewhere): the page keeps asking while it waits. */
   conflict: MutableRefObject<boolean>;
-  /** The page's last write to its copy on this device was refused. */
-  unwritten: MutableRefObject<boolean>;
   commit: Commit;
   setStatus: (status: SaveStatus) => void;
   load: (id: string) => Promise<boolean | null>;
@@ -55,15 +52,14 @@ export function useCatchUp({
   const shown = useRef(0);
 
   /**
-   * Opens the draft afresh, as a first visit does. Words only the page has are the newest (the
-   * page is the only place words are typed): unsaved ones, and any its copy on this device lacks
-   * because storage refused the last write or the forgetting of an older copy, even words changed
-   * back to what was saved. They stay on the page and, if the server lacks them, are sent.
+   * Opens the draft afresh, as a first visit does. The page's unsaved words are the newest (the
+   * page is the only place words are typed): they stay on it and, if the server lacks them, are
+   * sent.
    */
   const reopen = useCallback(
     async (hold: ShareHold) => {
       const s = state.current;
-      const typed = dirty(s) || unwritten.current ? s.local : null;
+      const typed = dirty(s) ? s.local : null;
       const id = idOf(owner, s);
       const keepTyped = () => {
         const now = state.current;
@@ -97,7 +93,7 @@ export function useCatchUp({
         setStatus(err instanceof ApiUserUnavailable ? 'offline' : 'error');
       }
     },
-    [commit, load, owner, setStatus, state, unwritten],
+    [commit, load, owner, setStatus, state],
   );
 
   // The latest of these, for the work below, which outlives the render that started it.

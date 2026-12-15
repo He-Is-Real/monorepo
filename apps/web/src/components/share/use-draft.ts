@@ -51,7 +51,7 @@ import {
 /**
  * A written draft and its autosave (concern C8):
  *
- * - Every change is kept in this tab's sessionStorage at once, and stays there until the server
+ * - Every change is kept in this tab (share-storage.ts) at once, and stays there until the server
  *   has it: a reload, a crash or api-user being down never loses what the person wrote.
  * - The draft is created (`POST /v1/stories`, one Idempotency-Key kept across retries) once it
  *   has a title and some text: nothing is stored on the server before that.
@@ -254,9 +254,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
    * nothing written to this tab's storage for a person who has left (Codex #118 round 4).
    */
   const alive = useRef(true);
-  // Shown again while a page's resend sends this draft: no edits or saves; storage refused the
-  // page's last write (draft-catch-up.ts).
-  const [catching, unwritten] = [useRef(false), useRef(false)];
+  /** Shown again while a page's resend sends this draft: no edits or saves (draft-catch-up.ts). */
+  const catching = useRef(false);
   const wait = useRef<() => boolean>(() => false);
   const generation = useRef(0);
   const away = useUnsent(api, owner, { state, alive, conflict, resend });
@@ -277,9 +276,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const commit = useCallback<Commit>(
     (next, hold) => {
       state.current = next;
-      unwritten.current = !(dirty(next) || !next.draftId
-        ? writeStored(hold, next)
-        : removeStored(owner, next.draftId)); // the server has it all
+      if (dirty(next) || !next.draftId) writeStored(hold, next);
+      else removeStored(owner, next.draftId); // the server has it all
       render((n) => n + 1);
     },
     [owner],
@@ -626,7 +624,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   useSaveWhenOnline({ state, conflict, resend, flush });
-  const hold = { owner, state, alive, catching, conflict, unwritten, commit };
+  const hold = { owner, state, alive, catching, conflict, commit };
   const caught = useCatchUp({ ...hold, setStatus, load, flush });
   wait.current = caught.waiting;
 

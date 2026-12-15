@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { PREFIX, setShareItem, type ShareHold } from '@/lib/share-storage';
+import {
+  getShareItem,
+  PREFIX,
+  removeShareItem,
+  setShareItem,
+  type ShareHold,
+} from '@/lib/share-storage';
 import { normalise, sameField, type StoryFields } from './share-api';
 
 /**
  * "Your unsaved changes" (REQ-SAV-006, DH8): when a person reloads their own draft after a save
  * was refused as changed elsewhere, the latest version goes on the page and the title and text
- * this tab had not saved are kept here, in the tab's sessionStorage under the draft's id, until
+ * this tab had not saved are kept here, in the tab (share-storage.ts) under the draft's id, until
  * the person presses Discard or the story is sent. They are never written to the story: only
  * the person copies them back. Never logged: they are the person's own words.
  */
@@ -25,7 +31,7 @@ const KEY = (owner: string, draftId: string) =>
 
 export function readKept(owner: string, draftId: string): KeptChange[] {
   try {
-    const raw = window.sessionStorage.getItem(KEY(owner, draftId));
+    const raw = getShareItem(KEY(owner, draftId));
     const kept = raw ? (JSON.parse(raw) as unknown) : [];
     return Array.isArray(kept)
       ? kept.filter(
@@ -34,21 +40,16 @@ export function readKept(owner: string, draftId: string): KeptChange[] {
         )
       : [];
   } catch {
-    return []; // storage blocked or garbled
+    return []; // garbled
   }
 }
 
-/** Storage blocked, or the person forgotten: the panel still shows them until the page goes. */
 function writeKept(hold: ShareHold, draftId: string, kept: KeptChange[]) {
   setShareItem(hold, KEY(hold.owner, draftId), JSON.stringify(kept));
 }
 
 export function removeKept(owner: string, draftId: string) {
-  try {
-    window.sessionStorage.removeItem(KEY(owner, draftId));
-  } catch {
-    // nothing to do
-  }
+  removeShareItem(KEY(owner, draftId));
 }
 
 /**

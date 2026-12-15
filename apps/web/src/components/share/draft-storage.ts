@@ -1,9 +1,12 @@
 import { newIdempotencyKey } from '@/lib/api-user';
 import {
+  getShareItem,
   holdOf,
   PREFIX,
+  removeShareItem,
   setShareItem,
   type ShareHold,
+  shareKeysOf,
 } from '@/lib/share-storage';
 import { removeKept } from './draft-kept';
 import {
@@ -14,7 +17,7 @@ import {
 } from './share-api';
 
 /**
- * What the draft keeps in this tab's sessionStorage (use-draft.ts): its text until the server has
+ * What the draft keeps in this tab (use-draft.ts, share-storage.ts): its text until the server has
  * it, and a submission until its answer settles it.
  *
  * Keys are per signed-in person (their Clerk user id), so text one person left in a shared tab
@@ -78,40 +81,33 @@ export interface Known {
 
 export function readKnown(owner: string, draftId: string): Known | null {
   try {
-    const raw = window.sessionStorage.getItem(KNOWN_KEY(owner, draftId));
+    const raw = getShareItem(KNOWN_KEY(owner, draftId));
     return raw ? (JSON.parse(raw) as Known) : null;
   } catch {
     return null;
   }
 }
 
-/** Storage blocked, or its person forgotten since `hold`: the page goes on from what it holds. */
 export function writeKnown(hold: ShareHold, draftId: string, known: Known) {
   setShareItem(hold, KNOWN_KEY(hold.owner, draftId), JSON.stringify(known));
 }
 
 /** The draft was sent: what this tab knew of it goes. */
 export function forgetKnown(owner: string, draftId: string) {
-  try {
-    window.sessionStorage.removeItem(KNOWN_KEY(owner, draftId));
-  } catch {
-    // nothing to do
-  }
+  removeShareItem(KNOWN_KEY(owner, draftId));
 }
 
 /** The draft first created with `createKey`, if this tab knows it. */
 export function createdWith(owner: string, createKey: string): string | null {
   const start = KNOWN_KEY(owner, '');
   try {
-    const store = window.sessionStorage;
-    for (let i = 0; i < store.length; i++) {
-      const key = store.key(i);
-      if (!key?.startsWith(start)) continue;
-      const known = JSON.parse(store.getItem(key) ?? 'null') as Known | null;
+    for (const key of shareKeysOf(owner)) {
+      if (!key.startsWith(start)) continue;
+      const known = JSON.parse(getShareItem(key) ?? 'null') as Known | null;
       if (known?.createKey === createKey) return key.slice(start.length);
     }
   } catch {
-    // storage blocked or garbled: not known
+    // garbled: not known
   }
   return null;
 }
@@ -122,37 +118,24 @@ export const dirty = (s: Stored) =>
 
 export function readStored(owner: string, id: string | null): Stored | null {
   try {
-    const raw = window.sessionStorage.getItem(KEY(owner, id));
+    const raw = getShareItem(KEY(owner, id));
     return raw ? (JSON.parse(raw) as Stored) : null;
   } catch {
-    return null; // storage blocked or garbled: nothing to restore
+    return null; // garbled: nothing to restore
   }
 }
 
-/**
- * Keeps `s` in this tab for `hold`'s person; false when storage refused (the words then live on
- * the page only) or that person was forgotten since `hold` was taken (signed out).
- */
-export const writeStored = (hold: ShareHold, s: Stored): boolean =>
+/** Keeps `s` in this tab for `hold`'s person, unless forgotten since it was taken (signed out). */
+export const writeStored = (hold: ShareHold, s: Stored) =>
   setShareItem(hold, KEY(hold.owner, s.draftId), JSON.stringify(s));
 
-/** Forgets the copy kept under `id`; false when storage refused (an older copy stays). */
-export function removeStored(owner: string, id: string | null): boolean {
-  try {
-    window.sessionStorage.removeItem(KEY(owner, id));
-    return true;
-  } catch {
-    return false;
-  }
-}
+/** Forgets the copy kept under `id`. */
+export const removeStored = (owner: string, id: string | null) =>
+  removeShareItem(KEY(owner, id));
 
 /** Forget the submission: it succeeded, or was definitely refused. Keep it when unknown. */
 export function settleSubmit(owner: string, draftId: string) {
-  try {
-    window.sessionStorage.removeItem(SUBMIT_KEY(owner, draftId));
-  } catch {
-    // nothing to do
-  }
+  removeShareItem(SUBMIT_KEY(owner, draftId));
 }
 
 /**
@@ -174,7 +157,7 @@ export function keptSubmit(
 ): SubmitAttempt | null {
   try {
     const kept = JSON.parse(
-      window.sessionStorage.getItem(SUBMIT_KEY(owner, draftId)) ?? 'null',
+      getShareItem(SUBMIT_KEY(owner, draftId)) ?? 'null',
     ) as SubmitAttempt | null;
     // The same draft at the same version: the same submission. A changed draft means the
     // earlier one can't have gone through (a submitted story can't be saved).
@@ -208,7 +191,6 @@ export function beginSubmit(
     version,
     ...(share ? { share } : {}),
   };
-  // Storage blocked: kept for this call only.
   setShareItem(
     holdOf(owner),
     SUBMIT_KEY(owner, draftId),

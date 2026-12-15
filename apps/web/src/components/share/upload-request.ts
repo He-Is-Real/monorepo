@@ -8,7 +8,13 @@ import {
   StaleVersion,
 } from '@/lib/api-user';
 import type { AgreementName } from '@/lib/legal-text';
-import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
+import {
+  getShareItem,
+  holdOf,
+  PREFIX,
+  removeShareItem,
+  setShareItem,
+} from '@/lib/share-storage';
 import type { ShareApi, UploadRequest, UploadTarget } from './share-api';
 import type { StaleOutcome } from './use-draft';
 
@@ -58,7 +64,7 @@ export function readAttempt(
 ): Attempt | null {
   try {
     return JSON.parse(
-      window.sessionStorage.getItem(attemptKey(owner, slot, draftId)) ?? 'null',
+      getShareItem(attemptKey(owner, slot, draftId)) ?? 'null',
     ) as Attempt | null;
   } catch {
     return null;
@@ -70,17 +76,9 @@ function writeAttempt(
   draftId: string,
   a: Attempt | null,
 ) {
-  try {
-    if (a) {
-      setShareItem(
-        holdOf(owner),
-        attemptKey(owner, slot, draftId),
-        JSON.stringify(a),
-      );
-    } else window.sessionStorage.removeItem(attemptKey(owner, slot, draftId));
-  } catch {
-    // storage blocked: kept for this call only
-  }
+  const key = attemptKey(owner, slot, draftId);
+  if (a) setShareItem(holdOf(owner), key, JSON.stringify(a));
+  else removeShareItem(key);
 }
 
 /** Settles a kept request: its upload is done, or the draft no longer has what it asked for. */

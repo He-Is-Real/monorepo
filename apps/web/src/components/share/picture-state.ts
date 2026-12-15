@@ -1,7 +1,13 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { holdOf, PREFIX, setShareItem } from '@/lib/share-storage';
+import {
+  getShareItem,
+  holdOf,
+  PREFIX,
+  removeShareItem,
+  setShareItem,
+} from '@/lib/share-storage';
 import { type Photo, type Prepared, release } from './picture-file';
 import type { StoryPicture } from './share-api';
 
@@ -109,7 +115,7 @@ export function pictureName(
 ): string | null {
   try {
     const kept = JSON.parse(
-      window.sessionStorage.getItem(nameKey(owner, draftId)) ?? 'null',
+      getShareItem(nameKey(owner, draftId)) ?? 'null',
     ) as { path: string; name: string } | null;
     return kept?.path === path ? kept.name : null;
   } catch {
@@ -121,17 +127,9 @@ export function keepPictureName(
   draftId: string,
   kept: { path: string; name: string } | null,
 ) {
-  try {
-    if (kept)
-      setShareItem(
-        holdOf(owner),
-        nameKey(owner, draftId),
-        JSON.stringify(kept),
-      );
-    else window.sessionStorage.removeItem(nameKey(owner, draftId));
-  } catch {
-    // storage blocked: the name is shown while the panel is on the page only
-  }
+  const key = nameKey(owner, draftId);
+  if (kept) setShareItem(holdOf(owner), key, JSON.stringify(kept));
+  else removeShareItem(key);
 }
 
 /** The panel's state, and the refs its writes read "now" rather than as of the last render. */
