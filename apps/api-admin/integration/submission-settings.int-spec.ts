@@ -13,6 +13,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { clashOn, PLAIN_500 } from './database-clash';
 
 /**
  * The submission limits through api-admin's real AppModule on its own
@@ -234,13 +235,36 @@ describe('submission settings (api-admin)', () => {
     expect(await stored()).toMatchObject({ openDraftsMax: winner, version: 3 });
   });
 
+  it('a database clash is tried again, and one that outlasts its three tries is the plain 500, never "someone else changed the limits"', async () => {
+    const before = await stored();
+    const lasting = clashOn(app.get(SURREAL), 'settings_cmd:stale_version');
+    try {
+      const res = await save({ ...DEFAULTS, openDraftsMax: 6 }, '"3"');
+      expect([res.status, await res.json()]).toEqual([500, PLAIN_500]);
+      expect(lasting.met()).toBe(3);
+    } finally {
+      lasting.stop();
+    }
+    expect(await stored()).toEqual(before);
+
+    const passing = clashOn(app.get(SURREAL), 'settings_cmd:stale_version', 2);
+    try {
+      const res = await save({ ...DEFAULTS, openDraftsMax: 6 }, '"3"');
+      expect(res.status).toBe(200);
+      expect(passing.met()).toBe(2);
+    } finally {
+      passing.stop();
+    }
+    expect(await stored()).toMatchObject({ openDraftsMax: 6, version: 4 });
+  });
+
   it('is for Admin and above (D1): a moderator can neither read nor save; no token is 401', async () => {
     const before = await stored();
     const moderator = as('user_moderator', 'Moderator');
     expect((await read(moderator)).status).toBe(403);
-    expect((await save(DEFAULTS, '"3"', moderator)).status).toBe(403);
+    expect((await save(DEFAULTS, '"4"', moderator)).status).toBe(403);
     expect((await read({})).status).toBe(401);
-    expect((await save(DEFAULTS, '"3"', {})).status).toBe(401);
+    expect((await save(DEFAULTS, '"4"', {})).status).toBe(401);
     expect(await stored()).toEqual(before);
   });
 });

@@ -13,6 +13,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { clashOn, PLAIN_500 } from './database-clash';
 import {
   STAFF_CLERK,
   type StaffClerk,
@@ -315,6 +316,42 @@ describe('the staff list (api-admin)', () => {
     expect(await table()).toEqual([
       { email: 'joel@heisreal.today', role: 'Admin' },
     ]);
+  });
+
+  it('a database clash that outlasts its three tries is the plain 500, never "the last Admin", and Clerk is put back', async () => {
+    const hal = 'hal@heisreal.today';
+    expect((await put(hal, 'Moderator')).status).toBe(200);
+    const before = await table();
+    for (const [part, change] of [
+      ['UPDATE type::record(', () => put(hal, 'Admin')],
+      ['DELETE type::record(', () => remove(hal)],
+    ] as const) {
+      const clash = clashOn(app.get(SURREAL), part);
+      try {
+        const res = await change();
+        expect([res.status, res.body], part).toEqual([500, PLAIN_500]);
+        expect(clash.met(), part).toBe(3);
+      } finally {
+        clash.stop();
+      }
+      expect(await table()).toEqual(before);
+      expect(fake.roles.get(hal)).toBe('Moderator');
+    }
+    expect((await remove(hal)).status).toBe(204);
+  });
+
+  it('two Admins demoting each other at the same moment: one change is refused as the last Admin (REQ-ACC-025)', async () => {
+    const ivy = 'ivy@heisreal.today';
+    expect((await put(ivy, 'Admin')).status).toBe(200);
+    const answers = await Promise.all([
+      put(ivy, 'Moderator'),
+      put('joel@heisreal.today', 'Moderator'),
+    ]);
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(answers.find((r) => r.status === 409)?.body.code).toBe('last_admin');
+    expect((await table()).filter((r) => r.role === 'Admin')).toHaveLength(1);
+    expect((await put('joel@heisreal.today', 'Admin')).status).toBe(200);
+    expect((await remove(ivy)).status).toBe(204);
   });
 
   it('puts a removed baseline admin back on the next start, touching nobody else (REQ-ACC-027, REQ-ACC-029)', async () => {

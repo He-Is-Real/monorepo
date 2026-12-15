@@ -13,6 +13,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { clashOn, PLAIN_500 } from './database-clash';
 
 /**
  * The four legal texts (plan 4e) through api-admin's real AppModule on its own login and a
@@ -147,6 +148,44 @@ describe('legal texts (api-admin)', () => {
       expect(await res.json()).toMatchObject({ code: 'document_changed' });
     }
     expect(await versions()).toEqual([0, 1, 2]);
+  });
+
+  it('two admins saving the same number at once: one is saved, the other gets 409 (REQ-SAV-001, REQ-ADM-041)', async () => {
+    const path = '/v1/admin/legal-documents/privacy-notice/versions';
+    const answers = await Promise.all([
+      save({ version: 1, content: 'One.' }, as('user_admin'), path),
+      save({ version: 1, content: 'Two.' }, as('user_superadmin'), path),
+    ]);
+    expect(answers.map((r) => r.status).sort()).toEqual([201, 409]);
+    const refused = answers.find((r) => r.status === 409);
+    expect(await refused?.json()).toMatchObject({ code: 'document_changed' });
+  });
+
+  it('a database clash is tried again, and one that outlasts its three tries is the plain 500, never "another version was saved"', async () => {
+    const path = '/v1/admin/legal-documents/terms-of-use/versions';
+    const part = 'the legal text version was not written';
+    const before = await (await list(undefined, path)).json();
+    const next = {
+      version: before.latest.version + 1,
+      content: 'The next version.',
+    };
+    const lasting = clashOn(app.get(SURREAL), part);
+    try {
+      const res = await save(next, undefined, path);
+      expect([res.status, await res.json()]).toEqual([500, PLAIN_500]);
+      expect(lasting.met()).toBe(3);
+    } finally {
+      lasting.stop();
+    }
+    expect(await (await list(undefined, path)).json()).toEqual(before);
+
+    const passing = clashOn(app.get(SURREAL), part, 2);
+    try {
+      expect((await save(next, undefined, path)).status).toBe(201);
+      expect(passing.met()).toBe(2);
+    } finally {
+      passing.stop();
+    }
   });
 
   it('is for Admins only, never Moderators (REQ-CON-045)', async () => {

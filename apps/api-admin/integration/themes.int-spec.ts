@@ -14,6 +14,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
+import { clashOn, PLAIN_500 } from './database-clash';
 
 interface Picture {
   categories: {
@@ -59,8 +60,8 @@ describe('themes (api-admin)', () => {
     return res;
   }
   const picture = async () => (await (await read()).json()) as AdminThemes;
-  async function save(body: unknown, version: number | null, who = admin()) {
-    const res = await fetch(`${url}/v1/admin/themes`, {
+  async function send(body: unknown, version: number | null, who = admin()) {
+    return fetch(`${url}/v1/admin/themes`, {
       method: 'PUT',
       headers: {
         ...who,
@@ -69,6 +70,9 @@ describe('themes (api-admin)', () => {
       },
       body: JSON.stringify(body),
     });
+  }
+  async function save(body: unknown, version: number | null, who = admin()) {
+    const res = await send(body, version, who);
     expect(await contract.check('PUT', res)).toEqual([]);
     return res;
   }
@@ -214,6 +218,22 @@ describe('themes (api-admin)', () => {
     );
     expect(shape(await picture())[0][0]).toBe('Feelings');
     expect((await save(second, null)).status).toBe(428);
+  });
+
+  it('a database clash that outlasts its three tries is the plain 500, never "someone else changed themes", writing nothing', async () => {
+    const p = await picture();
+    const sent = asSent(p);
+    sent.categories[0].name = 'Clashing';
+    const clash = clashOn(app.get(SURREAL), 'themes_cmd:stale_version');
+    try {
+      // `send`: the contract of this route doesn't list the 5XX every route can answer.
+      const res = await send(sent, p.version);
+      expect([res.status, await res.json()]).toEqual([500, PLAIN_500]);
+      expect(clash.met()).toBe(3);
+    } finally {
+      clash.stop();
+    }
+    expect(await picture()).toEqual(p);
   });
 
   it('refuses duplicate names ignoring case, and a renamed or missing Other, writing nothing (REQ-ADM-025, REQ-BRW-036)', async () => {
