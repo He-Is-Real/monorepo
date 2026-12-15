@@ -67,6 +67,18 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
           await request.get(`${STUB_USER_URL}/__e2e/sessions/${id}/agreed`)
         ).json()
       ).requests as { document: string; version: number }[],
+    /** Where the person stands with the agreements, changed while the page is open. */
+    agreements: async (set: { terms?: number }) =>
+      expect(
+        (
+          await request.post(
+            `${STUB_USER_URL}/__e2e/sessions/${id}/agreements`,
+            {
+              data: set,
+            },
+          )
+        ).ok(),
+      ).toBe(true),
     /** An admin deletes a theme (in this person's stub session). */
     deleteTheme: async (theme: string) =>
       expect(
@@ -1695,6 +1707,157 @@ test.describe('behaviour', () => {
         .poll(async () => (await me.stories())[0].body)
         .toBe(`${TEXT} Not sent yet.`);
       expect(await closeAsks(page)).toBeNull();
+    });
+  }
+
+  // The terms of use changed while the person was writing: their next save is refused until they
+  // agree, on the terms' own page. Nothing typed is lost on the way there or back, whatever the
+  // tab's storage does, and nothing is asked.
+  for (const storage of ['working', 'blocked', 'full'] as const) {
+    /** “Mine” is saved, the terms change, and the next words are refused: on the terms' page. */
+    const sentToTerms = async (
+      page: Page,
+      me: Awaited<ReturnType<typeof person>>,
+    ) => {
+      if (storage === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (storage === 'full') await fillTabStorage(page);
+      const asked: string[] = [];
+      page.on('dialog', (d) => {
+        asked.push(d.type());
+        void d.accept();
+      });
+      await me.agreements({ terms: 1 });
+      await field(page, 'Your story').fill(`${TEXT} Newer.`);
+      await onTerms(page);
+      return asked;
+    };
+    const onTerms = async (page: Page) => {
+      await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=/);
+      await expect(
+        page.getByRole('heading', { name: 'Our terms of use have changed' }),
+      ).toBeVisible();
+    };
+    const agree = async (page: Page) => {
+      await tick(page, /I agree to version 2 of the terms of use/);
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    };
+
+    test(`newer terms while writing, with the tab’s storage ${storage}: the terms’ page asks to agree, and agreeing comes back to the words and saves them, each time the terms change (REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      const asked = await sentToTerms(page, me);
+      await agree(page);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newer.`);
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Newer.`);
+
+      // Changed again, after agreeing on this same page load.
+      await me.agreements({ terms: 1 });
+      await field(page, 'Your story').fill(`${TEXT} Newest.`);
+      await onTerms(page);
+      await agree(page);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newest.`);
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Newest.`);
+      expect(asked).toEqual([]);
+      expect(await closeAsks(page)).toBeNull();
+    });
+
+    test(`newer terms while writing, with the tab’s storage ${storage}: Back from the terms’ page shows the words as they were left, and the next save asks to agree again (REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      const asked = await sentToTerms(page, me);
+      await page.goBack();
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newer.`);
+      await expect(page).toHaveURL(/\/share\?draft=/);
+      expect((await me.stories())[0].body).toBe(TEXT);
+      await field(page, 'Your story').fill(`${TEXT} Newest.`);
+      await onTerms(page);
+      await agree(page);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newest.`);
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Newest.`);
+      expect(asked).toEqual([]);
+    });
+
+    test(`newer terms before a story is created, with the tab’s storage ${storage}: its words are there after agreeing, and it is created then (REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      if (storage === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      if (storage === 'full') await fillTabStorage(page);
+      const asked: string[] = [];
+      page.on('dialog', (d) => {
+        asked.push(d.type());
+        void d.accept();
+      });
+      await me.agreements({ terms: 1 });
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await onTerms(page);
+      await agree(page);
+      await fromFirstStep(page, false);
+      await expect(field(page, 'Title')).toHaveValue('Mine');
+      await expect(field(page, 'Your story')).toHaveValue(TEXT);
+      await saved(page);
+      expect((await me.stories()).map((x) => x.body)).toEqual([TEXT]);
+      expect(asked).toEqual([]);
+    });
+
+    test(`newer terms while writing, with the tab’s storage ${storage}, when the terms’ page can’t be fetched within this one: ${storage === 'working' ? 'it loads in full, asking nothing, and the words are there after it' : 'the browser asks before it loads the page in full, and Stay keeps the words and the page working'} (REQ-CON-017, REQ-SAV-008, REQ-SHR-034)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      if (storage === 'blocked') await blockTabStorage(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Mine');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (storage === 'full') await fillTabStorage(page);
+      // Only what Next fetches to move within the page: a full load of it works.
+      await page.route('**/consent/terms?**', (route) =>
+        route.request().headers().rsc
+          ? route.abort('connectionrefused')
+          : route.fallback(),
+      );
+      const asked: string[] = [];
+      page.on('dialog', (d) => {
+        asked.push(d.type());
+        void d.dismiss();
+      });
+      await me.agreements({ terms: 1 });
+      await field(page, 'Your story').fill(`${TEXT} Newer.`);
+      if (storage === 'working') {
+        await onTerms(page);
+        await agree(page);
+        await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newer.`);
+        await saved(page);
+        expect((await me.stories())[0].body).toBe(`${TEXT} Newer.`);
+        expect(asked).toEqual([]);
+        return;
+      }
+      await expect.poll(() => asked).toEqual(['beforeunload']);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newer.`);
+      // Reached again, the next save asks to agree, and nothing was lost.
+      await page.unroute('**/consent/terms?**');
+      await field(page, 'Your story').fill(`${TEXT} Newest.`);
+      await onTerms(page);
+      await agree(page);
+      await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Newest.`);
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Newest.`);
+      expect(asked).toEqual(['beforeunload']);
     });
   }
 

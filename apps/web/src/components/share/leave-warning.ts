@@ -1,9 +1,10 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef } from 'react';
-import { goToTermsAgreement } from '@/components/consent/consent-prompts';
+import { goToTermsInPage } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
-import { getShareItem, shareKeysOf } from '@/lib/share-storage';
+import { getShareItem, onlyOnPage, shareKeysOf } from '@/lib/share-storage';
 import { onLeftBehind, track, underway } from './draft-sends';
 import { type Sent, sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
@@ -25,7 +26,11 @@ import { shareApi } from './share-api';
  * is the only one under way (draft-sends.ts), so nothing is sent twice.
  */
 
-/** Set when the page itself loads another page that brings the person back (the terms). */
+/**
+ * Set while the page itself takes the person to another one that brings them back (the terms). If
+ * the browser has to load that page in full, words in the tab's storage are still there after it,
+ * so only words the page alone holds bring the question.
+ */
 let onPurpose = false;
 /**
  * Who the header says is signed in now. A send of kept words goes on while they still are, even
@@ -41,7 +46,7 @@ const isOpenInShare = (id: string | null) =>
 /** To the terms of use's own page, which brings the person back to this draft: nothing is asked. */
 export function toTermsKeepingWords() {
   onPurpose = true;
-  goToTermsAgreement();
+  goToTermsInPage();
 }
 
 /** Whether what's kept under `key` holds words the server hasn't got (or never will). */
@@ -68,11 +73,14 @@ function* keptOf(owner: string): Generator<[string, unknown]> {
     yield [key, JSON.parse(getShareItem(key) ?? 'null')];
 }
 
-/** Whether `owner` has words in this tab the server hasn't got. */
-export function unsavedWords(owner: string): boolean {
+/** Whether `owner` has words in this tab the server hasn't got (of the entries `which` names). */
+export function unsavedWords(
+  owner: string,
+  which: (key: string) => boolean = () => true,
+): boolean {
   try {
     for (const [key, value] of keptOf(owner))
-      if (unsavedIn(key, value)) return true;
+      if (which(key) && unsavedIn(key, value)) return true;
   } catch {
     // garbled: nothing known to be unsaved
   }
@@ -140,6 +148,11 @@ export function useKeptWords(
   owner: string | null | undefined,
   api: ApiUser | null,
 ) {
+  // There (or anywhere else): the next question is asked as usual.
+  const pathname = usePathname();
+  useEffect(() => {
+    onPurpose = false;
+  }, [pathname]);
   useEffect(() => {
     // Not known yet (still loading): what was known stands.
     if (owner === undefined) return;
@@ -153,7 +166,8 @@ export function useKeptWords(
       },
     };
     const ask = (e: BeforeUnloadEvent) => {
-      if (onPurpose || !unsavedWords(owner)) return;
+      if (!unsavedWords(owner, onPurpose ? onlyOnPage : undefined)) return;
+      onPurpose = false; // stayed: closing asks as usual
       e.preventDefault();
       e.returnValue = '';
     };

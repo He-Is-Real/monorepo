@@ -3,7 +3,11 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
-import { useAccountState } from '@/components/auth/account-bootstrap';
+import {
+  termsRefused,
+  termsUpToDate,
+  useAccountState,
+} from '@/components/auth/account-bootstrap';
 import { Button, Notice, Text } from '@heisreal/web-ui';
 import { SIGN_IN_PATH, stepReturnPath } from '@/lib/return-path';
 
@@ -52,6 +56,32 @@ export function goToTermsAgreement(): void {
   );
 }
 
+/** Moves to another page of the site within this page: set while the header is shown. */
+let moveTo: ((href: string) => void) | null = null;
+/** The address the person was sent to the terms step from, for a refusal there. */
+let sentFrom: string | null = null;
+const address = () => `${window.location.pathname}${window.location.search}`;
+
+/**
+ * To the terms step as `goToTermsAgreement`, without loading a page in full, so what only this
+ * page holds (words the browser's storage refused) is still here when they come back. The step
+ * waits for their account, read again first: what this page knew of it is out of date.
+ */
+export function goToTermsInPage(): void {
+  if (!moveTo) return goToTermsAgreement();
+  if (window.location.pathname === TERMS_AGREEMENT_PATH) return;
+  sentFrom = address();
+  termsRefused();
+  moveTo(withReturn(TERMS_AGREEMENT_PATH, sentFrom));
+}
+
+/**
+ * Whether the person is back on the page they were sent to the terms step from, without having
+ * agreed: it stays as they left it, and its next save asks again.
+ */
+export const backWithoutAgreeing = (): boolean =>
+  sentFrom === address() && !termsUpToDate();
+
 // "Not now" on the banner lasts for this page load only (nothing is stored in the browser): the
 // next page load asks again, as long as the account still needs it.
 let bannerDismissed = false;
@@ -73,7 +103,8 @@ const subscribe = (listener: () => void) => {
  * - **The terms of use:** someone who hasn't agreed to the latest version (a new account, or the
  *   terms changed since) is taken to the step (`/consent/terms`), and back to this page afterwards.
  *   Until then the site is theirs to read, but not to use signed in: the database refuses their
- *   hearts and stories.
+ *   hearts and stories. Someone sent there from Share by a refusal (`goToTermsInPage`) can go Back
+ *   to the words they were writing.
  * - **The banner:** someone who agreed to an older testimony consent than the latest is asked to
  *   read what changed and agree again (`/consent/testimony`). It only gates starting or changing a
  *   story: their published stories stay up whatever they choose. Someone who has never agreed is
@@ -93,13 +124,25 @@ export function ConsentPrompts() {
   );
   const here = `${pathname}${search ? `?${search}` : ''}`;
 
+  useEffect(() => {
+    moveTo = (href) => router.push(href);
+    return () => {
+      moveTo = null;
+    };
+  }, [router]);
+  // Signed out: the next person hasn't been sent anywhere.
+  useEffect(() => {
+    if (account.status === 'idle') sentFrom = null;
+  }, [account.status]);
+
   const needsTerms =
     account.status === 'ready' &&
     !account.account.termsOfUse.upToDate &&
     !OPEN_BEFORE_TERMS.includes(pathname) &&
     !LEGAL_DOCUMENT_VERSION.test(pathname);
   useEffect(() => {
-    if (needsTerms) router.replace(withReturn(TERMS_AGREEMENT_PATH, here));
+    if (needsTerms && !backWithoutAgreeing())
+      router.replace(withReturn(TERMS_AGREEMENT_PATH, here));
   }, [needsTerms, here, router]);
 
   const showBanner =
