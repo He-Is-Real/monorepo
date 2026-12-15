@@ -8,15 +8,14 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(
   /\/$/,
@@ -30,7 +29,7 @@ const pinnedTofu = readFileSync(join(repo, 'mise.toml'), 'utf8').match(
   /^opentofu = "(.*)"/m,
 )[1];
 
-const stubs = mkdtempSync(join(tmpdir(), 'tf-sh-test-'));
+const stubs = tempFolder('tf-sh-test-');
 after(() => rmSync(stubs, { recursive: true, force: true }));
 
 const node = `#!${process.execPath}`;
@@ -750,4 +749,59 @@ test('bunny-cli passes key to one process', () => {
   assert.ok(
     !selfAccess.some((a) => a.startsWith('--impersonate-service-account')),
   );
+});
+
+// State lock: in GitHub Actions a plan or apply waits up to 5 minutes for a lock that someone else
+// holds (a local `tf.sh <root> plan` or apply on a developer's machine) instead of failing the
+// deploy at once (run 49360370203). -lock=false plans take no lock, so they get no wait.
+
+const tofuArgs = (call) => call.argv.slice(1);
+const ci = { GITHUB_ACTIONS: 'true' };
+
+for (const args of [
+  ['plan', '-input=false', '-out=tfplan'],
+  ['apply', '-input=false', '-no-color', 'tfplan'],
+]) {
+  test(`in GitHub Actions, ${args[0]} waits up to 5 minutes for a held state lock`, () => {
+    const call = tofuCall(run(['gcp', ...args], ci));
+    assert.deepEqual(tofuArgs(call), [
+      args[0],
+      '-lock-timeout=5m',
+      ...args.slice(1),
+    ]);
+  });
+}
+
+test('in GitHub Actions, a bunny plan waits for a held state lock too', () => {
+  const call = tofuCall(
+    run(['bunny', 'plan', '-input=false', '-out=tfplan'], ci),
+  );
+  assert.deepEqual(tofuArgs(call), [
+    'plan',
+    '-lock-timeout=5m',
+    '-input=false',
+    '-out=tfplan',
+  ]);
+});
+
+test('in GitHub Actions, a plan with -lock=false (it takes no lock) gets no wait', () => {
+  const call = tofuCall(run(['gcp', 'plan', '-lock=false', '-out=tfplan'], ci));
+  assert.deepEqual(tofuArgs(call), ['plan', '-lock=false', '-out=tfplan']);
+});
+
+test("in GitHub Actions, the caller's own -lock-timeout is kept", () => {
+  const call = tofuCall(
+    run(['gcp', 'apply', '-lock-timeout=1m', 'tfplan'], ci),
+  );
+  assert.deepEqual(tofuArgs(call), ['apply', '-lock-timeout=1m', 'tfplan']);
+});
+
+test("on a developer's machine, a plan or apply does not wait for a held lock (tofu's default: fail at once)", () => {
+  for (const args of [
+    ['plan', '-out=tfplan'],
+    ['apply', 'tfplan'],
+  ]) {
+    const call = tofuCall(run(['gcp', ...args]));
+    assert.deepEqual(tofuArgs(call), args);
+  }
 });

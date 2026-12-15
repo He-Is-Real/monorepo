@@ -339,11 +339,14 @@ export async function fetchAnswered(
 ): Promise<Response> {
   // A timer rather than AbortSignal.timeout, so a test can move the page's clock past it. Like
   // that signal it is never cleared: it also cancels reading an answer that stops halfway.
+  // In Node (tests, server rendering) it must not keep the process alive either: unref, as
+  // AbortSignal.timeout's own timer is. Browsers have no unref.
   const timeout = new AbortController();
-  setTimeout(
+  const timer = setTimeout(
     () => timeout.abort(new DOMException('no answer in time', 'TimeoutError')),
     TIMEOUT_MS,
   );
+  (timer as { unref?: () => void }).unref?.();
   const sooner = init.signal;
   if (sooner?.aborted) timeout.abort(sooner.reason);
   else

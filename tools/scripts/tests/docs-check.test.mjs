@@ -9,16 +9,15 @@ import {
   appendFileSync,
   cpSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../docs-check.mjs', import.meta.url));
 const good = fileURLToPath(
@@ -37,7 +36,7 @@ const run = (root, args = []) =>
 
 // A copy of the good fixture, changed by `edit(root)`, checked, then removed.
 const check = (edit, args) => {
-  const root = mkdtempSync(join(tmpdir(), 'docs-check-'));
+  const root = tempFolder('docs-check-');
   try {
     cpSync(good, root, { recursive: true });
     edit(root);

@@ -10,17 +10,11 @@
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const command = fileURLToPath(
   new URL(
@@ -28,7 +22,7 @@ const command = fileURLToPath(
     import.meta.url,
   ),
 );
-const work = mkdtempSync(join(tmpdir(), 'worker-identity-test-'));
+const work = tempFolder('worker-identity-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 
 const traced = process.env.BASH_ENV ? { BASH_ENV: process.env.BASH_ENV } : {};

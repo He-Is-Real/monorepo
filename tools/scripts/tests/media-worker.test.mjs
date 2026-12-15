@@ -7,10 +7,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(
   /\/$/,
@@ -18,7 +18,7 @@ const repo = fileURLToPath(new URL('../../..', import.meta.url)).replace(
 );
 const script = join(repo, 'tools/scripts/media-worker.sh');
 
-const stubs = mkdtempSync(join(tmpdir(), 'media-worker-test-'));
+const stubs = tempFolder('media-worker-test-');
 after(() => rmSync(stubs, { recursive: true, force: true }));
 
 // A bash stub, so a closed pipe kills it with SIGPIPE as it does the real ffmpeg. Its encoder

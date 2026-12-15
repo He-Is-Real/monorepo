@@ -7,17 +7,11 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const config = fileURLToPath(
   new URL('../../../.gitleaks.toml', import.meta.url),
@@ -38,7 +32,7 @@ const ghp =
 // Scans fixture files (path → content) in one gitleaks run; returns gitleaks' exit code and
 // the rule IDs it reported per file.
 const scanMany = (files) => {
-  const dir = mkdtempSync(join(tmpdir(), 'gitleaks-test-'));
+  const dir = tempFolder('gitleaks-test-');
   try {
     const src = join(dir, 'src');
     for (const [path, content] of Object.entries(files)) {

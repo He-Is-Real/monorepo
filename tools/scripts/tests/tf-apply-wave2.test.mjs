@@ -14,16 +14,15 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const script = join(repo, 'tools/scripts/tf-apply.sh');
@@ -57,7 +56,7 @@ function evaluate(expression, needs) {
   return Function(`"use strict"; return (${js});`)();
 }
 
-const work = mkdtempSync(join(tmpdir(), 'tf-apply-wave2-test-'));
+const work = tempFolder('tf-apply-wave2-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 const dirs = { gcp: join(work, 'gcp'), cluster: join(work, 'cluster') };
 for (const dir of Object.values(dirs)) mkdirSync(dir);

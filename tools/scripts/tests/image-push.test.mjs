@@ -10,15 +10,14 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../image-push.sh', import.meta.url));
 const tagScript = fileURLToPath(new URL('../image-tag.sh', import.meta.url));
@@ -70,7 +69,7 @@ function push(
   services,
   { existing = [], fail = [], nodigest = [], expect } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'image-push-'));
+  const dir = tempFolder('image-push-');
   try {
     const stub = join(dir, 'stub');
     const bin = join(dir, 'bin');

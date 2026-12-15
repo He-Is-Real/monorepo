@@ -7,12 +7,12 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url));
 const sh = (name, args) => {
@@ -314,7 +314,7 @@ const decideStep = parse(
   readFileSync(join(repo, '.github/workflows/tofu-apply.yml'), 'utf8'),
 ).jobs.behavioural.steps.find((s) => s.id === 'decide');
 function runDecideStep(env) {
-  const dir = mkdtempSync(join(tmpdir(), 'tf-behavioural-'));
+  const dir = tempFolder('tf-behavioural-');
   try {
     const output = join(dir, 'output');
     const result = spawnSync('bash', ['-e', '-c', decideStep.run], {

@@ -9,15 +9,14 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../gh-wait-run.sh', import.meta.url));
 const SHA = 'a'.repeat(40);
@@ -44,7 +43,7 @@ function wait(
   answers,
   { timeout = '30', workflow = 'ci.yml', sha = SHA } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'gh-wait-run-'));
+  const dir = tempFolder('gh-wait-run-');
   try {
     const bin = join(dir, 'bin');
     mkdirSync(bin);

@@ -4,14 +4,14 @@
 //   node --test tools/scripts/tests/
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../tf-roots.sh', import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'tf-roots-test-'));
+const tmp = tempFolder('tf-roots-test-');
 after(() => rmSync(tmp, { recursive: true, force: true }));
 
 const git = (cwd, ...args) => {

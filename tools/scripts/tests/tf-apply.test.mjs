@@ -14,14 +14,14 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { tempFolder } from './temp-folder.mjs';
 
 const script = fileURLToPath(new URL('../tf-apply.sh', import.meta.url));
 
-const work = mkdtempSync(join(tmpdir(), 'tf-apply-test-'));
+const work = tempFolder('tf-apply-test-');
 after(() => rmSync(work, { recursive: true, force: true }));
 
 // Stands in for tf.sh: the same subcommands, run against the scratch root with a local backend.

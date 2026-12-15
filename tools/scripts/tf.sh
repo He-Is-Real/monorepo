@@ -285,6 +285,23 @@ if [ "$1" = location-check ]; then
   exit
 fi
 
+# State lock: in GitHub Actions, plan and apply wait up to 5 minutes for a lock held elsewhere (a
+# local plan or apply on a developer's machine) instead of failing the deploy at once (run
+# 49360370203). Bounded, so a lock left by a crashed run still fails the job, after 5 minutes. A
+# plan with -lock=false takes no lock; a caller's own -lock-timeout wins. On a developer's machine
+# tofu fails at once, as before.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  case "$1" in
+  plan | apply)
+    lock_wait=-lock-timeout=5m
+    for arg in "${@:2}"; do
+      case "$arg" in -lock=false | --lock=false | -lock-timeout=* | --lock-timeout=*) lock_wait='' ;; esac
+    done
+    [ -z "$lock_wait" ] || set -- "$1" "$lock_wait" "${@:2}"
+    ;;
+  esac
+fi
+
 if [ "$1" = plan ]; then
   # The caller's plan file (-out=x or -out x; tofu reads both relative to $dir), else a scratch one.
   planfile=''
