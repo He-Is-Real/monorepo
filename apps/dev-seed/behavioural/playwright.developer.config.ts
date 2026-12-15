@@ -18,7 +18,7 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   workers: 2,
-  reporter: [['list']],
+  reporter: [['list'], ['./drop-page-snapshots.ts']],
   use: {
     baseURL: WEB_URL,
     browserName: 'chromium',
