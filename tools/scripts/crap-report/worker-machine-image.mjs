@@ -27,6 +27,7 @@ const LIMIT_MS = 5 * 60 * 1000;
 /** buildHoldingLock's answer when another process's build holds the lock. */
 export const HELD = 'held';
 const HELD_EXIT = 75; // flock -E: its exit code when the lock is held
+const SUPERVISOR = join(here, 'build-supervisor.mjs');
 
 const exists = () =>
   spawnSync('podman', ['image', 'exists', IMAGE], {
@@ -56,14 +57,20 @@ export const BUILD_COMMAND = [
  * last error line.
  *
  * The lock is the kernel's (flock(1) on a file in the temporary directory), held by the build's
- * own processes: flock --no-fork becomes timeout, which passes its file on to the shell and
- * podman. The kernel releases it the moment the last of them ends, however it ends, so no lock is
- * ever left behind and none is ever taken over or removed. A build whose Node process was killed
- * (SIGKILL) keeps the lock until it ends, so the next run waits for it instead of starting a
- * second build beside it; timeout stops such a build at the limit (SIGTERM, then SIGKILL 5 s
- * later). The spawned process (timeout) leads the build's own process group, which is killed with
- * SIGKILL at the limit and when this process exits (also on Ctrl-C in the script tests, whose
- * temp-folder.mjs exits on SIGINT). flock(1) and timeout(1) come with util-linux and coreutils.
+ * own processes: flock --no-fork becomes timeout, which runs ./build-supervisor.mjs, which runs
+ * the command; each passes the lock file on. The kernel releases it when the last holder ends, so
+ * no lock is ever left behind and none is ever taken over or removed. The spawned process
+ * (timeout) leads the build's own process group, and the supervisor, which holds the lock, exits
+ * only once every other member of that group has ended: a RUN step whose podman was killed is
+ * stopped first, so the lock is never free while any part of the build still runs.
+ *
+ * A build whose Node process was killed (SIGKILL) keeps the lock until it ends, so the next run
+ * waits for it instead of starting a second build beside it; timeout stops such a build at the
+ * limit. At the limit, and when this process exits (also on Ctrl-C in the script tests, whose
+ * temp-folder.mjs exits on SIGINT), timeout gets SIGTERM and passes it to the whole group; the
+ * supervisor then stops what is left, and timeout sends SIGKILL to the group 5 s later if anything
+ * still runs. If this process is still waiting 10 s after the limit, it kills the group itself.
+ * flock(1) and timeout(1) come with util-linux and coreutils.
  *   lock, command, limitMs, env: the tests' own (default: the image's lock, BUILD_COMMAND,
  *   5 minutes, this environment)
  */
@@ -86,30 +93,34 @@ export function buildHoldingLock({
         '-k',
         '5',
         String(limitMs / 1000),
+        process.execPath,
+        SUPERVISOR,
         ...command,
       ],
       { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env },
     );
-    const killGroup = () => {
+    const signal = (target, name) => {
       try {
-        process.kill(-child.pid, 'SIGKILL');
+        process.kill(target, name);
       } catch {
-        // the group has ended
+        // it has ended
       }
     };
-    process.on('exit', killGroup);
+    // timeout passes SIGTERM to the whole group and the supervisor stops what is left.
+    const stopBuild = () => signal(child.pid, 'SIGTERM');
+    process.on('exit', stopBuild);
     let settled = false;
     const finish = (result) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      process.off('exit', killGroup);
+      process.off('exit', stopBuild);
       done(result);
     };
-    // At the limit the group is killed and this settles at once: a build that never closes its
-    // output cannot hold the tests.
+    // timeout ends the build at the limit. If it hasn't 10 s later, the group is killed and this
+    // settles at once: a build that never closes its output cannot hold the tests.
     const timer = setTimeout(() => {
-      killGroup();
+      signal(-child.pid, 'SIGKILL');
       finish(`no image after ${limitMs / 60000} minutes`);
     }, limitMs + 10_000);
     let stderr = '';

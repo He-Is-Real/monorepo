@@ -74,11 +74,11 @@ const running = (pid) => {
   }
 };
 
-/** Polls until check() is true; fails after 20 s. */
-async function until(check, what) {
-  const end = Date.now() + 20_000;
+/** Polls until check() is true; fails after limitMs (20 s). */
+async function until(check, what, limitMs = 20_000) {
+  const end = Date.now() + limitMs;
   while (!check()) {
-    if (Date.now() > end) assert.fail(`${what} within 20 s`);
+    if (Date.now() > end) assert.fail(`${what} within ${limitMs / 1000} s`);
     await wait(20);
   }
 }
@@ -145,14 +145,15 @@ test('a build whose Node process was killed (SIGKILL) keeps the lock until it en
   assert.equal(started(other).length, 1);
 });
 
-test('a build killed with SIGKILL leaves no lock behind: the next run builds at once', async () => {
+test('when the build itself is killed (SIGKILL), the step it started is stopped before the run settles and the lock is free; the next run builds at once', async () => {
   const { lock, folder } = setup();
   const first = buildHoldingLock({ lock, command: fake(folder, 'hold') });
   const [build, step] = await holding(folder);
   process.kill(build, 'SIGKILL');
   assert.equal(await first, 'the build was killed (SIGKILL)');
-  process.kill(step, 'SIGKILL'); // podman's steps end with it; the stand-in's do not
-  await stoppedAndFree([build, step], lock);
+  // Nothing of the build may outlive the run: the lock would be free while its step still ran.
+  assert.equal(running(step), false, 'the step still runs');
+  assert.equal(lockFree(lock), true);
   const other = setup().folder;
   assert.equal(
     await buildHoldingLock({ lock, command: fake(other, 'ok') }),
@@ -268,3 +269,94 @@ for (const [what, has, expected] of [
     assert.deepEqual(readFileSync(calls, 'utf8').trim().split('\n'), expected);
   });
 }
+
+// Real Podman: a RUN step of a chroot build is a process of the build's group, not a child that
+// ends with podman. Skipped where Podman is not installed.
+const BASE = readFileSync(
+  join(here, '../crap-report/worker-machine.Containerfile'),
+  'utf8',
+).match(/^FROM (\S+)/m)[1];
+const podman =
+  spawnSync('podman', ['--version'], { timeout: 20_000 }).status === 0
+    ? false
+    : 'Podman is not installed';
+
+/** Process ids whose command line (arguments joined by spaces) matches. */
+function processes(matches) {
+  return readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .filter((pid) => {
+      try {
+        return matches(
+          readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+            .split('\0')
+            .join(' ')
+            .trim(),
+        );
+      } catch {
+        return false;
+      }
+    })
+    .map(Number);
+}
+
+test(
+  'when podman alone is killed (SIGKILL) during a real build, the RUN step it started is stopped before the run settles and the lock is free',
+  { skip: podman, timeout: 240_000 },
+  async () => {
+    const { lock, folder } = setup();
+    const seconds = 600 + Math.floor(Math.random() * 1_000_000);
+    const tag = `localhost/worker-machine-image-test:${seconds}`;
+    // Buildah names a build's working container after its base image, and a build killed this way
+    // leaves it behind. A base tag of this test's own gives it a name only this test uses, so the
+    // test removes exactly that container afterwards.
+    const name = `worker-machine-image-test-${seconds}`;
+    const base = `localhost/${name}:base`;
+    const podmanSync = (...args) =>
+      spawnSync('podman', args, { stdio: 'ignore', timeout: 180_000 }).status;
+    if (podmanSync('image', 'exists', BASE) !== 0)
+      assert.equal(podmanSync('pull', '-q', BASE), 0, `could not pull ${BASE}`);
+    assert.equal(podmanSync('tag', BASE, base), 0);
+    writeFileSync(
+      join(folder, 'Containerfile'),
+      `FROM ${base}\nRUN sleep ${seconds}\n`,
+    );
+    const run = buildHoldingLock({
+      lock,
+      command: [
+        'podman',
+        'build',
+        '--isolation=chroot',
+        '--no-cache',
+        '-q',
+        '-t',
+        tag,
+        '-f',
+        join(folder, 'Containerfile'),
+        folder,
+      ],
+    });
+    const isStep = (c) => c === `sleep ${seconds}`;
+    try {
+      await until(
+        () => processes(isStep).length === 1,
+        'the RUN step had not started',
+        180_000,
+      );
+      const step = processes(isStep)[0];
+      const builds = processes(
+        (c) => c.startsWith('podman build') && c.includes(tag),
+      );
+      assert.ok(builds.length > 0);
+      for (const pid of builds) process.kill(pid, 'SIGKILL');
+      assert.notEqual(await run, '');
+      assert.equal(running(step), false, 'the RUN step still runs');
+      assert.equal(lockFree(lock), true);
+    } finally {
+      for (const pid of processes(isStep)) process.kill(pid, 'SIGKILL');
+      podmanSync('rm', '-f', `${name}-working-container`);
+      podmanSync('rmi', '-f', tag);
+      podmanSync('untag', base);
+    }
+  },
+);
