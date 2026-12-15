@@ -32,6 +32,8 @@ class FakeCaptions implements BunnyCaptions {
   readonly has = new Map<string, Map<string, string>>();
   readonly uploads: { video: string; lang: string; label: string }[] = [];
   down = false;
+  /** Runs while an upload is in flight, before it lands (another request racing it). */
+  whileUploading: (() => Promise<void>) | null = null;
   on(video: string): string[] {
     return [...(this.has.get(video)?.keys() ?? [])].sort();
   }
@@ -47,6 +49,9 @@ class FakeCaptions implements BunnyCaptions {
   async addCaptions(video: string, lang: string, label: string, vtt: string) {
     if (this.down) throw new CaptionsCallFailed('bunny_unreachable');
     this.uploads.push({ video, lang, label });
+    const racing = this.whileUploading;
+    this.whileUploading = null;
+    await racing?.();
     this.langs(video).set(lang, vtt);
   }
   async deleteCaptions(video: string, lang: string) {
@@ -184,6 +189,7 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
   });
   beforeEach(() => {
     captions.down = false;
+    captions.whileUploading = null;
     entries.length = 0;
   });
   afterAll(async () => {
@@ -236,6 +242,18 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
       deleted: ['en'],
       delete_ms: expect.any(Number),
     });
+  });
+
+  it('a Hide saved while Approve is still uploading leaves nothing at Bunny (REQ-TRN-022)', async () => {
+    const { id, video } = await sentVideo();
+    // Hide is saved and finds nothing to delete before Approve's upload lands.
+    captions.whileUploading = async () => {
+      expect((await decide(id, 'hide', { reason: NOTE })).status).toBe(200);
+    };
+    expect((await decide(id, 'approve')).status).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('hidden');
+    expect(captions.uploads.at(-1)).toMatchObject({ video, lang: 'en' });
+    expect(captions.on(video)).toEqual([]);
   });
 
   it('Send back from hidden deletes any copy a failed delete left at Bunny (REQ-TRN-022)', async () => {

@@ -80,19 +80,73 @@ export async function syncStoryCaptions(
   storyId: string,
   reason: CaptionsReason,
 ): Promise<CaptionsReport | null> {
+  return syncWanted(
+    bunny,
+    () => captionsWantedForStory(db, storyId),
+    `story:${storyId}`,
+    {
+      reason,
+      upload: 'always',
+    },
+  );
+}
+
+/**
+ * The same for one Bunny video (the transcript's file, the nightly run's repairs): its file's
+ * story as it is now. Never throws.
+ */
+export async function syncVideoCaptions(
+  db: SurrealQueryable,
+  bunny: BunnyCaptions | null,
+  videoId: string,
+  reason: CaptionsReason,
+  upload: 'always' | 'if_missing' = 'always',
+): Promise<CaptionsReport | null> {
+  return syncWanted(bunny, () => captionsWantedForVideo(db, videoId), videoId, {
+    reason,
+    upload,
+  });
+}
+
+/**
+ * Reads what is wanted, makes Bunny match and records it. After an upload it reads again: a
+ * change that unpublished the story while this one was uploading may have deleted before the
+ * upload landed, and the captions would stay readable until the nightly run. So it deletes
+ * them at once instead; that delete's report is the one left on the request's event. Narrows the
+ * race to one read, not closed: the nightly run is still the backstop. Never throws.
+ */
+async function syncWanted(
+  bunny: BunnyCaptions | null,
+  read: () => Promise<CaptionsWanted | null>,
+  id: string,
+  options: { reason: CaptionsReason; upload: 'always' | 'if_missing' },
+): Promise<CaptionsReport | null> {
   if (!bunny) return null;
-  let target: CaptionsWanted | null;
+  const target = await readWanted(read, id, options.reason);
+  if (!target) return null;
+  const report = await syncCaptions(bunny, target, options);
+  recordCaptions(report);
+  if (!report.uploaded) return report;
+  const after = await readWanted(read, id, options.reason);
+  if (!after || after.captions) return report;
+  const undo = await syncCaptions(bunny, after, options);
+  recordCaptions(undo);
+  return undo;
+}
+
+/** The wanted state, or null (recorded as a failure) when the database didn't answer. */
+async function readWanted(
+  read: () => Promise<CaptionsWanted | null>,
+  id: string,
+  reason: CaptionsReason,
+): Promise<CaptionsWanted | null> {
   try {
-    target = await captionsWantedForStory(db, storyId);
+    return await read();
   } catch {
-    // The database didn't answer: the change itself was saved; the nightly run repairs it.
-    recordCaptions(failedRead(`story:${storyId}`, reason));
+    // The change itself was saved; the nightly run repairs it.
+    recordCaptions(failedRead(id, reason));
     return null;
   }
-  if (!target) return null;
-  const report = await syncCaptions(bunny, target, { reason });
-  recordCaptions(report);
-  return report;
 }
 
 /** A report for a story or video whose file couldn't be read (ids only). */
@@ -109,29 +163,4 @@ function failedRead(id: string, reason: CaptionsReason): CaptionsReport {
     failure_code: 'db_unavailable',
     tries: 1,
   };
-}
-
-/**
- * The same for one Bunny video (the transcript's file, the nightly run's repairs): its file's
- * story as it is now. Never throws.
- */
-export async function syncVideoCaptions(
-  db: SurrealQueryable,
-  bunny: BunnyCaptions | null,
-  videoId: string,
-  reason: CaptionsReason,
-  upload: 'always' | 'if_missing' = 'always',
-): Promise<CaptionsReport | null> {
-  if (!bunny) return null;
-  let target: CaptionsWanted | null;
-  try {
-    target = await captionsWantedForVideo(db, videoId);
-  } catch {
-    recordCaptions(failedRead(videoId, reason));
-    return null;
-  }
-  if (!target) return null;
-  const report = await syncCaptions(bunny, target, { reason, upload });
-  recordCaptions(report);
-  return report;
 }
