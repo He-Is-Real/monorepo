@@ -3,7 +3,7 @@
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { useCallback } from 'react';
 import { PreviewLater, ownStoryContent } from '@/components/share/own-media';
-import type { MyStory } from '@/components/share/share-api';
+import { type MyStory, readMyStory } from '@/components/share/share-api';
 import { published, StoryArticle } from '@/components/stories/story-view';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import { signInHref } from '@/lib/return-path';
@@ -30,11 +30,7 @@ export function OwnStoryPreview({ id }: { id: string }) {
   const read = useCallback(
     async (api: ApiUser): Promise<Read> => {
       try {
-        const { data } = await api.get<MyStory>(
-          `/v1/account/stories/${encodeURIComponent(id)}`,
-        );
-        if (!data) throw new Error('No story in the answer');
-        return { story: data };
+        return { story: await readMyStory(api, id) };
       } catch (err) {
         if (err instanceof ApiUserProblem && err.status === 404)
           return { gone: true };

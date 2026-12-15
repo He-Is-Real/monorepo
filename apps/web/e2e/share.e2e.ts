@@ -2112,6 +2112,125 @@ test.describe('behaviour', () => {
     expect(await closeAsks(page)).toBe('beforeunload');
   });
 
+  /** Something in between answers `what` with 200 and `body`, which isn't our server's answer. */
+  const wrongly = (page: Page, what: string, method: string, body: unknown) =>
+    page.route(`${STUB_USER_URL}${what}`, (route) =>
+      route.request().method() === method
+        ? route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            headers: { 'access-control-allow-origin': '*' },
+            body: JSON.stringify(body),
+          })
+        : route.fallback(),
+    );
+  const ONE_STORY = '/v1/account/stories/*';
+
+  for (const [answer, wrong] of [
+    ['isn’t a story', () => ({ ok: true })],
+    [
+      'is another story',
+      (mine: object) => ({ ...mine, id: 'other', status: 'pending' }),
+    ],
+  ] as const) {
+    test(`opening a draft when the answer ${answer}: it says something went wrong and keeps the unsaved words, and Try again brings them back (REQ-SHR-034, REQ-SAV-008)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      await unsavedThenProfile(page);
+      await wrongly(page, ONE_STORY, 'GET', wrong((await me.stories())[0]));
+      await page.goBack();
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+        'Something went wrong',
+      );
+      expect(await unsavedLeft(page)).toBe(true);
+      expect(await closeAsks(page)).toBe('beforeunload');
+
+      await page.unroute(`${STUB_USER_URL}${ONE_STORY}`);
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await expect(field(page, 'Your story')).toHaveValue(
+        `${TEXT} Not sent yet.`,
+      );
+      await saved(page);
+      expect((await me.stories())[0].body).toBe(`${TEXT} Not sent yet.`);
+    });
+  }
+
+  test('a save refused as changed elsewhere, when the answer to reading the story isn’t a story: the words stay on the page through Reload, and once it can be read they are in “Your unsaved changes” (REQ-SAV-001, REQ-SAV-006, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, { title: 'Theirs' });
+    await wrongly(page, ONE_STORY, 'GET', { ok: true });
+    await field(page, 'Your story').fill(`${TEXT} Mine, not sent.`);
+    const reload = askedToReload(page).getByRole('button', { name: 'Reload' });
+    await expect(reload).toBeVisible();
+    await reload.click();
+    await expect(askedToReload(page)).toContainText(
+      'Something went wrong. Please try again later.',
+    );
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} Mine, not sent.`,
+    );
+    expect(await unsavedLeft(page)).toBe(true);
+    expect(await closeAsks(page)).toBe('beforeunload');
+
+    await page.unroute(`${STUB_USER_URL}${ONE_STORY}`);
+    await reload.click();
+    await expect(field(page, 'Title')).toHaveValue('Theirs');
+    await expect(unsavedPanel(page)).toContainText('Mine, not sent.');
+  });
+
+  test('a save answered for another story isn’t taken as saved: the words stay, and the next save sends them (REQ-SAV-007, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Mine');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+    await wrongly(page, '/v1/stories/*', 'PATCH', { id: 'other', version: 9 });
+    await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
+    await saysOffline(page);
+    expect(await unsavedLeft(page)).toBe(true);
+    expect(await closeAsks(page)).toBe('beforeunload');
+
+    await page.unroute(`${STUB_USER_URL}/v1/stories/*`);
+    await writeAndSave(page, `${TEXT} Sent now.`);
+    expect((await me.stories())[0].body).toBe(`${TEXT} Sent now.`);
+  });
+
+  test('“Delete my account” answered 200 by something that isn’t our server: nothing is said to be deleted, and the unsaved words stay (REQ-PRO-024, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await unsavedThenProfile(page);
+    await wrongly(page, '/v1/account', 'DELETE', { ok: true });
+    const card = page.locator('[data-delete-account]');
+    await card.getByRole('button', { name: 'Delete my account' }).click();
+    await card.getByLabel('Type delete to confirm').fill('delete');
+    await card
+      .getByRole('button', { name: 'Delete my account for good' })
+      .click();
+    await expect(card.getByRole('alert')).toContainText(
+      'Something went wrong. Please try again later.',
+    );
+    await expect(card.locator('[data-deleted]')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/account$/);
+    expect(await me.stories()).toHaveLength(1);
+    expect(await unsavedLeft(page)).toBe(true);
+    expect(await closeAsks(page)).toBe('beforeunload');
+  });
+
   test('a story deleted on another device keeps its unsaved words here: sent once each time the browser is back online, the share page says the draft isn’t available, and closing asks (REQ-SAV-007, REQ-SAV-008)', async ({
     page,
     request,

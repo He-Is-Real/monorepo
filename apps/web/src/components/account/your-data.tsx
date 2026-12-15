@@ -229,7 +229,11 @@ function DeleteAccount({ afterDeletion }: { afterDeletion: AfterDeletion }) {
     say(owner, undefined);
     let deleted = false;
     try {
-      await api.command('/v1/account', { method: 'DELETE' });
+      const { status } = await api.command('/v1/account', { method: 'DELETE' });
+      // Only our server's own answer to it: any other success can come from a fault in between,
+      // with the account still there, so it counts as no usable answer.
+      if (status !== 202)
+        throw new ApiUserUnavailable('api-user answered without deleting');
       deleted = true;
     } catch (err) {
       if (accountGone(err) && uncertain.current) {
