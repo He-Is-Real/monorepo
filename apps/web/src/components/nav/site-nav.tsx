@@ -189,21 +189,28 @@ export function MobileNav() {
 
   const wrapper = useRef<HTMLDivElement>(null);
 
-  // Once React runs: swap in the button's menu, open if the disclosure was open. The swap
-  // renders a moment after this reads the disclosure, so a tap in between (which opens or
-  // shuts the disclosure about to go) is followed through its toggle event (OB10).
+  // The disclosure being swapped out, until the swap is on screen.
+  const swapped = useRef<HTMLDetailsElement | null>(null);
+
+  // Once React runs: swap in the button's menu, open if the disclosure was open.
   useEffect(() => {
     const disclosure = details.current;
     if (!disclosure) return;
     focusedItem.current = Array.from(
       disclosure.querySelectorAll(DISCLOSURE_ITEMS),
     ).indexOf(document.activeElement as Element);
-    const follow = () => setOpen(disclosure.open);
-    follow();
-    disclosure.addEventListener('toggle', follow);
+    setOpen(disclosure.open);
+    swapped.current = disclosure;
     setUpgraded(true);
-    return () => disclosure.removeEventListener('toggle', follow);
   }, []);
+
+  // The swap renders a moment after the read above: a tap in between opened or shut the
+  // disclosure now gone, so the menu follows it once more, before the next paint.
+  useLayoutEffect(() => {
+    if (!upgraded || !swapped.current) return;
+    setOpen(swapped.current.open);
+    swapped.current = null;
+  }, [upgraded]);
 
   // Focus goes back to the item it was on (the swap removed it), before the next paint.
   useLayoutEffect(() => {
