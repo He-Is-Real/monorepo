@@ -3,6 +3,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -133,6 +134,24 @@ export function CardPlayer({
     }
   }, [shown]);
 
+  // In development, React's Strict Mode sets the player up twice, and its second frame takes the
+  // place of the first, focused one in the same commit: the focus goes with it. A player renewed
+  // later (its link had expired) comes back after a commit with no frame: that is no answer to a
+  // press, so it leaves the person's focus and scroll alone. React detaches a frame before taking
+  // it off the page, so it still has its focus when this is told.
+  const passFocusOn = useRef(false);
+  const holdFrame = useCallback((el: HTMLIFrameElement | null) => {
+    if (el && passFocusOn.current) el.focus();
+    passFocusOn.current =
+      !el && !!frame.current && document.activeElement === frame.current;
+    // A commit runs to its end before any microtask.
+    if (passFocusOn.current)
+      queueMicrotask(() => {
+        passFocusOn.current = false;
+      });
+    frame.current = el;
+  }, []);
+
   // Escape closes the player while focus is in this card (not inside the player's own frame:
   // its keys stay there). Closing is the only way out besides another card.
   useEffect(() => {
@@ -219,7 +238,7 @@ export function CardPlayer({
           </svg>
         </button>
         <PlayerFrame
-          ref={frame}
+          ref={holdFrame}
           src={shown}
           title={`${kind}: ${title}`}
           allow={`autoplay; ${PLAYER_ALLOW}`}

@@ -17,6 +17,11 @@ import { WEB_SIGNED_IN_URL } from './servers';
 // Joel, 2026-11-17: one group at a time, from a side list (768 px and up) or a "Group"
 // drop-down (phones), with a save bar that lists every unsaved change.
 
+// Filling a box further down makes the page glide to it, and the save bar at the page's end moves
+// with it: a press on Save while it glides starts and ends in different places, so it is no click.
+// With reduced motion the page is there at once, as it is for a person by the time they press.
+test.use({ reducedMotion: 'reduce' });
+
 async function useSession(page: Page, session: string) {
   await page.addInitScript(
     (s) => window.localStorage.setItem('e2e-session', s),

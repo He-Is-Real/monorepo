@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { TestProject } from 'vitest/node';
 import {
   pinnedSurrealImage,
+  removeTestContainer,
   type SavedTestDatabase,
   type SurrealTestLogin,
 } from '@heisreal/database/integration-testing';
@@ -85,7 +86,7 @@ export default async function globalSetup(project: TestProject) {
   const name = `heisreal-scale-${stories}-${scaleKey(stories)}`;
   const stateFile = join(CACHE, `${name}.json`);
   mkdirSync(CACHE, { recursive: true, mode: 0o700 });
-  docker('rm', '--force', name);
+  removeTestContainer(name);
   if (process.env['SCALE_FRESH'] === '1') {
     if (docker('volume', 'ls', '-q', '-f', `name=^${name}$`))
       docker('volume', 'rm', name);
