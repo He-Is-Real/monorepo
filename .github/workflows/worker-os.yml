@@ -19,8 +19,8 @@ name: Worker OS
 # that worker first. It keeps both disk files as artifacts for 7 days. A merge to main pushes the worker
 # image (commit and dev tags, one multi-platform index), then builds the operating system naming
 # that index's digest (or the current dev digest when only the operating system changed), pushes
-# both, moves their dev tag, which the machines follow (CWA-16), and publishes both disk files as
-# a public pre-release (CWA-41). Guide: docs/runbooks/worker-os.md.
+# both under their commit tag, publishes both disk files as a public pre-release (CWA-41), and only
+# then moves both images' dev tag, which the machines follow (CWA-16; #411). Guide: docs/runbooks/worker-os.md.
 #
 # Podman, where the rest of the repository uses Docker: bootc reads images from Podman's store
 # (containers-storage). The operating system builds as root, because bootc install reads root's
@@ -278,9 +278,9 @@ jobs:
           echo "Pushed \`$WORKER:dev\` = \`$WORKER@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"
 
   # A merge to main: the operating system, naming the worker image just pushed (or the current dev
-  # one when the worker did not change), and its disk file; then push and move the dev tag, and
-  # hand the disk file to the release job. Runs after a skipped worker build, never after a
-  # failed one.
+  # one when the worker did not change), and its disk file; then push it under its commit tag and
+  # hand the disk file to the release job, which moves dev. Runs after a skipped worker build,
+  # never after a failed one.
   publish:
     needs: [changes, worker-index]
     if: >-
@@ -346,24 +346,23 @@ jobs:
           sudo podman build --platform "$PLATFORM" --build-arg "MEDIA_WORKER_IMAGE=$WORKER_IMAGE" \
             -f infra/worker-os/Containerfile -t "$IMAGE" infra/worker-os
           echo "| $(basename "$IMAGE" :build) | names \`$WORKER_IMAGE\` |" >> "$GITHUB_STEP_SUMMARY"
-      # Before the push: a commit whose disk file fails never moves dev, so every image the
-      # machines follow has its release files.
+      # Before the push: a commit whose disk file fails is never pushed.
       - name: Make the ${{ matrix.machine }} disk file
         env:
           MACHINE: ${{ matrix.machine }}
         run: |
           tools/scripts/worker-disk.sh --target "$MACHINE" --source "localhost/worker-os-$MACHINE:build" \
             --output "worker-os-$MACHINE.img.xz"
-      - name: Push and move the dev tag
+      # The commit tag only, so any build can be named later. dev moves in the release job, once
+      # both machines' disk files are published (#411): with fail-fast off, one machine's job can
+      # push while the other fails, and the release needs both.
+      - name: Push the commit tag
         env:
           MACHINE: ${{ matrix.machine }}
         run: |
           image="$REGISTRY/worker-os-$MACHINE"
-          # The commit tag stays, so any build can be named later; dev moves.
-          for tag in "sha-${GITHUB_SHA::12}" dev; do
-            sudo podman tag "localhost/worker-os-$MACHINE:build" "$image:$tag"
-            sudo podman push -q --digestfile digest "$image:$tag"
-          done
+          sudo podman tag "localhost/worker-os-$MACHINE:build" "$image:sha-${GITHUB_SHA::12}"
+          sudo podman push -q --digestfile digest "$image:sha-${GITHUB_SHA::12}"
           echo "| $MACHINE | \`$image@$(cat digest)\` |" >> "$GITHUB_STEP_SUMMARY"
           echo "$image@$(cat digest)" > "worker-os-$MACHINE.digest"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -377,12 +376,16 @@ jobs:
           retention-days: 1
 
   # Both disk files as one public pre-release per published image, so anyone can download one
-  # without signing in. A pre-release is never the repository's "Latest" release.
+  # without signing in. A pre-release is never the repository's "Latest" release. Then both
+  # images' dev tags move to the images released, so a machine only ever follows an image with
+  # its release files (#411). A re-run after a failed move replaces the release's files and
+  # moves dev again.
   release:
     needs: publish
     runs-on: ubuntu-24.04
     permissions:
       contents: write # create the release and its tag
+      packages: write # move the images' dev tags
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -419,3 +422,20 @@ jobs:
               --title "Worker OS $date (${GITHUB_SHA::7})" --notes "$notes" worker-os-pc.img.xz worker-os-pi.img.xz
           fi
           echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"
+      # The machines follow dev (CWA-16). Each image by the digest the release names, copied
+      # registry-side, so dev is exactly the released image.
+      - name: Move the worker-os-pc and worker-os-pi dev tags
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        working-directory: release
+        run: |
+          command -v skopeo >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q skopeo; }
+          printf '%s' "$TOKEN" | skopeo login ghcr.io -u "$ACTOR" --password-stdin
+          for machine in pc pi; do
+            image="$(cat "worker-os-$machine.digest")"
+            [[ "$image" =~ ^$REGISTRY/worker-os-$machine@sha256:[0-9a-f]{64}$ ]] ||
+              { echo "worker-os-$machine.digest is not an image digest: $image"; exit 1; }
+            skopeo copy --all --preserve-digests -q "docker://$image" "docker://${image%@*}:dev"
+            echo "Moved \`${image%@*}:dev\` to \`$image\`" >> "$GITHUB_STEP_SUMMARY"
+          done

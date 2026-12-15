@@ -170,6 +170,6 @@ node .agents/skills/building-dashboards/scripts/check.mjs          # the definit
 node .agents/skills/building-dashboards/scripts/run-queries.mjs    # the data: every query, once, against Axiom
 ```
 
-`check.mjs` exits 1 on any error. `run-queries.mjs` exits 1 when a chart fails or is empty; it needs
+`check.mjs` exits 1 on any error; CI runs it on every pull request. `run-queries.mjs` exits 1 when a chart fails or is empty; it needs
 the `axiom` command signed in and spends query time, so run it when a dashboard changes. Their tests:
 `node --test tools/scripts/tests/building-dashboards.test.mjs`. Then do step 9.

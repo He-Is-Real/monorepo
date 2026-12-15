@@ -127,6 +127,9 @@ jobs:
       # tf.sh (identities, refusals, Bunny redaction) against stub binaries; the gitleaks Bunny
       # rule; workflow permissions; tf-apply.sh against real tofu (after setup-opentofu).
       - run: node --test tools/scripts/tests/*.test.mjs
+      # The dashboards' definitions against the building-dashboards skill's rules (#367): an
+      # error fails the run; warnings are printed only.
+      - run: node .agents/skills/building-dashboards/scripts/check.mjs
       - run: pnpm nx affected -t lint test build typecheck validate
 
       # Schema and permission tests against a real SurrealDB (libs/database). The target starts

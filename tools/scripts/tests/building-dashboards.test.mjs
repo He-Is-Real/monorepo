@@ -650,3 +650,13 @@ test('a chart may group page requests by user.signed_in, and still may not list 
   }));
   assert.match(errorsOf(withAccount)[0], /reads user\.id/);
 });
+
+// #367: the definition check runs on every CI run, against the real dashboards, so a rule broken
+// in a dashboard file fails the pull request (errors only; warnings are advice).
+test('CI runs the definition check on the real dashboards', () => {
+  const ci = readFileSync(at('../../../.github/workflows/ci.yml'), 'utf8');
+  assert.match(
+    ci,
+    /^\s*- run: node \.agents\/skills\/building-dashboards\/scripts\/check\.mjs\s*$/m,
+  );
+});
