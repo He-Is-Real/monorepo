@@ -31,6 +31,13 @@ export const favouritesOn = (search: URLSearchParams | null): boolean =>
  */
 export const MAX_PAGES = 10;
 
+/**
+ * Where the list starts (`?after=`, the API's cursor): only the link without JavaScript makes
+ * one, once a link one page longer would pass MAX_PAGES (SB22), so the next page is always
+ * reached. `pages` then counts from it. The API's own cursor limit (browse.query.ts).
+ */
+const AFTER_MAX_CHARS = 300;
+
 const Q_MAX_CHARS = 200;
 const SORTS: readonly BrowseSort[] = ['latest', 'oldest', 'relevance'];
 
@@ -68,6 +75,8 @@ export function sanitizeFilters(input: {
 export function parseBrowseSearch(sp: SearchParams): {
   filters: BrowseFilters;
   pages: number;
+  /** The cursor the list starts after (`?after=`); null from the first story. */
+  after: string | null;
 } {
   const filters = sanitizeFilters({
     q: sp['q'],
@@ -77,16 +86,21 @@ export function parseBrowseSearch(sp: SearchParams): {
   });
   const raw = one(sp['pages']);
   const n = raw && /^\d{1,3}$/.test(raw) ? Number(raw) : 1;
-  return { filters, pages: Math.min(MAX_PAGES, Math.max(1, n)) };
+  const after = one(sp['after']);
+  return {
+    filters,
+    pages: Math.min(MAX_PAGES, Math.max(1, n)),
+    after: after && after.length <= AFTER_MAX_CHARS ? after : null,
+  };
 }
 
 /**
- * The browse URL for these filters (defaults left out), optionally with a page count and with
- * "Favourites only" kept on (Codex, #223: every browse link the browser builds keeps it).
+ * The browse URL for these filters (defaults left out), optionally with a page count (after a
+ * starting cursor) and with "Favourites only" kept on (Codex, #223: every browse link the browser builds keeps it).
  */
 export function browseHref(
   filters: BrowseFilters,
-  extra: { pages?: number; favourites?: boolean } = {},
+  extra: { pages?: number; after?: string | null; favourites?: boolean } = {},
 ): string {
   const sp = new URLSearchParams();
   if (filters.q) sp.set('q', filters.q);
@@ -94,6 +108,7 @@ export function browseHref(
   if (filters.format) sp.set('format', filters.format);
   const defaultSort = filters.q ? 'relevance' : 'latest';
   if (filters.sort !== defaultSort) sp.set('sort', filters.sort);
+  if (extra.after) sp.set('after', extra.after);
   if (extra.pages && extra.pages > 1) sp.set('pages', String(extra.pages));
   if (extra.favourites) sp.set(FAVOURITES_PARAM, '1');
   return sp.size ? `/stories?${sp}` : '/stories';

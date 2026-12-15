@@ -544,6 +544,27 @@ for (const [i, [title, description, format]] of [
   };
 }
 
+// More stories than a URL's page count can rebuild (pages.e2e.ts, SB22): 170, 10 pages of 15 and
+// 20 past them. Listed only under `theme=many_test`, so the other counts stay as they are.
+const MANY_TEST = 'many_test';
+const manyTheme = { id: MANY_TEST, name: 'Many stories test' };
+for (let i = 1; i <= 170; i++) {
+  const slug = `many-test-${i}`;
+  stories[slug] = {
+    ...base,
+    id: slug.replaceAll('-', '_'),
+    slug,
+    title: `Many stories test ${i}`,
+    description: 'Dummy story, one of many.',
+    body: 'Placeholder text.',
+    themes: [manyTheme],
+    // Newest first: story 1 is the newest.
+    publishedAt: new Date(Date.UTC(2026, 9, 20) - i * 60_000)
+      .toISOString()
+      .replace('.000', ''),
+  };
+}
+
 // The story page's transcript (transcript.e2e.ts, REQ-TRN-014): a wide video and an audio story
 // whose files have transcripts, listed only under `theme=transcript_test`. The video's
 // paragraphs reach past an hour, for the times' h:mm:ss.
@@ -595,6 +616,7 @@ const TEST_THEMES = [
   HEART_TMP,
   NEW_TEST,
   TRANSCRIPT_TEST,
+  MANY_TEST,
 ];
 const testThemeOf = (s) =>
   s.themes.find((t) => TEST_THEMES.includes(t.id))?.id ?? null;
