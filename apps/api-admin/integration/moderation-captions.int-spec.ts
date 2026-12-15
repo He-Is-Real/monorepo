@@ -35,6 +35,8 @@ class FakeCaptions implements BunnyCaptions {
   down = false;
   /** Runs while an upload is in flight, before it lands (another request racing it). */
   whileUploading: (() => Promise<void>) | null = null;
+  /** The next upload lands but its reply is an error (Bunny stored it, then failed). */
+  loseReply = false;
   on(video: string): string[] {
     return [...(this.has.get(video)?.keys() ?? [])].sort();
   }
@@ -54,6 +56,10 @@ class FakeCaptions implements BunnyCaptions {
     this.whileUploading = null;
     await racing?.();
     this.langs(video).set(lang, vtt);
+    if (this.loseReply) {
+      this.loseReply = false;
+      throw new CaptionsCallFailed('bunny_error');
+    }
   }
   async deleteCaptions(video: string, lang: string) {
     if (this.down) throw new CaptionsCallFailed('bunny_unreachable');
@@ -191,6 +197,7 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
   beforeEach(() => {
     captions.down = false;
     captions.whileUploading = null;
+    captions.loseReply = false;
     entries.length = 0;
   });
   afterAll(async () => {
@@ -254,6 +261,17 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
     expect((await decide(id, 'approve')).status).toBe(200);
     expect(await statusOf(migrator, id)).toBe('hidden');
     expect(captions.uploads.at(-1)).toMatchObject({ video, lang: 'en' });
+    expect(captions.on(video)).toEqual([]);
+  });
+
+  it('a Hide saved while an upload lands but answers an error leaves nothing at Bunny (REQ-TRN-022)', async () => {
+    const { id, video } = await sentVideo();
+    captions.loseReply = true;
+    captions.whileUploading = async () => {
+      expect((await decide(id, 'hide', { reason: NOTE })).status).toBe(200);
+    };
+    expect((await decide(id, 'approve')).status).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('hidden');
     expect(captions.on(video)).toEqual([]);
   });
 

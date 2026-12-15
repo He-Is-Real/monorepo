@@ -137,8 +137,8 @@ interface SyncOptions {
 }
 
 /**
- * Makes Bunny's captions on `target`'s video what it says (syncCaptions), then, after an upload,
- * reads that same video's file row again. A change saved while the upload was in flight (Hide,
+ * Makes Bunny's captions on `target`'s video what it says (syncCaptions), then, after an upload
+ * (a failed one too: Bunny may have stored it), reads that same video's file row again. A change saved while the upload was in flight (Hide,
  * Send back, an Edit that replaces the video) may have found nothing to delete before the upload
  * landed; if that video is no longer the published story's file with these captions, or can't
  * be read, its captions are deleted at once. Narrows the race to one read, not closed: the
@@ -152,7 +152,8 @@ export async function syncChecked(
   options: SyncOptions,
 ): Promise<CaptionsReport[]> {
   const report = await syncCaptions(bunny, target, options);
-  if (!report.uploaded) return [report];
+  // Any upload tried, even one that failed: Bunny may have stored it and lost the reply.
+  if (report.upload_ms === undefined) return [report];
   const after = await captionsWantedForVideo(db, target.videoId).catch(
     () => undefined,
   );
