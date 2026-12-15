@@ -100,11 +100,14 @@ function inertOutside(frame: HTMLElement): () => void {
  * lets go. While anything is in the top layer (a modal dialog such as the leave question, a
  * full-screen element, a popover) nothing is made inert: the browser already keeps focus in a
  * modal, and making it or its ancestors inert would leave it open with nothing pressable.
- * Checked again whenever a dialog or popover opens or closes, or one comes or goes.
+ * Checked again whenever a dialog opens or closes or one comes or goes (seen as changes to the
+ * page), and whenever a popover opens or closes (`toggle`) or full screen starts or ends
+ * (`fullscreenchange`), which change nothing on the page. When a dialog opening frees the page,
+ * focus moves into it if it isn't there already: its own first focus may have found it inert.
  */
 const frames: HTMLElement[] = [];
 let undo: (() => void) | null = null;
-let watch: MutationObserver | null = null;
+let stopWatching: (() => void) | null = null;
 
 function refresh() {
   undo?.();
@@ -113,31 +116,70 @@ function refresh() {
   if (top && !topLayerOpen()) undo = inertOutside(top);
 }
 
+/** The open dialog to focus: the modal one, or else one opened without it. */
+function openDialog(): HTMLElement | null {
+  for (const selector of ['dialog:modal', 'dialog[open]'])
+    try {
+      const found = document.querySelector<HTMLElement>(selector);
+      if (found) return found;
+    } catch {
+      // A browser that doesn't know the selector: try the next.
+    }
+  return null;
+}
+
+/** Focus into the dialog as it opens: its autofocus control, or else its first focusable one. */
+function focusInto(dialog: HTMLElement) {
+  if (dialog.contains(document.activeElement)) return;
+  const target =
+    dialog.querySelector<HTMLElement>('[autofocus]') ??
+    dialog.querySelector<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+  target?.focus();
+}
+
+function watchTopLayer(): () => void {
+  let held = topLayerOpen();
+  const check = () => {
+    const now = topLayerOpen();
+    if (now === held) return;
+    held = now;
+    const wasInert = undo !== null;
+    refresh();
+    if (now && wasInert) {
+      const dialog = openDialog();
+      if (dialog) focusInto(dialog);
+    }
+  };
+  const observer =
+    typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+  observer?.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    attributeFilter: ['open', 'popover'],
+  });
+  document.addEventListener('toggle', check, true);
+  document.addEventListener('fullscreenchange', check);
+  return () => {
+    observer?.disconnect();
+    document.removeEventListener('toggle', check, true);
+    document.removeEventListener('fullscreenchange', check);
+  };
+}
+
 function claimFullScreen(frame: HTMLElement): () => void {
   frames.push(frame);
-  if (!watch && typeof MutationObserver === 'function') {
-    let held = topLayerOpen();
-    watch = new MutationObserver(() => {
-      const now = topLayerOpen();
-      if (now === held) return;
-      held = now;
-      refresh();
-    });
-    watch.observe(document.body, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['open', 'popover'],
-    });
-  }
+  stopWatching ??= watchTopLayer();
   refresh();
   return () => {
     const at = frames.lastIndexOf(frame);
     if (at !== -1) frames.splice(at, 1);
     refresh();
     if (frames.length === 0) {
-      watch?.disconnect();
-      watch = null;
+      stopWatching?.();
+      stopWatching = null;
     }
   };
 }

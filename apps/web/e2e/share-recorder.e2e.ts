@@ -1113,7 +1113,7 @@ test.describe('the phone’s full-screen recorder', () => {
       const no = document.createElement('button');
       no.textContent = 'No';
       dialog.append(yes, no);
-      document.querySelector('header')!.append(dialog);
+      document.querySelector('header')?.append(dialog);
       dialog.showModal();
       yes.focus();
     });
