@@ -316,3 +316,56 @@ test('the phone menu stays open, focus where it was, when JavaScript arrives', a
   await expect(nav).toBeHidden();
   await expect(button).toBeFocused();
 });
+
+// A tap on Menu at the moment React takes over opens the menu too. React looks at the
+// disclosure, then swaps in the button; a tap between the two opened the disclosure just before
+// it was replaced, and the button's menu started shut. The tap here comes at the last moment of
+// that gap, every time: as the disclosure is taken off the page, its summary is tapped first.
+test('a tap on Menu just as JavaScript arrives opens the phone menu', async ({
+  page,
+}, info) => {
+  test.skip(
+    !['phone-320', 'iphone-se'].includes(info.project.name),
+    '320 and 375 px',
+  );
+  await page.addInitScript(() => {
+    // Every click on the disclosure's summary is counted: the test needs exactly one.
+    const counted = window as Window & { menuTaps?: number };
+    counted.menuTaps = 0;
+    document.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element).closest('[data-mobile-nav] summary'))
+          counted.menuTaps = (counted.menuTaps ?? 0) + 1;
+      },
+      true,
+    );
+    const remove = Node.prototype.removeChild;
+    let tapped = false;
+    Node.prototype.removeChild = function <T extends Node>(
+      this: Node,
+      child: T,
+    ): T {
+      if (
+        !tapped &&
+        child instanceof HTMLDetailsElement &&
+        child.matches('[data-mobile-nav]')
+      ) {
+        tapped = true;
+        child.querySelector('summary')?.click();
+      }
+      return remove.call(this, child) as T;
+    };
+  });
+  await page.goto('/about');
+  const button = page.getByRole('button', { name: 'Menu' });
+  await expect(button).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as Window & { menuTaps?: number }).menuTaps,
+    ),
+    'taps on Menu',
+  ).toBe(1);
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible();
+});
