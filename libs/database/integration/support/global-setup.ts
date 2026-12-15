@@ -30,6 +30,16 @@ export function pinnedSurrealImage(): string {
   return `${match[2] ?? match[1]}:${match[3]}`;
 }
 
+/**
+ * Removes a test's container with the unnamed volumes Docker made for it: the image declares /data
+ * and /logs, and `docker rm` alone leaves both behind, `--rm` or not. A named volume stays.
+ */
+export function removeTestContainer(container: string): void {
+  execFileSync('docker', ['rm', '--force', '--volumes', container], {
+    stdio: 'ignore',
+  });
+}
+
 async function waitForHealth(baseUrl: string, timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
@@ -81,9 +91,7 @@ export default async function globalSetup(
     ],
     { encoding: 'utf8' },
   ).trim();
-  const teardown = () => {
-    execFileSync('docker', ['rm', '--force', id], { stdio: 'ignore' });
-  };
+  const teardown = () => removeTestContainer(id);
   const port = execFileSync('docker', ['port', id, '8000/tcp'], {
     encoding: 'utf8',
   })

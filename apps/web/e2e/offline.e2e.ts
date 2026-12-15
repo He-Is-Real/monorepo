@@ -127,9 +127,15 @@ test('signed in, the offer to add this device’s hearts sits above the offline 
   await context.setOffline(true);
   await expect(line(page)).toHaveText('You’re offline.');
   await scrollToEnd(page);
-  const offer = await prompt.locator('> div').boundingBox();
-  const notice = await line(page).locator('> div').boundingBox();
-  expect(offer!.y + offer!.height).toBeLessThanOrEqual(notice!.y);
+  // The page lifts the offer once it has measured the line (bottom-area.tsx), a moment after the
+  // line's words are there.
+  await expect
+    .poll(async () => {
+      const offer = await prompt.locator('> div').boundingBox();
+      const notice = await line(page).locator('> div').boundingBox();
+      return notice!.y - (offer!.y + offer!.height);
+    }, 'the gap between the offer and the offline line under it')
+    .toBeGreaterThanOrEqual(0);
   for (const name of ['Not now', 'Add'])
     await expectUncovered(
       page,

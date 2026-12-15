@@ -178,16 +178,23 @@ FOR $s IN $stories {
     body: $s.body, primaryFormat: $s.primaryFormat,
     themeRefs: $s.themes.map(|$t| type::record('theme', $t))
   } RETURN NONE;
-  IF $s.media != NONE {
-    CREATE type::record('storyFile', $s.media.key) CONTENT object::extend($s.media.row, {
-      story: $story, person: $person }) RETURN NONE;
-    UPDATE $story SET mediaFile = type::record('storyFile', $s.media.key) RETURN NONE;
-  };
+  -- The picture first, as dev-seed: one set on an audio story that has its file already asks for a
+  -- new picture video.
   IF $s.image != NONE {
     CREATE type::record('storyFile', $s.image.key) CONTENT object::extend($s.image.row, {
       story: $story, person: $person }) RETURN NONE;
     UPDATE $story SET image = { file: type::record('storyFile', $s.image.key) }
       RETURN NONE;
+  };
+  IF $s.media != NONE {
+    CREATE type::record('storyFile', $s.media.key) CONTENT object::extend($s.media.row, {
+      story: $story, person: $person }) RETURN NONE;
+    UPDATE $story SET mediaFile = type::record('storyFile', $s.media.key) RETURN NONE;
+    -- Bunny shows the story's picture for this file: approval needs it recorded.
+    IF $s.image != NONE {
+      UPDATE type::record('storyFile', $s.media.key)
+        SET thumbnailOf = type::record('storyFile', $s.image.key) RETURN NONE;
+    };
   };
   FOR $step IN $s.steps {
     CREATE storyStatusLog CONTENT {

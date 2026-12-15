@@ -3,6 +3,7 @@
 import {
   type CSSProperties,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -133,6 +134,14 @@ export function CardPlayer({
     }
   }, [shown]);
 
+  // PlayerFrame can swap its frame for a new one, and focus in the old one is lost with it: the
+  // new one takes it, unless the person has moved on. In development that is every time: React's
+  // Strict Mode sets the player up twice.
+  const holdFrame = useCallback((el: HTMLIFrameElement | null) => {
+    frame.current = el;
+    if (document.activeElement === document.body) el?.focus();
+  }, []);
+
   // Escape closes the player while focus is in this card (not inside the player's own frame:
   // its keys stay there). Closing is the only way out besides another card.
   useEffect(() => {
@@ -219,7 +228,7 @@ export function CardPlayer({
           </svg>
         </button>
         <PlayerFrame
-          ref={frame}
+          ref={holdFrame}
           src={shown}
           title={`${kind}: ${title}`}
           allow={`autoplay; ${PLAYER_ALLOW}`}

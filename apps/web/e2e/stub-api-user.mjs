@@ -2971,8 +2971,10 @@ async function handle(req, res) {
 
 // A client that drops its connection part-way (a test ending, the browser cancelling) ends that
 // one request: its body read fails or the response can't be written, and the request is closed
-// instead of the error taking the whole stub down for every later test.
-createServer((req, res) => {
+// instead of the error taking the whole stub down for every later test. The stub never ends an idle
+// connection itself: ending one as a test sends its next request on it fails that request with
+// "socket hang up" (stub-disconnect.e2e.ts).
+createServer({ keepAliveTimeout: 0 }, (req, res) => {
   req.on('error', () => res.destroy());
   res.on('error', () => res.destroy());
   handle(req, res).catch(() => res.destroy());

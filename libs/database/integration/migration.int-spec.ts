@@ -7,7 +7,10 @@ import { join } from 'node:path';
 import { Surreal } from 'surrealdb';
 import type { SecretsService } from '@heisreal/secrets';
 import { connectDatabase } from '../src/lib/database.module';
-import { pinnedSurrealImage } from './support/global-setup';
+import {
+  pinnedSurrealImage,
+  removeTestContainer,
+} from './support/global-setup';
 import { surrealTestLogin } from './support/login';
 import { step } from './support/world';
 import {
@@ -1856,8 +1859,7 @@ const hasDocker = (() => {
       }
       return `ws://127.0.0.1:${port}`;
     }
-    const stop = () =>
-      execFileSync('docker', ['rm', '--force', name], { stdio: 'ignore' });
+    const stop = () => removeTestContainer(name);
     /**
      * Restart with an init script; the new handle keeps the credentials. Connections opened
      * before are NOT closed here: only the restart may end them.
