@@ -100,7 +100,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     },
   );
 
-  it('answers 503 service_restarting and a failing health check when the database is down, and logs both as restarting, the health check’s failure on its own request’s event (SB31)', async () => {
+  it('answers 503 service_restarting and a failing health check when the database is down, and logs both as restarting, the health check’s failure on its own request’s event', async () => {
     const closed = await t.service('api_public_read');
     await closed.close();
     const events: Record<string, unknown>[] = [];
@@ -156,7 +156,7 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
         });
       }
       // The health check's own failure is on its request's event (its kind, never the
-      // database's text, and the timed query), never a line of its own (SB31).
+      // database's text, and the timed query), never a line of its own.
       const healthEvent = events.find(
         (e) => (e['http'] as { route?: string }).route === '/health',
       );

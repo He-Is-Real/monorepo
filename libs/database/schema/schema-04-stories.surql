@@ -1630,7 +1630,7 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
     ELSE { fn::person::live($after.person) };
   };
 -- After a change to a file:
--- - a resume or a replayed picture request (renewedAt; a picture's since SB24): the link is
+-- - a resume or a replayed picture request (renewedAt, a video's or a picture's): the link is
 --   signed again only if this commits. The story must still be the person's, editable and
 --   showing this file (its media file or its picture), and the person must have the latest
 --   terms of use and testimony consent, as for a new upload (plan 4e). The fence makes it

@@ -1,6 +1,6 @@
 /**
  * A service start-up whose port is already taken, run as its own process by
- * `failed-to-start.spec.ts` (SB27): the services' main.ts bootstrap (`START_UP_OPTIONS`,
+ * `failed-to-start.spec.ts`: the services' main.ts bootstrap (`START_UP_OPTIONS`,
  * `failedToStart`, then `listen` and its `failedToListen`) with a module that starts fine. The
  * port is held by this process before the app asks for it.
  */

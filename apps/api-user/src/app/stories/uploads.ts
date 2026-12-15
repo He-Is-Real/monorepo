@@ -327,7 +327,7 @@ export class Uploads {
    * Another attempt with this key had committed first, with picture `granted`. Its row is
    * renewed before the PUT is signed again, as a video's resume is, so the moderators' wait
    * (fn::story::approval_wait: the last link signed plus its 10 minutes) runs from this new
-   * link, not the first one (SB24).
+   * link, not the first one.
    */
   private async checkReplayedImage(
     person: SurrealQueryable,

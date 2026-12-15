@@ -17,7 +17,7 @@ export class DatabaseHealthService {
    * Runs a trivial authenticated query, so both reachability and the service's credentials are
    * verified. Timed on the request's event (`db`, as `health`); a failure is a field on that
    * event, `error.name` (its kind: `TimeoutError` or the SDK's error name, never its text), not a
-   * line of its own (SB31; the writing-logs skill: lines inside a request are folded into its
+   * line of its own (the writing-logs skill: lines inside a request are folded into its
    * event). The health route records the rest of the failure (`error.type`, `code`).
    */
   async check(timeoutMs = HEALTH_CHECK_TIMEOUT_MS): Promise<DatabaseStatus> {

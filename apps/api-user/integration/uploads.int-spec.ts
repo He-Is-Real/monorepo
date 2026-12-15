@@ -1155,7 +1155,7 @@ describe('video and audio uploads', () => {
     expect(again.body.uploadUrl).toEqual(expect.any(String));
   });
 
-  it('a replayed picture request renews its row, so the moderators’ wait runs from the fresh link (SB24; Joel, 2026-11-07)', async () => {
+  it('a replayed picture request renews its row, so the moderators’ wait runs from the fresh link (Joel, 2026-11-07)', async () => {
     await person('ren');
     const created = await call('POST', '/v1/stories', 'ren', {
       body: { title: 'Words', primaryFormat: 'written', body: 'x'.repeat(250) },

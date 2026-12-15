@@ -380,7 +380,7 @@ describe('moderation, the decisions (api-admin)', () => {
     );
   });
 
-  it('a moderator’s own decision sent again (a retry after a lost answer) succeeds quietly, writing nothing; their own different decision is told the story changed (SB25; REQ-MOD-062, REQ-MOD-063)', async () => {
+  it('a moderator’s own decision sent again (a retry after a lost answer) succeeds quietly, writing nothing; their own different decision is told the story changed (REQ-MOD-062, REQ-MOD-063)', async () => {
     const id = await waiting();
     const { tag } = await open(id);
     const note = { feedbackToSubmitter: NOTE };

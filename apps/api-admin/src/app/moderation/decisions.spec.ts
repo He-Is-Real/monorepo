@@ -12,7 +12,7 @@ describe('decisionProblem', () => {
   const dbError = (message: string) =>
     new DatabaseQueryError(message, 0, 'decide');
 
-  it('says another moderator decided only when the database says so (SB25; REQ-MOD-062)', () => {
+  it('says another moderator decided only when the database says so (REQ-MOD-062)', () => {
     const decided = decisionProblem(
       dbError('An error occurred: moderation_cmd:decided'),
     );
@@ -22,7 +22,7 @@ describe('decisionProblem', () => {
     });
   });
 
-  it('a database clash still there after its retries is the normal error, never "another moderator has already decided" (SB25)', () => {
+  it('a database clash still there after its retries is the normal error, never "another moderator has already decided"', () => {
     const clash = dbError(
       'Transaction conflict: Resource busy. This transaction can be retried',
     );

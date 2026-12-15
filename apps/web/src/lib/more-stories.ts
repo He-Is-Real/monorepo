@@ -7,7 +7,7 @@ export type MoreStories =
   /**
    * `noAnswer`: the request got no answer (offline, too slow); otherwise the site answered with
    * an error. `reference`: the one the load sent as its `traceparent`, so the message shows the
-   * reference web's log line for it carries (REQ-ERR-010, SB29).
+   * reference web's log line for it carries (REQ-ERR-010).
    */
   | Unanswered;
 

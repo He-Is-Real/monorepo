@@ -137,7 +137,7 @@ export function decisionProblem(err: unknown): unknown {
     return new NotFoundException();
   }
   // Only the database's own word for another moderator's decision. A clash still there after
-  // its retries (retryOnConflict) is not one: it is the normal error (SB25).
+  // its retries (retryOnConflict) is not one: it is the normal error.
   if (message.includes('moderation_cmd:decided')) {
     return new ConflictException({
       code: 'already_decided',

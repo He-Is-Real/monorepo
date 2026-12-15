@@ -110,7 +110,7 @@ describe('the story count of a search (LG-2g)', () => {
     );
   });
 
-  it('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, and their own count (SB31; LG-2, LG-2g)', () => {
+  it('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, and their own count (LG-2, LG-2g)', () => {
     const walking = search('walking');
     const other = search('nothing-matches-this');
     const walkingRender = renderPass(walking);

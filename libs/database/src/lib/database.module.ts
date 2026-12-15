@@ -231,19 +231,23 @@ export function failedToStart(err: unknown): never {
  * A service started (`NestFactory.create` resolved, its logs flushed) but what follows failed,
  * most often `listen` (the port taken or not allowed): exits with code 1 after one CRITICAL
  * `startup` line with the error's type, its system code (`EADDRINUSE`) and `stack_trace`, so the
- * failure is the shared JSON format, never Node's plain unhandled-rejection dump (SB27). Each
+ * failure is the shared JSON format, never Node's plain unhandled-rejection dump. Each
  * service's main.ts ends `bootstrap().catch(failedToListen)`.
  */
 export function failedToListen(err: unknown): never {
   const code = (err as { code?: unknown } | null)?.code;
-  writeLog('CRITICAL', 'The service couldn’t open its port or finish starting; stopping', {
-    event: 'startup',
-    error: {
-      type: err instanceof Error ? err.name : 'Error',
-      code: typeof code === 'string' ? code : undefined,
+  writeLog(
+    'CRITICAL',
+    'The service couldn’t open its port or finish starting; stopping',
+    {
+      event: 'startup',
+      error: {
+        type: err instanceof Error ? err.name : 'Error',
+        code: typeof code === 'string' ? code : undefined,
+      },
+      stack_trace: err instanceof Error ? err.stack : String(err),
     },
-    stack_trace: err instanceof Error ? err.stack : String(err),
-  });
+  );
   process.exit(1);
 }
 

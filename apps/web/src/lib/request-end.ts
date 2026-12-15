@@ -31,7 +31,7 @@ import type {
  *   span's child, and `onRequestError` must name the same span. Never by trace id alone: a
  *   visitor can send the same `traceparent` on several requests, and Next gives each its own
  *   proxy pass, so requests sharing a trace are each held and written with their own page's
- *   route, result, time and story count, never another's (SB31).
+ *   route, result, time and story count, never another's.
  * - **No status.** Next sends a page's status with its first bytes and then sets the result it
  *   finds later (a missing story is sent as 200 with the "not found" page), and every page here is
  *   streamed, so the status sent isn't known: `http.status_code` is left off. `outcome` is the

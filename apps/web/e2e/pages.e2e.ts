@@ -599,7 +599,7 @@ test.describe('behaviour', () => {
     ).toBeVisible();
     await expect(page.getByText(/couldn’t reach/)).toHaveCount(0);
     await expect(page.getByText('Loading more stories…')).toHaveCount(0);
-    // The reference shown is the one the load sent, which web's log line for it carries (SB29).
+    // The reference shown is the one the load sent, which web's log line for it carries.
     expect(sent).not.toBe('');
     expect(await shownReference(page.locator('main'))).toBe(sent);
     // At the end of the list again, nothing is asked for until the reader says so.

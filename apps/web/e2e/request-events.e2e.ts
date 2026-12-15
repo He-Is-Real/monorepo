@@ -219,7 +219,7 @@ function openRequest(
   };
 }
 
-test('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, never the other’s (LG-2, SB31)', async () => {
+test('two requests in flight with one visitor-sent trace each get their own page’s route, result and time, never the other’s (LG-2)', async () => {
   // A visitor can send the same traceparent on several requests. Both requests here stay open
   // until the test ends their bodies, so neither page can end first, whatever the load.
   const traceparent = '00-0123456789abcdef0123456789abcdef-0123456789abcdef-01';

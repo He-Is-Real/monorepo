@@ -63,7 +63,7 @@ describe('a refused database sign-in at start-up', () => {
 });
 
 /**
- * SB27: a service that started but can't open its port (taken, or not allowed) exits 1 with one
+ * A service that started but can't open its port (taken, or not allowed) exits 1 with one
  * JSON line saying so, never Node's plain unhandled-rejection dump (the logging rules: every
  * line is the shared JSON format).
  */

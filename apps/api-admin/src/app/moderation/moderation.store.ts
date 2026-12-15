@@ -238,7 +238,7 @@ export interface EntryRow {
  * moderator's entry is the newest (the contract: another moderator's decision), else "changed".
  * The same decision sent again by the same moderator (a retry after a lost answer: the entry
  * right after the one reviewed is theirs, with the same action and note) writes nothing and
- * answers as the first did (SB25); their own different decision is "changed". Answers
+ * answers as the first did; their own different decision is "changed". Answers
  * the story's version and what the next decision names. The table's permissions let api-admin
  * create only the six moderator actions; a refused create writes nothing and answers empty (no
  * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
