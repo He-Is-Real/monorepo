@@ -29,6 +29,8 @@ beforeEach(() => {
     unobserve = () => undefined;
     disconnect = () => undefined;
   };
+  mockRefresh.mockClear();
+  jest.mocked(loadAnswered).mockClear();
   jest.mocked(loadAnswered).mockResolvedValue({
     ok: true,
     value: { src: `https://player.example/embed/1?expires=${EXPIRES}` },
@@ -85,8 +87,30 @@ it.each(MODES)(
   },
 );
 
-// The browser's kept page comes back after the player's link has expired: the player is taken
-// away while the page is read again, then a new one is there. Nobody pressed anything.
+/** The browser's kept page comes back after the player's link has expired. */
+async function comesBackExpired() {
+  jest.spyOn(Date, 'now').mockReturnValue((EXPIRES + 1) * 1000);
+  let give: (answer: Awaited<ReturnType<typeof loadAnswered>>) => void = () =>
+    undefined;
+  jest
+    .mocked(loadAnswered)
+    .mockReturnValue(new Promise((done) => (give = done)));
+  await act(async () => {
+    window.dispatchEvent(
+      Object.assign(new Event('pageshow'), { persisted: true }),
+    );
+  });
+  expect(host.querySelector('iframe')).toBeNull();
+  return (answer: Parameters<typeof give>[0]) => act(async () => give(answer));
+}
+const NEW_LINK = `https://player.example/embed/1?expires=${EXPIRES + 21_600}`;
+const newLink = {
+  ok: true,
+  value: { src: `${NEW_LINK}&autoplay=true` },
+} as const;
+
+// The player is taken away while a new link is asked for, then a new one is there. Nobody
+// pressed anything.
 describe.each(MODES)('a renewed player: %s', (_, strict) => {
   it.each([
     ['the person had moved on', true],
@@ -95,22 +119,44 @@ describe.each(MODES)('a renewed player: %s', (_, strict) => {
     const old = await play(strict);
     if (movedOn) old.blur();
     const focus = jest.spyOn(HTMLElement.prototype, 'focus');
-    jest.spyOn(Date, 'now').mockReturnValue((EXPIRES + 1) * 1000);
-    let read: () => void = () => undefined;
-    mockRefresh.mockReturnValue(new Promise<void>((done) => (read = done)));
-
-    await act(async () => {
-      window.dispatchEvent(
-        Object.assign(new Event('pageshow'), { persisted: true }),
-      );
-    });
-    expect(host.querySelector('iframe')).toBeNull();
-    await act(async () => read());
+    const answer = await comesBackExpired();
+    await answer(newLink);
     const renewed = host.querySelector('iframe');
     expect(renewed).not.toBeNull();
     expect(renewed).not.toBe(old);
+    expect(renewed?.src).toBe(`${NEW_LINK}&autoplay=false&preload=false`);
+    expect(mockRefresh).not.toHaveBeenCalled();
     // Focusing is what would scroll the page to the player.
     expect(focus).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('says so when the story has gone meanwhile', async () => {
+    await play(strict);
+    const answer = await comesBackExpired();
+    await answer({ ok: true, value: 'gone' });
+    expect(host.querySelector('iframe')).toBeNull();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      'This story isn’t available any more.',
+    );
+  });
+
+  it('stays closed when it was closed while its new link was asked for, and pressing play again takes the focus', async () => {
+    await play(strict);
+    const answer = await comesBackExpired();
+    await press('Close player');
+    await answer(newLink);
+    expect(host.querySelector('iframe')).toBeNull();
+    jest.mocked(loadAnswered).mockResolvedValue(newLink);
+    await press('Play A story');
+    expect(host.querySelector('iframe')?.src).toBe(newLink.value.src);
+    expect(document.activeElement).toBe(host.querySelector('iframe'));
+  });
+});
+
+it('a link just asked for is played even when the browser’s clock is hours fast (REQ-BRW-030)', async () => {
+  jest.spyOn(Date, 'now').mockReturnValue((EXPIRES + 1) * 1000);
+  await play(false);
+  expect(loadAnswered).toHaveBeenCalledTimes(1);
+  expect(mockRefresh).not.toHaveBeenCalled();
 });

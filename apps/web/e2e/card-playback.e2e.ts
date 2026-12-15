@@ -375,6 +375,78 @@ test.describe('behaviour', () => {
     expect(rereads).toBe(1);
   });
 
+  // A playing card asked for its link itself, so reading the page again brings it no new one
+  // (Home and Related keep their cards; the Stories list starts again). `pageshow`: as above.
+  test('a card left playing on a page the browser itself kept, back after its player link has expired, gets a new link, once, unstarted, and leaves focus and scroll alone (REQ-BRW-030, REQ-BRW-045)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const start = Date.now();
+    // The card's links as signed `hoursLater`, each lasting 6 hours; later ones wait for `answer`.
+    let hoursLater = 0;
+    let asked = 0;
+    let answer = () => undefined as void;
+    const answered = new Promise<void>((r) => (answer = r));
+    await page.route(
+      (url) => url.pathname === '/card-player',
+      async (route) => {
+        asked++;
+        if (asked > 1) await answered;
+        const response = await route.fetch();
+        const src = new URL(((await response.json()) as { src: string }).src);
+        src.searchParams.set(
+          'expires',
+          String(Math.floor(start / 1000) + (hoursLater + 6) * 3600),
+        );
+        await route.fulfill({ response, json: { src: src.href } });
+      },
+    );
+    await page.goto('/');
+    const frame = page.locator('[data-card-playing] iframe');
+    const link = async () =>
+      new URL((await frame.getAttribute('src')) ?? '').searchParams;
+    const comesBack = () =>
+      page.evaluate(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent('pageshow', { persisted: true }),
+        );
+      });
+    await page
+      .getByRole('button', { name: /^Play / })
+      .first()
+      .click();
+    await expect(frame).toBeFocused();
+    expect((await link()).get('autoplay')).toBe('true');
+    // Its link still good: it stays as it is.
+    await comesBack();
+    await expect(frame).toBeVisible();
+    expect(asked).toBe(1);
+
+    // The person had moved on, to the top of the page.
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement).blur();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await page.clock.fastForward('07:00:00');
+    hoursLater = 7;
+    await comesBack();
+    await expect(frame).toHaveCount(0);
+    await comesBack();
+    answer();
+    await expect(frame).toHaveCount(1);
+    const now = await page.evaluate(() => Math.floor(Date.now() / 1000));
+    expect(Number((await link()).get('expires'))).toBeGreaterThan(now);
+    expect((await link()).get('autoplay')).toBe('false');
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+      'BODY',
+    );
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    // Shown again with the new link: nothing more to ask.
+    await comesBack();
+    await expect(frame).toHaveCount(1);
+    expect(asked).toBe(2);
+  });
+
   test('a playing card’s Close is a real target: the heart steps aside while it plays', async ({
     page,
   }) => {
