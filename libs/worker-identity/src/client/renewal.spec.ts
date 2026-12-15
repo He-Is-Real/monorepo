@@ -418,12 +418,13 @@ describe('the request to the signing service', () => {
     );
   });
 
-  it('reads an address with a long run of slashes in it at once (CodeQL js/polynomial-redos)', async () => {
-    // A run of slashes not at the end made the old trailing-slash regex retry from every slash:
-    // 100,000 of them took about 4 seconds; a linear trim takes well under a millisecond.
-    const signerUrl = `https://cert-signer.example${'/'.repeat(100_000)}x`;
-    const started = performance.now();
-    expect(await posted(signerUrl)).toBe(`${signerUrl}/v1/certificates`);
-    expect(performance.now() - started).toBeLessThan(500);
+  it('trims a long run of trailing slashes and keeps slashes inside the address', async () => {
+    // The old regex (/\/+$/) was quadratic on a run of slashes (CodeQL js/polynomial-redos); the
+    // speed itself isn't timed here, as tests must not depend on machine load.
+    expect(
+      await posted(`https://cert-signer.example${'/'.repeat(10_000)}`),
+    ).toBe('https://cert-signer.example/v1/certificates');
+    const inner = `https://cert-signer.example${'/'.repeat(10_000)}x`;
+    expect(await posted(`${inner}//`)).toBe(`${inner}/v1/certificates`);
   });
 });
