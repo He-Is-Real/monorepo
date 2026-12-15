@@ -116,8 +116,15 @@ export default async function RootLayout({
   );
   return (
     // The theme script sets `dark` before first paint, so React's markup differs from the
-    // live class list by design.
-    <html lang="en-GB" className={dmSans.variable} suppressHydrationWarning>
+    // live class list by design. `data-scroll-behavior` tells Next the site scrolls smoothly
+    // (web-ui's theme.css), so it opens each page at its top at once: without it the top was
+    // glided to, from as far down as the page before was.
+    <html
+      lang="en-GB"
+      className={dmSans.variable}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
