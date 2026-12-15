@@ -18,6 +18,9 @@ const nextConfig = {
   // layout's `connection()`), so nothing is saved at build time.
   cacheComponents: true,
   partialPrefetching: true,
+  // Rendering per request is meant (above), so `next dev` doesn't report each page for it. Only a
+  // page that asks for the check (`export const instant = true`) gets it.
+  experimental: { instantInsights: { validationLevel: 'manual-warning' } },
   // The most the saved pages take in each server's memory (512 MiB on Cloud Run): least recently
   // used first out. Next's default, written down.
   cacheMaxMemorySize: 50 * 1024 * 1024,
