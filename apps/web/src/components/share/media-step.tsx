@@ -9,8 +9,8 @@ import {
 } from '@heisreal/web-ui';
 import type { MediaFacts } from '@/lib/video-shape';
 import { ImagePanel, type ThumbnailVideo } from './image-panel';
-import { type MyStory, type ShareApi } from './share-api';
-import { useTitleField } from './title-field';
+import { type MyStory, type ShareApi, TITLE_MAX } from './share-api';
+import { useLimitedField } from './limited-field';
 import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -58,7 +58,7 @@ export function MediaStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
-  const titleField = useTitleField(draft.fields.title, (title) =>
+  const titleField = useLimitedField(draft.fields.title, TITLE_MAX, (title) =>
     draft.update({ title }),
   );
   const format = draft.format === 'audio' ? 'audio' : 'video';

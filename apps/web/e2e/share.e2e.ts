@@ -267,6 +267,10 @@ async function createHeld(page: Page): Promise<() => void> {
     'offline',
   );
   await headerLink(page, 'About');
+  // Arrived before anything else happens: while it loads, a lost connection makes Next
+  // load the whole page again, ending the create on its way, and a menu opened again closes when
+  // the page arrives.
+  await expect(page).toHaveURL(/\/about$/);
   await page.unroute(create);
   let release = () => undefined as void;
   const released = new Promise<void>((r) => (release = r));
@@ -829,6 +833,68 @@ test.describe('behaviour', () => {
     expect((await me.stories())[0].title).toBe(`${start}你`);
   });
 
+  // Reload puts the latest version on the page; a word begun in the title while that version was
+  // still on its way ended by saving the old title over it.
+  test('a word being composed in the title as Reload brings the latest version never puts the old title back (REQ-SAV-006, REQ-SAV-001)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'composition is driven through CDP');
+    const me = await person(page, request, SIGNED_UP);
+    await refusedSave(page, me);
+    const [{ id }] = await me.stories();
+    let arrive = () => undefined as void;
+    const arrived = new Promise<void>((r) => (arrive = r));
+    let reads = 0;
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/${id}`,
+      async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback();
+        reads++;
+        await arrived;
+        return route.fallback();
+      },
+    );
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await expect.poll(() => reads).toBe(1);
+    const title = field(page, 'Title');
+    await title.focus();
+    await page.keyboard.press('End');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', {
+      text: 'ni',
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await expect(title).toHaveValue('My new titleni');
+    arrive();
+    // The story's text is the latest version's: it has arrived.
+    await expect(field(page, 'Your story')).toHaveValue(`${TEXT} Theirs.`);
+    await expect(title).toHaveValue('From my phone');
+    // The keyboard goes on. Chromium ended the word begun on the old title as that was replaced,
+    // and begins a new one (`compositionstart`): it goes on the latest title, never the old one.
+    for (const text of ['nih', 'nihao'])
+      await cdp.send('Input.imeSetComposition', {
+        text,
+        selectionStart: text.length,
+        selectionEnd: text.length,
+      });
+    await cdp.send('Input.insertText', { text: '你好' });
+    await expect(title).toHaveValue('From my phone你好');
+    await title.blur();
+    await expect(title).toHaveValue('From my phone你好');
+    // What is typed after it is saved, on the latest title.
+    await title.focus();
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await expect(title).toHaveValue('From my phone你好!');
+    await saved(page);
+    await expect
+      .poll(async () => (await me.stories())[0].title)
+      .toBe('From my phone你好!');
+  });
+
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,
@@ -861,10 +927,8 @@ test.describe('behaviour', () => {
       settings: { storyTextMin: 50, storyTextMax: 400 },
     });
     await toWrite(page);
-    await expect(page.getByLabel('Your story')).toHaveAttribute(
-      'maxlength',
-      '400',
-    );
+    await page.getByLabel('Your story').fill('x'.repeat(401));
+    await expect(page.getByLabel('Your story')).toHaveValue('x'.repeat(400));
     await page.getByLabel('Title').fill('Short and allowed');
     await page.getByLabel('Your story').fill('x'.repeat(60));
     await expect(
@@ -1717,6 +1781,65 @@ test.describe('behaviour', () => {
     expect(await closeAsks(page)).toBeNull();
   });
 
+  // The wait takes no typing (the fields are read-only). Phone keyboards and
+  // other-language keyboards send words without key presses (an inserted text, a composition),
+  // so they are checked here too: none of their words show while it waits, as none could be
+  // kept, and once it has caught up the same input is kept and saved.
+  test('while the page waits for the create on its way, a phone keyboard’s and an other-language keyboard’s words change nothing; once it has caught up, they are kept and saved (REQ-SAV-007, REQ-SHR-034)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'keyboards through Chromium’s CDP');
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    await backToWriting(page, false);
+    const story = field(page, 'Your story');
+    const typed = `${TEXT} Typed after.`;
+    const cdp = await page.context().newCDPSession(page);
+    /** A phone keyboard's word, then a word composed on a Chinese keyboard, at the end. */
+    const keyboards = async () => {
+      await story.evaluate((el: HTMLTextAreaElement) => {
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+      });
+      await cdp.send('Input.insertText', { text: ' Phone' });
+      await cdp.send('Input.imeSetComposition', {
+        text: 'ni',
+        selectionStart: 2,
+        selectionEnd: 2,
+      });
+      await cdp.send('Input.insertText', { text: '你' });
+    };
+    // Again if the share page restarts from its first step under it (backToWriting): the create
+    // is still on its way, so the page waits again.
+    await expect(async () => {
+      if (!(await story.isVisible())) await backToWriting(page, false);
+      await expect(story).toHaveAttribute('readonly', { timeout: 1_000 });
+      await keyboards();
+      await expect(story).toHaveValue(typed, { timeout: 1_000 });
+      await expect(page.locator('[data-save-state]')).toHaveAttribute(
+        'data-save-state',
+        'saving',
+        { timeout: 1_000 },
+      );
+    }).toPass();
+
+    release();
+    await expect(story).not.toHaveAttribute('readonly');
+    await expect(story).toHaveValue(typed);
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([typed]);
+    await keyboards();
+    await expect(story).toHaveValue(`${typed} Phone你`);
+    await saved(page);
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${typed} Phone你`,
+    ]);
+    await expect(askedToReload(page)).toHaveCount(0);
+  });
+
   test('back on the share page after a story was created by itself and its words saved: carrying on saves, with no ask to reload (REQ-SAV-007, REQ-SAV-001)', async ({
     page,
     request,
@@ -1735,6 +1858,103 @@ test.describe('behaviour', () => {
     expect((await me.stories()).map((x) => x.body)).toEqual([
       `${TEXT} And carried on.`,
     ]);
+  });
+
+  // The story was created and saved from another page, and the share page comes back holding it as
+  // it was left: not created. It reads the story first; whatever happens to that read, it goes on
+  // from the story already made, never by creating it again (the answer, replayed, has the first
+  // version, and saving on that is refused as changed elsewhere).
+  for (const how of ['answers after Continue is pressed', 'fails'] as const) {
+    test(`back on the share page after a story was created and saved by itself, when its read ${how}: it is never created again, and nothing asks to reload (REQ-SAV-007, REQ-SAV-001, REQ-SAV-003)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      const release = await createHeld(page);
+      release();
+      await expect
+        .poll(async () => (await me.stories()).map((x) => x.body))
+        .toEqual([`${TEXT} Typed after.`]);
+      await expect.poll(() => unsavedLeft(page)).toBe(false);
+      const [{ id }] = await me.stories();
+
+      const creates: string[] = [];
+      const refusals: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && r.url() === `${STUB_USER_URL}/v1/stories`)
+          creates.push(r.url());
+      });
+      page.on('response', (r) => {
+        if (r.status() === 412) refusals.push(r.url());
+      });
+      let answer = () => undefined as void;
+      const answered = new Promise<void>((r) => (answer = r));
+      let reads = 0;
+      await page.route(
+        `${STUB_USER_URL}/v1/account/stories/${id}`,
+        async (route) => {
+          if (route.request().method() !== 'GET') return route.fallback();
+          reads++;
+          if (how === 'fails' && reads === 1)
+            return route.abort('connectionrefused');
+          if (how !== 'fails') await answered;
+          return route.fallback();
+        },
+      );
+
+      await headerLink(page, 'Share your story');
+      const carryOn = page.getByRole('button', {
+        name: 'Continue “Written offline”',
+      });
+      await expect(carryOn).toBeVisible();
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      if (how === 'answers after Continue is pressed') await carryOn.click();
+      answer();
+      await writeAndSave(page, true, `${TEXT} And carried on.`);
+      await expect(askedToReload(page)).toHaveCount(0);
+      expect((await me.stories()).map((x) => x.body)).toEqual([
+        `${TEXT} And carried on.`,
+      ]);
+      expect(creates).toEqual([]);
+      expect(refusals).toEqual([]);
+    });
+  }
+
+  test('back on the share page after a story was created and saved by itself, then changed on another device, when its read fails: it asks to reload and overwrites nothing (REQ-SAV-001, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    release();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed after.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, {
+      body: `${TEXT} From my phone.`,
+    });
+    let reads = 0;
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/${story.id}`,
+      (route) =>
+        route.request().method() === 'GET' && ++reads === 1
+          ? route.abort('connectionrefused')
+          : route.fallback(),
+    );
+    const refused = page.waitForResponse((r) => r.status() === 412);
+    await headerLink(page, 'Share your story');
+    await refused;
+    await backToWriting(page, true);
+    await expect(askedToReload(page)).toBeVisible();
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${TEXT} From my phone.`,
+    ]);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} From my phone.`,
+    );
   });
 
   test('back online again while the save after a create is on its way: still one save at a time, and nothing asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({

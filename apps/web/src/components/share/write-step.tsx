@@ -9,8 +9,8 @@ import {
   Textarea,
 } from '@heisreal/web-ui';
 import { ImagePanel } from './image-panel';
-import { type ShareApi } from './share-api';
-import { useTitleField } from './title-field';
+import { type ShareApi, TITLE_MAX } from './share-api';
+import { useLimitedField } from './limited-field';
 import { type HeadingRef, useLimits } from './share-steps';
 import { isEmpty, writeProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -40,8 +40,13 @@ export function WriteStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
-  const titleField = useTitleField(draft.fields.title, (title) =>
+  const titleField = useLimitedField(draft.fields.title, TITLE_MAX, (title) =>
     draft.update({ title }),
+  );
+  const bodyField = useLimitedField<HTMLTextAreaElement>(
+    draft.fields.body,
+    limits.storyText.max,
+    (body) => draft.update({ body }),
   );
   const earlier = useEarlierPicture(
     calls,
@@ -107,10 +112,8 @@ export function WriteStep({
             <FieldLabel>Your story</FieldLabel>
             <Textarea
               className="min-h-72"
-              maxLength={limits.storyText.max}
-              value={draft.fields.body}
               readOnly={draft.catchingUp}
-              onChange={(e) => draft.update({ body: e.target.value })}
+              {...bodyField}
             />
             <FieldHint className="mt-1">
               {length.toLocaleString('en-GB')} /{' '}

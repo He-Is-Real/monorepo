@@ -28,7 +28,7 @@ import {
   type StoryFields,
   type StoryFormat,
 } from './share-api';
-import { noteCreated, noteSaved } from './draft-known';
+import { behind, idOf, noteCreated, noteSaved } from './draft-known';
 import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
 import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
@@ -387,6 +387,47 @@ export async function saveDraft({
       return refused(err, draftId, retried);
     }
   };
+  /**
+   * This tab created or saved the draft since the page took it (draft-known.ts), and the page
+   * never got that: its read when shown again failed, or another one overtook it
+   * (draft-catch-up.ts). The save goes on from the story as made, with the page's words: creating
+   * it again would be answered with its first version, and saving on an old version refused, as if
+   * changed elsewhere. A story really changed elsewhere since keeps the version this tab knew, so
+   * the save is refused and asks to reload (REQ-SAV-001).
+   */
+  const goOnFromKnown = async (s: Stored): Promise<false | 'next'> => {
+    const id = idOf(owner, s);
+    const known = id === null ? null : readKnown(owner, id);
+    if (id === null || !known) return false;
+    setStatus('saving');
+    const story = await api.story(id);
+    if (!here() || moved()) return false;
+    if (story.status !== 'editing') {
+      forgetSubmitted(owner, id);
+      setStatus('submitted');
+      return false;
+    }
+    const now = state.current;
+    if (now.draftId === null) {
+      follow(owner, null, id);
+      removeStored(owner, null);
+      token.id = id; // the same draft, now with its id
+    }
+    const base = story.version === known.version ? asRead(now, story) : now;
+    commit(
+      {
+        ...base,
+        local: now.local,
+        draftId: id,
+        version: known.version,
+        createKey: null,
+        createSent: null,
+        format: story.primaryFormat,
+      },
+      hold,
+    );
+    return 'next';
+  };
   // A refused save gets one check and, if nothing changed, one more try: counted apart from
   // the rounds below, as for every other write of the story (KC-24).
   let retried = false;
@@ -394,9 +435,11 @@ export async function saveDraft({
   for (let round = 0; round < MAX_TRIES; round++) {
     if (!alive.current || conflict.current || moved()) return false;
     const s = state.current;
-    const step = s.draftId
-      ? await save(s, s.draftId, retried)
-      : await create(s);
+    const step = behind(owner, s)
+      ? await goOnFromKnown(s)
+      : s.draftId
+        ? await save(s, s.draftId, retried)
+        : await create(s);
     if (step === 'again') {
       retried = true;
       round--; // the try again doesn't use up a round

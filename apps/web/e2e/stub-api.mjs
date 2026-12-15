@@ -382,6 +382,38 @@ const prefetchStory = (slug) => {
     media: clip('video', id, 1920, 1080),
   });
 };
+// Links that expire (card-playback.e2e.ts): each run makes its own video story (POST
+// /__test/story, `expiry-test-…`), listed nowhere, whose player link is signed when the story is
+// read and lasts 6 hours, as Bunny's do (listed only under `theme=expiry_test`). POST /__test/sign-later?slug=&hours= moves its signing
+// clock on, to match a browser clock the test moved on.
+const EXPIRY_TEST = 'expiry_test';
+const EXPIRY_HOURS = 6;
+const signedLater = new Map();
+const expiryStory = (slug) => {
+  const h = createHash('sha256').update(slug).digest('hex');
+  const id = `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+  playStory(slug, {
+    primaryFormat: 'video',
+    title: `Expiry test ${slug}`,
+    themes: [{ id: EXPIRY_TEST, name: 'Expiry test' }],
+  });
+  Object.defineProperty(stories[slug], 'media', {
+    enumerable: true,
+    get: () => {
+      const now = Date.now() + (signedLater.get(slug) ?? 0);
+      const expires = Math.floor(now / 1000) + EXPIRY_HOURS * 3600;
+      return [
+        mediaItem({
+          format: 'video',
+          playbackUrl: `${stub}/embed/1/${id}?token=stub&expires=${expires}`,
+          thumbnailUrl: sized(1920, 1080),
+          width: 1920,
+          height: 1080,
+        }),
+      ];
+    },
+  });
+};
 // The NEW badge (new-badge.e2e.ts): stories listed only under `theme=new_test`, dated around
 // the e2e servers' pinned clock (E2E_NOW in servers.ts, 2026-10-25T12:00:00Z). New means less
 // than 7 days old, so exactly 7 days isn't, and one second less is.
@@ -544,6 +576,27 @@ for (const [i, [title, description, format]] of [
   };
 }
 
+// More stories than a URL's page count can rebuild (pages.e2e.ts): 170, 10 pages of 15 and
+// 20 past them. Listed only under `theme=many_test`, so the other counts stay as they are.
+const MANY_TEST = 'many_test';
+const manyTheme = { id: MANY_TEST, name: 'Many stories test' };
+for (let i = 1; i <= 170; i++) {
+  const slug = `many-test-${i}`;
+  stories[slug] = {
+    ...base,
+    id: slug.replaceAll('-', '_'),
+    slug,
+    title: `Many stories test ${i}`,
+    description: 'Dummy story, one of many.',
+    body: 'Placeholder text.',
+    themes: [manyTheme],
+    // Newest first: story 1 is the newest.
+    publishedAt: new Date(Date.UTC(2026, 9, 20) - i * 60_000)
+      .toISOString()
+      .replace('.000', ''),
+  };
+}
+
 // The story page's transcript (transcript.e2e.ts, REQ-TRN-014): a wide video and an audio story
 // whose files have transcripts, listed only under `theme=transcript_test`. The video's
 // paragraphs reach past an hour, for the times' h:mm:ss.
@@ -595,6 +648,8 @@ const TEST_THEMES = [
   HEART_TMP,
   NEW_TEST,
   TRANSCRIPT_TEST,
+  MANY_TEST,
+  EXPIRY_TEST,
 ];
 const testThemeOf = (s) =>
   s.themes.find((t) => TEST_THEMES.includes(t.id))?.id ?? null;
@@ -959,10 +1014,24 @@ const handler = (mode) => (req, res) => {
   // A test's own story: `heart-tmp-…` (favourites.e2e.ts), listed nowhere, or `prefetch-test-…`
   // (card-playback.e2e.ts) or `hide-test-…` (pages.e2e.ts), listed under its theme; public on
   // every port.
+  if (url.pathname === '/__test/sign-later' && req.method === 'POST') {
+    const slug = url.searchParams.get('slug') ?? '';
+    const hours = Number(url.searchParams.get('hours'));
+    if (!/^expiry-test-/.test(slug) || !Number.isFinite(hours))
+      return problem(res, 400, 'validation_failed');
+    signedLater.set(slug, hours * 3600_000);
+    res.writeHead(204);
+    return res.end();
+  }
   if (url.pathname === '/__test/story' && req.method === 'POST') {
     const slug = url.searchParams.get('slug') ?? '';
     if (/^prefetch-test-[a-z0-9-]{1,50}$/.test(slug)) {
       prefetchStory(slug);
+      res.writeHead(204);
+      return res.end();
+    }
+    if (/^expiry-test-[a-z0-9-]{1,50}$/.test(slug)) {
+      expiryStory(slug);
       res.writeHead(204);
       return res.end();
     }

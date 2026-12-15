@@ -73,6 +73,7 @@ const renderResults = (pages = 1, nextCursor: string | null = 'c1') =>
       cards={first}
       nextCursor={nextCursor}
       pagesLoaded={pages}
+      after={null}
       snapshot="s1"
     />,
   );

@@ -9,7 +9,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useTransition,
 } from 'react';
+import { useRouter } from 'next/navigation';
 import { reportPlayer } from '@/lib/error-reports';
 
 /**
@@ -53,6 +55,20 @@ function watchBlankedFrame(el: HTMLIFrameElement): () => void {
 }
 
 /**
+ * Whether a signed player link has expired by this browser's clock (Bunny's `expires`, in
+ * seconds). A link without one never expires.
+ */
+function expired(src: string): boolean {
+  let expires: number;
+  try {
+    expires = Number(new URL(src).searchParams.get('expires'));
+  } catch {
+    return false;
+  }
+  return expires > 0 && expires * 1000 <= Date.now();
+}
+
+/**
  * Told of the player's frame each time it changes: the new frame after its page is shown again
  * (a new `generation`), and null when it leaves (page hidden, unmount). The story page's
  * transcript (transcript.tsx) provides it, to talk to the player.
@@ -91,6 +107,15 @@ export function PlayerFrame({
   const [generation, setGeneration] = useState(0);
   const unloaded = useRef(false);
   const stopWatching = useRef<(() => void) | null>(null);
+  const router = useRouter();
+  // The link held back while the page is read again: it had expired when the page was shown.
+  const [held, setHeld] = useState<string | null>(null);
+  const [rereading, startRereading] = useTransition();
+  const src = useRef(props.src);
+  src.current = props.src;
+  const waiting = held !== null && held === props.src && rereading;
+  const alreadyWaiting = useRef(false);
+  alreadyWaiting.current = waiting;
   useLayoutEffect(() => {
     stopWatching.current?.();
     stopWatching.current = null;
@@ -98,8 +123,26 @@ export function PlayerFrame({
       unloaded.current = false;
       setGeneration((g) => g + 1);
     }
+    // Back shows a kept page with the link of the first visit; links last hours (REQ-BRW-045),
+    // so after longer it has expired and the player would show Bunny's expired-link message.
+    // The page is read again for a new link, as a reload would (REQ-ACS-018). Once each time it
+    // is shown: whatever link that brings is shown, so a wrong clock can't keep reading it.
+    const renewExpired = () => {
+      if (!expired(src.current)) return;
+      setHeld(src.current);
+      startRereading(() => router.refresh());
+    };
+    renewExpired();
+    // The browser's own copy of the page (its back/forward cache) comes back as it was left,
+    // without running this effect again. If it was left while being read again for this link, that
+    // read goes on, so one expired link is read again once.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted && !alreadyWaiting.current) renewExpired();
+    };
+    window.addEventListener('pageshow', onPageShow);
     setShown(true);
     return () => {
+      window.removeEventListener('pageshow', onPageShow);
       // The frame now, not one read at setup: after a reveal it is a new frame (its key).
       const el = frame.current;
       // `location.replace`, not `src`: changing a loaded frame's src adds an entry to the tab's
@@ -121,5 +164,7 @@ export function PlayerFrame({
     },
     [ref, listener],
   );
-  return shown ? <iframe key={generation} {...props} ref={setRef} /> : null;
+  return shown && !waiting ? (
+    <iframe key={generation} {...props} ref={setRef} />
+  ) : null;
 }
