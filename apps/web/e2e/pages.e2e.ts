@@ -14,6 +14,7 @@ import {
   expectNoHorizontalOverflow,
   expectTarget,
   nearEndSettled,
+  watchStoriesOpening,
   recordAnnouncements,
   shots,
 } from './helpers';
@@ -355,6 +356,26 @@ test.describe('behaviour', () => {
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
       'BODY',
     );
+  });
+
+  test('the footer’s “Browse stories” link opens the top of Stories at once, and scrolling inside a page stays smooth (REQ-BRW-028)', async ({
+    page,
+  }) => {
+    await page.goto('/about');
+    const link = page
+      .getByRole('contentinfo')
+      .getByRole('link', { name: 'Browse stories' });
+    await link.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const expectStoriesAtItsTop = await watchStoriesOpening(page);
+    await link.click();
+    await expect(page).toHaveURL(/\/stories/);
+    await expectStoriesAtItsTop('/stories');
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).scrollBehavior,
+      ),
+    ).toBe('smooth');
   });
 
   // A screen-reader user jumping to the footer landmark, a scroll position restored at the

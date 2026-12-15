@@ -6,7 +6,7 @@ import {
   expectNoHorizontalOverflow,
   expectTarget,
 } from './helpers';
-import { SCREENSHOT_DEVICES } from './devices';
+import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
 import { SIGNED_IN_NAME, WEB_SIGNED_IN_URL } from './servers';
 
 // The header with its account controls, signed out (Sign in, a link to the sign-in page, the
@@ -110,6 +110,43 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectActionsOnFirstRow(page);
       await expectNoHorizontalOverflow(page);
     });
+  });
+}
+
+// From 640 px Share joins the first row, where there is least room for it: the actions fit beside
+// the logo from the first pixel, also with a computer's scrollbar taking 15 px of the window.
+// Playwright hides scrollbars, so that 15 px is padding here.
+for (const [state, baseURL] of [
+  ['signed out', undefined],
+  ['signed in', WEB_SIGNED_IN_URL],
+] as const) {
+  test(`${state}: from 640 px the actions stay beside the logo, with or without a scrollbar (REQ-LOOK-036)`, async ({
+    page,
+  }, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'one phone and one desktop; the test sets its own widths',
+    );
+    const scrollbar = info.project.use.isMobile ? 0 : 15;
+    await page.setViewportSize({ width: 640, height: 800 });
+    await page.goto(`${baseURL ?? ''}/`);
+    await page.addStyleTag({
+      content: `body { padding-right: ${scrollbar}px; }`,
+    });
+    await expect(
+      baseURL
+        ? page.getByRole('button', { name: `Account: ${SIGNED_IN_NAME}` })
+        : page.getByRole('link', { name: 'Sign in' }),
+    ).toBeVisible();
+    await fontsLoaded(page);
+    for (const width of [640, 641, 656, 657, 767, 768]) {
+      await page.setViewportSize({ width, height: 800 });
+      await test.step(`${width} px`, async () => {
+        await expectActionsOnFirstRow(page);
+        await expectNoHorizontalOverflow(page);
+        await expectAllTargets(page);
+      });
+    }
   });
 }
 
