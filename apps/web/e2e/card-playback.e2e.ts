@@ -175,7 +175,7 @@ test.describe('behaviour', () => {
   test('leaving the page stops a playing card; Back comes back to the card, not the player (REQ-BRW-030)', async ({
     page,
   }) => {
-    // The page's timers run on a clock the test holds (SB40): see below.
+    // The page's timers run on a clock the test holds: see below.
     await page.clock.install();
     await page.goto(LIST);
     const video = card(page, VIDEO);
@@ -198,7 +198,7 @@ test.describe('behaviour', () => {
     // Back would put the player back in it (the tab's history remembers each frame's page). It
     // has 1 s, the time after which the website reports it (CPF2 A, Joel 2026-12-12). With the
     // clock held, it must leave before any of that second passes, however slow the machine
-    // (SB40: a wall-clock 1 s here, counted only from when the poll above saw the player go,
+    // (a wall-clock 1 s here, counted only from when the poll above saw the player go,
     // let it stay longer, and depended on the machine's speed): nothing that waits on a timer
     // may stand between hiding the page and the frame leaving.
     await expect(page.locator(`iframe[title="Video: ${VIDEO}"]`)).toHaveCount(
@@ -243,7 +243,7 @@ test.describe('behaviour', () => {
     ).toContain('autoplay=false');
   });
 
-  // SB30: Back shows a kept page again (cacheComponents) with the player link from the first
+  // Back shows a kept page again (cacheComponents) with the player link from the first
   // visit. Links last 6 to 7 hours (REQ-BRW-045), so Back after longer showed Bunny's
   // expired-link message instead of the story. A link that has expired is signed again first,
   // as a reload would (REQ-ACS-018), and the expired one is never loaded.

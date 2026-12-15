@@ -382,7 +382,7 @@ const prefetchStory = (slug) => {
     media: clip('video', id, 1920, 1080),
   });
 };
-// Links that expire (card-playback.e2e.ts, SB30): each run makes its own video story (POST
+// Links that expire (card-playback.e2e.ts): each run makes its own video story (POST
 // /__test/story, `expiry-test-…`), listed nowhere, whose player link is signed when the story is
 // read and lasts 6 hours, as Bunny's do (listed only under `theme=expiry_test`). POST /__test/sign-later?slug=&hours= moves its signing
 // clock on, to match a browser clock the test moved on.
@@ -576,7 +576,7 @@ for (const [i, [title, description, format]] of [
   };
 }
 
-// More stories than a URL's page count can rebuild (pages.e2e.ts, SB22): 170, 10 pages of 15 and
+// More stories than a URL's page count can rebuild (pages.e2e.ts): 170, 10 pages of 15 and
 // 20 past them. Listed only under `theme=many_test`, so the other counts stay as they are.
 const MANY_TEST = 'many_test';
 const manyTheme = { id: MANY_TEST, name: 'Many stories test' };

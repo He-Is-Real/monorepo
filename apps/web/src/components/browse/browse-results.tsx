@@ -236,7 +236,7 @@ function BrowseList({
         {loaded.cursor && (
           // Without JavaScript nothing loads on its own and the button can't work: a link makes
           // the server render one page more. Past the pages a link can rebuild (MAX_PAGES), it
-          // starts after the last story shown instead, so the next page is always reached (SB22).
+          // starts after the last story shown instead, so the next page is always reached.
           <noscript>
             <Button asChild variant="outline">
               <a

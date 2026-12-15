@@ -856,7 +856,7 @@ test.describe('without JavaScript', () => {
     await expect(page.getByText('You’ve seen every story here.')).toBeVisible();
   });
 
-  // SB22: a URL rebuilds at most 10 pages (MAX_PAGES), so past 150 stories the link asked
+  // A URL rebuilds at most 10 pages (MAX_PAGES), so past 150 stories the link asked
   // for an 11th page, got 10 again and reloaded the same list.
   test('“Show more stories” still leads on past the 10 pages a link can rebuild, to the end (REQ-BRW-029)', async ({
     page,

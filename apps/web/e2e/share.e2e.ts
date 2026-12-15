@@ -267,7 +267,7 @@ async function createHeld(page: Page): Promise<() => void> {
     'offline',
   );
   await headerLink(page, 'About');
-  // Arrived before anything else happens (SB53): while it loads, a lost connection makes Next
+  // Arrived before anything else happens: while it loads, a lost connection makes Next
   // load the whole page again, ending the create on its way, and a menu opened again closes when
   // the page arrives.
   await expect(page).toHaveURL(/\/about$/);
@@ -1721,7 +1721,7 @@ test.describe('behaviour', () => {
     expect(await closeAsks(page)).toBeNull();
   });
 
-  // OB12: the wait takes no typing (the fields are read-only). Phone keyboards and
+  // The wait takes no typing (the fields are read-only). Phone keyboards and
   // other-language keyboards send words without key presses (an inserted text, a composition),
   // so they are checked here too: none of their words show while it waits, as none could be
   // kept, and once it has caught up the same input is kept and saved.

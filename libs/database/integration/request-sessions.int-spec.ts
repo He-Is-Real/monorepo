@@ -93,7 +93,7 @@ describe('per-request person sessions on one connection (surrealdb.js)', () => {
     // connection. Closed first, the invalidate fails ("Session not found") and, like skipping
     // it, leaves the connection holding the person's token and its renewal timer.
     //
-    // The renewal timer is watched itself, as it is set and cleared (OB11): a count of every
+    // The renewal timer is watched itself, as it is set and cleared: a count of every
     // timer in the process also counted others', and one of them ending meanwhile (an earlier
     // test's, on a slow runner) failed this test.
     const setTimer = vi.spyOn(globalThis, 'setTimeout');

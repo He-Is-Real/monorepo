@@ -33,7 +33,7 @@ export const MAX_PAGES = 10;
 
 /**
  * Where the list starts (`?after=`, the API's cursor): only the link without JavaScript makes
- * one, once a link one page longer would pass MAX_PAGES (SB22), so the next page is always
+ * one, once a link one page longer would pass MAX_PAGES, so the next page is always
  * reached. `pages` then counts from it. The API's own cursor limit (browse.query.ts).
  */
 const AFTER_MAX_CHARS = 300;
