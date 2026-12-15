@@ -288,36 +288,34 @@ async function createHeld(page: Page): Promise<() => void> {
 }
 
 /**
- * From another page back to writing the story: the share page comes back as it was left (Next
- * keeps it), or starts again from its first step, as Next chooses, sometimes just after showing
- * it as it was. `created`: made on our server by now, so carried on from the first step's list.
+ * From the share page's first step, just come back to, to writing the story. Next keeps the page
+ * and shows it for a moment as it was left, on the writing step, before the flow starts again
+ * from its first step. That step shows only once the start has read what it needs, so waiting
+ * for it is waiting for the start to be over. `created`: made on our server by now, so carried
+ * on from the first step's list.
  */
-async function backToWriting(page: Page, created: boolean) {
-  await headerLink(page, 'Share your story');
-  const choose = page.getByRole('button', { name: 'Write my story' });
-  const carryOn = page.getByRole('button', {
-    name: 'Continue “Written offline”',
-  });
-  await expect(async () => {
-    if (await carryOn.isVisible()) await carryOn.click();
-    else if (!created && (await choose.isVisible())) {
-      await choose.click();
-      await page.getByRole('button', { name: 'Start writing' }).click();
-    }
-    await expect(field(page, 'Your story')).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+async function fromFirstStep(page: Page, created: boolean) {
+  if (created) {
+    await page
+      .getByRole('button', { name: 'Continue “Written offline”' })
+      .click();
+  } else {
+    await page.getByRole('button', { name: 'Write my story' }).click();
+    await page.getByRole('button', { name: 'Start writing' }).click();
+  }
+  await step(page, 'Write your story');
 }
 
-/** On the share page, `text` replaces the story's words and is saved (retried if it restarts). */
-async function writeAndSave(page: Page, created: boolean, text: string) {
-  await expect(async () => {
-    if (!(await field(page, 'Your story').isVisible()))
-      await backToWriting(page, created);
-    await field(page, 'Your story').fill(text, { timeout: 1_000 });
-    await expect(field(page, 'Your story')).toHaveValue(text, {
-      timeout: 1_000,
-    });
-  }).toPass();
+/** From another page back to writing the story, by the site's own link (`fromFirstStep`). */
+async function backToWriting(page: Page, created: boolean) {
+  await headerLink(page, 'Share your story');
+  await fromFirstStep(page, created);
+}
+
+/** On the writing step, `text` replaces the story's words and is saved. */
+async function writeAndSave(page: Page, text: string) {
+  await field(page, 'Your story').fill(text);
+  await expect(field(page, 'Your story')).toHaveValue(text);
   await saved(page);
 }
 
@@ -1772,7 +1770,7 @@ test.describe('behaviour', () => {
       .poll(async () => (await me.stories()).map((x) => x.body))
       .toEqual([`${TEXT} Typed after.`]);
 
-    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await writeAndSave(page, `${TEXT} And carried on.`);
     await expect(askedToReload(page)).toHaveCount(0);
     expect((await me.stories()).map((x) => x.body)).toEqual([
       `${TEXT} And carried on.`,
@@ -1811,19 +1809,13 @@ test.describe('behaviour', () => {
       });
       await cdp.send('Input.insertText', { text: '你' });
     };
-    // Again if the share page restarts from its first step under it (backToWriting): the create
-    // is still on its way, so the page waits again.
-    await expect(async () => {
-      if (!(await story.isVisible())) await backToWriting(page, false);
-      await expect(story).toHaveAttribute('readonly', { timeout: 1_000 });
-      await keyboards();
-      await expect(story).toHaveValue(typed, { timeout: 1_000 });
-      await expect(page.locator('[data-save-state]')).toHaveAttribute(
-        'data-save-state',
-        'saving',
-        { timeout: 1_000 },
-      );
-    }).toPass();
+    await expect(story).toHaveAttribute('readonly');
+    await keyboards();
+    await expect(story).toHaveValue(typed);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute(
+      'data-save-state',
+      'saving',
+    );
 
     release();
     await expect(story).not.toHaveAttribute('readonly');
@@ -1853,7 +1845,7 @@ test.describe('behaviour', () => {
     await expect.poll(() => unsavedLeft(page)).toBe(false);
 
     await backToWriting(page, true);
-    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await writeAndSave(page, `${TEXT} And carried on.`);
     await expect(askedToReload(page)).toHaveCount(0);
     expect((await me.stories()).map((x) => x.body)).toEqual([
       `${TEXT} And carried on.`,
@@ -1908,9 +1900,10 @@ test.describe('behaviour', () => {
       });
       await expect(carryOn).toBeVisible();
       await expect.poll(() => reads).toBeGreaterThan(0);
-      if (how === 'answers after Continue is pressed') await carryOn.click();
+      await carryOn.click();
       answer();
-      await writeAndSave(page, true, `${TEXT} And carried on.`);
+      await step(page, 'Write your story');
+      await writeAndSave(page, `${TEXT} And carried on.`);
       await expect(askedToReload(page)).toHaveCount(0);
       expect((await me.stories()).map((x) => x.body)).toEqual([
         `${TEXT} And carried on.`,
@@ -1946,7 +1939,7 @@ test.describe('behaviour', () => {
     const refused = page.waitForResponse((r) => r.status() === 412);
     await headerLink(page, 'Share your story');
     await refused;
-    await backToWriting(page, true);
+    await fromFirstStep(page, true);
     await expect(askedToReload(page)).toBeVisible();
     expect((await me.stories()).map((x) => x.body)).toEqual([
       `${TEXT} From my phone.`,
@@ -1991,7 +1984,7 @@ test.describe('behaviour', () => {
     expect(patches).toBe(1);
 
     await backToWriting(page, true);
-    await writeAndSave(page, true, `${TEXT} And carried on.`);
+    await writeAndSave(page, `${TEXT} And carried on.`);
     await expect(askedToReload(page)).toHaveCount(0);
     expect(most).toBe(1);
   });
