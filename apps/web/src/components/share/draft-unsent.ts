@@ -15,6 +15,7 @@ import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
   forgetSubmitted,
+  readKnown,
   readStored,
   removeStored,
   type Stored,
@@ -323,10 +324,35 @@ export function useUnsent(
     });
   }, []);
 
+  /**
+   * What "Share my …" leaves behind once its quiet tries ended: the notice, only for a save that
+   * failed, ran out of time or was refused as changed elsewhere, not for words kept for another
+   * reason (a cleared title).
+   */
+  const leftUnsent = useCallback(
+    (sent: boolean, over: boolean) => {
+      const left = state.current;
+      const said = !sent && (failed.current || conflict.current || over);
+      setUnsent(
+        said && left.draftId && dirty(left)
+          ? {
+              draftId: left.draftId,
+              error: failed.current,
+              changed: conflict.current,
+              unread: unreadOf.current.get(left.draftId),
+            }
+          : null,
+      );
+    },
+    [conflict, state],
+  );
+
   const put = useCallback(
     async (flush: () => Promise<boolean>, still: () => boolean) => {
       failed.current = null;
       const id = state.current.draftId;
+      // Deleted or sent since (from another page of this tab): nothing of it is left to save.
+      if (id && !readKnown(owner, id)) return;
       // A read that failed while the ask to reload stands (the latch) is still why: kept.
       if (id && !conflict.current) unreadOf.current.delete(id);
       // A save already under way is the first of the three tries.
@@ -358,23 +384,9 @@ export function useUnsent(
         clearTimeout(timer);
         budget.current = null;
       }
-      if (!still()) return;
-      // Only a save that failed, ran out of time or was refused as changed elsewhere is said,
-      // not words kept for another reason (a cleared title).
-      const left = state.current;
-      const said = !sent && (failed.current || conflict.current || over);
-      setUnsent(
-        said && left.draftId && dirty(left)
-          ? {
-              draftId: left.draftId,
-              error: failed.current,
-              changed: conflict.current,
-              unread: unreadOf.current.get(left.draftId),
-            }
-          : null,
-      );
+      if (still()) leftUnsent(sent, over);
     },
-    [another, conflict, ended, hold, owner, resend, state],
+    [another, conflict, ended, hold, leftUnsent, owner, resend, state],
   );
 
   const tryAgain = useCallback(async () => {
@@ -431,9 +443,14 @@ export function useUnsent(
     [owner],
   );
 
-  // Carried on from "Your drafts": the page saves its kept copy now, not the notice.
+  // Carried on from "Your drafts": the page saves its kept copy now, not the notice. Deleted from
+  // another page of this tab: there is nothing left to send.
   const shown =
-    unsent && unsent.draftId !== state.current.draftId ? unsent : null;
+    unsent &&
+    unsent.draftId !== state.current.draftId &&
+    readKnown(owner, unsent.draftId)
+      ? unsent
+      : null;
   return {
     watch,
     put,

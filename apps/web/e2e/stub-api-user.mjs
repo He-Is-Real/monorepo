@@ -115,7 +115,13 @@ const origins = (process.env.STUB_USER_ORIGINS ?? '')
   .split(',')
   .filter(Boolean);
 const SESSION = /^Bearer e2e\.([A-Za-z0-9_-]{1,200})\.fixture$/;
-const FIXTURE_USER = 'user_e2efixture';
+/** The fixture person, or another one a test signs in (localStorage `e2e-person`). */
+const FIXTURE_PERSON = /^user_e2e[a-z0-9]{1,32}$/;
+/** Whose fixture token it is (one `sessionOf` accepts), as Clerk's user id. */
+const personOf = (authorization) =>
+  JSON.parse(
+    Buffer.from(SESSION.exec(authorization)[1], 'base64url').toString('utf8'),
+  ).sub;
 /** The fixture token's session ('' for none), or null if it isn't the fixture person's. */
 function sessionOf(authorization) {
   const match = SESSION.exec(authorization ?? '');
@@ -124,7 +130,7 @@ function sessionOf(authorization) {
     const { sub, session } = JSON.parse(
       Buffer.from(match[1], 'base64url').toString('utf8'),
     );
-    if (sub !== FIXTURE_USER) return null;
+    if (!FIXTURE_PERSON.test(sub)) return null;
     return typeof session === 'string' && /^[a-z0-9-]{0,64}$/.test(session)
       ? session
       : null;
@@ -1650,7 +1656,7 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
  * "Download my data" (M2 plan PR 12): the session's own stories, consents and hearts in
  * api-user's `AccountExport` shape. Media as the real one gives them: ids and a link, no bytes.
  */
-function myDataOf(s, token, mine) {
+function myDataOf(s, token, mine, clerkUserId) {
   const generatedAt = new Date().toISOString();
   const linksExpireAt = new Date(Date.now() + WEEK_MS).toISOString();
   const none = (keys) => Object.fromEntries(keys.map((k) => [k, null]));
@@ -1667,7 +1673,7 @@ function myDataOf(s, token, mine) {
     },
     account: { id: ACCOUNT.id, createdAt: ACCOUNT.createdAt, role: 'User' },
     signIn: {
-      clerkUserId: FIXTURE_USER,
+      clerkUserId,
       firstName: 'Fixture',
       lastName: null,
       username: null,
@@ -2938,10 +2944,20 @@ async function handle(req, res) {
     if (!mine) return;
     if (token.startsWith('export-fails'))
       return problem(res, 503, 'Service unavailable', 'export_unavailable');
-    return sendJson(res, 200, myDataOf(shareSession(token), token, mine), {
-      'cache-control': 'private, no-store',
-      'content-disposition': `attachment; filename="he-is-real-my-data-${new Date().toISOString().slice(0, 10)}.json"`,
-    });
+    return sendJson(
+      res,
+      200,
+      myDataOf(
+        shareSession(token),
+        token,
+        mine,
+        personOf(req.headers.authorization),
+      ),
+      {
+        'cache-control': 'private, no-store',
+        'content-disposition': `attachment; filename="he-is-real-my-data-${new Date().toISOString().slice(0, 10)}.json"`,
+      },
+    );
   }
   const one = /^\/v1\/account\/favourites\/([^/]+)$/.exec(path);
   if (one && (req.method === 'PUT' || req.method === 'DELETE')) {

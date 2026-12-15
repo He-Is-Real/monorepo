@@ -20,6 +20,7 @@ import {
   ApiUserUnavailable,
   StaleVersion,
 } from '@/lib/api-user';
+import { forgetStory } from '@/components/share/draft-storage';
 import { signInHref } from '@/lib/return-path';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { useOwnData, useOwnNotice } from './use-own-data';
@@ -82,21 +83,30 @@ export function MySubmissions() {
     if (!api) return 'You’ve signed out. Sign in again to do this.';
     const id = encodeURIComponent(story.id);
     try {
-      await api.command(
+      const { status } = await api.command(
         command === 'delete' ? `/v1/stories/${id}` : `/v1/stories/${id}/edit`,
         {
           method: command === 'delete' ? 'DELETE' : 'POST',
           version: story.version,
         },
       );
+      if (command === 'delete') {
+        // Only our server's own answer to a deletion confirms it: any other success can come from
+        // a fault in between, with the story and its unsaved words still there to lose.
+        if (status !== 204)
+          throw new ApiUserUnavailable('api-user answered without deleting');
+        forgetStory(owner, story.id);
+      }
     } catch (err) {
-      // Gone already (an earlier try whose answer was lost): that's what was asked.
-      if (!(
+      const now = await own.reload(owner);
+      // Not there (an earlier try whose answer was lost, or a fault): deleted only if the list
+      // says so too. Its unsaved words stay.
+      const gone =
         command === 'delete' &&
         err instanceof ApiUserProblem &&
-        err.status === 404
-      )) {
-        await own.reload(owner);
+        err.status === 404 &&
+        now?.stories.every((s) => s.id !== story.id);
+      if (!gone) {
         if (err instanceof StaleVersion)
           return 'This story changed since the page loaded. It’s up to date now: check it, then try again.';
         return plainProblem(err, TRY_AGAIN_LATER);

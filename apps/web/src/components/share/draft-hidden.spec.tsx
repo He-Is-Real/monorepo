@@ -134,6 +134,9 @@ function Writing({ api }: { api: ShareApi }) {
       <button type="button" onClick={() => draft.forget('story_1')}>
         Sent
       </button>
+      <button type="button" onClick={() => void draft.startNew('written')}>
+        Write my story
+      </button>
       <button type="button" onClick={() => void draft.reload()}>
         Reload
       </button>
@@ -675,6 +678,55 @@ describe('The share page going on from a story this tab already made, its read w
     expect(status()).toBe('submitted');
     expect(window.sessionStorage.getItem(NEW)).toBe(other);
   });
+});
+
+describe('A story not created yet, left within the pause after typing', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    [
+      'the page shown again',
+      (v: ReturnType<typeof render>, api: ShareApi) => {
+        v.rerender(<Page api={api} shown={false} />);
+        v.rerender(<Page api={api} shown />);
+      },
+    ],
+    [
+      'the page loaded again',
+      (v: ReturnType<typeof render>, api: ShareApi) => {
+        v.unmount();
+        render(<Page api={api} shown />);
+      },
+    ],
+  ])(
+    'is saved by itself once it is taken up again, with no more typing: %s (REQ-SAV-007, REQ-SHR-034)',
+    async (_, comeBack) => {
+      const fake = fakeApi();
+      jest.useFakeTimers();
+      const tick = (ms: number) =>
+        act(async () => {
+          await jest.advanceTimersByTimeAsync(ms);
+        });
+      const view = render(<Page api={fake.api} shown />);
+      type('Title', 'Mine');
+      type('Your story', 'Words.');
+      comeBack(view, fake.api);
+      await tick(5_000);
+      // Not while the first step shows: "Write my story" goes on with it there.
+      expect(fake.api.create).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Write my story' }));
+      await tick(1_200);
+      expect(valueOf('Your story')).toBe('Words.');
+      expect(fake.server.fields).toMatchObject({
+        title: 'Mine',
+        body: 'Words.',
+      });
+      expect(status()).toBe('saved');
+      expect(fake.api.create).toHaveBeenCalledTimes(1);
+      expect(keptKeys()).toEqual([]);
+    },
+  );
 });
 
 describe('Typing that goes on through every round of a save', () => {

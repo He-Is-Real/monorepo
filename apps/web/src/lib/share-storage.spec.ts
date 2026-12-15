@@ -110,6 +110,32 @@ describe('what storage refuses', () => {
     expect(window.sessionStorage.getItem(OTHER)).toBe('2');
   });
 
+  it.each([
+    ['signing out', () => forgetShareStorageExcept(null)],
+    ['another person', () => forgetShareStorageExcept('person_2')],
+    ['a deleted account', () => forgetShareStorageOf('person_1')],
+  ])(
+    'what it held before it was blocked goes with %s as soon as it works again, and what is kept since stays (REQ-SAV-007, REQ-SAV-008)',
+    (_, leave) => {
+      keep(KEY, 'theirs');
+      keep(OTHER, 'theirs');
+      window.sessionStorage.setItem('another-feature', '1');
+      const end = block();
+      leave();
+      forgetShareStorageExcept('person_1'); // signed in again, storage still blocked
+      keep(OTHER, 'new');
+      end();
+      expect(getShareItem(KEY)).toBeNull();
+      expect(window.sessionStorage.getItem(KEY)).toBeNull();
+      expect(shareKeysOf('person_1')).toEqual([OTHER]);
+      expect(getShareItem(OTHER)).toBe('new');
+      keep(KEY, 'newer');
+      expect(window.sessionStorage.getItem(KEY)).toBe('newer');
+      expect(window.sessionStorage.getItem(OTHER)).toBe('new');
+      expect(window.sessionStorage.getItem('another-feature')).toBe('1');
+    },
+  );
+
   it('a full page load starts with nothing the page kept (REQ-SAV-007)', async () => {
     const end = block();
     keep(KEY, '1');

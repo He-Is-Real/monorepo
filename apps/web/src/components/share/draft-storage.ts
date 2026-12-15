@@ -149,6 +149,19 @@ export function forgetSubmitted(owner: string, draftId: string) {
   settleSubmit(owner, draftId);
 }
 
+/**
+ * Our server confirmed this tab's own request to delete the story: everything the tab keeps of it
+ * goes, with any copy of it as a story not created yet. Never another story's. Never for a 404: a
+ * fault on our side answers one too, for a story that is still there (REQ-SAV-008).
+ */
+export function forgetStory(owner: string, draftId: string) {
+  const createKey = readKnown(owner, draftId)?.createKey;
+  if (createKey && readStored(owner, null)?.createKey === createKey)
+    removeStored(owner, null);
+  for (const key of shareKeysOf(owner))
+    if (key.endsWith(`:${draftId}`)) removeShareItem(key);
+}
+
 /** The unresolved submission kept for this draft at `version`, if any (its body is fixed). */
 export function keptSubmit(
   owner: string,
