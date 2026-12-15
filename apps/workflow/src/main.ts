@@ -7,7 +7,11 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { failedToStart, START_UP_OPTIONS } from '@heisreal/database';
+import {
+  failedToListen,
+  failedToStart,
+  START_UP_OPTIONS,
+} from '@heisreal/database';
 import { wideEvents } from '@heisreal/http';
 import { AppModule } from './app/app.module';
 import { startTracing } from '@heisreal/logging/tracing';
@@ -35,4 +39,5 @@ async function bootstrap() {
   Logger.log(`workflow listening on http://localhost:${port}`);
 }
 
-bootstrap();
+// A port that fails after start-up: one JSON line, then exit 1 (failedToListen).
+bootstrap().catch(failedToListen);
