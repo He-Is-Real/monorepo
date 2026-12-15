@@ -244,13 +244,20 @@ async function removeUnused(store: IdentityStore): Promise<void> {
   }
 }
 
+/** Trims trailing slashes in linear time (the regex `/\/+$/` is quadratic on a run of slashes). */
+function withoutTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 /** The signing service over HTTPS, as media-worker (Cloud Run checks the ID token). */
 export function httpRequestCertificate(
   signerUrl: string,
   idToken: () => Promise<string>,
   fetcher: typeof fetch = fetch,
 ): RequestCertificate {
-  const url = `${signerUrl.replace(/\/+$/, '')}/v1/certificates`;
+  const url = `${withoutTrailingSlashes(signerUrl)}/v1/certificates`;
   return async (request) => {
     const res = await fetcher(url, {
       method: 'POST',

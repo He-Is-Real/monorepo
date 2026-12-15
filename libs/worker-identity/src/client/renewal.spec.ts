@@ -391,3 +391,39 @@ describe('the worker renews its certificate', () => {
     expect(await readdir(keys)).toEqual(['current.pem']);
   });
 });
+
+describe('the request to the signing service', () => {
+  const posted = async (signerUrl: string) => {
+    const urls: string[] = [];
+    const fetcher = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ certificate: 'pem' }));
+    }) as unknown as typeof fetch;
+    await httpRequestCertificate(
+      signerUrl,
+      async () => 'id-token',
+      fetcher,
+    )({
+      csr: 'csr',
+    } as never);
+    return urls[0];
+  };
+
+  it('goes to /v1/certificates whether or not the address ends in slashes', async () => {
+    expect(await posted('https://cert-signer.example')).toBe(
+      'https://cert-signer.example/v1/certificates',
+    );
+    expect(await posted('https://cert-signer.example///')).toBe(
+      'https://cert-signer.example/v1/certificates',
+    );
+  });
+
+  it('reads an address with a long run of slashes in it at once (CodeQL js/polynomial-redos)', async () => {
+    // A run of slashes not at the end made the old trailing-slash regex retry from every slash:
+    // 100,000 of them took about 4 seconds; a linear trim takes well under a millisecond.
+    const signerUrl = `https://cert-signer.example${'/'.repeat(100_000)}x`;
+    const started = performance.now();
+    expect(await posted(signerUrl)).toBe(`${signerUrl}/v1/certificates`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+});
