@@ -14,9 +14,7 @@ import { readFailure, saveDraft, unchangedSince } from './draft-save';
 import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
-  forgetStory,
   forgetSubmitted,
-  isGone,
   readKnown,
   readStored,
   removeStored,
@@ -84,7 +82,7 @@ export type Sent = (
 /**
  * Sends the kept copy of draft `draftId` (not the one open; null: a story not created yet, which
  * the usual create makes). Answers `sent` when nothing of it is left to send (sent, nothing kept,
- * submitted meanwhile, or deleted), `changed` when the story changed elsewhere or the check after a
+ * or submitted meanwhile), `changed` when the story changed elsewhere or the check after a
  * refusal couldn't read it, `kept` when it can't be sent as it is (a cleared title). Throws a
  * failure to show.
  */
@@ -155,11 +153,6 @@ export async function sendKept(
       latest = fieldsOf(story);
       return 'changed';
     },
-  }).catch((err: unknown) => {
-    const id = state.current.draftId;
-    if (!id || !isGone(err)) throw err;
-    forgetStory(owner, id);
-    return true;
   });
   const last = state.current;
   if (conflict.current) return { outcome: 'changed', unread, latest, last };
@@ -332,18 +325,13 @@ export function useUnsent(
   }, []);
 
   /**
-   * What "Share my …" leaves behind once its quiet tries ended: nothing of a draft our server says
-   * was deleted; else the notice, only for a save that failed, ran out of time or was refused as
-   * changed elsewhere, not for words kept for another reason (a cleared title).
+   * What "Share my …" leaves behind once its quiet tries ended: the notice, only for a save that
+   * failed, ran out of time or was refused as changed elsewhere, not for words kept for another
+   * reason (a cleared title).
    */
   const leftUnsent = useCallback(
     (sent: boolean, over: boolean) => {
       const left = state.current;
-      if (left.draftId && isGone(failed.current)) {
-        forgetStory(owner, left.draftId);
-        setUnsent(null);
-        return;
-      }
       const said = !sent && (failed.current || conflict.current || over);
       setUnsent(
         said && left.draftId && dirty(left)
@@ -356,7 +344,7 @@ export function useUnsent(
           : null,
       );
     },
-    [conflict, owner, state],
+    [conflict, state],
   );
 
   const put = useCallback(

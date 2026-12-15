@@ -1,4 +1,4 @@
-import { ApiUserProblem, newIdempotencyKey } from '@/lib/api-user';
+import { newIdempotencyKey } from '@/lib/api-user';
 import {
   getShareItem,
   holdOf,
@@ -149,20 +149,12 @@ export function forgetSubmitted(owner: string, draftId: string) {
   settleSubmit(owner, draftId);
 }
 
-/** A story's id, as api-user checks it: never a key of more than one part. */
-const STORY_ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** Our server says the story isn't there: deleted, here or elsewhere. */
-export const isGone = (err: unknown) =>
-  err instanceof ApiUserProblem && err.status === 404;
-
 /**
- * The story was deleted (confirmed, or our server says it isn't there): everything this tab keeps
- * of it goes, with any copy of it as a story not created yet. Never another story's.
+ * Our server confirmed this tab's own request to delete the story: everything the tab keeps of it
+ * goes, with any copy of it as a story not created yet. Never another story's. Never for a 404: a
+ * fault on our side answers one too, for a story that is still there (REQ-SAV-008).
  */
 export function forgetStory(owner: string, draftId: string) {
-  // The id can come from the address (?draft=…): `new` is the story not created yet's own key.
-  if (!STORY_ID.test(draftId) || draftId === 'new') return;
   const createKey = readKnown(owner, draftId)?.createKey;
   if (createKey && readStored(owner, null)?.createKey === createKey)
     removeStored(owner, null);

@@ -61,17 +61,4 @@ describe('forgetStory', () => {
     forgetStory(OWNER, 'story1');
     expect(getShareItem(`${PREFIX}new`)).not.toBeNull();
   });
-
-  // The id can come from the page's address (?draft=…), so from any link.
-  it.each(['new', 'kept:story1', ':story1', ''])(
-    'takes nothing for “%s”, which is no story’s id (REQ-SHR-034)',
-    (id) => {
-      keep('new', notCreated('key_1'));
-      keep('story1', {});
-      keep('kept:story1', {});
-      const before = shareKeysOf(OWNER);
-      forgetStory(OWNER, id);
-      expect(shareKeysOf(OWNER)).toEqual(before);
-    },
-  );
 });

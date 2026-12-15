@@ -225,6 +225,8 @@ export const E2E_FIXTURE_USER_ID = 'user_e2efixture';
  * person, unless a test puts another one in this browser (localStorage `e2e-person`).
  */
 export const e2eFixturePerson = (): string => {
+  // The server never knows; nothing on screen depends on it.
+  if (typeof window === 'undefined') return E2E_FIXTURE_USER_ID;
   const other = window.localStorage.getItem('e2e-person');
   return other && /^user_e2e[a-z0-9]{1,32}$/.test(other)
     ? other
@@ -287,7 +289,7 @@ export function FixtureSignedInAccount({
 }) {
   const [signedOut, setSignedOut] = useState(false);
   const held = useE2eSessionHeld();
-  const userId = held ? undefined : signedOut ? null : E2E_FIXTURE_USER_ID;
+  const userId = held ? undefined : signedOut ? null : e2eFixturePerson();
   useAccountBootstrap(userId, apiUserUrl, e2eFixtureToken);
   usePublishPersonalSession(userId, apiUserUrl, e2eFixtureToken);
   useFixtureKeptWords(userId, apiUserUrl);
