@@ -175,6 +175,8 @@ test.describe('behaviour', () => {
   test('leaving the page stops a playing card; Back comes back to the card, not the player (REQ-BRW-030)', async ({
     page,
   }) => {
+    // The page's timers run on a clock the test holds (SB40): see below.
+    await page.clock.install();
     await page.goto(LIST);
     const video = card(page, VIDEO);
     await playButton(page, VIDEO).click();
@@ -184,6 +186,8 @@ test.describe('behaviour', () => {
     await expect.poll(() => loaded(page, VIDEO_ID)).toBe(1);
 
     const audio = card(page, AUDIO);
+    // From here no time passes on the page's clock until the test moves it on.
+    await page.clock.pauseAt(Date.now() + 2_000);
     await clickCardAt(
       audio,
       audio.getByText('Placeholder story for the card playback tests.'),
@@ -192,11 +196,15 @@ test.describe('behaviour', () => {
     await expect.poll(() => loaded(page, VIDEO_ID)).toBe(0);
     // The blanked frame leaves the hidden page in React's next, lower-priority render. Until then
     // Back would put the player back in it (the tab's history remembers each frame's page). It
-    // has 1 s, the time after which the website reports it (CPF2 A, Joel 2026-12-12).
+    // has 1 s, the time after which the website reports it (CPF2 A, Joel 2026-12-12). With the
+    // clock held, it must leave before any of that second passes, however slow the machine
+    // (SB40: a wall-clock 1 s here, counted only from when the poll above saw the player go,
+    // let it stay longer, and depended on the machine's speed): nothing that waits on a timer
+    // may stand between hiding the page and the frame leaving.
     await expect(page.locator(`iframe[title="Video: ${VIDEO}"]`)).toHaveCount(
       0,
-      { timeout: 1_000 },
     );
+    await page.clock.resume();
 
     // One Back leaves the story page (unloading the frame added no history of its own), and the
     // card's player isn't asked for again, not even for a moment.
