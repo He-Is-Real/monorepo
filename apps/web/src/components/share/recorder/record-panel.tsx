@@ -74,6 +74,20 @@ export function RecordPanel({
   }, [guard, held]);
   useEffect(() => () => guard.hold('recorder', null), [guard]);
   useEffect(() => onOpen(open), [onOpen, open]);
+  /**
+   * When the recorder closes, focus goes back to "Record now" if it was lost with the recorder's
+   * screen (Back, or the full-screen recorder going): never taken from something else.
+   */
+  const recordNow = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    const closed = wasOpen.current && !open;
+    wasOpen.current = open;
+    const lost =
+      document.activeElement === null ||
+      document.activeElement === document.body;
+    if (closed && lost) recordNow.current?.focus();
+  }, [open]);
 
   /** "Use and upload this file": the recorder lets the recording go once its upload has started. */
   const use = async (file: File, seconds: number) => {
@@ -112,6 +126,7 @@ export function RecordPanel({
           data-recorder="entry"
         >
           <button
+            ref={recordNow}
             type="button"
             className={primary}
             disabled={off}

@@ -295,3 +295,15 @@ export async function startRecording(
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
   await expect(timer(page)).toContainText('0:01');
 }
+
+/** A public story hearted on this device, not yet offered to an account. */
+export async function heartOnThisDevice(page: Page) {
+  await page.addInitScript(
+    (hearts) => {
+      if (window.localStorage.getItem('e2e-seeded')) return;
+      window.localStorage.setItem('e2e-seeded', '1');
+      window.localStorage.setItem('heisreal:device-hearts', hearts);
+    },
+    JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }),
+  );
+}
