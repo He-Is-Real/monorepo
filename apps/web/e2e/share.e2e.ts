@@ -1803,6 +1803,8 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: /^Account:/ }).click();
     await page.getByRole('link', { name: 'My profile' }).click();
     await expect(page).toHaveURL(/\/account$/);
+    // Listed, before anything changes it.
+    await expect(page.locator('[data-submission]')).toHaveCount(1);
     await answerSaves();
     const saves: number[] = [];
     page.on('response', (r) => {
@@ -1810,6 +1812,23 @@ test.describe('behaviour', () => {
     });
     return saves;
   }
+  /** On the profile, deletes the one draft there. */
+  const deleteDraft = async (page: Page) => {
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete draft' }).click();
+  };
+  /** Something in between answers deletions, which never reach our server. */
+  const answerDeletes = (page: Page, status: number, body: string) =>
+    page.route(`${STUB_USER_URL}/v1/stories/**`, (route) =>
+      route.request().method() === 'DELETE'
+        ? route.fulfill({
+            status,
+            body,
+            headers: { 'access-control-allow-origin': '*' },
+            ...(body ? { contentType: 'application/json' } : {}),
+          })
+        : route.fallback(),
+    );
   const backOnline = async (page: Page) => {
     await page.context().setOffline(true);
     await page.context().setOffline(false);
@@ -1863,6 +1882,71 @@ test.describe('behaviour', () => {
     );
     expect(saves).toEqual([]);
     expect(await closeAsks(page)).toBeNull();
+  });
+
+  // Only 204 is our server's answer to a deletion. Anything else (a proxy, a deployment gone
+  // wrong) removes no words, and the page says what the list, read again, shows.
+  for (const [answer, status, body] of [
+    ['an empty 200', 200, ''],
+    ['an empty 202', 202, ''],
+    ['a JSON 200', 200, '{"ok":true}'],
+    ['a 304', 304, ''],
+    ['a 404', 404, ''],
+  ] as const) {
+    test(`deleting a story from the profile, answered with ${answer} while it is still there, says it didn’t work and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      await unsavedThenProfile(page);
+      await answerDeletes(page, status, body);
+      await deleteDraft(page);
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(
+        'Something went wrong. Please try again later.',
+      );
+      await expect(page.locator('[data-notice]')).toBeEmpty();
+      await expect(page.locator('[data-submission]')).toHaveCount(1);
+      expect(await me.stories()).toHaveLength(1);
+      expect(await unsavedLeft(page)).toBe(true);
+      expect(await closeAsks(page)).toBe('beforeunload');
+    });
+  }
+
+  test('deleting a story from the profile that is already gone, when the list can’t be read again: nothing is said to be deleted, and its unsaved words stay (REQ-PRO-021, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await unsavedThenProfile(page);
+    await me.deleteElsewhere((await me.stories())[0]);
+    const list = `${STUB_USER_URL}/v1/account/stories?**`;
+    await page.route(list, (route) => route.abort('connectionrefused'));
+    await deleteDraft(page);
+    // The list can't be read: nothing is known.
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await expect(page.locator('[data-notice]')).toBeEmpty();
+    expect(await unsavedLeft(page)).toBe(true);
+
+    await page.unroute(list);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.locator('[data-submissions-empty]')).toBeVisible();
+    expect(await unsavedLeft(page)).toBe(true);
+  });
+
+  test('deleting a story from the profile that another device deleted first says it is deleted, and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await unsavedThenProfile(page);
+    await me.deleteElsewhere((await me.stories())[0]);
+    await deleteDraft(page);
+    await expect(page.locator('[data-notice]')).toContainText(
+      '“Mine” is deleted.',
+    );
+    await expect(page.locator('[data-submissions-empty]')).toBeVisible();
+    expect(await unsavedLeft(page)).toBe(true);
+    expect(await closeAsks(page)).toBe('beforeunload');
   });
 
   test('a story deleted on another device keeps its unsaved words here: sent once each time the browser is back online, the share page says the draft isn’t available, and closing asks (REQ-SAV-007, REQ-SAV-008)', async ({
@@ -1957,7 +2041,7 @@ test.describe('behaviour', () => {
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete draft' }).click();
       await answered('DELETE', 1);
-      await expect(page.locator('[data-notice]')).toBeVisible();
+      await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
       await stillKept();
 
       // Back online: sent once.

@@ -27,7 +27,7 @@ export type OwnData<T> =
  * profile's parts. Like My favourites (Codex, #117): an answer is used only while the same person
  * is still signed in and no newer load has started, so nobody ever sees someone else's.
  *
- * `reload()` reads it again (after a command); `api()` is api-user for this person only, or null
+ * `reload()` reads it again (after a command), answering what it read (null: it couldn't); `api()` is api-user for this person only, or null
  * once they're gone.
  */
 export function useOwnData<T>(read: (api: ApiUser) => Promise<T>) {
@@ -42,13 +42,14 @@ export function useOwnData<T>(read: (api: ApiUser) => Promise<T>) {
     // Someone who has gone (a command of theirs finishing late) mustn't cancel or hide the
     // current person's load: nothing changes for them.
     const now = signedInAs(owner);
-    if (!now) return Promise.resolve();
+    if (!now) return Promise.resolve(null);
     const mine = ++load.current;
     if (!quiet) setState({ status: 'loading' });
     return readRef.current(personalApiUser(now)).then(
       (data) => {
         if (load.current === mine && signedInAs(owner))
           setState({ status: 'ready', owner, data });
+        return data;
       },
       (err: unknown) => {
         if (load.current === mine && signedInAs(owner))
@@ -58,6 +59,7 @@ export function useOwnData<T>(read: (api: ApiUser) => Promise<T>) {
             reference: referenceOf(err),
             noAnswer: isNoAnswer(err),
           });
+        return null;
       },
     );
   }, []);
