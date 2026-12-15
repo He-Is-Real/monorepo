@@ -1,0 +1,11 @@
+# Restarts sshd with the new machine key (worker-shell-key.path). Sessions already open stay open:
+# sshd.service has KillMode=process. A restart, not a reload: shell-ca must first give the new key
+# the SELinux type sshd may read, and it runs only before sshd starts. With the key deleted and not
+# made again yet, nothing happens. Before the machine is enrolled, sshd's own condition keeps it off.
+[Unit]
+Description=Restart sshd with the new machine key
+ConditionPathExists=/var/lib/worker-identity/machine-key.pem
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart sshd.service

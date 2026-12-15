@@ -114,6 +114,9 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
 # version and checksum (https://github.com/cloudflare/cloudflared/releases). sshd, sudo, jq,
 # curl and openssl come with the base. Nothing here runs until the machine is enrolled.
 #
+# The KillMode check: worker-shell-key.service restarts sshd when the machine key is made again, and
+# only with KillMode=process do open sessions live through that.
+#
 # SELinux is enforcing on the machines but off in this build, so sshd -T cannot see what the
 # policy forbids: a host key sshd may not read stops sshd ("no hostkeys available"). The last
 # lines ask the image's own policy, for each file sshd reads, with the type the image's file
@@ -147,7 +150,8 @@ RUN --mount=type=tmpfs,target=/var --mount=type=tmpfs,target=/tmp \
     test -x /usr/libexec/worker-os/tunnel-token; \
     bash -n /usr/libexec/worker-os/shell-ca /usr/libexec/worker-os/shell-session \
       /usr/libexec/worker-os/tunnel-token /etc/profile.d/worker-shell-log.sh; \
-    systemctl enable sshd.service worker-shell.path worker-tunnel-token.timer; \
+    systemctl enable sshd.service worker-shell.path worker-shell-key.path worker-tunnel-token.timer; \
+    grep -qx 'KillMode=process' /usr/lib/systemd/system/sshd.service; \
     semodule -n -i /usr/lib/worker-os/selinux/worker-os.cil; \
     semodule -l | grep -qx worker-os; \
     rm -f /etc/selinux/targeted/semanage.*.LOCK; \

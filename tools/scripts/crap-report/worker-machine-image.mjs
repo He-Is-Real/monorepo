@@ -5,7 +5,7 @@
 // it. Test files run in parallel processes: a lock (buildHoldingLock) lets one of them build while
 // the others wait for the image.
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,15 +14,19 @@ import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const CONTAINERFILE = join(here, 'worker-machine.Containerfile');
-const hash = createHash('sha256')
-  .update(readFileSync(CONTAINERFILE))
-  .digest('hex')
-  .slice(0, 12);
+const text = readFileSync(CONTAINERFILE, 'utf8');
+const hash = createHash('sha256').update(text).digest('hex').slice(0, 12);
+/** The Containerfile's one base image. */
+const BASE = /^FROM (\S+)/m.exec(text)[1];
 
 /** The image's tag, for this Containerfile. */
 export const IMAGE = `crap-report-worker-machine:${hash}`;
 
-const LOCK = join(tmpdir(), `crap-report-worker-machine-${hash}.lock`);
+// Each user has a Podman store, and so an image and a lock, of their own.
+const LOCK = join(
+  tmpdir(),
+  `crap-report-worker-machine-${process.getuid()}-${hash}.lock`,
+);
 const LIMIT_MS = 5 * 60 * 1000;
 /** buildHoldingLock's answer when another process's build holds the lock. */
 export const HELD = 'held';
@@ -40,15 +44,27 @@ const exists = () =>
  * this one waited for the lock), then builds it. --isolation=chroot runs each RUN step as a
  * process of podman's own process group: with the default isolation a RUN step runs in its own
  * session and keeps running when podman is killed.
+ *
+ * Podman keeps a killed build's working container, with everything its RUN steps wrote, and names
+ * it after the base image. So the build starts from a tag of the base image that only it uses
+ * ($WORKER_IMAGE_BUILD, from buildHoldingLock), which gives the container a name that is only its
+ * own, and ./build-supervisor.mjs removes both. --layers=false keeps it to that one container:
+ * with layers, each RUN step gets another, named after an image made on the way.
+ *   $1 the image, $2 its Containerfile, $3 the build's folder, $4 the base image
  */
 export const BUILD_COMMAND = [
   'sh',
   '-c',
-  'podman image exists "$1" || exec podman build --isolation=chroot -q -t "$1" -f "$2" "$3"',
+  `podman image exists "$1" && exit
+base="localhost/$WORKER_IMAGE_BUILD:base"
+podman image exists "$4" || podman pull -q "$4" || exit
+podman tag "$4" "$base" || exit
+exec podman build --isolation=chroot --layers=false -q --from "$base" -t "$1" -f "$2" "$3"`,
   'sh',
   IMAGE,
   CONTAINERFILE,
   here,
+  BASE,
 ];
 
 /**
@@ -71,6 +87,10 @@ export const BUILD_COMMAND = [
  * on SIGINT), the supervisor gets SIGTERM and stops the build. If this process is still waiting
  * 10 s after the limit, it kills the supervisor and settles; timeout still ends the build.
  * flock(1) and timeout(1) come with util-linux and coreutils.
+ *
+ * Each build has a name of its own, $WORKER_IMAGE_BUILD to the command. The supervisor removes
+ * what a build of that name left in Podman's store before it frees the lock, and what an earlier
+ * build left whose supervisor was killed before it could (the lock file lists those names).
  *   lock, command, limitMs, env: the tests' own (default: the image's lock, BUILD_COMMAND,
  *   5 minutes, this environment)
  */
@@ -95,7 +115,14 @@ export function buildHoldingLock({
         String(limitMs / 1000),
         ...command,
       ],
-      { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env },
+      {
+        detached: true,
+        stdio: ['ignore', 'ignore', 'pipe'],
+        env: {
+          ...env,
+          WORKER_IMAGE_BUILD: `worker-image-build-${randomBytes(8).toString('hex')}`,
+        },
+      },
     );
     const signal = (target, name) => {
       try {

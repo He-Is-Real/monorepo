@@ -1,0 +1,13 @@
+# The machine key is sshd's host key, which sshd reads only as it starts. When the certificate
+# agent makes the key again (it was deleted), sshd would go on serving the old one, and
+# worker-shell.sh, which trusts only the key in the machine's OpenTofu line, would refuse the
+# machine. The agent renames a new file into place; this restarts sshd then.
+[Unit]
+Description=Restart sshd when the machine key is made again
+
+[Path]
+PathChanged=/var/lib/worker-identity/machine-key.pem
+Unit=worker-shell-key.service
+
+[Install]
+WantedBy=multi-user.target
