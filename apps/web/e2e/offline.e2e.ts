@@ -2,7 +2,14 @@ import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
-import { FAKE_MEDIA, frame, imitate, person, toUpload } from './recorder';
+import {
+  FAKE_MEDIA,
+  frame,
+  heartOnThisDevice,
+  imitate,
+  person,
+  toUpload,
+} from './recorder';
 
 // While the browser says it is offline (DH2, Joel 2026-12-12), a quiet "You’re offline." line
 // at the bottom of every page, gone when it says it is back; nothing else on the page changes.
@@ -45,18 +52,6 @@ async function expectUncovered(page: Page, control: Locator) {
     notice.y,
   );
   await expectTakesPresses(control);
-}
-
-/** A public story hearted on this device, not yet offered to an account. */
-async function heartOnThisDevice(page: Page) {
-  await page.addInitScript(
-    (hearts) => {
-      if (window.localStorage.getItem('e2e-seeded')) return;
-      window.localStorage.setItem('e2e-seeded', '1');
-      window.localStorage.setItem('heisreal:device-hearts', hearts);
-    },
-    JSON.stringify({ v: 1, hearts: [{ id: 'browse_01', at: Date.now() }] }),
-  );
 }
 
 /** Scrolled to the very end, at once (the site scrolls smoothly, which would take time). */

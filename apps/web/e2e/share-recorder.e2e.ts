@@ -1,10 +1,11 @@
 import { writeFileSync } from 'node:fs';
-import { expect, type Page, test } from './policy-watch';
+import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
 import {
   FAKE_MEDIA,
   frame,
+  heartOnThisDevice,
   imitate,
   person,
   recorderScreen,
@@ -888,5 +889,136 @@ test.describe('behaviour', () => {
     await page.close({ runBeforeUnload: true });
     expect(await asked).toBe('beforeunload');
     expect(page.isClosed()).toBe(false);
+  });
+});
+
+test.describe('the phone’s full-screen recorder', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      info.project.name !== 'phone-320',
+      'the recorder fills the screen on phones only; the smallest one',
+    );
+  });
+
+  /** What the frame covers: the share step's Back and Save Draft and Exit, a header link, the hearts offer. */
+  const covered = (page: Page) => [
+    page
+      .getByRole('button', { name: 'Back', exact: true })
+      .and(page.locator(':not([data-camera-frame] *)')),
+    page.getByRole('button', { name: 'Save Draft and Exit' }),
+    page.getByRole('link', { name: 'Browse stories' }).first(),
+    page.locator('[data-device-hearts-prompt]').getByRole('button', {
+      name: 'Add',
+      exact: true,
+    }),
+  ];
+
+  /** Whether the element is outside the reach of keyboard and screen readers (inside an inert part). */
+  const isInert = (control: Locator) =>
+    control.evaluate((el) => el.closest('[inert]') !== null);
+
+  /** Tab and Shift+Tab from the frame's controls never leave it; what it covers is inert. */
+  async function expectFocusKeptIn(page: Page, at: string) {
+    const f = frame(page);
+    await expect(f, at).toBeVisible();
+    for (const control of covered(page))
+      expect(await isInert(control), `${at}: covered content is inert`).toBe(
+        true,
+      );
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await f.getByRole('button').first().focus();
+      for (let i = 0; i < 8; i++) {
+        await page.keyboard.press(key);
+        const inside = await f.evaluate((el) =>
+          el.contains(document.activeElement),
+        );
+        expect(inside, `${at}: focus after ${key} ×${i + 1}`).toBe(true);
+      }
+    }
+  }
+
+  /** The control takes a press: it is the element at its centre and a trial click passes. */
+  async function expectTakesPresses(control: Locator) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+    const hit = await control.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const at = document.elementFromPoint(
+        r.left + r.width / 2,
+        r.top + r.height / 2,
+      );
+      return at !== null && el.contains(at);
+    });
+    expect(hit, 'the element at its centre is the control').toBe(true);
+    await control.click({ trial: true, timeout: 2_000 });
+  }
+
+  test('while it is open, keyboard and screen-reader focus stays in it: ready, recording and paused; the review after Stop is in the page again (REQ-LOOK-051, REQ-SHR-148, REQ-FAV-005)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await heartOnThisDevice(page);
+    await imitate(page);
+    await toUpload(page);
+    const offer = page.locator('[data-device-hearts-prompt]');
+    await expect(offer).toBeVisible();
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeFocused();
+    await expectFocusKeptIn(page, 'ready');
+    await page.getByRole('button', { name: 'Record', exact: true }).click();
+    await expect(timer(page)).toContainText('0:01');
+    await expectFocusKeptIn(page, 'recording');
+    await page.getByRole('button', { name: 'Pause' }).click();
+    await expect(page.getByRole('button', { name: 'Resume' })).toBeFocused();
+    await expectFocusKeptIn(page, 'paused');
+    await page.getByRole('button', { name: 'Stop' }).click();
+    // The review is in the page: nothing is inert, and the hearts offer is back and takes presses.
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Use and upload this file' }),
+    ).toBeFocused();
+    expect(await page.locator('[inert]').count()).toBe(0);
+    await expectTakesPresses(
+      offer.getByRole('button', { name: 'Add', exact: true }),
+    );
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    await expect(page.getByText(/^Uploaded: Recording/)).toBeVisible();
+    expect(await page.locator('[inert]').count()).toBe(0);
+    await expectTakesPresses(
+      offer.getByRole('button', { name: 'Add', exact: true }),
+    );
+  });
+
+  test('Back puts focus on Record now, and nothing is left inert; the hearts offer takes presses again (REQ-LOOK-051, REQ-FAV-005)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await heartOnThisDevice(page);
+    await imitate(page);
+    await toUpload(page);
+    const offer = page.locator('[data-device-hearts-prompt]');
+    await expect(offer).toBeVisible();
+    await page.getByRole('button', { name: 'Record now' }).click();
+    await page.getByRole('button', { name: 'Turn on camera' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Record', exact: true }),
+    ).toBeEnabled();
+    await expectFocusKeptIn(page, 'ready');
+    await frame(page).getByRole('button', { name: 'Back' }).click();
+    await expect(frame(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Record now' }),
+    ).toBeFocused();
+    expect(await page.locator('[inert]').count()).toBe(0);
+    await expectTakesPresses(
+      offer.getByRole('button', { name: 'Add', exact: true }),
+    );
   });
 });
