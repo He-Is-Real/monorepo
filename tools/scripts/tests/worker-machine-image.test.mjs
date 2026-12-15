@@ -65,14 +65,38 @@ async function stoppedAndFree(pids, lock) {
   await until(() => !pids.some(running), `${pids} still running`);
   await until(() => lockFree(lock), 'the lock was still held');
 }
+/** Whether the process lives: in /proc and not a zombie (one that ended but is not reaped yet). */
 const running = (pid) => {
   try {
-    process.kill(pid, 0);
-    return true;
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const state = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[0];
+    return state !== 'Z' && state !== 'X';
   } catch {
     return false;
   }
 };
+/** The supervisor of this test's build: the Node process running build-supervisor.mjs whose command line names the test's folder. */
+const supervisors = (folder) =>
+  processes(
+    (c) =>
+      c.split(' ')[1]?.endsWith('/build-supervisor.mjs') && c.includes(folder),
+  );
+
+/** The run's result, or a failure if it has not settled within 20 s. */
+async function settled(run) {
+  let bound;
+  const late = new Promise((_, fail) => {
+    bound = setTimeout(
+      () => fail(new Error('the run did not settle within 20 s')),
+      20_000,
+    );
+  });
+  try {
+    return await Promise.race([run, late]);
+  } finally {
+    clearTimeout(bound);
+  }
+}
 
 /** Polls until check() is true; fails after limitMs (20 s). */
 async function until(check, what, limitMs = 20_000) {
@@ -163,24 +187,59 @@ test('when the build itself is killed (SIGKILL), the step it started is stopped 
 
 test('a build past the limit is stopped with its whole process group, and the lock is free again', async () => {
   const { lock, folder } = setup();
-  assert.match(
-    await buildHoldingLock({
-      lock,
-      command: fake(folder, 'hold'),
-      limitMs: 1000,
-    }),
-    /^no image after/,
-  );
-  await stoppedAndFree(
-    [...records(folder, 'holding'), ...records(folder, 'step')],
+  const run = buildHoldingLock({
     lock,
-  );
+    command: fake(folder, 'hold'),
+    limitMs: 3000,
+  });
+  // Both had started, so their being gone below is the limit's doing.
+  const pids = await holding(folder);
+  assert.match(await run, /^no image after/);
+  await stoppedAndFree(pids, lock);
   assert.equal(existsSync(join(folder, 'finish')), false);
   const other = setup().folder;
   assert.equal(
     await buildHoldingLock({ lock, command: fake(other, 'ok') }),
     '',
   );
+});
+
+test('when only the supervisor is killed (SIGKILL), the build and its step keep the lock until they end', async () => {
+  const { lock, folder } = setup();
+  const run = buildHoldingLock({ lock, command: fake(folder, 'hold') });
+  const pids = await holding(folder);
+  const [supervisor] = supervisors(folder);
+  process.kill(supervisor, 'SIGKILL');
+  const result = await settled(run);
+  assert.ok(pids.every(running), 'the build stopped with its supervisor');
+  assert.equal(lockFree(lock), false, 'the lock is free while the build runs');
+  assert.equal(result, "the build's supervisor was killed (SIGKILL)");
+  const other = setup().folder;
+  assert.equal(
+    await buildHoldingLock({ lock, command: fake(other, 'ok') }),
+    HELD,
+  );
+  writeFileSync(join(folder, 'finish'), '');
+  await stoppedAndFree(pids, lock);
+});
+
+test('when the Node process and then the supervisor are killed (SIGKILL), timeout alone still stops the build and its step at the limit, and only then is the lock free', async () => {
+  const { lock, folder } = setup();
+  // A test run that starts the build and is killed, so nothing of Node's can stop the build.
+  const script = `import(${JSON.stringify(MODULE)}).then((m) => m.buildHoldingLock(${JSON.stringify(
+    { lock, command: fake(folder, 'hold'), limitMs: 3000 },
+  )}));`;
+  const run = spawn(process.execPath, ['--input-type=module', '-e', script], {
+    stdio: 'ignore',
+  });
+  const ended = new Promise((done) => run.on('close', done));
+  const pids = await holding(folder);
+  run.kill('SIGKILL');
+  await ended;
+  process.kill(supervisors(folder)[0], 'SIGKILL');
+  await until(() => !pids.some(running), `${pids} still running`);
+  assert.equal(existsSync(join(folder, 'finish')), false);
+  await until(() => lockFree(lock), 'the lock was still held');
 });
 
 test('when the Node process that started a build exits, the build and the step it started stop and the lock is free', async () => {
@@ -353,10 +412,14 @@ test(
       assert.equal(running(step), false, 'the RUN step still runs');
       assert.equal(lockFree(lock), true);
     } finally {
-      for (const pid of processes(isStep)) process.kill(pid, 'SIGKILL');
+      // If the test failed early the build may still run: stop it and wait for the lock first.
+      for (const pid of supervisors(folder)) process.kill(pid, 'SIGTERM');
+      await run;
+      await until(() => lockFree(lock), 'the build had not stopped');
       podmanSync('rm', '-f', `${name}-working-container`);
       podmanSync('rmi', '-f', tag);
-      podmanSync('untag', base);
+      // Only this test's own name: `podman untag <image>` alone removes every name the image has.
+      podmanSync('untag', base, base);
     }
   },
 );

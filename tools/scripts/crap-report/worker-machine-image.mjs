@@ -56,20 +56,20 @@ export const BUILD_COMMAND = [
  * by then), HELD when another process's build holds the lock (nothing was run), or the build's
  * last error line.
  *
- * The lock is the kernel's (flock(1) on a file in the temporary directory), held by the build's
- * own processes: flock --no-fork becomes timeout, which runs ./build-supervisor.mjs, which runs
- * the command; each passes the lock file on. The kernel releases it when the last holder ends, so
- * no lock is ever left behind and none is ever taken over or removed. The spawned process
- * (timeout) leads the build's own process group, and the supervisor, which holds the lock, exits
- * only once every other member of that group has ended: a RUN step whose podman was killed is
- * stopped first, so the lock is never free while any part of the build still runs.
+ * The lock is the kernel's: flock(1) on a file in the temporary directory, which the kernel
+ * releases when the last process holding it ends, so no lock is ever left behind and none is ever
+ * taken over or removed. flock --no-fork becomes ./build-supervisor.mjs, which runs timeout and
+ * the command in a process group of their own and passes the lock file on to them, so the lock is
+ * held while the supervisor or any of them lives, and the supervisor exits only once that group
+ * is empty (its header says how each kind of kill is handled). The lock is never free while any
+ * part of the build still runs, except after two independent kills: the supervisor's and then
+ * podman's, with a RUN step still running.
  *
  * A build whose Node process was killed (SIGKILL) keeps the lock until it ends, so the next run
  * waits for it instead of starting a second build beside it; timeout stops such a build at the
- * limit. At the limit, and when this process exits (also on Ctrl-C in the script tests, whose
- * temp-folder.mjs exits on SIGINT), timeout gets SIGTERM and passes it to the whole group; the
- * supervisor then stops what is left, and timeout sends SIGKILL to the group 5 s later if anything
- * still runs. If this process is still waiting 10 s after the limit, it kills the group itself.
+ * limit. When this process exits (also on Ctrl-C in the script tests, whose temp-folder.mjs exits
+ * on SIGINT), the supervisor gets SIGTERM and stops the build. If this process is still waiting
+ * 10 s after the limit, it kills the supervisor and settles; timeout still ends the build.
  * flock(1) and timeout(1) come with util-linux and coreutils.
  *   lock, command, limitMs, env: the tests' own (default: the image's lock, BUILD_COMMAND,
  *   5 minutes, this environment)
@@ -89,12 +89,10 @@ export function buildHoldingLock({
         '-E',
         String(HELD_EXIT),
         lock,
-        'timeout',
-        '-k',
-        '5',
-        String(limitMs / 1000),
         process.execPath,
         SUPERVISOR,
+        lock,
+        String(limitMs / 1000),
         ...command,
       ],
       { detached: true, stdio: ['ignore', 'ignore', 'pipe'], env },
@@ -106,7 +104,7 @@ export function buildHoldingLock({
         // it has ended
       }
     };
-    // timeout passes SIGTERM to the whole group and the supervisor stops what is left.
+    // The supervisor passes SIGTERM on to the build's group and stops what is left.
     const stopBuild = () => signal(child.pid, 'SIGTERM');
     process.on('exit', stopBuild);
     let settled = false;
@@ -117,17 +115,20 @@ export function buildHoldingLock({
       process.off('exit', stopBuild);
       done(result);
     };
-    // timeout ends the build at the limit. If it hasn't 10 s later, the group is killed and this
-    // settles at once: a build that never closes its output cannot hold the tests.
+    // timeout ends the build at the limit. If the supervisor hasn't ended 10 s later, it is killed
+    // and this settles at once: a build that never closes its output cannot hold the tests.
     const timer = setTimeout(() => {
       signal(-child.pid, 'SIGKILL');
       finish(`no image after ${limitMs / 60000} minutes`);
     }, limitMs + 10_000);
     let stderr = '';
     child.stderr.on('data', (d) => (stderr += d));
-    child.on('close', (code, signal) => {
-      // timeout dies by the signal that killed the build, so its status is that signal.
-      if (signal) return finish(`the build was killed (${signal})`);
+    // The supervisor itself was killed: settle now. The build goes on under timeout, holding the
+    // lock, and its share of stderr would hold 'close' until it ends.
+    child.on('exit', (code, signal) => {
+      if (signal) finish(`the build's supervisor was killed (${signal})`);
+    });
+    child.on('close', (code) => {
       if (code === HELD_EXIT) return finish(HELD);
       if (code === 0) return finish('');
       if (code === 124)
