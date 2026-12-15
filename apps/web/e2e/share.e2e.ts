@@ -1860,6 +1860,103 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  // The story was created and saved from another page, and the share page comes back holding it as
+  // it was left: not created. It reads the story first; whatever happens to that read, it goes on
+  // from the story already made, never by creating it again (the answer, replayed, has the first
+  // version, and saving on that is refused as changed elsewhere).
+  for (const how of ['answers after Continue is pressed', 'fails'] as const) {
+    test(`back on the share page after a story was created and saved by itself, when its read ${how}: it is never created again, and nothing asks to reload (REQ-SAV-007, REQ-SAV-001, REQ-SAV-003)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      const release = await createHeld(page);
+      release();
+      await expect
+        .poll(async () => (await me.stories()).map((x) => x.body))
+        .toEqual([`${TEXT} Typed after.`]);
+      await expect.poll(() => unsavedLeft(page)).toBe(false);
+      const [{ id }] = await me.stories();
+
+      const creates: string[] = [];
+      const refusals: string[] = [];
+      page.on('request', (r) => {
+        if (r.method() === 'POST' && r.url() === `${STUB_USER_URL}/v1/stories`)
+          creates.push(r.url());
+      });
+      page.on('response', (r) => {
+        if (r.status() === 412) refusals.push(r.url());
+      });
+      let answer = () => undefined as void;
+      const answered = new Promise<void>((r) => (answer = r));
+      let reads = 0;
+      await page.route(
+        `${STUB_USER_URL}/v1/account/stories/${id}`,
+        async (route) => {
+          if (route.request().method() !== 'GET') return route.fallback();
+          reads++;
+          if (how === 'fails' && reads === 1)
+            return route.abort('connectionrefused');
+          if (how !== 'fails') await answered;
+          return route.fallback();
+        },
+      );
+
+      await headerLink(page, 'Share your story');
+      const carryOn = page.getByRole('button', {
+        name: 'Continue “Written offline”',
+      });
+      await expect(carryOn).toBeVisible();
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      if (how === 'answers after Continue is pressed') await carryOn.click();
+      answer();
+      await writeAndSave(page, true, `${TEXT} And carried on.`);
+      await expect(askedToReload(page)).toHaveCount(0);
+      expect((await me.stories()).map((x) => x.body)).toEqual([
+        `${TEXT} And carried on.`,
+      ]);
+      expect(creates).toEqual([]);
+      expect(refusals).toEqual([]);
+    });
+  }
+
+  test('back on the share page after a story was created and saved by itself, then changed on another device, when its read fails: it asks to reload and overwrites nothing (REQ-SAV-001, REQ-SAV-006)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    const release = await createHeld(page);
+    release();
+    await expect
+      .poll(async () => (await me.stories()).map((x) => x.body))
+      .toEqual([`${TEXT} Typed after.`]);
+    await expect.poll(() => unsavedLeft(page)).toBe(false);
+    const [story] = await me.stories();
+    await me.editElsewhere(story.id, story.version, {
+      body: `${TEXT} From my phone.`,
+    });
+    let reads = 0;
+    await page.route(
+      `${STUB_USER_URL}/v1/account/stories/${story.id}`,
+      (route) =>
+        route.request().method() === 'GET' && ++reads === 1
+          ? route.abort('connectionrefused')
+          : route.fallback(),
+    );
+    const refused = page.waitForResponse((r) => r.status() === 412);
+    await headerLink(page, 'Share your story');
+    await refused;
+    await backToWriting(page, true);
+    await expect(askedToReload(page)).toBeVisible();
+    expect((await me.stories()).map((x) => x.body)).toEqual([
+      `${TEXT} From my phone.`,
+    ]);
+    await askedToReload(page).getByRole('button', { name: 'Reload' }).click();
+    await expect(field(page, 'Your story')).toHaveValue(
+      `${TEXT} From my phone.`,
+    );
+  });
+
   test('back online again while the save after a create is on its way: still one save at a time, and nothing asked to reload (REQ-SAV-007, REQ-SAV-001)', async ({
     page,
     request,
