@@ -391,3 +391,40 @@ describe('the worker renews its certificate', () => {
     expect(await readdir(keys)).toEqual(['current.pem']);
   });
 });
+
+describe('the request to the signing service', () => {
+  const posted = async (signerUrl: string) => {
+    const urls: string[] = [];
+    const fetcher = (async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify({ certificate: 'pem' }));
+    }) as unknown as typeof fetch;
+    await httpRequestCertificate(
+      signerUrl,
+      async () => 'id-token',
+      fetcher,
+    )({
+      csr: 'csr',
+    } as never);
+    return urls[0];
+  };
+
+  it('goes to /v1/certificates whether or not the address ends in slashes', async () => {
+    expect(await posted('https://cert-signer.example')).toBe(
+      'https://cert-signer.example/v1/certificates',
+    );
+    expect(await posted('https://cert-signer.example///')).toBe(
+      'https://cert-signer.example/v1/certificates',
+    );
+  });
+
+  it('trims a long run of trailing slashes and keeps slashes inside the address', async () => {
+    // The old regex (/\/+$/) was quadratic on a run of slashes (CodeQL js/polynomial-redos); the
+    // speed itself isn't timed here, as tests must not depend on machine load.
+    expect(
+      await posted(`https://cert-signer.example${'/'.repeat(10_000)}`),
+    ).toBe('https://cert-signer.example/v1/certificates');
+    const inner = `https://cert-signer.example${'/'.repeat(10_000)}x`;
+    expect(await posted(`${inner}//`)).toBe(`${inner}/v1/certificates`);
+  });
+});
