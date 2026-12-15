@@ -421,6 +421,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     }
   }, [commit, isCurrent, saveOnce, showRead, token, away.watch]);
 
+  /** Saves once typing pauses: each call starts the pause again. */
+  const saveSoon = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
+  }, [flush]);
+
   const update = useCallback(
     (change: Partial<StoryFields>) => {
       if (wait.current()) return;
@@ -429,10 +435,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       // Asked to reload: the text stays on screen, and nothing is saved until then.
       if (conflict.current) return;
       setStatus(s.draftId ? 'saving' : 'unsaved');
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flush(), DEBOUNCE_MS);
+      saveSoon();
     },
-    [commit, flush, owner],
+    [commit, owner, saveSoon],
   );
 
   /**
@@ -586,7 +591,12 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     async (format?: StoryFormat): Promise<boolean> => {
       const mine = ++intent.current;
       if (!state.current.draftId) {
-        if (format) commit({ ...state.current, format }, holdOf(owner));
+        if (format) {
+          commit({ ...state.current, format }, holdOf(owner));
+          // Gone on with: words left before their save went (the page left or loaded again in the
+          // pause after typing) go now, without another key press.
+          if (dirty(state.current)) saveSoon();
+        }
         return true;
       }
       // What's typed reaches the server first (the save waiting to start, too); if it can't, it
@@ -612,7 +622,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       );
       return true;
     },
-    [commit, flush, isCurrent, owner, replaced, token, away.put],
+    [commit, flush, isCurrent, owner, replaced, saveSoon, token, away.put],
   );
 
   const knowPicture = useCallback(
