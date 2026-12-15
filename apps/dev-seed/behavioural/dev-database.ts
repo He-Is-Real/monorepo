@@ -113,7 +113,10 @@ export async function devDatabaseViewer(): Promise<{
   return {
     db,
     close: async () => {
-      await db.close().catch(() => undefined);
+      // Bounded: on a forward that stalled without dropping, `close` waits for ever.
+      await within(db.close(), "leaving dev's SurrealDB").catch(
+        () => undefined,
+      );
       tunnel.stop();
     },
   };
