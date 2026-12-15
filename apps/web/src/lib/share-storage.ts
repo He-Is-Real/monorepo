@@ -63,18 +63,45 @@ function retryRefused() {
   for (const [key, value] of onPage) if (store(key, value)) onPage.delete(key);
 }
 
-/** Every share key kept now, in storage or on the page. */
-function keys(): string[] {
-  const all = new Set<string>();
+/** The share keys in storage; null when it can't be read. */
+function storedKeys(): string[] | null {
   try {
     const { sessionStorage } = window;
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (key?.startsWith(PREFIX)) all.add(key);
-    }
+    return Array.from({ length: sessionStorage.length }, (_, i) =>
+      sessionStorage.key(i),
+    ).filter((key): key is string => !!key?.startsWith(PREFIX));
   } catch {
-    // storage blocked: only what the page keeps
+    return null; // storage blocked
   }
+}
+
+/**
+ * Whose entries were forgotten while storage couldn't be read, so what it held of theirs is
+ * still there: deleted before anything else is read or kept once storage works again.
+ */
+let owed: ((key: string) => boolean)[] = [];
+function payOwed() {
+  if (owed.length === 0) return;
+  const stored = storedKeys();
+  if (!stored) return;
+  const theirs = owed;
+  owed = [];
+  // What was kept since is on the page (storage was blocked), and stays there.
+  for (const key of stored)
+    if (theirs.some((is) => is(key)) && !store(key, null) && !onPage.has(key))
+      onPage.set(key, null);
+}
+
+/** Forgets every entry whose key `is` says so, in storage and on the page. */
+function forget(is: (key: string) => boolean) {
+  if (!storedKeys()) owed.push(is);
+  for (const key of keys()) if (is(key)) put(key, null);
+}
+
+/** Every share key kept now, in storage or on the page. */
+function keys(): string[] {
+  payOwed();
+  const all = new Set(storedKeys());
   for (const [key, value] of onPage)
     if (value === null) all.delete(key);
     else all.add(key);
@@ -88,12 +115,14 @@ function keys(): string[] {
  */
 export function setShareItem(hold: ShareHold, key: string, value: string) {
   if (!stillHeld(hold) || !key.startsWith(`${PREFIX}${hold.owner}:`)) return;
+  payOwed();
   put(key, value);
   if (!onPage.has(key)) retryRefused();
 }
 
 /** What is kept under `key`, as last set; null: nothing. */
 export function getShareItem(key: string): string | null {
+  payOwed();
   const here = onPage.get(key);
   if (here !== undefined) return here;
   try {
@@ -105,6 +134,7 @@ export function getShareItem(key: string): string | null {
 
 /** Forgets what is kept under `key`; an older copy that storage won't delete is never read. */
 export function removeShareItem(key: string) {
+  payOwed();
   put(key, null);
   if (!onPage.has(key)) retryRefused();
 }
@@ -123,12 +153,11 @@ export function forgetShareStorageExcept(owner: string | null) {
   for (const someone of [...kept.keys()])
     if (someone !== owner) kept.delete(someone);
   if (owner !== null && !kept.has(owner)) kept.set(owner, ++taken);
-  for (const key of keys())
-    if (owner === null || !key.startsWith(`${PREFIX}${owner}:`)) put(key, null);
+  forget((key) => owner === null || !key.startsWith(`${PREFIX}${owner}:`));
 }
 
 /** Forgets what the submit flow kept in this tab for `owner` only (their account was deleted). */
 export function forgetShareStorageOf(owner: string) {
   kept.delete(owner);
-  for (const key of shareKeysOf(owner)) put(key, null);
+  forget((key) => key.startsWith(`${PREFIX}${owner}:`));
 }
