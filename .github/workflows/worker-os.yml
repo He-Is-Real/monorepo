@@ -382,6 +382,9 @@ jobs:
   # moves dev again.
   release:
     needs: publish
+    # Without an `if` of its own, GitHub would skip it whenever the worker build before publish was
+    # skipped, and no machine would get a change to the operating system alone.
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write # create the release and its tag
