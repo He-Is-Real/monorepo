@@ -422,7 +422,7 @@ async function saveAdminThemes(req, res, session) {
   const categories = [];
   for (const [ci, c] of body.categories.entries()) {
     const name = tidy(String(c.name ?? ''));
-    if (!name || name.length > 40)
+    if (!name || [...name].length > 40)
       return invalid(
         res,
         `/categories/${ci}/name`,
@@ -442,7 +442,7 @@ async function saveAdminThemes(req, res, session) {
     for (const [ti, t] of (c.themes ?? []).entries()) {
       const tname = tidy(String(t.name ?? ''));
       const tkey = tname.normalize('NFC').toLowerCase();
-      if (!tname || tname.length > 40)
+      if (!tname || [...tname].length > 40)
         return invalid(
           res,
           `/categories/${ci}/themes/${ti}/name`,

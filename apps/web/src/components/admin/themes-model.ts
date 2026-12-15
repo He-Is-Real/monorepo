@@ -7,6 +7,9 @@
 
 export const OTHER = 'other';
 
+/** A theme's or category's name, in characters as api-admin counts them (an emoji is one). */
+export const NAME_MAX = 40;
+
 /** The contract's `AdminThemes`. */
 export interface AdminThemes {
   version: number;

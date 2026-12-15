@@ -346,6 +346,35 @@ test.describe('/admin/themes', () => {
     );
   });
 
+  test('an emoji counts as one character in a theme’s name, as the server counts it: 40 fit, in a new name and in its panel, and are saved (REQ-ADM-025)', async ({
+    page,
+  }) => {
+    await open(page);
+    await zone(page, 'Other', 'rest')
+      .getByRole('button', { name: 'Add a theme to Other' })
+      .click();
+    const box = page.getByLabel('New theme’s name');
+    await box.fill('🙏'.repeat(41));
+    await expect(box).toHaveValue('🙏'.repeat(40));
+    await box.press('Enter');
+    const dialog = await panel(page, '🙏'.repeat(40));
+    const name = dialog.getByLabel('Name');
+    await name.fill('🎉'.repeat(41));
+    await expect(name).toHaveValue('🎉'.repeat(40));
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await page
+      .getByRole('dialog', { name: 'Save 1 change?' })
+      .getByRole('button', { name: 'Save changes' })
+      .click();
+    await expect(page.locator('[data-unsaved]')).toHaveAttribute(
+      'data-unsaved',
+      '0',
+    );
+    await page.reload();
+    await expect(pill(page, '🎉'.repeat(40))).toBeVisible();
+  });
+
   test('on a desktop, a pill dragged into Highlighted is highlighted, and clicking its name edits it in place (REQ-ADM-021)', async ({
     page,
   }, info) => {

@@ -21,6 +21,7 @@ import { ThemeLinks } from '@/components/browse/theme-filter';
 import { TextLink } from '@/components/page/text-link';
 import { FormatSelect } from '@/components/story-filters/format-select';
 import type { ThemeCategory } from '@/lib/browse';
+import { useLimitedField } from '@/lib/limited-field';
 import {
   activeFilters,
   LIST_STATES,
@@ -209,6 +210,9 @@ export const cleared = (f: ListFilters): ListFilters => ({
   themes: [],
 });
 
+/** A title search's limit, in characters as api-admin counts them (an emoji is one). */
+const SEARCH_MAX = 100;
+
 /** A title search: sent with Enter or the magnifier; an empty one clears it. */
 function Search({
   q,
@@ -219,6 +223,7 @@ function Search({
 }) {
   const id = useId();
   const [text, setText] = useState(q ?? '');
+  const field = useLimitedField(text, SEARCH_MAX, setText);
   return (
     <form
       role="search"
@@ -234,9 +239,7 @@ function Search({
       {/* The site's search box (the list keeps its layout, sharing the box). */}
       <SearchBox
         id={id}
-        value={text}
-        maxLength={100}
-        onChange={(e) => setText(e.target.value)}
+        {...field}
         placeholder="Search titles…"
         autoComplete="off"
       />

@@ -704,6 +704,14 @@ test.describe('moderation', () => {
       panel.getByRole('radio', { name: 'Newest first' }),
     ).toBeChecked();
     await expect(titles(page).first()).toHaveText('Waiting story 19');
+    // An emoji counts as one character, as the server counts it: 100 fit and are searched for.
+    const search = panel.getByLabel('Search titles');
+    await search.fill('🙏'.repeat(101));
+    await expect(search).toHaveValue('🙏'.repeat(100));
+    await search.press('Enter');
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('q'))
+      .toBe('🙏'.repeat(100));
     // Recently changed: the stories changed since they were sent come first.
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation?sort=changed`);
     await expect(titles(page).nth(0)).toHaveText(
