@@ -9,7 +9,8 @@ import {
   Textarea,
 } from '@heisreal/web-ui';
 import { ImagePanel } from './image-panel';
-import { type ShareApi, clipTitle } from './share-api';
+import { type ShareApi } from './share-api';
+import { useTitleField } from './title-field';
 import { type HeadingRef, useLimits } from './share-steps';
 import { isEmpty, writeProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -39,6 +40,9 @@ export function WriteStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
+  const titleField = useTitleField(draft.fields.title, (title) =>
+    draft.update({ title }),
+  );
   const earlier = useEarlierPicture(
     calls,
     draft.draftId,
@@ -91,11 +95,8 @@ export function WriteStep({
             <FieldLabel>Title</FieldLabel>
             <Input
               size="standard"
-              value={draft.fields.title}
               readOnly={draft.catchingUp}
-              onChange={(e) =>
-                draft.update({ title: clipTitle(e.target.value) })
-              }
+              {...titleField}
             />
             <TitleCount title={draft.fields.title} />
             <FieldError className="mt-1" />

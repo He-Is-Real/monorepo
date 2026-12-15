@@ -9,7 +9,8 @@ import {
 } from '@heisreal/web-ui';
 import type { MediaFacts } from '@/lib/video-shape';
 import { ImagePanel, type ThumbnailVideo } from './image-panel';
-import { type MyStory, type ShareApi, clipTitle } from './share-api';
+import { type MyStory, type ShareApi } from './share-api';
+import { useTitleField } from './title-field';
 import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { isEmpty, mediaProblems } from './step-checks';
 import { StepHeading, TitleCount } from './step-layout';
@@ -57,6 +58,9 @@ export function MediaStep({
   onBack: () => void;
 }) {
   const limits = useLimits();
+  const titleField = useTitleField(draft.fields.title, (title) =>
+    draft.update({ title }),
+  );
   const format = draft.format === 'audio' ? 'audio' : 'video';
   const noun = NOUN[format];
   const [titleProblem, setTitleProblem] = useState<string | null>(null);
@@ -131,13 +135,7 @@ export function MediaStep({
         <Field id="story-title" hint error={titleProblem}>
           <div>
             <FieldLabel>Title</FieldLabel>
-            <Input
-              size="standard"
-              value={draft.fields.title}
-              onChange={(e) =>
-                draft.update({ title: clipTitle(e.target.value) })
-              }
-            />
+            <Input size="standard" {...titleField} />
             <TitleCount title={draft.fields.title} />
             <FieldError className="mt-1" />
           </div>

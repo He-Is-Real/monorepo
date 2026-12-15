@@ -732,6 +732,83 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  // At 140 characters the field refuses only what is typed or pasted, as a native maxLength
+  // did: never the words already there, wherever the caret is (review of #481: typing at the
+  // start of a full title dropped its last character).
+  test('a full title refuses what is typed or pasted, wherever the caret is, and keeps its own words (REQ-SHR-038)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    const caretAt = (start: number, end = start) =>
+      title.evaluate(
+        (el: HTMLInputElement, [s, e]) => el.setSelectionRange(s, e),
+        [start, end],
+      );
+    const caret = () =>
+      title.evaluate((el: HTMLInputElement) => [
+        el.selectionStart,
+        el.selectionEnd,
+      ]);
+    const full = `${'a'.repeat(139)}Z`;
+    await title.fill(full);
+    await expect(title).toHaveValue(full);
+    // Typed at the start and in the middle of a full title: refused, the caret stays put.
+    await caretAt(0);
+    await page.keyboard.type('X');
+    await expect(title).toHaveValue(full);
+    expect(await caret()).toEqual([0, 0]);
+    await caretAt(70);
+    await page.keyboard.type('Y');
+    await expect(title).toHaveValue(full);
+    expect(await caret()).toEqual([70, 70]);
+    // Pasted over a selection: the selection goes, the paste fills the room left, and the
+    // words after the selection stay.
+    await title.fill('Hello world, again');
+    await caretAt(6, 11);
+    await page.keyboard.insertText('b'.repeat(200));
+    const pasted = `Hello ${'b'.repeat(127)}, again`;
+    await expect(title).toHaveValue(pasted);
+    expect(await caret()).toEqual([133, 133]);
+    // An emoji is one character: the 140th fits, a 141st doesn't.
+    await title.fill('a'.repeat(139));
+    await page.keyboard.type('🙏');
+    await expect(title).toHaveValue(`${'a'.repeat(139)}🙏`);
+    await page.keyboard.type('🙏');
+    await expect(title).toHaveValue(`${'a'.repeat(139)}🙏`);
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+  });
+
+  // A word being composed (an input method: Chinese, Japanese, Korean, phonetic keyboards) is
+  // left alone until it is chosen; only then is the limit applied (review of #481).
+  test('a title near the limit keeps an input method’s composition until a character is chosen (REQ-SHR-038)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'composition is driven through CDP');
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    const start = 'a'.repeat(139);
+    await title.fill(start);
+    await title.evaluate((el: HTMLInputElement) =>
+      el.setSelectionRange(139, 139),
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', {
+      text: 'ni',
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await expect(title).toHaveValue(`${start}ni`);
+    await cdp.send('Input.insertText', { text: '你' });
+    await expect(title).toHaveValue(`${start}你`);
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+  });
+
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,
