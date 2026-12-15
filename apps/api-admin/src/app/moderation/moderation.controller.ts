@@ -247,7 +247,8 @@ export class ModerationController {
     // their email from their verified sign-in (the history shows staff who did what).
     const by = await this.people.run(req, async ({ user }) => user);
     // Approve, Approve anyway and Show again put the story on the site.
-    if (action === 'approved' || action === 'shownByModerator') {
+    const publishes = action === 'approved' || action === 'shownByModerator';
+    if (publishes) {
       await this.confirmVideoPicture(id);
     }
     const done = await this.store.decide({
@@ -262,7 +263,8 @@ export class ModerationController {
     // LGG-3: the decision's own read answers the title; plain on the event, never hashed.
     currentEvent()?.set({ story: { title: done.title } });
     // TC14 A: its captions at Bunny follow the decision, once it is saved (never failing it).
-    await this.media.syncCaptions(id);
+    // The saved decision checked that the story's video is the reviewed one.
+    await this.media.syncCaptions(id, publishes ? null : reviewed.media);
     res.setHeader('ETag', `"${done.tag}"`);
     return { id, version: done.version };
   }

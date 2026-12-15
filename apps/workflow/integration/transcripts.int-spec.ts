@@ -535,29 +535,65 @@ describe('result writer: transcripts and captions', () => {
       ]);
     });
 
-    it('a media answer whose story can’t be read is an ERROR line for the nightly run, never silence (REQ-TRN-023)', async () => {
+    it.each([
+      // The whole story unreadable, then only the read of what Bunny should have.
+      ['before or after it', 'AS published'],
+      ['once it is known to be hidden', 'LET $f = IF $s.mediaFile != NONE'],
+    ])(
+      'a media answer whose story can’t be read %s deletes its captions, with one ERROR line (REQ-TRN-022, REQ-TRN-023)',
+      async (_when, unread) => {
+        const { story, video, job } = await sentAndReady();
+        await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+        await loadApproval(migrator, story);
+        stream.has.set(video, new Set(['en']));
+        const id = await check(video);
+        const restore = failQueries(workflow, unread);
+        try {
+          expect(
+            await post(`/v1/media-jobs/${id}/answer`, {
+              videoId: video,
+              outcome: 'encoding',
+            }),
+          ).toEqual({ status: 200, body: { outcome: 'applied' } });
+        } finally {
+          restore();
+        }
+        expect(await statusOf(migrator, story)).toBe('hidden');
+        expect(stream.on(video)).toEqual([]);
+        expect(
+          lines.find((l) => l['captions']?.reason === 'media_job')?.[
+            'captions'
+          ],
+        ).toMatchObject({
+          deleted: ['en'],
+          outcome: 'failed',
+          failure_code: 'db_unavailable',
+        });
+        expect(lines.filter((l) => l['event'] === 'retry_limit')).toMatchObject(
+          [
+            {
+              severity: 'ERROR',
+              retry: { what: 'captions_at_bunny', id: video },
+            },
+          ],
+        );
+      },
+    );
+
+    it('a media answer that leaves the story published keeps its captions when the read after it fails (REQ-TRN-022, REQ-TRN-023)', async () => {
       const { story, video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       await loadApproval(migrator, story);
       stream.has.set(video, new Set(['en']));
-      const id = await check(video);
-      const restore = failQueries(workflow, 'AS published');
+      const restore = failQueries(workflow, 'LET $f = IF $s.mediaFile != NONE');
       try {
-        expect(
-          await post(`/v1/media-jobs/${id}/answer`, {
-            videoId: video,
-            outcome: 'encoding',
-          }),
-        ).toEqual({ status: 200, body: { outcome: 'applied' } });
+        await answerReady(story, video);
       } finally {
         restore();
       }
-      expect(lines.filter((l) => l['event'] === 'retry_limit')).toMatchObject([
-        {
-          severity: 'ERROR',
-          retry: { what: 'captions_at_bunny', id: video },
-        },
-      ]);
+      expect(await statusOf(migrator, story)).toBe('approved');
+      expect(stream.on(video)).toEqual(['en']);
+      expect(lines.filter((l) => l['event'] === 'retry_limit')).toHaveLength(1);
     });
 
     it('only for a transcribe job: a check’s id is refused (400)', async () => {

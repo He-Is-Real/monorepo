@@ -285,7 +285,11 @@ the video was saved while the upload was in flight, that video's captions are de
 captions are deleted too**: they may be at Bunny only while the story is known to be published.
 A published story then has no captions until the nightly chore puts them back, so it is reported
 as a failure (`captions.failure_code: "db_unavailable"`, with `captions.delete_failure_code` when
-the delete failed as well). Bunny's CDN cache is **not**
+the delete failed as well). The read that comes before any change at Bunny is treated the same
+(TC18 A): if it fails after a Send back, Hide, Reject, Edit or a media answer that hid the story or
+may have, the video's captions are deleted and the failure is reported. After an Approve, a Show
+again, a new transcript or a media answer that left the story published, a failed read deletes
+nothing. Bunny's CDN cache is **not**
 purged (D51: a purge needs the account key, which no service holds). **A caption
 file someone has fetched can therefore stay readable at its own address for up to 30 days after it is
 deleted**: Bunny sends `cache-control: max-age=2592000` and leaves the query out of the cache key, so

@@ -324,6 +324,92 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
     ]);
   });
 
+  /** The read after a saved decision fails: what should be at Bunny isn't known. */
+  const failStoryRead = () => {
+    restoreReads = failQueries(
+      app.get<Surreal>(SURREAL),
+      'LET $f = IF $s.mediaFile != NONE',
+    );
+  };
+
+  it.each([
+    ['Hide', 'hide', { reason: NOTE }, 'hidden'],
+    ['Send back', 'request-changes', { feedbackToSubmitter: NOTE }, 'editing'],
+  ])(
+    '%s deletes the captions when the story can’t be read after it, reported as a failure with one ERROR line (REQ-TRN-022, REQ-TRN-023)',
+    async (_name, what, body, status) => {
+      const { id, video } = await sentVideo();
+      await decide(id, 'approve');
+      if (what === 'request-changes') {
+        // Sent back from hidden, with a copy a failed delete left.
+        await decide(id, 'hide', { reason: NOTE });
+        captions.has.set(video, new Map([['en', CAPTIONS.vtt]]));
+      }
+      expect(captions.on(video)).toEqual(['en']);
+      entries.length = 0;
+      failStoryRead();
+      expect((await decide(id, what, body)).status).toBe(200);
+      expect(await statusOf(migrator, id)).toBe(status);
+      expect(captions.on(video)).toEqual([]);
+      expect(captionsEvent(id)).toMatchObject({
+        video_id: video,
+        want: 'unpublished',
+        deleted: ['en'],
+        outcome: 'failed',
+        failure_code: 'db_unavailable',
+      });
+      expect(captionsEvent(id)).not.toHaveProperty('delete_failure_code');
+      expect(entries.filter((e) => e['event'] === 'retry_limit')).toMatchObject(
+        [
+          {
+            severity: 'ERROR',
+            retry: { what: 'captions_at_bunny', id: video },
+          },
+        ],
+      );
+    },
+  );
+
+  it('Hide stands when the story can’t be read and the delete fails too: both failures are reported (REQ-TRN-023)', async () => {
+    const { id, video } = await sentVideo();
+    await decide(id, 'approve');
+    entries.length = 0;
+    failStoryRead();
+    captions.down = true;
+    expect((await decide(id, 'hide', { reason: NOTE })).status).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('hidden');
+    expect(captionsEvent(id)).toMatchObject({
+      outcome: 'failed',
+      failure_code: 'db_unavailable',
+      delete_failure_code: 'bunny_unreachable',
+    });
+    expect(entries.filter((e) => e['event'] === 'retry_limit')).toMatchObject([
+      { severity: 'ERROR', retry: { id: video, tries: 3 } },
+    ]);
+  });
+
+  it.each(['approve', 'show'])(
+    'a story that can’t be read after %s keeps what is at Bunny, reported as a failure (REQ-TRN-022, REQ-TRN-023)',
+    async (what) => {
+      const { id, video } = await sentVideo();
+      if (what === 'show') {
+        await decide(id, 'approve');
+        await decide(id, 'hide', { reason: NOTE });
+      }
+      captions.has.set(video, new Map([['en', CAPTIONS.vtt]]));
+      entries.length = 0;
+      failStoryRead();
+      expect((await decide(id, what)).status).toBe(200);
+      expect(await statusOf(migrator, id)).toBe('approved');
+      expect(captions.on(video)).toEqual(['en']);
+      expect(captionsEvent(id)).toMatchObject({
+        deleted: [],
+        outcome: 'failed',
+        failure_code: 'db_unavailable',
+      });
+    },
+  );
+
   it('an Edit that replaces the video while Approve is uploading leaves nothing on either video (REQ-TRN-022)', async () => {
     const { id, video } = await sentVideo();
     const replacement = randomUUID();

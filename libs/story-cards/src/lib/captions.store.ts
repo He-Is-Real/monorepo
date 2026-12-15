@@ -73,12 +73,17 @@ export async function captionsWantedForVideo(
  * Puts the story's captions at Bunny right, as captions.ts says, after the change that called it
  * was saved; off (null) Bunny or no video: nothing. Never throws, so it never undoes the change:
  * a failure is recorded (one ERROR line) and left to the nightly run.
+ *
+ * `takenDown`: the story's video when the change left the story unpublished, or may have; null
+ * when it left it published. When the story can't be read, that video's captions are deleted
+ * anyway ({@link deleteUnreadCaptions}, TC18 A); with null, nothing is.
  */
 export async function syncStoryCaptions(
   db: SurrealQueryable,
   bunny: BunnyCaptions | null,
   storyId: string,
   reason: CaptionsReason,
+  takenDown: string | null,
 ): Promise<CaptionsReport | null> {
   return syncWanted(
     db,
@@ -89,12 +94,14 @@ export async function syncStoryCaptions(
       reason,
       upload: 'always',
     },
+    takenDown,
   );
 }
 
 /**
- * The same for one Bunny video (the transcript's file, the nightly run's repairs): its file's
- * story as it is now. Never throws.
+ * The same for one Bunny video (the transcript's file): its file's
+ * story as it is now. Never throws. Nothing is deleted when that can't be read: a new
+ * transcript never takes a story down.
  */
 export async function syncVideoCaptions(
   db: SurrealQueryable,
@@ -122,9 +129,20 @@ async function syncWanted(
   read: () => Promise<CaptionsWanted | null>,
   id: string,
   options: SyncOptions,
+  takenDown: string | null = null,
 ): Promise<CaptionsReport | null> {
   if (!bunny) return null;
-  const target = await readWanted(read, id, options.reason);
+  let target: CaptionsWanted | null;
+  try {
+    target = await read();
+  } catch {
+    // The change itself was saved; the nightly run repairs what is left.
+    if (takenDown) {
+      return deleteUnreadCaptions(bunny, takenDown, options.reason);
+    }
+    recordCaptions(failedRead(id, options.reason));
+    return null;
+  }
   if (!target) return null;
   const reports = await syncChecked(db, bunny, target, options);
   reports.forEach(recordCaptions);
@@ -184,19 +202,22 @@ function unreadReport(undo: CaptionsReport): CaptionsReport {
   };
 }
 
-/** The wanted state, or null (recorded as a failure) when the database didn't answer. */
-async function readWanted(
-  read: () => Promise<CaptionsWanted | null>,
-  id: string,
+/**
+ * Deletes the captions of a video whose story was, or may have been, taken down and can't be read
+ * (TC18 A), and records it as a failure ({@link unreadReport}). If the story was published again
+ * at that moment, its captions are missing until the nightly run. Never throws.
+ */
+export async function deleteUnreadCaptions(
+  bunny: BunnyCaptions,
+  videoId: string,
   reason: CaptionsReason,
-): Promise<CaptionsWanted | null> {
-  try {
-    return await read();
-  } catch {
-    // The change itself was saved; the nightly run repairs it.
-    recordCaptions(failedRead(id, reason));
-    return null;
-  }
+): Promise<CaptionsReport> {
+  const unpublished = { videoId, captions: null };
+  const report = unreadReport(
+    await syncCaptions(bunny, unpublished, { reason }),
+  );
+  recordCaptions(report);
+  return report;
 }
 
 /** A report for a story or video whose file couldn't be read (ids only). */
