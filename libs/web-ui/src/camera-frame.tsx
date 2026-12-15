@@ -102,8 +102,9 @@ function inertOutside(frame: HTMLElement): () => void {
  * modal, and making it or its ancestors inert would leave it open with nothing pressable.
  * Checked again whenever a dialog opens or closes or one comes or goes (seen as changes to the
  * page), and whenever a popover opens or closes (`toggle`) or full screen starts or ends
- * (`fullscreenchange`), which change nothing on the page. When a dialog opening frees the page,
- * focus moves into it if it isn't there already: its own first focus may have found it inert.
+ * (`fullscreenchange`), which change nothing on the page. When a modal dialog opening frees the
+ * page, focus moves into it if it isn't there already: its own first focus may have found it
+ * inert.
  */
 const frames: HTMLElement[] = [];
 let undo: (() => void) | null = null;
@@ -116,16 +117,17 @@ function refresh() {
   if (top && !topLayerOpen()) undo = inertOutside(top);
 }
 
-/** The open dialog to focus: the modal one, or else one opened without it. */
-function openDialog(): HTMLElement | null {
-  for (const selector of ['dialog:modal', 'dialog[open]'])
-    try {
-      const found = document.querySelector<HTMLElement>(selector);
-      if (found) return found;
-    } catch {
-      // A browser that doesn't know the selector: try the next.
-    }
-  return null;
+/**
+ * The modal dialog to focus (opened with `showModal`, as the library's Dialog does). A dialog
+ * opened without being modal leaves focus where the person put it.
+ */
+function modalDialog(): HTMLElement | null {
+  try {
+    return document.querySelector<HTMLElement>('dialog:modal');
+  } catch {
+    // A browser that doesn't know `:modal` has no modal dialog to find this way.
+    return null;
+  }
 }
 
 /** Focus into the dialog as it opens: its autofocus control, or else its first focusable one. */
@@ -148,7 +150,7 @@ function watchTopLayer(): () => void {
     const wasInert = undo !== null;
     refresh();
     if (now && wasInert) {
-      const dialog = openDialog();
+      const dialog = modalDialog();
       if (dialog) focusInto(dialog);
     }
   };

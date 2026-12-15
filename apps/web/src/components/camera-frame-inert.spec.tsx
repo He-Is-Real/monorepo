@@ -52,7 +52,7 @@ it('with two full-screen frames, the newest is live and the page stays inert unt
   page.remove();
 });
 
-it('a dialog that opens in the covered page while a frame fills the screen gets focus once the page is live again (REQ-LOOK-051)', async () => {
+it('a modal dialog that opens in the covered page while a frame fills the screen gets focus once the page is live again (REQ-LOOK-051)', async () => {
   const covered = document.createElement('div');
   document.body.append(covered);
   const view = render(frame('Recorder'));
@@ -64,10 +64,18 @@ it('a dialog that opens in the covered page while a frame fills the screen gets 
   dialog.append(yes);
   covered.append(dialog);
   (document.activeElement as HTMLElement | null)?.blur();
+  // jsdom has no modal dialogs (no showModal, no `:modal`): the browser's answer stands in.
+  const query = document.querySelector.bind(document);
+  const modal = jest
+    .spyOn(document, 'querySelector')
+    .mockImplementation((selector: string) =>
+      selector === 'dialog:modal' && dialog.open ? dialog : query(selector),
+    );
   dialog.setAttribute('open', '');
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(inert(dialog)).toBe(false);
   expect(document.activeElement).toBe(yes);
+  modal.mockRestore();
   view.unmount();
   covered.remove();
 });
