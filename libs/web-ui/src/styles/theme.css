@@ -162,7 +162,7 @@
   --primary-foreground: #111113;
   --border: rgb(255 255 255 / 0.06);
   --border-hover: rgb(255 255 255 / 0.12);
-  /* A text box's edge: 3:1 or more against every surface and its own fill (WCAG 1.4.11, SB23;
+  /* A text box's edge: 3:1 or more against every surface and its own fill (WCAG 1.4.11;
      3.1:1 on the surface, 3.5:1 on the card). White at 12% was 1.4:1. */
   --input: #75757f;
   --ring: var(--brand);

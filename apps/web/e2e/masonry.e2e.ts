@@ -173,7 +173,7 @@ const PAINTS: Record<string, Paint> = {
       }),
     spans: true,
   },
-  // SB28: smaller text than the default (Chrome's "Small", 12 px, and its smallest, "Very
+  // Smaller text than the default (Chrome's "Small", 12 px, and its smallest, "Very
   // small", 9 px) holds more rem in the list, so its cards are wider than the bands' widest.
   '75% text setting': { after: (page) => textSetting(page, 12), spans: true },
   '56% text setting': { after: (page) => textSetting(page, 9), spans: true },

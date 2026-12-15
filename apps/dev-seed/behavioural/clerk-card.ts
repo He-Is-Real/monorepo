@@ -60,7 +60,7 @@ export function codeSent(page: Page) {
 }
 
 /**
- * WCAG 1.4.11 (non-text contrast, WC1; SB23): the email box's and the Google button's edges are
+ * WCAG 1.4.11 (non-text contrast, WC1): the email box's and the Google button's edges are
  * at least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
  * tenth of its strength (about 1.1:1 in dark, 1.3:1 in light), so the site gives them a border.
  * The edge is the best of the border and any 1 px ring shadow, composited over what's behind,

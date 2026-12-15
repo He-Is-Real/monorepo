@@ -176,7 +176,7 @@ for (const [state, baseURL, resolved] of [
   });
 }
 
-// SB54: when the site's styles land on a header the browser had already styled without them
+// When the site's styles land on a header the browser had already styled without them
 // (a first paint while the stylesheet streams in), nothing in the actions may animate its size:
 // the Button's `transition-all` grew Share's padding and text over 150 ms, so Share slid up to
 // 20 px and the first-paint test above failed about 1 run in 30 on desktop-1920. Here the styles

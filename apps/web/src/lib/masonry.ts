@@ -67,7 +67,7 @@ const LARGEST_TEXT = 2;
  * smallest setting ("Very small", 9 px). With smaller text the list holds more of these px than
  * at the default size (the site's width and the breakpoints are in px), so its cards are wider
  * than the default text's widest band: without bands for them, media were guessed short and a
- * card's last line was clipped until the page measured it (SB28).
+ * card's last line was clipped until the page measured it.
  */
 const SMALLEST_TEXT = 9 / 16;
 /** Each band is this many px of card width wide: a 9:16 video is predicted at most 15 px tall. */

@@ -8,7 +8,7 @@ const variants = cva(
   // site's keyboard focus (a 2 px outline with a gap, theme.css), the same on every variant.
   // Only colours, shadows and opacity fade (`transition`, not `transition-all`): a size that
   // animated grew the header's Share from nothing as the page's styles landed, and the header
-  // slid sideways with it (SB54).
+  // slid sideways with it.
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
@@ -19,7 +19,7 @@ const variants = cva(
          * Can't be undone (delete, reject): moderation's checked red (Joel, 20 November
          * 2026). White on the red 5.6:1 in light; in dark the red at 80% over the card, 5.6:1.
          * In dark that fill is only 2.6:1 to 3.2:1 against the surfaces, under the 3:1 a
-         * control's edge needs (WCAG 1.4.11, SB23), so it has a 1 px edge of the full red:
+         * control's edge needs (WCAG 1.4.11), so it has a 1 px edge of the full red:
          * 3.4:1 or more on every surface.
          */
         danger:

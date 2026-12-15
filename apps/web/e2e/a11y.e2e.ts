@@ -117,7 +117,7 @@ const EDGED = [
 ].join(',');
 
 /**
- * WCAG 1.4.11 (non-text contrast, WC1; axe doesn't check it), SB23: each text box's and danger
+ * WCAG 1.4.11 (non-text contrast, WC1; axe doesn't check it): each text box's and danger
  * button's edge (its border where it has one, else its fill) is at least 3:1 against what is
  * behind it. Colours are composited in a canvas, as the browser paints them, ancestors' fills
  * first. A disabled control is exempt, as WCAG allows.

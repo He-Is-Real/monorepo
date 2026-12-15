@@ -105,7 +105,7 @@ export const TITLE_MAX = 140;
 /**
  * A title's length as api-user (`[...s].length`) and the database (`string::len`) count it: in
  * characters (Unicode code points), so an emoji is one. A field's `maxLength` counts UTF-16
- * units instead, two for an emoji, and stopped a title of emoji at 70 (SB26).
+ * units instead, two for an emoji, and stopped a title of emoji at 70.
  */
 export const titleLength = (title: string) => [...title].length;
 

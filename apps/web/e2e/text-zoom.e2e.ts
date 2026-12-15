@@ -249,7 +249,7 @@ for (const [name, seed, path, prefix] of [
   });
 }
 
-// SB32: from `sm` the opened text lines up under the words "Read the …". Its indent is in px
+// From `sm` the opened text lines up under the words "Read the …". Its indent is in px
 // (so 200% text keeps the reading width, #428); the words' place must not grow with the text
 // either, or with large text the opened text starts left of them.
 test('200% text: the opened terms still lines up under its words, as at normal text (REQ-LOOK-036, REQ-CON-055)', async ({

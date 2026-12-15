@@ -15,7 +15,7 @@ import { cn } from './cn';
  *   instead of hanging under the words; from `sm` it lines up under the words. Both insets are
  *   in px, not rem, so text at 200% doesn't double them and the reading keeps its width; so
  *   are the summary's padding and the gap before its words, or with large text the words
- *   would move right of the content under them (SB32).
+ *   would move right of the content under them.
  */
 function Disclosure({
   summary,

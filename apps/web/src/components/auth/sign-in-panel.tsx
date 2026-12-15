@@ -33,7 +33,7 @@ const TOUCH_TARGET = '2.75rem';
 /**
  * The site's text box edge (`--input`: 3:1 or more on every surface, light and dark). Clerk draws
  * its own edge as a 1 px shadow of `colorBorder` at about a tenth of its strength, 1.0:1 to
- * 1.1:1 on the card, under WCAG 1.4.11's 3:1 (SB23); a border keeps Clerk's shadows, focus
+ * 1.1:1 on the card, under WCAG 1.4.11's 3:1; a border keeps Clerk's shadows, focus
  * ring included, and edges the email box and the Google button as the site's own boxes are.
  */
 const EDGE = {
