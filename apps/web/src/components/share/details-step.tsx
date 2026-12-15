@@ -10,7 +10,7 @@ import {
   Textarea,
 } from '@heisreal/web-ui';
 import { ThemePicker } from '@/components/themes/theme-picker';
-import { useLimitedField } from './limited-field';
+import { useLimitedField } from '@/lib/limited-field';
 import type { ThemeCategory } from './share-api';
 import { type HeadingRef, themeRule, useLimits } from './share-steps';
 import { detailsProblem } from './step-checks';

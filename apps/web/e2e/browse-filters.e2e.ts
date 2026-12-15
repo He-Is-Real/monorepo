@@ -796,6 +796,46 @@ test.describe('search and filters send each other’s live values', () => {
     await expect(box).toHaveValue('test');
   });
 
+  test('an emoji counts as one character in the search, as the server counts it: 200 fit and are searched for (REQ-BRW-007)', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    const box = page.getByLabel('Search stories');
+    // The filters' button or column works once the page's code runs; the box limits from then on.
+    const filters = await browseFilters(page);
+    await filters.locator('label').filter({ hasText: 'Oldest first' }).click();
+    await expect(page).toHaveURL(/[?&]sort=oldest(&|$)/);
+    await closeBrowseFilters(page);
+    await box.fill('🙏'.repeat(201));
+    await expect(box).toHaveValue('🙏'.repeat(200));
+    await box.press('Enter');
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('q'))
+      .toBe('🙏'.repeat(200));
+    await expect(box).toHaveValue('🙏'.repeat(200));
+  });
+
+  test('a search typed before the page’s code runs stays in the box and is sent', async ({
+    page,
+  }) => {
+    // The page's scripts wait until the search is typed.
+    let run = () => undefined as void;
+    const typed = new Promise<void>((resolve) => (run = resolve));
+    await page.route(/\/_next\/static\/chunks\/.*\.js/, async (route) => {
+      await typed;
+      await route.continue();
+    });
+    await page.goto('/stories', { waitUntil: 'commit' });
+    const box = page.getByLabel('Search stories');
+    await box.fill('test');
+    run();
+    const filters = await browseFilters(page);
+    await filters.locator('label').filter({ hasText: 'Oldest first' }).click();
+    await expect(page).toHaveURL(/[?&]q=test(&|$)/);
+    await expect(page).toHaveURL(/[?&]sort=oldest(&|$)/);
+    await expect(box).toHaveValue('test');
+  });
+
   test('a search sent while a sort change is still loading keeps the new sort', async ({
     page,
   }) => {

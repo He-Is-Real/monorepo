@@ -109,52 +109,6 @@ export const TITLE_MAX = 140;
  */
 export const titleLength = (title: string) => [...title].length;
 
-const isHigh = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
-const isLow = (unit: number) => unit >= 0xdc00 && unit <= 0xdfff;
-
-/**
- * An edit (`before` became `after`, the caret now at `caret`) limited to `max` characters, as a
- * native `maxLength` limits it but counting characters: only what was typed or pasted is cut,
- * never the words outside it, and the caret ends after what was kept. The inserted part is the
- * text before the caret that wasn't there before; what follows the caret is kept as it was.
- * Without a caret, the inserted part is what lies between the common start and end.
- */
-export function limitInsert(
-  before: string,
-  after: string,
-  caret: number | null,
-  max: number,
-): { text: string; caret: number } {
-  const end = caret ?? after.length;
-  if (titleLength(after) <= max) return { text: after, caret: end };
-  // What follows the inserted part: everything after the caret, if `before` ends with it.
-  let suffix = after.length - end;
-  if (caret === null || !before.endsWith(after.slice(end))) {
-    suffix = 0;
-    const most = Math.min(before.length, after.length);
-    while (
-      suffix < most &&
-      before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-    )
-      suffix++;
-  }
-  let prefix = 0;
-  const most = Math.min(before.length, after.length) - suffix;
-  while (prefix < most && before[prefix] === after[prefix]) prefix++;
-  // Never split an emoji's two UTF-16 halves.
-  if (prefix > 0 && isHigh(after.charCodeAt(prefix - 1))) prefix--;
-  if (suffix > 0 && isLow(after.charCodeAt(after.length - suffix))) suffix--;
-  const kept = before.slice(0, prefix) + before.slice(before.length - suffix);
-  const inserted = [...after.slice(prefix, after.length - suffix)]
-    .slice(0, Math.max(0, max - titleLength(kept)))
-    .join('');
-  return {
-    text:
-      before.slice(0, prefix) + inserted + before.slice(before.length - suffix),
-    caret: prefix + inserted.length,
-  };
-}
-
 /** The contract's `SubmissionLimits`: the admin's settings and the person's own. */
 export interface SubmissionLimits {
   storyText: { min: number; max: number };

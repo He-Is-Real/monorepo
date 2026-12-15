@@ -9,6 +9,7 @@ import {
   Text,
   Textarea,
 } from '@heisreal/web-ui';
+import { useLimitedField } from '@/lib/limited-field';
 
 /** Longest note a moderator may write (api-admin's limit). */
 const NOTE_MAX = 2000;
@@ -73,6 +74,7 @@ export function NoteForm({
 }) {
   const noted = NOTED[kind];
   const [note, setNote] = useState('');
+  const field = useLimitedField<HTMLTextAreaElement>(note, NOTE_MAX, setNote);
   const noteId = useId();
   const noteRef = useRef<HTMLTextAreaElement>(null);
   // Opening a note moves to it.
@@ -89,14 +91,7 @@ export function NoteForm({
       <Field id={noteId} hint describedBy={`${noteId}-count`}>
         <FieldLabel>{noted.label}</FieldLabel>
         <FieldHint className="mb-2">{noted.hint}</FieldHint>
-        <Textarea
-          ref={noteRef}
-          className="min-h-40"
-          maxLength={NOTE_MAX}
-          value={note}
-          required
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <Textarea ref={noteRef} className="min-h-40" required {...field} />
       </Field>
       <Text id={`${noteId}-count`} size="small" tone="quiet" className="mt-1">
         {noteLength.toLocaleString('en-GB')} /{' '}
