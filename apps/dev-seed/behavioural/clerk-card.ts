@@ -58,3 +58,74 @@ export function codeSent(page: Page) {
       r.request().method() === 'POST',
   );
 }
+
+/**
+ * WCAG 1.4.11 (non-text contrast, WC1): the email box's and the Google button's edges are
+ * at least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
+ * tenth of its strength (about 1.1:1 in dark, 1.3:1 in light), so the site gives them a border.
+ * The edge is the best of the border and any 1 px ring shadow, composited over what's behind,
+ * as the browser paints it.
+ */
+export async function expectClerkEdges(page: Page) {
+  const found = await page.evaluate(() => {
+    const ctx = document
+      .createElement('canvas')
+      .getContext('2d', { willReadFrequently: true });
+    if (!ctx) return ['no canvas'];
+    const paint = (colours: string[]) => {
+      ctx.globalCompositeOperation = 'copy';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 1, 1);
+      ctx.globalCompositeOperation = 'source-over';
+      for (const c of colours) {
+        ctx.fillStyle = c;
+        ctx.fillRect(0, 0, 1, 1);
+      }
+      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    };
+    const luminance = (rgb: number[]) => {
+      const [r, g, b] = rgb.map((v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (a: number[], b: number[]) => {
+      const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+      return (x + 0.05) / (y + 0.05);
+    };
+    // Each shadow layer's colour where it is a ring (no offset or blur, 1 px or more of spread).
+    const rings = (shadow: string) =>
+      shadow
+        .split(/,(?![^(]*\))/)
+        .map((layer) => layer.trim())
+        .filter((layer) => / 0px 0px 0px [1-9][\d.]*px$/.test(layer))
+        .map((layer) => layer.replace(/ 0px 0px 0px [\d.]+px$/, ''));
+    const problems: string[] = [];
+    for (const [name, selector] of [
+      ['the email box', '.cl-formFieldInput__identifier'],
+      ['the Google button', '.cl-socialButtonsBlockButton__google'],
+    ]) {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (!el) {
+        problems.push(`${name}: not found`);
+        continue;
+      }
+      const behind: string[] = [];
+      for (let a = el.parentElement; a; a = a.parentElement)
+        behind.unshift(getComputedStyle(a).backgroundColor);
+      const style = getComputedStyle(el);
+      const back = paint(behind);
+      const edges = [
+        ...(parseFloat(style.borderTopWidth) >= 1
+          ? [style.borderTopColor]
+          : []),
+        ...rings(style.boxShadow),
+      ].map((c) => paint([...behind, c]));
+      const best = Math.max(1, ...edges.map((e) => ratio(e, back)));
+      if (best < 3) problems.push(`${name}: its edge is ${best.toFixed(2)}:1`);
+    }
+    return problems;
+  });
+  expect(found, 'Clerk edges under 3:1 (WCAG 1.4.11)').toEqual([]);
+}

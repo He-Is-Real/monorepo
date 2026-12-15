@@ -62,8 +62,22 @@ const PAGE = { pad: 40, maxWidth: 1200, scrollbar: 20 } as const;
  * 200%): with larger text still, the list is narrower than the narrowest band and takes its spans.
  */
 const LARGEST_TEXT = 2;
+/**
+ * The smallest text size the bands are made for, as a share of the default 16 px: Chrome's
+ * smallest setting ("Very small", 9 px). With smaller text the list holds more of these px than
+ * at the default size (the site's width and the breakpoints are in px), so its cards are wider
+ * than the default text's widest band: without bands for them, media were guessed short and a
+ * card's last line was clipped until the page measured it.
+ */
+const SMALLEST_TEXT = 9 / 16;
 /** Each band is this many px of card width wide: a 9:16 video is predicted at most 15 px tall. */
 const BAND_STEP = 8;
+/**
+ * Past the default text's widest list (only with text smaller than 16 px), the bands are this
+ * many times wider: half as many bands for a rarely chosen setting, each still erring tall (a
+ * 9:16 video at most 29 px).
+ */
+const SMALL_TEXT_STEP = 2;
 /** Predictions err tall: a span a little too long leaves a gap; too short would overlap. */
 const SLACK = 2;
 
@@ -313,29 +327,42 @@ const listAt = (columns: ColumnCount) => BREAKPOINTS[columns] - 2 * PAGE.pad;
 /** Its widest list at the default text size or larger: the next breakpoint's, or the site's. */
 const widestList = (columns: ColumnCount) =>
   columns === 2 ? listAt(3) : PAGE.maxWidth;
+/**
+ * Its widest list at the smallest text (SMALLEST_TEXT): the screen just under the next
+ * breakpoint, or the site's width (`max-w-site`, in px), in px of the default text size.
+ */
+const widestListSmallText = (columns: ColumnCount) =>
+  columns === 2
+    ? BREAKPOINTS[3] / SMALLEST_TEXT - 2 * PAGE.pad
+    : PAGE.maxWidth / SMALLEST_TEXT;
 
 /**
  * The bands for each column count, from the narrowest list to the widest: from the list at the
  * breakpoint with a scrollbar and the largest text (LARGEST_TEXT; the padding and the screen
- * scale with it), in steps from the list at the breakpoint (listAt), to the widest list. The
- * first band also covers any narrower list, and the last any wider, though the list is never wider
- * than the site (PAGE.maxWidth, `max-w-site`) at the default text size or larger.
+ * scale with it), in steps from the list at the breakpoint (listAt), to the widest list at the
+ * default text size, then in wider steps (SMALL_TEXT_STEP) to the widest at the smallest text
+ * (SMALLEST_TEXT). The first band also covers any narrower list, and the last any wider.
  */
 export const BANDS: Band[] = COLUMN_COUNTS.flatMap((columns) => {
   const least =
     (BREAKPOINTS[columns] - PAGE.scrollbar) / LARGEST_TEXT - 2 * PAGE.pad;
   const to = widestList(columns);
+  const end = widestListSmallText(columns);
   const step = BAND_STEP * columns;
   let first = listAt(columns);
   while (first > least) first -= step;
   const bands: Band[] = [];
-  for (let min = first; min < to; min += step)
+  for (let min = first; min < end;) {
+    const next =
+      min < to ? Math.min(min + step, to) : min + step * SMALL_TEXT_STEP;
     bands.push({
       columns,
       minWidth: min,
       narrowest: cardWidth(min, columns),
-      widest: cardWidth(Math.min(min + step, to), columns),
+      widest: cardWidth(Math.min(next, end), columns),
     });
+    min = next;
+  }
   return bands;
 });
 

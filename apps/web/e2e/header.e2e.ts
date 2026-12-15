@@ -176,6 +176,36 @@ for (const [state, baseURL, resolved] of [
   });
 }
 
+// When the site's styles land on a header the browser had already styled without them
+// (a first paint while the stylesheet streams in), nothing in the actions may animate its size:
+// the Button's `transition-all` grew Share's padding and text over 150 ms, so Share slid up to
+// 20 px and the first-paint test above failed about 1 run in 30 on desktop-1920. Here the styles
+// are taken off and put back, and Share is measured at once, before any transition could end.
+test("Share doesn't slide while the page's styles arrive (REQ-LOOK-036)", async ({
+  page,
+}, info) => {
+  test.skip(
+    (info.project.use.viewport?.width ?? 0) < 640,
+    'Share is in the menu below 640 px',
+  );
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const moved = await page.evaluate(() => {
+    const share = document.querySelector<HTMLElement>(
+      '[data-header-actions] a[href="/share"]',
+    );
+    if (!share) return 'no Share';
+    const x = () => share.getBoundingClientRect().x;
+    const settled = x();
+    const sheets = [...document.styleSheets];
+    for (const sheet of sheets) sheet.disabled = true;
+    x(); // the browser styles the header without the site's styles
+    for (const sheet of sheets) sheet.disabled = false;
+    return Math.abs(x() - settled);
+  });
+  expect(moved, 'Share moved').toBeLessThanOrEqual(0.5);
+});
+
 // The phone menu without JavaScript (a disclosure the browser opens itself): Menu opens it and
 // its links work. 320 and 375 px.
 test.describe('phone menu without JavaScript', () => {

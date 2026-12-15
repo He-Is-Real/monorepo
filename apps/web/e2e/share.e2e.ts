@@ -712,6 +712,123 @@ test.describe('behaviour', () => {
     ]);
   });
 
+  // The field's maxLength counted UTF-16 units, so an emoji took two of the 140 and the
+  // title stopped at 70 emoji, though api-user and the database count it as one.
+  test('a title of 140 emoji fits: each counts as one character, as the server counts it (REQ-SHR-038)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    await title.fill('🙏'.repeat(141));
+    await expect(title).toHaveValue('🙏'.repeat(140));
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+    await page.getByLabel('Your story').fill(TEXT);
+    await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+    await expect(page).toHaveURL(/\/account#my-submissions$/);
+    expect(await me.stories()).toMatchObject([
+      { status: 'editing', title: '🙏'.repeat(140) },
+    ]);
+  });
+
+  // At 140 characters the field refuses only what is typed or pasted, as a native maxLength
+  // did: never the words already there, wherever the caret is (review of #481: typing at the
+  // start of a full title dropped its last character).
+  test('a full title refuses what is typed or pasted, wherever the caret is, and keeps its own words (REQ-SHR-038)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    const caretAt = (start: number, end = start) =>
+      title.evaluate(
+        (el: HTMLInputElement, [s, e]) => el.setSelectionRange(s, e),
+        [start, end],
+      );
+    const caret = () =>
+      title.evaluate((el: HTMLInputElement) => [
+        el.selectionStart,
+        el.selectionEnd,
+      ]);
+    const full = `${'a'.repeat(139)}Z`;
+    await title.fill(full);
+    await expect(title).toHaveValue(full);
+    // Typed at the start and in the middle of a full title: refused, the caret stays put.
+    await caretAt(0);
+    await page.keyboard.type('X');
+    await expect(title).toHaveValue(full);
+    expect(await caret()).toEqual([0, 0]);
+    await caretAt(70);
+    await page.keyboard.type('Y');
+    await expect(title).toHaveValue(full);
+    expect(await caret()).toEqual([70, 70]);
+    // Pasted over a selection: the selection goes, the paste fills the room left, and the
+    // words after the selection stay.
+    await title.fill('Hello world, again');
+    await caretAt(6, 11);
+    await page.keyboard.insertText('b'.repeat(200));
+    const pasted = `Hello ${'b'.repeat(127)}, again`;
+    await expect(title).toHaveValue(pasted);
+    expect(await caret()).toEqual([133, 133]);
+    // An emoji is one character: the 140th fits, a 141st doesn't.
+    await title.fill('a'.repeat(139));
+    await page.keyboard.type('🙏');
+    await expect(title).toHaveValue(`${'a'.repeat(139)}🙏`);
+    await page.keyboard.type('🙏');
+    await expect(title).toHaveValue(`${'a'.repeat(139)}🙏`);
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+  });
+
+  // A word being composed (an input method: Chinese, Japanese, Korean, phonetic keyboards) is
+  // left alone until it is chosen; only then is the limit applied, and only then does the draft
+  // change (review of #481: a pause while composing autosaved a 141-character title, which the
+  // server refused). The page's clock is driven, so the autosave's wait passes at once.
+  test('a title near the limit keeps an input method’s composition until a character is chosen, and saves nothing over the limit meanwhile (REQ-SHR-038)', async ({
+    page,
+    request,
+    browserName,
+  }) => {
+    test.skip(browserName !== 'chromium', 'composition is driven through CDP');
+    await page.clock.install();
+    const me = await person(page, request, SIGNED_UP);
+    const sent: string[] = [];
+    page.on('request', (r) => {
+      if (!r.url().startsWith(`${STUB_USER_URL}/v1/stories`)) return;
+      const title = (r.postDataJSON() as { title?: unknown } | null)?.title;
+      if (typeof title === 'string') sent.push(title);
+    });
+    await toWrite(page);
+    const title = page.getByLabel('Title');
+    const start = 'a'.repeat(139);
+    await page.getByLabel('Your story').fill(TEXT);
+    await title.fill(start);
+    await page.clock.runFor(2_000);
+    await saved(page);
+    await title.evaluate((el: HTMLInputElement) =>
+      el.setSelectionRange(139, 139),
+    );
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', {
+      text: 'ni',
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await expect(title).toHaveValue(`${start}ni`);
+    // A pause longer than the autosave's wait, mid-word.
+    await page.clock.runFor(2_000);
+    await saved(page);
+    expect(sent.filter((t) => [...t.trim()].length > 140)).toEqual([]);
+    await cdp.send('Input.insertText', { text: '你' });
+    await expect(title).toHaveValue(`${start}你`);
+    await expect(page.getByText('140 / 140 characters.')).toBeVisible();
+    await page.clock.runFor(2_000);
+    await saved(page);
+    expect(sent.filter((t) => [...t.trim()].length > 140)).toEqual([]);
+    expect((await me.stories())[0].title).toBe(`${start}你`);
+  });
+
   test('the 200-character minimum is explained, not just refused (REQ-SHR-036, REQ-SHR-141)', async ({
     page,
     request,

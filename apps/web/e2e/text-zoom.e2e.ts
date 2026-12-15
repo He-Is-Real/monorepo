@@ -44,7 +44,9 @@ test.beforeEach(({}, info) => {
     ? ['phone-320', 'phone-320-landscape']
     : info.title.includes('readably wide')
       ? ['phone-320', 'iphone-se-landscape']
-      : ['phone-320'];
+      : info.title.includes('lines up under its words')
+        ? ['iphone-se-landscape', 'ipad-mini-portrait', 'desktop-1280']
+        : ['phone-320'];
   test.skip(!devices.includes(info.project.name), 'the smallest phone');
 });
 
@@ -246,6 +248,44 @@ for (const [name, seed, path, prefix] of [
     await expectNoHorizontalOverflow(page);
   });
 }
+
+// From `sm` the opened text lines up under the words "Read the …". Its indent is in px
+// (so 200% text keeps the reading width, #428); the words' place must not grow with the text
+// either, or with large text the opened text starts left of them.
+test('200% text: the opened terms still lines up under its words, as at normal text (REQ-LOOK-036, REQ-CON-055)', async ({
+  page,
+  request,
+}) => {
+  const offset = async () => {
+    await page.goto(`${WEB_SIGNED_IN_URL}/consent/terms`);
+    const folded = page.locator('[data-folded-text]');
+    await folded.locator('summary').click();
+    await expect(folded).toHaveAttribute('open');
+    const words = await folded
+      .locator('summary > span:not([aria-hidden])')
+      .boundingBox();
+    const content = await folded
+      .locator('[data-disclosure-content] > *')
+      .first()
+      .boundingBox();
+    return (content?.x ?? 0) - (words?.x ?? 0);
+  };
+  const session = `unaccepted-text-zoom-${randomUUID()}`;
+  await request.post(`${STUB_USER_URL}/__e2e/sessions/${session}`, {
+    data: { terms: null },
+  });
+  await page.addInitScript(
+    (s) => window.localStorage.setItem('e2e-session', s),
+    session,
+  );
+  const normal = await offset();
+  await enlarge(page);
+  const enlarged = await offset();
+  expect(
+    Math.abs(enlarged - normal),
+    'opened text vs its words',
+  ).toBeLessThanOrEqual(0.5);
+});
 
 test('200% text: /admin/consent (admin consent) fits on a 320 px phone', async ({
   page,

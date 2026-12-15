@@ -1855,7 +1855,7 @@ function fieldErrors(b, allowed, s, current) {
     'title' in b &&
     (typeof b.title !== 'string' ||
       !b.title.trim() ||
-      b.title.trim().length > 140)
+      [...b.title.trim()].length > 140) // characters, as api-user counts them
   )
     errors.push({ pointer: '/title', message: '1–140 characters' });
   if (

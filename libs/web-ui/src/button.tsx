@@ -6,7 +6,10 @@ import { Slot } from 'radix-ui';
 const variants = cva(
   // Joel, 20 November 2026: 44 px tall by default, semibold words, 8 px corners and the
   // site's keyboard focus (a 2 px outline with a gap, theme.css), the same on every variant.
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition-all disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  // Only colours, shadows and opacity fade (`transition`, not `transition-all`): a size that
+  // animated grew the header's Share from nothing as the page's styles landed, and the header
+  // slid sideways with it.
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-semibold whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -15,9 +18,12 @@ const variants = cva(
         /**
          * Can't be undone (delete, reject): moderation's checked red (Joel, 20 November
          * 2026). White on the red 5.6:1 in light; in dark the red at 80% over the card, 5.6:1.
+         * In dark that fill is only 2.6:1 to 3.2:1 against the surfaces, under the 3:1 a
+         * control's edge needs (WCAG 1.4.11), so it has a 1 px edge of the full red:
+         * 3.4:1 or more on every surface.
          */
         danger:
-          'bg-danger text-danger-foreground hover:bg-danger/90 hover:text-danger-foreground dark:bg-danger/80 dark:hover:bg-danger/70',
+          'bg-danger text-danger-foreground hover:bg-danger/90 hover:text-danger-foreground dark:border dark:border-danger dark:bg-danger/80 dark:hover:bg-danger/70',
         /**
          * Needs a second look rather than an end (moderation's Send back): the warning
          * amber, white text 5.9:1 in light, near-black 8.6:1 in dark.
@@ -27,7 +33,7 @@ const variants = cva(
         outline:
           // One outlined look for buttons and button-links: the stronger edge, teal on
           // hover, as Share's and the page links' outlined buttons were.
-          'border border-border-hover bg-background text-foreground hover:border-brand hover:bg-accent hover:text-foreground dark:bg-input/30',
+          'border border-border-hover bg-background text-foreground hover:border-brand hover:bg-accent hover:text-foreground dark:bg-border-hover/30',
         secondary:
           'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost:
