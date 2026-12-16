@@ -11,13 +11,8 @@ import { signInAsStaff } from './staff-session';
 // The reset before each run makes the story wait for review again. It runs after every other
 // test (playwright.config.ts): while the story is published it would be in their lists.
 
-/** Bunny's storage answers within seconds. */
-const STORED_LIMIT_MS = 30_000;
-/**
- * How long the CDN's copy is watched: printed, never a failure, and short because the CDN keeps a
- * copy for days (caption-file.ts), one from an earlier run of this test included.
- */
-const CDN_LIMIT_MS = 5_000;
+/** Bunny answers within seconds, in its storage and to a viewer: its CDN caches no captions (TC17). */
+const LIMIT_MS = 30_000;
 
 test.describe('as the Moderator', () => {
   // One after the other: both sign in as the same Clerk user.
@@ -47,31 +42,33 @@ test.describe('as the Moderator', () => {
     let maybePublished = true;
     try {
       const approved = await approve(page, CAPTIONS_STORY);
-      const up = await secondsUntil(approved, STORED_LIMIT_MS, {
+      const up = await secondsUntil(approved, LIMIT_MS, {
         stored: async () => (await captions.stored()) === 200,
-      });
-      const seen = await secondsUntil(approved, CDN_LIMIT_MS, {
         'readable as a viewer fetches them': async () =>
           (await captions.viewer()) === 200,
       });
-      printTimes('Approve', up, STORED_LIMIT_MS);
-      printTimes('Approve', seen, CDN_LIMIT_MS);
+      printTimes('Approve', up, LIMIT_MS);
       expect(up.stored, 'captions at Bunny after Approve').not.toBeNull();
+      expect(
+        up['readable as a viewer fetches them'],
+        'captions readable as a viewer fetches them after Approve',
+      ).not.toBeNull();
 
       const hidden = await takeDown(page, CAPTIONS_STORY);
       maybePublished = false;
-      const gone = await secondsUntil(hidden, STORED_LIMIT_MS, {
+      const gone = await secondsUntil(hidden, LIMIT_MS, {
         'no longer stored': async () => (await captions.stored()) === 404,
-      });
-      const unseen = await secondsUntil(hidden, CDN_LIMIT_MS, {
-        'no longer readable as a viewer fetches them (CDN cache)': async () =>
+        'no longer readable as a viewer fetches them': async () =>
           (await captions.viewer()) === 404,
       });
-      printTimes('Take down', gone, STORED_LIMIT_MS);
-      printTimes('Take down', unseen, CDN_LIMIT_MS);
+      printTimes('Take down', gone, LIMIT_MS);
       expect(
         gone['no longer stored'],
         'captions deleted at Bunny after Take down',
+      ).not.toBeNull();
+      expect(
+        gone['no longer readable as a viewer fetches them'],
+        'captions no longer readable as a viewer fetches them after Take down (TC17)',
       ).not.toBeNull();
     } finally {
       // Off the site again, whatever failed; the test's own failure stays the one reported.

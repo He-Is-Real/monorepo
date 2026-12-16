@@ -279,3 +279,30 @@ resource "bunnynet_pullzone" "images" {
 data "bunnynet_pullzone" "stream" {
   id = var.stream_pullzone_id
 }
+
+# TC17 A (Joel, 15 December 2026): Bunny never caches a caption file. Captions are at Bunny only
+# while their story is published (REQ-TRN-022), and a `.vtt` needs no token, so a cached copy would
+# stay readable for up to 30 days after Take down (nothing purges the CDN, D51). Cache time 0 makes
+# every request read the library's storage, even when the edge already holds a copy. Browser cache time 0:
+# a viewer's browser keeps no old captions either. Only this rule is managed: OpenTofu never owns
+# the Stream pull zone or Bunny's own rules on it.
+resource "bunnynet_pullzone_edgerule" "stream_captions_never_cached" {
+  pullzone    = var.stream_pullzone_id
+  enabled     = true
+  description = "captions_never_cached"
+  # Bunny numbers a new rule after its own (0-2) and returns 3; left unset, the provider plans 0
+  # and the apply fails as an inconsistent result, tainting the rule.
+  priority   = 3
+  match_type = "MatchAny"
+  actions = [
+    { type = "OverrideCacheTime", parameter1 = "0", parameter2 = null, parameter3 = null },
+    { type = "OverrideBrowserCacheTime", parameter1 = "0", parameter2 = null, parameter3 = null },
+  ]
+  triggers = [{
+    type       = "UrlExtension"
+    match_type = "MatchAny"
+    patterns   = ["vtt"]
+    parameter1 = null
+    parameter2 = null
+  }]
+}

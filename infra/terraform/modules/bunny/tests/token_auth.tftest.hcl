@@ -149,3 +149,33 @@ run "site_assets_collection_in_the_media_library" {
     error_message = "The site-assets collection is in the media library."
   }
 }
+
+# TC17 A: caption files need no token, so the CDN keeps no copy of one (it would outlive Take
+# down by up to 30 days) and no browser does. On the library's own pull zone, caption files only:
+# video, thumbnails and playlists cache as before.
+run "caption_files_are_never_cached" {
+  command = plan
+
+  assert {
+    condition = (
+      bunnynet_pullzone_edgerule.stream_captions_never_cached.pullzone == 103 &&
+      bunnynet_pullzone_edgerule.stream_captions_never_cached.enabled
+    )
+    error_message = "The caption rule is on, on the Stream library's pull zone (TC17)."
+  }
+  assert {
+    condition = { for a in bunnynet_pullzone_edgerule.stream_captions_never_cached.actions : a.type => a.parameter1 } == {
+      OverrideCacheTime        = "0"
+      OverrideBrowserCacheTime = "0"
+    }
+    error_message = "Neither the CDN nor a browser keeps a caption file (TC17)."
+  }
+  assert {
+    condition = (
+      length(bunnynet_pullzone_edgerule.stream_captions_never_cached.triggers) == 1 &&
+      bunnynet_pullzone_edgerule.stream_captions_never_cached.triggers[0].type == "UrlExtension" &&
+      bunnynet_pullzone_edgerule.stream_captions_never_cached.triggers[0].patterns == tolist(["vtt"])
+    )
+    error_message = "The rule matches .vtt files and nothing else (TC17)."
+  }
+}
