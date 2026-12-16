@@ -6,7 +6,7 @@
 // - This repository is public. Print only a feature EPIC's title, sentence, status and percentage: never a
 //   ticket, and never the title of an EPIC of another category.
 // - A ticket closes when its pull request merges, after this script ran. So the tickets named as arguments,
-//   and those in a "Closes He-Is-Real/project#12" line of this branch's commits, count as done already.
+//   and those in a "Closes He-Is-Real/project#<number>" line of this branch's commits, count as done already.
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -83,7 +83,8 @@ const cancelled = (issue) =>
   ['NOT_PLANNED', 'DUPLICATE'].includes(issue.stateReason);
 
 function progress(epic, closing) {
-  if (epic.state === 'CLOSED') return ['✅ Done', 100];
+  if (epic.state === 'CLOSED' || closing.has(epic.number))
+    return ['✅ Done', 100];
   const tickets = epic.subIssues.nodes.filter((t) => !cancelled(t));
   const done = tickets.filter(
     (t) => t.state === 'CLOSED' || closing.has(t.number),
@@ -120,6 +121,15 @@ const named = process.argv.slice(2).map((arg) => Number(arg.replace('#', '')));
 if (named.some((n) => !Number.isInteger(n) || n < 1))
   stop('name tickets by number, for example `pnpm delivery-status 12`.');
 
+let branchCloses;
+try {
+  branchCloses = ticketsThisBranchCloses();
+} catch (error) {
+  stop(
+    `can't read this branch's commits. Run \`git fetch origin main\` first.\n${error.stderr ?? error.message}`,
+  );
+}
+
 let epics;
 try {
   epics = readEpics();
@@ -143,7 +153,15 @@ if (silent.length)
     `each feature EPIC needs a "## What it gives people" heading with one sentence under it:${list(silent)}`,
   );
 
-const closing = new Set([...named, ...ticketsThisBranchCloses()]);
+const closing = new Set([...named, ...branchCloses]);
+const known = new Set(
+  epics.flatMap((e) => [e.number, ...e.subIssues.nodes.map((t) => t.number)]),
+);
+for (const number of closing)
+  if (!known.has(number))
+    console.warn(
+      `delivery-status: #${number} is in no EPIC, so it changes no percentage. Check the number.`,
+    );
 const next = `${page.slice(0, start)}${START}\n<!-- prettier-ignore-start -->\n\n${table(epics, closing)}\n\n<!-- prettier-ignore-end -->\n${page.slice(end)}`;
 if (next === page) console.log(`${PAGE} is already up to date.`);
 else {

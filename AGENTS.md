@@ -5,9 +5,11 @@ Nx + pnpm workspace on Node 24 LTS: Next.js (`apps/web`), NestJS on Express (`ap
 (`infra/k8s/surrealdb`). Read `README.md` first. The table at the end says what to read for each kind of work.
 
 Before starting a task, read `docs/delivery-status.md` (progress) and the behaviour rules for the area you
-touch. The open work is the tickets in the private `project` repository: `gh issue list -R He-Is-Real/project`.
+touch. The open work is the tickets in the private `project` repository: `gh issue list -R He-Is-Real/project --limit 500`.
+An issue labelled `EPIC` is a group of tickets, not a task. A ticket labelled `needs refinement` has too little
+written down: agree its details with the owner before starting it.
 When a PR finishes a ticket, write `Closes He-Is-Real/project#<number>` in a commit and in the PR body, run
-`pnpm delivery-status` and commit the page in the same PR. Without access to `project`, skip that step and
+`pnpm delivery-status` and commit the page in the same PR; run it again after every rebase. Without access to `project`, skip that step and
 say so in the PR. The rules in this repository override the plan in the `project` repository.
 
 ## The owner decides database, API and behaviour changes
