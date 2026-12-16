@@ -97,7 +97,7 @@ test('Clerk’s email code boxes have edges of 3:1 or more, light and dark, at 3
   expect((await sent).ok()).toBe(true);
   await expect(page.getByLabel(/verification code/i)).toBeVisible();
   const problems: string[] = [];
-  const cards = new Set<string>();
+  const cards = { light: new Set<string>(), dark: new Set<string>() };
   for (const colorScheme of ['light', 'dark'] as const) {
     for (const viewport of [
       { width: 320, height: 568 },
@@ -106,7 +106,11 @@ test('Clerk’s email code boxes have edges of 3:1 or more, light and dark, at 3
       await page.emulateMedia({ colorScheme });
       await page.setViewportSize(viewport);
       await expect(page.locator('.cl-otpCodeFieldInput')).toHaveCount(6);
-      // Clerk fades from one colour to the other: measured once that is over.
+      // The site follows the browser's change a moment later, and Clerk then fades from one
+      // colour to the other: measured once both are over.
+      await expect(page.locator('html')).toHaveClass(
+        colorScheme === 'dark' ? /(^|\s)dark(\s|$)/ : /^(?!.*(^|\s)dark(\s|$))/,
+      );
       await page.evaluate(() =>
         Promise.allSettled(
           document
@@ -115,7 +119,7 @@ test('Clerk’s email code boxes have edges of 3:1 or more, light and dark, at 3
             .map((a) => a.finished),
         ),
       );
-      cards.add(
+      cards[colorScheme].add(
         await page
           .locator('.cl-card')
           .evaluate((e) => getComputedStyle(e).backgroundColor),
@@ -128,7 +132,11 @@ test('Clerk’s email code boxes have edges of 3:1 or more, light and dark, at 3
       );
     }
   }
-  expect(cards.size, 'the card changed between light and dark').toBe(2);
+  expect(cards.light.size, 'one card colour in light').toBe(1);
+  expect(cards.dark.size, 'one card colour in dark').toBe(1);
+  expect(cards.dark, 'the card changed between light and dark').not.toEqual(
+    cards.light,
+  );
   expect(problems, 'Clerk edges under 3:1 (WCAG 1.4.11)').toEqual([]);
 });
 
