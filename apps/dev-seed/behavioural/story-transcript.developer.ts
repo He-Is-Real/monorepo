@@ -33,8 +33,8 @@ import { signInAsStaff } from './staff-session';
 //   long until the captions are readable. No one can approve a story within an hour of its upload
 //   link (REQ-MOD-088), so the test waits for that first;
 // - the Moderator takes it down, and the test prints how long until Bunny stops listing the
-//   captions, until its storage stops serving them, and until a viewer stops getting them from
-//   Bunny's CDN cache, which is never purged (D51).
+//   captions, until its storage stops serving them, and until a viewer stops getting them (Bunny's
+//   CDN never caches captions, TC17).
 // Those figures are the owner's (TC13: "log the metrics"; TC14: "feedback on the performance of
 // this and how quickly the captions disaapear from bunny").
 // How to run it, what it needs and when: apps/dev-seed/README.md, "The full caption test".
@@ -58,8 +58,8 @@ const TRANSCRIPT_WAIT_MS = 20 * 60_000;
 /** An upload link lasts an hour (REQ-MOD-089), and a minute for clocks that differ. */
 const APPROVABLE_AFTER_MS = 61 * 60_000;
 /**
- * How long after a decision the test watches the caption file. Bunny's storage answers in seconds;
- * its CDN can keep a copy for days (caption-file.ts), which is printed, not a failure.
+ * How long after a decision the test watches the caption file. Bunny answers in seconds, in its
+ * storage and to a viewer (caption-file.ts).
  */
 const CAPTION_WATCH_MS = 2 * 60_000;
 /** Speaking the sentence: Podman may first pull the image, and apt installs espeak-ng. */
@@ -319,7 +319,7 @@ test('a spoken video story’s captions are stored when it is sent for review an
         'no longer listed at Bunny': async () =>
           (await video(videoId)).captions.length === 0,
         'no longer stored': async () => (await captions.stored()) === 404,
-        'no longer readable as a viewer fetches them (CDN cache)': async () =>
+        'no longer readable as a viewer fetches them': async () =>
           (await captions.viewer()) === 404,
       });
       printTimes('Take down', gone, CAPTION_WATCH_MS);
@@ -330,6 +330,10 @@ test('a spoken video story’s captions are stored when it is sent for review an
       expect(
         gone['no longer stored'],
         'the caption file deleted at Bunny',
+      ).not.toBeNull();
+      expect(
+        gone['no longer readable as a viewer fetches them'],
+        'captions no longer readable as a viewer fetches them (TC17)',
       ).not.toBeNull();
 
       // The person gets the transcript from "Download my data": one export.

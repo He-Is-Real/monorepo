@@ -8,7 +8,8 @@
 #   cluster: the dev-seed login is refused outside dev.
 #   bunny: Bunny token auth is on and only the named service accounts may read the two token
 #     auth keys; only api-user may read the two upload keys (M2), and only housekeeping
-#     the Stream library key alone; only api-user and media-worker the read-only key (media ready).
+#     the Stream library key alone; only api-user and media-worker the read-only key (media ready);
+#     caption files are never cached.
 #   gcp: api-public-read gets the BUNNY_* settings only when api_public_read_media is set,
 #     web_site_url is an https origin, and api-user/api-admin get their own identity, database
 #     login, Clerk settings and web's origins; the housekeeping Job and its Scheduler trigger are

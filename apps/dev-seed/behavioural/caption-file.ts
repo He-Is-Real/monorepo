@@ -4,11 +4,12 @@ import { WEB_URL } from './playwright.config';
 // A video's caption file at Bunny, as anyone can fetch it: no token. Captions are there only
 // while the story is published (REQ-TRN-022), and the owner wants to know how quickly they come and
 // go (TC13, TC14). Two ways to ask:
-// - `stored`: Bunny's storage answers. The CDN leaves the query out of its cache key, so a
-//   `?nocache=…` still gets the cached copy; extra slashes in the path make a key of their own, and
-//   storage reads the same file;
-// - `viewer`: as a viewer fetches it, through the CDN cache. Bunny tells it to keep the file for 30
-//   days, and nothing purges it (D51), so once fetched it stays readable there after it is deleted.
+// - `stored`: Bunny's storage answers, whatever the CDN holds. The CDN leaves the query out of its
+//   cache key, so a `?nocache=…` could still get a cached copy; extra slashes in the path make a key
+//   of their own, and storage reads the same file;
+// - `viewer`: as a viewer fetches it. The CDN never caches a caption file (TC17, the edge rule in
+//   infra/terraform/modules/bunny), so it comes and goes with the stored one. Without that rule a
+//   file fetched once stays readable here for up to 30 days after it is deleted.
 
 export interface CaptionFile {
   /** The file's address; `host` is the Stream library's CDN host. */
