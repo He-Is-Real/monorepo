@@ -17,6 +17,9 @@ export default defineConfig({
   forbidOnly: !!process.env['CI'],
   retries: 0,
   timeout: 60_000,
+  // After the full caption test's hour of waiting, dev's services start from cold: api-admin took
+  // 7 s on 16 December 2026, longer than Playwright's own 5 s.
+  expect: { timeout: 30_000 },
   workers: 2,
   reporter: [['list'], ['./drop-page-snapshots.ts']],
   use: {
