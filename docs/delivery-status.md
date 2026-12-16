@@ -1,6 +1,6 @@
 # Delivery status
 
-Where the build is, in plain words. **Last updated:** 2026-12-15
+Where the build is, in plain words. **Last updated:** 2026-12-16
 
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until the "Go live" milestone. The old prototype and the Squarespace site keep running until
@@ -179,8 +179,9 @@ Kept basic for now. Joel will decide later how stories are shared out between mo
 - 🟡 Automatic tests on the dev site can act as a moderator or an admin with nobody clicking, and check the captions after every update; built, left: putting it live on dev
 - ✅ Site search finds a published story by the words of its transcript
 - ✅ "Download my data" includes each file's transcript
+- ✅ Deleting a story also deletes its transcripts and captions; the upload limits still count its uploads for 7 days
 - ✅ The "Transcript" button beside Share on a story page, opening the timed paragraphs beside or under the player
-- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; the first Pi runs it, but its updates download and never take effect, so it restarts every 15 minutes on the old version; the fix is built, and the Pi needs one command typed at it, or its card written again, to take it; a machine now names itself, shows its key on its screen and signs itself in once Joel adds its one line; both carry the media worker, which only the Pi starts by itself, and each removes the program images it no longer uses after every update; left: adding the Pi's line and remote access, and removing a test's program images as soon as the test ends (today they go at the next restart); trying it on a PC is paused
+- 🟡 The worker machines' own system, for PCs and the Raspberry Pi, is built: it keeps its clock right, restarts itself if it hangs, lets nothing in and updates itself, and ready-made files to put it on a Pi's card or a PC are published with each update; the first Pi runs it, and its updates take effect by themselves; a machine now names itself, shows its key on its screen and signs itself in once Joel adds its one line; both carry the media worker, which only the Pi starts by itself, and each removes the program images it no longer uses after every update; left: adding the Pi's line and remote access, and removing a test's program images as soon as the test ends (today they go at the next restart); trying it on a PC is paused
 - 🟡 A developer or an agent working for Joel can open a shell on a worker machine through Cloudflare, with a pass that lasts 10 minutes, and every command typed is recorded; built; Cloudflare's free Zero Trust plan and its key are in place (10 December 2026), waiting for the machines to sign in
 
 ## M8 Embeddable widgets ⚪

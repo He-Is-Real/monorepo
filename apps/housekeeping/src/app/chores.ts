@@ -1,7 +1,8 @@
 import { expiredDraftsTask } from './drafts';
 import { pendingDeletionsTask } from './erasure';
 import { abandonedStoriesTask, rejectedStoriesTask } from './old-stories';
-import { detachedFilesTask, oldFileRowsTask } from './files';
+import { detachedFilesTask } from './files';
+import { oldLimitLogsTask } from './limit-logs';
 import {
   mediaResendAllTask,
   mediaResendTask,
@@ -16,17 +17,15 @@ import type { Task } from './tasks';
 import { orphanVideosTask } from './videos';
 
 /**
- * The nightly chores, run in this order: expired request keys and story senders' IP addresses 30
- * days old (block list) first (nothing depends on them), then accounts that never agreed to the
- * terms of use, 30 days old (RQ-58), before the queued deletions, so their Clerk accounts go the
- * same night,
- * then expired drafts, rejected stories and abandoned stories before orphaned videos, so
- * their videos are orphans the same night; captions at Bunny put right (only published stories'
- * videos keep any, TC13), after the orphans are gone; the
- * files stories stopped showing, then the file rows that no longer count (whose media jobs
- * go with them), a new check of
- * each waiting story whose media job gave up on our side (Part 1a), then ended media jobs 30 days
- * old, last.
+ * The nightly chores, run in this order: expired request keys, the submission and upload
+ * logs' entries over 7 days old and story senders' IP addresses 30 days old (block list) first
+ * (nothing depends on them), then accounts that never agreed to the terms of use, 30 days old
+ * (RQ-58), before the queued deletions, so their Clerk accounts go the same night, then expired
+ * drafts, rejected stories and abandoned stories before orphaned videos, so their videos are
+ * orphans the same night; captions at Bunny put right (only published stories' videos keep any,
+ * TC13), after the orphans are gone; the files stories stopped showing with their rows (whose media
+ * jobs go with them), a new check of each waiting story whose media job gave up on our side (Part
+ * 1a), then ended media jobs 30 days old, last.
  *
  * To add a chore: a Task in its own file, listed here, with the database permission it needs
  * for service:housekeeping (in libs/database/schema) and any secret granted to the housekeeping
@@ -34,6 +33,7 @@ import { orphanVideosTask } from './videos';
  */
 export const CHORES: readonly Task[] = [
   expiredRequestKeysTask,
+  oldLimitLogsTask,
   oldSenderIpsTask,
   neverAgreedAccountsTask,
   pendingDeletionsTask,
@@ -43,7 +43,6 @@ export const CHORES: readonly Task[] = [
   orphanVideosTask,
   captionsAtBunnyTask,
   detachedFilesTask,
-  oldFileRowsTask,
   ourGiveUpsTask,
   oldMediaJobsTask,
 ];

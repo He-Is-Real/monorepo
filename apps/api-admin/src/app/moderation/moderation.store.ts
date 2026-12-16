@@ -279,18 +279,18 @@ interface Decided {
 /**
  * An Admin's Delete (Joel 2026-11-14), in one transaction: the story goes exactly as its
  * owner's Delete takes it, whatever changed since the Admin opened it (an Admin's
- * Delete names no review tag; the decisions still name what was reviewed): its status log and others' hearts with it
- * (story_erasure_cascade), its search row (story_search), and its picture folder is queued
- * (story_picture_folder) for housekeeping's final pass. Its storyFile rows stay (the upload limits
- * count them for 7 days). Answers the ids of its current videos at Bunny (as the owner's
- * Delete reads them), which api-admin then deletes at once. api-admin's login may delete
- * stories (erasure's permission) and read storyFile rows.
+ * Delete names no review tag; the decisions still name what was reviewed): its status log, others'
+ * hearts and its storyFile rows, transcripts and captions included, with it (story_erasure_cascade;
+ * TC19), its search row (story_search), and its picture folder is queued (story_picture_folder) for
+ * housekeeping's final pass. Answers the ids of its videos at Bunny, read before the rows go (as
+ * the owner's Delete reads them), which api-admin then deletes at once. api-admin's login may
+ * delete stories (erasure's permission) and read storyFile rows.
  */
 const DELETE_SQL = `BEGIN TRANSACTION;
   LET $story = type::record('story', $id);
   IF !record::exists($story) { THROW 'moderation_cmd:not_found' };
   LET $videos = (SELECT VALUE record::id(id) FROM storyFile
-    WHERE story = $story AND format != 'image' AND removedAt = NONE);
+    WHERE story = $story AND format != 'image');
   LET $gone = (DELETE $story RETURN BEFORE);
   IF array::len($gone) = 0 { THROW 'moderation_cmd:not_written' };
   { videos: $videos, title: $gone[0].title };

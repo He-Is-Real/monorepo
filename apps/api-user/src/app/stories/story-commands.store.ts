@@ -310,11 +310,11 @@ export class StoryCommands {
 
   /**
    * DeleteStory at `ifMatch` (Joel 2026-11-11): the person's own story in any state, straight
-   * away, gone with its status log and others' hearts
-   * (story_erasure_cascade). Answers the Bunny videos api-user made for it (its video and audio
-   * storyFile rows), for the caller to delete at Bunny once this has committed, with its
-   * picture folder. The delete itself queues that folder too (story_picture_folder), for
-   * housekeeping's final pass after late uploads and as the backup. The rows themselves stay: the upload limits count them for 7 days.
+   * away, gone with its status log, others' hearts and its storyFile rows, transcripts and
+   * captions included (story_erasure_cascade; TC19). Answers the Bunny videos api-user made for it
+   * (its video and audio storyFile rows, read before they go), for the caller to delete at Bunny
+   * once this has committed, with its picture folder. The delete itself queues that folder too
+   * (story_picture_folder), for housekeeping's final pass after late uploads and as the backup.
    */
   async delete(id: string, ifMatch: number): Promise<{ videos: string[] }> {
     storyOnEvent(id);
@@ -329,7 +329,7 @@ export class StoryCommands {
            IF $s = NONE { THROW 'story_cmd:not_found' };
            IF $s.version != $version { THROW 'story_cmd:stale_version' };
            LET $videos = (SELECT VALUE record::id(id) FROM storyFile
-             WHERE story = type::record('story', $id) AND format != 'image' AND removedAt = NONE);
+             WHERE story = type::record('story', $id) AND format != 'image');
            LET $gone = (DELETE type::record('story', $id) RETURN BEFORE);
            IF array::len($gone) = 0 { THROW 'story_cmd:not_written' };
            { videos: $videos, title: $gone[0].title };

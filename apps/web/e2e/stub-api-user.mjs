@@ -1758,6 +1758,7 @@ function myDataOf(s, token, mine, clerkUserId) {
       },
     },
     submissions: [],
+    recentUploads: [],
     uploads: [],
     requestKeys: [],
   };

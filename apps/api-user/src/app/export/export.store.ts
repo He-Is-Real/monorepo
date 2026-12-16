@@ -53,6 +53,7 @@ RETURN {
     FROM ONLY type::record('submitterLimits', record::id($auth))),
   effective: fn::limits::effective($auth),
   submissions: (SELECT at FROM submissionLog WHERE person = $auth ORDER BY at ASC),
+  recentUploads: (SELECT at, format FROM uploadLog WHERE person = $auth ORDER BY at ASC),
   uploads: (SELECT record::id(id) AS id, record::id(story) AS story, format, contentType,
       sizeBytes, durationSeconds, at, renewedAt, transcript
     FROM storyFile WHERE person = $auth ORDER BY at ASC, id ASC),
@@ -133,6 +134,7 @@ export interface Held {
   }>;
   effective: Record<string, Opt<number | boolean>>;
   submissions: { at: string }[];
+  recentUploads: { at: string; format: string }[];
   uploads: {
     id: string;
     story: string;

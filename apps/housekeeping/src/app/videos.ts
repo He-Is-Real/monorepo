@@ -46,6 +46,11 @@ export async function referencedVideoIds(
   return new Set(ids.filter((id): id is string => typeof id === 'string'));
 }
 
+/** A story's video, by its title and lack of a collection (never a site video or dev-seed's clip). */
+export function isStoryVideo(v: LibraryVideo): boolean {
+  return STORY_ID.test(v.title) && v.collectionId === null;
+}
+
 /** Which of Bunny's videos are orphans, oldest first (see above). */
 export function orphanVideos(
   videos: readonly LibraryVideo[],
@@ -56,8 +61,7 @@ export function orphanVideos(
   return videos
     .filter(
       (v) =>
-        STORY_ID.test(v.title) &&
-        v.collectionId === null &&
+        isStoryVideo(v) &&
         v.created !== null &&
         v.created.getTime() < before &&
         !referenced.has(v.guid),

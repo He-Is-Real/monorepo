@@ -210,6 +210,21 @@ describe('housekeeping: captions at Bunny', () => {
     expect((await sweep(bunny)).selected).toEqual([]);
   });
 
+  it('deletes the captions of a deleted story’s video still at Bunny, though its file record is gone (TC19; REQ-TRN-022)', async () => {
+    const bunny = new FakeBunny();
+    const video = await story();
+    // Uploaded today, so the orphan-videos chore leaves the video for another night.
+    bunny.put(video, ['en'], '01J0000000000000000000HKC1');
+    await run(
+      migrator,
+      `DELETE (SELECT VALUE story FROM ONLY type::record('storyFile', $video))`,
+      { video },
+    );
+    const result = await sweep(bunny);
+    expect(result).toMatchObject({ deleted: [video], failed: [] });
+    expect(bunny.on(video)).toEqual([]);
+  });
+
   it('a Hide saved while a repair is uploading leaves nothing at Bunny (REQ-TRN-022)', async () => {
     const bunny = new FakeBunny();
     const missing = await story();

@@ -78,9 +78,9 @@ const READ_JOB = `
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'transcribe' { THROW 'media_job_not_a_transcribe' };
-  LET $f = (SELECT id, format, story, detachedAt, removedAt FROM ONLY $j.file);
+  LET $f = (SELECT id, format, story, detachedAt FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format IN ['video', 'audio'] AND $f.detachedAt = NONE
-    AND $f.removedAt = NONE AND record::exists($f.story) AND $f.story.mediaFile = $f.id;`;
+    AND record::exists($f.story) AND $f.story.mediaFile = $f.id;`;
 
 /** The transcript and captions on the file and the job's end, together. */
 const WRITE_SQL = `BEGIN TRANSACTION;${READ_JOB}

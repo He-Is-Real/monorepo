@@ -1,5 +1,5 @@
 -- schema-06-settings-and-logs.surql: request keys, submission settings and limits, and the
--- submission log.
+-- submission and upload logs.
 -- Part of the declarative schema: every schema-NN-*.surql file, applied in name order in one
 -- transaction (see schema-01-system.surql).
 
@@ -196,17 +196,50 @@ DEFINE EVENT OVERWRITE submitterLimits_fence ON submitterLimits
 -- ---------------------------------------------------------------- submissionLog
 -- Each person's submissions for review in the last 7 days (Joel, 2026-10-28: the weekly limit
 -- must hold when stories are deleted; his worry is people filling our video storage). One row per
--- first submission, written by story_limits (events run elevated) and pruned there; no story
--- link, so deleting a story leaves it. Person-linked: erasure deletes it. Nobody writes it
--- directly; the person reads their own (fn::story::next_submission_at).
+-- first submission, written by story_limits (events run elevated) and pruned there, and by the
+-- nightly housekeeping for someone who never sends again (it sees and deletes only entries over
+-- 7 days old); no story link, so deleting a story leaves it. Person-linked: erasure deletes it.
+-- Nobody writes it directly; the person reads their own (fn::story::next_submission_at).
 DEFINE TABLE OVERWRITE submissionLog SCHEMAFULL PERMISSIONS
-  FOR select WHERE person = $auth OR $auth IN [service:api_user, service:api_admin],
+  FOR select WHERE person = $auth OR $auth IN [service:api_user, service:api_admin]
+    OR ($auth = service:housekeeping AND at <= time::now() - 7d),
   FOR create, update NONE,
-  FOR delete WHERE $auth = service:api_user;                        -- erasure
+  FOR delete WHERE $auth = service:api_user                         -- erasure
+    OR ($auth = service:housekeeping AND at <= time::now() - 7d);
 DEFINE FIELD OVERWRITE person ON submissionLog TYPE record<user> READONLY;
-DEFINE FIELD OVERWRITE at     ON submissionLog TYPE datetime VALUE $before OR time::now() READONLY;
+-- The server time. Only a system user ($auth = NONE) may supply another, for tests (as storyFile.at).
+DEFINE FIELD OVERWRITE at     ON submissionLog TYPE datetime READONLY
+  VALUE IF $auth = NONE AND $value != NONE { $value } ELSE { $before OR time::now() };
 DEFINE INDEX OVERWRITE submissionLog_person ON submissionLog FIELDS person, at;
 DEFINE EVENT OVERWRITE submissionLog_fence ON submissionLog
+  WHEN true THEN {
+    IF $event = 'DELETE' { fn::fence::touch('person', $before.person) }
+    ELSE { fn::person::live($after.person) };
+  };
+
+-- ---------------------------------------------------------------- uploadLog
+-- Each person's uploads in the last 7 days, for the upload limits (TC19; owner, 2026-12-16): who,
+-- when and the kind of file, nothing else. No link to the story or the file, so both can be
+-- deleted whole and the limits still hold (Joel 2026-10-28: people mustn't fill our video storage
+-- by deleting and uploading again). One row per upload a person starts, pictures too (the weekly
+-- count skips them), written by storyFile_attach in the upload's own transaction (events run
+-- elevated), never for a picture video we make. Pruned there, and nightly by housekeeping, like
+-- submissionLog. Person-linked: erasure deletes it. Nobody writes it directly; the person reads
+-- their own (fn::upload::next_allowed_at).
+DEFINE TABLE OVERWRITE uploadLog SCHEMAFULL PERMISSIONS
+  FOR select WHERE person = $auth OR $auth IN [service:api_user, service:api_admin]
+    OR ($auth = service:housekeeping AND at <= time::now() - 7d),
+  FOR create, update NONE,
+  FOR delete WHERE $auth = service:api_user                         -- erasure
+    OR ($auth = service:housekeeping AND at <= time::now() - 7d);
+DEFINE FIELD OVERWRITE person ON uploadLog TYPE record<user> READONLY;
+-- The server time, as submissionLog's.
+DEFINE FIELD OVERWRITE at     ON uploadLog TYPE datetime READONLY
+  VALUE IF $auth = NONE AND $value != NONE { $value } ELSE { $before OR time::now() };
+DEFINE FIELD OVERWRITE format ON uploadLog TYPE string READONLY
+  ASSERT $value IN ['video', 'audio', 'image'];
+DEFINE INDEX OVERWRITE uploadLog_person ON uploadLog FIELDS person, at;
+DEFINE EVENT OVERWRITE uploadLog_fence ON uploadLog
   WHEN true THEN {
     IF $event = 'DELETE' { fn::fence::touch('person', $before.person) }
     ELSE { fn::person::live($after.person) };

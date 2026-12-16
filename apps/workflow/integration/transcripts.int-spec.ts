@@ -444,6 +444,16 @@ describe('result writer: transcripts and captions', () => {
       expect(await transcriptOf(video)).toBeUndefined();
     });
 
+    it('a transcript that arrives after its story is deleted is refused as a job that is gone, and stored nowhere (REQ-DAT-046)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await rows(migrator, `DELETE type::record('story', $story)`, { story });
+      expect(
+        (await post(`/v1/media-jobs/${job}/transcript`, answer(video))).status,
+      ).toBe(404);
+      expect(await transcriptOf(video)).toBeUndefined();
+      expect(await transcribeJob(video)).toBeUndefined();
+    });
+
     it('a transcript that arrives after approval puts its captions at Bunny at once, deleting any other language there (REQ-TRN-015, REQ-TRN-022)', async () => {
       const { story, video, job } = await sentAndReady();
       // TC7: approved before its transcript. An earlier transcript left German captions.

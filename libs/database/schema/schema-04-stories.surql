@@ -373,7 +373,7 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
 -- db review 2, section 6 item 7: whenever a story stops pointing at a file (a new upload
 -- replaced it, or the person took their picture off), the file's row gets detachedAt in the same
 -- write, whoever writes; the nightly clean-up deletes the file once no upload link for it can
--- still be used, and records removedAt.
+-- still be used, then the row.
 -- And whenever its pointers change (only system users can do that to a published story), an
 -- approved story whose files are no longer the reviewed ones is hidden, and a hidden one shown
 -- again when they are (the same rule as for a file's processing, storyFile_availability).
@@ -721,29 +721,33 @@ DEFINE EVENT OVERWRITE story_theme_fence ON story
   };
 -- Erasure: api-user's login may delete stories but can't read their status log. Deleting a story
 -- removes it in the same transaction, whoever deletes it (a status entry goes only with its
--- story). Its storyFile rows stay: the upload limits count them for 7 days, and its files
--- go as before (pendingDeletion; db review 2, section 6 item 7).
+-- story), and its storyFile rows whole, transcript and captions included (TC19; owner,
+-- 2026-12-16), which take their media jobs (storyFile_jobs). The upload limits count from
+-- uploadLog, so they don't change. The rows' ids are the videos' ids at Bunny: whoever deletes a
+-- story reads them first (the owner's and an Admin's Delete, fn::account::erase), and a video
+-- left at Bunny goes with the nightly orphan-videos chore, which works from Bunny's own list.
 DEFINE EVENT OVERWRITE story_erasure_cascade ON story
   WHEN $event = 'DELETE'
   THEN {
     DELETE storyStatusLog WHERE story = $before.id;
     DELETE favourite WHERE story = $before.id;                  -- others' hearts on it
+    DELETE storyFile WHERE story = $before.id;                  -- its files' records, words too
   };
 -- Every deleted story's picture folder in the images zone (M2 plan PR 10), whoever
 -- deletes it (its owner, erasure, housekeeping's expired drafts, dev-seed): every picture of a
 -- story lives in `stories/<its id>/`, so the folder is queued from the story row itself, never
--- from its storyFile rows (they are pruned after 7 days, Codex #140 r4). One queue row per folder (its key is the story's id), with its final pass
--- (fn::erasure::final_pass_after): a PUT link signed just before the delete stays valid for
--- 10 minutes, so the row isn't done until a delete after that (pendingDeletion FOR delete).
--- A story without pictures costs one delete that answers 404.
--- A repeat delete of the same id (Codex #140 round 6) moves the final pass to the later of the
--- two and makes the row due now, so a link signed for the newer story is covered too.
--- An id is never reused while its folder is still queued: the outstanding row would delete the
--- new story's pictures, and an old final pass could let the row go before a new link expires.
--- Ordinary stories get fresh ULIDs, so only a system user ($auth = NONE: the migrator, dev's
--- seed, which resets with the same ids) may recreate one. That is safe: dev-seed's pictures live
--- under `dev-seed/`, never `stories/<id>/`, and any real upload to a recreated story makes its
--- next delete refresh the final pass, as above.
+-- from its storyFile rows (a replaced picture's is gone once its file is, Codex #140 r4). One queue
+-- row per folder (its key is the story's id), with its final pass (fn::erasure::final_pass_after):
+-- a PUT link signed just before the delete stays valid for 10 minutes, so the row isn't done until
+-- a delete after that (pendingDeletion FOR delete). A story without pictures costs one delete that
+-- answers 404. A repeat delete of the same id (Codex #140 round 6) moves the final pass to the
+-- later of the two and makes the row due now, so a link signed for the newer story is covered too.
+-- An id is never reused while its folder is still queued: the outstanding row would delete the new
+-- story's pictures, and an old final pass could let the row go before a new link expires. Ordinary
+-- stories get fresh ULIDs, so only a system user ($auth = NONE: the migrator, dev's seed, which
+-- resets with the same ids) may recreate one. That is safe: dev-seed's pictures live under
+-- `dev-seed/`, never `stories/<id>/`, and any real upload to a recreated story makes its next
+-- delete refresh the final pass, as above.
 DEFINE EVENT OVERWRITE story_picture_folder ON story
   WHEN $event IN ['CREATE', 'DELETE']
   THEN {
@@ -1257,17 +1261,14 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expired($story: record<story>) {
 -- limits and points the draft at the file in the same write (the browser never names a
 -- file, and a person's session never writes the pointers). The upload links stay as they were:
 -- a TUS link for one video until it expires, a single-use presigned PUT for one picture.
--- Also the per-person record of uploads (Joel 2026-10-28: the limits must hold when stories
--- or videos are deleted): rows stay when a file is replaced or a story deleted, so the hourly and
--- weekly counts stay honest. Person-linked: erasure deletes them all. The person reads their own
--- (the limits page, the submit checks, "download my data").
+-- A row lives as long as its file: deleting the story deletes it (TC19, story_erasure_cascade), and
+-- the upload limits count from uploadLog (schema-06), never from here. Person-linked: erasure
+-- deletes them all. The person reads their own (the submit checks, "download my data").
 -- Replaced files are tracked until they are really gone (db review 2, section 6 item 7):
 -- when a story stops pointing at a file, its row gets detachedAt (story_files); the nightly
 -- housekeeping deletes the file at Bunny or in the images zone once no upload link for it can
--- still be used (fn::upload::links_expire_after), then sets removedAt. A row detached but not
--- removed a day or two later means the clean-up is failing. housekeeping deletes a row once it no
--- longer counts towards the limits (7 days) and its file is removed or its story gone (a deleted
--- story's files go as before: api-user's delete at Bunny, the orphan sweep and pendingDeletion).
+-- still be used (fn::upload::links_expire_after), then the whole row (TC19). A failed delete
+-- keeps the row for the next night, so one detached a day or two ago means the clean-up is failing.
 -- Fields: storyVersion: the `If-Match` the command was given: the event refuses another (412).
 -- sizeBytes / durationSeconds: what the browser declared (the TUS link binds neither); the
 -- limits are checked on them here and again at submit, with Bunny's own length once it has one.
@@ -1293,12 +1294,13 @@ DEFINE TABLE OVERWRITE storyFile SCHEMAFULL PERMISSIONS
   -- api-user: a person's upload (storyFile_attach). workflow: an audio file's picture video
   -- (renderOf, storyFile_render; Joel, 2026-11-07, audio-picture-video).
   FOR create WHERE $auth = service:api_user OR ($auth = service:workflow AND renderOf != NONE),
-  FOR update WHERE $auth IN [service:api_user, service:workflow, service:housekeeping],
+  FOR update WHERE $auth IN [service:api_user, service:workflow],
   FOR delete WHERE $auth = service:api_user                          -- erasure
-    -- The nightly clean-up: a row that no longer counts towards the limits, once its file is
-    -- removed or its story is gone.
-    OR ($auth = service:housekeeping AND at <= time::now() - 7d
-        AND (removedAt != NONE OR !record::exists(story)));
+    -- The nightly clean-up, once it has deleted the file: only a file its story stopped showing
+    -- (a story never points at a detached row, story_files), once no upload link for it can
+    -- still be used.
+    OR ($auth = service:housekeeping AND detachedAt != NONE
+        AND detachedAt <= time::now() - fn::upload::links_expire_after());
 DEFINE FIELD OVERWRITE story           ON storyFile TYPE record<story> READONLY
   PERMISSIONS FOR select WHERE person = $auth
     OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping];
@@ -1382,7 +1384,7 @@ DEFINE FIELD OVERWRITE renewedAt       ON storyFile TYPE option<datetime>   -- s
 -- Audio picture video (Joel, 2026-11-07, audio-picture-video): on a picture video the
 -- result writer made of an audio file (a new Bunny video), the file whose sound it holds. Only
 -- workflow sets it, when it makes the row (storyFile_render); never changed. Such a row isn't the
--- person's upload, so the upload limits skip it.
+-- person's upload, so uploadLog has none for it.
 DEFINE FIELD OVERWRITE renderOf        ON storyFile TYPE option<record<storyFile>> READONLY
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
@@ -1404,13 +1406,6 @@ DEFINE FIELD OVERWRITE detachedAt      ON storyFile TYPE option<datetime>
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
     FOR create, update NONE;
--- When housekeeping deleted the file (server time; once): see storyFile_update.
-DEFINE FIELD OVERWRITE removedAt       ON storyFile TYPE option<datetime>
-  VALUE IF $auth = NONE { $value } ELSE IF $before != NONE { $before }
-    ELSE IF $value != NONE { time::now() }
-  PERMISSIONS FOR select WHERE person = $auth
-      OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
-    FOR create NONE, FOR update WHERE $auth = service:housekeeping;
 -- The file's transcript (TC1, TC3, TC5; REQ-TRN-007, REQ-TRN-011, REQ-TRN-012): its paragraphs
 -- in time order, each `{ startMs, text }`, made by the transcript step on the worker
 -- (apps/media-worker transcript-rules.ts) and checked there and by the result writer
@@ -1487,7 +1482,7 @@ DEFINE INDEX OVERWRITE storyFile_detached ON storyFile FIELDS detachedAt;
 -- TUS link lives an hour (api-user's UPLOAD_LINK_SECONDS) and a picture's PUT 10 minutes
 -- (IMAGE_LINK_SECONDS), with room for one signed just before. No new link is signed for a file
 -- its story no longer shows (storyFile_update, and api-user's replay checks). The clean-up
--- deletes a detached file only after this (removedAt).
+-- deletes a detached file, then its row, only after this.
 DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
   RETURN 2h;
 };
@@ -1501,13 +1496,13 @@ DEFINE FUNCTION OVERWRITE fn::upload::link_lifetime($format: string) {
 };
 -- When the person may next start an upload of `$format` ('video', 'audio' or 'image'): NONE if
 -- now, else when the hourly count (every file) or, for a video or audio file, the weekly count
--- (video and audio files only) frees a place (the later of the two). Their own session reads
--- their own rows.
+-- (video and audio files only) frees a place (the later of the two). Counted from uploadLog: their
+-- own session reads their own entries.
 DEFINE FUNCTION OVERWRITE fn::upload::next_allowed_at($user: option<record<user>>, $format: string) {
   IF $user = NONE { RETURN NONE };
   LET $l = fn::limits::effective($user);
-  LET $files = (SELECT at, format FROM storyFile
-    WHERE person = $user AND at > time::now() - 7d AND renderOf = NONE ORDER BY at ASC);
+  LET $files = (SELECT at, format FROM uploadLog
+    WHERE person = $user AND at > time::now() - 7d ORDER BY at ASC);
   LET $hour = $files.filter(|$g| $g.at > time::now() - 1h).map(|$g| $g.at);
   LET $week = $files.filter(|$g| $g.format != 'image').map(|$g| $g.at);
   LET $byHour = IF array::len($hour) < $l.uploadRequestsPerHour { NONE }
@@ -1577,11 +1572,11 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
         THROW 'limit_upload_duration: the file is longer than the person may upload (D113)';
       };
     };
-    -- Counted without this row; the fence above makes two overlapping uploads conflict. Every
-    -- file counts per hour; only video and audio files per 7 days (Joel, 2026-10-30).
-    LET $files = (SELECT at, format FROM storyFile
-      WHERE person = $after.person AND id != $after.id AND at > time::now() - 7d
-        AND renderOf = NONE);
+    -- Counted from uploadLog, before this upload's entry; the fence above makes two overlapping
+    -- uploads conflict. Every file counts per hour; only video and audio files per 7 days (Joel,
+    -- 2026-10-30).
+    LET $files = (SELECT at, format FROM uploadLog
+      WHERE person = $after.person AND at > time::now() - 7d);
     IF array::len($files.filter(|$g| $g.at > time::now() - 1h)) >= $l.uploadRequestsPerHour {
       THROW 'limit_upload_hourly: the person has started as many uploads as they may in an hour (D113)';
     };
@@ -1589,6 +1584,9 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
       AND array::len($files.filter(|$g| $g.format != 'image')) >= $l.uploadsPer7Days {
       THROW 'limit_upload_weekly: the person has started as many uploads as they may in 7 days (D113)';
     };
+    -- The upload is recorded for 7 days; older entries of theirs go now.
+    DELETE uploadLog WHERE person = $after.person AND at <= time::now() - 7d;
+    CREATE uploadLog CONTENT { person: $after.person, format: $after.format } RETURN NONE;
     IF $after.format = 'image' {
       UPDATE $after.story SET image = { file: $after.id } RETURN NONE;
     } ELSE IF $after.format = 'video' {
@@ -1668,8 +1666,6 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
 --   terms of use and testimony consent, as for a new upload (plan 4e). The fence makes it
 --   conflict with a draft's deletion (story_fence), so housekeeping never deletes a draft whose
 --   link was just signed, and a resume never signs a link for a draft that was just deleted;
--- - removed (removedAt, housekeeping): only a detached file, once no upload link for it can
---   still be used, and only once;
 -- - processing (workflow): a story showing the file is hidden or shown again
 --   (fn::story::check_files), and its version steps (the owner's ETag and If-Match) when
 --   something its owner's story shows changed (fn::story::file_view): once, so not again if
@@ -1716,11 +1712,6 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
         OR $s = NONE OR $s.image.file != $after.id OR $after.detachedAt != NONE
         OR fn::story::status_of($s) != 'editing') {
       THROW 'picture_check: api-user only marks the picture a story being edited shows now as checked, at submit';
-    };
-    IF $after.removedAt != $before.removedAt AND $auth != NONE
-      AND ($before.removedAt != NONE OR $after.detachedAt = NONE
-        OR $after.detachedAt > time::now() - fn::upload::links_expire_after()) {
-      THROW 'file_not_removable: only a file its story stopped showing, once no upload link for it can be used';
     };
     IF $s != NONE AND $after.detachedAt = NONE
       AND ($s.mediaFile = $after.id OR $s.image.file = $after.id) {
@@ -1771,9 +1762,9 @@ DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
 -- lost (Joel, 2026-11-07: media-job-table.html, media-worker-final.html section 3). The queue is
 -- only the delivery route: the worker answers through the result writer (apps/workflow), which
 -- records the answer and the job's end in one transaction. One row per piece of work:
--- - file: the story file the job is about (a Bunny video or audio file). Its row going (erasure,
---   housekeeping's tidy-up) takes its jobs with it (storyFile_jobs), so a job never outlives the
---   person's data.
+-- - file: the story file the job is about (a Bunny video or audio file). Its row going (its story
+--   deleted, erasure, housekeeping's tidy-up) takes its jobs with it (storyFile_jobs), so a job
+--   never outlives the person's data.
 -- - kind: 'check' (is the media ready at Bunny?), 'render' (an audio story's picture video,
 --   made from the job's file; madeFile is the new Bunny video, so a retry reuses it) or
 --   'transcribe' (the file's transcript and captions, TC4: storyFile_transcribe opens it). A
@@ -1787,7 +1778,7 @@ DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
 --   short code (never file contents or personal details). At 3 failures it ends as gave_up (the
 --   table replaces dead letters).
 -- - doneAt and outcome: set once, when it ends: applied (the answer was saved), stale (a newer
---   answer was already in), gone (the file or story was deleted) or gave_up.
+--   answer was already in), gone (the story no longer uses the file) or gave_up.
 -- - errorType (Part 1a): why it gave up, set with gave_up and only then.
 -- Services only (no person's session sees it; api-admin reads them for the moderators' list's
 -- "a problem on our side", Part 1a): api-user and workflow create jobs, housekeeping only
@@ -1881,7 +1872,7 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
       DELETE $after.id RETURN NONE;
     };
   };
--- A file's row going takes its jobs with it (erasure, housekeeping's tidy-up).
+-- A file's row going takes its jobs with it (its story deleted, erasure, housekeeping's tidy-up).
 DEFINE EVENT OVERWRITE storyFile_jobs ON storyFile
   WHEN $event = 'DELETE' THEN { DELETE mediaJob WHERE file = $before.id };
 -- Opens a job for `$file` (a check or render), or adds `$reason` to the open one, on

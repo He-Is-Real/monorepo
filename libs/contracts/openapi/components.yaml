@@ -2255,6 +2255,7 @@ components:
           favourites,
           limits,
           submissions,
+          recentUploads,
           uploads,
           requestKeys,
         ]
@@ -2717,12 +2718,29 @@ components:
               at:
                 type: string
                 format: date-time
+        recentUploads:
+          type: array
+          description: |
+            When the person started an upload and its kind, in the last 7 days, oldest first: what the
+            upload limits count. It names no story or file, and stays when the story is deleted.
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, format]
+            properties:
+              at:
+                type: string
+                format: date-time
+              format:
+                type: string
+                enum: [video, audio, image]
         uploads:
           type: array
           description: |
-            Each upload the person started, oldest first: a video or audio file
+            Each file uploaded for the person's stories, oldest first: a video or audio file
             (`bunnyVideoId`) or a picture (M2 plan PR 10; `imagePath`, its file in the images
-            storage zone). The other one is `null`.
+            storage zone). The other one is `null`. A deleted story's files go with it; a replaced or
+            removed file is here until its file is deleted.
           items:
             type: object
             additionalProperties: false

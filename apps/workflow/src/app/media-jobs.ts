@@ -249,10 +249,10 @@ export const ANSWER_SQL = `
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'check' { THROW 'media_job_not_a_check' };
-  LET $f = (SELECT id, format, story, checkedAt, detachedAt, removedAt, renderOf, thumbnailOf
+  LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf
     FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format IN ['video', 'audio'] AND $f.detachedAt = NONE
-    AND $f.removedAt = NONE AND record::exists($f.story) AND $f.story.mediaFile = $f.id
+    AND record::exists($f.story) AND $f.story.mediaFile = $f.id
     AND ($title = NONE OR $title = <string> record::id($f.story));
   LET $outcome = IF !$shown { 'gone' }
     ELSE IF $f.checkedAt != NONE AND $f.checkedAt >= <datetime> $at { 'stale' }
