@@ -25,6 +25,7 @@ import {
 } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
+import { timeByServer } from '@/lib/server-clock';
 import {
   DOCUMENT_NAMES,
   DOCUMENT_TITLES,
@@ -56,7 +57,7 @@ const textFrom = (value: string | null): LegalDocumentName =>
   LEGAL_DOCUMENTS.find((d) => d === value) ?? 'terms-of-use';
 
 /** "14 Nov", or "14 Nov 2025" outside this year (UK time), for the tabs' second line. */
-const tabDate = (iso: string): string => {
+export const tabDate = (iso: string): string => {
   const year = (date: Date) =>
     new Intl.DateTimeFormat('en-GB', {
       year: 'numeric',
@@ -66,7 +67,9 @@ const tabDate = (iso: string): string => {
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
-    ...(year(date) === year(new Date()) ? {} : { year: 'numeric' }),
+    ...(year(date) === year(new Date(timeByServer()))
+      ? {}
+      : { year: 'numeric' }),
     timeZone: 'Europe/London',
   }).format(date);
 };
