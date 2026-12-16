@@ -121,13 +121,21 @@ export function codeSent(page: Page) {
 }
 
 /**
- * WCAG 1.4.11 (non-text contrast, WC1): the edges of the email box and the Google button (or of
- * `boxes`, on another step) are at least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
+ * WCAG 1.4.11 (non-text contrast, WC1): the edges of the email box and the Google button are at
+ * least 3:1 against the card. Clerk draws its own edge as a 1 px shadow of `colorBorder` at a
  * tenth of its strength (about 1.1:1 in dark, 1.3:1 in light), so the site gives them a border.
  * The edge is the best of the border and any 1 px ring shadow, composited over what's behind,
  * as the browser paints it.
  */
-export async function expectClerkEdges(
+export async function expectClerkEdges(page: Page) {
+  expect(
+    await clerkEdgeProblems(page),
+    'Clerk edges under 3:1 (WCAG 1.4.11)',
+  ).toEqual([]);
+}
+
+/** Each edge under 3:1, as the page is now; none when all is well. */
+export function clerkEdgeProblems(
   page: Page,
   /** What to measure: a name for the report, and where it is. Every match is measured. */
   boxes: [name: string, selector: string][] = [
@@ -135,7 +143,7 @@ export async function expectClerkEdges(
     ['the Google button', '.cl-socialButtonsBlockButton__google'],
   ],
 ) {
-  const found = await page.evaluate((boxes) => {
+  return page.evaluate((boxes) => {
     const ctx = document
       .createElement('canvas')
       .getContext('2d', { willReadFrequently: true });
@@ -192,5 +200,4 @@ export async function expectClerkEdges(
     }
     return problems;
   }, boxes);
-  expect(found, 'Clerk edges under 3:1 (WCAG 1.4.11)').toEqual([]);
 }
