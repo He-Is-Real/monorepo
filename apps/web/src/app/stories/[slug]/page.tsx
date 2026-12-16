@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { connection } from 'next/server';
 import { StoryTakeDown } from '@/components/moderation/story-take-down';
 import { ErrorReference } from '@/components/errors/error-reference';
+import { TryAgainLink } from '@/components/errors/try-again-link';
 import { RestartingMessage } from '@/components/restarting/restarting-message';
 import { StoryView } from '@/components/stories/story-view';
 import { getRelatedStories, type StorySummary } from '@/lib/browse';
@@ -14,7 +16,7 @@ import {
 import { apiAdminUrl } from '@/lib/config';
 import { logStoriesUnavailable } from '@/lib/log';
 import { jsonLdScript, pageMetadata } from '@/lib/seo';
-import { Button, Heading, Text } from '@heisreal/web-ui';
+import { Heading, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 
 type Props = { params: Promise<{ slug: string }> };
@@ -50,7 +52,7 @@ function articleJsonLd(story: PublicStory) {
  * visitors without JavaScript get it too, like browse's (Joel, 2026-10-25). Only "Something went
  * wrong. Please try again later." (Joel, 2026-11-09). The page answers
  * 200, as browse does (Next.js can't send a page with a 5xx), and isn't indexed
- * (generateMetadata). "Try again" is a plain link to the same page.
+ * (generateMetadata). "Try again" is a link to the same page, made again in place with JavaScript.
  */
 function StoryUnavailable({ slug }: { slug: string }) {
   return (
@@ -61,14 +63,13 @@ function StoryUnavailable({ slug }: { slug: string }) {
       <Heading level={1}>Something went wrong</Heading>
       <Text tone="quiet">Please try again later.</Text>
       <div className="flex flex-wrap justify-center gap-3">
-        <Button asChild>
-          <a href={`/stories/${slug}`}>Try again</a>
-        </Button>
+        <TryAgainLink href={`/stories/${slug}`} />
         <TextLink href="/stories" kind="standalone" className="px-2">
           Browse stories
         </TextLink>
       </div>
-      <ErrorReference />
+      {/* Each try that fails is a new error, with its own reference. */}
+      <ErrorReference key={randomUUID()} />
     </main>
   );
 }
