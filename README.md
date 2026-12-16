@@ -4,10 +4,9 @@ Platform monorepo for [heisreal.today](https://www.heisreal.today/): an Nx works
 Next.js site, the NestJS services and the SurrealDB Kubernetes configuration.
 
 Decisions are listed in [docs/decisions/register.md](docs/decisions/register.md); each row names its
-decision page. The separate `project` repository is frozen history: it still holds architecture background
+decision page. The private `project` repository holds the tickets. Its planning files are frozen history: they still hold architecture background
 (`context/future/architecture/`, notably `service-topology.md`, `stack-decisions.md` and `gdpr-consent.md`),
-and this repo's `docs/` win wherever the two disagree. Progress against the
-plan is in [docs/delivery-status.md](docs/delivery-status.md); the rules for how the site behaves are in [docs/product/behaviour/](docs/product/behaviour), one file per area, and
+and this repo's `docs/` win wherever the two disagree. Progress is in [docs/delivery-status.md](docs/delivery-status.md); the rules for how the site behaves are in [docs/product/behaviour/](docs/product/behaviour), one file per area, and
 the short engineering direction (what we build with today) in [docs/system/direction.md](docs/system/direction.md).
 The API contracts are in [`libs/contracts`](libs/contracts), and the rules they follow (CQRS-lite,
 commands vs CRUD, errors, versioning, concurrency, "agree first") in

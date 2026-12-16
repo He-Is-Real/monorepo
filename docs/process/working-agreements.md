@@ -53,6 +53,6 @@ Next id: WORK-031
 - **WORK-022** Clerk and Resend stay on their free plans until the site outgrows them; a feature that needs a paid plan is flagged with its cost first. [PL-MARKS]
 - **WORK-023** Cost estimates count permanent free allowances and never temporary credits. [PL-MARKS]
 - **WORK-024** At the production rollout, dev and production share one Kubernetes cluster in a shared host project, on separate Spot machines; it is not built before then. [PL-MARKS]
-- **WORK-025** The admin page that shows media jobs and workers waits for the admin-dashboard milestone. [PL-MARKS]
+- **WORK-025** The admin page that shows media jobs and workers waits for the admin-dashboard EPIC. [PL-MARKS]
 - **WORK-026** Worker machines have no TPM chip, so nobody proposes keys bound to one. [PL-MARKS]
 - **WORK-027** The setup docs recommend the superpowers, code-review, security-review and frontend-design plugins; where a plugin and this repository's rules disagree, the repository wins. [KS-14]
