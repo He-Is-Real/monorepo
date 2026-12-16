@@ -164,6 +164,10 @@ run "caption_files_are_never_cached" {
     error_message = "The caption rule is on, on the Stream library's pull zone (TC17)."
   }
   assert {
+    condition     = bunnynet_pullzone_edgerule.stream_captions_never_cached.priority == 3
+    error_message = "The caption rule's priority is set: left out, the provider plans 0, Bunny returns 3 and the apply fails."
+  }
+  assert {
     condition = { for a in bunnynet_pullzone_edgerule.stream_captions_never_cached.actions : a.type => a.parameter1 } == {
       OverrideCacheTime        = "0"
       OverrideBrowserCacheTime = "0"
