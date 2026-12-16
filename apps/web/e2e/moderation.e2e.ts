@@ -12,6 +12,8 @@ import {
 } from './helpers';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
+const DAY = 24 * 3600 * 1000;
+
 // The moderators' pages (M3 plan PRs 1 and 6): /moderation lists
 // every story that isn't public, one state at a time as tabs with counts (opening on waiting for
 // review, oldest sent first; drafts never sent for Admins only), narrowed by a title search,
@@ -353,14 +355,13 @@ test.describe('moderation', () => {
     await page.getByRole('button', { name: 'Approve anyway' }).click();
     await expect(notice(page)).toHaveText('Approved. It’s on the site now.');
 
-    // …but not while the upload link could still replace the file. The browser's clock is
-    // fixed on the deadline's day, so the message names the time only, rounded up to the minute
-    // (the stub's deadline is 14:05:59).
-    await page.clock.setFixedTime(new Date('2026-11-01T13:30:00.000Z'));
+    // …but not while the upload link could still replace the file. The stub's deadline is
+    // 1 November at 14:05:59: not today, so the message names the day too, and the time rounded
+    // up to the minute (moderation-api.spec.ts has the one for today).
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
     await decisions(page).getByRole('button', { name: 'Approve' }).click();
     await expect(refused).toHaveText(
-      'The video is still being processed. You can approve it from 14:06.',
+      'The video is still being processed. You can approve it from 1 November 2026 at 14:06.',
     );
     await expect(
       page.getByRole('button', { name: 'Approve anyway' }),
@@ -822,37 +823,61 @@ test.describe('moderation', () => {
   });
 
   // On Waiting for review, the time turns orange after 2 days and red after 7.
-  test('the Waiting column shows how long each story has waited, orange after 2 days and red after 7 (REQ-MOD-040, REQ-MOD-136)', async ({
-    page,
-  }) => {
-    await page.clock.setFixedTime(new Date('2026-11-08T10:00:00.000Z'));
-    await useSession(page, 'moderator-waiting');
-    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
-    const waiting = (id: string) =>
-      page.locator(`[data-list-item="${id}"] [data-list-waiting]`);
-    // Sent 1 November 09:05: 7 days and 55 minutes.
-    await expect(waiting('mod_video')).toHaveText(/7 days$/);
-    await expect(waiting('mod_video')).toHaveAttribute(
-      'data-list-waiting',
-      'overdue',
-    );
-    // Sent 2 November 04:05: 6 days.
-    await expect(waiting('mod_wait_20')).toHaveText(/6 days$/);
-    await expect(waiting('mod_wait_20')).toHaveAttribute(
-      'data-list-waiting',
-      'late',
-    );
-    await page.clock.setFixedTime(new Date('2026-11-01T11:19:00.000Z'));
-    await page.reload();
-    await expect(waiting('mod_video')).toHaveText(/2 h 14 min$/);
-    await expect(waiting('mod_video')).toHaveAttribute('data-list-waiting', '');
-    // Other tabs: the same time, "In this state", never coloured.
-    await page.clock.setFixedTime(new Date('2026-11-30T10:00:00.000Z'));
-    await tab(page, 'Being edited').click();
-    await expect(
-      listItems(page).first().locator('[data-list-waiting]'),
-    ).toHaveAttribute('data-list-waiting', '');
-  });
+  // The time is our server's, whatever the device's clock is set to.
+  for (const [clock, days] of [
+    ['right', 0],
+    ['3 days slow', -3],
+    ['3 days fast', 3],
+  ] as const) {
+    test(`the Waiting column shows how long each story has waited, orange after 2 days and red after 7, on a device whose clock is ${clock} (REQ-MOD-040, REQ-MOD-136)`, async ({
+      page,
+    }) => {
+      await page.clock.install({ time: Date.now() + days * DAY });
+      // The stub's stories have fixed times: the list is answered as if it were `now` there.
+      let now = '2026-11-08T10:00:00.000Z';
+      await page.route(
+        (url) => url.pathname === '/v1/moderation/stories',
+        async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          const moved = Date.now() - Date.parse(now);
+          for (const s of json.data)
+            s.since = new Date(Date.parse(s.since) + moved).toISOString();
+          return route.fulfill({ response, json });
+        },
+      );
+      await useSession(page, 'moderator-waiting');
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+      const waiting = (id: string) =>
+        page.locator(`[data-list-item="${id}"] [data-list-waiting]`);
+      // Sent 1 November 09:05: 7 days and 55 minutes.
+      await expect(waiting('mod_video')).toHaveText(/7 days$/);
+      await expect(waiting('mod_video')).toHaveAttribute(
+        'data-list-waiting',
+        'overdue',
+      );
+      // Sent 2 November 04:05: 6 days.
+      await expect(waiting('mod_wait_20')).toHaveText(/6 days$/);
+      await expect(waiting('mod_wait_20')).toHaveAttribute(
+        'data-list-waiting',
+        'late',
+      );
+      // 2 hours 14 minutes and a half, so the seconds this takes don't matter.
+      now = '2026-11-01T11:19:30.000Z';
+      await page.reload();
+      await expect(waiting('mod_video')).toHaveText(/2 h 14 min$/);
+      await expect(waiting('mod_video')).toHaveAttribute(
+        'data-list-waiting',
+        '',
+      );
+      // Other tabs: the same time, "In this state", never coloured.
+      now = '2026-11-30T10:00:00.000Z';
+      await tab(page, 'Being edited').click();
+      await expect(
+        listItems(page).first().locator('[data-list-waiting]'),
+      ).toHaveAttribute('data-list-waiting', '');
+    });
+  }
 
   // Phones: the tabs scroll sideways; the panel folds into "Filters and sort (N)".
   test('on a phone the filters fold into “Filters and sort”, counting those on (REQ-MOD-044)', async ({
