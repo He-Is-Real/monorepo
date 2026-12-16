@@ -15,7 +15,7 @@ staff" below). Then one transaction, all or nothing (`src/app/seed.ts`):
 2. Wipes the content: `story` (and with it `publicStory` and `moderationReview`), `idempotencyKey`,
    every theme and category but Other, and fixture people (`user:seed_*`) no longer in the dataset.
 3. Loads the dataset (`src/app/dataset`): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
-   categories (Topics, Journeys, Feelings) and their themes, and 27 stories. Each story is created as a draft and walked to its final state the way
+   categories (Topics, Journeys, Feelings) and their themes, and 28 stories. Each story is created as a draft and walked to its final state the way
    the services will (submit, pick up, decide), so versions, `submittedAt`, locks, feedback and
    reviews look real. Approved stories get their `publicStory` row.
 4. Agrees every fixture person to the latest terms of use and testimony consent (plan 4e): the
@@ -36,43 +36,52 @@ the real schema on every PR.
 
 ## The dataset
 
-`src/app/dataset/index.ts`. 13 video, 3 audio and 11 written stories; 16 approved, 5 waiting for
+`src/app/dataset/index.ts`. 13 video, 3 audio and 12 written stories; 17 approved, 5 waiting for
 review, 2 sent back with feedback, 1 rejected, 1 taken down by its author to edit, 2 drafts. Edge cases: anonymous
 byline, a 140-character title, 1 and 5 themes, a theme only one story has, a highlighted theme
 with no story, non-Latin text, a long description, written text at
-exactly 200 and 10,000 characters, a short draft, and a waiting video with stored captions and a clip
+exactly 200 and 10,000 characters, a short draft, a picture that is pixel art, and a waiting video with stored captions and a clip
 of its own (`seed_v13`), which the behavioural tests approve and take down. `dataset.spec.ts` keeps it covering every story type and moderation state as it
-grows. The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
+grows. Every published video and audio story has a transcript and captions, which say what its clip
+says ("Speech and transcripts" below). The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
 
 ## Media (uploaded once)
 
-| What                                                                                    | Where                      |
-| --------------------------------------------------------------------------------------- | -------------------------- |
-| The spec: 8 video clips, 3 audio clips (at most 20 s), 5 WebP images with fake GPS EXIF | `src/app/media.ts`         |
-| The generated files (not committed)                                                     | `tmp/dev-seed-media/`      |
-| What Bunny holds: video ids, encode results, image paths (committed, no keys)           | `src/app/bunny-media.json` |
+| What                                                                                                    | Where                                      |
+| ------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| The spec: 8 video clips, 3 audio clips (at most 20 s), 5 WebP images with fake GPS EXIF, 1 of pixel art | `src/app/media.ts`, `src/app/pixel-art.ts` |
+| What each clip says, as transcript and captions                                                         | `src/app/speech.json`                      |
+| The generated files (not committed)                                                                     | `tmp/dev-seed-media/`                      |
+| What Bunny holds: video ids, encode results, image paths (committed, no keys)                           | `src/app/bunny-media.json`                 |
 
 The files aren't committed: about 4 MB of binaries in a public repo for something uploaded once.
 The spec regenerates equivalent files any time, and the seed only needs what Bunny reports.
 
-A developer uploads them once (needs ffmpeg with libx264, libwebp, libmp3lame and drawtext, and
-access to the dev `bunny-*` secrets):
+A developer uploads them once, from their own machine (needs Podman, ffmpeg with libx264, libwebp,
+libmp3lame and drawtext, and access to the dev `bunny-*` secrets):
 
 ```bash
 pnpm nx run dev-seed:generate-media
+pnpm nx run dev-seed:transcribe-media           # only when a clip's words or voice changed
 tools/scripts/tf.sh bunny output bunny          # note stream_library_id
 pnpm nx run dev-seed:upload-media --args="--library-id <id> --dry-run"
 pnpm nx run dev-seed:upload-media --args="--library-id <id>"
-git add apps/dev-seed/src/app/bunny-media.json  # commit it in a PR
+git add apps/dev-seed/src/app/bunny-media.json apps/dev-seed/src/app/speech.json  # commit in a PR
 ```
+
+**To change a clip**, also change `CLIPS_REVISION` in `src/app/media.ts`: it is part of the clips'
+titles, so the new ones go up beside the old, which the deployed site plays until the new record is
+live. Delete the old videos at Bunny after that deploy; nothing else does. Never change a clip or its
+thumbnail at Bunny by hand: the thumbnail gets a new file name, and the story's picture then answers
+404 (this happened to `clip-07`).
 
 For a new library (a new Bunny account or a recreated library), first empty the record, since
 `upload-media` refuses a record for another library:
 `{ "libraryId": "", "clips": {}, "images": {} }`.
 
-**Uploaded on 2026-10-25** to the dev library (789855) and storage zone
-(`heisreal-dev-image-store`), after the first Bunny account was deleted (`clip-11` on 2026-12-15): 8 video clips, 3 audio
-clips and 5 images, all encoded with the spec's sizes and lengths. Bunny Stream accepts audio-only
+**Uploaded** to the dev library (789855) and storage zone (`heisreal-dev-image-store`): the 8 video
+and 3 audio clips on 2026-12-16 (revision `r2`, the first with speech), images 1 to 5 on 2026-10-25
+and image 6 on 2026-12-16. All encoded with the spec's sizes and lengths. Bunny Stream accepts audio-only
 MP3s: it encodes them as a blank 1280x720 video at 360p, 480p and 720p (about 1 MB each), so
 `bunny-media.json` keeps their length; their width and height are their thumbnail's (below).
 
@@ -87,7 +96,30 @@ seeded again with it. The image's source is `media/default-audio-thumbnail.svg`;
 default-audio-thumbnail.jpg` (1280x720, about 26 KB). The waveform stays inside rows 260-460, so
 it survives the player's cover crop into a wide audio bar.
 
-`upload-media` finds each clip by its title (`dev-seed/<id>`) and each image by its path
+### Speech and transcripts
+
+Each clip speaks the words in `src/app/media.ts`. They are obviously test words, spoken by espeak-ng
+(free software; its voices are made by rules, so they are nobody's) in a throwaway container, a
+moment in and then silence to the clip's length. `transcribe-media` runs the media worker's own
+recogniser and transcript rules on each finished file and writes `speech.json`, so the times are
+real. It fails unless the recogniser heard exactly the clip's words: change the sentence or the voice
+until it does. `clip-06` and `clip-10` are long enough for a second paragraph (REQ-TRN-005).
+`clip-06`, the story with non-Latin text, speaks English: the recogniser knows Greek but could not
+understand espeak-ng's, and knows no Korean, Japanese or Arabic.
+
+A story that isn't published keeps its transcript and captions in the database only. The reset never
+talks to Bunny, so `upload-media` also puts the published stories' captions there (REQ-TRN-022). When
+staff take one of those stories down on dev, its captions go; after the next reset they are missing
+until the nightly run puts them back, with an error line for each.
+
+### Pixel art
+
+`image-06` is our own 40 x 30 drawing, enlarged 25 times with hard edges as the share page enlarges a
+small picture before its upload (REQ-SHR-068), and stored lossless.
+
+### What an upload run does
+
+`upload-media` finds each clip by its title (`dev-seed/<id>-<revision>`) and each image by its path
 (`dev-seed/<id>.webp`) and uploads only what's missing, so a second run uploads nothing. It waits
 for Bunny's encode and refuses a size or length that doesn't match the spec. Until
 `bunny-media.json` lists every clip and image the dataset uses, the Job refuses to run (exit 2).
