@@ -226,8 +226,7 @@ describe('picture videos and the picture Bunny shows (1B, part A)', () => {
           `RETURN fn::upload::next_allowed_at(user:pat, 'audio') = NONE`,
         );
       const counted = await truth<number>(
-        `RETURN count(SELECT id FROM storyFile WHERE person = user:pat
-           AND format != 'image' AND renderOf = NONE)`,
+        `RETURN count(SELECT id FROM uploadLog WHERE person = user:pat AND format != 'image')`,
       );
       // Exactly at the weekly limit with the person's own uploads: one more picture video
       // changes nothing, and the person may still upload once more.

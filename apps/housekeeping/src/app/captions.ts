@@ -8,6 +8,7 @@ import {
 } from '@heisreal/story-cards/captions-store';
 import type { LibraryVideo } from './stream';
 import type { Task, TaskContext, TaskResult } from './tasks';
+import { isStoryVideo } from './videos';
 
 /**
  * Captions at Bunny (TC13 to TC15, owner 2026-12-15; REQ-TRN-022): a story's captions are at
@@ -15,7 +16,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  * request (story-cards captions.ts); when that fails (an ERROR line then) or a write never got
  * there, this chore repairs it the next night (TC15 B):
  * - a story video with captions whose story isn't published (or no longer uses it, or whose file
- *   has no captions): Bunny's captions are deleted;
+ *   has no captions), or is deleted (its file rows went with it, TC19, and deleting the video at
+ *   Bunny failed): Bunny's captions are deleted;
  * - a published story's video missing its captions, or with another language too: the
  *   other language is deleted and its captions uploaded.
  * Bunny's paged video list says which captions each video has (a handful of calls, not one per
@@ -44,7 +46,9 @@ export function captionRepairs(
   for (const v of videos) {
     const at = v.captions === undefined ? [] : v.captions;
     if (!published.has(v.guid)) {
-      if (at?.length !== 0 && known.has(v.guid)) repairs.push(v.guid);
+      // A deleted story's video has no row any more: its title at Bunny says it is a story's.
+      const ours = known.has(v.guid) || isStoryVideo(v);
+      if (at?.length !== 0 && ours) repairs.push(v.guid);
       continue;
     }
     const lang = published.get(v.guid) ?? null;
@@ -128,12 +132,14 @@ export const captionsAtBunnyTask: Task = {
         result.failed.push(video);
         continue;
       }
-      if (wanted === null) continue;
-      // Checked after an upload: a Hide or Edit saved meanwhile wins (store's syncChecked).
-      const reports = await syncChecked(ctx.db, captions, wanted, {
-        reason: 'nightly',
-        upload: 'if_missing',
-      });
+      // Checked after an upload: a Hide or Edit saved meanwhile wins (store's syncChecked). No file
+      // row (null): its story is deleted, so it should have no captions.
+      const reports = await syncChecked(
+        ctx.db,
+        captions,
+        wanted ?? { videoId: video, captions: null },
+        { reason: 'nightly', upload: 'if_missing' },
+      );
       reports.forEach(recordRepair);
       if (reports.some((r) => r.outcome === 'failed'))
         result.failed.push(video);

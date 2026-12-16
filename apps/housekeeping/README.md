@@ -36,33 +36,36 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
 1. **`expired-request-keys`**: deletes the "this request was already done" keys once they expire,
    24 hours after they were written. Nobody resends a request that late. Tiny rows, so it may
    delete up to 20 × `max_deletions`. Its log shows a short hash of each key, never the key.
-2. **`never-agreed-accounts`** (Joel 2026-11-28): erases an account that never agreed to any
+2. **`old-limit-logs`**: deletes the records the submission and upload limits count from
+   (`submissionLog`, `uploadLog`) once they are over 7 days old and count for nothing. A person's
+   next submission or upload deletes their own old ones too; this is for people who don't come back.
+   Tiny rows, so it may delete up to 20 × `max_deletions`. Its log shows the records' ids, which
+   are random.
+3. **`never-agreed-accounts`** (Joel 2026-11-28): erases an account that never agreed to any
    version of the terms of use once it is 30 days old, the way "Delete my account" does: the
    account becomes an empty stub, its sign-in can't come back, and its Clerk account is queued for
    the next chore. No warning is sent. Someone who agreed to an older version is never erased
    here. Its log shows user record ids only.
-3. **`pending-deletions`**: retries deletions outside the database that api-user couldn't finish
+4. **`pending-deletions`**: retries deletions outside the database that api-user couldn't finish
    or hasn't tried: an erased person's Bunny videos and Clerk account (the previous chore's too), and every deleted story's
    picture folder in the images storage. A failed try waits longer each time (1 hour, doubling, at
    most a week), so a stuck row never holds up the others. A picture folder is deleted one last
    time 15 minutes after its story went, once any upload link signed before then has expired.
-4. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
+5. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
    person deletes their own draft. Only drafts (never sent).
-5. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
+6. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
    2026-11-11), files included, the way a person deletes their own story.
-6. **`abandoned-stories`**: deletes a story left in editing after it was sent at least once (sent
+7. **`abandoned-stories`**: deletes a story left in editing after it was sent at least once (sent
    back, its file unusable, or taken down to edit) once nobody has touched it for 186 days, by the
    drafts' clock. Pending, approved and hidden stories are never touched. Admins change both times
    on the Limits page (`/admin/limits`); the database holds the rule (`fn::story::deletes_at`).
-7. **`orphan-videos`**: deletes story videos at Bunny that no story shows. Only videos titled
+8. **`orphan-videos`**: deletes story videos at Bunny that no story shows. Only videos titled
    with a story id and in no collection (so site videos and dev-seed's clips are never touched),
    made more than 48 hours ago, and named by no story or recent file record.
-8. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
-   or removed), once no upload link for it can still be used (2 hours), then records it as
-   removed. Already gone counts as done. Dev-seed's own pictures are only marked removed.
-9. **`old-file-rows`**: deletes file records that no longer count towards the 7-day upload limits
-   and whose file is removed or whose story is gone. Their media jobs go with them. No file is
-   deleted here.
+9. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
+   or removed), once no upload link for it can still be used (2 hours), then its file record, with
+   its transcript, captions and media jobs. Already gone counts as done. A file that couldn't be
+   deleted keeps its record for the next night. Of dev-seed's own pictures only the record goes.
 10. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file
     of each story waiting for review, or taken off the site by the system (a `hiddenBySystem`
     entry, Joel 2026-11-14; never one a moderator hid), whose newest media job gave

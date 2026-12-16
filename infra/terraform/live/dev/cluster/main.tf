@@ -144,7 +144,9 @@ module "cluster" {
   # stored-transcript: story files gain a checked transcript (a list of { startMs, text }) and
   # media jobs a `transcribe` kind; search covers transcript words (Joel 2026-12-12, TC1, TC7,
   # TC8); schema changed, wiped again, no migration.
-  dev_database_reset = "stored-transcript"
+  # upload-log: deleting a story deletes its file records whole, and the upload limits count from
+  # the new uploadLog (Joel 2026-12-16, TC19); schema changed, wiped again, no migration.
+  dev_database_reset = "upload-log"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

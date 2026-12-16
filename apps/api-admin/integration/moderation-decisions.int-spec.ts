@@ -1086,15 +1086,15 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(bunny.videos).not.toContain(video);
     expect(bunny.folders).not.toContain(`stories/${id}/`);
     // Housekeeping deletes the folder from the queue; the video, no story's now, goes in the
-    // nightly orphan sweep (its file row stays for the upload limits).
+    // nightly orphan sweep, which goes by Bunny's own list.
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
     expect(
       await rows(
         migrator,
-        `SELECT VALUE [record::id(id), story] FROM type::record('storyFile', $video)`,
+        `SELECT VALUE record::id(id) FROM type::record('storyFile', $video)`,
         { video },
       ),
-    ).toEqual([[video, expect.anything()]]);
+    ).toEqual([]);
   });
 
   it('Bunny stalled: an Admin’s Delete answers once its wait for Bunny runs out, and the clean-up still has the files', async () => {
@@ -1113,10 +1113,10 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(
       await rows(
         migrator,
-        `SELECT VALUE [record::id(id), story] FROM type::record('storyFile', $video)`,
+        `SELECT VALUE record::id(id) FROM type::record('storyFile', $video)`,
         { video },
       ),
-    ).toEqual([[video, expect.anything()]]);
+    ).toEqual([]);
   });
 
   it('a User is refused on every decision (REQ-MOD-019)', async () => {

@@ -456,8 +456,13 @@ describe('my stories: edit and delete', () => {
     });
   });
 
-  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts (REQ-PRO-022, REQ-PRO-023, REQ-SHR-121, REQ-SHR-139)', async () => {
+  it('deletes a draft, the video made for it and its picture folder at Bunny at once; its upload still counts (REQ-PRO-022, REQ-PRO-023, REQ-SHR-121, REQ-SHR-139, REQ-DAT-046)', async () => {
     const { id, videoId } = await videoDraft();
+    const uploads = await rows(
+      migrator,
+      `RETURN count(SELECT id FROM uploadLog WHERE person = user:ann)`,
+    );
+    expect(uploads[0]).toBeGreaterThan(0);
 
     expect((await remove('ann', id, 2)).status).toBe(204);
     expect(await statusOf(id)).toBeUndefined();
@@ -466,14 +471,20 @@ describe('my stories: edit and delete', () => {
     // (a late upload) and as the backup.
     expect(bunny.folders).toContain(`stories/${id}/`);
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
-    // The grant stays, so deleting a story frees no upload.
+    // Its file's whole record goes too; the upload itself still counts.
     expect(
       await rows(
         migrator,
         `SELECT VALUE record::id(id) FROM type::record('storyFile', $v)`,
         { v: videoId },
       ),
-    ).toEqual([videoId]);
+    ).toEqual([]);
+    expect(
+      await rows(
+        migrator,
+        `RETURN count(SELECT id FROM uploadLog WHERE person = user:ann)`,
+      ),
+    ).toEqual(uploads);
   });
 
   it('Bunny down: the owner’s Delete still succeeds, and the clean-up still has the folder and the video (REQ-PRO-023)', async () => {
@@ -488,7 +499,7 @@ describe('my stories: edit and delete', () => {
     expect(bunny.deleted).not.toContain(videoId);
     expect(bunny.folders).not.toContain(`stories/${id}/`);
     // Housekeeping deletes the folder from the queue; the video, no story's now, goes in the
-    // nightly orphan sweep (its file row stays for the upload limits).
+    // nightly orphan sweep, which goes by Bunny's own list.
     expect(await queuedFolder(id)).toEqual([`stories/${id}/`]);
     expect(
       await rows(
@@ -496,7 +507,7 @@ describe('my stories: edit and delete', () => {
         `SELECT VALUE record::id(id) FROM type::record('storyFile', $v)`,
         { v: videoId },
       ),
-    ).toEqual([videoId]);
+    ).toEqual([]);
   });
 
   it('Bunny stalled: the owner’s Delete answers once its wait for Bunny runs out, and the clean-up still has the files (REQ-PRO-023)', async () => {
@@ -516,7 +527,7 @@ describe('my stories: edit and delete', () => {
         `SELECT VALUE record::id(id) FROM type::record('storyFile', $v)`,
         { v: videoId },
       ),
-    ).toEqual([videoId]);
+    ).toEqual([]);
   });
 
   it('deletes a story sent back for changes, and its video at Bunny', async () => {

@@ -211,6 +211,7 @@ describe('download my data', () => {
            FROM ONLY $u),
          hearts: (SELECT VALUE record::id(story) FROM favourite WHERE person = $u),
          submissions: (SELECT VALUE at FROM submissionLog WHERE person = $u),
+         recentUploads: (SELECT VALUE format FROM uploadLog WHERE person = $u),
          uploads: (SELECT VALUE record::id(id) FROM storyFile WHERE person = $u),
          keys: (SELECT VALUE record::id(id)[2] FROM idempotencyKey WHERE record::id(id)[1] = $u)
        }`,
@@ -469,6 +470,14 @@ describe('download my data', () => {
     ).toEqual([...held['hearts']].sort());
     expect(file.submissions).toHaveLength(held['submissions'].length);
     expect(held['submissions']).toHaveLength(4);
+    // What the upload limits count: when, and the kind of file, never which story.
+    expect(held['recentUploads'].length).toBeGreaterThan(0);
+    expect(
+      file.recentUploads.map((u: { format: string }) => u.format).sort(),
+    ).toEqual([...held['recentUploads']].sort());
+    for (const u of file.recentUploads) {
+      expect(Object.keys(u).sort()).toEqual(['at', 'format']);
+    }
     expect(
       file.uploads
         .map(

@@ -286,7 +286,7 @@ paths:
       description: |
         Command `EraseAccount` ("Delete my account"). On api-user's own login, in one
         transaction: the person's stories (with their reviews and others' hearts),
-        their own hearts, limits, file rows and idempotency keys go; the user record becomes a stub
+        their own hearts, limits, submission and upload logs, file rows and idempotency keys go; the user record becomes a stub
         without the Clerk id, and a fingerprint of the Clerk id is kept so no token can recreate the
         account. This is also how a person withdraws all consent (plan 4e): the user row's
         agreements go with it, and nothing kept (the tombstone) records consent.
@@ -325,8 +325,8 @@ paths:
           (30 days) and email (as long as the story) each story was sent with, the versions of the terms of use
           and the testimony consent they agreed to and when (and, per story, the social media sharing
           consent), their hearts (only which story and when, and the story's public path
-          while it's public; never another person's words), their submission limits, submission log,
-          file rows and recent idempotency keys.
+          while it's public; never another person's words), their submission limits, submission and
+          upload logs, file rows and recent idempotency keys.
         - Their sign-in details (names, email addresses, phone numbers, connected accounts) come from
           Clerk's Backend API at the time of the request (the data download is one of the
           three server jobs that may use Clerk's secret key); nothing from Clerk is stored.
@@ -787,8 +787,8 @@ paths:
         Its video or audio at Bunny is deleted straight after the database commits: only the videos
         api-user made for this story (its file rows), never seeded or shared media. If Bunny
         can't be reached the video is left as an orphan for the clean-up sweep (docs/runbooks/media.md);
-        the answer is still `204`. Its file rows stay, so the upload limits still count them for
-        7 days. A retry after a lost answer gets `404`: it's gone.
+        the answer is still `204`. Its file rows, with their transcripts and captions, go with the
+        story; the upload limits still count those uploads for 7 days, from the upload log. A retry after a lost answer gets `404`: it's gone.
       x-required-role: User
       x-milestone: M2
       parameters:

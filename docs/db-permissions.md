@@ -203,7 +203,8 @@ their fence (see "Transactions").
     its clock stops, by its new state). The owner's page shows the same `fn::story::deletes_at`
     (api-user's `deletesAt`). A delete takes the status log and
     others' hearts (`story_erasure_cascade`) and the search row (`story_search`), and queues the
-    picture folder; its `storyFile` rows stay for the upload limits. Specs: `person-session`, api-user's `my-stories`, housekeeping's suite.
+    picture folder; its `storyFile` rows go with it (TC19), each with its `mediaJob` rows, and the
+    upload limits count from `uploadLog`. Specs: `story-deletion`, `person-session`, api-user's `my-stories`, housekeeping's suite.
   - `themeIds` (text copies of `themeRefs`, computed) exists for the element index (gotchas).
 - **`storyStatusLog`: one entry per step, append-only (Story states, Joel 2026-11-11).**
   Fields: `story`, `action` (what happened: `sent`, `editStarted`, `changesRequested`,
@@ -325,11 +326,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     `nothing_to_resume:`); api-user a picture's `processing`, only as the picture check at submit
     (Joel 2026-10-30): only to `ready`, only on a picture not marked yet, and only the one a
     draft (or story sent back for changes) shows now (`storyFile_update`, `picture_check:`);
-    api-user a video's `thumbnailOf` and `thumbnailPath` (above); events `detachedAt`; housekeeping `removedAt` (once, not before
-    `fn::upload::links_expire_after()`, 2 h: `file_not_removable`). Housekeeping deletes the file
-    at Bunny or in the images zone first (a 404 counts as done, so a placeholder's made-up id is
-    fine); a picture outside the stories' folders (dev-seed's fixed pictures, which every reset
-    reuses) is marked removed but never deleted.
+    api-user a video's `thumbnailOf` and `thumbnailPath` (above); events `detachedAt`. Housekeeping updates none.
   - **`transcript` (TC1, TC3, TC5):** the file's paragraphs, `[{ startMs, text }]` (item fields
     defined so 3.2.4 keeps and types them). Nobody sets it on create; only workflow updates it (the
     transcribe job's answer), and the item fields carry the same rule, so anyone else's nested
@@ -346,9 +343,12 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     same write (once: not again if that write hid it or showed it again), so the owner's `ETag`
     and `If-Match` see processing. Not for api-user's picture check: the owner's story never shows
     a picture's `processing`, and the submit that follows stays at the person's `If-Match`.
-  - **Delete:** api-user (erasure); housekeeping a row older than 7 days whose file is removed or
-    whose story is gone. Counted from these rows, so replacing a file or deleting a story frees no
-    upload limit. Specs: `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
+  - **Delete:** with its story, whoever deletes it (`story_erasure_cascade`, TC19); api-user
+    (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (2 h), so
+    never one a story shows. It deletes the file at Bunny or in the images zone first (a 404 counts
+    as done, so a placeholder's made-up id is fine) and keeps the row when that fails; a picture
+    outside the stories' folders (dev-seed's fixed pictures, which every reset reuses) is never
+    deleted, only its row. Specs: `story-deletion`, `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
 - **`storySearch`** (search option A, Joel 2026-11-06): one row per published story (`story`,
   `searchText`: title, description, written text and its themes' current names; and what public
   lists filter and sort on, Joel 2026-11-06: `primaryFormat`, `themeIds`, `publishedAt` of the
@@ -447,7 +447,13 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   `fn::limits::effective($user)` is the one definition of what applies.
 - **`submissionLog`**: one row per first submission, written and pruned to 7 days by
   `story_limits` only, no story link (deleting a story doesn't free the week). The person reads
-  their own; api-user deletes at erasure.
+  their own; api-user deletes at erasure; housekeeping reads and deletes only entries over 7 days
+  old.
+- **`uploadLog`** (TC19): `person`, `at`, `format`: one row per upload a person starts, written and
+  pruned to 7 days by `storyFile_attach` only, in the file row's transaction. No link to the story
+  or file, so replacing a file or deleting a story frees no upload limit;
+  `fn::upload::next_allowed_at` counts from it. A picture video (`renderOf`) writes none. Read and
+  deleted as `submissionLog`. Specs: `story-deletion`, `uploads`, housekeeping's suite.
 - **`idempotencyKey`**: id `[service, user record | 'svix' | 'stripe', key]`. api-user and api-admin
   read and write all; a person creates and reads only `['api-user', $auth, …]` (live), never updates
   or deletes, so the command, key and stored response commit in one transaction (`runIdempotent`).
@@ -479,6 +485,7 @@ and here.
 | `idempotencyKey`  | `[service, user record, key]`; `{id, version}`                                                                                          | linked | user live (webhook keys exempt); people: own keys only                       | deleted; any key deleted by housekeeping once expired         |
 | `submitterLimits` | per-person limits and trusted mark; `user`, `changedBy`                                                                                 | linked | user live; `changedBy` required from api-admin; `devSeed` dev only           | deleted                                                       |
 | `submissionLog`   | recent first submissions; `person`                                                                                                      | linked | written by `story_limits` only; person live                                  | deleted                                                       |
+| `uploadLog`       | recent uploads: when and the kind of file; `person`                                                                                     | linked | written by `storyFile_attach` only; person live                              | deleted                                                       |
 | `fence`           | counters                                                                                                                                | none   | events only; `PERMISSIONS NONE`                                              | stays (no data)                                               |
 | `erasedIdentity`  | sha256 of an erased Clerk id: pseudonymous; no link, no date                                                                            | kept   | api-user creates and reads; nobody updates or deletes                        | kept for ever                                                 |
 | `pendingDeletion` | Bunny ids, deleted stories' folders, a Clerk id until deleted; no link                                                                  | kept   | erasure and story deletes; api-user and housekeeping retry and delete        | gone once done, a folder after its final pass                 |
@@ -502,14 +509,14 @@ in one transaction (`ERASE_ACCOUNT`, `libs/database/src/lib/erasure.ts`), for "D
 signature, deduplicated on `svix-id`). Both answer `202`. In order:
 
 1. The tombstone (`erasedIdentity`), even for a Clerk id with no row.
-2. `pendingDeletion` rows for the person's video and audio files not yet removed, and the Clerk
+2. `pendingDeletion` rows for the person's video and audio files, and the Clerk
    account unless Clerk started it.
 3. The user row becomes a stub (`status = 'deleted'`, no Clerk id, no agreements), which deletes
    their hearts. This comes first because api-user may read a story's `submitter` only once its
    owner is erased.
 4. Their stories (the cascade takes status logs, search rows and others' hearts; each delete queues
-   its picture folder), idempotency keys, `submitterLimits`, `submissionLog` and `storyFile` rows
-   (each takes its `mediaJob` rows).
+   its picture folder), idempotency keys, `submitterLimits`, `submissionLog` and `uploadLog`.
+   A story's `storyFile` rows go with it, and each takes its `mediaJob` rows.
 
 After the commit api-user drains the queue (Bunny, picture folders, Clerk last, which ends their
 sessions); a failure waits with backoff for the nightly housekeeping, and the answer is still `202`.

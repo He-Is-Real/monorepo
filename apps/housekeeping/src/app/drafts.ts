@@ -9,12 +9,11 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  * what hangs off it (story_erasure_cascade) and bump the person's fence. Only drafts: a story
  * that was ever submitted is moderation's or the person's to remove. The database enforces the
  * same rule on service:housekeeping's delete (story's permissions, schema-04-stories.surql), so this query only picks.
- * The draft's Bunny video then has no story, and the orphan-videos chore deletes it (its upload
- * grant stays for the upload limits). Its delete also queues its folder in the images zone
- * (story_picture_folder: pendingDeletion `image`, from the story itself, so a picture whose grant
- * was pruned goes too), which the pending-deletions chore deletes, for the last time once a PUT
- * link signed before the delete has expired. A draft was never public, so nothing else can show
- * its pictures.
+ * The draft's Bunny video then has no story, and the orphan-videos chore deletes it. Its delete
+ * also queues its folder in the images zone (story_picture_folder: pendingDeletion `image`, from
+ * the story itself, so a picture whose row is gone goes too), which the pending-deletions chore
+ * deletes, for the last time once a PUT link signed before the delete has expired. A draft was
+ * never public, so nothing else can show its pictures.
  *
  * Races: a resume signs its link only once its grant's renewal commits, and that conflicts with
  * this delete (both fence the person). The loser of a conflict retries and re-checks.

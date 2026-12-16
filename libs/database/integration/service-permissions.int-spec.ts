@@ -295,7 +295,7 @@ describe('service identities (D13)', () => {
     });
 
     // Joel, 2026-11-04: erasure runs on api-user's login, so api-admin deletes none of these.
-    it('cannot delete upload grants, submission log rows or status entries', async () => {
+    it('cannot delete file rows, submission or upload log rows, or status entries', async () => {
       const [version] = await truth<number>(
         'SELECT VALUE version FROM ONLY story:ann_draft',
       );
@@ -311,17 +311,27 @@ describe('service identities (D13)', () => {
         'CREATE submissionLog:r7 CONTENT { person: user:ann }',
       );
       const before = await truth<string[]>(
-        'RETURN [(SELECT VALUE id FROM storyFile), (SELECT VALUE id FROM submissionLog), (SELECT VALUE id FROM storyStatusLog)]',
+        'RETURN [(SELECT VALUE id FROM storyFile), (SELECT VALUE id FROM submissionLog), (SELECT VALUE id FROM uploadLog), (SELECT VALUE id FROM storyStatusLog)]',
       );
-      expect(before.map((ids) => ids.length > 0)).toEqual([true, true, true]);
-      for (const table of ['storyFile', 'submissionLog', 'storyStatusLog']) {
+      expect(before.map((ids) => ids.length > 0)).toEqual([
+        true,
+        true,
+        true,
+        true,
+      ]);
+      for (const table of [
+        'storyFile',
+        'submissionLog',
+        'uploadLog',
+        'storyStatusLog',
+      ]) {
         expect(await rows(svc.admin, `DELETE ${table} RETURN BEFORE`)).toEqual(
           [],
         );
       }
       expect(
         await truth(
-          'RETURN [(SELECT VALUE id FROM storyFile), (SELECT VALUE id FROM submissionLog), (SELECT VALUE id FROM storyStatusLog)]',
+          'RETURN [(SELECT VALUE id FROM storyFile), (SELECT VALUE id FROM submissionLog), (SELECT VALUE id FROM uploadLog), (SELECT VALUE id FROM storyStatusLog)]',
         ),
       ).toEqual(before);
     });

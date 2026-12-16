@@ -32,6 +32,7 @@ const CLASSIFICATION: Record<string, 'linked' | 'root' | 'kept' | 'none'> = {
   favourite: 'linked', // person (hearts, M2); deleted at erasure
   submitterLimits: 'linked', // user (limits, trusted mark)
   submissionLog: 'linked', // person (recent submissions)
+  uploadLog: 'linked', // person (recent uploads)
   storyFile: 'linked', // person, story (the files api-user made for them)
   storySearch: 'linked', // story → submitter (search option A: a published story's words)
   mediaJob: 'linked', // file → person (media ready: a job about one of their files)
@@ -213,6 +214,22 @@ const LINKED: Record<string, LinkedCase> = {
     write: (c, db) => submit(db(c), `${c.p}_log`),
     landed: (c) =>
       `RETURN (SELECT VALUE id FROM submissionLog WHERE person = user:${c.p} ORDER BY at ASC)[1..]`,
+  },
+  uploadLog: {
+    // Written by storyFile_attach when api-user records an upload the person starts.
+    setup: (c) =>
+      draft(c.person, `${c.p}_ul`, { primaryFormat: 'video', body: undefined }),
+    writer: (c) => c.apiUser,
+    write: (c, db) =>
+      grantUpload(db(c), {
+        video: randomUUID(),
+        story: `${c.p}_ul`,
+        person: c.p,
+        version: 1,
+      }).then((r) => {
+        if (!r.ok) throw new Error(r.error);
+      }),
+    landed: (c) => `SELECT VALUE id FROM uploadLog WHERE person = user:${c.p}`,
   },
 };
 

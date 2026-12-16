@@ -26,11 +26,13 @@ import { TEST_STAFF_SUFFIX } from './staff';
  * test accounts and are on the staff list.
  *
  * Wiped: story (every story, hand-made ones too: dev is for trying things, and resets are expected;
- * DVR-1 A), and through its cascade its status log, dev-seed's own storyFile rows,
+ * DVR-1 A), and through its cascade its status log and storyFile rows,
  * idempotencyKey,
  * every theme and every category
  * but Other (which can't be deleted). Kept: people who aren't
- * fixtures (Clerk sign-ins), the legal texts' versions, settings and the migration ledger. Fixture people are `user:seed_*`; ones no longer in the dataset are removed.
+ * fixtures (Clerk sign-ins), the legal texts' versions, settings, the upload and submission
+ * logs (so the limits hold) and the migration ledger. Fixture people are `user:seed_*`; ones no
+ * longer in the dataset are removed.
  *
  * The script text is fixed: the dataset only ever arrives as bound variables (SeedVars).
  */
@@ -48,9 +50,6 @@ IF $terms = NONE OR $testimony = NONE {
 };
 
 DELETE story RETURN NONE;
--- R12: dev-seed's own file rows (its stories' ids start seed_); other rows (dev's test accounts'
--- uploads) stay, as the upload limits count them, until housekeeping prunes them.
-DELETE storyFile WHERE string::starts_with(<string> record::id(story), 'seed_') RETURN NONE;
 DELETE idempotencyKey RETURN NONE;
 DELETE theme RETURN NONE;
 DELETE themeCategory WHERE id != themeCategory:other RETURN NONE;

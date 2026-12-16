@@ -33,7 +33,7 @@ Next id: REQ-PRO-039
 ## Delete
 
 - **REQ-PRO-021** A Signed-in person can delete their own story in any state, after one "This can't be undone" question. [ED-3]
-- **REQ-PRO-022** Deleting a story deletes its videos and pictures and everyone's hearts on it, and takes it off the site at once. [ED-3]
+- **REQ-PRO-022** Deleting a story deletes its videos, pictures, transcripts and captions and everyone's hearts on it, and takes it off the site at once. [ED-3]
 - **REQ-PRO-023** When a story is deleted, its videos and pictures are deleted at the outside services at once, waiting at most 8 seconds; if one fails or is still busy then, the delete still succeeds and the nightly clean-up removes them. [OD-1]
 - **REQ-PRO-024** Delete my account is the one account-wide withdrawal: the page says what goes and what stays and asks the person to type "delete". [D82]
 - **REQ-PRO-026** What is left of a deleted account is marked deleted, with no date and no reason. [DB2-R3]
@@ -41,7 +41,7 @@ Next id: REQ-PRO-039
 
 ## Download my data
 
-- **REQ-PRO-028** Download my data gives one file of everything we hold about the Signed-in person, explained in plain words: their stories in every status, what they agreed to and when, their hearts, their limits and their sign-in details from the sign-in service. [RQ-52]
+- **REQ-PRO-028** Download my data gives one file of everything we hold about the Signed-in person, explained in plain words: their stories in every status, what they agreed to and when, their hearts, their limits, their recent submissions and uploads and their sign-in details from the sign-in service. [RQ-52]
 - **REQ-PRO-037** The file is structured JSON, and every link in it is a full link made when the file is built, so nobody has to piece the data together. [RQ-52]
 - **REQ-PRO-038** Each of the person's stories and each story they hearted comes with the full link to its page on the site while that story is public, and each uploaded video or audio file with a video host id comes with a link to play it at the video host. [XL-2026-11-28]
 - **REQ-PRO-029** The file holds each story's whole status history: their own sends and edits, moderators' decisions with their comments, signed as REQ-MOD-016 says, never with who made them, and the site's own hides and shows while a video can't play. [R6]

@@ -311,14 +311,14 @@ DEFINE FUNCTION OVERWRITE fn::erasure::retry_after($attempts: int) {
 -- the erased user (or NONE: already erased, or never known) and the pendingDeletion keys written.
 -- - The erased-identity tombstone: the sha256 of the Clerk id, written even when nobody has
 --   that id, so provisioning refuses it from now on (user_not_erased_identity).
--- - What must go outside the database: each of the person's video and audio files not yet
---   removed (storyFile, bunny_video), each of their stories' picture folders (image: queued by the
---   story's own delete, story_picture_folder, from the story rows, so a pruned row can't hide
---   one), and,
+-- - What must go outside the database: each of the person's video and audio files (storyFile,
+--   bunny_video, read before their stories' deletes take the rows), each of their stories' picture
+--   folders (image: queued by the story's own delete, story_picture_folder, from the story rows,
+--   so a deleted row can't hide one), and,
 --   unless Clerk has already deleted the person ($reason clerk_user_deleted), their Clerk account.
 -- - Then the user row becomes a stub and their own hearts go with it
 --   (user_erasure_favourites); then the stories (the cascade takes their status log and others'
---   hearts), idempotency keys, limits, submission log and files (storyFile). The stub's status is 'deleted',
+--   hearts, and their files' records), idempotency keys, limits and the submission and upload logs. The stub's status is 'deleted',
 --   with no date and no reason ($reason only decides whether the Clerk account is queued).
 -- Plan 4e: the stub keeps no agreement (the terms and testimony pointers are cleared with it), and
 -- nothing else kept (the tombstone) records consent. On a caller's own
@@ -335,7 +335,7 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
   IF !record::exists($fingerprint) { CREATE $fingerprint RETURN NONE };
   LET $u = (SELECT VALUE id FROM user WHERE clerkUserId = $clerkUserId AND status != 'deleted')[0];
   LET $media = (SELECT VALUE { kind: 'bunny_video', ref: <string> record::id(id) }
-    FROM storyFile WHERE $u != NONE AND person = $u AND format != 'image' AND removedAt = NONE);
+    FROM storyFile WHERE $u != NONE AND person = $u AND format != 'image');
   LET $account = IF $u = NONE OR $reason = 'clerk_user_deleted' { [] }
     ELSE { [{ kind: 'clerk_user', ref: $clerkUserId }] };
   LET $pending = IF array::len(array::concat($media, $account)) = 0 { [] }
@@ -349,11 +349,12 @@ DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: stri
     -- (the story table's field rule), which the story delete below needs.
     UPDATE $u SET status = 'deleted', clerkUserId = NONE,
       termsOfUse = NONE, testimonyConsent = NONE;
-    DELETE story WHERE submitter = $u;              -- cascades the status log and hearts
+    DELETE story WHERE submitter = $u;              -- cascades the status log, hearts and files
     DELETE idempotencyKey WHERE record::id(id)[1] = $u;   -- keys are scoped by user record
     DELETE submitterLimits WHERE user = $u;         -- Their limits and trusted mark
     DELETE submissionLog WHERE person = $u;         -- Their recent submissions
-    DELETE storyFile WHERE person = $u;             -- Their files (queued above)
+    DELETE uploadLog WHERE person = $u;             -- Their recent uploads
+    DELETE storyFile WHERE person = $u;             -- Any file record left (queued above)
   };
   LET $folders = IF $u = NONE { [] } ELSE { (SELECT VALUE record::id(id) FROM pendingDeletion
     WHERE kind = 'image' AND at >= $since) };

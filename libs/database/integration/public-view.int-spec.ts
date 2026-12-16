@@ -63,7 +63,6 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     'at',
     'renewedAt',
     'detachedAt',
-    'removedAt',
   ];
 
   /** A moderator's entry, loaded as given by the migrator (a system user: no media wait). */
@@ -380,6 +379,7 @@ describe('what everyone sees of stories (R11 leak tests)', () => {
     'idempotencyKey',
     'submitterLimits',
     'submissionLog',
+    'uploadLog',
     'storyStatusLog',
     'story',
     'storyFile',

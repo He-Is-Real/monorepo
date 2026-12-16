@@ -40,11 +40,14 @@ import { runTasks, type TaskContext } from '../src/app/tasks';
 /** Bunny's library, in memory: the list and the deletes. */
 class FakeLibrary implements StreamLibrary {
   deleted: string[] = [];
+  /** The videos Bunny can't delete now. */
+  failing = new Set<string>();
   constructor(public videos: LibraryVideo[]) {}
   async list() {
     return { videos: [...this.videos], complete: true };
   }
   async delete(guid: string) {
+    if (this.failing.has(guid)) throw new Error('Bunny answered 503');
     this.deleted.push(guid);
     this.videos = this.videos.filter((v) => v.guid !== guid);
   }
@@ -1052,27 +1055,23 @@ describe('housekeeping racing a resumed upload', () => {
     ).toHaveLength(1);
     expect(await commit(renewing)).toMatch(CONFLICT);
 
-    expect(
-      await outcome(apiUser, RENEW, { id: 'deleted_first', video }),
-    ).toEqual({
-      ok: false,
-      error: expect.stringContaining('nothing_to_resume'),
-    });
+    // The file's row went with the draft, so the retry renews nothing (api-user then answers
+    // that there is nothing to resume).
+    const [again] = await run(apiUser, RENEW, { id: 'deleted_first', video });
+    expect(again ?? null).toBeNull();
     expect(await exists('deleted_first')).toBe(false);
-    const [grant] = await rows(
-      migrator,
-      `SELECT renewedAt FROM type::record('storyFile', $video)`,
-      { video },
-    );
-    expect(grant.renewedAt ?? null).toBeNull();
+    expect(
+      await rows(migrator, `SELECT id FROM type::record('storyFile', $video)`, {
+        video,
+      }),
+    ).toEqual([]);
   });
 });
 
 /**
- * Joel, 2026-11-05; db review 2, section 6 item 7: a file a story stopped pointing at is
- * deleted once no upload link for it can still be used, and its row records removedAt; a row goes
- * once it no longer counts towards the upload limits (7 days) and its file is removed or its story
- * gone.
+ * Joel, 2026-11-05 and 2026-12-16 (TC19); db review 2, section 6 item 7: a file a story stopped
+ * pointing at is deleted once no upload link for it can still be used, then its row, whole. A file
+ * that couldn't be deleted keeps its row for the next night.
  */
 describe('housekeeping: files stories stopped showing', () => {
   let t: TestDatabase;
@@ -1102,12 +1101,17 @@ describe('housekeeping: files stories stopped showing', () => {
     );
   const last = (task: string) =>
     [...logs].reverse().find((l) => l['task'] === task);
-  const removed = (key: string) =>
-    rows(
+  /** Which of these files still have a row. */
+  const withRow = async (...keys: string[]) => {
+    const left = await rows<string>(
       migrator,
-      `SELECT VALUE removedAt != NONE FROM type::record('storyFile', $key)`,
-      { key },
+      `SELECT VALUE record::id(id) FROM storyFile`,
     );
+    return keys.filter((key) => left.includes(key));
+  };
+  /** Housekeeping's own delete of a row, outside its chore. */
+  const deleteRow = (key: string) =>
+    run(housekeeping, `DELETE type::record('storyFile', $key)`, { key });
   /** As if the story stopped pointing at them three hours ago. */
   const detachedLongAgo = () =>
     run(
@@ -1195,96 +1199,134 @@ describe('housekeeping: files stories stopped showing', () => {
     expect(last('detached-files')).toMatchObject({ selected: 0, deleted: 0 });
     expect(library.deleted).toEqual([]);
     expect(zone.files).toEqual([]);
-    // Nor may housekeeping record it removed yet.
-    expect(
-      await outcome(
-        housekeeping,
-        `UPDATE type::record('storyFile', $key) SET removedAt = time::now()`,
-        { key: OLD_VIDEO },
-      ),
-    ).toMatchObject({
-      ok: false,
-      error: expect.stringContaining('file_not_removable'),
-    });
-    expect(await removed(OLD_VIDEO)).toEqual([false]);
+    // Nor may housekeeping delete its row yet.
+    await deleteRow(OLD_VIDEO);
+    expect(await withRow(OLD_VIDEO)).toEqual([OLD_VIDEO]);
   });
 
-  it('then deletes the files, a dev-seed placeholder’s too, and only marks dev-seed’s fixed pictures removed', async () => {
+  it('keeps the row of a file Bunny couldn’t delete, for the next night (REQ-DAT-046)', async () => {
     await detachedLongAgo();
-    // Without the images zone, the picture waits.
-    expect(await sweep({ dryRun: true })).toBe(0);
-    expect(last('detached-files')).toMatchObject({ selected: 3, more: true });
-    expect(await sweep()).toBe(0);
+    library.failing.add(OLD_VIDEO);
+    try {
+      expect(await sweep()).toBe(1);
+    } finally {
+      library.failing.delete(OLD_VIDEO);
+    }
+    expect(last('detached-files')).toMatchObject({ failed: 1 });
+    expect(library.deleted).not.toContain(OLD_VIDEO);
     // The placeholder's made-up id is deleted like any video (at Bunny it answers 404: done).
-    const videos = [OLD_VIDEO, PLACEHOLDER].sort();
-    expect([...library.deleted].sort()).toEqual(videos);
-    expect(await removed(OLD_PICTURE)).toEqual([false]);
+    expect(library.deleted).toContain(PLACEHOLDER);
+    // Without the images zone, a picture waits too.
+    expect(await withRow(OLD_VIDEO, OLD_PICTURE, PLACEHOLDER)).toEqual([
+      OLD_VIDEO,
+      OLD_PICTURE,
+    ]);
+  });
+
+  it('then deletes the files and their whole rows, but never dev-seed’s fixed pictures themselves, nor the row of a file a story shows (REQ-DAT-046)', async () => {
     const zone = new FakeZone();
+    expect(await sweep({ images: zone, dryRun: true })).toBe(0);
+    expect(await withRow(OLD_VIDEO, OLD_PICTURE)).toHaveLength(2);
     expect(await sweep({ images: zone })).toBe(0);
+    expect(library.deleted).toContain(OLD_VIDEO);
     expect(zone.files).toEqual([OLD_PICTURE]);
-    expect([...library.deleted].sort()).toEqual(videos);
-    for (const key of [OLD_VIDEO, OLD_PICTURE, PLACEHOLDER, SEED_PICTURE]) {
-      expect(await removed(key)).toEqual([true]);
-    }
-    for (const key of [NEW_VIDEO, NEW_PICTURE]) {
-      expect(await removed(key)).toEqual([false]);
-    }
+    expect(
+      await withRow(OLD_VIDEO, OLD_PICTURE, PLACEHOLDER, SEED_PICTURE),
+    ).toEqual([]);
     // Once is enough.
     expect(await sweep({ images: zone })).toBe(0);
     expect(last('detached-files')).toMatchObject({ selected: 0 });
-    const when = `SELECT VALUE removedAt FROM type::record('storyFile', $key)`;
-    const first = await rows(migrator, when, { key: OLD_VIDEO });
-    await run(
-      housekeeping,
-      `UPDATE type::record('storyFile', $key) SET removedAt = time::now()`,
-      { key: OLD_VIDEO },
+    // What the story shows stays, and housekeeping's own delete of it is refused.
+    await deleteRow(NEW_VIDEO);
+    await sweep({ images: zone });
+    expect(await withRow(NEW_VIDEO, NEW_PICTURE)).toEqual([
+      NEW_VIDEO,
+      NEW_PICTURE,
+    ]);
+    // The uploads still count towards Dot's limits: two videos and two pictures.
+    expect(
+      await rows(
+        migrator,
+        `SELECT VALUE format FROM uploadLog WHERE person = user:dot ORDER BY format`,
+      ),
+    ).toEqual(['image', 'image', 'video', 'video']);
+  });
+});
+
+/**
+ * The records the limits count from (submissionLog, uploadLog) are kept 7 days for everyone, also
+ * for someone who never sends or uploads again.
+ */
+describe('housekeeping: the records the limits count from', () => {
+  let t: TestDatabase;
+  let migrator: Surreal;
+  let housekeeping: Surreal;
+  const logs: Record<string, unknown>[] = [];
+  const sweep = (over: Partial<TaskContext> = {}) =>
+    runTasks(
+      CHORES,
+      {
+        db: housekeeping,
+        stream: new FakeLibrary([]),
+        dryRun: false,
+        maxDeletions: 50,
+        now: NOW,
+        ...over,
+      },
+      (entry) => logs.push(entry),
     );
-    expect(await rows(migrator, when, { key: OLD_VIDEO })).toEqual(first);
+  const last = (task: string) =>
+    [...logs].reverse().find((l) => l['task'] === task);
+  const left = (table: string) =>
+    rows<string>(
+      migrator,
+      `SELECT VALUE <string> record::id(id) FROM type::table($table) ORDER BY id`,
+      { table },
+    );
+
+  beforeAll(async () => {
+    t = await TestDatabase.create();
+    migrator = await t.migrator();
+    housekeeping = await t.service('housekeeping');
+    await createPeople(t, { eli: 'user_eli' });
+    // Eli sent a story and uploaded a video 8 days ago, and again 6 days ago, and never came back.
+    await run(
+      migrator,
+      `CREATE submissionLog:old CONTENT { person: user:eli, at: time::now() - 8d };
+       CREATE submissionLog:young CONTENT { person: user:eli, at: time::now() - 6d };
+       CREATE uploadLog:old CONTENT { person: user:eli, format: 'video', at: time::now() - 8d };
+       CREATE uploadLog:young CONTENT { person: user:eli, format: 'video', at: time::now() - 6d };`,
+    );
+  });
+  afterAll(() => t?.close());
+
+  it('reads and deletes only entries over 7 days old, and a dry run deletes none', async () => {
+    for (const table of ['submissionLog', 'uploadLog']) {
+      expect(
+        await rows(
+          housekeeping,
+          `SELECT VALUE <string> record::id(id) FROM type::table($table)`,
+          { table },
+        ),
+      ).toEqual(['old']);
+      await run(housekeeping, `DELETE type::record($table, 'young')`, {
+        table,
+      });
+    }
+    expect(await sweep({ dryRun: true })).toBe(0);
+    expect(last('old-limit-logs')).toMatchObject({ selected: 2, deleted: 0 });
+    expect(await left('submissionLog')).toEqual(['old', 'young']);
+    expect(await left('uploadLog')).toEqual(['old', 'young']);
   });
 
-  it('deletes a row once it no longer counts towards the limits and its file is removed or its story gone, and no other (REQ-DAT-046)', async () => {
-    const row = (key: string, story: string, extra: string) =>
-      run(
-        migrator,
-        `CREATE type::record('storyFile', $key) CONTENT object::extend({
-           story: type::record('story', $story), person: user:dot, format: 'video',
-           contentType: 'video/mp4', sizeBytes: 1, storyVersion: 1 }, ${extra})`,
-        { key, story },
-      );
-    const OLD_REMOVED = guid();
-    const OLD_GONE = guid();
-    const OLD_KEPT = guid();
-    const NEW_REMOVED = guid();
-    await row(
-      OLD_REMOVED,
-      'dot_video',
-      `{ at: time::now() - 8d, detachedAt: time::now() - 8d, removedAt: time::now() - 8d }`,
-    );
-    await row(OLD_GONE, 'never_was', `{ at: time::now() - 8d }`);
-    await row(OLD_KEPT, 'seed_b', `{ at: time::now() - 8d }`);
-    await row(
-      NEW_REMOVED,
-      'dot_video',
-      `{ at: time::now() - 6d, detachedAt: time::now() - 6d, removedAt: time::now() - 6d }`,
-    );
-    // Its own delete of a row it must keep is refused.
-    await run(
-      housekeeping,
-      `DELETE type::record('storyFile', $a); DELETE type::record('storyFile', $b)`,
-      { a: OLD_KEPT, b: NEW_REMOVED },
-    );
+  it('deletes an upload over 7 days old though its person never uploads again, and keeps a younger one (REQ-DAT-051)', async () => {
     expect(await sweep()).toBe(0);
-    expect(last('old-file-rows')).toMatchObject({
-      deleted: 2,
-      ids: expect.arrayContaining([OLD_REMOVED, OLD_GONE]),
-    });
-    const left = await rows(
-      migrator,
-      `SELECT VALUE record::id(id) FROM storyFile`,
-    );
-    expect(left).toEqual(expect.arrayContaining([OLD_KEPT, NEW_REMOVED]));
-    expect(left).not.toContain(OLD_REMOVED);
-    expect(left).not.toContain(OLD_GONE);
+    expect(await left('uploadLog')).toEqual(['young']);
+  });
+
+  it('deletes a submission over 7 days old though its person never sends again, and keeps a younger one (REQ-DAT-014)', async () => {
+    expect(await sweep()).toBe(0);
+    expect(await left('submissionLog')).toEqual(['young']);
   });
 });
 

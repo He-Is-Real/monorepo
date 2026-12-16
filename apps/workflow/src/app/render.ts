@@ -109,10 +109,10 @@ const READ_JOB = `
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'render' { THROW 'media_job_not_a_render' };
-  LET $f = (SELECT id, format, story, person, detachedAt, removedAt, renderOf, thumbnailOf,
+  LET $f = (SELECT id, format, story, person, detachedAt, renderOf, thumbnailOf,
     lengthSeconds, processing FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format = 'audio' AND $f.detachedAt = NONE
-    AND $f.removedAt = NONE AND record::exists($f.story) AND $f.story.mediaFile = $f.id;`;
+    AND record::exists($f.story) AND $f.story.mediaFile = $f.id;`;
 
 const PASS_SQL = `BEGIN TRANSACTION;${READ_JOB}
   -- Not f.story.image.file: through an empty image, 3.2.4 fails ("Specify a database to use").
@@ -214,10 +214,10 @@ const SOUND_SQL = `BEGIN TRANSACTION;
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind NOT IN ['render', 'transcribe'] { THROW 'media_job_not_a_render' };
-  LET $f = (SELECT id, format, story, detachedAt, removedAt FROM ONLY $j.file);
+  LET $f = (SELECT id, format, story, detachedAt FROM ONLY $j.file);
   LET $formats = IF $j.kind = 'render' { ['audio'] } ELSE { ['video', 'audio'] };
   LET $shown = $f != NONE AND $f.format IN $formats AND $f.detachedAt = NONE
-    AND $f.removedAt = NONE AND record::exists($f.story) AND $f.story.mediaFile = $f.id;
+    AND record::exists($f.story) AND $f.story.mediaFile = $f.id;
   LET $decision = IF $j.doneAt != NONE { $j.outcome }
     ELSE IF !$shown { 'gone' }
     ELSE IF $j.kind = 'render' AND $j.madeFile = NONE { 'no_pass' }

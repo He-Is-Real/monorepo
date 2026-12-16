@@ -271,7 +271,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
     ).toEqual([1]);
   });
 
-  it('replacing the file starts processing again, detaches the old file and keeps its row for the limits (REQ-SHR-139)', async () => {
+  it('replacing the file starts processing again, detaches the old file and keeps its row until housekeeping deletes the file (REQ-SHR-139)', async () => {
     const gus = await person('gus');
     await video(gus, 'gus_v');
     const first = vid();
@@ -417,7 +417,7 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
       ).toMatch(/limit_upload_hourly:/);
       const [first] = await rows<string>(
         hal,
-        'SELECT VALUE at FROM storyFile WHERE person = $auth ORDER BY at ASC',
+        'SELECT VALUE at FROM uploadLog WHERE person = $auth ORDER BY at ASC',
       );
       const [next] = await rows<string>(
         hal,

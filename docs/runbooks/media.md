@@ -852,15 +852,16 @@ through its file row (`storyFile`; the person's browser never names a video).
 - **Replaced:** choosing another file creates a new video and deletes the old one at Bunny at
   once, because nobody reviewed it. Its file row is marked detached (`detachedAt`); the nightly
   sweep deletes the file again once no upload link for it can be used (2 hours; a 404 counts as
-  done) and records `removedAt`, so a delete that failed is retried. The same goes for a replaced
-  or removed picture. The row stays until it no longer counts towards the 7-day upload limits.
-  A detached row with no `removedAt` a day or two later means the clean-up is failing:
-  `SELECT * FROM storyFile WHERE detachedAt < time::now() - 1d AND removedAt = NONE`.
+  done), then the row, with its transcript and captions. A delete that failed keeps the row, so
+  the next night tries again. The same goes for a replaced or removed picture. A row still there
+  a day or two after `detachedAt` means the clean-up is failing:
+  `SELECT id, detachedAt FROM storyFile WHERE detachedAt < time::now() - 2d`.
 - **Deleted stories:** when a person deletes a story, in any state,
   api-user deletes every video it made for that story (its file rows) at Bunny straight
   after the database commits, and the story's picture folder too (Joel 2026-11-14; the
   folder also stays queued for housekeeping's final pass). Only those videos and that folder:
-  dev's seeded media and site assets are never touched. The rows stay for the upload limits. An
+  dev's seeded media and site assets are never touched. The file rows go with the story, transcripts and captions included (TC19); the
+  upload limits count from `uploadLog`. An
   Admin's Delete on the review page does the same from api-admin (Joel 2026-11-14). Both
   use the same code (`discardDeletedStoryMedia`, `@heisreal/story-cards/story-media`): the
   deletions run side by side and the Delete waits at most 8 seconds for them. A failure there, or
@@ -913,12 +914,12 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
 
 Pictures (M2 plan PR 10) work like videos, but api-user **never deletes a replaced or removed
 one itself**: the nightly sweep does, once its PUT link can no longer be used (the
-`detached-files` chore: the file `stories/<story id>/<32 hex>.webp`, then `removedAt` on its
+`detached-files` chore: the file `stories/<story id>/<32 hex>.webp`, then its
 row). A deleted story's pictures go a whole folder (`stories/<story id>/`) at a time, through the
 deletion queue (`pendingDeletion`, kind `image`). **Every story delete queues its folder**,
 whoever deletes it, in the same transaction (the database event `story_picture_folder`, one row
-per folder): it works from the story itself, never from its file rows, which are pruned 7 days
-after they stop counting (a queue built from those rows missed files).
+per folder): it works from the story itself, never from its file rows, because a
+replaced picture's row goes once its file is deleted (a queue built from those rows missed files).
 
 - **Erasure**: api-user deletes the erased person's stories' folders straight after
   the commit, and the nightly housekeeping retries what failed.
@@ -950,8 +951,8 @@ deletions wait in the queue and the run logs an error.
 
 A picture its story stopped pointing at is deleted by the nightly `detached-files` chore:
 
-- **Replaced:** a new picture for the same story (its row stays 7 days for the hourly limit;
-  pictures never count towards the weekly one, Joel 2026-10-30).
+- **Replaced:** a new picture for the same story (the old one's upload still counts
+  towards the hourly limit; pictures never count towards the weekly one, Joel 2026-10-30).
 - **Removed:** the person removes the picture (`PATCH` `image: null`), or a video's thumbnail
   (the video goes back to Bunny's own).
 

@@ -33,8 +33,10 @@ const SECTIONS = {
     'The limits on starting and submitting stories and uploading files that apply to you now ("effective"; null means no limit), and any limits an admin set for you alone ("overrides"; "trusted" means the usual limits don’t apply).',
   submissions:
     'When you sent a story for review in the last seven days. We keep these for seven days to apply the weekly limit, then delete them.',
+  recentUploads:
+    'When you started uploading a video, audio file or picture in the last seven days, and which of these it was, but not which story it was for. We keep these for seven days to apply the upload limits, even if you delete the story, then delete them.',
   uploads:
-    'Each video, audio file or picture you started uploading: which story, the kind of file, its size and length, and when. We keep these to apply the upload limits. A video or audio file has a link to watch or listen to it at Bunny ("playbackUrl"), which works for 7 days like the file’s other media links. A file you later replaced or deleted may no longer play there. A video or audio file we transcribed has its transcript ("transcript"): each paragraph’s start, in milliseconds from the start of the file ("startMs"), and its words ("text"); empty (null) for a picture or a file not transcribed (yet).',
+    'Each video, audio file or picture you uploaded for the stories you have here: which story, the kind of file, its size and length, and when. When you delete a story, we delete these with it. A video or audio file has a link to watch or listen to it at Bunny ("playbackUrl"), which works for 7 days like the file’s other media links. A file you replaced or removed stays in this list until we delete it, and may no longer play. A video or audio file we transcribed has its transcript ("transcript"): each paragraph’s start, in milliseconds from the start of the file ("startMs"), and its words ("text"); empty (null) for a picture or a file not transcribed (yet).',
   requestKeys:
     'Codes your browser sent with your recent changes, so that pressing a button twice does a change only once. Each is deleted after 24 hours.',
 } as const;
@@ -205,11 +207,15 @@ export function toExport(
       ),
     },
     submissions: held.submissions.map((s) => ({ at: iso(s.at) as string })),
-    // A grant's id is the Bunny video's id, or a picture's path in the images zone.
+    recentUploads: held.recentUploads.map((u) => ({
+      at: iso(u.at) as string,
+      format: u.format,
+    })),
+    // A file's id is the Bunny video's id, or a picture's path in the images zone.
     uploads: held.uploads.map((u) => ({
       bunnyVideoId: u.format === 'image' ? null : u.id,
       // The player link for every Bunny video id, signed like the stories' media. A
-      // replaced or deleted video's link may not play; nothing filters those out.
+      // replaced or removed video's link may not play; nothing filters those out.
       playbackUrl: u.format === 'image' ? null : urls.playbackUrl(u.id),
       imagePath: u.format === 'image' ? u.id : null,
       storyId: u.story,

@@ -391,11 +391,17 @@ describe('images: server-assigned, in the story’s own folder, only through a g
       width: 900,
       height: 1200,
     });
-    // Both rows stay (the limits count them); the old one is detached, for the clean-up.
+    // The old row stays, detached, until the clean-up deletes its file. Both uploads count.
     expect(
       await rows(
         gus,
         'SELECT VALUE format FROM storyFile WHERE person = $auth ORDER BY at',
+      ),
+    ).toEqual(['image', 'image']);
+    expect(
+      await rows(
+        gus,
+        'SELECT VALUE format FROM uploadLog WHERE person = $auth ORDER BY at',
       ),
     ).toEqual(['image', 'image']);
     // The weekly limit is for video and audio files only: with one a week, gus's two pictures
@@ -523,11 +529,11 @@ describe('a deleted story’s picture folder is queued from the story, never its
   afterAll(() => t?.close());
   afterEach(() => run(migrator, 'DELETE pendingDeletion'));
 
-  it('erasure queues the folder of a picture whose row was pruned (Codex #140 round 4)', async () => {
+  it('erasure queues the folder of a picture whose row is gone (Codex #140 round 4)', async () => {
     const ivy = await person('ivy');
     await draft(ivy, 'ivy_w');
     await draft(ivy, 'ivy_x');
-    // A picture uploaded, then taken off, then cleaned up and pruned (housekeeping's job,
+    // A picture uploaded, then taken off, then cleaned up (housekeeping's job,
     // housekeeping.int-spec.ts): its row is gone.
     expect(
       await grantImage(apiUser, {

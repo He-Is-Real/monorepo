@@ -30,24 +30,15 @@ export interface DetachedFile {
 export const DETACHED_FILES_DUE = `
   SELECT record::id(id) AS key, format, detachedAt FROM storyFile
     WHERE detachedAt != NONE AND detachedAt <= time::now() - fn::upload::links_expire_after()
-      AND removedAt = NONE
     ORDER BY detachedAt LIMIT $limit`;
 
-/** The file is gone (bind `$key`): its row records removedAt (the database refuses it too early). */
-export const DETACHED_FILE_REMOVED = `
-  UPDATE type::record('storyFile', $key) SET removedAt = time::now() RETURN NONE`;
-
 /**
- * Rows that no longer count towards the upload limits (7 days) whose file is removed or
- * whose story is gone, at most `$limit`; the database refuses deleting any other.
+ * The file is gone (bind `$key`): its row goes too, whole (TC19). Answers whether the row is still
+ * there: the database refuses the delete, silently, for a file a story uses or too early.
  */
-export const OLD_FILE_ROWS = `
-  SELECT VALUE record::id(id) FROM storyFile
-    WHERE at <= time::now() - 7d AND (removedAt != NONE OR !record::exists(story))
-    ORDER BY at LIMIT $limit`;
-/** One of them (bind `$key`); answers it if deleted. */
-export const OLD_FILE_ROW_DELETE = `
-  DELETE type::record('storyFile', $key) RETURN BEFORE`;
+export const DETACHED_FILE_DELETE = `
+  DELETE type::record('storyFile', $key) RETURN NONE;
+  RETURN record::exists(type::record('storyFile', $key));`;
 
 /**
  * Super admins' list of every story (api-admin's GET /v1/admin/stories), newest created
