@@ -23,7 +23,8 @@
 -- and for the email each story is sent with (EM-1 B, Joel 2026-11-17; dev wiped again, reset
 -- sender-staff-emails); and for the block list's notes (BN-6 A, Joel 2026-11-22; dev wiped again,
 -- reset block-list-notes); and for recording in the browser (BR12, BR17, Joel 2026-12-10; dev wiped
--- again, reset browser-recording-privacy).
+-- again, reset browser-recording-privacy); and for upload records and transcription (TC20, Joel
+-- 2026-12-16; dev wiped again, reset privacy-uploads-transcription).
 -- The old data scripts 0001, 0003, 0005 and 0007 wrote that machinery's rows and could no longer
 -- run on a fresh database, so they left the bundle (as 0002 did, D44): databases that applied
 -- them keep their _migration rows (the runner warns that the scripts are gone).
@@ -185,7 +186,8 @@ use it for advertising.
 - **Your agreements.** Which version of the terms of use and the testimony consent you agreed
   to, and when; and, for each story, whether you agreed to social media sharing.
 - **Favourites.** The stories you heart while signed in.
-- **Limits.** How many stories you’ve started and submitted, to keep things fair.
+- **Limits.** How many stories you’ve started, when you submitted stories, and when you uploaded
+  files and of what kind (video, audio or picture), to keep things fair.
 - **Security logs.** Our servers’ records of requests, such as your IP address and browser, to
   keep the site working and safe.
 - **Where a story was sent from.** The IP address each story is sent from, kept for 30 days, so
@@ -207,9 +209,10 @@ use it for advertising.
 - **Clerk, United States:** sign-in, with your email address and name.
 - **Cloudflare:** protects sign-in from bots, for Clerk.
 - **Stripe:** payments on our donate page, on Stripe’s own pages.
-- **A computer we look after in the UK:** background checks on uploaded videos.
-- **AI tools:** transcripts, captions and summaries of stories (listed here, with where they run,
-  before we start using them).
+- **A computer we look after in the UK:** background checks on uploaded videos and audio, and
+  turning their speech into transcripts and captions with an AI tool that runs on that computer.
+- **AI tools:** summaries of stories (listed here, with where they run, before we start using
+  them).
 
 Where information leaves the UK (to Clerk in the United States, Bunny in Germany), the transfer
 is protected as UK law requires.
@@ -240,6 +243,8 @@ is protected as UK law requires.
 - **The IP addresses stories are sent from:** 30 days.
 - **The email address a story was sent with:** as long as the story. It goes when the story or
   your account is deleted.
+- **The record of when you submitted stories and uploaded files:** 7 days, even if you delete the
+  story. It goes sooner if you delete your account.
 - **Backups:** deleted after 30 days.
 
 ## Your rights

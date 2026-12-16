@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-058
+Next id: REQ-CON-059
 
 ## The four texts
 
@@ -20,6 +20,7 @@ Next id: REQ-CON-058
 - **REQ-CON-009** The privacy notice's block list line under what we collect includes "and a short note on why". [BN-6]
 - **REQ-CON-010** The privacy notice is written to the people who use the site and doesn't cover staff, so staff members' emails on their actions aren't in it. [EM-1]
 - **REQ-CON-057** The privacy notice says: "If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file." [BR12]
+- **REQ-CON-058** The privacy notice says we record when a person submitted stories and uploaded files, and each file's kind, for 7 days even if the story is deleted; and that an AI tool on a computer we look after in the UK makes transcripts and captions. [TC20]
 
 ## Agreeing
 

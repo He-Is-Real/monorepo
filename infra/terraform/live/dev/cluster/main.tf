@@ -146,7 +146,10 @@ module "cluster" {
   # TC8); schema changed, wiped again, no migration.
   # upload-log: deleting a story deletes its file records whole, and the upload limits count from
   # the new uploadLog (Joel 2026-12-16, TC19); schema changed, wiped again, no migration.
-  dev_database_reset = "upload-log"
+  # privacy-uploads-transcription: version 0 of the privacy notice edited in place for upload
+  # records and transcription (Joel 2026-12-16, TC20); data/0009 changed, so wiped again, no
+  # migration.
+  dev_database_reset = "privacy-uploads-transcription"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 
