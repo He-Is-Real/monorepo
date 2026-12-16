@@ -21,6 +21,13 @@
   bunny-media-time-range {
     min-height: 44px !important;
   }
+  /* The closed settings menu takes part in the player's layout. In a short player it squeezed the
+   button bar, and the 44 px buttons hung out of the bottom (captions add a row to the menu). The
+   bars keep their height, so the hidden menu shrinks instead. */
+  media-control-bar,
+  bunny-media-control-bar {
+    flex-shrink: 0;
+  }
 
   /* The player is opaque. Its page is transparent by default, and on a dark site page Chrome
    paints a transparent frame's empty areas white (the frame's own colour scheme): white bands
