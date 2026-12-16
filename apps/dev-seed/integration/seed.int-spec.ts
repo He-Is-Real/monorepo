@@ -236,7 +236,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     });
   });
 
-  it('every dev database’s latest privacy notice says a browser recording stays on the device until used, kept across resets (BR17, REQ-CON-057)', async () => {
+  it('every dev database’s latest privacy notice says a browser recording stays on the device until used, and lists upload records and transcription, kept across resets (BR17, TC20, REQ-CON-057, REQ-CON-058)', async () => {
     const reader = await t.service('api_public_read');
     const latest = () =>
       rows<string>(
@@ -245,11 +245,17 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
       );
     // The notice wraps its lines, so compare the words.
     const words = (text: string) => text.replace(/\s+/g, ' ');
-    const line =
-      'If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file.';
-    expect(words(String(await latest()))).toContain(line);
+    const lines = [
+      'If you record in the browser, the recording stays on your device until you choose to use it, then it is uploaded like a file.',
+      'How many stories you’ve started, when you submitted stories, and when you uploaded files and of what kind (video, audio or picture), to keep things fair.',
+      'The record of when you submitted stories and uploaded files:** 7 days, even if you delete the story. It goes sooner if you delete your account.',
+      'turning their speech into transcripts and captions with an AI tool that runs on that computer.',
+      'summaries of stories (listed here, with where they run, before we start using them).',
+    ];
+    const before = words(String(await latest()));
+    for (const line of lines) expect(before).toContain(line);
     await reset(seeder, vars());
-    expect(words(String(await latest()))).toContain(line);
+    expect(words(String(await latest()))).toBe(before);
   });
 
   it('every fixture person agreed to the latest terms and testimony consent, kept across resets (plan 4e)', async () => {

@@ -24,7 +24,7 @@ look at the result.
 | Donations | 🟡 Being built | 66% | People can give money through Stripe |
 | Admin dashboard | ⚪ Not started | 0% | One place for admins to run the site |
 | Community vetting | ⚪ Not started | 0% | Trusted members help check stories |
-| Background AI | 🟡 Being built | 75% | Transcripts, captions and summaries made automatically |
+| Background AI | 🟡 Being built | 87% | Transcripts, captions and summaries made automatically |
 | Embeddable widgets | ⚪ Not started | 0% | Stories shown on other websites |
 | Real stories | 🟡 Being built | 14% | The 24 existing testimonies brought in |
 | Go live | 🟡 Being built | 30% | The real heisreal.today site replaces Squarespace |
