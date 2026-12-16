@@ -7,6 +7,7 @@
     "format:check": "nx format:check",
     "logs": "node tools/scripts/logs.mjs",
     "docs:check": "node tools/scripts/docs-check.mjs",
+    "delivery-status": "node tools/scripts/delivery-status.mjs",
     "agents:doctor": "node tools/scripts/agents-doctor.mjs"
   },
   "private": true,

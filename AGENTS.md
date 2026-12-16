@@ -5,8 +5,10 @@ Nx + pnpm workspace on Node 24 LTS: Next.js (`apps/web`), NestJS on Express (`ap
 (`infra/k8s/surrealdb`). Read `README.md` first. The table at the end says what to read for each kind of work.
 
 Before starting a task, read `docs/delivery-status.md` (progress) and the behaviour rules for the area you
-touch. Update `docs/delivery-status.md` in the same PR when work starts or finishes, following its "How to
-edit this file" section. The rules in this repository override the plan in the `project` repository.
+touch. The open work is the tickets in the private `project` repository: `gh issue list -R He-Is-Real/project`.
+When a PR finishes a ticket, write `Closes He-Is-Real/project#<number>` in a commit and in the PR body, run
+`pnpm delivery-status` and commit the page in the same PR. Without access to `project`, skip that step and
+say so in the PR. The rules in this repository override the plan in the `project` repository.
 
 ## The owner decides database, API and behaviour changes
 
