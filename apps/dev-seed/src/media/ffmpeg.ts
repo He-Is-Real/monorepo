@@ -2,29 +2,28 @@ import { type ClipSpec, type ImageSpec } from '../app/media';
 
 /**
  * ffmpeg arguments for the dummy media: a moving test pattern with its label burned in and
- * a tone (video), a tone (audio), or a still test pattern with its label (image). Arguments are
+ * speech (video), speech (audio), a still test pattern with its label, or pixel art (image). Arguments are
  * passed as an array (no shell). The label is read from a file (`textfile`), so it needs no
  * escaping. Small on purpose: low frame rate, high CRF, mono 64 kb/s audio.
  */
 export function clipArgs(
   clip: ClipSpec,
   labelFile: string,
+  speechFile: string,
   out: string,
 ): string[] {
   const d = String(clip.durationSeconds);
-  const tone = [
-    '-f',
-    'lavfi',
-    '-i',
-    `sine=frequency=${clip.toneHz}:duration=${d}:sample_rate=44100`,
-  ];
+  // The speech a moment in, then silence to the clip's length.
+  const sound = ['-af', 'adelay=300:all=1,apad', '-ar', '44100', '-t', d];
   if (clip.kind === 'audio') {
     return [
       '-y',
       '-hide_banner',
       '-loglevel',
       'error',
-      ...tone,
+      '-i',
+      speechFile,
+      ...sound,
       '-ac',
       '1',
       '-c:a',
@@ -48,7 +47,8 @@ export function clipArgs(
     'lavfi',
     '-i',
     `testsrc2=size=${size}:rate=12:duration=${d}`,
-    ...tone,
+    '-i',
+    speechFile,
     '-vf',
     `drawtext=textfile=${labelFile}:font=Sans:fontsize=${fontSize}:fontcolor=white:box=1:boxcolor=black@0.7:boxborderw=8:x=(w-text_w)/2:y=(h-text_h)/2`,
     '-c:v',
@@ -65,7 +65,7 @@ export function clipArgs(
     '64k',
     '-ac',
     '1',
-    '-shortest',
+    ...sound,
     '-movflags',
     '+faststart',
     out,
@@ -97,6 +97,42 @@ export function imageArgs(
     'libwebp',
     '-quality',
     String(quality),
+    out,
+  ];
+}
+
+/**
+ * Pixel art from raw RGB pixels on stdin, enlarged `times` with hard edges and stored lossless:
+ * every pixel of the drawing is one flat square.
+ */
+export function pixelArtArgs(
+  native: { width: number; height: number },
+  times: number,
+  out: string,
+): string[] {
+  return [
+    '-y',
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    '-s',
+    `${native.width}x${native.height}`,
+    '-i',
+    'pipe:0',
+    '-vf',
+    `scale=iw*${times}:ih*${times}:flags=neighbor`,
+    '-frames:v',
+    '1',
+    '-c:v',
+    'libwebp',
+    '-pix_fmt',
+    'bgra',
+    '-lossless',
+    '1',
     out,
   ];
 }

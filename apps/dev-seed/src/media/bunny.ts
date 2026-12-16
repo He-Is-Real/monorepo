@@ -1,5 +1,6 @@
 import {
   type BunnyMedia,
+  CLIPS_REVISION,
   DEFAULT_AUDIO_THUMBNAIL,
   type ClipSpec,
   type ImageSpec,
@@ -52,8 +53,8 @@ export function customThumbnail(video: StreamVideo): string | undefined {
     : undefined;
 }
 
-/** The title a clip is uploaded under, and found again by. */
-export const clipTitle = (id: string) => `dev-seed/${id}`;
+/** The title a clip is uploaded under, and found again by: a new revision is a new video. */
+export const clipTitle = (id: string) => `dev-seed/${id}-${CLIPS_REVISION}`;
 
 export class Bunny {
   constructor(

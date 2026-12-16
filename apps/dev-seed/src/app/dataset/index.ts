@@ -1,3 +1,5 @@
+import type { ClipId, Speech } from '../media';
+import SPEECH from '../speech.json';
 import { dummyText } from './text';
 import { CATEGORIES, THEMES } from './themes';
 import type { Dataset, StoryFixture } from './types';
@@ -40,6 +42,18 @@ const TITLE_140 =
 // The description limit is 5,000 characters; this one is long on purpose (an edge case).
 const LONG_DESCRIPTION = dummyText(4800, 3);
 
+/** A processed clip with what is said in it. */
+const spoken = (clip: ClipId) => ({
+  clip,
+  processing: 'ready' as const,
+  ...(SPEECH as Record<ClipId, Speech>)[clip],
+});
+/** The same for a story with no video of its own at Bunny, so with no captions. */
+const spokenPlaceholder = (clip: ClipId, placeholder: string) => {
+  const { transcript } = spoken(clip);
+  return { clip, processing: 'ready' as const, placeholder, transcript };
+};
+
 const STORIES: StoryFixture[] = [
   // ------------------------------------------------------------- video (13)
   {
@@ -53,7 +67,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_ruth',
     format: 'video',
     themes: ['healing', 'faith', 'hope'],
-    media: { clip: 'clip-01', processing: 'ready' },
+    media: spoken('clip-01'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 2,
@@ -67,7 +81,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_daniel',
     format: 'video',
     themes: ['answered-prayers'],
-    media: { clip: 'clip-02', processing: 'ready' },
+    media: spoken('clip-02'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 5,
@@ -84,26 +98,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_amara',
     format: 'video',
     themes: ['healing', 'loss', 'faith', 'forgiveness', 'peace'],
-    // A made-up transcript for its 15-second clip (the clip itself is a tone): the story page's
-    // Transcript button and panel on dev (REQ-TRN-014).
-    media: {
-      clip: 'clip-03',
-      processing: 'ready',
-      transcript: [
-        {
-          startMs: 0,
-          text: 'This is a test transcript for a dummy video. Nobody said these words.',
-        },
-        {
-          startMs: 5200,
-          text: 'Its second paragraph starts five seconds in, to check the times and the shading.',
-        },
-        {
-          startMs: 10400,
-          text: 'And the last paragraph starts just after ten seconds.',
-        },
-      ],
-    },
+    media: spoken('clip-03'),
     status: 'approved',
     reviews: [
       { decision: 'request_changes', feedback: FEEDBACK_CHANGES },
@@ -120,7 +115,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_joon',
     format: 'video',
     themes: ['salvation', 'joy'],
-    media: { clip: 'clip-04', processing: 'ready' },
+    media: spoken('clip-04'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 11,
@@ -135,7 +130,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_eleni',
     format: 'video',
     themes: ['addiction', 'forgiveness'],
-    media: { clip: 'clip-05', processing: 'ready' },
+    media: spoken('clip-05'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 14,
@@ -152,7 +147,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_eleni',
     format: 'video',
     themes: ['relationships'],
-    media: { clip: 'clip-06', processing: 'ready' },
+    media: spoken('clip-06'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 17,
@@ -168,7 +163,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_tomasz',
     format: 'video',
     themes: ['waiting'],
-    media: { clip: 'clip-07', processing: 'ready' },
+    media: spoken('clip-07'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 20,
@@ -200,11 +195,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_daniel',
     format: 'video',
     themes: ['doubt'],
-    media: {
-      clip: 'clip-03',
-      processing: 'ready',
-      placeholder: '00000000-0000-0000-0000-00000000a009',
-    },
+    media: spokenPlaceholder('clip-03', '00000000-0000-0000-0000-00000000a009'),
     status: 'pending',
   },
   {
@@ -218,11 +209,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_joon',
     format: 'video',
     themes: ['grief', 'loss'],
-    media: {
-      clip: 'clip-05',
-      processing: 'ready',
-      placeholder: '00000000-0000-0000-0000-00000000a010',
-    },
+    media: spokenPlaceholder('clip-05', '00000000-0000-0000-0000-00000000a010'),
     status: 'sent_back',
     reviews: [{ decision: 'request_changes', feedback: FEEDBACK_CHANGES }],
   },
@@ -237,11 +224,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_ruth',
     format: 'video',
     themes: ['parenting'],
-    media: {
-      clip: 'clip-06',
-      processing: 'ready',
-      placeholder: '00000000-0000-0000-0000-00000000a011',
-    },
+    media: spokenPlaceholder('clip-06', '00000000-0000-0000-0000-00000000a011'),
     status: 'editing',
   },
   {
@@ -269,20 +252,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_ruth',
     format: 'video',
     themes: ['hope'],
-    media: {
-      clip: 'clip-11',
-      processing: 'ready',
-      transcript: [
-        {
-          startMs: 0,
-          text: 'These are test captions. Nobody said these words.',
-        },
-      ],
-      captions: {
-        language: 'en',
-        vtt: 'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nThese are test captions. Nobody said these words.\n',
-      },
-    },
+    media: spoken('clip-11'),
     status: 'pending',
   },
 
@@ -297,7 +267,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_tomasz',
     format: 'audio',
     themes: ['depression', 'hope'],
-    media: { clip: 'clip-08', processing: 'ready' },
+    media: spoken('clip-08'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 3,
@@ -311,7 +281,7 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_grace',
     format: 'audio',
     themes: ['peace'],
-    media: { clip: 'clip-09', processing: 'ready' },
+    media: spoken('clip-09'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 9,
@@ -327,13 +297,13 @@ const STORIES: StoryFixture[] = [
     submitter: 'seed_eleni',
     format: 'audio',
     themes: ['grief', 'faith', 'healing'],
-    media: { clip: 'clip-10', processing: 'ready' },
+    media: spoken('clip-10'),
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 24,
   },
 
-  // ------------------------------------------------------------- written (11)
+  // ------------------------------------------------------------- written (12)
   {
     id: 'seed_w01',
     slug: 'test-written-portrait-image',
@@ -508,6 +478,25 @@ const STORIES: StoryFixture[] = [
     format: 'written',
     themes: ['faith'],
     status: 'draft',
+  },
+  {
+    // Pixel art: single-pixel detail and few colours, to see how the site scales it.
+    id: 'seed_w12',
+    slug: 'test-written-pixel-art',
+    title: 'Test written story with pixel art',
+    description: 'Dummy written story with a small drawing made of pixels.',
+    body: dummyText(560, 4),
+    bylineName: 'Grace (test)',
+    submitter: 'seed_grace',
+    format: 'written',
+    themes: ['peace', 'hope'],
+    image: {
+      file: 'image-06',
+      processing: 'ready',
+    },
+    status: 'approved',
+    reviews: [{ decision: 'approve' }],
+    publishedDaysAgo: 4,
   },
 ];
 

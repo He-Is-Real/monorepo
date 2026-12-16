@@ -86,7 +86,7 @@ describe('Bunny uploads', () => {
     });
   const video = (fields: Partial<StreamVideo>): StreamVideo => ({
     guid: 'g1',
-    title: 'dev-seed/clip-01',
+    title: clipTitle('clip-01'),
     status: 4,
     width: 360,
     height: 640,
@@ -98,7 +98,10 @@ describe('Bunny uploads', () => {
   it('finds a clip by its exact title, with the library key in the header only', async () => {
     const http = vi.fn(async () =>
       json({
-        items: [video({}), video({ guid: 'g2', title: 'dev-seed/clip-010' })],
+        items: [
+          video({}),
+          video({ guid: 'g2', title: `${clipTitle('clip-01')}0` }),
+        ],
       }),
     );
     const found = await new Bunny(
@@ -108,7 +111,7 @@ describe('Bunny uploads', () => {
     expect(found.map((v) => v.guid)).toEqual(['g1']);
     const [url, init] = http.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(
-      'https://video.bunnycdn.com/library/123/videos?search=dev-seed%2Fclip-01&itemsPerPage=100',
+      'https://video.bunnycdn.com/library/123/videos?search=dev-seed%2Fclip-01-r2&itemsPerPage=100',
     );
     expect(url).not.toContain('key');
     expect((init.headers as Record<string, string>)['AccessKey']).toBe(
