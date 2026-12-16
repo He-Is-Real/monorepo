@@ -8,6 +8,7 @@ import {
 } from '@heisreal/story-filters';
 import { ApiUserProblem, NotSignedIn, StaleVersion } from '@/lib/api-user';
 import type { MediaPlayback, StoryImage } from '@/lib/public-stories';
+import { timeByServer } from '@/lib/server-clock';
 
 /**
  * The moderators' list's states (Joel 2026-11-14): every story that isn't public, one at a
@@ -280,7 +281,7 @@ const ukDay = new Intl.DateTimeFormat('en-GB', {
  * "14:05" today, else "13 November 2026 at 14:05" (UK time). Rounded up to the next whole minute,
  * so it never names a time before the database's deadline (14:05:59 reads "from 14:06").
  */
-function fromTime(iso: string, now = new Date()): string {
+function fromTime(iso: string, now = new Date(timeByServer())): string {
   const at = new Date(Math.ceil(Date.parse(iso) / 60_000) * 60_000);
   return ukDay.format(at) === ukDay.format(now)
     ? timeOnly.format(at)

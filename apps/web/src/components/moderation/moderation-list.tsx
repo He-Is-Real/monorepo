@@ -27,6 +27,7 @@ import {
 import { TextLink } from '@/components/page/text-link';
 import type { ApiUser } from '@/lib/api-user';
 import type { ThemeCategory } from '@/lib/browse';
+import { timeByServer } from '@/lib/server-clock';
 import {
   activeFilters,
   FORMAT_LABEL,
@@ -157,7 +158,7 @@ function Filtered({
           status: 'ready',
           items: p.data,
           next: p.nextCursor,
-          now: Date.now(),
+          now: timeByServer(),
         });
       },
       (err: unknown) => {

@@ -1,3 +1,4 @@
+import { pageSentAt } from '@/lib/server-clock';
 import { ApiUserProblem } from '@/lib/api-user';
 import { decisionRefusal } from './moderation-api';
 
@@ -29,5 +30,15 @@ describe('decisionRefusal: approval waits', () => {
     expect(refusal('2026-11-02T00:05:59Z')).toMatch(
       /2 November 2026 at 00:06\.$/,
     );
+  });
+
+  it('says the day unless it is today by our server’s clock, whatever the device’s is set to', () => {
+    // Our server: 31 October. The device, a day fast: 1 November.
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-01T13:30:00Z'));
+    pageSentAt(Date.parse('2026-10-31T13:30:00Z'));
+    expect(refusal('2026-11-01T14:05:59Z')).toMatch(
+      /1 November 2026 at 14:06\.$/,
+    );
+    expect(refusal('2026-10-31T14:05:59Z')).toMatch(/from 14:06\.$/);
   });
 });

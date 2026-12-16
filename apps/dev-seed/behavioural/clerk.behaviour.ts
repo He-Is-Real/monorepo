@@ -1,6 +1,8 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
 import {
+  clerkEdgeProblems,
   clerkEmailBox,
+  codeSent,
   expectClerkEdges,
   expectClerkTargetsFullSize,
   expectFitsScreen,
@@ -10,6 +12,10 @@ import {
 // Moved from the web e2e suite (Codex review of #72, round 3): that suite runs without the
 // network (local equals CI), with a stand-in for Clerk's Sign in, so the real one is checked
 // here, on the deployed site, after each deploy.
+
+// account.behaviour.ts's test user, for the email code step: no email is sent to a `+clerk_test`
+// address, and no code is typed here, so nobody is signed in.
+const TEST_USER = 'behavioural+clerk_test@example.com';
 
 async function expectFullSizeTarget(page: Page, name: string) {
   const button = page.getByRole('link', { name });
@@ -78,6 +84,61 @@ for (const viewport of [
     });
   }
 }
+
+// One sign-in measured four ways, not four sign-ins: Clerk allows five to be started in 10 s from
+// one address, and account.behaviour.ts starts two beside these.
+test('Clerk’s email code boxes have edges of 3:1 or more, light and dark, at 320 and 1280 px (REQ-LOOK-051)', async ({
+  page,
+}) => {
+  await page.goto('/sign-in');
+  await (await clerkEmailBox(page)).fill(TEST_USER);
+  const sent = codeSent(page);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  expect((await sent).ok()).toBe(true);
+  await expect(page.getByLabel(/verification code/i)).toBeVisible();
+  const problems: string[] = [];
+  const cards = { light: new Set<string>(), dark: new Set<string>() };
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize(viewport);
+      await expect(page.locator('.cl-otpCodeFieldInput')).toHaveCount(6);
+      // The site follows the browser's change a moment later, and Clerk then fades from one
+      // colour to the other: measured once both are over.
+      await expect(page.locator('html')).toHaveClass(
+        colorScheme === 'dark' ? /(^|\s)dark(\s|$)/ : /^(?!.*(^|\s)dark(\s|$))/,
+      );
+      await page.evaluate(() =>
+        Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a instanceof CSSTransition)
+            .map((a) => a.finished),
+        ),
+      );
+      cards[colorScheme].add(
+        await page
+          .locator('.cl-card')
+          .evaluate((e) => getComputedStyle(e).backgroundColor),
+      );
+      const found = await clerkEdgeProblems(page, [
+        ['a code box', '.cl-otpCodeFieldInput'],
+      ]);
+      problems.push(
+        ...found.map((p) => `${viewport.width} px, ${colorScheme}: ${p}`),
+      );
+    }
+  }
+  expect(cards.light.size, 'one card colour in light').toBe(1);
+  expect(cards.dark.size, 'one card colour in dark').toBe(1);
+  expect(cards.dark, 'the card changed between light and dark').not.toEqual(
+    cards.light,
+  );
+  expect(problems, 'Clerk edges under 3:1 (WCAG 1.4.11)').toEqual([]);
+});
 
 test.describe('as a real visitor’s browser', () => {
   // Clerk turns its telemetry off for automated browsers (navigator.webdriver) and robot user

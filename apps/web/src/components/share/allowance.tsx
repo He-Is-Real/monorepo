@@ -1,4 +1,5 @@
 import { Text } from '@heisreal/web-ui';
+import { timeByServer } from '@/lib/server-clock';
 import type { SubmissionLimits } from './share-api';
 
 /**
@@ -22,7 +23,7 @@ export function weekLeft(
 export function waitUntil(at: string | null): Date | null {
   if (!at) return null;
   const when = new Date(at);
-  return when.getTime() > Date.now() ? when : null;
+  return when.getTime() > timeByServer() ? when : null;
 }
 
 const whenFormat = new Intl.DateTimeFormat('en-GB', {

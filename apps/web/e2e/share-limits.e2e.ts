@@ -20,7 +20,8 @@ import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // them meet an error. Each test is its own person.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
-const DAY = 24 * 3600 * 1000;
+const HOUR = 3600 * 1000;
+const DAY = 24 * HOUR;
 const TEXT =
   'I was lost for years, and I did not think anyone could reach me. '.repeat(5);
 /** "from Tuesday 4 November at 14:30" */
@@ -162,6 +163,38 @@ test.describe('behaviour', () => {
     );
     await expectNoHorizontalOverflow(page);
   });
+
+  // When the next upload may start is our server's time: what the device's clock is set to says
+  // nothing about it. Set slow, the page went on holding the person back; set fast, it let them
+  // start early and the upload was refused.
+  for (const [clock, hours] of [
+    ['slow', -2],
+    ['fast', 2],
+  ] as const) {
+    test(`on a device whose clock is 2 hours ${clock}, a video story waits until the next upload may start, and no longer (REQ-SHR-047)`, async ({
+      page,
+      request,
+    }) => {
+      // The oldest of the 5 leaves the 7 days in an hour.
+      await person(page, request, {
+        uploadsAgo: [7 * DAY - HOUR, ...[1, 2, 3, 4].map((d) => d * DAY)],
+      });
+      await page.clock.install({ time: Date.now() + hours * HOUR });
+      await page.goto(SHARE);
+      await pick(page, 'Upload a video file');
+      const start = page.getByRole('button', { name: 'Share my video' });
+      const held = thisWeek(page).getByText(/You can upload your video from/);
+      await expect(held).toBeVisible();
+      await expect(start).toBeDisabled();
+
+      await page.clock.fastForward('01:05:00');
+      // The page looks at the time again when something on it changes.
+      await pick(page, 'Upload an audio file');
+      await pick(page, 'Upload a video file');
+      await expect(start).toBeEnabled();
+      await expect(held).toHaveCount(0);
+    });
+  }
 
   test('each upload counts at once: the number left goes down, and the last one holds the next file (REQ-SHR-046)', async ({
     page,
