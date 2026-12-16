@@ -205,12 +205,15 @@ export async function watchStoriesOpening(page: Page) {
 }
 
 /**
- * Records what a list's "loaded" live region (`[data-more-loaded]`) says, each change in turn,
- * from now on. Read with the function returned. Screen readers announce a change only, so a
+ * Records what a live region (a list's "loaded" one unless `region` says another) says, each
+ * change in turn, from now on. Read with the function returned. Screen readers announce a change only, so a
  * page loaded after another must take it through something else (empty) and back.
  */
-export async function recordAnnouncements(page: Page) {
-  await page.locator('main [data-more-loaded]').evaluate((el) => {
+export async function recordAnnouncements(
+  page: Page,
+  region = 'main [data-more-loaded]',
+) {
+  await page.locator(region).evaluate((el) => {
     const said: string[] = [];
     (window as unknown as { announced: string[] }).announced = said;
     new MutationObserver(() => {

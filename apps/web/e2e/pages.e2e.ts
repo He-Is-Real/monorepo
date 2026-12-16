@@ -897,6 +897,37 @@ test.describe('a story that can’t be read', () => {
     await expect(page).toHaveURL(new RegExp(`/stories/${slug}$`));
     expect(await samePage()).toBe(true);
   });
+
+  test('a screen reader hears each Try again that fails, the same words every time, then the story’s title (REQ-LOOK-046, REQ-ERR-001)', async ({
+    page,
+    request,
+  }) => {
+    const { slug, answer } = await storyDown(request);
+    await page.goto(`/stories/${slug}`);
+    await storyFailed(page);
+    const tryAgain = page.getByRole('link', { name: 'Try again' });
+    const region = page.locator('main [data-tried-again]');
+    await expect(region).toHaveRole('alert');
+    await expect(region).toHaveText('');
+    const said = await recordAnnouncements(page, 'main [data-tried-again]');
+    const MESSAGE = 'Something went wrong. Please try again later.';
+    for (let tries = 1; tries <= 3; tries++) {
+      await tryAgain.click();
+      // Emptied first, so the same words are a change, which is what is announced.
+      await expect
+        .poll(async () => (await said()).filter(Boolean))
+        .toEqual(Array(tries).fill(MESSAGE));
+    }
+    expect((await said()).length).toBeGreaterThanOrEqual(5);
+
+    await answer();
+    await tryAgain.click();
+    await storyShown(page, slug);
+    // Next's own announcer, as for any move to another page.
+    await expect(page.locator('#__next-route-announcer__')).toContainText(
+      `Hide test story ${slug}`,
+    );
+  });
 });
 
 test.describe('without JavaScript', () => {
