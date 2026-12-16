@@ -456,6 +456,8 @@ for (const [slug, title, format, publishedAt] of [
   });
 }
 const reads = new Map();
+/** A test's own stories (`hide-test-…`) that can't be read until it says so, on every port. */
+const storiesDown = new Set();
 
 /** Listed (as cards) but not readable: the story was hidden, or the API is failing. */
 const UNREADABLE = {
@@ -1055,6 +1057,17 @@ const handler = (mode) => (req, res) => {
     res.writeHead(204);
     return res.end();
   }
+  // `POST /__test/story-down?slug=` as if api-public-read failed for that story; `story-up` ends it.
+  const downHook = /^\/__test\/story-(down|up)$/.exec(url.pathname);
+  if (downHook && req.method === 'POST') {
+    const slug = url.searchParams.get('slug') ?? '';
+    if (!/^hide-test-/.test(slug))
+      return problem(res, 400, 'validation_failed');
+    if (downHook[1] === 'down') storiesDown.add(slug);
+    else storiesDown.delete(slug);
+    res.writeHead(204);
+    return res.end();
+  }
   if (hook && req.method === 'POST') {
     const slug = url.searchParams.get('slug') ?? '';
     if (hook[1] === 'hide') hiddenOn[mode].add(slug);
@@ -1115,7 +1128,8 @@ const handler = (mode) => (req, res) => {
     );
   }
   if (match) reads.set(match[1], (reads.get(match[1]) ?? 0) + 1);
-  const unreadable = match && UNREADABLE[match[1]];
+  const unreadable =
+    match && (storiesDown.has(match[1]) ? 503 : UNREADABLE[match[1]]);
   if (unreadable === 'restarting') return restarting(res);
   if (unreadable === 503) {
     res.writeHead(503, { 'content-type': 'application/problem+json' });

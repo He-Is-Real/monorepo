@@ -6,7 +6,10 @@ import { withReference } from '@/components/errors/problem';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useMemo } from 'react';
-import { useAccountState } from '@/components/auth/account-bootstrap';
+import {
+  readAccount,
+  useAccountState,
+} from '@/components/auth/account-bootstrap';
 import {
   type Account,
   type ApiUser,
@@ -204,7 +207,7 @@ export function AdminAccess({
         role="alert"
         reference={account.reference}
         noAnswer={account.noAnswer}
-        onTryAgain={() => window.location.reload()}
+        onTryAgain={readAccount}
       />
     );
   }

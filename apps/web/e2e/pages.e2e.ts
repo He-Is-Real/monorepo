@@ -6,6 +6,8 @@ import {
   test,
 } from './policy-watch';
 import { randomUUID } from 'node:crypto';
+import type { APIRequestContext } from '@playwright/test';
+import { BEHAVIOUR_DEVICES } from './devices';
 import {
   browseFilters,
   chooseOption,
@@ -837,6 +839,97 @@ test.describe('story pages and failures the stub can stage', () => {
   });
 });
 
+/** A story of the test's own that can't be read until `answer`. */
+async function storyDown(request: APIRequestContext) {
+  const slug = `hide-test-${randomUUID()}`;
+  const hook = async (path: string) =>
+    expect(
+      (await request.post(`${STUB_URL}/__test/${path}?slug=${slug}`)).status(),
+    ).toBe(204);
+  await hook('story');
+  await hook('story-down');
+  return { slug, answer: () => hook('story-up') };
+}
+const storyShown = (page: Page, slug: string) =>
+  expect(
+    page.getByRole('heading', { level: 1, name: `Hide test story ${slug}` }),
+  ).toBeVisible();
+const storyFailed = (page: Page) =>
+  expect(
+    page.getByRole('heading', { level: 1, name: 'Something went wrong' }),
+  ).toBeVisible();
+
+test.describe('a story that can’t be read', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'behaviour devices',
+    );
+  });
+
+  test('Try again reads it again without loading the page anew: the same message with a new reference while it fails, then the story (REQ-ERR-001, REQ-ERR-008, REQ-SAV-008)', async ({
+    page,
+    request,
+  }) => {
+    const { slug, answer } = await storyDown(request);
+    await page.goto(`/stories/${slug}`);
+    await storyFailed(page);
+    // Gone with any full page load.
+    await page.evaluate(() => Object.assign(window, { samePage: true }));
+    const samePage = () => page.evaluate(() => 'samePage' in window);
+    const reference = page.locator('main [data-reference-value]');
+    const first = await reference.innerText();
+    const tryAgain = page.getByRole('link', { name: 'Try again' });
+
+    await tryAgain.click();
+    await expect(reference).not.toHaveText(first);
+    await storyFailed(page);
+    await expect(tryAgain).toBeVisible();
+    expect(await samePage()).toBe(true);
+
+    await answer();
+    await tryAgain.click();
+    await storyShown(page, slug);
+    await expect(
+      page.getByRole('heading', { name: 'Something went wrong' }),
+    ).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/stories/${slug}$`));
+    expect(await samePage()).toBe(true);
+  });
+
+  test('a screen reader hears each Try again that fails, the same words every time, then the story’s title (REQ-LOOK-046, REQ-ERR-001)', async ({
+    page,
+    request,
+  }) => {
+    const { slug, answer } = await storyDown(request);
+    await page.goto(`/stories/${slug}`);
+    await storyFailed(page);
+    const tryAgain = page.getByRole('link', { name: 'Try again' });
+    const region = page.locator('main [data-tried-again]');
+    await expect(region).toHaveRole('alert');
+    await expect(region).toHaveText('');
+    const said = await recordAnnouncements(page, 'main [data-tried-again]');
+    const MESSAGE = 'Something went wrong. Please try again later.';
+    for (let tries = 1; tries <= 3; tries++) {
+      await tryAgain.click();
+      // Emptied first, so the same words are a change, which is what is announced.
+      await expect
+        .poll(async () => (await said()).filter(Boolean))
+        .toEqual(Array(tries).fill(MESSAGE));
+    }
+    expect((await said()).length).toBeGreaterThanOrEqual(5);
+
+    await answer();
+    await tryAgain.click();
+    await storyShown(page, slug);
+    // Next's own announcer, as for any move to another page.
+    await expect(page.locator('#__next-route-announcer__')).toContainText(
+      `Hide test story ${slug}`,
+    );
+  });
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
   // eslint-disable-next-line no-empty-pattern
@@ -864,6 +957,18 @@ test.describe('without JavaScript', () => {
         (await page.getByRole(role).boundingBox())?.y ?? -1;
       expect(await top('banner')).toBeLessThan(await top('main'));
     }
+  });
+
+  test('a story that can’t be read: Try again is a link that loads it again (REQ-ERR-001)', async ({
+    page,
+    request,
+  }) => {
+    const { slug, answer } = await storyDown(request);
+    await page.goto(`/stories/${slug}`);
+    await storyFailed(page);
+    await answer();
+    await page.getByRole('link', { name: 'Try again' }).click();
+    await storyShown(page, slug);
   });
 
   test('“Show more stories” links to the next page while there is one (REQ-BRW-029)', async ({
