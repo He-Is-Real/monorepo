@@ -1,6 +1,6 @@
 /**
  * Uploads the dummy media to the DEV Bunny library and storage zone, once: each clip is
- * found again by its title (`dev-seed/<id>`) and each image by its path (`dev-seed/<id>.webp`),
+ * found again by its title (`dev-seed/<id>-<CLIPS_REVISION>`) and each image by its path (`dev-seed/<id>.webp`),
  * and only what's missing is uploaded, so running it again uploads nothing. It records Bunny's
  * video ids and encode results (size, duration) in src/app/bunny-media.json, which you commit;
  * the dev-seed Job reads only that file and never talks to Bunny.
@@ -9,7 +9,11 @@
  * from Secret Manager, which only developers and tf-bunny can read):
  *
  *   pnpm nx run dev-seed:generate-media
+ *   pnpm nx run dev-seed:transcribe-media
  *   pnpm nx run dev-seed:upload-media --args="--library-id <dev Stream library id> [--dry-run]"
+ *
+ * New files for the clips: change CLIPS_REVISION (src/app/media.ts), so they go up beside the old
+ * ones. The deployed site plays the old videos until the new record is live; delete them then.
  *
  * The library id: `tools/scripts/tf.sh bunny output bunny` (stream_library_id). Prints ids,
  * sizes and statuses, never a key.
@@ -25,7 +29,9 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { SecretsService } from '@heisreal/secrets';
+import { BunnyCaptionsApi, syncCaptions } from '@heisreal/story-cards/captions';
 import { DEV_PROJECT } from '../app/config';
+import { DATASET } from '../app/dataset';
 import {
   type BunnyMedia,
   CLIPS,
@@ -72,9 +78,10 @@ async function main(): Promise<void> {
     new SecretManagerServiceClient(),
     DEV_PROJECT,
   );
+  const libraryKey = await secrets.get('bunny-stream-api-key');
   const bunny = new Bunny({
     libraryId,
-    libraryKey: await secrets.get('bunny-stream-api-key'),
+    libraryKey,
     storageZone: STORAGE_ZONE,
     storagePassword: await secrets.get('bunny-storage-password'),
     storageHost: STORAGE_HOST,
@@ -107,6 +114,12 @@ async function main(): Promise<void> {
     const image = await uploadImage(bunny, id, spec, dryRun);
     if (image) media.images[id] = image;
   }
+
+  await putCaptions(
+    new BunnyCaptionsApi(libraryId, async () => libraryKey),
+    media,
+    dryRun,
+  );
 
   if (dryRun) {
     console.log('Dry run: bunny-media.json not changed.');
@@ -163,6 +176,37 @@ async function uploadClip(
   const clip = recordClip(id, spec, video);
   console.log(`${title}: ${JSON.stringify(clip)}`);
   return clip;
+}
+
+/**
+ * The captions of the published stories' clips, where Bunny lacks them (REQ-TRN-022): the reset
+ * never talks to Bunny, so without this the nightly run would put each right and log an error.
+ */
+async function putCaptions(
+  captionsApi: BunnyCaptionsApi,
+  { clips }: BunnyMedia,
+  dryRun: boolean,
+): Promise<void> {
+  for (const { status, media } of DATASET.stories) {
+    if (status !== 'approved' || !media?.captions) continue;
+    const { clip, captions } = media;
+    if (dryRun) {
+      console.log(`${clipTitle(clip)}: would put its captions at Bunny`);
+      continue;
+    }
+    const videoId = clips[clip]?.videoId;
+    if (!videoId) throw new Error(`${clip} has no video for its captions`);
+    const report = await syncCaptions(
+      captionsApi,
+      { videoId, captions },
+      { reason: 'transcript', upload: 'if_missing' },
+    );
+    if (report.outcome !== 'ok' && report.outcome !== 'unchanged')
+      throw new Error(
+        `${clip}: its captions aren't at Bunny (${report.failure_code ?? report.outcome})`,
+      );
+    console.log(`${clipTitle(clip)}: captions ${report.outcome}`);
+  }
 }
 
 /** One image: uploaded unless already stored. Its record, or undefined on a dry run that would upload. */

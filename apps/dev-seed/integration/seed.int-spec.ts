@@ -5,6 +5,7 @@ import {
   type TestDatabase,
 } from '@heisreal/database/integration-testing';
 import { ERASE_ACCOUNT } from '@heisreal/database';
+import { captionsWantedForVideo } from '@heisreal/story-cards/captions-store';
 import type { Surreal } from 'surrealdb';
 import { CAPTIONS_STORY, DATASET } from '../src/app/dataset';
 import bunnyMedia from '../src/app/bunny-media.json';
@@ -97,6 +98,20 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
     expect(
       await rows(migrator, 'SELECT VALUE id FROM mediaJob WHERE doneAt = NONE'),
     ).toEqual([]);
+  });
+
+  it('leaves the nightly run captions for each published video and audio story, and none for another (REQ-TRN-022)', async () => {
+    const uploads = fakeUploads();
+    const housekeeping = await t.service('housekeeping');
+    for (const { slug, status, media } of DATASET.stories) {
+      const videoId = media && uploads.clips[media.clip]?.videoId;
+      if (!media || !videoId || media.placeholder) continue;
+      const wanted = await captionsWantedForVideo(housekeeping, videoId);
+      expect(wanted, slug).toEqual({
+        videoId,
+        captions: status === 'approved' ? media.captions : null,
+      });
+    }
   });
 
   it('gives every story its own file rows; the stories never public share no upload, through placeholders (R12; Codex, #188 review)', async () => {

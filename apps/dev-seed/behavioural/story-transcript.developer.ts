@@ -1,7 +1,6 @@
 import { expect, type Page, test } from '@heisreal/policy-watch';
-import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { captionFile, printTimes, secondsUntil } from './caption-file';
 import {
   devDatabaseViewer,
@@ -10,7 +9,8 @@ import {
 } from './dev-database';
 import { expectNoDeployUnderWay, failingOnReset } from './dev-reset';
 import { approve, takeDown } from './moderate';
-import { runCommand } from './run-command';
+import { runCommand } from '../src/media/run-command';
+import { speak } from '../src/media/speak';
 import {
   cleanUp,
   PROCESSING_WAIT_MS,
@@ -46,9 +46,6 @@ import { signInAsStaff } from './staff-session';
 const SENTENCE =
   'Hello. This is a test of the speech recogniser. It runs on the Raspberry Pi.';
 const HEARD = ['hello', 'test', 'raspberry'];
-/** smoke-test.sh's base: Debian's espeak-ng, pinned by digest. */
-const SPEAKER_IMAGE =
-  'docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016';
 /**
  * From sending to the transcript and captions stored: Bunny's processing, the queue and the
  * recogniser on the Pi, which takes about as long as the file plays once its model is loaded:
@@ -62,15 +59,6 @@ const APPROVABLE_AFTER_MS = 61 * 60_000;
  * storage and to a viewer (caption-file.ts).
  */
 const CAPTION_WATCH_MS = 2 * 60_000;
-/** Speaking the sentence: Podman may first pull the image, and apt installs espeak-ng. */
-const SPEAKER_WAIT_MS = 5 * 60_000;
-/**
- * The speaker container's own lifetime, a little under SPEAKER_WAIT_MS: killing `podman run` at its
- * deadline leaves the container running, so Podman kills the container itself first.
- */
-const SPEAKER_CONTAINER_S = SPEAKER_WAIT_MS / 1000 - 30;
-/** Force-removing the speaker container. */
-const REMOVE_WAIT_MS = 30_000;
 /** ffmpeg makes a few seconds of video. */
 const FFMPEG_WAIT_MS = 2 * 60_000;
 
@@ -88,54 +76,15 @@ interface MyDataFile {
   }[];
 }
 
-/** Force-removes the container `name`, if it is still there. */
-async function removeContainer(name: string) {
-  await runCommand(
-    'podman',
-    ['rm', '--force', '--ignore', '--time', '0', name],
-    {
-      what: 'removing the speaker container',
-      timeoutMs: REMOVE_WAIT_MS,
-    },
-  );
-}
-
 /** A few seconds of clear speech over a black picture, as `story.mp4` next to `wavPath`. */
 async function makeSpokenClip(wavPath: string, clip: string) {
-  const folder = dirname(wavPath);
-  const name = `heisreal-speaker-${randomUUID()}`;
-  const speaking = runCommand(
-    'podman',
-    [
-      'run',
-      '--rm',
-      '--name',
-      name,
-      '--timeout',
-      String(SPEAKER_CONTAINER_S),
-      '-v',
-      `${folder}:/out:Z`,
-      SPEAKER_IMAGE,
-      'sh',
-      '-c',
-      'set -e; export DEBIAN_FRONTEND=noninteractive; ' +
-        'apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends espeak-ng >/dev/null 2>&1; ' +
-        `espeak-ng -v en-gb -s 140 -w /out/speech.wav "$0"; chmod 644 /out/speech.wav`,
-      SENTENCE,
-    ],
+  await speak(dirname(wavPath), [
     {
-      what: 'speaking the sentence with espeak-ng',
-      timeoutMs: SPEAKER_WAIT_MS,
+      file: basename(wavPath),
+      voice: { name: 'en-gb', wordsPerMinute: 140, pitch: 50 },
+      says: [SENTENCE],
     },
-  );
-  // Whatever happened, leave no container behind; a failure to speak is the error that matters.
-  try {
-    await speaking;
-  } catch (err) {
-    await removeContainer(name).catch(() => undefined);
-    throw err;
-  }
-  await removeContainer(name);
+  ]);
   await runCommand(
     'ffmpeg',
     [

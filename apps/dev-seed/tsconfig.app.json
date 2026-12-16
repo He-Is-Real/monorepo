@@ -6,6 +6,7 @@
     "rootDir": "src",
     "tsBuildInfoFile": "out-tsc/app/tsconfig.app.tsbuildinfo",
     "resolveJsonModule": true,
+    "esModuleInterop": true,
     "target": "es2022",
     "strictNullChecks": true,
     "noImplicitAny": true,

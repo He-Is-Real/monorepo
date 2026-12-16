@@ -113,6 +113,13 @@
           "cwd": "{workspaceRoot}"
         }
       },
+      "transcribe-media": {
+        "executor": "nx:run-commands",
+        "options": {
+          "command": "SWC_NODE_PROJECT=apps/dev-seed/tsconfig.app.json node -r @swc-node/register apps/dev-seed/src/media/transcribe.ts",
+          "cwd": "{workspaceRoot}"
+        }
+      },
       "upload-media": {
         "executor": "nx:run-commands",
         "options": {

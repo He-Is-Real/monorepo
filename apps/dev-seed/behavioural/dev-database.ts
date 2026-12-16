@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { Surreal } from 'surrealdb';
 import { DEV_PROJECT } from '../src/app/config';
 import { CAPTIONS_STORY } from '../src/app/dataset';
-import { runCommand } from './run-command';
+import { runCommand } from '../src/media/run-command';
 
 // A read-only look at dev's database for the developer tests, through the `backup` login: a
 // system VIEWER (infra/k8s/surrealdb/README.md) that changes nothing. It goes the way the media

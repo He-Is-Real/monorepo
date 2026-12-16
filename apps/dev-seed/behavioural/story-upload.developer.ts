@@ -8,7 +8,7 @@ import {
   submitForReview,
   watchShare,
 } from './share-story';
-import { runCommand } from './run-command';
+import { runCommand } from '../src/media/run-command';
 
 // A video story end to end on dev (M2 plan PR 7): a Clerk test user shares a real 2-second clip
 // at /share, which api-user creates at Bunny Stream and signs, the browser uploads by TUS and

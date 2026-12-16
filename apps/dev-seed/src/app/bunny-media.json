@@ -2,78 +2,78 @@
   "libraryId": "789855",
   "clips": {
     "clip-01": {
-      "videoId": "9af0534e-4ae2-4511-b52b-7c9ef4647960",
-      "thumbnailPath": "9af0534e-4ae2-4511-b52b-7c9ef4647960/thumbnail.jpg",
+      "videoId": "e6c6ea97-3461-4f70-850e-c5945c8e6643",
+      "thumbnailPath": "e6c6ea97-3461-4f70-850e-c5945c8e6643/thumbnail.jpg",
       "width": 360,
       "height": 640,
       "durationSeconds": 12
     },
     "clip-02": {
-      "videoId": "114422ac-1180-47f3-8276-d299ae0cfb27",
-      "thumbnailPath": "114422ac-1180-47f3-8276-d299ae0cfb27/thumbnail.jpg",
+      "videoId": "4072a035-e943-45a8-9ad2-fb4b8dbf800f",
+      "thumbnailPath": "4072a035-e943-45a8-9ad2-fb4b8dbf800f/thumbnail.jpg",
       "width": 360,
       "height": 780,
       "durationSeconds": 10
     },
     "clip-03": {
-      "videoId": "757db4b4-690b-4abb-934a-6795eaa47a95",
-      "thumbnailPath": "757db4b4-690b-4abb-934a-6795eaa47a95/thumbnail.jpg",
+      "videoId": "c79ed721-618a-4351-a88e-b9a2df9e788b",
+      "thumbnailPath": "c79ed721-618a-4351-a88e-b9a2df9e788b/thumbnail.jpg",
       "width": 640,
       "height": 360,
       "durationSeconds": 15
     },
     "clip-04": {
-      "videoId": "9983ee27-e084-4dc5-a9f8-c36bd8c19b67",
-      "thumbnailPath": "9983ee27-e084-4dc5-a9f8-c36bd8c19b67/thumbnail.jpg",
+      "videoId": "f07cef39-60a8-430e-9ab1-faf27430c170",
+      "thumbnailPath": "f07cef39-60a8-430e-9ab1-faf27430c170/thumbnail.jpg",
       "width": 768,
       "height": 320,
       "durationSeconds": 8
     },
     "clip-05": {
-      "videoId": "e0835786-9aeb-49a1-9a46-39c555846f4b",
-      "thumbnailPath": "e0835786-9aeb-49a1-9a46-39c555846f4b/thumbnail.jpg",
+      "videoId": "556be90b-5052-46c2-a0ad-17d868d05fdb",
+      "thumbnailPath": "556be90b-5052-46c2-a0ad-17d868d05fdb/thumbnail.jpg",
       "width": 480,
       "height": 480,
       "durationSeconds": 10
     },
     "clip-06": {
-      "videoId": "a98a341a-47ea-4924-91cf-f2b627ee0b79",
-      "thumbnailPath": "a98a341a-47ea-4924-91cf-f2b627ee0b79/thumbnail.jpg",
+      "videoId": "2fab2f96-0190-4047-95e6-510f5de2ddd9",
+      "thumbnailPath": "2fab2f96-0190-4047-95e6-510f5de2ddd9/thumbnail.jpg",
       "width": 360,
       "height": 640,
       "durationSeconds": 20
     },
     "clip-07": {
-      "videoId": "5dade996-dd3a-47f1-8be5-184ff4496c9c",
-      "thumbnailPath": "5dade996-dd3a-47f1-8be5-184ff4496c9c/thumbnail.jpg",
+      "videoId": "920b352e-464a-4f60-b144-c128c183d620",
+      "thumbnailPath": "920b352e-464a-4f60-b144-c128c183d620/thumbnail.jpg",
       "width": 640,
       "height": 360,
       "durationSeconds": 6
     },
     "clip-08": {
-      "videoId": "b0094cab-3dd2-4dd9-8f4b-b1cb4b51dc5e",
-      "thumbnailPath": "b0094cab-3dd2-4dd9-8f4b-b1cb4b51dc5e/thumbnail_f586db0c.jpg",
+      "videoId": "7be521b5-ebae-4a48-934c-2b3d16a62c3a",
+      "thumbnailPath": "7be521b5-ebae-4a48-934c-2b3d16a62c3a/thumbnail_90df8c09.jpg",
       "width": 1280,
       "height": 720,
       "durationSeconds": 12
     },
     "clip-09": {
-      "videoId": "b499bfe5-579e-4271-82d2-224dc725cc69",
-      "thumbnailPath": "b499bfe5-579e-4271-82d2-224dc725cc69/thumbnail_75887724.jpg",
+      "videoId": "c59061b4-8d2c-4ca9-83c5-2ea8d9591107",
+      "thumbnailPath": "c59061b4-8d2c-4ca9-83c5-2ea8d9591107/thumbnail_1fe313cb.jpg",
       "width": 1280,
       "height": 720,
       "durationSeconds": 15
     },
     "clip-10": {
-      "videoId": "230284c4-757a-46f2-be0a-2f1fff838e00",
-      "thumbnailPath": "230284c4-757a-46f2-be0a-2f1fff838e00/thumbnail_eb3627c6.jpg",
+      "videoId": "51835fd4-997a-4ec8-bb51-af860c7c5ff9",
+      "thumbnailPath": "51835fd4-997a-4ec8-bb51-af860c7c5ff9/thumbnail_f34994b7.jpg",
       "width": 1280,
       "height": 720,
       "durationSeconds": 20
     },
     "clip-11": {
-      "videoId": "f8ada68d-2de4-4c01-8d64-52edebda392a",
-      "thumbnailPath": "f8ada68d-2de4-4c01-8d64-52edebda392a/thumbnail.jpg",
+      "videoId": "1cb08fea-e64f-491d-a885-74b7351027db",
+      "thumbnailPath": "1cb08fea-e64f-491d-a885-74b7351027db/thumbnail.jpg",
       "width": 640,
       "height": 360,
       "durationSeconds": 6
@@ -104,6 +104,11 @@
       "path": "dev-seed/image-05.webp",
       "width": 1080,
       "height": 1350
+    },
+    "image-06": {
+      "path": "dev-seed/image-06.webp",
+      "width": 1000,
+      "height": 750
     }
   }
 }

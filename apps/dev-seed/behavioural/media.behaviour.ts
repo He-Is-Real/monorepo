@@ -98,6 +98,23 @@ test('a published video’s player and thumbnail links are signed, and only sign
   await expectStatus(request, `${thumb.origin}/${videoId}/playlist.m3u8`, 403);
 });
 
+test('every published story’s card picture loads (REQ-BRW-045)', async ({
+  request,
+}) => {
+  const published = DATASET.stories.filter((s) => s.status === 'approved');
+  const { data } = await (
+    await request.get(`${API_URL}/v1/stories?limit=50`)
+  ).json();
+  for (const { slug, format, image } of published) {
+    const card = data.find((c: { slug: string }) => c.slug === slug);
+    const url = card?.thumbnailUrl ?? card?.image?.url;
+    if (format === 'written' && !image) continue;
+    const res = await request.get(url, { headers, maxRedirects: 0 });
+    expect.soft(res.status(), slug).toBe(200);
+    expect.soft(res.headers()['content-type'], slug).toMatch(/^image\//);
+  }
+});
+
 test('a published audio story’s player link is signed', async ({ request }) => {
   const body = await publicStory(request, AUDIO.slug);
   const player = new URL(body.media[0].playbackUrl);

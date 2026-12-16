@@ -879,7 +879,7 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   [infra/terraform/README.md](../../infra/terraform/README.md), "Housekeeping") deletes them at
   03:30 London time. A video goes only if all of these hold:
   - it's a story video: its title is a story id, and it's in no collection. So site videos (the
-    `site-assets` collection) and dev-seed's clips (titled `dev-seed/clip-NN`) are never touched;
+    `site-assets` collection) and dev-seed's clips (titled `dev-seed/clip-NN-r<revision>`) are never touched;
   - Bunny made it more than 48 hours ago. An upload in progress, a draft that has just been given
     it, and a file row with no known outcome (settled by the person's retry within the
     Idempotency-Key's 24 hours) are left alone;

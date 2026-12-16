@@ -61,10 +61,9 @@ export interface StoryFixture {
    * story that is never public gets a row of its own under this made-up Bunny-style id
    * (`00000000-0000-0000-0000-<12 hex>`), with the clip's facts once processed and no file at
    * Bunny: nothing is uploaded or deleted there for it (a delete answers 404, which counts as done).
-   * `transcript`: the file's transcript as the transcript step would store it (REQ-TRN-007), made
-   * up, so dev has one to show on the story page (REQ-TRN-014).
-   * `captions`: the file's captions, made up the same way (REQ-TRN-013). They go to Bunny when the
-   * story is approved, on the clip's own video, so never with a placeholder.
+   * `transcript` and `captions`: the clip's, as the transcript step would store them once the story
+   * was sent (REQ-TRN-007, REQ-TRN-013). Captions go to Bunny while the story is published, on
+   * the clip's own video, so never with a placeholder.
    */
   media?: {
     clip: ClipId;

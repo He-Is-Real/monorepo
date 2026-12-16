@@ -1,6 +1,6 @@
 import type { Surreal } from 'surrealdb';
 import { lastReset } from './dev-database';
-import { runCommand } from './run-command';
+import { runCommand } from '../src/media/run-command';
 
 // "Reset dev data" deletes every story on dev, a running test's too, and it runs after every deploy.
 // A long test then sees its story vanish (a 404, "Something went wrong"), which looks like a bug in

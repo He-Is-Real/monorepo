@@ -639,8 +639,19 @@ describe('browse API over the dev dataset', () => {
       }
       // A video not transcribed (yet), and a written story.
       const v01 = approved.find((s) => s.id === 'seed_v01') as StoryFixture;
-      expect(v01.media?.transcript).toBeUndefined();
-      expect((await read(v01.slug)).transcript).toBeNull();
+      const setTranscript = (transcript?: unknown) =>
+        run(
+          migrator,
+          `UPDATE storyFile SET transcript = $transcript
+             WHERE story = story:seed_v01 RETURN NONE`,
+          { transcript },
+        );
+      await setTranscript(undefined);
+      try {
+        expect((await read(v01.slug)).transcript).toBeNull();
+      } finally {
+        await setTranscript(v01.media?.transcript);
+      }
       const written = approved.find(
         (s) => s.format === 'written',
       ) as StoryFixture;

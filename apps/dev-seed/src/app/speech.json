@@ -1,0 +1,142 @@
+{
+  "clip-01": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This is a test voice for the first dummy video. The picture is tall and narrow. Nothing here is a real story."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:03.006\nThis is a test voice for the first dummy video.\n\n00:00:03.298 --> 00:00:05.182\nThe picture is tall and narrow.\n\n00:00:05.442 --> 00:00:07.262\nNothing here is a real story.\n"
+    }
+  },
+  "clip-02": {
+    "transcript": [
+      {
+        "startMs": 402,
+        "text": "Hello. A computer is reading these words. This dummy video is taller than most phones."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.402 --> 00:00:00.862\nHello.\n\n00:00:01.186 --> 00:00:03.326\nA computer is reading these words.\n\n00:00:03.650 --> 00:00:06.462\nThis dummy video is taller than most phones.\n"
+    }
+  },
+  "clip-03": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This is the second dummy video. A computer made this voice. No person said these words. They are here to test the transcript."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:02.014\nThis is the second dummy video.\n\n00:00:02.242 --> 00:00:03.870\nA computer made this voice.\n\n00:00:04.130 --> 00:00:05.950\nNo person said these words.\n\n00:00:06.210 --> 00:00:07.998\nThey are here to test the transcript.\n"
+    }
+  },
+  "clip-04": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This is a very wide test video. The voice is made by a computer."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:02.238\nThis is a very wide test video.\n\n00:00:02.562 --> 00:00:04.446\nThe voice is made by a computer.\n"
+    }
+  },
+  "clip-05": {
+    "transcript": [
+      {
+        "startMs": 290,
+        "text": "This test video is a square. A computer is reading a test sentence. That is all it has to say."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.290 --> 00:00:02.302\nThis test video is a square.\n\n00:00:02.658 --> 00:00:05.278\nA computer is reading a test sentence.\n\n00:00:05.666 --> 00:00:07.422\nThat is all it has to say.\n"
+    }
+  },
+  "clip-06": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This test video has a title in other languages. The computer voice is still in English. These are only test words, and they do not mean anything. The computer will keep reading for a little longer, to fill the time."
+      },
+      {
+        "startMs": 11842,
+        "text": "Here is the second paragraph. It starts after a short pause."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:02.686\nThis test video has a title in other languages.\n\n00:00:02.882 --> 00:00:04.766\nThe computer voice is still in English.\n\n00:00:04.994 --> 00:00:07.742\nThese are only test words, and they do not mean anything.\n\n00:00:07.938 --> 00:00:11.230\nThe computer will keep reading for a little longer, to fill the time.\n\n00:00:11.842 --> 00:00:13.278\nHere is the second paragraph.\n\n00:00:13.506 --> 00:00:15.262\nIt starts after a short pause.\n"
+    }
+  },
+  "clip-07": {
+    "transcript": [
+      {
+        "startMs": 290,
+        "text": "This is a short test video. It ends very soon."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.290 --> 00:00:02.206\nThis is a short test video.\n\n00:00:02.498 --> 00:00:03.966\nIt ends very soon.\n"
+    }
+  },
+  "clip-08": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This is a test recording with sound only. There is no picture to watch. A computer is reading a test sentence to check the player."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:02.942\nThis is a test recording with sound only.\n\n00:00:03.298 --> 00:00:04.958\nThere is no picture to watch.\n\n00:00:05.346 --> 00:00:08.894\nA computer is reading a test sentence to check the player.\n"
+    }
+  },
+  "clip-09": {
+    "transcript": [
+      {
+        "startMs": 402,
+        "text": "Hello from another test recording. This dummy story has no written text. The transcript is the only way to read it. The computer is happy to help."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.402 --> 00:00:02.014\nHello from another test recording.\n\n00:00:02.242 --> 00:00:04.190\nThis dummy story has no written text.\n\n00:00:04.482 --> 00:00:06.654\nThe transcript is the only way to read it.\n\n00:00:06.914 --> 00:00:08.670\nThe computer is happy to help.\n"
+    }
+  },
+  "clip-10": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "This is a long test recording with sound only. A computer is reading these words. There is no picture to watch. These are only test words, and they do not mean anything. The computer will keep reading for a little longer, to fill the time."
+      },
+      {
+        "startMs": 13826,
+        "text": "Here is the second paragraph. It is the end of the test recording."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:02.654\nThis is a long test recording with sound only.\n\n00:00:02.850 --> 00:00:04.702\nA computer is reading these words.\n\n00:00:04.898 --> 00:00:06.302\nThere is no picture to watch.\n\n00:00:06.530 --> 00:00:09.438\nThese are only test words, and they do not mean anything.\n\n00:00:09.634 --> 00:00:13.182\nThe computer will keep reading for a little longer, to fill the time.\n\n00:00:13.826 --> 00:00:15.326\nHere is the second paragraph.\n\n00:00:15.554 --> 00:00:17.342\nIt is the end of the test recording.\n"
+    }
+  },
+  "clip-11": {
+    "transcript": [
+      {
+        "startMs": 322,
+        "text": "Hello. These are test captions. A computer is reading them."
+      }
+    ],
+    "captions": {
+      "language": "en",
+      "vtt": "WEBVTT\n\n00:00:00.322 --> 00:00:00.862\nHello.\n\n00:00:01.122 --> 00:00:02.654\nThese are test captions.\n\n00:00:02.882 --> 00:00:04.478\nA computer is reading them.\n"
+    }
+  }
+}
