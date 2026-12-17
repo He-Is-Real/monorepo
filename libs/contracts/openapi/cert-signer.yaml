@@ -59,7 +59,6 @@ paths:
         newest was issued for (a retry after a lost reply), the answer is that recorded newest
         certificate, unchanged. Any failed check is `403 certificate_refused`; the reason is logged
         by the service, not returned.
-      x-milestone: M2
       requestBody:
         required: true
         content:

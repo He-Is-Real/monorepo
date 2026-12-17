@@ -49,7 +49,6 @@ paths:
         Checks that the caller's Google email is verified and on the list, and that `publicKey` is
         one Ed25519 key in OpenSSH's one-line form. Then signs an OpenSSH user certificate for it
         with `shell-ca` through Cloud KMS.
-      x-milestone: M2
       requestBody:
         required: true
         content:
