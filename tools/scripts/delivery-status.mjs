@@ -3,8 +3,9 @@
 // private project repository. Run it on your branch and commit the page with your change.
 //
 // - It uses your own `gh` sign-in. CI has no access to private tickets, so CI can't run or check it.
-// - This repository is public. Print only a feature EPIC's title, sentence, status and percentage: never a
-//   ticket, and never the title of an EPIC of another category.
+// - This repository is public. Print only a feature EPIC's title, sentence, status and percentage, and the
+//   titles of its tickets whose one category is feature. Any other ticket is only counted, and an EPIC of
+//   another category never appears.
 // - A ticket closes when its pull request merges, after this script ran. So the tickets named as arguments,
 //   and those in a "Closes He-Is-Real/project#<number>" line of this branch's commits, count as done already.
 import { execFileSync } from 'node:child_process';
@@ -26,7 +27,7 @@ const QUERY = `query($owner: String!, $repo: String!, $after: String) {
       nodes {
         number title body state stateReason
         labels(first: 20) { nodes { name } }
-        subIssues(first: ${MAX_TICKETS}) { nodes { number state stateReason } }
+        subIssues(first: ${MAX_TICKETS}) { nodes { number title state stateReason labels(first: 20) { nodes { name } } } }
       }
     }
   }
@@ -67,8 +68,9 @@ function ticketsThisBranchCloses() {
   return [...log.matchAll(closes)].map((match) => Number(match[1]));
 }
 
-const category = (epic) => {
-  const found = epic.labels.nodes.filter((l) => CATEGORIES.includes(l.name));
+/** The one category label of an EPIC or ticket; undefined when it has none or several. */
+const category = (issue) => {
+  const found = issue.labels.nodes.filter((l) => CATEGORIES.includes(l.name));
   return found.length === 1 ? found[0].name : undefined;
 };
 
@@ -82,31 +84,71 @@ const cancelled = (issue) =>
   issue.state === 'CLOSED' &&
   ['NOT_PLANNED', 'DUPLICATE'].includes(issue.stateReason);
 
+/** An EPIC's status, the percentage of its tickets that are done, and its tickets in two lists. */
 function progress(epic, closing) {
-  if (epic.state === 'CLOSED' || closing.has(epic.number))
-    return ['✅ Done', 100];
   const tickets = epic.subIssues.nodes.filter((t) => !cancelled(t));
-  const done = tickets.filter(
-    (t) => t.state === 'CLOSED' || closing.has(t.number),
-  ).length;
-  if (done === 0) return ['⚪ Not started', 0];
-  if (done === tickets.length) return ['🟡 Last check', 100];
-  return ['🟡 Being built', Math.floor((100 * done) / tickets.length)];
+  const isLeft = (t) => t.state === 'OPEN' && !closing.has(t.number);
+  const left = tickets.filter(isLeft);
+  const done = tickets.filter((t) => !isLeft(t));
+  const lists = { left, done };
+  if (epic.state === 'CLOSED' || closing.has(epic.number))
+    return { status: '✅ Done', percent: 100, ...lists };
+  if (!done.length) return { status: '⚪ Not started', percent: 0, ...lists };
+  if (!left.length) return { status: '🟡 Last check', percent: 100, ...lists };
+  const percent = Math.floor((100 * done.length) / tickets.length);
+  return { status: '🟡 Being built', percent, ...lists };
 }
 
-const cell = (text) => text.replaceAll('|', '\\|');
+const text = (plain) =>
+  plain.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+function ticketRows(tickets, status) {
+  const shown = tickets.filter((ticket) => category(ticket) === 'feature');
+  const hidden = tickets.length - shown.length;
+  const names = shown.map((ticket) => text(ticket.title));
+  if (hidden)
+    names.push(
+      `<i>${hidden} ${shown.length ? 'more ' : ''}behind the scenes</i>`,
+    );
+  return names.map(
+    (name) => `<tr><td>${name}</td><td nowrap>${status}</td></tr>`,
+  );
+}
+
+// GitHub ignores a width on a table and lets an inner table stretch the outer one, so these two column
+// widths, in pixels, set the size: the inner table fills the outer one, and both fit the 722 pixels an
+// upright iPad gives them. A phone scrolls sideways.
+const SENTENCE_WIDTH = 246;
+const TICKET_WIDTH = 603;
+
+function rows(epic, closing) {
+  const { status, percent, left, done } = progress(epic, closing);
+  const line = `<tr><td nowrap><b>${text(epic.title)}</b></td><td nowrap>${status}</td><td>${percent}%</td><td>${text(sentence(epic))}</td></tr>`;
+  if (!left.length && !done.length) return [line];
+  const label = [
+    left.length && `${left.length} to do`,
+    done.length && `${done.length} done`,
+  ];
+  return [
+    line,
+    `<tr><td colspan="4"><details><summary>${label.filter(Boolean).join(' and ')}</summary><table>`,
+    `<tr><th align="left" width="${TICKET_WIDTH}">Ticket</th><th align="left">Status</th></tr>`,
+    ...ticketRows(left, '⚪ To do'),
+    ...ticketRows(done, '✅ Done'),
+    '</table></details></td></tr>',
+  ];
+}
+
+// HTML, because a Markdown table can't hold a fold with a table in it. A blank line would end the HTML.
 function table(epics, closing) {
   const shown = epics.filter(
     (epic) => category(epic) === 'feature' && !cancelled(epic),
   );
   return [
-    '| EPIC | Status | Tickets done | What it gives people |',
-    '| --- | --- | --- | --- |',
-    ...shown.map((epic) => {
-      const [status, percent] = progress(epic, closing);
-      return `| ${cell(epic.title)} | ${status} | ${percent}% | ${cell(sentence(epic))} |`;
-    }),
+    '<table>',
+    `<tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="${SENTENCE_WIDTH}">What it gives people</th></tr>`,
+    ...shown.flatMap((epic) => rows(epic, closing)),
+    '</table>',
   ].join('\n');
 }
 
@@ -162,6 +204,18 @@ for (const number of closing)
     console.warn(
       `delivery-status: #${number} is in no EPIC, so it changes no percentage. Check the number.`,
     );
+const contradictory = epics.filter(
+  (epic) =>
+    category(epic) === 'feature' &&
+    !cancelled(epic) &&
+    (epic.state === 'CLOSED' || closing.has(epic.number)) &&
+    progress(epic, closing).left.length,
+);
+if (contradictory.length)
+  stop(
+    `a closed EPIC still has open tickets. Keep it open, or finish, move or cancel them:${list(contradictory)}`,
+  );
+
 const next = `${page.slice(0, start)}${START}\n<!-- prettier-ignore-start -->\n\n${table(epics, closing)}\n\n<!-- prettier-ignore-end -->\n${page.slice(end)}`;
 if (next === page) console.log(`${PAGE} is already up to date.`);
 else {
