@@ -48,7 +48,17 @@ export interface StreamVideo {
    * something that isn't a plain file name.
    */
   thumbnailFileName?: string | null;
+  /**
+   * The SHA-256 (lower-case hex) of the uploaded file Bunny made the video from (`originalHash`),
+   * or null until it has one. It changes when another file is uploaded to the same video, but only
+   * some seconds later: while `status` isn't {@link VIDEO_FINISHED} it may still be the last
+   * file's. A re-encode keeps it. An audio file's is of Bunny's own video copy of it.
+   */
+  originalHash?: string | null;
 }
+
+/** Bunny's "finished" among the statuses above. */
+export const VIDEO_FINISHED = 4;
 
 /** What RequestUpload returns for the browser's TUS client: the contract's `UploadTarget` bits. */
 export interface SignedUpload {
@@ -88,6 +98,7 @@ export const VIDEO_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** One path segment at Bunny, e.g. `thumbnail_1a2b3c4d.jpg` (fn::media::safe_segment). */
 const FILE_NAME = /^[A-Za-z0-9._-]{1,200}$/;
+const SHA256 = /^[0-9A-Fa-f]{64}$/;
 
 export class BunnyStreamApi implements BunnyStream {
   constructor(
@@ -142,6 +153,7 @@ export class BunnyStreamApi implements BunnyStream {
       hasMP4Fallback?: unknown;
       availableResolutions?: unknown;
       thumbnailFileName?: unknown;
+      originalHash?: unknown;
     };
     return {
       status: typeof v.status === 'number' ? v.status : -1,
@@ -153,6 +165,10 @@ export class BunnyStreamApi implements BunnyStream {
         FILE_NAME.test(v.thumbnailFileName) &&
         !/^[.]+$/.test(v.thumbnailFileName)
           ? v.thumbnailFileName
+          : null,
+      originalHash:
+        typeof v.originalHash === 'string' && SHA256.test(v.originalHash)
+          ? v.originalHash.toLowerCase()
           : null,
     };
   }
