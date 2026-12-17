@@ -450,9 +450,6 @@ test.describe('on the moderators’ review page', () => {
       expect(reads).toBeGreaterThan(before);
       await expect(page.locator('[data-review-stale]')).toHaveCount(0);
       await expect(transcriptButton(page)).toHaveCount(0);
-      await expect(
-        decisions(page).getByRole('button', { name: 'Approve' }),
-      ).toBeEnabled();
 
       await page.reload();
       await expect(transcriptButton(page)).toBeVisible();

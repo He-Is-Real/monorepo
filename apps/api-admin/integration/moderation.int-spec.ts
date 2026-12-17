@@ -605,7 +605,7 @@ describe('moderation, the read side (api-admin)', () => {
       expect((await review('ann_pending')).transcript).toBeNull();
     });
 
-    it('is an audio story’s picture video’s; a file that replaces it starts with none, and one that can’t be played shows none (REQ-TRN-024)', async () => {
+    it('is an audio story’s picture video’s, only ever the one of the file the story uses now, and one that can’t be played shows none (REQ-TRN-024)', async () => {
       const [upload, render, next] = [1, 2, 3].map(
         (n) => `1a1a1a1a-4b5a-4978-8796-00000000000${n}`,
       );
@@ -641,7 +641,7 @@ describe('moderation, the read side (api-admin)', () => {
       await setProcessing('ready');
       expect((await review('ann_audio')).transcript).toEqual(TRANSCRIPT);
 
-      // The person edits it and uploads another file.
+      // The story uses another file, not transcribed yet.
       await edit(ann, 'ann_audio');
       await addFile(next, 'ann_audio', 'audio');
       await use(next, 'ann_audio');
