@@ -479,12 +479,16 @@ describe('Bunny webhook: the job is written, then sent', () => {
       ]);
     });
 
-    it('the "finished" notice handled first: the job is sent at once, and again when the queue fails (REQ-TRN-026)', async () => {
+    it('the "finished" notice handled first: the job is sent at once; when the queue fails, the old captions still go and the retry sends it (REQ-TRN-026, REQ-TRN-022)', async () => {
       const { story, video } = await withWords();
+      await loadApproval(migrator, story);
+      captions.has.set(video, ['en']);
       const at = now();
       await checkedReady(video);
       queue.failing = true;
       expect(await uploaded(video, at)).toBe(503);
+      // Anyone with the video's id can read a caption file there: the old one never waits.
+      expect(captions.has.get(video)).toEqual([]);
       // The words are gone and the job is written: Bunny's retry sends that same job.
       queue.failing = false;
       expect(await uploaded(video, at)).toBe(200);

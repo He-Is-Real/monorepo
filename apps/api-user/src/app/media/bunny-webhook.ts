@@ -289,33 +289,33 @@ export class BunnyWebhookController {
     jobs: MediaJobs,
     { videoId, eventId, uploadedAt }: UploadNotice,
   ): Promise<void> {
-    let redone: boolean;
     try {
       const upload = await newUpload(this.db, videoId, uploadedAt);
-      redone = upload.redone;
-      if (upload.job) {
-        await jobs.publish(
-          {
-            jobId: upload.job.job,
-            kind: 'transcribe',
-            videoId,
-            ...(eventId !== undefined ? { eventId } : {}),
-            ...traceIdField(),
-          },
-          upload.job.story,
-        );
-        await markJobSent(this.db, upload.job.job);
+      if (upload.redone) {
+        currentEvent()?.set({
+          upload: { video_id: videoId },
+          media_job: { transcript_redone: true },
+        });
+        // A published story's old captions (REQ-TRN-022), before the send: a retry after a failed
+        // send finds nothing redone. Never throws: the nightly run repairs a failure.
+        await syncVideoCaptions(this.db, this.captions, videoId, 'transcript');
       }
+      if (!upload.job) return;
+      const { job, story } = upload.job;
+      await jobs.publish(
+        {
+          jobId: job,
+          kind: 'transcribe',
+          videoId,
+          ...(eventId !== undefined ? { eventId } : {}),
+          ...traceIdField(),
+        },
+        story,
+      );
+      await markJobSent(this.db, job);
     } catch (err) {
       throw queueUnavailable(videoId, err);
     }
-    if (!redone) return;
-    currentEvent()?.set({
-      upload: { video_id: videoId },
-      media_job: { transcript_redone: true },
-    });
-    // A published story's old captions (REQ-TRN-022). Never throws: the nightly run repairs it.
-    await syncVideoCaptions(this.db, this.captions, videoId, 'transcript');
   }
 }
 
