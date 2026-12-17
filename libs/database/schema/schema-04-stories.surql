@@ -1411,7 +1411,8 @@ DEFINE FIELD OVERWRITE detachedAt      ON storyFile TYPE option<datetime>
 -- (apps/media-worker transcript-rules.ts) and checked there and by the result writer
 -- (libs/contracts transcript.ts) before it reaches us. NONE until the file is transcribed. Only
 -- the result writer writes it (the worker's answer to a transcribe job); nobody edits it, and
--- only transcribing the file again replaces it. Public with the file (TC3), so it is on
+-- only transcribing the file again replaces it. A new upload for the same file takes it and the
+-- captions off (mediaJob_rules, REQ-TRN-026). Public with the file (TC3), so it is on
 -- story-field-visibility.int-spec.ts's public list. The item fields are defined so 3.2.4 keeps
 -- their keys (a SCHEMAFULL table refuses an undefined key inside array<object>) and types them;
 -- fn::transcript::valid still checks each item has exactly those two keys.
@@ -1769,7 +1770,8 @@ DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
 --   made from the job's file; madeFile is the new Bunny video, so a retry reuses it) or
 --   'transcribe' (the file's transcript and captions, TC4: storyFile_transcribe opens it). A
 --   transcribe job never holds a story's review (TC7): approval_wait and our_problem skip it.
--- - reasons: why it exists ('rendered': the check of a picture video the writer just made). At
+-- - reasons: why it exists ('rendered': the check of a picture video the writer just made;
+--   'bunny_uploaded': the transcribe job of a new upload for the same file). At
 --   most one open job per file and kind: a new reason for
 --   an open job is added to it (fn::media::queue_job), never a second row.
 -- - queuedAt: when it was first written; sentAt and sends: when it last went to the queue and how
@@ -1778,7 +1780,7 @@ DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
 --   short code (never file contents or personal details). At 3 failures it ends as gave_up (the
 --   table replaces dead letters).
 -- - doneAt and outcome: set once, when it ends: applied (the answer was saved), stale (a newer
---   answer was already in), gone (the story no longer uses the file) or gave_up.
+--   answer was already in, or a newer upload took a transcribe job's place), gone (the story no longer uses the file) or gave_up.
 -- - errorType (Part 1a): why it gave up, set with gave_up and only then.
 -- Services only (no person's session sees it; api-admin reads them for the moderators' list's
 -- "a problem on our side", Part 1a): api-user and workflow create jobs, housekeeping only
@@ -1802,7 +1804,7 @@ DEFINE FIELD OVERWRITE kind       ON mediaJob TYPE string READONLY
   ASSERT $value IN ['check', 'render', 'transcribe'];
 DEFINE FIELD OVERWRITE reasons    ON mediaJob TYPE array<string>
   ASSERT array::len($value) > 0 AND $value.all(|$r| $r IN ['bunny_finished', 'bunny_failed',
-    'bunny_deleted', 'submitted', 'picture_changed', 'resent', 'rendered']);
+    'bunny_deleted', 'bunny_uploaded', 'submitted', 'picture_changed', 'resent', 'rendered']);
 DEFINE FIELD OVERWRITE queuedAt   ON mediaJob TYPE datetime READONLY
   VALUE $before OR time::now();
 DEFINE FIELD OVERWRITE sentAt     ON mediaJob TYPE option<datetime>;
@@ -1857,6 +1859,14 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     IF ($after.errorType != NONE) != ($after.outcome = 'gave_up') {
       THROW 'a media job has an errorType when, and only when, it gave up';
     };
+    -- REQ-TRN-026: the transcribe job of a new upload (fn::media::new_upload) takes the place of
+    -- the file's open one, which ends here, so the older upload's words are never saved.
+    LET $newUpload = $event = 'CREATE' AND $after.kind = 'transcribe'
+      AND 'bunny_uploaded' IN $after.reasons;
+    IF $newUpload {
+      UPDATE mediaJob SET doneAt = time::now(), outcome = 'stale' WHERE file = $after.file
+        AND kind = 'transcribe' AND doneAt = NONE AND id != $after.id RETURN NONE;
+    };
     IF $after.doneAt = NONE AND (SELECT VALUE id FROM mediaJob
       WHERE file = $after.file AND kind = $after.kind AND doneAt = NONE AND id != $after.id) != [] {
       THROW 'media_job_open: this file already has an open job of this kind';
@@ -1870,6 +1880,9 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     -- jobs, so it never meets the cap.
     IF $event = 'CREATE' AND fn::media::retries_used($after.file, $after.id) {
       DELETE $after.id RETURN NONE;
+    } ELSE IF $newUpload {
+      -- The older upload's words go only in the write that opens the job for the new ones.
+      UPDATE $after.file SET transcript = NONE, captions = NONE RETURN NONE;
     };
   };
 -- A file's row going takes its jobs with it (its story deleted, erasure, housekeeping's tidy-up).
@@ -1893,6 +1906,38 @@ DEFINE FUNCTION OVERWRITE fn::media::queue_job($file: record<storyFile>, $kind: 
   IF !record::exists($job) { RETURN NONE };
   RETURN { job: <string> record::id($job), story: <string> record::id($f.story),
     video: <string> record::id($file) };
+};
+-- A new upload arrived for `$file` at `$at` (Bunny's notice; REQ-TRN-026, REQ-TRN-027), on
+-- api-user's login. When the file has a transcript, or a transcribe job still open, of an older
+-- upload: opens a transcribe job for the new one, and mediaJob_rules takes the old words and job away
+-- in the same write. Whatever the story's status: a transcript never goes without a job for the
+-- next one. Nothing for a file its story stopped using, or one with neither (its first upload).
+-- A transcribe job queued after `$at` reads that upload or a later one (the worker refuses a video
+-- Bunny hasn't finished), so once there is one the notice is late or repeated and changes nothing.
+-- A job opened here is queued moments after its notice's time, by our clock not Bunny's: 5 seconds
+-- allow for the difference. An upload inside them is safe: the job is still waiting for Bunny.
+-- Answers whether it replaced a transcript's job (`redone`), and the job to send now (`job`):
+-- only when a check made after `$at` found the file ready. Otherwise the job waits, unsent, for
+-- that check's answer, which sends it (apps/workflow ANSWER_SQL), or for the 18:00 resend.
+DEFINE FUNCTION OVERWRITE fn::media::new_upload($file: record<storyFile>, $at: datetime) {
+  LET $f = (SELECT id, story, detachedAt, processing, checkedAt, transcript != NONE AS hasTranscript
+    FROM ONLY $file);
+  IF $f = NONE OR $f.detachedAt != NONE { RETURN { redone: false } };
+  LET $jobs = (SELECT queuedAt, doneAt, reasons FROM mediaJob
+    WHERE file = $file AND kind = 'transcribe');
+  LET $handled = $jobs.any(|$j| $j.queuedAt > $at
+    OR ('bunny_uploaded' IN $j.reasons AND $j.queuedAt > $at - 5s));
+  LET $redo = !$handled AND ($f.hasTranscript OR $jobs.any(|$j| $j.doneAt = NONE));
+  IF $redo {
+    CREATE type::record('mediaJob', rand::ulid())
+      CONTENT { file: $file, kind: 'transcribe', reasons: ['bunny_uploaded'] } RETURN NONE;
+  };
+  LET $unsent = IF $f.processing = 'ready' AND $f.checkedAt > $at {
+    (SELECT VALUE id FROM mediaJob WHERE file = $file AND kind = 'transcribe' AND doneAt = NONE
+      AND sentAt = NONE)[0]
+  };
+  RETURN { redone: $redo, job: IF $unsent != NONE { { job: <string> record::id($unsent),
+    story: <string> record::id($f.story), video: <string> record::id($file) } } };
 };
 -- Part 1a: whether `$s` is waiting for review (pending). Exact for whoever reads its entries
 -- (the owner, api-admin). Housekeeping reads a pending entry only while it still holds an address

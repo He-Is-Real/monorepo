@@ -17,6 +17,11 @@ import { NoRoleRequired } from '@heisreal/roles';
 import { SecretsService, withTimeout } from '@heisreal/secrets';
 import type { Request } from 'express';
 import type { Surreal } from 'surrealdb';
+import {
+  BUNNY_CAPTIONS,
+  type BunnyCaptions,
+} from '@heisreal/story-cards/captions';
+import { syncVideoCaptions } from '@heisreal/story-cards/captions-store';
 import { VIDEO_ID } from '@heisreal/story-cards/bunny-stream';
 import {
   currentEvent,
@@ -24,7 +29,12 @@ import {
   traceAttributes,
   traceIdField,
 } from '@heisreal/logging/event';
-import { markJobSent, queueCheckJob, unsentStoryJobs } from './media.store';
+import {
+  markJobSent,
+  newUpload,
+  queueCheckJob,
+  unsentStoryJobs,
+} from './media.store';
 
 /**
  * Bunny Stream's webhook (`POST /v1/webhooks/bunny`, M2 plan item 13; media-worker-final.html):
@@ -42,6 +52,9 @@ import { markJobSent, queueCheckJob, unsentStoryJobs } from './media.store';
  * 4 hours); the job is in the table either way, so the nightly resend sends it too. Redeliveries
  * and duplicates are harmless: each message means "look at Bunny now", and the writer applies an
  * answer only if no newer one is in.
+ *
+ * A finished upload (status 7) is acted on too (REQ-TRN-026): when the file has an older upload's
+ * transcript, it goes and a transcribe job opens ({@link newUpload}).
  */
 export class BunnyWebhookVerificationError extends Error {
   override name = 'BunnyWebhookVerificationError';
@@ -90,6 +103,13 @@ const REASONS: ReadonlyMap<unknown, string> = new Map([
   [5, 'bunny_failed'],
   [32, 'bunny_deleted'],
 ]);
+/**
+ * "PresignedUploadFinished": Bunny sends it for every upload to a video, the first and any later
+ * one, and not when it encodes a video again (tried on dev, 17 December 2026).
+ */
+const UPLOAD_FINISHED = 7;
+/** When Bunny says an event happened, in UTC: the same on every redelivery. */
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}([.]\d{1,9})?Z$/;
 const EVENT_ID = /^[A-Za-z0-9_.:-]{1,100}$/;
 
 /**
@@ -174,6 +194,7 @@ export class BunnyWebhookController {
     private readonly config: BunnyWebhookConfig | null,
     @Inject(MEDIA_JOBS) private readonly jobs: MediaJobs | null,
     @Inject(SURREAL) private readonly db: Surreal,
+    @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
   ) {}
 
   @Post()
@@ -195,7 +216,9 @@ export class BunnyWebhookController {
       req.body as Record<string, unknown> | null,
       this.config.libraryId,
     );
-    if (notice) await this.queueCheck(this.jobs, notice);
+    if (!notice) return;
+    if ('uploadedAt' in notice) await this.takeNewUpload(this.jobs, notice);
+    else await this.queueCheck(this.jobs, notice);
   }
 
   /** The library's read-only key; 503 (Bunny retries) while it can't be read. */
@@ -252,13 +275,57 @@ export class BunnyWebhookController {
       await jobs.publish(job, queued.story);
       await markJobSent(this.db, queued.job);
     } catch (err) {
-      currentEvent()?.set({
-        upload: { video_id: videoId },
-        error: { type: 'MediaQueueUnavailable', code: errorName(err) },
-      });
-      throw new ServiceUnavailableException('The media queue is unavailable');
+      throw queueUnavailable(videoId, err);
     }
   }
+
+  /**
+   * A finished upload: an older upload's words go ({@link newUpload}), and the transcribe job is
+   * sent if Bunny has already finished the new one (its "finished" notice came first). Otherwise
+   * the answer to that notice's check sends it. 503 (Bunny retries) when the database or Pub/Sub
+   * can't take it: a retry finds the job still unsent.
+   */
+  private async takeNewUpload(
+    jobs: MediaJobs,
+    { videoId, eventId, uploadedAt }: UploadNotice,
+  ): Promise<void> {
+    let redone: boolean;
+    try {
+      const upload = await newUpload(this.db, videoId, uploadedAt);
+      redone = upload.redone;
+      if (upload.job) {
+        await jobs.publish(
+          {
+            jobId: upload.job.job,
+            kind: 'transcribe',
+            videoId,
+            ...(eventId !== undefined ? { eventId } : {}),
+            ...traceIdField(),
+          },
+          upload.job.story,
+        );
+        await markJobSent(this.db, upload.job.job);
+      }
+    } catch (err) {
+      throw queueUnavailable(videoId, err);
+    }
+    if (!redone) return;
+    currentEvent()?.set({
+      upload: { video_id: videoId },
+      media_job: { transcript_redone: true },
+    });
+    // A published story's old captions (REQ-TRN-022). Never throws: the nightly run repairs it.
+    await syncVideoCaptions(this.db, this.captions, videoId, 'transcript');
+  }
+}
+
+/** The 503 for a job the database or Pub/Sub couldn't take, recorded on the request's event. */
+function queueUnavailable(videoId: string, err: unknown) {
+  currentEvent()?.set({
+    upload: { video_id: videoId },
+    error: { type: 'MediaQueueUnavailable', code: errorName(err) },
+  });
+  return new ServiceUnavailableException('The media queue is unavailable');
 }
 
 /** Checks Bunny's signature; a refused one is a 401, which Bunny doesn't retry. */
@@ -281,12 +348,19 @@ function verified(
   }
 }
 
-/** A notice we act on: a status we have a reason for, about one of our library's videos. */
-interface BunnyNotice {
+/** A notice we act on, about one of our library's videos. */
+interface VideoNotice {
   videoId: string;
   /** Bunny's event id, when it is one we can log. */
   eventId: string | undefined;
+}
+/** A status we have a check job's reason for. */
+interface BunnyNotice extends VideoNotice {
   reason: string;
+}
+/** A finished upload, and when it finished. */
+interface UploadNotice extends VideoNotice {
+  uploadedAt: string;
 }
 
 /**
@@ -297,11 +371,9 @@ interface BunnyNotice {
 function noticeOf(
   event: Record<string, unknown> | null,
   libraryId: number,
-): BunnyNotice | undefined {
-  const reason = event ? REASONS.get(event['Status']) : undefined;
+): BunnyNotice | UploadNotice | undefined {
   if (
     !event ||
-    !reason ||
     event['IsLiveStreamWebhook'] === true ||
     event['VideoLibraryId'] !== libraryId ||
     typeof event['VideoGuid'] !== 'string' ||
@@ -310,14 +382,43 @@ function noticeOf(
     return undefined;
   }
   const eventId = event['EventId'];
-  return {
+  const video: VideoNotice = {
     videoId: event['VideoGuid'],
     eventId:
       typeof eventId === 'string' && EVENT_ID.test(eventId)
         ? eventId
         : undefined,
-    reason,
   };
+  const reason = REASONS.get(event['Status']);
+  if (reason) return { ...video, reason };
+  return event['Status'] === UPLOAD_FINISHED
+    ? uploadNotice(video, event['Timestamp'])
+    : undefined;
+}
+
+/**
+ * A finished upload's notice. Without a time it can't be told from a late or repeated one, which
+ * must never take a good transcript away, so it is dropped with a WARNING.
+ */
+function uploadNotice(
+  video: VideoNotice,
+  timestamp: unknown,
+): UploadNotice | undefined {
+  if (
+    typeof timestamp === 'string' &&
+    TIMESTAMP.test(timestamp) &&
+    !Number.isNaN(Date.parse(timestamp))
+  ) {
+    return { ...video, uploadedAt: timestamp };
+  }
+  note(
+    { upload: { video_id: video.videoId }, media_job: { dropped: true } },
+    {
+      severity: 'WARNING',
+      message: 'Bunny’s notice of a finished upload has no time we can read',
+    },
+  );
+  return undefined;
 }
 
 type Env = Record<string, string | undefined>;

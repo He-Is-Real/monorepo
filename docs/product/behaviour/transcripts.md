@@ -2,7 +2,7 @@
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
 Data: a story file's transcript (`storyFile.transcript`) and captions (`storyFile.captions`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-024
+Next id: REQ-TRN-028
 
 The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
@@ -27,6 +27,8 @@ These rules are revisited when more stories come through.
 ## Where the transcript and captions go
 
 - **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. [TC4]
+- **REQ-TRN-026** When a new upload arrives for a story's video or audio file that has a transcript or is being transcribed, the system deletes its transcript and captions and transcribes the new upload, whatever the story's state. Words of the older upload that come later are not stored. [MA3]
+- **REQ-TRN-027** When the video host processes the same upload again, or its notice of an upload comes late or more than once, the file keeps its transcript and captions. [MA3]
 - **REQ-TRN-011** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. [TC5]
 - **REQ-TRN-012** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. [TC3]
 - **REQ-TRN-013** When the system transcribes a file, it stores captions keeping every word, as WebVTT in the one language detected, with the file's transcript; the video host's own transcription stays off. [TC16]
