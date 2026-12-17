@@ -172,6 +172,9 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   'media_not_ready',
   'media_recently_uploaded',
   'media_still_processing',
+  // …or whose transcript is still being made, or can't be (TC21)
+  'transcript_not_ready',
+  'transcript_unavailable',
   // A moderator's decision on a story another moderator decided first, or in a state
   // that no longer allows it
   'already_decided',

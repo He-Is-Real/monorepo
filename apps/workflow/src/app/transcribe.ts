@@ -30,8 +30,8 @@ import {
  *    ended (a job already ended answers its outcome; a file its story no longer uses ends it
  *    `gone`, writing nothing);
  * 2. then, the job applied, puts Bunny's captions right for the file (TC13: at Bunny only while
- *    the story is published; story-cards captions.ts): a story already approved (TC7: approval
- *    never waits for the transcript) gets them at once; any other gets none. That step never
+ *    the story is published; story-cards captions.ts): a story already published (an
+ *    Admin approved it anyway) gets them at once; any other gets none. That step never
  *    fails the job: a failure is an ERROR line and the nightly run repairs it (TC15 B).
  */
 

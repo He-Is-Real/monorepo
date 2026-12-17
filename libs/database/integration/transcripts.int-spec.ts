@@ -62,7 +62,7 @@ describe('a story file’s transcript', () => {
   const publishedStory = async () => {
     const s = await videoStory();
     await submit(pat, s.story);
-    await processed(workflow, s.story);
+    await processed(workflow, s.story, { transcribed: false });
     await loadApproval(migrator, s.story);
     return s;
   };
@@ -377,21 +377,12 @@ describe('a story file’s transcript', () => {
       expect(await transcribeJobs(encoding.video)).toEqual([]);
     });
 
-    it('never holds a moderator’s approval: a story is approved while its transcript is still coming (REQ-TRN-015)', async () => {
+    it('isn’t “a problem on our side” in the moderators’ list when it gives up', async () => {
       const { story, video } = await videoStory();
       await submit(pat, story);
-      await processed(workflow, story);
+      await processed(workflow, story, { transcribed: false });
       await checkedReady(video);
       expect(await transcribeJobs(video)).toEqual([{ reasons: ['submitted'] }]);
-      // Judged after the upload link has run out, as a moderator's approval an hour later is.
-      const [wait] = await rows(
-        migrator,
-        `LET $s = (SELECT * FROM ONLY type::record('story', $story));
-         RETURN fn::story::approval_wait($s, time::now() + 2h);`,
-        { story },
-      );
-      expect(wait).toBeUndefined();
-      // Nor does it count as "a problem on our side" if it gives up.
       await run(
         workflow,
         `UPDATE mediaJob SET doneAt = time::now(), outcome = 'gave_up', errorType = 'worker_error'

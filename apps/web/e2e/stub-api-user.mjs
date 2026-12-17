@@ -81,7 +81,10 @@
 //   rejected is no longer found. Fixed refusals: `mod_raced` was just decided by another
 //   moderator (409 `already_decided`), `mod_cooldown`'s video was uploaded recently (409
 //   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
-//   processed (409 `media_still_processing` unless an Admin approves anyway). Besides the queue,
+//   processed (409 `media_still_processing` unless an Admin approves anyway). In a session named
+//   `…transcript-wait…` or `…no-transcript…` every approval and Show again is refused for the
+//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway.
+//   Besides the queue,
 //   `mod_published` is on the site and `mod_taken_down` was hidden by a moderator. Two rows say
 //   "a problem on our side" (Part 1a, `mediaProblem: ours`): the waiting `mod_processing` and
 //   `mod_hidden_by_site`, which the site took off itself; one waiting story was sent back
@@ -1113,6 +1116,10 @@ async function decideStory(req, res, token, id, route) {
     }
     if (id === 'mod_processing' && !anyway)
       return problem(res, 409, 'Conflict', 'media_still_processing');
+    if (!anyway && /transcript-wait/.test(token))
+      return problem(res, 409, 'Conflict', 'transcript_not_ready');
+    if (!anyway && /no-transcript/.test(token))
+      return problem(res, 409, 'Conflict', 'transcript_unavailable');
   }
   story.status = d.to;
   story.statusLog.push({
