@@ -8,7 +8,7 @@ import {
   type Reviewed,
   reviewTag,
 } from './decisions';
-import type { RecordedVideo } from './story-media';
+import type { HeldRefusal, StoryFiles } from './story-media';
 
 /**
  * The moderators' list (Joel 2026-11-14): every story that is not public, one state
@@ -241,6 +241,10 @@ export interface EntryRow {
  * create only the six moderator actions; a refused create writes nothing and answers empty (no
  * error), so an empty answer is thrown as `moderation_cmd:not_written`: a fault in this service
  * (it only ever sends those six), so a plain 500, never one of the moderator's refusals.
+ * `$checkedAt` (Approve and Show again): when the files were looked up at the video host. The
+ * upload links must have ended by then, not only by now, or a file could be replaced between the
+ * two. `$held`: that look found a reason to refuse; thrown last, so the database's own refusals,
+ * which say more, win.
  */
 const DECIDE_SQL = `BEGIN TRANSACTION;
   LET $story = type::record('story', $id);
@@ -262,6 +266,11 @@ const DECIDE_SQL = `BEGIN TRANSACTION;
     skippedMediaWait: $skip
   } RETURN id);
   IF $e = NONE { THROW 'moderation_cmd:not_written' };
+  IF $checkedAt != NONE {
+    LET $then = fn::story::approval_wait((SELECT * FROM ONLY $story), <datetime> $checkedAt);
+    IF $then != NONE AND string::starts_with($then, 'media_recently_uploaded:') { THROW $then };
+  };
+  IF $held { THROW 'moderation_cmd:held' };
   SELECT version, record::id(currentStatus) AS entry,
     IF mediaFile != NONE { record::id(mediaFile) } AS media,
     IF image != NONE { record::id(image.file) } AS image, title
@@ -373,20 +382,21 @@ export class ModerationStore {
     ).at(-1) as { email: boolean; ip: boolean };
   }
 
-  /**
-   * A person's video (not an audio story's picture video), with the thumbnail path api-user
-   * recorded at send; undefined when the story has none.
-   */
-  async recordedVideo(id: string): Promise<RecordedVideo | undefined> {
-    const [video] = (await runQuery(
+  /** The files the story shows now, read before they are looked up at the video host. */
+  async files(id: string): Promise<StoryFiles | undefined> {
+    const [files] = (await runQuery(
       this.db,
-      `SELECT VALUE IF mediaFile != NONE AND mediaFile.format = 'video'
-           AND mediaFile.renderOf = NONE {
-         { id: <string> record::id(mediaFile), thumbnailPath: mediaFile.thumbnailPath }
-       } FROM ONLY type::record('story', $id)`,
+      `SELECT time::now() AS at,
+         IF mediaFile != NONE { {
+           id: <string> record::id(mediaFile),
+           ownPicture: mediaFile.format = 'video' AND mediaFile.renderOf = NONE,
+           thumbnailPath: mediaFile.thumbnailPath
+         } } AS media,
+         IF image != NONE { record::id(image.file) } AS image
+       FROM ONLY type::record('story', $id)`,
       { id },
-    )) as [{ id: string; thumbnailPath?: string } | null | undefined];
-    return video ?? undefined;
+    )) as [StoryFiles | null | undefined];
+    return files ?? undefined;
   }
 
   /**
@@ -402,6 +412,8 @@ export class ModerationStore {
     staffEmail?: string;
     comment?: string;
     anyway?: boolean;
+    /** Approve and Show again: when the files were looked up, and any refusal that found. */
+    checked?: { at?: string; refusal?: HeldRefusal };
   }): Promise<{ version: number; tag: string; title?: string }> {
     const run = (skip: boolean) =>
       retryOnConflict(
@@ -416,6 +428,8 @@ export class ModerationStore {
             staffEmail: input.staffEmail,
             comment: input.comment,
             skip: skip ? true : undefined,
+            checkedAt: input.checked?.at,
+            held: input.checked?.refusal !== undefined,
           }),
         { record: `story:${input.id}` },
       );
@@ -435,6 +449,9 @@ export class ModerationStore {
         results = await run(false);
       }
     } catch (err) {
+      if (String(err).includes('moderation_cmd:held')) {
+        input.checked?.refusal?.raise();
+      }
       throw decisionProblem(err);
     }
     const row = results.at(-2) as Decided;
@@ -445,6 +462,9 @@ export class ModerationStore {
         entry: row.entry,
         media: row.media ?? null,
         image: row.image ?? null,
+        // The same files, so still what this moderator's page showed.
+        mediaHash: input.reviewed.mediaHash,
+        imageHash: input.reviewed.imageHash,
       }),
     };
   }

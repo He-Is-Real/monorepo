@@ -281,16 +281,21 @@ paths:
           an ordinary approval.
         A Moderator sending `approveAnyway: true` gets `403` `role_required`.
 
-        A person's video story (not an audio story's picture video) is checked at Bunny first
-        (Joel, 2026-11-17; `approveAnyway` too, which can't fix it): api-admin reads the
-        video at Bunny and compares its thumbnail's file name with the one api-user recorded when
-        the story was sent. Nothing is written when:
+        The story's files are checked at Bunny before the decision is written (`approveAnyway` too,
+        which can't skip it): the video or audio file and the picture must be the ones the review
+        page showed, by the fingerprints in `reviewTag`, and a person's video (not an audio story's
+        picture video) must show the picture api-user recorded when the story was sent. A refusal
+        above comes first. Nothing is written when:
+        - `412` `code: stale_version`: a file was replaced since the page showed it, is being
+          processed again, or has no fingerprint in `reviewTag` (Bunny was still processing it, or
+          didn't answer, when the page opened). Read the story again for a new `reviewTag`;
         - `409` `code: picture_changed_at_bunny`: Bunny shows another picture (one that reached it
           late, from an earlier send that timed out or another tab), or none was recorded. The web
           says "The picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream off (no key: local runs without Bunny) the check is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
       x-required-role: Moderator
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
@@ -475,15 +480,17 @@ paths:
         show it anyway while its media is still being processed (`approveAnyway`), never during
         the upload cooldown.
 
-        A person's video story (not an audio story's picture video) gets approval's picture check
-        at Bunny first (Joel, 2026-11-17; `approveAnyway` too): it stays hidden, nothing
-        written, when:
+        The story's files get approval's checks at Bunny (`approveAnyway` too): it stays hidden,
+        nothing written, when:
+        - `412` `code: stale_version`: a file isn't the one the review page showed, is being processed
+          again, or has no fingerprint in `reviewTag`;
         - `409` `code: picture_changed_at_bunny`: Bunny shows another picture than the one
           api-user recorded when the story was sent, or none was recorded. The web says "The
           picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream off (no key: local runs without Bunny) the check is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
         Every decision names what the moderator reviewed in `If-Match` (`reviewTag`), and is
         refused, nothing written, when the story has moved on: `409` `already_decided` when another
         moderator's decision is the story's newest entry (the first decision wins; the web

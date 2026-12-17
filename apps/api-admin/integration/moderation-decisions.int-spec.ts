@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -31,7 +31,7 @@ import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
 import {
   PICTURE_CHECK_MS,
-  STORY_FOLDERS,
+  STORY_PICTURES,
 } from '../src/app/moderation/story-media';
 import { STORY_MEDIA_BUDGET_MS } from '@heisreal/story-cards/story-media';
 
@@ -41,6 +41,7 @@ import { STORY_MEDIA_BUDGET_MS } from '@heisreal/story-cards/story-media';
  * while `stalled`.
  */
 const NEVER = new Promise<never>(() => undefined);
+const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 class FakeBunny implements BunnyStream {
   down = false;
   stalled = false;
@@ -49,6 +50,15 @@ class FakeBunny implements BunnyStream {
   /** The thumbnail file Bunny names for each video it has (the approval's check of the picture recorded at send). */
   readonly pictures = new Map<string, string>();
   readonly looked: string[] = [];
+  /** A video's status and fingerprint, where a test changes them from a finished first upload. */
+  readonly files = new Map<
+    string,
+    { status: number; originalHash: string | null }
+  >();
+  /** A stored picture's fingerprint, where a test changes it; null: the zone has none. */
+  readonly stored = new Map<string, string | null>();
+  /** Runs once, as Bunny answers about a video. */
+  whileLooking: (() => Promise<void>) | null = null;
   async createVideo(): Promise<string> {
     throw new Error('api-admin never creates videos');
   }
@@ -56,10 +66,18 @@ class FakeBunny implements BunnyStream {
     this.looked.push(id);
     if (this.stalled) return NEVER;
     if (this.down) throw new Error('Bunny Stream get answered 503');
+    const hook = this.whileLooking;
+    this.whileLooking = null;
+    await hook?.();
     const name = this.pictures.get(id);
     return name === undefined
       ? null
-      : { status: 4, length: 60, mp4Height: 1080, thumbnailFileName: name };
+      : {
+          ...(this.files.get(id) ?? { status: 4, originalHash: sha256(id) }),
+          length: 60,
+          mp4Height: 1080,
+          thumbnailFileName: name,
+        };
   }
   async deleteVideo(id: string) {
     if (this.stalled) return NEVER;
@@ -78,6 +96,13 @@ class FakeBunny implements BunnyStream {
       if (this.down) throw new Error('The images zone answered 503');
       this.folders.push(folder);
     },
+    fingerprint: async (path: string) => {
+      if (this.stalled) return NEVER;
+      if (this.down) throw new Error('The images zone answered 503');
+      const stored = this.stored.get(path);
+      return stored === undefined ? sha256(path) : stored;
+    },
+    link: (path: string) => `https://zone.example/${path}?signed`,
   };
 }
 
@@ -207,7 +232,7 @@ describe('moderation, the decisions (api-admin)', () => {
       .useValue(new MediaUrls(null))
       .overrideProvider(BUNNY_STREAM)
       .useValue(bunny)
-      .overrideProvider(STORY_FOLDERS)
+      .overrideProvider(STORY_PICTURES)
       .useValue(bunny.zone)
       // A short wait for Bunny, so the stalled-Bunny case is quick (8 s in the service).
       .overrideProvider(STORY_MEDIA_BUDGET_MS)
@@ -554,6 +579,13 @@ describe('moderation, the decisions (api-admin)', () => {
     return { id, video };
   };
 
+  /** The same, its file processed: approvable. */
+  async function sentVideoReady() {
+    const sent = await sentVideo();
+    await processed(await t.service('workflow'), sent.id);
+    return sent;
+  }
+
   it('a story whose media is still being processed: a Moderator waits, an Admin approves anyway and the entry says so (REQ-SAV-005, REQ-MOD-090, REQ-MOD-091)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
@@ -706,6 +738,196 @@ describe('moderation, the decisions (api-admin)', () => {
     // Bunny shows the recorded file: back on the site.
     expect((await decide(id, 'show', tag)).status).toBe(200);
     expect(await statusOf(migrator, id)).toBe('approved');
+  });
+
+  /** Approve and Approve anyway on a waiting story, Show again and Show anyway on a hidden one. */
+  const publishing = async (id: string, tag: string) => {
+    const what =
+      (await statusOf(migrator, id)) === 'hidden' ? 'show' : 'approve';
+    return [
+      await decide(id, what, tag),
+      await decide(id, what, tag, { approveAnyway: true }, ADMIN),
+    ].map((r) => [r.status, r.body.code ?? null]);
+  };
+  const CHANGED = [412, 'stale_version'];
+  const hide = async (id: string) =>
+    expect(
+      (await decide(id, 'hide', (await open(id)).tag, { reason: NOTE })).status,
+    ).toBe(200);
+
+  /**
+   * Ann's written story with a picture whose upload link has ended, sent for review.
+   */
+  const sentPicture = async () => {
+    const id = `dec_${++n}`;
+    const path = `stories/${id}/${'a'.repeat(32)}.webp`;
+    await draft(ann, id);
+    await run(
+      migrator,
+      `CREATE type::record('storyFile', $path) CONTENT {
+         story: type::record('story', $id), person: user:ann, format: 'image',
+         contentType: 'image/webp', sizeBytes: 1000, width: 900, height: 1200, storyVersion: 1,
+         at: time::now() - 1d };
+       UPDATE type::record('story', $id) SET image = { file: type::record('storyFile', $path) };`,
+      { id, path },
+    );
+    await submit(ann, id);
+    await processed(await t.service('workflow'), id);
+    return { id, path };
+  };
+
+  /** Ann's audio story, sent: what it shows is the picture video the result writer made of it. */
+  const sentAudio = async () => {
+    const id = `dec_${++n}`;
+    const audio = randomUUID();
+    const video = randomUUID();
+    await draft(ann, id, { primaryFormat: 'audio', body: undefined });
+    await run(
+      migrator,
+      `CREATE type::record('storyFile', $audio) CONTENT {
+         story: type::record('story', $id), person: user:ann, format: 'audio',
+         contentType: 'audio/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d,
+         detachedAt: time::now() };
+       CREATE type::record('storyFile', $video) CONTENT {
+         story: type::record('story', $id), person: user:ann, format: 'audio',
+         contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d,
+         renderOf: type::record('storyFile', $audio) };
+       UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $video);`,
+      { id, audio, video },
+    );
+    bunny.pictures.set(video, 'thumbnail_0a1b2c3d.jpg');
+    await submit(ann, id);
+    await processed(await t.service('workflow'), id);
+    return { id, video };
+  };
+
+  it.each([
+    ['video', sentVideoReady],
+    ['audio', sentAudio],
+  ] as const)(
+    '%s: a file replaced after it was reviewed is never approved or shown again, anyway or not, until a moderator opens the new one (REQ-MOD-063, REQ-MOD-158)',
+    async (_format, sent) => {
+      const { id, video } = await sent();
+      const first = await open(id);
+      bunny.files.set(video, { status: 4, originalHash: sha256('second') });
+      expect(await publishing(id, first.tag)).toEqual([CHANGED, CHANGED]);
+      expect(await statusOf(migrator, id)).toBe('pending');
+      // Opened again, the page shows the new file, so it can be approved.
+      expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
+        200,
+      );
+
+      await hide(id);
+      const hidden = await open(id);
+      bunny.files.set(video, { status: 4, originalHash: sha256('third') });
+      expect(await publishing(id, hidden.tag)).toEqual([CHANGED, CHANGED]);
+      expect(await statusOf(migrator, id)).toBe('hidden');
+      expect((await decide(id, 'show', (await open(id)).tag)).status).toBe(200);
+    },
+  );
+
+  it('a picture replaced after it was reviewed is never approved or shown again, anyway or not, until a moderator opens the new one, which the page shows as it is stored (REQ-MOD-158)', async () => {
+    const { id, path } = await sentPicture();
+    const first = await open(id);
+    // Read from the zone itself: the delivery network may still hold the picture it replaced.
+    expect(first.story.image.url).toBe(`https://zone.example/${path}?signed`);
+    bunny.stored.set(path, sha256('second'));
+    expect(await publishing(id, first.tag)).toEqual([CHANGED, CHANGED]);
+    expect(await statusOf(migrator, id)).toBe('pending');
+    expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
+      200,
+    );
+    await hide(id);
+    const hidden = await open(id);
+    bunny.stored.set(path, sha256('third'));
+    expect(await publishing(id, hidden.tag)).toEqual([CHANGED, CHANGED]);
+    expect(await statusOf(migrator, id)).toBe('hidden');
+  });
+
+  it('a file still being processed again at the video host, or without a fingerprint, is never approved (REQ-MOD-158, REQ-MOD-159)', async () => {
+    const { id, video } = await sentVideoReady();
+    const { tag } = await open(id);
+    // The host names the old fingerprint for a while after a new file arrives.
+    bunny.files.set(video, { status: 2, originalHash: sha256(video) });
+    expect(await publishing(id, tag)).toEqual([CHANGED, CHANGED]);
+    // Opened while it is processed: the page names no file, so nothing approves from it.
+    const during = await open(id);
+    bunny.files.delete(video);
+    expect(await publishing(id, during.tag)).toEqual([CHANGED, CHANGED]);
+    bunny.files.set(video, { status: 4, originalHash: null });
+    expect(await publishing(id, tag)).toEqual([CHANGED, CHANGED]);
+    expect(await publishing(id, (await open(id)).tag)).toEqual([
+      CHANGED,
+      CHANGED,
+    ]);
+    expect(await statusOf(migrator, id)).toBe('pending');
+
+    const picture = await sentPicture();
+    bunny.stored.set(picture.path, null);
+    expect(await publishing(picture.id, (await open(picture.id)).tag)).toEqual([
+      CHANGED,
+      CHANGED,
+    ]);
+    expect(await statusOf(migrator, picture.id)).toBe('pending');
+  });
+
+  it('the review page opens while the video host is down or stalled; approval then waits for the host, and for the page to be opened again (REQ-MOD-097, REQ-MOD-159)', async () => {
+    for (const sent of [sentVideoReady, sentPicture]) {
+      for (const how of ['down', 'stalled'] as const) {
+        const { id } = await sent();
+        const { tag: whole } = await open(id);
+        bunny[how] = true;
+        const { tag } = await open(id);
+        const waits = await publishing(id, whole);
+        bunny[how] = false;
+        const unavailable = [502, 'bunny_unavailable'];
+        expect(waits, how).toEqual([unavailable, unavailable]);
+        expect(await publishing(id, tag), how).toEqual([CHANGED, CHANGED]);
+        expect(await statusOf(migrator, id), how).toBe('pending');
+        expect((await decide(id, 'approve', whole)).status, how).toBe(200);
+      }
+    }
+  });
+
+  it('send back, reject and take down never ask about the files (REQ-MOD-158)', async () => {
+    const { id, video } = await sentVideoReady();
+    expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
+      200,
+    );
+    const { tag } = await open(id);
+    bunny.files.set(video, { status: 4, originalHash: sha256('second') });
+    const hidden = await decide(id, 'hide', tag, { reason: NOTE });
+    expect(hidden.status).toBe(200);
+    expect(
+      (
+        await decide(id, 'reject', hidden.etag as string, {
+          feedbackToSubmitter: NOTE,
+        })
+      ).status,
+    ).toBe(200);
+  });
+
+  it('an upload link that ends while the video host is being asked still refuses the approval (REQ-MOD-088)', async () => {
+    const { id, video } = await sentVideoReady();
+    const { tag } = await open(id);
+    // The video's upload link ends just now: after the decision began, before it is written.
+    bunny.whileLooking = async () => {
+      await run(
+        migrator,
+        `LET $f = type::record('storyFile', $video);
+         LET $row = (SELECT * FROM ONLY $f);
+         DELETE $f RETURN NONE;
+         CREATE $f CONTENT object::extend($row, { at: time::now() - 1h }) RETURN NONE;`,
+        { video },
+      );
+    };
+    const refused = await decide(id, 'approve', tag);
+    expect([refused.status, refused.body.code]).toEqual([
+      409,
+      'media_recently_uploaded',
+    ]);
+    expect(await statusOf(migrator, id)).toBe('pending');
+    expect((await decide(id, 'approve', tag)).status).toBe(200);
   });
 
   /** The story's status log, as api-admin's review page lists it. */
