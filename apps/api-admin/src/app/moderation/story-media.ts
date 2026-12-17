@@ -173,7 +173,9 @@ export class StoryMedia {
   /**
    * A link to the stored picture itself, or null when the zone is off here. Moderators get this and
    * not the delivery network's link: the network keeps its copy of a picture for months, so it can
-   * show another file than the stored one {@link fingerprints} names.
+   * show another file than the stored one {@link fingerprints} names. The player needs no such link:
+   * Bunny signs its files anew each time it loads, and keeps copies per signature (checked on dev), so
+   * it plays the stored file.
    */
   pictureLink(path: string, seconds: number): string | null {
     return this.pictures?.link(path, seconds) ?? null;
