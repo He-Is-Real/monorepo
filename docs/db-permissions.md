@@ -362,7 +362,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
 - **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3): every
   media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`,
   `transcribe`: never waited for by an approval or counted as "a problem on our side", TC7),
-  `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `submitted`, `picture_changed`,
+  `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `bunny_uploaded`, `submitted`, `picture_changed`,
   `resent`, `rendered`), `queuedAt`, `sentAt`, `sends`, `failures`, `lastError` (a short code),
   `madeFile` (a render job's new Bunny video, made before its row; housekeeping never deletes it
   while the job is open), `doneAt` and `outcome` (`applied`, `stale`, `gone`, `gave_up`; set once,
@@ -377,7 +377,11 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   since workflow and api-user can't read a waiting story's status) takes a new job away at once
   when its file's story is waiting for review or off the site because the site took it off, and
   the file has used its 3 nightly retries (Part 1a, `fn::media::retries_used`);
-  `queue_job` then answers NONE, whoever called it. **Update:** api-user (new
+  `queue_job` then answers NONE, whoever called it. A new upload for a file with a transcript
+  (api-user, `fn::media::new_upload`, REQ-TRN-026) creates its `transcribe` job with the reason
+  `bunny_uploaded`: the same event then ends the file's open transcribe job as `stale` and takes
+  the file's transcript and captions off, in that write (api-user itself may write neither).
+  **Update:** api-user (new
   reasons, `sentAt`, `sends`), housekeeping (the 18:00 resend: `sentAt`, `sends`, the reason
   `resent`; the hand-run resend, REQ-ERR-044 and REQ-ERR-045: only the reason `resent`, never `sentAt` or `sends`), workflow (all of it); only workflow writes
   `failures`, `lastError`, `madeFile`, `doneAt`, `outcome` and `errorType`. **Delete:** housekeeping, a job 30

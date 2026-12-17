@@ -120,6 +120,7 @@ export const LOG_FIELDS: readonly string[] = [
   'media_job.dropped',
   'media_job.queue_off',
   'media_job.send_failed',
+  'media_job.transcript_redone',
   'media_job.unsent_id',
   'message',
   'more',

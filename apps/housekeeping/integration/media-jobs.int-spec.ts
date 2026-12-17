@@ -254,6 +254,37 @@ describe('housekeeping: media jobs', () => {
       }
     });
 
+    it('sends the transcribe job of a new upload whose "finished" notice never came (REQ-TRN-026)', async () => {
+      const { job: checkJob, story, video } = await openJob();
+      await ended(checkJob, 'applied');
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video)
+           SET transcript = [{ startMs: 0, text: 'The first recording.' }]`,
+        { video },
+      );
+      await run(
+        apiUser,
+        `RETURN fn::media::new_upload(type::record('storyFile', $video), time::now())`,
+        { video },
+      );
+
+      // The second evening from now: over 12 hours after the job was written, at any time of day.
+      now = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+      await sweep(RUNS['media-resend']);
+
+      expect(queue.sent.filter((s) => s.orderingKey === story)).toEqual([
+        {
+          job: {
+            jobId: expect.any(String),
+            kind: 'transcribe',
+            videoId: video,
+          },
+          orderingKey: story,
+        },
+      ]);
+    });
+
     it('sends again only open jobs last sent over 12 hours ago, as api-user sends them, and records it', async () => {
       const due = await openJob();
       await sent(due.job, '13h');
