@@ -87,7 +87,20 @@ console.log(JSON.stringify({ data: { repository: { issues: { pageInfo, nodes: ep
   }
 }
 
-test('writes each feature EPIC with its unfinished feature tickets under it, and leaves the rest of the page alone', () => {
+/** The page's table as plain lines: one for each row and fold, cells split by " | ". */
+const lines = (page) =>
+  page
+    .slice(page.indexOf('<table>'), page.lastIndexOf('</table>'))
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/<\/t[dh]><t[dh][^>]*>/g, ' | ')
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
+    .filter(Boolean);
+
+test('writes each feature EPIC with its tickets folded under it, and leaves the rest of the page alone', () => {
   const { status, stderr, page } = run([
     epic('Finished', ['feature'], [], { state: 'CLOSED' }),
     epic('Half', ['feature'], [done(2), open(3), open(4), dropped(5)]),
@@ -101,17 +114,23 @@ test('writes each feature EPIC with its unfinished feature tickets under it, and
   assert.equal(status, 0, stderr);
   assert.match(page, /^# Delivery status\n\nBefore\.\n/);
   assert.match(page, /\nAfter\.\n$/);
-  assert.deepEqual(
-    page.split('\n').filter((l) => /^\| (?!EPIC|---)/.test(l)),
-    [
-      '| **Finished** | ✅ Done | 100% | Finished sentence |',
-      '| **Half** | 🟡 Being built | 33% | Half sentence |',
-      '| &emsp;Ticket 3 | To do | | |',
-      '| &emsp;Ticket 4 | To do | | |',
-      '| **Checking** | 🟡 Last check | 100% | Checking sentence |',
-      '| **Later** | ⚪ Not started | 0% | Later sentence |',
-    ],
-  );
+  assert.deepEqual(lines(page), [
+    'EPIC | Status | Tickets done | What it gives people',
+    'Finished | ✅ Done | 100% | Finished sentence',
+    'Half | 🟡 Being built | 33% | Half sentence',
+    '2 to do and 1 done',
+    'Ticket | Status',
+    'Ticket 3 | ⚪ To do',
+    'Ticket 4 | ⚪ To do',
+    'Ticket 2 | ✅ Done',
+    'Checking | 🟡 Last check | 100% | Checking sentence',
+    '1 done',
+    'Ticket | Status',
+    'Ticket 6 | ✅ Done',
+    'Later | ⚪ Not started | 0% | Later sentence',
+  ]);
+  // A blank line inside the table would end the HTML and show the rest as text.
+  assert.doesNotMatch(page.match(/<table>[\s\S]*<\/table>/)[0], /\n\n/);
 });
 
 test('nothing private reaches the public page or the normal output', () => {
@@ -127,41 +146,52 @@ test('nothing private reaches the public page or the normal output', () => {
   );
 });
 
-test('an unfinished ticket that is not purely a feature is counted, never named', () => {
+test('a ticket that is not purely a feature is counted, never named', () => {
   const { page } = run([
     epic(
       'Mixed',
       ['feature'],
       [open(2), open(3, 'security'), open(4, 'feature', 'bug'), open(5, 'x')],
     ),
-    epic('Upkeep left', ['feature'], [done(6), open(7, 'maintenance')]),
+    epic(
+      'Upkeep',
+      ['feature'],
+      [ticket(6, 'CLOSED', 'COMPLETED', ['security']), open(7, 'maintenance')],
+    ),
   ]);
-  assert.match(page, /Ticket 2 /);
   assert.doesNotMatch(page, /Ticket [34567]/);
-  assert.match(page, /_and 3 more behind the scenes_/);
-  assert.match(page, /_1 behind the scenes_/);
+  assert.deepEqual(
+    lines(page).filter((l) => /Ticket \d|scenes|to do/.test(l)),
+    [
+      '4 to do',
+      'Ticket 2 | ⚪ To do',
+      '3 more behind the scenes | ⚪ To do',
+      '1 to do and 1 done',
+      '1 behind the scenes | ⚪ To do',
+      '1 behind the scenes | ✅ Done',
+    ],
+  );
 });
 
-test('a title with Markdown signs shows as written', () => {
-  const odd = { ...open(2), title: 'Use a|b and __c' };
-  assert.ok(
-    run([epic('Odd', ['feature'], [odd])]).page.includes(
-      'Use a\\|b and \\_\\_c',
-    ),
+test('a title with HTML or Markdown signs shows as written', () => {
+  const odd = { ...open(2), title: 'Use <b> & a|b __c' };
+  assert.match(
+    run([epic('Odd', ['feature'], [odd])]).page,
+    /<td>Use &lt;b&gt; &amp; a\|b __c<\/td>/,
   );
 });
 
 test('counts the tickets this change closes, named or in a commit', () => {
   const epics = [epic('Half', ['feature'], [open(2), open(3), open(30)])];
   const named = run(epics, { args: ['2'] }).page;
-  assert.match(named, / 33% /);
-  assert.doesNotMatch(named, /Ticket 2 /);
+  assert.match(named, />33%</);
+  assert.ok(lines(named).includes('Ticket 2 | ✅ Done'));
   assert.match(
     run(epics, { commit: 'Work\n\nCloses He-Is-Real/project#3' }).page,
-    / 33% /,
+    />33%</,
   );
-  assert.match(run(epics, { commit: 'See He-Is-Real/project#3' }).page, / 0% /);
-  assert.match(run(epics, { args: ['1'] }).page, /✅ Done \| 100%/);
+  assert.match(run(epics, { commit: 'See He-Is-Real/project#3' }).page, />0%</);
+  assert.match(run(epics, { args: ['1'] }).page, /✅ Done<\/td><td>100%/);
   assert.match(run(epics, { args: ['99'] }).stderr, /#99 is in no EPIC/);
 });
 

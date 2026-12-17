@@ -4,8 +4,8 @@
 //
 // - It uses your own `gh` sign-in. CI has no access to private tickets, so CI can't run or check it.
 // - This repository is public. Print only a feature EPIC's title, sentence, status and percentage, and the
-//   titles of its unfinished tickets whose one category is feature. Any other unfinished ticket is only
-//   counted, and an EPIC of another category never appears.
+//   titles of its tickets whose one category is feature. Any other ticket is only counted, and an EPIC of
+//   another category never appears.
 // - A ticket closes when its pull request merges, after this script ran. So the tickets named as arguments,
 //   and those in a "Closes He-Is-Real/project#<number>" line of this branch's commits, count as done already.
 import { execFileSync } from 'node:child_process';
@@ -84,44 +84,70 @@ const cancelled = (issue) =>
   issue.state === 'CLOSED' &&
   ['NOT_PLANNED', 'DUPLICATE'].includes(issue.stateReason);
 
-/** An EPIC's status, the percentage of its tickets that are done, and the tickets still to do. */
+/** An EPIC's status, the percentage of its tickets that are done, and its tickets in two lists. */
 function progress(epic, closing) {
-  if (epic.state === 'CLOSED' || closing.has(epic.number))
-    return { status: '✅ Done', percent: 100, left: [] };
   const tickets = epic.subIssues.nodes.filter((t) => !cancelled(t));
-  const left = tickets.filter(
-    (t) => t.state === 'OPEN' && !closing.has(t.number),
-  );
-  const done = tickets.length - left.length;
-  if (done === 0) return { status: '⚪ Not started', percent: 0, left };
-  if (left.length === 0) return { status: '🟡 Last check', percent: 100, left };
-  const percent = Math.floor((100 * done) / tickets.length);
-  return { status: '🟡 Being built', percent, left };
+  const isLeft = (t) => t.state === 'OPEN' && !closing.has(t.number);
+  const left = tickets.filter(isLeft);
+  const done = tickets.filter((t) => !isLeft(t));
+  const lists = { left, done };
+  if (epic.state === 'CLOSED' || closing.has(epic.number))
+    return { status: '✅ Done', percent: 100, ...lists };
+  if (!done.length) return { status: '⚪ Not started', percent: 0, ...lists };
+  if (!left.length) return { status: '🟡 Last check', percent: 100, ...lists };
+  const percent = Math.floor((100 * done.length) / tickets.length);
+  return { status: '🟡 Being built', percent, ...lists };
 }
 
-// Titles are plain text, so Markdown signs in them are escaped.
-const cell = (text) => text.replace(/[\\|*_`<[\]]/g, '\\$&');
+const text = (plain) =>
+  plain.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function ticketRows(tickets, status) {
+  const shown = tickets.filter((ticket) => category(ticket) === 'feature');
+  const hidden = tickets.length - shown.length;
+  const names = shown.map((ticket) => text(ticket.title));
+  if (hidden)
+    names.push(
+      `<i>${hidden} ${shown.length ? 'more ' : ''}behind the scenes</i>`,
+    );
+  return names.map(
+    (name) => `<tr><td>${name}</td><td nowrap>${status}</td></tr>`,
+  );
+}
+
+// GitHub ignores a width on a table and lets an inner table stretch the outer one. These two column widths,
+// in pixels, make both tables fill the 948 pixels a file page gives them on a computer.
+const SENTENCE_WIDTH = 446;
+const TICKET_WIDTH = 803;
 
 function rows(epic, closing) {
-  const { status, percent, left } = progress(epic, closing);
-  const shown = left.filter((ticket) => category(ticket) === 'feature');
-  const hidden = left.length - shown.length;
-  const more = shown.length ? `and ${hidden} more` : hidden;
+  const { status, percent, left, done } = progress(epic, closing);
+  const line = `<tr><td nowrap><b>${text(epic.title)}</b></td><td nowrap>${status}</td><td>${percent}%</td><td>${text(sentence(epic))}</td></tr>`;
+  if (!left.length && !done.length) return [line];
+  const label = [
+    left.length && `${left.length} to do`,
+    done.length && `${done.length} done`,
+  ];
   return [
-    `| **${cell(epic.title)}** | ${status} | ${percent}% | ${cell(sentence(epic))} |`,
-    ...shown.map((ticket) => `| &emsp;${cell(ticket.title)} | To do | | |`),
-    ...(hidden ? [`| &emsp;_${more} behind the scenes_ | To do | | |`] : []),
+    line,
+    `<tr><td colspan="4"><details><summary>${label.filter(Boolean).join(' and ')}</summary><table>`,
+    `<tr><th align="left" width="${TICKET_WIDTH}">Ticket</th><th align="left">Status</th></tr>`,
+    ...ticketRows(left, '⚪ To do'),
+    ...ticketRows(done, '✅ Done'),
+    '</table></details></td></tr>',
   ];
 }
 
+// HTML, because a Markdown table can't hold a fold with a table in it. A blank line would end the HTML.
 function table(epics, closing) {
   const shown = epics.filter(
     (epic) => category(epic) === 'feature' && !cancelled(epic),
   );
   return [
-    '| EPIC | Status | Tickets done | What it gives people |',
-    '| --- | --- | --- | --- |',
+    '<table>',
+    `<tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="${SENTENCE_WIDTH}">What it gives people</th></tr>`,
     ...shown.flatMap((epic) => rows(epic, closing)),
+    '</table>',
   ].join('\n');
 }
 
