@@ -178,6 +178,7 @@ function decisionsHeading(
 ): string {
   if (status === 'pending') return 'Your decision';
   if (status === 'rejected') return 'Overturn the rejection';
+  if (status === 'hidden') return 'Taken down';
   return decidable ? 'On the site' : 'Admin';
 }
 

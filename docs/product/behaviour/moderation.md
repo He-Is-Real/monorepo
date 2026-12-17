@@ -161,7 +161,8 @@ Next id: REQ-MOD-158
 ## Not offered
 
 - **REQ-MOD-133** There is no appeal process. [G20]
-- **REQ-MOD-157** When a story is rejected, the message its owner sees points them to info@heisreal.today. (planned) [G20]
+- **REQ-MOD-157** A rejected story shows its owner no email address and no link to Contact, and the note form doesn't suggest one. [MA1]
+  Why: people who write to us look for the Contact page on purpose, so the support inbox isn't flooded.
 - **REQ-MOD-134** Distressing stories carry no content notes. [G19]
 - **REQ-MOD-135** The owner gets no "your story has news" banner. [G25]
 - **REQ-MOD-137** There are no speed statistics per Moderator. [G25]

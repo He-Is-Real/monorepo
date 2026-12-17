@@ -5,6 +5,8 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| MA1 | 2026-12-17 | A rejected story shows no contact details; people who want to write find the Contact page themselves | REQ-MOD-157 | in force | moderation-last-decisions.html (Joel: "make them be intentional and search for the contact page") |
+| MA2 | 2026-12-17 | On a taken-down story's review page, the box with the decisions is headed "Taken down" | apps/web/src/components/moderation/review-decisions.tsx | in force | moderation-last-decisions.html (Joel: "MA2 A") |
 | TC20 | 2026-12-16 | The privacy notice lists 7-day records of submissions and uploads, and AI transcription on our computer | REQ-CON-058, libs/database/schema/data/0009-consent-4e.surql | in force | transcripts-and-captions.html (Joel: "TC20 A") |
 | TC19 | 2026-12-16 | Deleting a story deletes its whole file records; the upload limits count from a separate 7-day upload log | REQ-DAT-046, REQ-DAT-051, REQ-DAT-031, docs/db-permissions.md | in force | transcripts-and-captions.html (Joel: "TC19 C") |
 | DVT2 | 2026-12-15 | A quick caption check follows every deploy; a developer runs the full test by hand when they judge it worthwhile | apps/dev-seed/README.md, apps/dev-seed/behavioural/moderation.behaviour.ts | in force | automated-dev-tests.html (Joel: "DVT2 C but make a manual and document it, it shall be recommended in docs and be up to developer wisdom on when to run the full test") |
@@ -453,7 +455,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | J-2026-11-14-ADM | 2026-11-14 | Moderators and Admins get a staff link in the site's navigation; others never see it | REQ-ADM-011 | in force | chat |
 | G25 | 2026-11-11 | The news banner and the per-moderator speed stats are removed | REQ-MOD-135, REQ-MOD-137 | in force | m3-plan-and-m2-extras.html |
 | G24 | 2026-11-11 | Admins alone manage themes, limits, legal texts, drafts, block list and Staff; moderators approve, send back, reject and hide | REQ-MOD-018, REQ-MOD-019, REQ-MOD-092, REQ-ACC-017, REQ-ACC-018, REQ-ACC-019 | in force | m3-plan-and-m2-extras.html |
-| G20 | 2026-11-11 | No appeal process; the rejection message points to the info address | REQ-MOD-133, REQ-MOD-157 | in force | m3-plan-and-m2-extras.html |
+| G20 | 2026-11-11 | No appeal process; the rejection message points to the info address (that half replaced by MA1) | REQ-MOD-133 | in force | m3-plan-and-m2-extras.html |
 | G19 | 2026-11-11 | No content notes on distressing stories | REQ-MOD-134 | in force | m3-plan-and-m2-extras.html |
 | G18 | 2026-11-11 | AI-use wording is added to the current consent text, as dev has no real users | REQ-CON-006 | in force | m3-plan-and-m2-extras.html |
 | G17 | 2026-11-11 | A bad picture on an audio story sends it back with "We couldn't use your picture" | REQ-MOD-105 | in force | m3-plan-and-m2-extras.html |
