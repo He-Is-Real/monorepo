@@ -27,7 +27,7 @@ import {
 } from './support/world';
 
 /**
- * A story file's transcript (TC1, TC3, TC4, TC5, TC7, TC8): the shape the database keeps, who may
+ * A story file's transcript (TC1, TC3, TC4, TC5, TC8, TC21): the shape the database keeps, who may
  * write and read it, the transcribe job a story sent for review gets once its file is ready, and
  * the story's search words.
  */

@@ -343,8 +343,8 @@ the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
 `media-resend-all` ("Send every open job again" below). Once one runs, send every open job again
-to transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
-problem on our side". A transcribe job that reaches a worker with transcription off all the same
+to transcribe the stories that waited. Until its file has a transcript, only an Admin can approve a
+story (Approve anyway; TC21). Open transcribe jobs never show "a problem on our side". A transcribe job that reaches a worker with transcription off all the same
 (one sent on `media-jobs` before the topics were split) is marked taken without calling the writer
 (job event `job.step` `transcription_off`): it stays open in the table, and the resends send it to
 `transcribe-jobs`.

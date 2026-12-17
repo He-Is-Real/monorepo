@@ -62,7 +62,7 @@ info:
     job, in one transaction (TC13, TC16). Captions are at Bunny only while the story is published:
     the service that publishes a story puts them there, and the writer does so at once only for a
     story already published. Bunny's own transcription stays off.
-    A transcribe job never holds a story's review: a moderator may approve before it ends.
+    A story's approval waits for its file's transcript, unless an Admin approves anyway (TC21).
     Transcribe jobs go on their own topic, `transcribe-jobs` (TC9; every publisher sends them
     there, and every other kind on `media-jobs`), with the same `MediaJob` message and ordering
     key. Only a worker with transcription turned on pulls it; no job names a machine. A transcribe
