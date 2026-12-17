@@ -136,7 +136,7 @@ stub session (localStorage `e2e-session`), so parallel tests never share hearts.
 - Every legal text (those pages, the agreement steps, the submit flow and the admin preview) goes
   through one renderer, `src/lib/markdown.ts` (markdown-it, raw HTML off, links only to https:,
   mailto: and this site): headings, lists, tables, links, bold and inline `code`.
-- `/admin/consent` (Admins and Super Admins): one screen for the four texts (terms of use,
+- `/admin/consent` (Admins): one screen for the four texts (terms of use,
   testimony consent, social media sharing consent, privacy notice). Edit the next version in a
   plain text box, see the redline against the latest and a live preview, and save it after a
   confirmation. Versions are never edited or deleted. If another admin saved meanwhile, api-admin

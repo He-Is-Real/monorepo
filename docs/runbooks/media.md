@@ -24,10 +24,12 @@ loading again; we don't approve the story again.
   writer, signed in as `workflow`); for pictures, the picture check at submit (api-user reads the
   file's first 40 bytes and marks it `ready`; see "Picture check at submit" below) and later
   M7's scanning.
-- If an approved story's media stops being ready (it fails, it is checked again, or it loses its
+- If an approved story's video or audio file becomes `failed`, the database sends the story back to
+  its owner in the same write, who sees "Needs a new file" (REQ-MOD-102).
+- If an approved story's media otherwise stops being ready (it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
-  owner still sees it as published.
+  owner sees "Not on the site right now" (REQ-PRO-003).
 - When the same media is `ready` again with its size and duration, the database publishes the
   story again in the same write (an `approved` entry by the system). It keeps its first
   `publishedAt`. Nobody has to approve it again.

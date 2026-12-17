@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-157
+Next id: REQ-MOD-158
 
 ## Contents
 
@@ -33,10 +33,10 @@ Next id: REQ-MOD-157
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
 - **REQ-MOD-011** When the owner changes a sent story's title, description, text or themes, the system adds one "words changed" entry per round of editing, however many saves, and none if nothing changed. [M3-7]
-- **REQ-MOD-014** When a Moderator or Admin makes a status entry (approve, send back, reject, take down, show again, approve anyway), the system records their email from their verified sign-in. [EM-1]
+- **REQ-MOD-014** When a Moderator or Admin makes a status entry (approve, send back, reject, take down, show again, put back in the waiting list, approve anyway), the system records their email from their verified sign-in. [EM-1]
   Why: to show which staff member took which action.
 - **REQ-MOD-015** The review page's history shows that email to Moderators and Admins ("Approved by …"); it can't be blocked. [EM-1]
-- **REQ-MOD-016** Where a staff member made a step, the owner's pages and "Download my data" say "a moderator". [EM-1]
+- **REQ-MOD-016** Where a staff member made a step, the owner's pages say "our team" and "Download my data" says "a moderator". [EM-1]
 
 ## Who moderates
 
@@ -128,7 +128,7 @@ Next id: REQ-MOD-157
 - **REQ-MOD-089** An upload link can replace a video or audio file for an hour after it was signed, or signed again for a resumed upload, and a picture for 10 minutes. [DEC-5]
 - **REQ-MOD-090** While the system is still working on the story's files (for example an audio story's new picture video still being made), a Moderator can't approve: "media still being processed". [J6]
 - **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, never within the upload link's time; the approval records that they skipped the wait. [G11]
-- **REQ-MOD-092** Approve anyway is offered only after an approval was refused because the media is still being processed. [G24]
+- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed. [G24]
 - **REQ-MOD-093** The waits hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
 - **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
@@ -160,7 +160,8 @@ Next id: REQ-MOD-157
 
 ## Not offered
 
-- **REQ-MOD-133** There is no appeal process: the rejection message points the owner to info@heisreal.today. [G20]
+- **REQ-MOD-133** There is no appeal process. [G20]
+- **REQ-MOD-157** When a story is rejected, the message its owner sees points them to info@heisreal.today. (planned) [G20]
 - **REQ-MOD-134** Distressing stories carry no content notes. [G19]
 - **REQ-MOD-135** The owner gets no "your story has news" banner. [G25]
 - **REQ-MOD-137** There are no speed statistics per Moderator. [G25]

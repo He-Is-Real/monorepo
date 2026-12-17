@@ -181,8 +181,8 @@ their fence (see "Transactions").
     api-admin `409`) and the submitter has a testimony consent (any version). Specs:
     `media-processing`, `agreements`.
   - **A moderator's approval waits for the media (Joel 2026-11-07;
-    `storyStatusLog_step`, `fn::story::approval_wait`):** a moderator's approved entry (from in
-    review, or "show again" from hidden) is refused while an upload link for the story's video,
+    `storyStatusLog_step`, `fn::story::approval_wait`):** a moderator's approved entry (from
+    pending or rejected, or "show again" from hidden) is refused while an upload link for the story's video,
     audio file or picture could still be used (its row's `at` or `renewedAt` plus the link's length,
     `fn::upload::link_lifetime`: 1 hour, a picture 10 minutes; `media_recently_uploaded:`, with the
     time it can be approved) or a media job for those files is open (`media_still_processing:`). An

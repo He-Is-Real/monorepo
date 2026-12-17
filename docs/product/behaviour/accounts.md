@@ -38,7 +38,7 @@ Next id: REQ-ACC-068
 - **REQ-ACC-015** A Moderator or Admin role counts only while the person's sign-in has a verified `@heisreal.today` email as the account's primary email; otherwise the person is a User everywhere, the site's staff menu included. [S-5]
 - **REQ-ACC-016** When the `@heisreal.today` email is taken off a staff account, the person loses staff powers within about a minute. [S-5]
 - **REQ-ACC-017** A User shares stories, hearts stories and manages their own account. [G24]
-- **REQ-ACC-018** A Moderator works the moderators' list (every story not on the site, except drafts never sent): approve, send back, reject, take down and show again. [G24]
+- **REQ-ACC-018** A Moderator works the moderators' list (every story not on the site, except drafts never sent): approve, send back, reject, take down, show again and put back in the waiting list. [G24]
 - **REQ-ACC-019** An Admin does everything a Moderator does, plus drafts never sent on the moderators' list, deleting a story, themes, submission limits, legal texts, "approve anyway", the block list and the Staff page. [G24]
 
 ## Staff
