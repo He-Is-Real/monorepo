@@ -2,7 +2,7 @@
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
 Data: a story file's transcript (`storyFile.transcript`) and captions (`storyFile.captions`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-024
+Next id: REQ-TRN-026
 
 The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
@@ -36,7 +36,9 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-023** When putting captions on or taking them off the video host fails, the moderation decision or edit still stands, the system logs an error, and the nightly run puts the video host right. [TC15]
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. [TC1]
 - **REQ-TRN-020** A story page's transcript starts with the line "Made automatically from the video. It may contain mistakes.", saying "from the recording" instead of "from the video" for an audio story. [TC10]
-- **REQ-TRN-015** When a story waits for review, a Moderator can approve it before its transcript is ready; approval never waits for the transcript. [TC7]
+- **REQ-TRN-015** While the video or audio file a story uses has no transcript, a Moderator can't approve the story and reads "The transcript is still being made. Try again in a few minutes."; an Admin may Approve anyway (REQ-MOD-091). [TC21]
+  Not: a written story, which has no transcript to wait for, or a published one, which stays published.
+- **REQ-TRN-025** When a file's transcript can't be made (for example it has no speech), a Moderator who tries to approve its story reads "The transcript couldn't be made, so only an Admin can approve it." [TC21]
 - **REQ-TRN-016** When a transcript is stored on the file a published story uses, search finds the story by the transcript's words, without its times; only the transcript of the file the story uses now is searched. [TC8]
 - **REQ-TRN-017** When the system sends a transcribe job, it puts it on a queue of its own that names no worker machine, so a long transcription never holds back a story's other media jobs. [TC9]
 - **REQ-TRN-018** Only a worker with transcription turned on takes transcribe jobs, and the first such worker to ask takes each one; a worker that cannot recognise speech does not start with transcription on. [TC9]

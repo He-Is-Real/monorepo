@@ -1502,7 +1502,8 @@ components:
           default: false
           description: |
             Admin only (`403` for a Moderator): approve (or show again) while the story's
-            media is still being processed (`media_still_processing`). Never during the upload
+            media is still being processed (`media_still_processing`) or has no transcript
+            (`transcript_not_ready`, `transcript_unavailable`). Never during the upload
             cooldown (`media_recently_uploaded`), nor while a file isn't ready
             (`media_not_ready`). The status entry records that the wait was skipped.
 

@@ -335,12 +335,13 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 --   the time, rounded up to the second, from which it can be approved.
 -- - An open media job: a check or render for the story's media file or picture that hasn't
 --   ended (mediaJob doneAt), e.g. the picture video of an audio story whose picture changed.
---   Never a transcribe job: a story is approved without waiting for its transcript (TC7).
---   Here, not in approval_problem: it is a moment of the review, not the files being unfit to
---   show, so it must never hide an approved story or stop one coming back (check_files,
---   restorable).
--- An Admin may approve anyway while the media is still being processed (not during the upload
--- cooldown), and the entry records it (storyStatusLog.skippedMediaWait).
+--   Transcribe jobs are judged by the next rule.
+-- - The transcript (TC21, REQ-TRN-015, REQ-TRN-025): fn::story::transcript_wait.
+-- These are here, not in approval_problem: they are a moment of the review, not the files being
+-- unfit to show, so they must never hide an approved story or stop one coming back (check_files,
+-- restorable).
+-- An Admin may approve anyway while the media is still being processed or has no transcript (not
+-- during the upload cooldown), and the entry records it (storyStatusLog.skippedMediaWait).
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
 -- The time after "approved after" is a UTC timestamp that api-admin reads back out of the text
 -- (decisions.ts availableAtOf; approval-wait.int-spec.ts pins the wording): keep it the last word.
@@ -361,7 +362,25 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
       AND kind != 'transcribe' LIMIT 1) != [] {
     RETURN 'media_still_processing: the story’s media is still being processed';
   };
-  RETURN NONE;
+  RETURN fn::story::transcript_wait($s);
+};
+-- The wait for the transcript of the story's video or audio file, or NONE. Judged on the file's
+-- transcript, not only on an open job: a job that gave up leaves none open. `transcript_not_ready`
+-- while its transcribe job is open and the worker may still answer it; `transcript_unavailable`
+-- when no transcript is coming (the job gave up, e.g. no speech, or was never answered, or there is
+-- none), so only an Admin's approval gets past it. NONE while fn::story::approval_problem refuses
+-- the files: no one can approve those, so its reason is the one to give.
+DEFINE FUNCTION OVERWRITE fn::story::transcript_wait($s: any) {
+  IF $s.mediaFile = NONE OR (SELECT VALUE transcript FROM ONLY $s.mediaFile) != NONE
+    OR fn::story::approval_problem($s) != NONE { RETURN NONE };
+  LET $coming = (SELECT doneAt, sends, sentAt, queuedAt FROM mediaJob
+    WHERE file = $s.mediaFile AND kind = 'transcribe' AND doneAt = NONE)
+    .any(|$j| !fn::media::unanswered($j));
+  RETURN IF $coming {
+    'transcript_not_ready: the transcript of the story’s video or audio is still being made'
+  } ELSE {
+    'transcript_unavailable: the transcript of the story’s video or audio couldn’t be made'
+  };
 };
 -- A story points only at files uploaded for it. The pointers are the permission
 -- slip: a new pointer must name a storyFile row of this story, of the right kind, not detached
@@ -1018,7 +1037,7 @@ DEFINE FIELD OVERWRITE reviewedImageFile ON storyStatusLog TYPE option<record<st
   VALUE IF fn::story::approves($this.action) { $this.story.image.file }
   PERMISSIONS FOR select WHERE story.submitter = $auth OR $auth = service:api_admin;
 -- On a moderator's approved (or shown again) entry: true when an Admin approved anyway while
--- the media was still being processed (an open media job or the picture at Bunny unconfirmed,
+-- the media was still being processed (an open media job, or no transcript,
 -- fn::story::approval_wait; Joel, 2026-11-07: "the approval records that it
 -- did"). Never the upload cooldown (Joel 2026-11-11): that refusal stands for Admins too.
 -- Roles live in Clerk, so api-admin sets it, only for an Admin (as it names the
@@ -1121,7 +1140,7 @@ DEFINE EVENT OVERWRITE storyStatusLog_step ON storyStatusLog
     -- fn::story::approval_wait says so, unless an Admin skips it (skippedMediaWait). System
     -- users (the migrator, dev-seed) load approved stories as given. Joel, 2026-11-11:
     -- "approve anyway" never skips the upload-link hour, only the processing (an open media job,
-    -- the picture at Bunny), so what was watched is what gets published.
+    -- no transcript yet), so what was watched is what gets published.
     LET $wait = IF $action IN ['approved', 'shownByModerator'] AND $auth != NONE {
       fn::story::approval_wait($s, time::now())
     };
@@ -1733,8 +1752,11 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 };
 -- TC4 (REQ-TRN-010): a video or audio file is transcribed once its story has been sent for
 -- review and Bunny has processed the file. A check that the result writer applies (checkedAt
--- moves) finding the file ready, while the story waits for review and still uses the file, opens
--- a transcribe job of it, unless the file has its transcript already. An audio story's own upload
+-- moves) finding the file ready, while the story has been sent and still uses the file, opens
+-- a transcribe job of it, unless the file has its transcript already. Sent is any state but
+-- editing: a story rejected, published or taken down while that check was open can still be
+-- approved or shown again, which waits for the transcript (TC21); one being edited gets its check
+-- when it is sent again. An audio story's own upload
 -- is never ready (its picture video is the file the story uses: that one is transcribed). The
 -- writer sends the job after its answer's transaction (apps/workflow media-jobs.ts). Elevated
 -- (an event): the writer's login can't read a waiting story's status.
@@ -1744,7 +1766,7 @@ DEFINE EVENT OVERWRITE storyFile_transcribe ON storyFile
     AND $after.transcript = NONE AND $after.detachedAt = NONE
   THEN {
     LET $s = (SELECT mediaFile, currentStatus FROM ONLY $after.story);
-    IF $s != NONE AND $s.mediaFile = $after.id AND fn::story::status_of($s) = 'pending' {
+    IF $s != NONE AND $s.mediaFile = $after.id AND fn::story::status_of($s) != 'editing' {
       fn::media::queue_job($after.id, 'transcribe', 'submitted');
     };
   };
@@ -1768,7 +1790,8 @@ DEFINE EVENT OVERWRITE storyFile_transcript_search ON storyFile
 -- - kind: 'check' (is the media ready at Bunny?), 'render' (an audio story's picture video,
 --   made from the job's file; madeFile is the new Bunny video, so a retry reuses it) or
 --   'transcribe' (the file's transcript and captions, TC4: storyFile_transcribe opens it). A
---   transcribe job never holds a story's review (TC7): approval_wait and our_problem skip it.
+--   Moderator's approval waits for the transcript (TC21, fn::story::transcript_wait); our_problem
+--   skips transcribe jobs.
 -- - reasons: why it exists ('rendered': the check of a picture video the writer just made). At
 --   most one open job per file and kind: a new reason for
 --   an open job is added to it (fn::media::queue_job), never a second row.
@@ -1932,8 +1955,8 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- jobs stay while it waits for review or is off the site (fn::media::job_kept), so the count holds
 -- and the retries never start again. With the caller's permissions: housekeeping and api-admin
 -- read the jobs. `$opening`: a job being opened now, left out (mediaJob_rules judges the file as
--- it was before it). Transcribe jobs don't count (TC7: the transcript never holds a review, and
--- the nightly retry opens checks only).
+-- it was before it). Transcribe jobs don't count: the nightly retry opens checks only, and a
+-- Moderator reads about a missing transcript when they approve (fn::story::transcript_wait).
 -- The retries rule (Joel, 2026-11-27, the 18:00 resend stops after three evenings): a job
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is
@@ -1944,6 +1967,11 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- evenings cross a clock change. The moderators' list shows "a problem on our
 -- side" for `ours` or `unanswered`; only `ours` stops new jobs (fn::media::retries_used), so a late
 -- answer still opens the render it needs.
+-- fn::media::unanswered: whether `$j` (doneAt, sends, queuedAt, sentAt) is such a job.
+DEFINE FUNCTION OVERWRITE fn::media::unanswered($j: any) {
+  RETURN $j.doneAt = NONE AND ($j.sends >= 4 OR $j.queuedAt < time::now() - 84h)
+    AND ($j.sentAt ?? $j.queuedAt) < time::now() - 12h;
+};
 DEFINE FUNCTION OVERWRITE fn::media::our_problem($file: option<record<storyFile>>,
     $opening: option<record<mediaJob>>) {
   IF $file = NONE { RETURN { retry: false, ours: false, unanswered: false } };
@@ -1952,9 +1980,7 @@ DEFINE FUNCTION OVERWRITE fn::media::our_problem($file: option<record<storyFile>
   LET $usable = (SELECT VALUE processing FROM ONLY $file) != 'failed';
   LET $stuck = $jobs != [] AND $jobs[0].outcome = 'gave_up'
     AND $jobs.all(|$j| $j.doneAt != NONE) AND $usable;
-  LET $unanswered = $usable AND $jobs.any(|$j| $j.doneAt = NONE
-    AND ($j.sends >= 4 OR $j.queuedAt < time::now() - 84h)
-    AND ($j.sentAt ?? $j.queuedAt) < time::now() - 12h);
+  LET $unanswered = $usable AND $jobs.any(|$j| fn::media::unanswered($j));
   LET $gaveUp = array::len($jobs.filter(|$j| $j.outcome = 'gave_up'));
   RETURN {
     retry: $stuck AND $gaveUp <= fn::media::nightly_retries(),

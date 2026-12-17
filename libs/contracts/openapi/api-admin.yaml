@@ -281,9 +281,14 @@ paths:
           replaced through its upload link (an hour after the link was signed, 10 minutes for a
           picture). `availableAt`: when it can be approved. No one may skip this.
         - `code: media_still_processing`: a media job for the story's files is still open (e.g. an
-          audio story's picture video is being made). An Admin may approve anyway (`approveAnyway`); the approval's status
-          entry records that the wait was skipped. `approveAnyway` when the wait has just ended is
-          an ordinary approval.
+          audio story's picture video is being made);
+        - `code: transcript_not_ready`: the video or audio file's transcript is still being made;
+        - `code: transcript_unavailable`: that file has no transcript and none is coming (for
+          example no speech was found in it), so only an Admin can approve.
+
+        An Admin may approve anyway (`approveAnyway`) past the last three; the approval's status
+        entry records that the wait was skipped. `approveAnyway` when the wait has just ended is
+        an ordinary approval.
         A Moderator sending `approveAnyway: true` gets `403` `role_required`.
 
         A person's video story (not an audio story's picture video) is checked at Bunny first
@@ -481,8 +486,8 @@ paths:
         its first publication date). From `hidden`, whoever hid it: a moderator's "show again" is
         their review of what the story shows now, so it is checked like an approval (the media and
         the testimony consent, the same `409` codes) and records the files it shows; an Admin may
-        show it anyway while its media is still being processed (`approveAnyway`), never during
-        the upload cooldown.
+        show it anyway while its media is still being processed or has no transcript
+        (`approveAnyway`), never during the upload cooldown.
 
         A person's video story (not an audio story's picture video) gets approval's picture check
         at Bunny first (Joel, 2026-11-17; `approveAnyway` too): it stays hidden, nothing
