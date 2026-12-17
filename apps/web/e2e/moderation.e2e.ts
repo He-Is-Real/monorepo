@@ -1017,6 +1017,7 @@ test.describe('moderation', () => {
     await useSession(page, fresh('moderator-rejects-hidden'));
     for (const id of ['mod_taken_down', 'mod_hidden_by_site']) {
       await page.goto(`${WEB_SIGNED_IN_URL}/moderation/${id}`);
+      await expect(page.locator('#decide-heading')).toHaveText('Taken down');
       await expect(page.locator('[data-decisions] button')).toHaveText([
         'Show again',
         'Send back',
