@@ -13,10 +13,12 @@ The open work is the tickets in the private `project` repository:
 - An issue labelled `EPIC` is a group of tickets, not a task.
 - A ticket labelled `needs refinement` has too little written down: agree its details with the owner before
   starting it.
-- The title of a ticket labelled only `feature` is published on `docs/delivery-status.md`: use plain words and
-  nothing private. Security detail goes in a ticket labelled `security`, whose title is never published.
+- The title of a `feature` ticket is published on `docs/delivery-status.md`, unless the ticket also has the
+  `security`, `bug`, `qol` or `maintenance` label. Other labels, such as `needs refinement`, don't hide it. Use
+  plain words and nothing private; security detail goes in a ticket labelled `security`.
 - When a PR finishes a ticket, write `Closes He-Is-Real/project#<number>` in a commit and in the PR body, run
-  `pnpm delivery-status` and commit the page in the same PR. Run it again after every rebase. Without access
+  `pnpm delivery-status` and commit the page in the same PR. Read any new titles in the diff before you commit: someone else may have
+  written them. Run it again after every rebase. Without access
   to `project`, skip that step and say so in the PR.
 
 ## The owner decides database, API and behaviour changes

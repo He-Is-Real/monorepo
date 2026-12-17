@@ -5,7 +5,7 @@ Where the build is, in plain words.
 Everything here runs on the **dev** test site only, with made-up stories. Nothing reaches the
 public until "Go live". The old prototype and the Squarespace site keep running until then.
 
-Each line is an **EPIC**: a group of tickets that together give people one thing. The building work
+Each bold line is an **EPIC**: a group of tickets that together give people one thing. The building work
 comes first, then "Real stories", then "Go live", then "Emails".
 
 **Tickets done** is the share of an EPIC's tickets that are finished. It counts tickets, not effort, so
@@ -75,6 +75,7 @@ page with your change. `tools/scripts/delivery-status.mjs` says what it counts.
 - Names and sentences in the table come from the EPICs and tickets in the private `project` repository. Change
   them there.
 - **The title of a `feature` ticket in a `feature` EPIC is public.** Write it in plain words for the project
-  owner, with nothing private. Add the `security` or `bug` label to a ticket whose title must not show.
+  owner, with nothing private. Give a ticket whose title must not show the `security` or `bug` label before this
+  page is next committed: afterwards the title stays in the public history.
 - The table shows only EPICs with the `feature` label. Upkeep and security EPICs stay in `project`.
 - How the site behaves is in [product/behaviour/](product/behaviour), one file per area.

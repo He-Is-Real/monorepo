@@ -121,7 +121,10 @@ test('nothing private reaches the public page or the normal output', () => {
     epic('Upkeep', ['maintenance'], [open(4)]),
   ]);
   assert.match(page, /Shown/);
-  assert.doesNotMatch(page + stdout, /Secret hole|Upkeep|private notes/);
+  assert.doesNotMatch(
+    page + stdout,
+    /Secret hole|Upkeep|private notes|Ticket [34]/,
+  );
 });
 
 test('an unfinished ticket that is not purely a feature is counted, never named', () => {
