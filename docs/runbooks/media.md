@@ -994,7 +994,10 @@ Change them there, never in Bunny's dashboard: a dashboard change shows up as dr
 
 Rules for `player-head.html`, checked by the module's tftest: CSS only, with no script, imports or
 external URLs. It relies on the player's element names, so a Bunny player update could undo it;
-`apps/dev-seed/behavioural/media.behaviour.ts` measures the real player's controls on a 320 px phone.
+`apps/dev-seed/behavioural/media.behaviour.ts` measures the real player's controls on a 320 px phone
+and on a desktop card. The player's closed settings menu takes part in its layout, and captions add a
+row to it, so the head stops the control bars shrinking: without that, a player shorter than about
+210 px pushes its buttons out of the frame.
 
 The player is dark in both site themes, like the design's player. It can't follow the site's
 light/dark switch: it's a frame from another domain, and Bunny's embed has no theme setting or URL

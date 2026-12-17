@@ -144,7 +144,7 @@ The behavioural tests (`behavioural/`) check the API (`api.behaviour.ts`), the p
 thumbnail and HLS, an audio player and a written story's image are signed and load; the same links
 unsigned or with a moved expiry get 403 from Bunny, and so do the images of unpublished stories
 (`image-02`, `image-05`); the story page's player plays (it fetches the HLS playlist); and on a
-320 px phone the real player's controls are at least 44 × 44 px and fit inside it (the web e2e
+320 px phone and a desktop card the real player's controls are at least 44 × 44 px and fit inside it (the web e2e
 stub can't prove this; the CSS is the library's custom head, `modules/bunny/player-head.html`). `moderation.behaviour.ts` acts as staff (below): the Moderator
 approves `seed_v13` and takes it down, and its captions must be at Bunny only in between (it prints how
 long each took); an Admin opens an Admin-only page and the Moderator is refused it. The media

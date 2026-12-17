@@ -12,9 +12,9 @@ import type { PublicStory } from '@/lib/public-stories';
 
 export const PLAYER_ALLOW = 'encrypted-media; picture-in-picture; fullscreen';
 /**
- * The shortest box Bunny's player fits its controls in (AGENTS.md: 44 px targets). Below about
- * 176 px its button row is squeezed and the 44 px buttons spill out of the frame, whatever the
- * width (measured on dev's real player, #77 review). A few pixels to spare.
+ * The shortest box for Bunny's player, so its controls (AGENTS.md: 44 px targets) and its open
+ * settings menu fit. `player-head.html` (infra/terraform/modules/bunny) stops the closed menu
+ * from squeezing the buttons out of the frame; dev's behavioural tests measure the real player.
  */
 export const PLAYER_MIN_HEIGHT = 184;
 

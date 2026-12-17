@@ -26,6 +26,7 @@ const story = (id: string) => {
   return s;
 };
 const VIDEO = story('seed_v01'); // approved, clip-01 (has a thumbnail)
+const WIDE_VIDEO = story('seed_v04'); // approved, clip-04 (2.4:1)
 const AUDIO = story('seed_a01'); // approved, clip-08
 const WRITTEN = story('seed_w01'); // approved, image-01
 const UNPUBLISHED_IMAGES = ['seed_w02', 'seed_w05'].map((id) => {
@@ -414,6 +415,33 @@ async function shownPlayerControls(player: Locator, frame: Frame) {
   return controls;
 }
 
+/** Every control is at least 44 px and lies inside the player (apps/web/AGENTS.md). */
+async function expectControlsFit(player: Locator, frame: Frame) {
+  for (const c of await shownPlayerControls(player, frame)) {
+    expect(c.inside, `${c.name} lies inside the player`).toBe(true);
+    expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(44);
+    if (c.name.endsWith('-button')) {
+      expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(44);
+    }
+  }
+}
+
+/** Captions add a row to the player's settings menu, which once pushed the buttons out. */
+async function expectCaptions(frame: Frame) {
+  await expect(frame.locator('track[kind="captions"]').first()).toBeAttached();
+}
+
+async function expectAudioCardControlsFit(page: Page) {
+  await page.goto('/stories?format=audio');
+  const card = page.locator('main article').first();
+  await card.getByRole('button', { name: /^Play / }).click();
+  await expect(card.locator('iframe')).toBeVisible({ timeout: 30_000 });
+  const frame = await playerFrame(page);
+  await expectPlaying(frame);
+  await expectCaptions(frame);
+  await expectControlsFit(card.locator('iframe'), frame);
+}
+
 test.describe('on a 320 px phone', () => {
   test.use({
     viewport: { width: 320, height: 568 },
@@ -421,24 +449,27 @@ test.describe('on a 320 px phone', () => {
     hasTouch: true,
   });
 
-  // Codex, #77: an audio card's 2:1 box is 144 px tall here; Bunny's controls need about 176 px,
-  // so the playing card's player is at least 184 px tall (web's PLAYER_MIN_HEIGHT).
+  // The shortest player there is (web's PLAYER_MIN_HEIGHT, 184 px).
   test('an audio card plays in place with every control at least 44 × 44 px inside it', async ({
     page,
   }) => {
-    await page.goto('/stories?format=audio');
-    const card = page.locator('main article').first();
-    await card.getByRole('button', { name: /^Play / }).tap();
-    await expect(card.locator('iframe')).toBeVisible({ timeout: 30_000 });
+    await expectAudioCardControlsFit(page);
+  });
+
+  test('a wide video’s page has every control at least 44 × 44 px inside the player', async ({
+    page,
+  }) => {
+    await page.goto(`/stories/${WIDE_VIDEO.slug}`);
+    const title = `Video: ${WIDE_VIDEO.title}`;
+    const player = page.locator(`iframe[title="${title}"]`);
+    await page
+      .frameLocator(`iframe[title="${title}"]`)
+      .locator('media-play-button.large-play')
+      .tap();
     const frame = await playerFrame(page);
     await expectPlaying(frame);
-    for (const c of await shownPlayerControls(card.locator('iframe'), frame)) {
-      expect(c.inside, `${c.name} lies inside the player`).toBe(true);
-      expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(44);
-      if (c.name.endsWith('-button')) {
-        expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(44);
-      }
-    }
+    await expectCaptions(frame);
+    await expectControlsFit(player, frame);
   });
 
   test('the real player’s controls are at least 44 × 44 px and fit inside it (apps/web/AGENTS.md)', async ({
@@ -459,16 +490,17 @@ test.describe('on a 320 px phone', () => {
     // Start playback so the control bar shows (it hides before the first play).
     await largePlay.tap();
     const frame = await playerFrame(page);
-    const controls = await shownPlayerControls(
-      page.locator(`iframe[title="${title}"]`),
-      frame,
-    );
-    for (const c of controls) {
-      expect(c.inside, `${c.name} lies inside the player`).toBe(true);
-      expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(44);
-      if (c.name.endsWith('-button')) {
-        expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(44);
-      }
-    }
+    await expectControlsFit(page.locator(`iframe[title="${title}"]`), frame);
+  });
+});
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  // Three columns make a card's player narrower here than on a 320 px phone.
+  test('an audio card plays in place with every control at least 44 × 44 px inside it', async ({
+    page,
+  }) => {
+    await expectAudioCardControlsFit(page);
   });
 });
