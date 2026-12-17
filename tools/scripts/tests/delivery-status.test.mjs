@@ -127,7 +127,10 @@ test('writes each feature EPIC with its tickets folded under it, and leaves the 
     'Later | ⚪ Not started | 0% | Later sentence',
   ]);
   // A blank line inside the table would end the HTML and show the rest as text.
-  assert.doesNotMatch(page.match(/<table>[\s\S]*<\/table>/)[0], /\n\n/);
+  const table = page.match(/<table>[\s\S]*<\/table>/)[0];
+  assert.doesNotMatch(table, /\n\n/);
+  // lines() reads only text inside tags, so no line may start outside one.
+  assert.doesNotMatch(table, /^[^<]/m);
 });
 
 test('nothing private reaches the public page or the normal output', () => {
@@ -212,4 +215,22 @@ test('stops and leaves the page unchanged when an EPIC would be missing or wrong
     assert.match(r.stderr, message);
     assert.equal(r.page, PAGE);
   }
+});
+
+test('an EPIC this change closes needs its tickets finished; a cancelled or non-feature one does not', () => {
+  const early = run([epic('Early', ['feature'], [open(2)])], { args: ['1'] });
+  assert.equal(early.status, 1);
+  assert.match(early.stderr, /closed EPIC still has open tickets[\s\S]*Early/);
+  assert.equal(early.page, PAGE);
+
+  const fine = run([
+    epic('Dropped', ['feature'], [open(2)], {
+      state: 'CLOSED',
+      stateReason: 'NOT_PLANNED',
+    }),
+    epic('Upkeep', ['maintenance'], [open(3)], { state: 'CLOSED' }),
+    epic('Shown', ['feature'], [open(4)]),
+  ]);
+  assert.equal(fine.status, 0, fine.stderr);
+  assert.match(fine.page, /Shown/);
 });

@@ -213,7 +213,7 @@ const contradictory = epics.filter(
 );
 if (contradictory.length)
   stop(
-    `a closed EPIC still has open tickets. Reopen it, or finish, move or cancel them:${list(contradictory)}`,
+    `a closed EPIC still has open tickets. Keep it open, or finish, move or cancel them:${list(contradictory)}`,
   );
 
 const next = `${page.slice(0, start)}${START}\n<!-- prettier-ignore-start -->\n\n${table(epics, closing)}\n\n<!-- prettier-ignore-end -->\n${page.slice(end)}`;

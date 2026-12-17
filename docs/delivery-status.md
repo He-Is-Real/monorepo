@@ -53,9 +53,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Staff check every story before it goes public</td></tr>
-<tr><td colspan="4"><details><summary>28 done</summary><table>
+<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>Staff check every story before it goes public</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 28 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Plain error messages ("Something went wrong. Please try again later.")</td><td nowrap>✅ Done</td></tr>
 <tr><td>Staff roles: User, Moderator and Admin, with a Staff page for Admins</td><td nowrap>✅ Done</td></tr>
 <tr><td>One "Admin" link in the site's menu, opening an admin page to choose from</td><td nowrap>✅ Done</td></tr>
