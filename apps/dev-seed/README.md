@@ -30,8 +30,8 @@ settings and the migration ledger.
 
 It signs in as `dev_seed`, a dev-only system user (EDITOR) that SurrealDB's startup init creates
 when the cluster root's `dev_seed_login` is on. Table permissions don't apply to it, but every
-event does: story types and shapes, text limits, the approval gate and the read
-model's mirror check. `integration/seed.int-spec.ts` loads the dataset into a real SurrealDB with
+event does: story types and shapes, text limits, the status log's steps and the
+approval gate. `integration/seed.int-spec.ts` loads the dataset into a real SurrealDB with
 the real schema on every PR.
 
 ## The dataset

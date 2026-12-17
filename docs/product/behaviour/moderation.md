@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-157
+Next id: REQ-MOD-158
 
 ## Contents
 
@@ -36,7 +36,7 @@ Next id: REQ-MOD-157
 - **REQ-MOD-014** When a Moderator or Admin makes a status entry (approve, send back, reject, take down, show again, put back in the waiting list, approve anyway), the system records their email from their verified sign-in. [EM-1]
   Why: to show which staff member took which action.
 - **REQ-MOD-015** The review page's history shows that email to Moderators and Admins ("Approved by …"); it can't be blocked. [EM-1]
-- **REQ-MOD-016** Where a staff member made a step, the owner's pages and "Download my data" say "a moderator". [EM-1]
+- **REQ-MOD-016** Where a staff member made a step, the owner's pages say "our team" and "Download my data" says "a moderator". [EM-1]
 
 ## Who moderates
 
@@ -160,7 +160,8 @@ Next id: REQ-MOD-157
 
 ## Not offered
 
-- **REQ-MOD-133** There is no appeal process: the rejection message points the owner to info@heisreal.today. [G20]
+- **REQ-MOD-133** There is no appeal process. [G20]
+- **REQ-MOD-157** When a story is rejected, the message its owner sees points them to info@heisreal.today. (planned) [G20]
 - **REQ-MOD-134** Distressing stories carry no content notes. [G19]
 - **REQ-MOD-135** The owner gets no "your story has news" banner. [G25]
 - **REQ-MOD-137** There are no speed statistics per Moderator. [G25]

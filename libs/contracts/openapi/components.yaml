@@ -1020,8 +1020,9 @@ components:
           type: string
           enum: [editing, pending, approved, hidden, rejected]
           description: |
-            `pending`: approve, send back or reject. `approved`: hide. `hidden`: show again.
-            `editing` (a draft when `submittedAt` is `null`) and `rejected`: nothing to decide.
+            `pending`: approve, send back or reject. `approved`: hide. `hidden`: show again,
+            send back or reject. `rejected`: approve, send back or return to the queue.
+            `editing` (a draft when `submittedAt` is `null`): nothing to decide.
         reviewTag:
           type: string
           description: |
