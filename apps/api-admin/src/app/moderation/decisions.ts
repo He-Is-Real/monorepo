@@ -32,7 +32,8 @@ export const NOTE_MAX = 2000;
  * (background work changes the version without changing what was reviewed, and a picture video
  * replaces the file without it). Sent back in `If-Match` as an opaque tag.
  * `media` and `image` are the files' ids, which a file replaced at the video host keeps, so the tag
- * also carries the fingerprints of what the page showed (SB43; story-media.ts).
+ * also carries the fingerprints of what the page showed (SB43; story-media.ts). Not signed: opening
+ * the story gives any moderator a current tag, so making one up gains them nothing.
  */
 export interface Reviewed extends Fingerprints {
   entry: string;

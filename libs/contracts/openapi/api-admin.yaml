@@ -299,8 +299,8 @@ paths:
           says "The picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream or the images zone off (no key: local runs without Bunny) its files' check
-        is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
       x-required-role: Moderator
       x-milestone: M3
       parameters:
@@ -498,8 +498,8 @@ paths:
           picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream or the images zone off (no key: local runs without Bunny) its files' check
-        is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
         Every decision names what the moderator reviewed in `If-Match` (`reviewTag`), and is
         refused, nothing written, when the story has moved on: `409` `already_decided` when another
         moderator's decision is the story's newest entry (the first decision wins; the web

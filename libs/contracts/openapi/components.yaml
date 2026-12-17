@@ -1051,7 +1051,7 @@ components:
         image:
           description: |
             The story's own picture, signed for one hour; `null` when there is none. Its `url` reads
-            the images storage zone itself, not the CDN, so it shows the file that `reviewTag` names.
+            the images storage zone itself, not the CDN.
           oneOf:
             - $ref: '#/components/schemas/StoryImage'
             - type: 'null'

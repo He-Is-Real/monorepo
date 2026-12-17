@@ -172,10 +172,8 @@ export class StoryMedia {
 
   /**
    * A link to the stored picture itself, or null when the zone is off here. Moderators get this and
-   * not the delivery network's link: the network keeps its copy of a picture for months, so it can
-   * show another file than the stored one {@link fingerprints} names. The player needs no such link:
-   * Bunny signs its files anew each time it loads, and keeps copies per signature (checked on dev), so
-   * it plays the stored file.
+   * not the delivery network's link, so they see the stored file {@link fingerprints} names. The
+   * player needs no such link: it plays the stored file (checked on dev).
    */
   pictureLink(path: string, seconds: number): string | null {
     return this.pictures?.link(path, seconds) ?? null;
@@ -190,13 +188,12 @@ export class StoryMedia {
    *   earlier send that timed out, or another tab): `409 picture_changed_at_bunny`;
    * - Bunny down, too slow ({@link DEFAULT_PICTURE_CHECK_MS}), refusing, or without the video:
    *   `502 bunny_unavailable` (the web's generic "try again"); never approved unchecked.
-   * Bunny Stream or the images zone off here (no key: local runs and tests without Bunny): its files
-   * aren't checked, as the rest of api-admin's Bunny work is skipped (logged at start-up).
+   * Bunny Stream or the images zone off here (no key): a local run or test skips its files' check,
+   * as the rest of api-admin's Bunny work is skipped (logged at start-up); a deployed service
+   * refuses, as when Bunny is down.
    *
-   * A video or audio file can't be replaced after this look: the decision is refused unless its
-   * upload link had ended when the look began (`StoryFiles.at`), and Bunny keeps nothing that
-   * finishes arriving after its link has ended. While it processes a file that arrived just
-   * before, the video isn't finished, whatever fingerprint it still names.
+   * The decision is also refused unless the upload links had ended when this look began
+   * (`StoryFiles.at`).
    */
   async refusal(
     files: StoryFiles,
@@ -225,8 +222,8 @@ export class StoryMedia {
     reviewed: string | null,
   ): Promise<void> {
     const { stream } = this;
-    if (!stream) return;
     const upload = { video_id: video.id };
+    if (!stream) return skipUnlessDeployed(upload);
     const found = await this.askOrRefuse(upload, async (signal) => {
       const v = await stream.video(video.id, signal);
       if (!v) throw new Error('Bunny has no such video');
@@ -256,8 +253,8 @@ export class StoryMedia {
     reviewed: string | null,
   ): Promise<void> {
     const { pictures } = this;
-    if (!pictures) return;
     const upload = { image_path: path };
+    if (!pictures) return skipUnlessDeployed(upload);
     const hash = await this.askOrRefuse(upload, (signal) =>
       pictures.fingerprint(path, signal),
     );
@@ -340,9 +337,21 @@ const bunnyUnavailable = () =>
   );
 
 /**
+ * With Bunny off here, a file can't be checked: fine in a local run or test, refused in a deployed
+ * service (Cloud Run sets `K_SERVICE`), where it means a setting is missing.
+ */
+function skipUnlessDeployed(upload: LogFields): void {
+  if (!process.env['K_SERVICE']) return;
+  throw new HeldRefusal(bunnyUnavailable(), {
+    upload,
+    error: { type: 'PictureCheckUnavailable', message: 'Bunny is off here' },
+  });
+}
+
+/**
  * Bunny Stream and the images zone for an Admin's Delete and for the check of the reviewed files:
  * each null (off) without its `BUNNY_*` variables, when the story's files wait for the nightly
- * clean-up and aren't checked.
+ * clean-up, and an approval is refused where the service is deployed.
  */
 @Module({
   providers: [

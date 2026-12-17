@@ -135,8 +135,8 @@ Next id: REQ-MOD-160
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
 - **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
-- **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site refuses if the video host holds another video, audio or picture file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
-  Why: an upload link can replace a file without changing the story.
+- **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
+  Why: what the Moderator saw is what gets published.
 - **REQ-MOD-159** When the review page opens while the video host can't name a file it shows, the page still opens, and approving or showing the story again is refused until the page has read it again. [SB43]
 - **REQ-MOD-098** When an approved story's media breaks, the system hides it, not un-approves it, and it comes back on its own when the same files work again. [D60]
 - **REQ-MOD-099** The approval records which video or audio file and which picture the Moderator reviewed; the story shows again only while it points at both, so after a new video or picture it stays hidden until a Moderator looks. [R12]

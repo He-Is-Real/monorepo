@@ -50,9 +50,8 @@ export interface StreamVideo {
   thumbnailFileName?: string | null;
   /**
    * The SHA-256 (lower-case hex) of the uploaded file Bunny made the video from (`originalHash`),
-   * or null until it has one. It changes when another file is uploaded to the same video, but only
-   * some seconds later: while `status` isn't {@link VIDEO_FINISHED} it may still be the last
-   * file's. A re-encode keeps it. An audio file's is of Bunny's own video copy of it.
+   * or null until it has one. Read it only while `status` is {@link VIDEO_FINISHED}. A re-encode
+   * keeps it. An audio file's is of Bunny's own video copy of it.
    */
   originalHash?: string | null;
 }
