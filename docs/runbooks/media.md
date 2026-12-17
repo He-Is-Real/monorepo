@@ -27,7 +27,7 @@ loading again; we don't approve the story again.
 - If an approved story's media stops being ready (it fails, it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
-  owner still sees it as published.
+  owner sees "Not on the site right now" (REQ-PRO-003).
 - When the same media is `ready` again with its size and duration, the database publishes the
   story again in the same write (an `approved` entry by the system). It keeps its first
   `publishedAt`. Nobody has to approve it again.

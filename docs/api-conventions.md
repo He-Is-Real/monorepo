@@ -57,11 +57,12 @@ brackets).
   come from api-public-read's anonymous `GET /v1/stories?id=…` (up to 50 ids), through web's
   server like every other card.
 - **Moderation (M3):** the browser's staff pages call api-admin's `GET /v1/moderation/stories`
-  (the moderators' list: `state`, `theme`, pages; drafts never sent Admin only) and
+  (the moderators' list: `state`, `q`, `format`, `theme`, `sort`, pages; drafts never sent Admin only) and
   `GET /v1/moderation/stories/{id}` (Moderator and up; a draft never sent Admin only). The review answer signs the story's
   player and picture for one hour from that answer (M3 plan concern C6), so it carries a weak
   `ETag` of the answer itself, not the story's version. Its decisions (POST
-  `/v1/moderation/stories/{id}/approve`, `request-changes`, `reject`, `hide`, `show`) take the
+  `/v1/moderation/stories/{id}/approve`, `request-changes`, `reject`, `hide`, `show`,
+  `return-to-queue`) take the
   answer's `reviewTag` in `If-Match` instead of a version: it stands for the story's
   newest status entry and the files the page showed, so background work that only bumps the
   version doesn't refuse a decision. An Admin's Delete (`DELETE /v1/moderation/stories/{id}`)
@@ -105,8 +106,8 @@ brackets).
   removes it from every story in the same transaction (`theme_delete` event).
 - **Anonymous queries read only published stories** (and reference data: `theme`,
   `themeCategory` and the four legal texts' versions), and ask for approved stories themselves
-  too. Personal queries read the person's own rows, as the person. Moderation and the super
-  admins' story view read `story` on `api-admin`.
+  too. Personal queries read the person's own rows, as the person. Moderation and the
+  Admins' story view read `story` on `api-admin`.
 - `story` and `storyStatusLog` hold Art 9 data: they are on the erasure checklist.
 
 ## Commands and CRUD

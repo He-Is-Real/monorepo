@@ -19,8 +19,8 @@ look at the result.
 | --- | --- | --- | --- |
 | Foundations | ✅ Done | 100% | The code base, cloud set-up, database, sign-in, first page |
 | Browse and watch | ✅ Done | 100% | Anyone can read, watch, listen, browse and search stories |
-| Accounts and sharing | 🟡 Being built | 96% | People sign up, agree to the terms and share their own story |
-| Moderation | 🟡 Being built | 96% | Staff check every story before it goes public |
+| Accounts and sharing | 🟡 Last check | 100% | People sign up, agree to the terms and share their own story |
+| Moderation | 🟡 Last check | 100% | Staff check every story before it goes public |
 | Donations | 🟡 Being built | 66% | People can give money through Stripe |
 | Admin dashboard | ⚪ Not started | 0% | One place for admins to run the site |
 | Community vetting | ⚪ Not started | 0% | Trusted members help check stories |
