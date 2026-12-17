@@ -188,7 +188,10 @@ test('counts the tickets this change closes, named or in a commit', () => {
     />33%</,
   );
   assert.match(run(epics, { commit: 'See He-Is-Real/project#3' }).page, />0%</);
-  assert.match(run(epics, { args: ['1'] }).page, /✅ Done<\/td><td>100%/);
+  assert.match(
+    run(epics, { args: ['1', '2', '3', '30'] }).page,
+    /✅ Done<\/td><td>100%/,
+  );
   assert.match(run(epics, { args: ['99'] }).stderr, /#99 is in no EPIC/);
 });
 
