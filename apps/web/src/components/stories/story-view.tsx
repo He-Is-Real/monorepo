@@ -118,6 +118,36 @@ function Toolbar({
   );
 }
 
+/** A video or audio story's player and the row under it, with its transcript if it has one. */
+function Player({
+  audio,
+  media,
+  toolbar,
+  transcript,
+}: {
+  audio: boolean;
+  media: React.ReactNode;
+  toolbar: React.ReactNode;
+  transcript: PublicStory['transcript'];
+}) {
+  if (!transcript) {
+    return (
+      <>
+        {media}
+        {toolbar}
+      </>
+    );
+  }
+  return (
+    <StoryTranscript
+      paragraphs={transcript}
+      format={audio ? 'audio' : 'video'}
+      media={media}
+      toolbar={toolbar}
+    />
+  );
+}
+
 /**
  * A story's article, from the mockups' story pages: the public story page's and, through the
  * same parts, the moderators' review page (M3 plan PR 1), so moderators see what the public
@@ -200,19 +230,12 @@ export function StoryArticle({
           </>
         ) : (
           <>
-            {spoken ? (
-              <StoryTranscript
-                paragraphs={spoken}
-                format={story.primaryFormat === 'audio' ? 'audio' : 'video'}
-                media={media}
-                toolbar={toolbar}
-              />
-            ) : (
-              <>
-                {media}
-                {toolbar}
-              </>
-            )}
+            <Player
+              audio={story.primaryFormat === 'audio'}
+              media={media}
+              toolbar={toolbar}
+              transcript={spoken}
+            />
             <header className={`${COLUMN} mt-8`}>
               <Heading level={1} id={`story-${story.id}`}>
                 {story.title}
