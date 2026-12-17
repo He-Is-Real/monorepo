@@ -115,10 +115,11 @@ function ticketRows(tickets, status) {
   );
 }
 
-// GitHub ignores a width on a table and lets an inner table stretch the outer one. These two column widths,
-// in pixels, make both tables fill the 948 pixels a file page gives them on a computer.
-const SENTENCE_WIDTH = 446;
-const TICKET_WIDTH = 803;
+// GitHub ignores a width on a table and lets an inner table stretch the outer one, so these two column
+// widths, in pixels, set the size: the inner table fills the outer one, and both fit the 722 pixels an
+// upright iPad gives them. A phone scrolls sideways.
+const SENTENCE_WIDTH = 246;
+const TICKET_WIDTH = 603;
 
 function rows(epic, closing) {
   const { status, percent, left, done } = progress(epic, closing);

@@ -19,12 +19,12 @@ On a phone, scroll the table sideways to see it all.
 <!-- prettier-ignore-start -->
 
 <table>
-<tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="446">What it gives people</th></tr>
+<tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
 <tr><td nowrap><b>Browse and watch</b></td><td nowrap>✅ Done</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
 <tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>People sign up, agree to the terms and share their own story</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 26 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Joel connects his PC to the video checker</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
@@ -55,7 +55,7 @@ On a phone, scroll the table sideways to see it all.
 </table></details></td></tr>
 <tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>Staff check every story before it goes public</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 27 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Plain error messages ("Something went wrong. Please try again later.")</td><td nowrap>✅ Done</td></tr>
 <tr><td>Staff roles: User, Moderator and Admin, with a Staff page for Admins</td><td nowrap>✅ Done</td></tr>
@@ -85,21 +85,21 @@ On a phone, scroll the table sideways to see it all.
 </table></details></td></tr>
 <tr><td nowrap><b>Donations</b></td><td nowrap>🟡 Being built</td><td>66%</td><td>People can give money through Stripe</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 2 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Donate page with one-off and monthly giving (Stripe test mode)</td><td nowrap>✅ Done</td></tr>
 <tr><td>My profile links monthly donors to Stripe to change or stop their gift</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Admin dashboard</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>One place for admins to run the site</td></tr>
 <tr><td colspan="4"><details><summary>2 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>The admin dashboard</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A view of background jobs for admins</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Community vetting</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Trusted members help check stories</td></tr>
 <tr><td nowrap><b>Background AI</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Transcripts, captions and summaries made automatically</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Run the AI work on Joel’s machine, later on church hardware</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video and audio stories get a transcript and captions when sent for review</td><td nowrap>✅ Done</td></tr>
@@ -112,14 +112,14 @@ On a phone, scroll the table sideways to see it all.
 <tr><td nowrap><b>Embeddable widgets</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Stories shown on other websites</td></tr>
 <tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>14%</td><td>The 24 existing testimonies brought in</td></tr>
 <tr><td colspan="4"><details><summary>6 to do and 1 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Check and publish the real consent, terms and privacy texts</td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>1 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>30%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
 <tr><td colspan="4"><details><summary>14 to do and 6 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A banner when the privacy notice changes in a way that matters</td><td nowrap>⚪ To do</td></tr>
@@ -135,12 +135,12 @@ On a phone, scroll the table sideways to see it all.
 </table></details></td></tr>
 <tr><td nowrap><b>Emails</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Confirmation and result emails to storytellers</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Confirmation, result and draft-deletion emails</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Being built</td><td>85%</td><td>Record a video or audio story straight in the browser</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 6 done</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>A phone signs in from the computer’s QR code to record</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Record video or audio on the share page, on a phone or a computer</td><td nowrap>✅ Done</td></tr>
 <tr><td>The privacy notice says a recording stays on the device until it is used</td><td nowrap>✅ Done</td></tr>
@@ -151,23 +151,23 @@ On a phone, scroll the table sideways to see it all.
 </table></details></td></tr>
 <tr><td nowrap><b>Media work</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>A "media" staff group for trusted uploaders</td></tr>
 <tr><td colspan="4"><details><summary>2 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>A “media” staff group for trusted uploaders</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Decide which picture a shared story link shows</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Impact numbers</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Home shows real figures for the work's reach</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Home’s impact figures, with real numbers</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Gift Aid</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>UK taxpayers add Gift Aid to their donations</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Donations offer Gift Aid</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Forms</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>The contact form asks what kind of request it is</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
-<tr><th align="left" width="803">Ticket</th><th align="left">Status</th></tr>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>The contact form offers a choice of request type</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 </table>
