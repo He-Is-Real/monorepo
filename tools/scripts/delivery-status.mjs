@@ -3,8 +3,9 @@
 // private project repository. Run it on your branch and commit the page with your change.
 //
 // - It uses your own `gh` sign-in. CI has no access to private tickets, so CI can't run or check it.
-// - This repository is public. Print only a feature EPIC's title, sentence, status and percentage: never a
-//   ticket, and never the title of an EPIC of another category.
+// - This repository is public. Print only a feature EPIC's title, sentence, status and percentage, and the
+//   titles of its unfinished tickets whose one category is feature. Any other unfinished ticket is only
+//   counted, and an EPIC of another category never appears.
 // - A ticket closes when its pull request merges, after this script ran. So the tickets named as arguments,
 //   and those in a "Closes He-Is-Real/project#<number>" line of this branch's commits, count as done already.
 import { execFileSync } from 'node:child_process';
@@ -26,7 +27,7 @@ const QUERY = `query($owner: String!, $repo: String!, $after: String) {
       nodes {
         number title body state stateReason
         labels(first: 20) { nodes { name } }
-        subIssues(first: ${MAX_TICKETS}) { nodes { number state stateReason } }
+        subIssues(first: ${MAX_TICKETS}) { nodes { number title state stateReason labels(first: 20) { nodes { name } } } }
       }
     }
   }
@@ -67,8 +68,9 @@ function ticketsThisBranchCloses() {
   return [...log.matchAll(closes)].map((match) => Number(match[1]));
 }
 
-const category = (epic) => {
-  const found = epic.labels.nodes.filter((l) => CATEGORIES.includes(l.name));
+/** The one category label of an EPIC or ticket; undefined when it has none or several. */
+const category = (issue) => {
+  const found = issue.labels.nodes.filter((l) => CATEGORIES.includes(l.name));
   return found.length === 1 ? found[0].name : undefined;
 };
 
@@ -82,19 +84,35 @@ const cancelled = (issue) =>
   issue.state === 'CLOSED' &&
   ['NOT_PLANNED', 'DUPLICATE'].includes(issue.stateReason);
 
+/** An EPIC's status, the percentage of its tickets that are done, and the tickets still to do. */
 function progress(epic, closing) {
   if (epic.state === 'CLOSED' || closing.has(epic.number))
-    return ['✅ Done', 100];
+    return { status: '✅ Done', percent: 100, left: [] };
   const tickets = epic.subIssues.nodes.filter((t) => !cancelled(t));
-  const done = tickets.filter(
-    (t) => t.state === 'CLOSED' || closing.has(t.number),
-  ).length;
-  if (done === 0) return ['⚪ Not started', 0];
-  if (done === tickets.length) return ['🟡 Last check', 100];
-  return ['🟡 Being built', Math.floor((100 * done) / tickets.length)];
+  const left = tickets.filter(
+    (t) => t.state === 'OPEN' && !closing.has(t.number),
+  );
+  const done = tickets.length - left.length;
+  if (done === 0) return { status: '⚪ Not started', percent: 0, left };
+  if (left.length === 0) return { status: '🟡 Last check', percent: 100, left };
+  const percent = Math.floor((100 * done) / tickets.length);
+  return { status: '🟡 Being built', percent, left };
 }
 
-const cell = (text) => text.replaceAll('|', '\\|');
+// Titles are plain text, so Markdown signs in them are escaped.
+const cell = (text) => text.replace(/[\\|*_`<[\]]/g, '\\$&');
+
+function rows(epic, closing) {
+  const { status, percent, left } = progress(epic, closing);
+  const shown = left.filter((ticket) => category(ticket) === 'feature');
+  const hidden = left.length - shown.length;
+  const more = shown.length ? `and ${hidden} more` : hidden;
+  return [
+    `| **${cell(epic.title)}** | ${status} | ${percent}% | ${cell(sentence(epic))} |`,
+    ...shown.map((ticket) => `| &emsp;${cell(ticket.title)} | To do | | |`),
+    ...(hidden ? [`| &emsp;_${more} behind the scenes_ | To do | | |`] : []),
+  ];
+}
 
 function table(epics, closing) {
   const shown = epics.filter(
@@ -103,10 +121,7 @@ function table(epics, closing) {
   return [
     '| EPIC | Status | Tickets done | What it gives people |',
     '| --- | --- | --- | --- |',
-    ...shown.map((epic) => {
-      const [status, percent] = progress(epic, closing);
-      return `| ${cell(epic.title)} | ${status} | ${percent}% | ${cell(sentence(epic))} |`;
-    }),
+    ...shown.flatMap((epic) => rows(epic, closing)),
   ].join('\n');
 }
 

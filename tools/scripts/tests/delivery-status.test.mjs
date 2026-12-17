@@ -16,17 +16,18 @@ const script = fileURLToPath(
 const PAGE =
   '# Delivery status\n\nBefore.\n\n<!-- delivery-status:start -->\nold\n<!-- delivery-status:end -->\n\nAfter.\n';
 
-const open = (number) => ({ number, state: 'OPEN', stateReason: null });
-const done = (number) => ({
+const ticket = (number, state, stateReason, labels) => ({
   number,
-  state: 'CLOSED',
-  stateReason: 'COMPLETED',
+  title: `Ticket ${number}`,
+  state,
+  stateReason,
+  labels: { nodes: labels.map((name) => ({ name })) },
 });
-const dropped = (number) => ({
-  number,
-  state: 'CLOSED',
-  stateReason: 'NOT_PLANNED',
-});
+const open = (number, ...labels) =>
+  ticket(number, 'OPEN', null, labels.length ? labels : ['feature']);
+const done = (number) => ticket(number, 'CLOSED', 'COMPLETED', ['feature']);
+const dropped = (number) =>
+  ticket(number, 'CLOSED', 'NOT_PLANNED', ['feature']);
 const epic = (title, labels, tickets, more = {}) => ({
   number: 1,
   title,
@@ -86,7 +87,7 @@ console.log(JSON.stringify({ data: { repository: { issues: { pageInfo, nodes: ep
   }
 }
 
-test('writes one line for each feature EPIC and leaves the rest of the page alone', () => {
+test('writes each feature EPIC with its unfinished feature tickets under it, and leaves the rest of the page alone', () => {
   const { status, stderr, page } = run([
     epic('Finished', ['feature'], [], { state: 'CLOSED' }),
     epic('Half', ['feature'], [done(2), open(3), open(4), dropped(5)]),
@@ -103,10 +104,12 @@ test('writes one line for each feature EPIC and leaves the rest of the page alon
   assert.deepEqual(
     page.split('\n').filter((l) => /^\| (?!EPIC|---)/.test(l)),
     [
-      '| Finished | ✅ Done | 100% | Finished sentence |',
-      '| Half | 🟡 Being built | 33% | Half sentence |',
-      '| Checking | 🟡 Last check | 100% | Checking sentence |',
-      '| Later | ⚪ Not started | 0% | Later sentence |',
+      '| **Finished** | ✅ Done | 100% | Finished sentence |',
+      '| **Half** | 🟡 Being built | 33% | Half sentence |',
+      '| &emsp;Ticket 3 | To do | | |',
+      '| &emsp;Ticket 4 | To do | | |',
+      '| **Checking** | 🟡 Last check | 100% | Checking sentence |',
+      '| **Later** | ⚪ Not started | 0% | Later sentence |',
     ],
   );
 });
@@ -121,9 +124,35 @@ test('nothing private reaches the public page or the normal output', () => {
   assert.doesNotMatch(page + stdout, /Secret hole|Upkeep|private notes/);
 });
 
+test('an unfinished ticket that is not purely a feature is counted, never named', () => {
+  const { page } = run([
+    epic(
+      'Mixed',
+      ['feature'],
+      [open(2), open(3, 'security'), open(4, 'feature', 'bug'), open(5, 'x')],
+    ),
+    epic('Upkeep left', ['feature'], [done(6), open(7, 'maintenance')]),
+  ]);
+  assert.match(page, /Ticket 2 /);
+  assert.doesNotMatch(page, /Ticket [34567]/);
+  assert.match(page, /_and 3 more behind the scenes_/);
+  assert.match(page, /_1 behind the scenes_/);
+});
+
+test('a title with Markdown signs shows as written', () => {
+  const odd = { ...open(2), title: 'Use a|b and __c' };
+  assert.ok(
+    run([epic('Odd', ['feature'], [odd])]).page.includes(
+      'Use a\\|b and \\_\\_c',
+    ),
+  );
+});
+
 test('counts the tickets this change closes, named or in a commit', () => {
   const epics = [epic('Half', ['feature'], [open(2), open(3), open(30)])];
-  assert.match(run(epics, { args: ['2'] }).page, / 33% /);
+  const named = run(epics, { args: ['2'] }).page;
+  assert.match(named, / 33% /);
+  assert.doesNotMatch(named, /Ticket 2 /);
   assert.match(
     run(epics, { commit: 'Work\n\nCloses He-Is-Real/project#3' }).page,
     / 33% /,
