@@ -22,10 +22,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
 <tr><td nowrap><b>Browse and watch</b></td><td nowrap>✅ Done</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
-<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>People sign up, agree to the terms and share their own story</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 26 done</summary><table>
+<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>People sign up, agree to the terms and share their own story</td></tr>
+<tr><td colspan="4"><details><summary>27 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>Joel connects his PC to the video checker</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
 <tr><td>The terms and consent texts stay folded until opened</td><td nowrap>✅ Done</td></tr>
@@ -49,6 +48,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A video's thumbnail is cropped to the video's shape, or picked from a moment in the video</td><td nowrap>✅ Done</td></tr>
 <tr><td>Pictures of any size, even tiny pixel art (enlarged with crisp edges)</td><td nowrap>✅ Done</td></tr>
 <tr><td>Every date and time on the site is shown in UK time, for everyone</td><td nowrap>✅ Done</td></tr>
+<tr><td>Joel connects his PC to the video checker</td><td nowrap>✅ Done</td></tr>
 <tr><td>Videos that waited too long for the video checker can be sent again</td><td nowrap>✅ Done</td></tr>
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
@@ -125,9 +125,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A banner when the privacy notice changes in a way that matters</td><td nowrap>⚪ To do</td></tr>
 <tr><td>The privacy texts say what our logs hold</td><td nowrap>⚪ To do</td></tr>
 <tr><td>The privacy notice says our logs are kept for 30 days</td><td nowrap>⚪ To do</td></tr>
-<tr><td>Ask the lawyer how someone's story words are erased from our logs</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Have a person, ideally a lawyer, review how someone's story words are erased from our logs</td><td nowrap>⚪ To do</td></tr>
 <tr><td>The privacy page lists the sign-in cookie we use to count page views</td><td nowrap>⚪ To do</td></tr>
-<tr><td>Ask the lawyer whether we may count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Have a person, ideally a lawyer, review how we count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>4 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
