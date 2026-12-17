@@ -204,6 +204,18 @@ for (const number of closing)
     console.warn(
       `delivery-status: #${number} is in no EPIC, so it changes no percentage. Check the number.`,
     );
+const contradictory = epics.filter(
+  (epic) =>
+    category(epic) === 'feature' &&
+    !cancelled(epic) &&
+    (epic.state === 'CLOSED' || closing.has(epic.number)) &&
+    progress(epic, closing).left.length,
+);
+if (contradictory.length)
+  stop(
+    `a closed EPIC still has open tickets. Reopen it, or finish, move or cancel them:${list(contradictory)}`,
+  );
+
 const next = `${page.slice(0, start)}${START}\n<!-- prettier-ignore-start -->\n\n${table(epics, closing)}\n\n<!-- prettier-ignore-end -->\n${page.slice(end)}`;
 if (next === page) console.log(`${PAGE} is already up to date.`);
 else {

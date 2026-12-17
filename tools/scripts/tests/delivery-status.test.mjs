@@ -93,10 +93,7 @@ const lines = (page) =>
     .slice(page.indexOf('<table>'), page.lastIndexOf('</table>'))
     .split('\n')
     .map((line) =>
-      line
-        .replace(/<\/t[dh]><t[dh][^>]*>/g, ' | ')
-        .replace(/<[^>]+>/g, '')
-        .trim(),
+      [...line.matchAll(/>([^<]+)</g)].map(([, cell]) => cell).join(' | '),
     )
     .filter(Boolean);
 
@@ -173,12 +170,12 @@ test('a ticket that is not purely a feature is counted, never named', () => {
   );
 });
 
-test('a title with HTML or Markdown signs shows as written', () => {
-  const odd = { ...open(2), title: 'Use <b> & a|b __c' };
-  assert.match(
-    run([epic('Odd', ['feature'], [odd])]).page,
-    /<td>Use &lt;b&gt; &amp; a\|b __c<\/td>/,
-  );
+test('a name with HTML or Markdown signs shows as written', () => {
+  const odd = 'Use <b> & a|b __c';
+  const { page } = run([epic(odd, ['feature'], [{ ...open(2), title: odd }])]);
+  // The EPIC's title, its sentence and the ticket's title.
+  assert.equal(page.split('Use &lt;b&gt; &amp; a|b __c').length - 1, 3);
+  assert.doesNotMatch(page, /Use <b>/);
 });
 
 test('counts the tickets this change closes, named or in a commit', () => {
@@ -195,11 +192,15 @@ test('counts the tickets this change closes, named or in a commit', () => {
   assert.match(run(epics, { args: ['99'] }).stderr, /#99 is in no EPIC/);
 });
 
-test('stops and leaves the page unchanged when an EPIC would go missing or GitHub is out of reach', () => {
+test('stops and leaves the page unchanged when an EPIC would be missing or wrong, or GitHub is out of reach', () => {
   const cases = [
     [[epic('Untagged', [], [])], /exactly one category/],
     [[epic('Both', ['feature', 'bug'], [])], /exactly one category/],
     [[epic('Silent', ['feature'], [], { body: '' })], /What it gives people/],
+    [
+      [epic('Shut early', ['feature'], [open(2)], { state: 'CLOSED' })],
+      /closed EPIC still has open tickets[\s\S]*Shut early/,
+    ],
     [null, /can't read He-Is-Real\/project/],
   ];
   for (const [epics, message] of cases) {
