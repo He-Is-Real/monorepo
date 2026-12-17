@@ -110,10 +110,14 @@ function Toolbar({
       className={`${COLUMN} flex flex-wrap items-center gap-2 border-b border-border py-3 ${heart ? 'justify-between' : 'justify-end'} ${written ? 'mt-8' : ''}`}
     >
       {heart}
-      <div className="flex flex-wrap items-center gap-2">
-        {share}
-        {transcript && <TranscriptButton />}
-      </div>
+      {transcript ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {share}
+          <TranscriptButton />
+        </div>
+      ) : (
+        share
+      )}
     </div>
   );
 }
