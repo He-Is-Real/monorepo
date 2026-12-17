@@ -12,12 +12,12 @@ staff" below). Then one transaction, all or nothing (`src/app/seed.ts`):
 
 1. Checks `_setting:current`: environment `dev` (and that the terms of use and the testimony
    consent exist, which the migration seeds everywhere).
-2. Wipes the content: `story` (and with it `publicStory` and `moderationReview`), `idempotencyKey`,
+2. Wipes the content: `story` (and with it its `storyStatusLog` and `storyFile` rows), `idempotencyKey`,
    every theme and category but Other, and fixture people (`user:seed_*`) no longer in the dataset.
 3. Loads the dataset (`src/app/dataset`): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
    categories (Topics, Journeys, Feelings) and their themes, and 28 stories. Each story is created as a draft and walked to its final state the way
-   the services will (submit, pick up, decide), so versions, `submittedAt`, locks, feedback and
-   reviews look real. Approved stories get their `publicStory` row.
+   the services will (send, decide), one status log entry per step, so versions, dates, feedback and
+   decisions look real.
 4. Agrees every fixture person to the latest terms of use and testimony consent (plan 4e): the
    pointers on their user row, which a system user may set. A pointer only moves when it isn't on
    the latest version, so a reset keeps when they agreed, and a newly saved version is agreed at
@@ -30,8 +30,8 @@ settings and the migration ledger.
 
 It signs in as `dev_seed`, a dev-only system user (EDITOR) that SurrealDB's startup init creates
 when the cluster root's `dev_seed_login` is on. Table permissions don't apply to it, but every
-event does: story types and shapes, text limits, the approval gate and the read
-model's mirror check. `integration/seed.int-spec.ts` loads the dataset into a real SurrealDB with
+event does: story types and shapes, text limits, the status log's steps and the
+approval gate. `integration/seed.int-spec.ts` loads the dataset into a real SurrealDB with
 the real schema on every PR.
 
 ## The dataset

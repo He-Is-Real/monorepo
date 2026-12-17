@@ -388,7 +388,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | J-2026-11-21-ADM | 2026-11-21 | The staff menu marks the current page bold with a teal line, like the site navigation | REQ-ADM-002 | in force | chat |
 | J-2026-11-21-BRWb | 2026-11-21 | The Stories filters column needs page content at least 50rem wide, not 57rem | REQ-BRW-017 | in force | chat: "merge 50 change in" |
 | J-2026-11-21-BRW | 2026-11-21 | At most 10 themes filter at once, with a note when the limit is reached | REQ-BRW-012 | in force | chat: "yes display a theme limit note" |
-| OV-1 | 2026-11-20 | A rejected story can be approved, sent back, or put back in the waiting list | REQ-MOD-066, REQ-MOD-071, REQ-MOD-072, REQ-MOD-073 | in force | overturn-decisions.html |
+| OV-1 | 2026-11-20 | A rejected story can be approved, sent back, or put back in the waiting list | REQ-MOD-014, REQ-MOD-066, REQ-MOD-071, REQ-MOD-072, REQ-MOD-073, REQ-ACC-018 | in force | overturn-decisions.html |
 | OV-2 | 2026-11-20 | Any taken-down story can be shown again, sent back or rejected, each with the usual notes | REQ-MOD-148, REQ-MOD-068, REQ-MOD-070 | in force | overturn-decisions.html |
 | OV-3 | 2026-11-20 | Overturning needs the same notes as any decision: none to approve; send back and reject need one | REQ-MOD-009, REQ-MOD-068, REQ-MOD-071 | in force | overturn-decisions.html |
 | OV-4 | 2026-11-20 | After an overturn the person sees the new state and only the latest note; no email | REQ-MOD-075 | in force | overturn-decisions.html |
@@ -453,7 +453,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | J-2026-11-14-ADM | 2026-11-14 | Moderators and Admins get a staff link in the site's navigation; others never see it | REQ-ADM-011 | in force | chat |
 | G25 | 2026-11-11 | The news banner and the per-moderator speed stats are removed | REQ-MOD-135, REQ-MOD-137 | in force | m3-plan-and-m2-extras.html |
 | G24 | 2026-11-11 | Admins alone manage themes, limits, legal texts, drafts, block list and Staff; moderators approve, send back, reject and hide | REQ-MOD-018, REQ-MOD-019, REQ-MOD-092, REQ-ACC-017, REQ-ACC-018, REQ-ACC-019 | in force | m3-plan-and-m2-extras.html |
-| G20 | 2026-11-11 | No appeal process; the rejection message points to the info address | REQ-MOD-133 | in force | m3-plan-and-m2-extras.html |
+| G20 | 2026-11-11 | No appeal process; the rejection message points to the info address | REQ-MOD-133, REQ-MOD-157 | in force | m3-plan-and-m2-extras.html |
 | G19 | 2026-11-11 | No content notes on distressing stories | REQ-MOD-134 | in force | m3-plan-and-m2-extras.html |
 | G18 | 2026-11-11 | AI-use wording is added to the current consent text, as dev has no real users | REQ-CON-006 | in force | m3-plan-and-m2-extras.html |
 | G17 | 2026-11-11 | A bad picture on an audio story sends it back with "We couldn't use your picture" | REQ-MOD-105 | in force | m3-plan-and-m2-extras.html |
