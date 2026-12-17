@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   expect,
   type Frame,
@@ -6,12 +7,19 @@ import {
   test,
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
-import { expectNoHorizontalOverflow, expectTarget } from './helpers';
+import {
+  expectAllTargets,
+  expectNoHorizontalOverflow,
+  expectTarget,
+  shots,
+} from './helpers';
+import { WEB_SIGNED_IN_URL } from './servers';
 
 // The story page’s transcript (REQ-TRN-014, REQ-TRN-020; TC1, TC10, mockups 2 and 7). Stub stories:
 // `transcript-video` (16:9, paragraphs from 0:00 to 1:02:05) and `transcript-audio` have
 // transcripts; `video-story` has none. The stub's player (stub-api.mjs) speaks Player.js as
-// Bunny's does: tests read what it received and move its time.
+// Bunny's does: tests read what it received and move its time. The moderators' review page shows the
+// same button and panel (REQ-TRN-024): `mod_video` (stub-api-user.mjs) has a transcript.
 
 const VIDEO = '/stories/transcript-video';
 /** From 1024 px the open transcript sits beside the player. */
@@ -37,12 +45,15 @@ async function toggle(page: Page, open: boolean) {
   }).toPass();
 }
 
-/** The story's player frame, once it has loaded the stub player. */
-async function playerFrame(page: Page): Promise<Frame> {
+/** The story's player frame, once it has loaded the stub player (`address`: part of its src). */
+async function playerFrame(
+  page: Page,
+  address = '/embed/1/8888',
+): Promise<Frame> {
   let found: Frame | undefined;
   await expect
     .poll(() => {
-      found = page.frames().find((f) => f.url().includes('/embed/1/8888'));
+      found = page.frames().find((f) => f.url().includes(address));
       return found?.url() ?? '';
     })
     .toContain('/embed/');
@@ -290,5 +301,161 @@ test.describe('behaviour', () => {
       panel(page).getByText(fromRecording, { exact: true }),
     ).toBeVisible();
     await expect(panel(page).getByText(fromVideo)).toHaveCount(0);
+  });
+});
+
+test.describe('on the moderators’ review page', () => {
+  const REVIEW = `${WEB_SIGNED_IN_URL}/moderation`;
+  const decisions = (page: Page) => page.locator('[data-decisions]');
+  const open = async (page: Page, story: string) => {
+    await page.addInitScript(
+      (s) => window.localStorage.setItem('e2e-session', s),
+      `moderator-${randomUUID()}`,
+    );
+    await page.goto(`${REVIEW}/${story}`);
+    await expect(page.locator('[data-history-entry]').first()).toBeVisible();
+  };
+
+  test('the same Transcript button opens the panel beside the player on wide screens and under it on phones, clear of the decisions (REQ-TRN-024)', async ({
+    page,
+  }, info) => {
+    await open(page, 'mod_video');
+    const button = transcriptButton(page);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(panel(page)).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+
+    await toggle(page, true);
+    const player = await box(page.locator('[data-player]'));
+    const opened = await box(panel(page));
+    if ((page.viewportSize()?.width ?? 0) >= WIDE) {
+      expect(opened.x).toBeGreaterThanOrEqual(player.x + player.width);
+      expect(Math.abs(opened.y - player.y)).toBeLessThan(2);
+      expect(Math.abs(opened.height - player.height)).toBeLessThan(2);
+    } else {
+      const row = await box(button);
+      expect(opened.y).toBeGreaterThanOrEqual(row.y + row.height);
+      expect(row.y).toBeGreaterThanOrEqual(player.y + player.height);
+    }
+    const below = await box(decisions(page));
+    expect(below.y).toBeGreaterThanOrEqual(opened.y + opened.height);
+    await expectNoHorizontalOverflow(page);
+    await expectAllTargets(page);
+    await shots(page, info.project.name, 'light', 'review-transcript', {
+      signedIn: true,
+    });
+  });
+
+  test.describe('behaviour', () => {
+    // eslint-disable-next-line no-empty-pattern
+    test.beforeEach(({}, info) => {
+      test.skip(
+        !BEHAVIOUR_DEVICES.includes(info.project.name),
+        'behaviour devices',
+      );
+    });
+
+    test('from the keyboard: it opens, a time starts the player there, and closing returns to the button (REQ-TRN-024)', async ({
+      page,
+    }) => {
+      await open(page, 'mod_video');
+      const frame = await playerFrame(page, '/embed/1/3f1c');
+      await transcriptButton(page).focus();
+      await page.keyboard.press('Enter');
+      await expect(panel(page)).toBeVisible();
+      await expect(
+        panel(page).getByText(
+          'Made automatically from the video. It may contain mistakes.',
+        ),
+      ).toBeVisible();
+      await page.keyboard.press('Tab');
+      const close = page.getByRole('button', { name: 'Close the transcript' });
+      await expect(close).toBeFocused();
+
+      await page.getByRole('button', { name: 'Play from 0:05' }).focus();
+      await page.keyboard.press('Enter');
+      await expect
+        .poll(async () =>
+          (await received(frame))
+            .filter((m) => m.method === 'setCurrentTime' || m.method === 'play')
+            .map((m) => (m.method === 'play' ? 'play' : `seek ${m.value}`)),
+        )
+        .toEqual(['seek 5.2', 'play']);
+      await expect(paragraph(page, '0:05')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+
+      await close.focus();
+      await page.keyboard.press('Enter');
+      await expect(panel(page)).toBeHidden();
+      await expect(transcriptButton(page)).toBeFocused();
+    });
+
+    test('after a decision the page reads the story again with a new player link, and the times still start the player and shade the paragraph (REQ-TRN-024)', async ({
+      page,
+    }) => {
+      await open(page, 'mod_video');
+      await toggle(page, true);
+      const player = page.locator('[data-player] iframe');
+      const first = await player.getAttribute('src');
+      await playerFrame(page, '/embed/1/3f1c');
+      await page.getByRole('button', { name: 'Play from 0:00' }).click();
+      await expect(paragraph(page, '0:00')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+
+      await decisions(page).getByRole('button', { name: 'Approve' }).click();
+      await expect(page.locator('[data-review-status]')).toHaveText(
+        'Published',
+      );
+      await expect(player).not.toHaveAttribute('src', first ?? '');
+      const next = new URL((await player.getAttribute('src')) ?? '');
+      await playerFrame(page, next.search);
+      await page.getByRole('button', { name: 'Play from 1:05' }).click();
+      await expect(paragraph(page, '1:05')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+    });
+
+    test('with no transcript there is no button; one arriving while the page is open shows on a reload and never says the story changed (REQ-TRN-024)', async ({
+      page,
+    }) => {
+      let arrived = false;
+      let reads = 0;
+      await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const response = await route.fetch({
+          headers: { ...route.request().headers(), 'if-none-match': '' },
+        });
+        const json = await response.json();
+        reads += 1;
+        return route.fulfill({
+          response,
+          json: arrived ? json : { ...json, transcript: null },
+        });
+      });
+      await open(page, 'mod_video');
+      await expect(page.locator('[data-player]')).toBeVisible();
+      await expect(transcriptButton(page)).toHaveCount(0);
+      await expect(panel(page)).toHaveCount(0);
+
+      arrived = true;
+      const before = reads;
+      const checked = page.waitForResponse('**/stories/mod_video');
+      await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+      await (await checked).finished();
+      expect(reads).toBeGreaterThan(before);
+      await expect(page.locator('[data-review-stale]')).toHaveCount(0);
+      await expect(transcriptButton(page)).toHaveCount(0);
+      await expect(
+        decisions(page).getByRole('button', { name: 'Approve' }),
+      ).toBeEnabled();
+
+      await page.reload();
+      await expect(transcriptButton(page)).toBeVisible();
+    });
   });
 });

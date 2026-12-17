@@ -71,7 +71,7 @@ function expired(src: string): boolean {
 
 /**
  * Told of the player's frame each time it changes: the new frame after its page is shown again
- * (a new `generation`), and null when it leaves (page hidden, unmount). The story page's
+ * (a new `generation`) or its link changes, and null when it leaves (page hidden, unmount). The story page's
  * transcript (transcript.tsx) provides it, to talk to the player.
  */
 export const PlayerFrameListener = createContext<
@@ -176,7 +176,9 @@ export function PlayerFrame({
     },
     [ref, listener],
   );
+  // A new link is a new frame too (the review page reads its story again after a decision): the
+  // listener meets a new player, and the tab's history gets no extra entry.
   return shown && !waiting ? (
-    <iframe key={generation} {...props} ref={setRef} />
+    <iframe key={`${generation} ${props.src}`} {...props} ref={setRef} />
   ) : null;
 }
