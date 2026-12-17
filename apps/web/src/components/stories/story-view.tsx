@@ -90,6 +90,35 @@ export type StoryContent = Pick<
 >;
 
 /**
+ * The row under a story's media: the heart at its start, Share and the Transcript button at its
+ * end. Nothing when the page has none of them.
+ */
+function Toolbar({
+  heart,
+  share,
+  transcript,
+  written,
+}: {
+  heart?: React.ReactNode;
+  share?: React.ReactNode;
+  transcript: boolean;
+  written: boolean;
+}) {
+  if (!heart && !share && !transcript) return null;
+  return (
+    <div
+      className={`${COLUMN} flex flex-wrap items-center gap-2 border-b border-border py-3 ${heart ? 'justify-between' : 'justify-end'} ${written ? 'mt-8' : ''}`}
+    >
+      {heart}
+      <div className="flex flex-wrap items-center gap-2">
+        {share}
+        {transcript && <TranscriptButton />}
+      </div>
+    </div>
+  );
+}
+
+/**
  * A story's article, from the mockups' story pages: the public story page's and, through the
  * same parts, the moderators' review page (M3 plan PR 1), so moderators see what the public
  * will. Video and audio: the player first, then the title, then the person's own text. Written:
@@ -123,20 +152,13 @@ export function StoryArticle({
   ][0]?.toUpperCase();
   const media = <StoryMedia story={story} speedMenu={speedMenu} />;
   const spoken = !written && transcript?.length ? transcript : null;
-  const toolbar = (heart || share || spoken) && (
-    <div
-      className={`${COLUMN} flex flex-wrap items-center gap-2 border-b border-border py-3 ${heart ? 'justify-between' : 'justify-end'} ${written ? 'mt-8' : ''}`}
-    >
-      {heart}
-      {spoken ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {share}
-          <TranscriptButton />
-        </div>
-      ) : (
-        share
-      )}
-    </div>
+  const toolbar = (
+    <Toolbar
+      heart={heart}
+      share={share}
+      transcript={Boolean(spoken)}
+      written={written}
+    />
   );
 
   return (
