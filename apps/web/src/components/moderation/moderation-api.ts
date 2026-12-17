@@ -7,7 +7,11 @@ import {
   type StoryFormat,
 } from '@heisreal/story-filters';
 import { ApiUserProblem, NotSignedIn, StaleVersion } from '@/lib/api-user';
-import type { MediaPlayback, StoryImage } from '@/lib/public-stories';
+import type {
+  MediaPlayback,
+  PublicStory,
+  StoryImage,
+} from '@/lib/public-stories';
 import { timeByServer } from '@/lib/server-clock';
 
 /**
@@ -232,6 +236,8 @@ export interface ModerationStory {
     processing: 'processing' | 'ready' | 'failed' | null;
   })[];
   image: StoryImage | null;
+  /** The file's transcript once it has one and can be played; else null (REQ-TRN-024). */
+  transcript: PublicStory['transcript'];
   themes: { id: string; name: string }[];
   /** When it was last sent; null for a draft never sent. */
   submittedAt: string | null;

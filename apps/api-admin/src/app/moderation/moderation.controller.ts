@@ -551,6 +551,8 @@ export class ModerationController {
             processing: or(s.image.processing),
           }
         : null,
+      // Like the player's link, only once the file can be played (REQ-TRN-024).
+      transcript: s.media[0]?.processing === 'ready' ? or(s.transcript) : null,
       themes: s.themes.flatMap((t) =>
         t.name ? [{ id: t.id, name: t.name }] : [],
       ),

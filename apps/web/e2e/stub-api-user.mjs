@@ -728,6 +728,13 @@ const MODERATION = [
       },
     ],
     image: null,
+    // Its file has been transcribed (transcript.e2e.ts, REQ-TRN-024).
+    transcript: [
+      [0, 'The first paragraph of a made-up transcript.'],
+      [5200, 'The second paragraph, said by nobody. '.repeat(6).trim()],
+      [65000, 'A paragraph after a minute, also made up. '.repeat(12).trim()],
+      [120000, 'The last paragraph, two minutes in.'],
+    ].map(([startMs, text]) => ({ startMs, text })),
   },
   {
     id: 'mod_written',
@@ -858,6 +865,7 @@ const MODERATION = [
     status: 'pending',
     description: `How ${s.title.toLowerCase()} came about`,
     body: s.primaryFormat === 'written' ? MOD_TEXT : null,
+    transcript: s.transcript ?? null,
     submittedAt: sent,
     statusLog,
   };
@@ -972,6 +980,7 @@ const MOD_EXTRA = [
   primaryFormat: s.primaryFormat ?? 'written',
   media: [],
   image: null,
+  transcript: null,
   themes: s.themes ?? [],
   // Each its own hours; the decisions' two waiting ones after the list's 24.
   submittedAt: s.log.length ? modHour(s.late ? 40 + n : -50 + 3 * n) : null,
@@ -1000,12 +1009,21 @@ function moderationFor(token) {
   }
   return moderationState.get(token);
 }
+let signings = 0;
 /** A story as moderators open it, or undefined (not found; a draft, unless an Admin's). */
 function moderated(token, id) {
   const story = moderationFor(token).get(id);
   if (!story || (story.statusLog.length === 0 && roleOf(token) !== 'Admin'))
     return undefined;
-  return { ...story, reviewTag: tagOf(story) };
+  return {
+    ...story,
+    // Signed afresh on every answer, as api-admin's links are.
+    media: story.media.map((m) => ({
+      ...m,
+      playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
+    })),
+    reviewTag: tagOf(story),
+  };
 }
 
 // Joel, 2026-11-20: a rejected story can be approved, sent back or put back in

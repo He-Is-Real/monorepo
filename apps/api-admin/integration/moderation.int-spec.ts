@@ -558,6 +558,97 @@ describe('moderation, the read side (api-admin)', () => {
     expect(JSON.stringify(revised.body)).not.toMatch(/user_|submitter|"by"/);
   });
 
+  // MA3: the story page's transcript, on review too.
+  describe('the transcript of the file the story uses', () => {
+    const TRANSCRIPT = [
+      { startMs: 0, text: 'I grew up in a small town near the sea.' },
+      { startMs: 4210, text: 'Then one winter everything changed.' },
+    ];
+    const review = async (id: string) =>
+      (await get(`/v1/moderation/stories/${id}`)).body;
+    /** The result writer's answer to a transcribe job: the transcript and its captions. */
+    const transcribed = async (file: string, transcript = TRANSCRIPT) =>
+      run(
+        await t.service('workflow'),
+        `UPDATE type::record('storyFile', $file) SET transcript = $transcript,
+           captions = { language: 'en', vtt: 'WEBVTT\n\nonly-in-captions' } RETURN NONE`,
+        { file, transcript },
+      );
+    const addFile = (file: string, story: string, format: string, more = '') =>
+      run(
+        migrator,
+        `CREATE type::record('storyFile', $file) CONTENT {
+           story: type::record('story', $story), person: user:ann, format: $format,
+           contentType: $format + '/mp4', sizeBytes: 1000, storyVersion: 1,
+           at: time::now() - 1d ${more} };`,
+        { file, story, format },
+      );
+    const use = (file: string, story: string) =>
+      run(
+        migrator,
+        `UPDATE type::record('story', $story) SET mediaFile = type::record('storyFile', $file)`,
+        { file, story },
+      );
+
+    it('is null until the file has one, then its paragraphs and never its captions; it arriving changes neither the version nor the reviewTag, so an open decision still counts (REQ-TRN-024, REQ-TRN-021, REQ-MOD-063)', async () => {
+      const before = await review('ann_video');
+      expect(before.transcript).toBeNull();
+      await transcribed(VIDEO);
+      const after = await review('ann_video');
+      expect(after.transcript).toEqual(TRANSCRIPT);
+      expect(JSON.stringify(after)).not.toContain('only-in-captions');
+      expect([after.version, after.reviewTag]).toEqual([
+        before.version,
+        before.reviewTag,
+      ]);
+      // A written story never has one.
+      expect((await review('ann_pending')).transcript).toBeNull();
+    });
+
+    it('is an audio story’s picture video’s, only ever the one of the file the story uses now, and one that can’t be played shows none (REQ-TRN-024)', async () => {
+      const [upload, render, next] = [1, 2, 3].map(
+        (n) => `1a1a1a1a-4b5a-4978-8796-00000000000${n}`,
+      );
+      await draft(ann, 'ann_audio', {
+        primaryFormat: 'audio',
+        body: undefined,
+      });
+      await addFile(upload, 'ann_audio', 'audio');
+      await use(upload, 'ann_audio');
+      await submit(ann, 'ann_audio');
+      expect((await review('ann_audio')).transcript).toBeNull();
+
+      await addFile(
+        render,
+        'ann_audio',
+        'audio',
+        `, renderOf: type::record('storyFile', '${upload}')`,
+      );
+      await use(render, 'ann_audio');
+      await processed(await t.service('workflow'), 'ann_audio');
+      await transcribed(render);
+      expect((await review('ann_audio')).transcript).toEqual(TRANSCRIPT);
+
+      // The file stops being ready: nothing to play, so no transcript to play it from.
+      const setProcessing = (processing: string) =>
+        run(
+          migrator,
+          `UPDATE type::record('storyFile', $render) SET processing = $processing`,
+          { render, processing },
+        );
+      await setProcessing('processing');
+      expect((await review('ann_audio')).transcript).toBeNull();
+      await setProcessing('ready');
+      expect((await review('ann_audio')).transcript).toEqual(TRANSCRIPT);
+
+      // The story uses another file, not transcribed yet.
+      await edit(ann, 'ann_audio');
+      await addFile(next, 'ann_audio', 'audio');
+      await use(next, 'ann_audio');
+      expect((await review('ann_audio')).transcript).toBeNull();
+    });
+  });
+
   it('every state the list shows opens, and a published story (MD-1: Take down from its page) (REQ-MOD-048)', async () => {
     for (const [id, status] of [
       ['bob_live', 'approved'],
