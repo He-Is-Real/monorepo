@@ -37,7 +37,7 @@ FROM docker.io/daprio/daprd:1.19.3@sha256:fdc1337c9e237cb5ff5a4fe394221b79d7456c
 
 # The runtime: the recogniser's own base (Python 3.12 on Debian 13), so its wheels are the ones
 # the recogniser image and the owner's Pi test use. Keep it the same as ../recogniser/Containerfile.
-FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+FROM docker.io/library/python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
 LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today media worker: every media job, speech recognition (Parakeet TDT 0.6B v3 int8) and Dapr's sidecar" \
