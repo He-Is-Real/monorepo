@@ -356,6 +356,119 @@ describe('result writer: transcripts and captions', () => {
     });
   });
 
+  describe('a new upload for the same file', () => {
+    const NEW_PARAGRAPHS = [{ startMs: 0, text: 'The second recording.' }];
+    const NEW_CAPTIONS =
+      'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nThe second recording.\n';
+    /** api-user's write on Bunny's notice that an upload finished at `at`. */
+    const newUpload = async (video: string, at = new Date()) =>
+      (
+        await rows<{ redone: boolean; job?: { job: string } }>(
+          apiUser,
+          `RETURN fn::media::new_upload(type::record('storyFile', $video), <datetime> $at)`,
+          { video, at: at.toISOString() },
+        )
+      )[0];
+    const openJobs = (video: string) =>
+      rows<string>(
+        migrator,
+        `SELECT VALUE <string> record::id(id) FROM mediaJob
+         WHERE file = type::record('storyFile', $video) AND kind = 'transcribe' AND doneAt = NONE`,
+        { video },
+      );
+    const newWords = (video: string) =>
+      answer(video, { paragraphs: NEW_PARAGRAPHS, captions: NEW_CAPTIONS });
+
+    it('words of the first upload that arrive after it are never saved; the new file is transcribed once (REQ-TRN-026)', async () => {
+      const { story, video, job } = await sentAndReady();
+      published.length = 0;
+      await newUpload(video);
+
+      // The first upload's transcription finishes late, and asks for its sound late.
+      expect(
+        await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
+      ).toEqual({ status: 200, body: { outcome: 'stale' } });
+      expect(
+        await post(`/v1/media-jobs/${job}/sound-link`, {
+          videoId: video,
+          height: 240,
+        }),
+      ).toEqual({ status: 200, body: { outcome: 'stale' } });
+      expect(await transcriptOf(video)).toBeUndefined();
+      expect(await captionsOf(video)).toBeUndefined();
+
+      // "Finished": its check sends the one open job, once.
+      await answerReady(story, video);
+      await answerReady(story, video);
+      const [open, ...more] = await openJobs(video);
+      expect(more).toEqual([]);
+      expect(published).toEqual([
+        { jobId: open, kind: 'transcribe', videoId: video },
+      ]);
+      expect(
+        await post(`/v1/media-jobs/${open}/transcript`, newWords(video)),
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      expect(await transcriptOf(video)).toEqual(NEW_PARAGRAPHS);
+      expect(await captionsOf(video)).toEqual({
+        language: 'en',
+        vtt: NEW_CAPTIONS,
+      });
+    });
+
+    it('a published story’s file is transcribed again too, and its new captions go to Bunny (REQ-TRN-026, REQ-TRN-022)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      await loadApproval(migrator, story);
+      published.length = 0;
+      expect(await newUpload(video)).toMatchObject({ redone: true });
+
+      await answerReady(story, video);
+
+      const [open] = await openJobs(video);
+      expect(published).toEqual([
+        { jobId: open, kind: 'transcribe', videoId: video },
+      ]);
+      await post(`/v1/media-jobs/${open}/transcript`, newWords(video));
+      expect(await transcriptOf(video)).toEqual(NEW_PARAGRAPHS);
+      expect(stream.captions).toEqual([
+        { video, srclang: 'en', label: 'English', vtt: NEW_CAPTIONS },
+      ]);
+    });
+
+    it('the same file checked again with no upload keeps its words (REQ-TRN-026)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      published.length = 0;
+      await answerReady(story, video);
+      expect(await transcriptOf(video)).toEqual(PARAGRAPHS);
+      expect(await openJobs(video)).toEqual([]);
+      expect(published).toEqual([]);
+    });
+
+    it('an answer found while Bunny still encodes the new upload leaves the job waiting, and the next "finished" sends it (REQ-TRN-026)', async () => {
+      const { story, video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      published.length = 0;
+      const at = new Date();
+      await newUpload(video, at);
+      await post(`/v1/media-jobs/${await check(video)}/answer`, {
+        videoId: video,
+        outcome: 'encoding',
+      });
+      // Bunny repeats the notice meanwhile: still nothing to send.
+      expect((await newUpload(video, at)).job ?? undefined).toBeUndefined();
+      expect(published).toEqual([]);
+      await answerReady(story, video);
+      expect(published).toEqual([
+        {
+          jobId: (await openJobs(video))[0],
+          kind: 'transcribe',
+          videoId: video,
+        },
+      ]);
+    });
+  });
+
   describe('the routes the worker calls', () => {
     it('sound-link → a 2-minute link with no pass; transcript of a story waiting for review → transcript and captions on the file, nothing at Bunny, the job applied (REQ-TRN-007, REQ-TRN-013)', async () => {
       const { video, job } = await sentAndReady();

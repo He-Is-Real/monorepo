@@ -259,6 +259,17 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    and ends the job `applied`, in one transaction. A story already published (TC7: approval never
    waits for the transcript) gets its captions at Bunny at once; any other gets none there.
 
+**A new upload for the same file** (REQ-TRN-026, REQ-TRN-027). Bunny sends status 7 when an upload
+finishes: for every upload to a video, the first and any later one, and not when it encodes a video
+again (tried on dev, 17 December 2026). If the file has a transcript, or an open transcribe job, of
+an older upload, api-user calls `fn::media::new_upload`: one write ends the open job (`stale`), takes
+the transcript and captions off and opens a new transcribe job (reason `bunny_uploaded`). Then
+api-user deletes the captions at Bunny. The job waits unsent until the "finished" check's answer
+sends it; if that check was answered first, api-user sends it at once; if "finished" never comes, the
+18:00 resend sends it. A notice is late or repeated, and changes nothing, when a transcribe job was
+queued after its `Timestamp` (the same on every delivery). An audio story plays its picture video, so
+a new upload for the recording after that is made changes neither what it plays nor its transcript.
+
 #### Captions at Bunny: only while the story is published
 
 TC13 to TC16 (owner, 15 December 2026). Bunny serves a video's caption file at
@@ -275,6 +286,7 @@ already holds):
 | Send back, Hide, Reject (any moderator decision that leaves the story unpublished)                        | api-admin           | delete every language Bunny lists                                 |
 | The owner presses Edit                                                                                    | api-user            | delete every language Bunny lists                                 |
 | A transcript arrives for a published story                                                                | the writer          | as Approve                                                        |
+| A new upload arrives for a file with a transcript                                                         | api-user            | delete every language Bunny lists                                 |
 | A media answer hides or shows a published story again (`hiddenBySystem`, `shownBySystem`, `fileUnusable`) | the writer          | as Send back, or as Approve                                       |
 | Deleting a story or an account                                                                            | api-user, api-admin | the whole video goes                                              |
 | Every night (chore `captions-at-bunny`)                                                                   | housekeeping        | puts every story video right (below)                              |

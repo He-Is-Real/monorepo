@@ -41,6 +41,37 @@ export function queueCheckJob(
   );
 }
 
+/** fn::media::new_upload's answer. */
+export interface NewUpload {
+  /** The file's words were of an older upload: they are gone, and a transcribe job is open. */
+  redone: boolean;
+  /** The transcribe job to send now: its check already found the new upload ready. */
+  job?: QueuedJob;
+}
+
+/**
+ * A new upload arrived for this video at `uploadedAt` (REQ-TRN-026, REQ-TRN-027): an older
+ * upload's transcript and captions go and a transcribe job opens, in one write. A late or repeated
+ * notice, a first upload, and a video no file row names change nothing.
+ */
+export function newUpload(
+  db: SurrealQueryable,
+  videoId: string,
+  uploadedAt: string,
+): Promise<NewUpload> {
+  return retryOnConflict(
+    async () =>
+      (
+        (await runQuery(
+          db,
+          `RETURN fn::media::new_upload(type::record('storyFile', $video), <datetime> $at)`,
+          { video: videoId, at: uploadedAt },
+        )) as [NewUpload]
+      )[0],
+    { record: `storyFile:${videoId}` },
+  );
+}
+
 /** A story's open jobs that haven't been sent yet, oldest first. */
 export async function unsentStoryJobs(
   db: SurrealQueryable,

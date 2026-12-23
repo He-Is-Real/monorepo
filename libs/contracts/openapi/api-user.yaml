@@ -1141,13 +1141,15 @@ paths:
         webhook address). Verified, not a Clerk JWT: `X-BunnyStream-Signature` must be the lowercase hex
         HMAC-SHA256 of the exact body, keyed with the library's read-only API key, with version `v1` and
         algorithm `hmac-sha256`; anything else answers `401` (Bunny doesn't retry it). Only our library's
-        `Status` 3 (finished), 5 (failed) and 32 (deleted) for a video are acted on (Joel, 2026-11-07,
+        `Status` 3 (finished), 5 (failed) and 32 (deleted) for a video queue a check (Joel, 2026-11-07,
         media-worker-final.html): api-user first writes a check job for the video's file to the
         `mediaJob` table (reason `bunny_finished`, `bunny_failed` or `bunny_deleted`; a new reason for
         the file's open check job is added to it, never a second job), then sends it on the
         `media-jobs` queue (`MediaJob` in `worker.yaml`, with the job's id; ordering key: the story's
         id), then records the send, and answers `200`. A video no story file names is acknowledged and
-        dropped. Every other event is acknowledged with `200` and ignored. `503` while the read-only
+        dropped. `Status` 7 (an upload finished) for a file with an older upload's transcript deletes
+        that transcript and its captions and opens a transcribe job (REQ-TRN-026); a first upload's,
+        a late or a repeated one changes nothing. Every other event is acknowledged with `200` and ignored. `503` while the read-only
         key isn't set or the job can't be written or sent (Bunny retries for about 4 hours; a job
         already written stays in the table either way). Redeliveries are harmless (each message means
         "look at Bunny now").
