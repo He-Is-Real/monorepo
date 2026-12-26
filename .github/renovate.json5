@@ -33,7 +33,7 @@
   },
 
   // CLIs pinned in more than one place, all moving in one PR with mise.toml (tf.sh refuses any
-  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck and kubeconform by version + checksum).
+  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck, kubeconform, Trivy and zizmor by version + checksum).
   customManagers: [
     {
       customType: 'regex',
@@ -58,6 +58,26 @@
       matchStrings: ['GITLEAKS_VERSION: (?<currentValue>\\d[^\\s]*)'],
       depNameTemplate: 'gitleaks',
       packageNameTemplate: 'gitleaks/gitleaks',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'Trivy in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['TRIVY_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'trivy',
+      packageNameTemplate: 'aquasecurity/trivy',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'zizmor in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['ZIZMOR_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'zizmor',
+      packageNameTemplate: 'zizmorcore/zizmor',
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.+)$',
     },
@@ -249,6 +269,24 @@
       automerge: false,
       prBodyNotes: [
         "**Before merging:** set `SHFMT_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/crap-report.yml` to the sha256 digest GitHub shows for the release's `shfmt_v<version>_linux_amd64` asset and push to this branch. Renovate can't update checksums, so CI fails until then.",
+      ],
+    },
+    {
+      matchDepNames: ['trivy'],
+      groupName: 'Trivy',
+      groupSlug: 'trivy',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `TRIVY_SHA256` in `.github/workflows/security-scan.yml` to the `Linux-64bit.tar.gz` line of the release's `trivy_<version>_checksums.txt` and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
+      ],
+    },
+    {
+      matchDepNames: ['zizmor'],
+      groupName: 'zizmor',
+      groupSlug: 'zizmor',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `ZIZMOR_SHA256` in `.github/workflows/security-scan.yml` to the sha256 digest GitHub shows for the release's `zizmor-x86_64-unknown-linux-gnu.tar.gz` asset (the release publishes no checksum file) and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
       ],
     },
     // mise looks kubeconform up by git tag; the workflows' regex managers use GitHub releases.

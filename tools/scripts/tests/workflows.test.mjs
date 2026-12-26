@@ -5,9 +5,10 @@
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
@@ -196,4 +197,167 @@ test('the check for jobs skipped unawares: what it flags and what it leaves', ()
     skippedUnawares({ b: { if: 'always()' }, c: { needs: 'b' } }),
     [],
   );
+});
+
+// The security scan (SCN-2, security-scan.yml): never blocks a merge or the deploy, signs in to
+// nothing, installs its scanners by version and checksum (never Trivy's own action, whose tags
+// were pointed at malicious code in March 2026) and runs on every change to what it scans.
+describe('security-scan.yml', () => {
+  const file = 'security-scan.yml';
+  const workflow = workflows[file];
+  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
+
+  test('nothing waits for it: not ci.yml, nor the deploy', () => {
+    for (const other of ['ci.yml', 'images.yml', 'tofu-apply.yml'])
+      assert.doesNotMatch(
+        readFileSync(join(dir, other), 'utf8'),
+        /security-scan|Security scan/,
+        other,
+      );
+    assert.doesNotMatch(
+      readFileSync(join(repo, 'tools/scripts/gh-wait-run.sh'), 'utf8'),
+      /security-scan|Security scan/,
+    );
+  });
+
+  test('its jobs read the repository and write results, nothing more, and never sign in', () => {
+    const allowed = { contents: 'read', 'security-events': 'write' };
+    for (const [name, job] of Object.entries(workflow.jobs)) {
+      assert.ok(!jobSignsIn(job), name);
+      for (const [scope, level] of Object.entries(job.permissions ?? {}))
+        assert.equal(allowed[scope], level, `${name}: ${scope}: ${level}`);
+    }
+  });
+
+  test('it uses no Trivy action and keeps the checkout token off disk', () => {
+    for (const { uses, with: inputs } of steps) {
+      if (!uses) continue;
+      assert.doesNotMatch(uses, /aquasecurity/i);
+      if (uses.startsWith('actions/checkout@'))
+        assert.equal(inputs?.['persist-credentials'], false);
+    }
+  });
+
+  test('each scanner is downloaded by its pinned version and checked against its checksum before it runs', () => {
+    const renovate = readFileSync(join(repo, '.github/renovate.json5'), 'utf8');
+    for (const tool of ['TRIVY', 'ZIZMOR']) {
+      assert.match(String(workflow.env[`${tool}_VERSION`]), /^\d+\.\d+\.\d+$/);
+      assert.match(workflow.env[`${tool}_SHA256`], /^[0-9a-f]{64}$/);
+      assert.ok(renovate.includes(`${tool}_VERSION: (?<currentValue>`), tool);
+      const installs = steps.filter((s) =>
+        s.run?.includes(`\${${tool}_VERSION}`),
+      );
+      assert.ok(installs.length > 0, tool);
+      for (const { run } of installs) {
+        const download = run.indexOf('curl -fsSLo');
+        const verify = run.indexOf(`"$${tool}_SHA256  `);
+        assert.ok(download >= 0 && verify > download, tool);
+        assert.match(run.slice(verify), /\| sha256sum -c -/);
+        assert.ok(
+          run.indexOf('tar ') > verify,
+          `${tool}: unpacked only after the check`,
+        );
+      }
+    }
+  });
+
+  test('every scan writes to a file, and its result is checked before it is uploaded', () => {
+    const scans = steps.filter((s) => /\b(trivy|zizmor) /.test(s.run ?? ''));
+    assert.ok(scans.length >= 3);
+    for (const { run } of scans) {
+      assert.match(run, /--output "\$RUNNER_TEMP|> "\$RUNNER_TEMP/);
+      assert.match(run, /tools\/scripts\/sarif-check\.sh/);
+    }
+    const uploads = steps.filter((s) =>
+      s.uses?.startsWith('github/codeql-action/upload-sarif@'),
+    );
+    assert.equal(uploads.length, 3);
+    assert.equal(new Set(uploads.map((u) => u.with.category)).size, 3);
+  });
+
+  test('the image scan uploads only what trivy-keep.sh kept: findings with a fix, and attacked ones', () => {
+    const { run } = workflow.jobs.image.steps.find((s) =>
+      s.run?.includes('trivy image'),
+    );
+    const kept = run.indexOf('tools/scripts/trivy-keep.sh');
+    assert.ok(kept > run.indexOf('trivy image'));
+    assert.ok(run.indexOf('known_exploited_vulnerabilities.json') < kept);
+    assert.match(run.slice(run.indexOf('trivy convert')), /kept\.json/);
+  });
+
+  test('a pull request that changes any image, infrastructure or workflow file runs it', () => {
+    const paths = workflow.on.pull_request.paths.map(globRegExp);
+    const tracked = execFileSync('git', ['ls-files'], {
+      cwd: repo,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter((f) =>
+        /(^|\/)(Containerfile|[^/]*\.(Dockerfile|Containerfile))$|^infra\/|^\.github\/(workflows|actions)\//.test(
+          f,
+        ),
+      );
+    assert.ok(tracked.length > 0);
+    for (const f of tracked)
+      assert.ok(
+        paths.some((p) => p.test(f)),
+        f,
+      );
+    for (const config of ['.trivyignore.yaml', '.github/zizmor.yml'])
+      assert.ok(
+        paths.some((p) => p.test(config)),
+        config,
+      );
+  });
+
+  // The Artifact Registry images are scanned through their base image alone, so their final
+  // stage may add our files but never install anything.
+  test('the service images add no packages on top of their base image', () => {
+    const docker = join(repo, 'tools/docker');
+    for (const f of readdirSync(docker).filter((n) =>
+      n.endsWith('.Dockerfile'),
+    )) {
+      const lines = readFileSync(join(docker, f), 'utf8')
+        .replace(/\\\n/g, ' ')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l && !l.startsWith('#'));
+      const final = lines.slice(lines.findLastIndex((l) => /^FROM\s/i.test(l)));
+      for (const l of final)
+        assert.match(
+          l,
+          /^(FROM|WORKDIR|ENV|COPY|ARG|USER|CMD|ENTRYPOINT|LABEL|EXPOSE)\s/i,
+          `${f}: ${l}`,
+        );
+    }
+  });
+
+  test('every accepted Trivy finding gives its reason and its files', () => {
+    const { misconfigurations } = load(join(repo, '.trivyignore.yaml'));
+    assert.ok(misconfigurations.length > 0);
+    for (const { id, paths, statement } of misconfigurations) {
+      assert.match(id, /^[A-Z]+-\d{4}$/);
+      assert.ok(statement?.length > 10, id);
+      assert.ok(paths?.length > 0, `${id}: limited to named files`);
+    }
+  });
+
+  // An accepted zizmor finding is a file and line; the line must still hold what was accepted.
+  test('every accepted zizmor finding still points at what it accepted', () => {
+    const expected = {
+      'dangerous-triggers': /^\s*workflow_run:/,
+      'template-injection': /\$\{\{\s*(matrix|strategy)\./,
+    };
+    const { rules } = load(join(repo, '.github/zizmor.yml'));
+    for (const [rule, { ignore }] of Object.entries(rules)) {
+      assert.ok(expected[rule], `no expectation for ${rule}`);
+      for (const entry of ignore) {
+        const [name, line] = entry.split(':');
+        const text = readFileSync(join(dir, name), 'utf8').split('\n')[
+          Number(line) - 1
+        ];
+        assert.match(text ?? '', expected[rule], entry);
+      }
+    }
+  });
 });
