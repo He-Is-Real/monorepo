@@ -63,7 +63,7 @@ export function SiteFooter() {
               Not affiliated with any particular Christian denomination.
             </Text>
             <Text size="small" tone="quiet" className="mt-3">
-              UK-based not-for-profit. Charity registration pending.
+              Registered charity in England and Wales, number 1218169.
             </Text>
           </div>
           <nav

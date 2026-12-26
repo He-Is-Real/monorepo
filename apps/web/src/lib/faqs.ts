@@ -74,7 +74,7 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: 'charity',
         question: 'Is it a charity?',
         answer:
-          'We have applied for charitable status in England and Wales. We operate as a UK-based not-for-profit.',
+          'Yes. He Is Real Today is a registered charity in England and Wales, number 1218169.',
       },
       {
         id: 'data',
