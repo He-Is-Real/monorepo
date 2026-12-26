@@ -351,7 +351,7 @@ const checkCommon = (entry, at, fail, ctx) => {
       line('Last reviewed'),
       `Last reviewed ${reviewed} is before Raised ${raised}; fix the dates`,
     );
-  for (const item of links(entry)) {
+  for (const item of ctx.skipLinks ? [] : links(entry)) {
     const problem = linkProblem(item, ctx);
     if (problem) fail(line('Links'), `Links ${problem}`);
   }
@@ -469,9 +469,10 @@ function checkLastAdded({ next, entries }, at, fail) {
 
 /**
  * Checks the register file: its ids, each entry's fields and the order of the entries. `fail(where, message)`.
- * ruleIds: Map or Set of rule and principle ids; registerIds: Map of decision ids.
+ * ruleIds: Map or Set of rule and principle ids; registerIds: Map of decision ids. skipLinks leaves out
+ * what each Links item names, for a checkout without the code (the ticket jobs).
  */
-export function checkRisks({ root, fail, ruleIds, registerIds }) {
+export function checkRisks({ root, fail, ruleIds, registerIds, skipLinks }) {
   const register = readRisks(root);
   if (!register) return undefined;
   const at = (n) => `${RISKS}:${n}`;
@@ -500,7 +501,7 @@ export function checkRisks({ root, fail, ruleIds, registerIds }) {
       );
   }
   checkLastAdded(register, at, fail);
-  const ctx = { ruleIds, registerIds, riskIds: seen, root };
+  const ctx = { ruleIds, registerIds, riskIds: seen, root, skipLinks };
   for (const e of register.entries) {
     const where = (n) => `${at(n)}: ${e.id}`;
     const f = (w, msg) => fail(w, msg);

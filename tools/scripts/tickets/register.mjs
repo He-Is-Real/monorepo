@@ -1,9 +1,10 @@
 // The risk register as the ticket jobs read it: from a checkout of this repository (`--root`, by default
-// the checkout these scripts are in), failing when the file can't be read.
+// the checkout these scripts are in), failing when the file can't be read or breaks its own format: a
+// misspelt field would otherwise look like a risk with nothing due.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RISKS, readRisks } from '../docs-check/risks.mjs';
+import { RISKS, checkRisks } from '../docs-check/risks.mjs';
 import { lf, parseRegister } from '../docs-check/text.mjs';
 import { JobError } from './github.mjs';
 
@@ -12,10 +13,18 @@ const DECISIONS = 'docs/decisions/register.md';
 const PUBLIC = 'https://github.com/He-Is-Real/monorepo/blob/main';
 
 export function loadRegister(root = HERE) {
-  const register = readRisks(root);
+  const problems = [];
+  const register = checkRisks({
+    root,
+    fail: (where, message) => problems.push(`${where}: ${message}`),
+    registerIds: loadDecisionIds(root),
+    skipLinks: true,
+  });
   if (!register) throw new JobError(`can't read ${join(root, RISKS)}`);
-  if (!register.next && !register.entries.length)
-    throw new JobError(`${RISKS} holds no "Next id:" line and no entries`);
+  if (problems.length)
+    throw new JobError(
+      `${RISKS} breaks its format; pnpm docs:check shows the same:\n${problems.join('\n')}`,
+    );
   return register;
 }
 

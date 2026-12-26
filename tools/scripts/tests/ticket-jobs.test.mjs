@@ -66,7 +66,7 @@ const registerText = (risks = [], securityRisks = []) =>
   [
     '# Risk register',
     '',
-    'Next id: RISK-003 (last added: RISK-002 A risk)',
+    `Next id: RISK-003 (last added: RISK-002 ${securityRisks.join().match(/^### RISK-002 (.*)$/m)?.[1] ?? 'A deleted risk'})`,
     '',
     '## Risks',
     '',
@@ -447,6 +447,37 @@ test('a dry run of the review job writes nothing and says what it would do', () 
   assert.deepEqual(w.state().writes, []);
 });
 
+test('a renamed review ticket is still the one ticket of its risk', () => {
+  const w = world({ register: DATED('2026-06-01') });
+  const run = (today) =>
+    w.run('review-due.mjs', '--root', w.root, '--today', today);
+  run('2026-06-02');
+  const [t] = w.state().issues;
+  w.setState({ issues: [{ ...t, title: 'Look at the store again' }] });
+  assert.equal(run('2026-06-03').code, 0);
+  assert.equal(w.state().issues.length, 1);
+  assert.deepEqual(w.state().comments, {});
+});
+
+test('both daily jobs fail on a register that breaks its own format', () => {
+  const good = DATED('2026-06-01');
+  for (const [from, to] of [
+    ['### RISK-001', '### RISK-1'],
+    ['- Review:', '- Reviwe:'],
+    ['- Review: 2026-06-01', '- Review: 2026-02-30'],
+    ['- Category:', '- Categroy:'],
+  ]) {
+    assert.ok(good.includes(from));
+    const w = world({ register: good.replace(from, to) });
+    for (const job of ['review-due.mjs', 'security-fields.mjs']) {
+      const r = w.run(job, '--root', w.root, '--today', '2026-06-02');
+      assert.equal(r.code, 1, `${job}: ${to}`);
+      assert.match(r.err, /docs\/risks\/register\.md/);
+    }
+    assert.deepEqual(w.state().writes, []);
+  }
+});
+
 test('the review job fails when it cannot read the register or the tickets', () => {
   const noRegister = world({});
   const r1 = noRegister.run('review-due.mjs', '--root', noRegister.root);
@@ -555,10 +586,10 @@ test('a security ticket checks Treatment against the public Status, and the Deci
   assert.match(comment, /Decided names ZZ-9, which has no row/);
 });
 
-test("a value quoted from a security ticket can't mention people or link anything", () => {
+test('a value quoted from a security ticket stays plain text: no mention, link or image', () => {
   const lines = PRIVATE.map((l) =>
     l.startsWith('- Severity')
-      ? '- Severity: @someone see #12 https://example.com'
+      ? '- Severity: @someone #12 `[a](mailto:b@example.com) ![c](//example.com/d)'
       : l,
   );
   const w = world({
@@ -567,10 +598,10 @@ test("a value quoted from a security ticket can't mention people or link anythin
   });
   w.run('security-fields.mjs', '--root', w.root);
   const comment = w.state().comments[9][0].body;
-  assert.doesNotMatch(comment, /@someone|#12|https:\/\//);
+  // One code span holds the whole line, so GitHub renders none of it.
   assert.match(
     comment,
-    /@\u2060someone see #\u206012 https:\u2060\/\/example\.com/,
+    /^- \[ \] `[^`]*@someone #12 '\[a\]\(mailto:b@example\.com\) !\[c\]\(\/\/example\.com\/d\)[^`]*`$/m,
   );
 });
 

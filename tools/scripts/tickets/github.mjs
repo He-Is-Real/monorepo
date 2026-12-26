@@ -5,7 +5,7 @@
 // PATH.
 //
 // Ticket text is untrusted input. It reaches `gh` only as a JSON body on stdin, never in an argument
-// that a shell reads, and anything quoted from it in a comment goes through quote() or plain().
+// that a shell reads, and anything quoted from it in a comment goes through quote().
 import { execFileSync } from 'node:child_process';
 
 export const DEFAULT_REPO = 'He-Is-Real/project';
@@ -92,19 +92,7 @@ export function github(repo, { dryRun = false, log = console.log } = {}) {
   };
 }
 
-// Text quoted from a ticket can't mention people, link tickets or links, or open HTML: a word joiner
-// (U+2060) goes after "@" and "#", and inside "://" and "www.".
-export const plain = (text) =>
-  String(text ?? '')
-    .replace(/[\r\n]+/g, ' ')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/([@#])/g, '$1\u2060')
-    .replace(/:\/\//g, ':\u2060//')
-    .replace(/\bwww\./gi, (w) => `${w.slice(0, 3)}\u2060.`);
-
-/** A ticket title quoted in a comment, as inline code: GitHub links nothing inside it. */
+/** Text quoted in a comment, as inline code: GitHub renders no mention, link or image inside it. */
 export const quote = (text) =>
   `\`${String(text ?? '')
     .replace(/[\r\n]+/g, ' ')

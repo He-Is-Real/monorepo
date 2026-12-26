@@ -5,8 +5,8 @@
 //
 // A risk is due when its Review date has passed, or the ticket named in "when project#N is done" is
 // closed, by a pull request or by hand; a Last reviewed on or after that date clears it (reviewDue).
-// Each risk has at most one review ticket ever, found by its title "Risk review: RISK-NNN" in any
-// state. The job opens it when there is none and reopens it when it is closed and the risk is due. It
+// Each risk has at most one review ticket ever, found in any state by the marker in its text, or by its
+// title "Risk review: RISK-NNN". The job opens it when there is none and reopens it when it is closed and the risk is due. It
 // comments once each time the risk falls due, keyed by the due date, never once a day.
 import { reviewDue } from '../docs-check/risk-markers.mjs';
 import { REVIEW_TICKET, value } from '../docs-check/risks.mjs';
@@ -21,7 +21,9 @@ export const LABEL = {
 };
 const KIND = 'risk-review';
 export const titleOf = (id) => `Risk review: ${id}`;
-const TITLE = /^Risk review: (RISK-\d{3})$/;
+const isReviewOf = (ticket, id) =>
+  ticket.title === titleOf(id) ||
+  ticket.body?.includes(`<!-- ticket-jobs:${KIND} ${id} due `);
 
 // "when project#N is done": the date each named ticket closed, read from the ticket itself.
 function closedOn(client, entries) {
@@ -99,7 +101,7 @@ await runJob('review-due', () => {
   for (const { entry, due: date } of due) {
     // The oldest, if a person ever opened a second one by hand.
     const existing = tickets
-      .filter((t) => t.title.match(TITLE)?.[1] === entry.id)
+      .filter((t) => isReviewOf(t, entry.id))
       .sort((a, b) => a.number - b.number)[0];
     keepOne(client, entry, date, existing);
   }
