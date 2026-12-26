@@ -568,10 +568,10 @@ A story's video stays "not processed yet" (no `processing`) or `processing`.
    FROM mediaJob WHERE file = storyFile:`<video id>` ORDER BY queuedAt;
    ```
 
-   - **No job:** Bunny's notice didn't arrive or was refused. api-user logs `Refused a Bunny
-webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the library's current
-     read-only key, which the bunny root writes):
-     `gcloud logging read 'resource.labels.service_name="api-user" AND jsonPayload.message:"Bunny"' --limit 20`.
+   - **No job:** Bunny's notice didn't arrive or was refused. A refused one is a request event in
+     api-user's log with `error.type: WebhookRefused` (bad signature: check the secret
+     `bunny-stream-readonly-key` has the library's current read-only key, which the bunny root writes):
+     `gcloud logging read 'jsonPayload.http.route="/v1/webhooks/bunny" AND jsonPayload.error.type="WebhookRefused"' --project heisreal-dev --limit 20`.
    - **Open, `sentAt` empty:** the send failed. In api-user's log: the webhook's request line
      answers 503 with `error.type: MediaQueueUnavailable` (`error.code` says why: `TimeoutError`
      means Pub/Sub never answered within 10 seconds), or, after a submit or a picture change,
