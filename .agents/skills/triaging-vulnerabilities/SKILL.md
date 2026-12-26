@@ -31,8 +31,8 @@ Contents: Steps · The tree · Recording the verdict · The verdict block · Rul
 ## The tree
 
 First: **is it a finding at all?** It is **Not affected** when the scanner is wrong (nobody could misuse
-what it names, as with a style note, or a CodeQL finding in a test that reads only our own input), or when
-the setting is deliberate and a file or decision says so. That file, decision or code is the evidence.
+what it names, as with a style note, or a CodeQL finding in a test that reads only our own input). The code
+that shows it is the evidence. That we chose a setting on purpose is not: walk it through the questions.
 
 Then ask in order. "Not sure" is always the worse answer. The severity score (CVSS, "critical", "high")
 decides nothing: it describes the worst case in someone else's system.
@@ -42,6 +42,8 @@ decides nothing: it describes the worst case in someone else's system.
    you open now (for a base image, its new digest).
    The answer is no when the update fails our checks, or when the alert is listed as `expired`: its update
    is stuck, even if a newer one is out. An expired verdict that had no update to take asks this afresh.
+   When the script names the alert's pull request, read its state first and use it, never a second one. Still
+   stuck: say on the same ticket what blocks it, and label the ticket `needs human input`.
 2. **Do we ship it?** Shipped means in a deployed image (the services in `tools/scripts/image-services.txt`,
    built from `tools/docker/*.Dockerfile`; the media worker and recogniser images) or in the Worker OS
    image (`infra/worker-os/Containerfile`). Test runners, build tools, lint tools and local helpers are
@@ -54,8 +56,8 @@ decides nothing: it describes the worst case in someone else's system.
    (operating system, feature, setting, function) and search our code and settings for them. Shown
    false: **Not affected**. Not shown: carry on.
 5. **Is it being attacked, or is the damage serious?** Attacked: the script's `attacked: yes` (CISA's
-   list, VulnCheck's list, or EPSS 10% or more), or `unknown` (no CVE number, or a list that could not be
-   read). Serious: code execution, or access to stories, accounts or secrets. Either: **Act now**, within
+   list, VulnCheck's list, or EPSS 10% or more), or `unknown` (no CVE number, no EPSS score yet, or a list that
+   could not be read). Serious: code execution, or access to stories, accounts or secrets. Either: **Act now**, within
    2 days. Neither: **Next cycle**.
 
 Evidence is what someone else can check: a file and line (`apps/web/next.config.js:12`), a command and
@@ -84,10 +86,10 @@ gh api --method PATCH repos/He-Is-Real/monorepo/code-scanning/alerts/<n> \
   -f state=dismissed -f 'dismissed_reason=false positive' -f dismissed_comment='<evidence>'
 ```
 
-Never dismiss as `tolerable_risk` or `won't fix`, or leave a flaw unfixed for good, without quoting the
-owner's decision (PRIN-17: the owner decides risks). When a Track or Act now verdict needs that decision,
-label the ticket `needs human input` and write the options in it, each with what it costs and what
-happens to people or data.
+Only the owner decides to leave a flaw unfixed for good (PRIN-17). When a verdict needs that decision, label
+the ticket `needs human input` and write the options in it, each with what it costs and what happens to people
+or data. A cloud session never dismisses an alert as `tolerable_risk` or `won't fix`: an agent working with
+the owner does it after their answer, and quotes the answer in the comment.
 
 ## The verdict block
 
@@ -104,12 +106,10 @@ comment, in exactly this shape:
 ```
 
 - Attacked when judged: the script's `attacked` value. An alert attacked only later is listed again.
-- Pull request: only `Taking the update` needs it.
-- Accepted by the owner: only when the owner decided to leave the flaw unfixed. Quote their words in double
-  quotes, then close the ticket as "not planned". That keeps the alert quiet until it is attacked.
+- Pull request: whenever there is one. `Taking the update` needs it.
 - Above the block: each question asked, its answer and its evidence.
 
-Any other closed ticket brings its open alerts back: reopen it before you add a verdict to it.
+A closed ticket brings its open alerts back: reopen it before you add a verdict to it.
 
 ## Rules for every verdict
 
