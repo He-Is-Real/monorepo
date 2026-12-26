@@ -21,8 +21,13 @@ The open work is the tickets in the private `project` repository:
 - A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
   First run `pnpm bugs:similar "<a few words of the title>"`, and add to a close ticket instead of filing a
   repeat.
-- A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
-  ticket on its own.
+- A bug's ticket says how bad it is on the scales in `docs/risks/register.md`, in this form:
+  `**Severity:** 5 × probability 1 = 5, Medium`. Score an older ticket that says only High, Medium or Low when
+  you work on it.
+- A Critical, High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low
+  bug is a ticket on its own.
+- A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on
+  a decision page only when it needs a diagram or settles several tickets (`writing-a-decision-doc` skill).
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
   has one of these on a line of its own, and CI fails without it: `Closes He-Is-Real/project#<number>`,
   `Part of He-Is-Real/project#<number>` when more PRs follow, or `No ticket: <reason>`.
@@ -97,9 +102,12 @@ How it works:
   LTS release line where the project publishes one. Minor and patch updates within the line in use
   are taken as they come. Moving to a newer LTS line is fine without a further reason. Leave the LTS
   line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
-  to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
-  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
-  outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Use a
+  to fix a qualifying vulnerability that no LTS release fixes. A vulnerability qualifies when it is in
+  CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog). A vulnerability in VulnCheck's
+  known-exploited list (https://www.vulncheck.com/kev) or at an EPSS score
+  (https://www.first.org/epss/) of 10% or more also qualifies, unless we can show that our use is not
+  affected. Any other CVE is not enough: many reported CVEs are not exploitable in our use. Use a
   release candidate, beta, nightly or other pre-release only when no stable release fixes such a
   break or vulnerability; pre-releases change and break without notice.
 
