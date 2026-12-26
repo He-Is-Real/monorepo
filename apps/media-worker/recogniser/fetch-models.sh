@@ -7,7 +7,7 @@
 # (the recogniser alone, for a developer's PC) and ../image/Containerfile (the worker image,
 # CWA-31). Needs python3 and sha256sum.
 set -eu
-parakeet=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce
+parakeet=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/58ad42ca7cd6be27495249391ac7ad53db30d16e
 silero=https://huggingface.co/istupakov/silero-vad-onnx/resolve/97001b57f56c1d04527594beeeafa6f5f21466dc
 
 mkdir -p /models/parakeet /models/silero
