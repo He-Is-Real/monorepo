@@ -92,7 +92,7 @@ test('dev-behavioural-tests.yml: masks both staff test addresses before the test
     assert.doesNotMatch(uses, /upload/);
 });
 
-// Worker OS and the OpenTofu plan run when a script they run changes: every tools/scripts file
+// Worker OS, the OpenTofu plan and the Prowler install check run when a script they run changes: every tools/scripts file
 // in a `run:` step, and every script those source (`. "$(dirname …)/x.sh"`), matches their
 // pull_request paths. Otherwise a change to that script alone skips the disk-file builds or the
 // plan (#464: tofu-plan.yml ran tools/scripts/image-services.sh outside its filter).
@@ -115,7 +115,7 @@ const sourced = (script, seen = new Set()) => {
   return seen;
 };
 
-for (const file of ['worker-os.yml', 'tofu-plan.yml']) {
+for (const file of ['worker-os.yml', 'tofu-plan.yml', 'cloud-posture.yml']) {
   const workflow = workflows[file];
   const paths = workflow.on.pull_request.paths;
   const run = Object.values(workflow.jobs ?? {})
@@ -497,4 +497,34 @@ describe('security-scan.yml', () => {
       }
     }
   });
+});
+
+// The weekly Prowler check (SCN-4): this repository's logs and artifacts are public, so its findings
+// go only to the private results bucket. Only main signs in, as ci-posture-scan, and only after
+// Prowler is installed, so no package's build runs with Google credentials. Pull requests install
+// and check without signing in.
+test('cloud-posture.yml: scans only on main, signs in after installing, and uploads nothing public', () => {
+  const { jobs } = workflows['cloud-posture.yml'];
+  assert.match(jobs.scan.if, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(jobs.scan.if, /github\.event_name != 'pull_request'/);
+  const steps = jobs.scan.steps;
+  const install = steps.findIndex((s) =>
+    /cloud-posture\.sh install/.test(s.run ?? ''),
+  );
+  const auth = steps.findIndex((s) => s.uses?.startsWith(AUTH));
+  const scan = steps.findIndex((s) =>
+    /cloud-posture\.sh scan/.test(s.run ?? ''),
+  );
+  assert.ok(
+    install >= 0 && install < auth && auth < scan,
+    'install, then sign in, then scan',
+  );
+  assert.equal(
+    steps[auth].with.service_account,
+    'ci-posture-scan@heisreal-dev.iam.gserviceaccount.com',
+  );
+  for (const job of Object.values(jobs))
+    for (const { uses = '' } of job.steps) assert.doesNotMatch(uses, /upload/);
+  assert.equal(jobSignsIn(jobs.install), false);
+  assert.equal(jobs.install.if, "github.event_name == 'pull_request'");
 });

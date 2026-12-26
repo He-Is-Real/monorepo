@@ -14,7 +14,7 @@ Background and decisions (project docs, `context/research/`): `terraform-state-o
 
 ```
 modules/
-  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses
+  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses, the posture scan's identity and results bucket
   org/         organisation-wide UK settings and the roles to set them (live/org only; its README)
   gcp/         network, Artifact Registry, GKE Autopilot, secrets, backups, Cloud Run, dev-seed Job (dev), media ready's Pub/Sub
   cluster/     inside GKE: External Secrets Operator, SurrealDB (Kustomize overlay), migrations
@@ -114,6 +114,7 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 | `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                     | Pushes to `apps-scratch`                       |
 | `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                             | Starts the dev-seed Job (dummy data, no apply) |
 | `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; `ci-dev-tester` for the test job: only this workflow, dispatched on `main`                | Resets dev data, then tests the dev URLs       |
+| `cloud-posture.yml`         | weekly (Monday 05:43 UTC) and Run workflow, `main`         | `ci-posture-scan`: only this workflow, on `main` ([Posture scan](#posture-scan))                                             | No: adds results to `heisreal-dev-posture`     |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -259,6 +260,7 @@ kubectl -n database get secrets --as "$P"                                       
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
 | `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
 | `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                    |
+| `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                              |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -276,6 +278,27 @@ the `production` environment (its manual approval).
 - **`dev/bunny/`:** readable by developers and `tf-bunny`, and by Google-managed service agents
   acting for their own services; its state is encrypted with `tofu-bunny`, which only developers
   and `tf-bunny` can use. Object names stay listable for the other CI identities, contents don't.
+
+## Posture scan
+
+Prowler checks the project's settings every Monday (`.github/workflows/cloud-posture.yml`,
+`tools/scripts/cloud-posture.sh`, `tools/prowler/`). Findings never fail the run. A scan that broke,
+checked nothing or left a setting unread does: a warning or error `tools/prowler/expected-errors.txt`
+doesn't name, or a MANUAL result for a check `tools/prowler/judgement-checks.txt` doesn't name. Results go
+only to `gs://heisreal-dev-posture` (London; one archive per run, kept a year): the logs and
+artifacts are public, so neither shows a finding. Only developers can read the bucket; tf-deployer's
+bucket role excludes it, as it does the state bucket.
+
+| Task                             | How                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Read the latest results          | `gcloud storage ls gs://heisreal-dev-posture/`, then `gcloud storage cp` the newest and open `posture.html` |
+| Run it now                       | Actions → "Cloud posture" → Run workflow on `main`                                                          |
+| Run it locally, as CI's identity | install with `cloud-posture.sh install`, then `prowler gcp --impersonate-service-account ci-posture-scan@…` |
+| Mute a false finding             | `tools/prowler/mutelist.yaml`, by exact resource, with reason and evidence; never a real one (PRIN-17)      |
+
+`ci-posture-scan`'s role lists exactly the calls Prowler makes. When an update needs another, the
+run fails on its permission error; add the permission to `posture.tf` if it reads settings only
+(`tests/posture_access.tftest.hcl` refuses the rest) and apply bootstrap.
 
 ## Dev data
 

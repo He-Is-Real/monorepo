@@ -45,6 +45,16 @@ output "ci_dev_tester_email" {
   value       = google_service_account.ci_dev_tester.email
 }
 
+output "ci_posture_scan_email" {
+  description = "Runs the weekly Prowler check (cloud-posture.yml; posture.tf)."
+  value       = google_service_account.ci_posture_scan.email
+}
+
+output "posture_bucket" {
+  description = "The Prowler check's results: developers only."
+  value       = google_storage_bucket.posture.name
+}
+
 output "bunny_account_api_key_secret" {
   description = "Secret Manager secret holding the Bunny.net account API key (value added by a developer; read by live/<env>/bunny)."
   value       = google_secret_manager_secret.bunny_account_api_key.secret_id

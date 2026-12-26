@@ -1,0 +1,4 @@
+# Prowler, the weekly check of our Google Cloud settings (.github/workflows/cloud-posture.yml).
+# requirements.txt pins it and every dependency by version and checksum; recompile after a change:
+#   cd tools/prowler && uv pip compile --universal --generate-hashes --python-version=3.12 --output-file=requirements.txt requirements.in
+prowler==5.55.0
