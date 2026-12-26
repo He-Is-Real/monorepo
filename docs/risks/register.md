@@ -162,7 +162,7 @@ the owner's newer words, or deleted, in the same pull request.
 - Probability: 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager)
 - Score: 5 (medium)
 - Treatment: accept
-- How addressed or why left: Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; the nightly backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database
+- How addressed or why left: Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; last night's backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database
 - Decided: RR16
 - Review: indefinite
 - Links: REQ-DIR-026, BE-7, RR16, libs/database/schema/schema-02-people.surql
