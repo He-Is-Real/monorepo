@@ -151,9 +151,9 @@ the owner's newer words, or deleted, in the same pull request.
 - Score: 5 (medium)
 - Treatment: accept
 - How addressed or why left: Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; the nightly backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database
-- Decided: BE-7
+- Decided: RR16
 - Review: indefinite
-- Links: REQ-DIR-026, BE-7, libs/database/schema/schema-02-people.surql
+- Links: REQ-DIR-026, BE-7, RR16, libs/database/schema/schema-02-people.surql
 - Status: accepted
 - Raised: 2026-11-27
 - Last reviewed: 2026-12-26
