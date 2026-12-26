@@ -15,7 +15,7 @@ DEFINE TABLE OVERWRITE user SCHEMAFULL PERMISSIONS
   FOR select WHERE id = $auth OR $auth IN [service:api_user, service:api_admin, service:workflow]
     OR ($auth = service:housekeeping AND fn::account::never_agreed_due(id, termsOfUse, status, createdAt)),
   FOR create WHERE $auth = service:api_user,                       -- created on first use
-  -- risk: RISK-002 (api-user's login may erase any account; the backup restores it)
+  -- risk: RISK-002 (api-user's login may erase any account; the backup restores the rows, not the media)
   FOR update WHERE $auth IN [service:api_user, service:api_admin]  -- erasure (status)
     -- plan 4e: the person's own session agrees to the terms of use and the testimony consent
     -- (user_agreements: those four fields only)

@@ -141,6 +141,23 @@ the owner's newer words, or deleted, in the same pull request.
 - Raised: 2026-11-27
 - Last reviewed: 2026-12-26
 
+### RISK-002 A stolen user-API database login could erase accounts
+
+- What could happen: because the user API's database login may erase any account, someone who stole it could erase accounts, losing their videos and pictures for good
+- Who it affects: anyone with an account; the thief could also read account ids and agreement dates, but no private drafts
+- Category: data loss
+- Severity: 5
+- Probability: 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager)
+- Score: 5 (medium)
+- Treatment: accept
+- How addressed or why left: Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; the nightly backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database
+- Decided: BE-7
+- Review: indefinite
+- Links: REQ-DIR-026, BE-7, libs/database/schema/schema-02-people.surql
+- Status: accepted
+- Raised: 2026-11-27
+- Last reviewed: 2026-12-26
+
 ### RISK-004 The database owner login and the backup login are trusted
 
 - What could happen: because the owner login can remove the database's guards and the backup login reads everything, someone who stole either could read or change every record
@@ -154,23 +171,6 @@ the owner's newer words, or deleted, in the same pull request.
 - Decided: BE-7
 - Review: indefinite
 - Links: REQ-DIR-028, BE-7, infra/k8s/surrealdb/base/migrate-job.yaml, infra/k8s/surrealdb/base/backup-cronjob.yaml
-- Status: accepted
-- Raised: 2026-11-27
-- Last reviewed: 2026-12-26
-
-### RISK-002 A stolen user-API database login could erase accounts
-
-- What could happen: because the user API's database login may erase any account, someone who stole it could erase accounts, losing their stories until restored
-- Who it affects: anyone with an account; nothing is disclosed
-- Category: data loss
-- Severity: 4
-- Probability: 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager)
-- Score: 4 (low)
-- Treatment: accept
-- How addressed or why left: erasure has to run as this login; the nightly backup restores what was erased
-- Decided: BE-7
-- Review: indefinite
-- Links: REQ-DIR-026, BE-7, libs/database/schema/schema-02-people.surql
 - Status: accepted
 - Raised: 2026-11-27
 - Last reviewed: 2026-12-26
