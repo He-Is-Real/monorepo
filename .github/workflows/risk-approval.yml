@@ -34,13 +34,15 @@ jobs:
             --jq '.[] | {login: .user.login, state, commit_id}' > "$RUNNER_TEMP/reviews.jsonl"
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
       # The base branch's copy of the scripts and the owner's login, so a pull request cannot change
-      # the check it is held to. Until the base branch has them, the pull request's own copy runs.
+      # the check it is held to. Until the base branch has them, the pull request's own copy runs; a
+      # failed lookup (not an absent file) fails the job.
       - env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           scripts="$GITHUB_WORKSPACE"
-          if git cat-file -e "origin/$BASE_REF:tools/scripts/risk-approval.mjs" 2> /dev/null; then
+          listed="$(git ls-tree --name-only "origin/$BASE_REF" -- tools/scripts/risk-approval.mjs)"
+          if [ -n "$listed" ]; then
             scripts="$RUNNER_TEMP/base"
             mkdir -p "$scripts"
             git archive "origin/$BASE_REF" tools/scripts | tar -x -C "$scripts"

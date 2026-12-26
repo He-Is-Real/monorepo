@@ -177,12 +177,15 @@ export const showAt = (root, rev, file) => {
   }
 };
 
-/** Files changed between the merge base and the working tree (committed or not). */
+/** Files changed between the merge base and the working tree (committed or not). A rename counts
+ * as both paths, and -z keeps unusual names unquoted. */
 export const changedFiles = (root, rev) =>
-  execFileSync('git', ['-C', root, 'diff', '--name-only', rev], {
-    encoding: 'utf8',
-  })
-    .split('\n')
+  execFileSync(
+    'git',
+    ['-C', root, 'diff', '--no-renames', '--name-only', '-z', rev],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
     .filter(Boolean);
 
 /** The risk register at a commit, parsed; an empty one when the commit has none. */

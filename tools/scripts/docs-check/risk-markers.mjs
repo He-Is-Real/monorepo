@@ -53,10 +53,18 @@ const listFiles = (root) => {
   try {
     return execFileSync(
       'git',
-      ['-C', root, 'ls-files', '--cached', '--others', '--exclude-standard'],
+      [
+        '-C',
+        root,
+        'ls-files',
+        '-z',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+      ],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     )
-      .split('\n')
+      .split('\0')
       .filter(Boolean);
   } catch {
     const walk = (rel) =>

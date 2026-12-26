@@ -96,8 +96,15 @@ function stagedHook() {
       stdio: ['ignore', 'pipe', 'ignore'],
     });
   const lines = [];
-  for (const file of git('diff', '--cached', '--name-only', '--diff-filter=d')
-    .split('\n')
+  for (const file of git(
+    'diff',
+    '--cached',
+    '--no-renames',
+    '--name-only',
+    '-z',
+    '--diff-filter=d',
+  )
+    .split('\0')
     .filter(Boolean)) {
     if (file === RISKS || file.startsWith('docs/')) continue;
     const ids = markersIn(file, git('show', `:${file}`));
