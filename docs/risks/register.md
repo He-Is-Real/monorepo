@@ -93,7 +93,7 @@ Score bands: 1–4 low, 5–9 medium, 10–16 high, 20–25 critical.
 Its row is public too, so it holds only the name `Security risk, details in project#<number>`, then
 Category, Review, Links (with that ticket), Status, Raised and Last reviewed. Every other cell is empty. The
 private ticket holds those, one `- <Column>: <value>` line each, in this order: What could happen, Who it
-affects, Severity, Probability, Score, Treatment, How addressed or why left, Decided, Warning sign.
+affects, Severity, Probability, Score, Treatment, How addressed or why left, Decided, Warning sign (optional).
 
 ## When the owner accepts a bug
 

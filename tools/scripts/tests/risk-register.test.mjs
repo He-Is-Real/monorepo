@@ -169,6 +169,21 @@ const entryFailures = [
     "a risk's row starts with",
   ],
   [
+    'a line under the column names that is too short',
+    (r) => write(r, REGISTER, GOOD.replace(/^\| --- .*$/m, '| --- |')),
+    'must hold "---" 17 times',
+  ],
+  [
+    'a row after a blank line',
+    (r) => write(r, REGISTER, GOOD.replace('| <a id', '\n| <a id')),
+    'this risk is outside the table',
+  ],
+  [
+    'a row without its first bar',
+    (r) => write(r, REGISTER, GOOD.replace('| <a id', '<a id')),
+    'this risk is outside the table',
+  ],
+  [
     'a second table of risks',
     (r) =>
       write(

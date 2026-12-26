@@ -104,7 +104,30 @@ const cellsOf = (line) =>
         .replace(/\\\|/g, '|')
         .trim(),
     );
+// A line that is meant as a risk's row, whether or not the table holds it.
+const LIKE_ROW = /^\s*\|?\s*(?:<a\b[^>]*>\s*<\/a>)?\s*RISK-\d+\s*\|/i;
 const ID_CELL = /^<a id="risk-(\d{3})"><\/a>RISK-(\d{3})$/;
+
+// GitHub shows a table only with a full line of dashes under its names, and a row that sits outside
+// the table would be read by nobody. The table is lines `head` to `end`, `end` not included.
+function checkShape({ lines, code, head, end, bad }) {
+  const dashes = cellsOf(lines[head + 1] ?? '');
+  if (
+    dashes.length !== COLUMNS.length ||
+    !dashes.every((c) => /^:?-+:?$/.test(c))
+  )
+    bad(
+      head + 1,
+      `the line under the column names must hold "---" ${COLUMNS.length} times, once for each column, or GitHub shows no table`,
+    );
+  lines.forEach((l, i) => {
+    if (!code[i] && LIKE_ROW.test(l) && (i < head || i >= end))
+      bad(
+        i,
+        'this risk is outside the table, so nothing reads it; put its row straight under the others, with no blank line between, starting with "|"',
+      );
+  });
+}
 
 /**
  * Reads the register's lines: its "Next id:" line and its one table, whose first column is "ID".
@@ -144,8 +167,11 @@ export function parseRisks(lines) {
       heads[0],
       `the table's columns must be ${COLUMNS.join(', ')}, in that order`,
     );
-  else if (heads.length)
-    for (let i = heads[0] + 2; isRow(i); i++) {
+  else if (heads.length) {
+    let end = heads[0] + 2;
+    while (isRow(end)) end++;
+    checkShape({ lines, code, head: heads[0], end, bad });
+    for (let i = heads[0] + 2; i < end; i++) {
       const cells = cellsOf(lines[i]);
       const id = cells[0].match(ID_CELL);
       if (!id || id[1] !== id[2] || !cells[1]) {
@@ -175,6 +201,7 @@ export function parseRisks(lines) {
         text: lines[i].trim(),
       });
     }
+  }
   return { next, entries, problems };
 }
 
