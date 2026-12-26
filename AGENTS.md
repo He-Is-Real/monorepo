@@ -95,9 +95,12 @@ How it works:
   LTS release line where the project publishes one. Minor and patch updates within the line in use
   are taken as they come. Moving to a newer LTS line is fine without a further reason. Leave the LTS
   line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
-  to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
-  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
-  outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Use a
+  to fix a qualifying vulnerability that no LTS release fixes. A vulnerability qualifies when it is in
+  CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog). A vulnerability in VulnCheck's
+  known-exploited list (https://www.vulncheck.com/kev) or at an EPSS score
+  (https://www.first.org/epss/) of 10% or more also qualifies, unless we can show that our use is not
+  affected. Any other CVE is not enough: many reported CVEs are not exploitable in our use. Use a
   release candidate, beta, nightly or other pre-release only when no stable release fixes such a
   break or vulnerability; pre-releases change and break without notice.
 
