@@ -199,8 +199,8 @@ someone and before logging it. Every erased person is still a row in the old dat
 `SELECT VALUE id FROM user WHERE status = 'deleted';`. Replay each one that neither search found, with the
 reason `account_deleted`; for people already erased in the backup, `replay` says there is nothing to erase.
 
-If the old database is gone, look for an api-user or clean-up run that crashed since the backup. If there was
-one, someone it erased may be back: ask the owner before the site opens again.
+If the old database can't be read, the searches alone don't prove that everyone was found: ask the owner
+before the site opens again.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -284,10 +284,20 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
      puts the dummy data back: before this change goes in, turn off the "Dev behavioural tests" and "Reset dev
      data" workflows (`gh workflow disable`), for as long as dev must keep the restored data.
 
-   Pausing stops new runs, not ones already started or queued. Wait until none is left of: the clean-up
-   (`gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`), backups
-   (`kubectl -n database get jobs`), and on dev the two workflows (`gh run list`) and the `dev-seed` job
-   (as for `housekeeping`).
+   Pausing stops new runs, not ones already started or queued. Wait until none is left, in this order (the
+   workflows and `dev-seed` are dev's only; `PROJECT` is the project you are restoring):
+
+   ```bash
+   for w in "Dev behavioural tests" "Reset dev data"; do    # prints the runs not finished yet
+     gh run list -R He-Is-Real/monorepo --all --workflow "$w" -L 50 --json status,url \
+       -q '.[] | select(.status != "completed") | .url'
+   done
+   for job in dev-seed housekeeping; do
+     gcloud run jobs executions list --job "$job" --region europe-west2 --project "$PROJECT"
+   done
+   # kubectl's context must be the cluster you are restoring.
+   kubectl --token="$(gcloud auth application-default print-access-token)" -n database get jobs
+   ```
 
 2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
