@@ -16,7 +16,12 @@ The open work is the tickets in the private `project` repository:
 - The title of a `feature` ticket is published on `docs/delivery-status.md`, unless the ticket also has the
   `security`, `bug`, `qol` or `maintenance` label. Other labels, such as `needs refinement`, don't hide it. Use
   plain words and nothing private; security detail goes in a ticket labelled `security`.
-- When a PR finishes a ticket, write `Closes He-Is-Real/project#<number>` in a commit and in the PR body, run
+- A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
+  ticket on its own.
+- Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
+  has one of these on a line of its own, and CI fails without it: `Closes He-Is-Real/project#<number>`,
+  `Part of He-Is-Real/project#<number>` when more PRs follow, or `No ticket: <reason>`.
+- When a PR finishes a ticket, write the `Closes` line in a commit too, run
   `pnpm delivery-status` and commit the page in the same PR. Read any new titles in the diff before you
   commit: someone else may have written them. Run it again after every rebase. Without access to `project`,
   skip that step and say so in the PR.

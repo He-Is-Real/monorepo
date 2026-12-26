@@ -51,7 +51,9 @@ stored keys.
 Read every changed file in full, not only the changed lines, and search for callers of changed functions.
 
 1. Summarise the change.
-2. Check the stated rules, and quote each rule you cite.
+2. Check the stated rules, and quote each rule you cite. Include the ticket line: a `No ticket:` reason on a
+   change that needs a ticket (root `AGENTS.md`) is a finding. When the ticket is labelled `security`, public text
+   that shows how to abuse the hole is a finding: send it to whoever asked for the review, never as a comment.
 3. Scan for real bugs.
 4. Read the history of the changed code.
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape

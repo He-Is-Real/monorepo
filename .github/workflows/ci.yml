@@ -385,11 +385,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # The description names its ticket, or says why there is none. It is read from GitHub rather than from
+  # the event, which keeps the old text, so editing the description and re-running this job is enough.
+  ticket-line:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
+          node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
+
   # The required check (protect-main requires `main`). Fails closed: `checks`, `docs` and `e2e-build` must
-  # pass; the browser jobs must pass when web is affected and may be skipped only when e2e-build
-  # said web=false.
+  # pass; `ticket-line` must pass on a pull request; the browser jobs must pass when web is affected and may
+  # be skipped only when e2e-build said web=false.
   main:
-    needs: [checks, docs, e2e-build, e2e, e2e-report]
+    needs: [checks, docs, ticket-line, e2e-build, e2e, e2e-report]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -397,13 +415,16 @@ jobs:
       - env:
           CHECKS: ${{ needs.checks.result }}
           DOCS: ${{ needs.docs.result }}
+          EVENT: ${{ github.event_name }}
+          TICKET: ${{ needs.ticket-line.result }}
           BUILD: ${{ needs.e2e-build.result }}
           WEB: ${{ needs.e2e-build.outputs.web }}
           E2E: ${{ needs.e2e.result }}
           REPORT: ${{ needs.e2e-report.result }}
         run: |
-          echo "checks=$CHECKS docs=$DOCS e2e-build=$BUILD web=$WEB e2e=$E2E e2e-report=$REPORT"
+          echo "checks=$CHECKS docs=$DOCS ticket-line=$TICKET e2e-build=$BUILD web=$WEB e2e=$E2E e2e-report=$REPORT"
           [ "$CHECKS" = success ] && [ "$DOCS" = success ] && [ "$BUILD" = success ] || exit 1
+          [ "$TICKET" = success ] || { [ "$EVENT" != pull_request ] && [ "$TICKET" = skipped ]; } || exit 1
           case "$WEB" in
             true) [ "$E2E" = success ] && [ "$REPORT" = success ] ;;
             false) [ "$E2E" = skipped ] && [ "$REPORT" = skipped ] ;;

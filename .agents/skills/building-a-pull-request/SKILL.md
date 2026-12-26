@@ -52,8 +52,20 @@ When a skill returns, carry on with the remaining steps. A skill's output is not
 - Stop only processes you started, by process id. Never stop processes by name: another session's
   server may share the name. When a port is taken, pick a free one.
 
+## A ticket labelled `security`
+
+The branch name, commits, pull request, its comments and the pipeline's logs are public before the fix is live.
+
+- All of them say what the site now does, plus the ticket number: "Captions load only for people who may see the
+  story", not "Anyone can read captions".
+- How to abuse the hole, who found it and how bad it is stay in the ticket.
+- Name tests by the right behaviour, not by the attack.
+- Once the real site is open, a High one that a stranger could use is fixed in GitHub's private copy (a draft
+  security advisory's temporary private fork). No pipeline runs there: run its checks yourself.
+
 ## The pull-request body
 
+- The ticket line, on a line of its own (root `AGENTS.md`, the tickets at the top). CI fails without it.
 - What changed and why.
 - The approval for each database, API or behaviour change, by decision id with its words.
 - How it was tested: the real commands and their results.
