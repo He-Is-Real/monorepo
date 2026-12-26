@@ -160,6 +160,7 @@ Nx generators (`pnpm nx g ...`).
 | Direction (technical choices for all code) | `docs/system/direction.md`                                                                                   |
 | Opinions; how we work                      | `docs/product/principles.md`; `docs/process/working-agreements.md`                                           |
 | Building, reviewing or coordinating PRs    | the `building-a-pull-request`, `reviewing-a-pull-request` or `coordinating-work` skill                       |
+| A bug you saw or were told about           | the `triaging-bugs` skill                                                                                    |
 | Behaviour decisions (every decision id)    | `docs/decisions/register.md`                                                                                 |
 | Risks and accepted bugs (every risk id)    | `docs/risks/register.md`                                                                                     |
 | Any rule, opinion or term under `docs/`    | the `writing-the-reference` skill; then `pnpm docs:check`                                                    |
