@@ -467,6 +467,87 @@ describe('result writer: transcripts and captions', () => {
         },
       ]);
     });
+
+    it('a second new upload moments after the first still takes the first one’s words away and opens its own job; a repeat of its notice changes nothing (REQ-TRN-026, REQ-TRN-027)', async () => {
+      const { video, job } = await sentAndReady();
+      await post(`/v1/media-jobs/${job}/transcript`, answer(video));
+      expect(await newUpload(video)).toMatchObject({ redone: true });
+      const [first] = await openJobs(video);
+      // The first new upload is transcribed before the second finishes.
+      expect(
+        await post(`/v1/media-jobs/${first}/transcript`, newWords(video)),
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      const [queuedAt] = await rows<string>(
+        migrator,
+        `SELECT VALUE <string> queuedAt FROM ONLY type::record('mediaJob', $first)`,
+        { first },
+      );
+      // The second finishes just after the first one's job was written, well inside 5 seconds.
+      while (Date.now() <= Date.parse(queuedAt)) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      const second = new Date();
+
+      expect(await newUpload(video, second)).toMatchObject({ redone: true });
+      expect(await transcriptOf(video)).toBeUndefined();
+      expect(await captionsOf(video)).toBeUndefined();
+      const open = await openJobs(video);
+      expect(open).toHaveLength(1);
+      expect(open[0]).not.toBe(first);
+
+      // Bunny delivers the second notice again.
+      expect(await newUpload(video, second)).toMatchObject({ redone: false });
+      expect(await openJobs(video)).toEqual(open);
+    });
+
+    it('a story whose file gave up on our side past the retries still gets one open transcribe job for a new upload (REQ-TRN-026)', async () => {
+      const housekeeping = await t.service('housekeeping');
+      const { video, job } = await sentAndReady();
+      const giveUpChecks = async () => {
+        const ids = await rows<string>(
+          migrator,
+          `SELECT VALUE <string> record::id(id) FROM mediaJob
+           WHERE file = type::record('storyFile', $video) AND kind = 'check' AND doneAt = NONE`,
+          { video },
+        );
+        for (const id of ids) {
+          await rows(
+            workflow,
+            `UPDATE type::record('mediaJob', $id) SET outcome = 'gave_up', doneAt = time::now(),
+               errorType = 'other'`,
+            { id },
+          );
+        }
+      };
+      for (let night = 1; night <= 4; night++) {
+        await rows(
+          housekeeping,
+          `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'resent')`,
+          { video },
+        );
+        await giveUpChecks();
+      }
+      // The cap is reached: no new check opens.
+      expect(
+        (
+          await rows(
+            apiUser,
+            `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'bunny_finished')`,
+            { video },
+          )
+        )[0],
+      ).toBeUndefined();
+
+      expect(await newUpload(video)).toMatchObject({ redone: true });
+
+      const open = await openJobs(video);
+      expect(open).toHaveLength(1);
+      expect(open[0]).not.toBe(job);
+      expect(
+        await post(`/v1/media-jobs/${job}/transcript`, answer(video)),
+      ).toEqual({ status: 200, body: { outcome: 'stale' } });
+      expect(await transcriptOf(video)).toBeUndefined();
+    });
   });
 
   describe('the routes the worker calls', () => {
