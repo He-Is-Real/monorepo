@@ -122,15 +122,15 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A "Transcript" button on a story page shows its timed words</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Embeddable widgets</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Stories shown on other websites</td></tr>
-<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>10%</td><td>The 24 existing testimonies brought in</td></tr>
-<tr><td colspan="4"><details><summary>9 to do and 1 done</summary><table>
+<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>20%</td><td>The 24 existing testimonies brought in</td></tr>
+<tr><td colspan="4"><details><summary>8 to do and 2 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Check and publish the real consent, terms and privacy texts</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>8 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>7 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>25%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
-<tr><td colspan="4"><details><summary>18 to do and 6 done</summary><table>
+<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>23%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
+<tr><td colspan="4"><details><summary>20 to do and 6 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
@@ -142,7 +142,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Have a person, ideally a lawyer, review how we count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>8 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>10 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>6 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Emails</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Confirmation and result emails to storytellers</td></tr>
