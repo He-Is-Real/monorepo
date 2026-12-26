@@ -32,7 +32,6 @@ info:
       (`POST /v1/account/agreements/{agreement}`). Removing data (deleting a story or a heart,
       taking a story down to edit, deleting the account) never needs either. `x-required-role` is the minimum
       Clerk role.
-    - `x-milestone` on each operation is the delivery milestone that builds it.
 
     Conventions: `libs/contracts/README.md`.
   contact:
@@ -76,7 +75,6 @@ paths:
       summary: Liveness and readiness probe
       description: Unversioned.
       security: []
-      x-milestone: M0
       responses:
         '200':
           $ref: './components.yaml#/components/responses/Health'
@@ -96,7 +94,6 @@ paths:
         null) is a draft. A draft, a story being edited after it was sent and a rejected story carry
         `deletesAt`, when the nightly housekeeping deletes it (the profile shows it).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - name: status
           in: query
@@ -139,7 +136,6 @@ paths:
       operationId: getMyStory
       summary: One of my stories
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
@@ -183,7 +179,6 @@ paths:
         how many they have left before they reach the limit. The submit page shows these numbers;
         nothing is hard-coded. Read as the person; needs no agreement.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
       responses:
@@ -220,7 +215,6 @@ paths:
         must agree to the terms of use before using the account (`termsOfUse`), and whether a newer
         testimony consent needs agreeing before their next story (`testimonyConsent`; plan 4e).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
       responses:
@@ -259,7 +253,6 @@ paths:
         Clerk holds no version, and these are single-owner settings, so the last write wins. The
         result's `version` is `null`.
       x-required-role: User
-      x-milestone: M2
       requestBody:
         required: true
         content:
@@ -295,7 +288,6 @@ paths:
         person's token gets `401`. No `If-Match` or `Idempotency-Key` (a listed exception to the versioned-records rule): a
         repeat finds nothing to erase.
       x-required-role: User
-      x-milestone: M2
       responses:
         '202':
           description: Erased; the deletions at Bunny and Clerk continue. No body.
@@ -344,7 +336,6 @@ paths:
         Clerk, or Bunny (which MP4 copies the person's videos have; asked only if they have any), can't
         be reached: we send the whole file or nothing.
       x-required-role: User
-      x-milestone: M2
       responses:
         '200':
           description: My data.
@@ -395,7 +386,6 @@ paths:
         changes nothing and answers the same. No `If-Match` or `Idempotency-Key` (a listed exception to
         the versioned-records rule): the command is idempotent, and the version is the precondition.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - name: agreement
           in: path
@@ -450,7 +440,6 @@ paths:
         fills in the hearts on a page of cards (web's server never knows who is looking, so the
         browser asks). `storyId` can't be combined with `cursor` or `limit`.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - name: storyId
           in: query
@@ -511,7 +500,6 @@ paths:
         `terms_agreement_required`: the page keeps the heart on the device and asks the person to agree;
         plan 4e). No `If-Match` (nothing to overwrite).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyIdRelation'
       responses:
@@ -535,7 +523,6 @@ paths:
         Idempotent: removing a heart that isn't there changes nothing. Works for any story, public or
         not, and needs no agreement (removing data is always possible).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyIdRelation'
       responses:
@@ -559,7 +546,6 @@ paths:
         Idempotent relationship (naming rules). Feeds the hidden, trust-weighted quality signal;
         never shown as a public count.
       x-required-role: User
-      x-milestone: M6
       parameters:
         - $ref: './components.yaml#/components/parameters/storyIdRelation'
       responses:
@@ -576,7 +562,6 @@ paths:
       operationId: unmarkHelped
       summary: Undo "This helped me"
       x-required-role: User
-      x-milestone: M6
       parameters:
         - $ref: './components.yaml#/components/parameters/storyIdRelation'
       responses:
@@ -594,7 +579,6 @@ paths:
       summary: '"New for you" feed'
       description: Unseen stories for the person (needs "seen" tracking, M2 tasks 2.2/2.6).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/limit'
         - $ref: './components.yaml#/components/parameters/cursor'
@@ -638,7 +622,6 @@ paths:
         isn't highlighted only once a published story uses it, this lists them all. Read as the
         person; needs no agreement (themes aren't personal data).
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
       responses:
@@ -687,7 +670,6 @@ paths:
         that doesn't exist answers `400` `themes_changed` (`/themeIds`: "Themes have changed, please
         choose again"). The number of themes is checked only at submit. The database enforces these too.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/idempotencyKey'
       requestBody:
@@ -741,7 +723,6 @@ paths:
         `themes_changed` (`/themeIds`). Answers `ETag` with the new version. Also accepts
         `application/json`.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatch'
@@ -790,7 +771,6 @@ paths:
         the answer is still `204`. Its file rows, with their transcripts and captions, go with the
         story; the upload limits still count those uploads for 7 days, from the upload log. A retry after a lost answer gets `404`: it's gone.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatch'
@@ -857,7 +837,6 @@ paths:
         it, so the clean-up sweep removes it later. `503` `uploads_unavailable` when image uploads
         are off.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatch'
@@ -967,7 +946,6 @@ paths:
         the one Google's front end adds) is kept on the story's sent status entry for 30 days, for Admins
         only.
       x-required-role: User
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatch'
@@ -1017,7 +995,6 @@ paths:
         edited already, or a rejected one (which can only be deleted), answers `409
         story_not_editable`.
       x-required-role: User
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatch'
@@ -1044,7 +1021,6 @@ paths:
       summary: Raise a concern about a published story
       description: Creates a `concern`; may put the story back in front of moderators (api-admin's flag queue).
       x-required-role: User
-      x-milestone: M6
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/idempotencyKey'
@@ -1094,7 +1070,6 @@ paths:
         calls, and a limited caller gets the generic `500`. It answers while the database is
         restarting too.
       security: []
-      x-milestone: M3
       requestBody:
         required: true
         content:
@@ -1123,7 +1098,6 @@ paths:
         `idempotencyKey` table: a redelivered event is acknowledged without being applied again.
         `503` until the endpoint's signing secret is set (Svix retries).
       security: []
-      x-milestone: M2
       parameters:
         - name: svix-id
           in: header
@@ -1178,7 +1152,6 @@ paths:
         already written stays in the table either way). Redeliveries are harmless (each message means
         "look at Bunny now").
       security: []
-      x-milestone: M2
       parameters:
         - name: X-BunnyStream-Signature
           in: header
@@ -1238,7 +1211,6 @@ paths:
       summary: Stripe events (donations)
       description: Verified with `Stripe-Signature`. Deduplicated on `event.id`.
       security: []
-      x-milestone: M4
       parameters:
         - name: Stripe-Signature
           in: header

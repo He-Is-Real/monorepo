@@ -96,7 +96,6 @@ paths:
       operationId: getHealthWorker
       summary: Liveness and readiness probe
       security: []
-      x-milestone: M0
       responses:
         '200':
           $ref: './components.yaml#/components/responses/Health'
@@ -144,7 +143,6 @@ paths:
         failure (`answer_rejected`), so the job gives up after 3 like any other.
       security:
         - mediaWorkerOidc: []
-      x-milestone: M2
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -199,7 +197,6 @@ paths:
         if it is still open).
       security:
         - mediaWorkerOidc: []
-      x-milestone: M2
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -245,7 +242,6 @@ paths:
         reply is then `/failed`'s.
       security:
         - mediaWorkerOidc: []
-      x-milestone: M2
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -307,7 +303,6 @@ paths:
         failure: the reply is then `/failed`'s.
       security:
         - mediaWorkerOidc: []
-      x-milestone: M2
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -376,7 +371,6 @@ paths:
         `video_mismatch` for another video than the job's.
       security:
         - mediaWorkerOidc: []
-      x-milestone: M7
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -428,7 +422,6 @@ paths:
         the job's pass made, or a picture that isn't the story's own.
       security:
         - mediaWorkerOidc: []
-      x-milestone: M2
       parameters:
         - $ref: '#/components/parameters/MediaJobId'
       requestBody:
@@ -469,7 +462,6 @@ paths:
         Valid `job` values depend on the deploy target:
           - workflow: thumbnail | email | translation
           - inference-worker: summary | screen
-      x-milestone: M7
       parameters:
         - name: job
           in: path

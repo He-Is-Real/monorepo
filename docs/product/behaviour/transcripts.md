@@ -36,6 +36,7 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-023** When putting captions on or taking them off the video host fails, the moderation decision or edit still stands, the system logs an error, and the nightly run puts the video host right. [TC15]
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. [TC1]
 - **REQ-TRN-020** A story page's transcript starts with the line "Made automatically from the video. It may contain mistakes.", saying "from the recording" instead of "from the video" for an audio story. [TC10]
+- **REQ-TRN-024** When a story's video or audio file has a transcript and can be played, its review page shows the same "Transcript" button and panel as the story page (REQ-TRN-014, REQ-TRN-020). With no transcript there is no button. [MA3]
 - **REQ-TRN-015** While the video or audio file a story uses has no transcript, a Moderator can't approve the story and reads "The transcript is still being made. Try again in a few minutes."; an Admin may Approve anyway (REQ-MOD-091). [TC21]
   Not: a written story, which has no transcript to wait for, or a published one, which stays published.
 - **REQ-TRN-025** When a file's transcript can't be made (for example it has no speech), a Moderator who tries to approve its story reads "The transcript couldn't be made, so only an Admin can approve it." [TC21]

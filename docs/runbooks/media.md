@@ -198,6 +198,13 @@ anyway can't skip it. `Couldn’t check video <id>’s picture at Bunny before a
 didn't answer (10 seconds) or has no such video: the moderator tries again later; if it persists,
 check Bunny's status and api-admin's Bunny Stream key.
 
+**"This story changed since you opened it"** with `error.type` `ReviewedFileChanged` on the
+decision's event: the video, audio or picture file at Bunny isn't the one the review page showed
+(REQ-MOD-158), by Bunny's `originalHash` for a video and the images zone's `Checksum` for a picture.
+The page reads the story again, so the moderator reviews the new file. If it is refused every time,
+look at the file at Bunny: a video that isn't finished (`status` 4) or has no `originalHash`, or a
+picture with no `Checksum`, can't be approved.
+
 **Picture failed at submit** (api-user logs `Bunny didn’t take video <id>’s picture: …`): the
 story wasn't sent and the person saw "We couldn't add your picture. Please add it again, then
 submit." Nothing to put right: the person adds the picture again (or sends again) and the next
