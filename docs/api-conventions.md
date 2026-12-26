@@ -308,10 +308,9 @@ consent decorators or guard.
 
 ## Spec extensions
 
-| Extension         | Meaning                                                                     |
-| ----------------- | --------------------------------------------------------------------------- |
-| `x-required-role` | Minimum Clerk role (`User`, `Moderator`, `Admin`)                           |
-| `x-milestone`     | The delivery milestone that builds the operation (`M0`–`M8`); lint-enforced |
+| Extension         | Meaning                                           |
+| ----------------- | ------------------------------------------------- |
+| `x-required-role` | Minimum Clerk role (`User`, `Moderator`, `Admin`) |
 
 `pnpm nx run contracts:lint-openapi` lints the specs (Redocly, recommended-strict); it also runs as
 part of `lint`, so CI checks it on every PR that touches them.

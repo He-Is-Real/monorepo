@@ -1,6 +1,10 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { deleteStoryFolder, deleteStoryImage } from './upload-signing';
+import {
+  deleteStoryFolder,
+  deleteStoryImage,
+  storyImageFingerprint,
+} from './upload-signing';
 
 /**
  * A deleted story's picture folder, deleted at Bunny's Edge Storage (REQ-PRO-022, REQ-DAT-031):
@@ -167,5 +171,55 @@ describe('Edge Storage deletes never follow a redirect with the zone’s passwor
   ])('deleting %s', async (_, call) => {
     await expect(call()).rejects.toThrow();
     expect(reachedElsewhere).toEqual([]);
+  });
+});
+
+/**
+ * The stored picture's fingerprint, read from a folder listing as uk.storage.bunnycdn.com answers it
+ * (checked on dev). The moderation tests use a stand-in for it, so the parsing is checked here.
+ */
+describe('a story’s picture’s fingerprint in the images zone', () => {
+  const zone = {
+    name: 'heisreal-images',
+    password: 'zone-password',
+    host: 'uk-s3.storage.bunnycdn.com',
+  };
+  const name = `${'a'.repeat(32)}.webp`;
+  const path = `stories/s1/${name}`;
+  const answers = (status: number, body: unknown) => {
+    const asked = vi.fn(async () => Response.json(body, { status }));
+    vi.stubGlobal('fetch', asked);
+    return asked;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is the checksum of that picture among the story’s pictures (REQ-MOD-158)', async () => {
+    const asked = answers(200, [
+      { ObjectName: `${'b'.repeat(32)}.webp`, Checksum: 'B'.repeat(64) },
+      { ObjectName: name, Checksum: 'A1'.repeat(32) },
+    ]);
+    expect(await storyImageFingerprint(zone, path)).toBe('a1'.repeat(32));
+    expect(asked).toHaveBeenCalledWith(
+      'https://uk.storage.bunnycdn.com/heisreal-images/stories/s1/',
+      expect.objectContaining({ redirect: 'error' }),
+    );
+  });
+
+  it.each([
+    ['no such folder', 404, {}],
+    ['no such picture', 200, []],
+    ['no checksum', 200, [{ ObjectName: name, Checksum: null }]],
+  ])('is none with %s (REQ-MOD-158)', async (_, status, body) => {
+    answers(status, body);
+    expect(await storyImageFingerprint(zone, path)).toBeNull();
+  });
+
+  it.each([
+    ['refused', 401, { Message: 'Unauthorized' }],
+    ['down', 503, {}],
+    ['unclear', 200, { Message: 'ok' }],
+  ])('throws when the zone is %s (REQ-MOD-097)', async (_, status, body) => {
+    answers(status, body);
+    await expect(storyImageFingerprint(zone, path)).rejects.toThrow();
   });
 });

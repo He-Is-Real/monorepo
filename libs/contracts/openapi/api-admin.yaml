@@ -21,7 +21,6 @@ info:
       requests refused for sign-in (`401`, and `403` to someone who isn't staff) count, 10 a minute
       per address; an address over that gets the generic `5XX` (`ServerError`) before sign-in is
       checked, exactly as for any unexpected failure, by design.
-    - `x-milestone` on each operation is the delivery milestone that builds it.
 
     Conventions: `libs/contracts/README.md`.
   contact:
@@ -67,7 +66,6 @@ paths:
       summary: Liveness and readiness probe
       description: Unversioned.
       security: []
-      x-milestone: M0
       responses:
         '200':
           $ref: './components.yaml#/components/responses/Health'
@@ -109,7 +107,6 @@ paths:
         Moderator and above (the role is checked here; the database knows moderators only as
         api-admin's login, M3 plan concern C2).
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - name: state
           in: query
@@ -192,7 +189,6 @@ paths:
         them from this page through the block-list routes; a Moderator gets `null` for all four.
         Each status entry a moderator made names the Moderator or Admin by email (`staffEmail`).
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
@@ -233,7 +229,6 @@ paths:
         `If-Match` (Joel 2026-11-14): the story goes whatever changed since the Admin opened
         it. `403 role_required` for a Moderator; `404` when the story is already gone.
       x-required-role: Admin
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
       responses:
@@ -286,18 +281,22 @@ paths:
           an ordinary approval.
         A Moderator sending `approveAnyway: true` gets `403` `role_required`.
 
-        A person's video story (not an audio story's picture video) is checked at Bunny first
-        (Joel, 2026-11-17; `approveAnyway` too, which can't fix it): api-admin reads the
-        video at Bunny and compares its thumbnail's file name with the one api-user recorded when
-        the story was sent. Nothing is written when:
+        The story's files are checked at Bunny before the decision is written (`approveAnyway` too,
+        which can't skip it): the video or audio file and the picture must be the ones the review
+        page showed, by the fingerprints in `reviewTag`, and a person's video (not an audio story's
+        picture video) must show the picture api-user recorded when the story was sent. A refusal
+        above comes first. Nothing is written when:
+        - `412` `code: stale_version`: a file was replaced since the page showed it, is being
+          processed again, or has no fingerprint in `reviewTag` (Bunny was still processing it, or
+          didn't answer, when the page opened). Read the story again for a new `reviewTag`;
         - `409` `code: picture_changed_at_bunny`: Bunny shows another picture (one that reached it
           late, from an earlier send that timed out or another tab), or none was recorded. The web
           says "The picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream off (no key: local runs without Bunny) the check is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -346,7 +345,6 @@ paths:
         `stale_version` (the person pressed Edit, or the system changed its files or hid it). The
         answer's `ETag` is the story's new `reviewTag`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -393,7 +391,6 @@ paths:
         `stale_version` (the person pressed Edit, or the system changed its files or hid it). The
         answer's `ETag` is the story's new `reviewTag`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -441,7 +438,6 @@ paths:
         `stale_version` (the person pressed Edit, or the system changed its files or hid it). The
         answer's `ETag` is the story's new `reviewTag`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -484,15 +480,17 @@ paths:
         show it anyway while its media is still being processed (`approveAnyway`), never during
         the upload cooldown.
 
-        A person's video story (not an audio story's picture video) gets approval's picture check
-        at Bunny first (Joel, 2026-11-17; `approveAnyway` too): it stays hidden, nothing
-        written, when:
+        The story's files get approval's checks at Bunny (`approveAnyway` too): it stays hidden,
+        nothing written, when:
+        - `412` `code: stale_version`: a file isn't the one the review page showed, is being processed
+          again, or has no fingerprint in `reviewTag`;
         - `409` `code: picture_changed_at_bunny`: Bunny shows another picture than the one
           api-user recorded when the story was sent, or none was recorded. The web says "The
           picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
           such video. The web shows its generic "try again" message.
-        With Bunny Stream off (no key: local runs without Bunny) the check is skipped.
+        With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
+        deployed service answers `502`.
         Every decision names what the moderator reviewed in `If-Match` (`reviewTag`), and is
         refused, nothing written, when the story has moved on: `409` `already_decided` when another
         moderator's decision is the story's newest entry (the first decision wins; the web
@@ -500,7 +498,6 @@ paths:
         `stale_version` (the person pressed Edit, or the system changed its files or hid it). The
         answer's `ETag` is the story's new `reviewTag`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -549,7 +546,6 @@ paths:
         says "Another moderator has already decided this story" and refreshes), else `412`
         `stale_version`. The answer's `ETag` is the story's new `reviewTag`.
       x-required-role: Moderator
-      x-milestone: M3
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
         - $ref: './components.yaml#/components/parameters/ifMatchReviewTag'
@@ -579,7 +575,6 @@ paths:
       operationId: getFlags
       summary: Flagged stories, by trust-weighted concern
       x-required-role: Moderator
-      x-milestone: M6
       parameters:
         - $ref: './components.yaml#/components/parameters/limit'
         - $ref: './components.yaml#/components/parameters/cursor'
@@ -620,7 +615,6 @@ paths:
       summary: List and search users
       description: Joins the `user` records with Clerk's Backend API; email and name are never stored.
       x-required-role: Admin
-      x-milestone: M5
       parameters:
         - name: q
           in: query
@@ -673,7 +667,6 @@ paths:
         the baseline admins (`apps/api-admin/src/app/staff/baseline-admins.json`): each deploy makes
         sure they are Admin again. Roles live in Clerk; this is the list Admins keep.
       x-required-role: Admin
-      x-milestone: M3
       responses:
         '200':
           description: The staff list.
@@ -719,7 +712,6 @@ paths:
         (nothing changed), or couldn't be confirmed to agree with the list afterwards (the list may
         have changed; saving the person again puts Clerk in step).
       x-required-role: Admin
-      x-milestone: M3
       requestBody:
         required: true
         content:
@@ -755,7 +747,6 @@ paths:
         `409 last_admin` for the last Admin; `502 clerk_unavailable` as for `PUT`. A baseline admin
         removed here is added back on the next deploy.
       x-required-role: Admin
-      x-milestone: M3
       responses:
         '204':
           description: Removed (or wasn't on the list).
@@ -785,7 +776,6 @@ paths:
         account. Each entry has an optional `note` on why it is blocked (Joel 2026-11-22),
         which only Admins see; `null` shows as "No note yet".
       x-required-role: Admin
-      x-milestone: M3
       responses:
         '200':
           description: The block list.
@@ -829,7 +819,6 @@ paths:
         (Joel 2026-11-22). No `If-Match` (an entry has no version); `version` is `null`. `400` for something that
         isn't an email address, or a note over 500 characters.
       x-required-role: Admin
-      x-milestone: M3
       requestBody:
         required: false
         content:
@@ -870,7 +859,6 @@ paths:
         and no record of who changed it (Joel: not useful). `version` is `null`. `404` if it isn't on
         the list; `400` for a note over 500 characters.
       x-required-role: Admin
-      x-milestone: M3
       requestBody:
         required: true
         content:
@@ -902,7 +890,6 @@ paths:
       summary: Remove an email from the block list
       description: Command `UnblockEmail`. Removing an email that isn't on the list changes nothing.
       x-required-role: Admin
-      x-milestone: M3
       responses:
         '204':
           description: Removed (or wasn't on the list).
@@ -943,7 +930,6 @@ paths:
         something that isn't an IP address, or a note over 500 characters. The answer's `id` is the
         address as stored.
       x-required-role: Admin
-      x-milestone: M3
       requestBody:
         required: false
         content:
@@ -984,7 +970,6 @@ paths:
         and no record of who changed it (Joel: not useful). `version` is `null`. `404` if it isn't on
         the list; `400` for a note over 500 characters.
       x-required-role: Admin
-      x-milestone: M3
       requestBody:
         required: true
         content:
@@ -1016,7 +1001,6 @@ paths:
       summary: Remove an IP address from the block list
       description: Command `UnblockIp`. Removing an address that isn't on the list changes nothing.
       x-required-role: Admin
-      x-milestone: M3
       responses:
         '204':
           description: Removed (or wasn't on the list).
@@ -1043,7 +1027,6 @@ paths:
         creation, then id). Admin only: moderators see stories from `pending` on,
         through moderation. No command changes a story from here.
       x-required-role: Admin
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/limit'
         - $ref: './components.yaml#/components/parameters/cursor'
@@ -1083,7 +1066,6 @@ paths:
         picture with their processing state) and its whole status log, oldest first, with who
         added each entry. Read-only; Admin only.
       x-required-role: Admin
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/storyId'
       responses:
@@ -1111,7 +1093,6 @@ paths:
       operationId: getAdminThemes
       summary: Every category and theme, for /admin/themes
       x-required-role: Admin
-      x-milestone: M5
       responses:
         '200':
           description: The categories and themes, with the version to save against. Always in full (the story counts change without the version).
@@ -1141,7 +1122,6 @@ paths:
         `SaveThemes`). If anyone saved since, `412` ("Someone else changed themes. Reload to see their
         changes"); edits are never merged.
       x-required-role: Admin
-      x-milestone: M5
       parameters:
         - $ref: './components.yaml#/components/parameters/ifMatch'
       requestBody:
@@ -1183,7 +1163,6 @@ paths:
         starts from and the redline compares against, and every version, newest first. Read-only: no
         route edits or deletes a version.
       x-required-role: Admin
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
       responses:
@@ -1222,7 +1201,6 @@ paths:
         next number now (another admin saved one meanwhile) is `409 document_changed`, and nothing is
         written: the page reloads the latest and shows the redline again.
       x-required-role: Admin
-      x-milestone: M2
       requestBody:
         required: true
         content:
@@ -1263,7 +1241,6 @@ paths:
         The one record `submissionSettings:current`. Its `version` is the strong `ETag`; send it back in
         `If-Match` to save.
       x-required-role: Admin
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifNoneMatch'
       responses:
@@ -1302,7 +1279,6 @@ paths:
         their role. New values apply to everyone's next action, drafts already started included
         (no grandfathering, Joel 2026-10-30).
       x-required-role: Admin
-      x-milestone: M2
       parameters:
         - $ref: './components.yaml#/components/parameters/ifMatch'
       requestBody:

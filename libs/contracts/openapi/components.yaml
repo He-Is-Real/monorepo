@@ -91,7 +91,7 @@ components:
       description: |
         Joel, 2026-11-11: a moderator's decision names what they reviewed, the story's
         `reviewTag` from `GET /v1/moderation/stories/{id}` (or the `ETag` of their last decision),
-        in quotes: its current status entry and the files the page showed, never the story's
+        in quotes: its current status entry and the files the page showed, by fingerprint, never the story's
         `version` (background work changes that without changing what was reviewed). `412` if the
         story changed since, `428` if missing.
       schema:
@@ -1028,7 +1028,7 @@ components:
           type: string
           description: |
             What a decision on this story names in `If-Match`: opaque; it stands for the
-            story's current status entry and the files this answer shows.
+            story's current status entry and the files this answer shows, by fingerprint.
         title:
           type: string
         description:
@@ -1050,7 +1050,9 @@ components:
           items:
             $ref: '#/components/schemas/MediaPlayback'
         image:
-          description: The story's own picture, signed for one hour; `null` when there is none.
+          description: |
+            The story's own picture, signed for one hour; `null` when there is none. Its `url` reads
+            the images storage zone itself, not the CDN.
           oneOf:
             - $ref: '#/components/schemas/StoryImage'
             - type: 'null'

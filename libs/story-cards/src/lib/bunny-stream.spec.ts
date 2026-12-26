@@ -41,3 +41,18 @@ describe('Bunny Stream calls never follow a redirect with the library key', () =
     expect(reachedElsewhere).toEqual([]);
   });
 });
+
+it.each([
+  ['A1'.repeat(32), 'a1'.repeat(32)],
+  [null, null],
+  ['not a fingerprint', null],
+])(
+  'a video’s fingerprint is the SHA-256 Bunny names for its uploaded file, %s (REQ-MOD-158)',
+  async (originalHash, expected) => {
+    const api = new BunnyStreamApi('42', 'key', async () =>
+      Response.json({ status: 4, length: 3, originalHash }),
+    );
+    const id = '0f0e0d0c-0b0a-4908-8706-000000000001';
+    expect((await api.video(id))?.originalHash).toBe(expected);
+  },
+);

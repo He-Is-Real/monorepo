@@ -4,7 +4,7 @@ Closes #<!-- issue number (required) -->
 
 ## What
 
-<!-- What does this PR change? Link the delivery-plan task (e.g. M0 0.2). -->
+<!-- What does this PR change? -->
 
 ## Why
 
