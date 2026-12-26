@@ -43,6 +43,8 @@ An entry is a `### RISK-<NNN> <title>` heading followed by these lines, in this 
 `- <Field>: <value>`. A new entry takes the `Next id:` above; then raise `Next id:` by one and put the new
 entry's id and title in `last added`. Two branches that take the same id then conflict in git: the second one
 takes the new `Next id:`. An id is never used twice.
+When you rename the newest entry, change its title in `last added` too. When you delete it, leave the
+`Next id:` line as it is.
 
 - What could happen: one line under 30 words, "because <cause>, <event>, leading to <effect>".
 - Who it affects: which people, and how many.

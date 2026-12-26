@@ -606,18 +606,16 @@ test('--base fails: the whole register deleted, and any marker left behind', () 
   failsWith(result, 'marker names RISK-001, which has no entry');
 });
 
-test('--base fails: a new entry with ids skipped after it', () => {
+test('--base: an entry added and deleted on one branch keeps its id used, beside one that stays', () => {
   const root = gitRepo();
-  write(
-    root,
-    REGISTER,
-    register(
-      'RISK-004',
-      entry('RISK-001', 'One copy of the store', FULL),
-      entry('RISK-002', 'Second', FULL),
-    ),
-  );
-  failsWith(docsCheck(root, ['--base', 'base']), 'skips ids after the newest');
+  const first = entry('RISK-001', 'One copy of the store', FULL);
+  const added = [scored('RISK-002', 2, 2), scored('RISK-003', 1, 1)];
+  write(root, REGISTER, register('RISK-004', first, ...added));
+  passes(docsCheck(root, ['--base', 'base']));
+  commit(root, 'add two');
+  write(root, REGISTER, read(root, REGISTER).replace(added[1], ''));
+  assert.match(read(root, REGISTER), /last added: RISK-003 /);
+  passes(docsCheck(root, ['--base', 'base']));
 });
 
 test('two branches that take the same id conflict in git, however far apart their entries sit', () => {

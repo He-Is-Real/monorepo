@@ -231,14 +231,6 @@ function checkRiskIds({ fail, risks, was }) {
         `${RISKS}:${e.line}`,
         `${e.id} is new since the merge base but below "Next id: ${was.next.id}" there, so it was used before; take the "Next id:" instead`,
       );
-  // Only the newest entry's title in "last added" makes a second branch with the same id conflict.
-  const added = risks.entries.filter((e) => was.next && !old.has(e.id));
-  const newest = Math.max(...added.map((e) => e.num));
-  if (added.length && risks.next && risks.next.num !== newest + 1)
-    fail(
-      `${RISKS}:${risks.next.line}`,
-      `"Next id: ${risks.next.id}" skips ids after the newest entry; set it to one above that entry`,
-    );
 }
 
 // An entry due for review fails a change that touches its marked files or the entry itself, until
