@@ -536,8 +536,8 @@ erasure logs internal ids only, which the restore runbook replays; backups age o
 - **Race-safe for the linked tables only:** a write for an erased person is refused, even from a
   session opened before; a write overlapping erasure fails at commit; erasure losing that race is
   retried. Bunny and Clerk are application ordering.
-- **Accepted risk:** a compromised api-user login can erase anyone (destructive, not a
-  disclosure); the backup restores it and the erasure log keeps erased people erased.
+- **Accepted risk:** a stolen api-user login (REQ-DIR-026). After a restore, the erasure log keeps erased
+  people erased.
 
 Specs: `erasure`, `person-linked`, `concurrency`, api-user's `erasure`, `libs/auth`'s
 `clerk-session`.
