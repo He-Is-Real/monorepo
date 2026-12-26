@@ -267,8 +267,10 @@ the transcript and captions off and opens a new transcribe job (reason `bunny_up
 api-user deletes the captions at Bunny. The job waits unsent until the "finished" check's answer
 sends it; if that check was answered first, api-user sends it at once; if "finished" never comes, the
 18:00 resend sends it. A notice is late or repeated, and changes nothing, when a transcribe job was
-queued after its `Timestamp` (the same on every delivery). An audio story plays its picture video, so
-a new upload for the recording after that is made changes neither what it plays nor its transcript.
+queued after its `Timestamp` (the same on every delivery). The new job opens even when the file's
+retries are used (`mediaJob_rules`): it is not a retry, and the file must never be left with neither
+words nor a job. An audio story plays its picture video, so a new upload for the recording after
+that is made changes neither what it plays nor its transcript.
 
 #### Captions at Bunny: only while the story is published
 

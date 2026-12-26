@@ -1876,9 +1876,10 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     -- submit, the nightly chores). Judged here because an event runs elevated: workflow and
     -- api-user can't read a waiting story's status. A job opened for a file whose retries are
     -- used (fn::media::retries_used) is taken away at once, so fn::media::queue_job answers NONE
-    -- and nothing is sent; "a problem on our side" stays. A new upload is a new file, with no
-    -- jobs, so it never meets the cap.
-    IF $event = 'CREATE' AND fn::media::retries_used($after.file, $after.id) {
+    -- and nothing is sent; "a problem on our side" stays. A new upload never meets the cap: its
+    -- transcribe job is not a retry, and it has just ended the older upload's job, so taking it
+    -- away would leave the file with neither words nor a job (REQ-TRN-026).
+    IF $event = 'CREATE' AND !$newUpload AND fn::media::retries_used($after.file, $after.id) {
       DELETE $after.id RETURN NONE;
     } ELSE IF $newUpload {
       -- The older upload's words go only in the write that opens the job for the new ones.
