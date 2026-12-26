@@ -20,8 +20,8 @@ and risk changes").
 ## Asking for a review
 
 - Ask for "a pre-merge correctness, reliability and data-protection review, following the reviewing-a-pull-request skill".
-- When the first reviewer cannot complete a review, Claude Opus 5.5 at high effort reviews that scope, or
-  only the part that was not reviewed.
+- When the first reviewer cannot complete a review, Claude Opus 5.6 at medium effort reviews that scope,
+  or only the part that was not reviewed.
 
 ## Limits
 
