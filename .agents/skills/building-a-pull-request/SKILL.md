@@ -2,8 +2,8 @@
 name: building-a-pull-request
 description: >
   How a builder agent turns a task brief into a finished pull request in this repository: what to read,
-  which skills to use in what order, local checks, the pull-request body (approvals, test evidence,
-  "Assumptions to review", "Design concerns"), waiting for the pipeline and the final report. Use whenever
+  which skills to use in what order, local checks, filling in the pull-request template, waiting for the
+  pipeline and the final report. Use whenever
   you are asked to build, fix or change code, docs or infrastructure and open a pull request. Not for
   reviewing someone else's pull request (reviewing-a-pull-request) or coordinating several builders
   (coordinating-work).
@@ -65,15 +65,15 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 
 ## The pull-request body
 
-- The ticket line, on a line of its own (root `AGENTS.md`, the tickets at the top). CI fails without it.
-- What changed and why.
-- The approval for each database, API or behaviour change, by decision id with its words.
-- How it was tested: the real commands and their results.
-- "Assumptions to review": every assumption made.
-- "Design concerns", when you saw architecture worth revisiting while it is cheap.
-- Those two sections use plain words: never a decision or pull request by number alone, and they say what
-  would happen to a person or the data.
-- The label line from WORK-008 last.
+- Copy `.github/pull_request_template.md` to a temp file, fill it in and pass it with `--body-file`. The
+  template is the only list of what goes in. `gh pr create` does not show it when you pass a body.
+- Aim for a few sentences on a small change and at most 400 words on a large one. The detail is in the code,
+  the tests and the ticket.
+- Say how things are now, not how the work went: no review rounds. After your last push, correct every line
+  that is no longer true.
+- An assumption never becomes a behaviour line (WORK-031).
+- Architecture worth revisiting while it is cheap goes in the final report, not here. When it needs a choice
+  before the merge, it goes under "Needs human input".
 
 ## The final report
 
