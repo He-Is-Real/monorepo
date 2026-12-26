@@ -12,8 +12,8 @@
 //
 // Needs approval: a new entry; accepting a risk (Treatment accept, or Status accepted on a security
 // entry); any change to an entry that was accepted on the merge base, except its Links, and deleting it; deleting any other entry
-// unless the description closes a ticket the entry links ("Closes He-Is-Real/project#N"). Other edits
-// pass without it.
+// unless the description closes a ticket the entry links ("Closes He-Is-Real/project#N"); a changed
+// Last reviewed on any entry, since it is the date the owner looked. Other edits pass without it.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -86,7 +86,11 @@ function needsOwner(was, now) {
       reasons.push(`${e.id} now accepts the risk`);
       continue;
     }
-    if (!accepted(old)) continue;
+    if (!accepted(old)) {
+      if (value(e, 'Last reviewed') !== value(old, 'Last reviewed'))
+        reasons.push(`${e.id} says the owner reviewed it (Last reviewed)`);
+      continue;
+    }
     const changed = [...new Set([...FIELDS, ...SECURITY_FIELDS])].filter(
       (n) => !FREE.has(n) && value(e, n) !== value(old, n),
     );

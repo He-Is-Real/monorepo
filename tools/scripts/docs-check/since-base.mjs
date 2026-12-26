@@ -10,7 +10,7 @@ import {
   markersIn,
   reviewDue,
 } from './risk-markers.mjs';
-import { RISKS, parseRisks, readRisks } from './risks.mjs';
+import { RISKS, parseRisks, readRisks, value } from './risks.mjs';
 import {
   REGISTER,
   RULE_ID,
@@ -231,20 +231,34 @@ function checkRiskIds({ fail, risks, was }) {
         `${RISKS}:${e.line}`,
         `${e.id} is new since the merge base but below "Next id: ${was.next.id}" there, so it was used before; take the "Next id:" instead`,
       );
+  // Only the newest entry's title in "last added" makes a second branch with the same id conflict.
+  const added = risks.entries.filter((e) => was.next && !old.has(e.id));
+  const newest = Math.max(...added.map((e) => e.num));
+  if (added.length && risks.next && risks.next.num !== newest + 1)
+    fail(
+      `${RISKS}:${risks.next.line}`,
+      `"Next id: ${risks.next.id}" skips ids after the newest entry; set it to one above that entry`,
+    );
 }
 
 // An entry due for review fails a change that touches its marked files or the entry itself, until
-// the entry has a Last reviewed on or after the date it fell due. `today` is the day to judge by
+// the entry has a Last reviewed on or after the date it fell due. A review due on the merge base
+// stays due when only its Review changes. `today` is the day to judge by
 // (RISK_REVIEW_TODAY=YYYY-MM-DD sets it, for tests).
 function checkDueReviews({ root, fail, risks, was, mergeBase, today }) {
   const changed = changedFiles(root, mergeBase);
-  const before = new Map(was.entries.map((e) => [e.id, e.text]));
-  const byTicket = risks.entries.some((e) =>
+  const before = new Map(was.entries.map((e) => [e.id, e]));
+  const byTicket = [...risks.entries, ...was.entries].some((e) =>
     /^when project#/.test(e.fields.get('Review')?.value ?? ''),
   );
   const closedOn = byTicket ? closedTickets(root, mergeBase) : new Map();
   const due = risks.entries
-    .map((e) => [e, reviewDue(e, { today, closedOn })])
+    .map((e) => {
+      const old = before.get(e.id);
+      const owed = old && reviewDue(old, { today, closedOn });
+      const stillOwed = owed && value(e, 'Last reviewed') < owed;
+      return [e, stillOwed ? owed : reviewDue(e, { today, closedOn })];
+    })
     .filter(([, d]) => d);
   if (!due.length) return;
   // A file counts when it marks the risk now or on the merge base (a removed marker too).
@@ -254,7 +268,7 @@ function checkDueReviews({ root, fail, risks, was, mergeBase, today }) {
     const files = changed.filter(
       (f) => index.get(f)?.has(e.id) || touched.get(e.id)?.includes(f),
     );
-    const entryChanged = before.get(e.id) !== e.text;
+    const entryChanged = before.get(e.id)?.text !== e.text;
     if (!files.length && !entryChanged) continue;
     fail(
       `${RISKS}:${e.line}`,
@@ -265,10 +279,17 @@ function checkDueReviews({ root, fail, risks, was, mergeBase, today }) {
 
 function checkRisksSinceBase({ root, base, fail }) {
   const risks = readRisks(root);
-  if (!risks) return;
+  const mergeBase = mergeBaseOf(root, base);
+  if (!risks) {
+    if (showAt(root, mergeBase, RISKS) !== undefined)
+      fail(
+        RISKS,
+        'the register is on the merge base but gone now; put it back. With no risks left it keeps its headings and its "Next id:" line, so no id is used twice',
+      );
+    return;
+  }
   const today =
     process.env.RISK_REVIEW_TODAY ?? new Date().toISOString().slice(0, 10);
-  const mergeBase = mergeBaseOf(root, base);
   const was = risksAt(root, mergeBase);
   checkRiskIds({ fail, risks, was });
   checkDueReviews({ root, fail, risks, was, mergeBase, today });

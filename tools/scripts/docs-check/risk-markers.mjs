@@ -5,10 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  DATE,
   REVIEW_TICKET,
   RISKS,
   checkRisks,
+  isDate,
   links,
   value,
 } from './risks.mjs';
@@ -97,10 +97,11 @@ export function markerIndex(root) {
   return index;
 }
 
-/** The register's own checks (risks.mjs), then its markers; returns the register, if there is one. */
+/** The register's own checks (risks.mjs), then its markers, which are all orphans when the file is
+ * missing; returns the register, if there is one. */
 export function checkRiskRegister(context) {
   const register = checkRisks(context);
-  if (register) checkMarkers({ ...context, register });
+  checkMarkers({ ...context, register: register ?? { entries: [] } });
   return register;
 }
 
@@ -142,7 +143,7 @@ export function reviewDue(entry, { today, closedOn }) {
   const review = value(entry, 'Review');
   const reviewed = value(entry, 'Last reviewed');
   let due;
-  if (DATE.test(review) && review < today) due = review;
+  if (isDate(review) && review < today) due = review;
   const t = review.match(REVIEW_TICKET);
   if (t && closedOn.has(t[1])) due = closedOn.get(t[1]);
   if (!due || reviewed >= due) return undefined;

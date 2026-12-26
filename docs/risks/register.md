@@ -5,7 +5,7 @@ goes in and how each risk is handled (PRIN-17): a pull request that adds an entr
 changes or deletes an accepted entry merges only with the owner's approval on GitHub. Anyone may fix a
 Links path that moved. `pnpm docs:check` checks every line below.
 
-Next id: RISK-005
+Next id: RISK-005 (last added: RISK-004 The database owner login and the backup login are trusted)
 
 ## Contents
 
@@ -40,8 +40,9 @@ Score bands: 1–4 low, 5–9 medium, 10–16 high, 20–25 critical.
 ## Fields
 
 An entry is a `### RISK-<NNN> <title>` heading followed by these lines, in this order, each as
-`- <Field>: <value>`. A new entry takes the `Next id:` above; then raise `Next id:` by one, so an id is
-never used twice.
+`- <Field>: <value>`. A new entry takes the `Next id:` above; then raise `Next id:` by one and put the new
+entry's id and title in `last added`. Two branches that take the same id then conflict in git: the second one
+takes the new `Next id:`. An id is never used twice.
 
 - What could happen: one line under 30 words, "because <cause>, <event>, leading to <effect>".
 - Who it affects: which people, and how many.
@@ -67,7 +68,7 @@ the other fields.
 
 When a review falls due (its date has passed, or a merged pull request closed its ticket), a pull request
 that touches the entry or its marked files fails until the owner has reviewed it: set a new Review and
-Last reviewed in that pull request.
+Last reviewed in that pull request. Changing Last reviewed needs the owner's approval on GitHub.
 
 ## When a risk no longer applies
 

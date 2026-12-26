@@ -56,11 +56,15 @@ const FULL = [
 // Entries go under "## Risks" or "## Security risks" by their Category.
 const SECTION = (text) =>
   /- Category: security/.test(text) ? 'Security risks' : 'Risks';
-const register = (next, ...entries) =>
-  [
+const register = (next, ...entries) => {
+  const last = `RISK-${String(Number(next.slice(-3)) - 1).padStart(3, '0')}`;
+  const title =
+    entries.join('\n').match(new RegExp(`^### ${last} (.*)$`, 'm'))?.[1] ??
+    'A deleted risk';
+  return [
     '# Risk register',
     '',
-    `Next id: ${next}`,
+    `Next id: ${next} (last added: ${last} ${title})`,
     '',
     ...['Risks', 'Security risks'].flatMap((name) => [
       `## ${name}`,
@@ -68,6 +72,7 @@ const register = (next, ...entries) =>
       ...entries.filter((e) => SECTION(e) === name),
     ]),
   ].join('\n');
+};
 const GOOD = register(
   'RISK-002',
   entry('RISK-001', 'One copy of the store', FULL),
@@ -322,9 +327,38 @@ const entryFailures = [
   ],
   [
     'no Next id line',
+    (r) => write(r, REGISTER, read(r, REGISTER).replace(/^Next id: .*$/m, '')),
+    'no "Next id: RISK-<NNN> (last added',
+  ],
+  [
+    'last added with another title than its entry',
     (r) =>
-      write(r, REGISTER, read(r, REGISTER).replace('Next id: RISK-002', '')),
-    'no "Next id: RISK-<NNN>" line',
+      write(
+        r,
+        REGISTER,
+        GOOD.replace('added: RISK-001 One copy', 'added: RISK-001 Two copies'),
+      ),
+    'gives RISK-001 another title',
+  ],
+  [
+    'last added that is not the id below Next id',
+    (r) =>
+      write(
+        r,
+        REGISTER,
+        GOOD.replace('Next id: RISK-002', 'Next id: RISK-004'),
+      ),
+    'must be the id just below "Next id: RISK-004"',
+  ],
+  [
+    'a Review date that is not in the calendar',
+    (r) => set(r, 'Review', 'indefinite', '2026-02-30'),
+    'Review "2026-02-30"',
+  ],
+  [
+    'a Last reviewed date that is not in the calendar',
+    (r) => set(r, 'Last reviewed', '2026-01-02', '2026-99-99'),
+    'Last reviewed "2026-99-99"',
   ],
   [
     'a heading that is not a risk',
@@ -387,7 +421,13 @@ const scored = (id, severity, probability, extra = []) =>
     ).concat(extra),
   );
 const ordered = (...entries) =>
-  ['# Risk register', '', 'Next id: RISK-009', '', ...entries].join('\n');
+  [
+    '# Risk register',
+    '',
+    'Next id: RISK-009 (last added: RISK-008 A deleted risk)',
+    '',
+    ...entries,
+  ].join('\n');
 
 test('entries sorted by score, equal scores by id, then security entries by id, pass', () => {
   const root = repo();
@@ -558,6 +598,53 @@ test('--base fails: a lowered Next id, a deleted id used again', () => {
   );
 });
 
+test('--base fails: the whole register deleted, and any marker left behind', () => {
+  const root = gitRepo();
+  rmSync(join(root, REGISTER));
+  const result = docsCheck(root, ['--base', 'base']);
+  failsWith(result, 'the register is on the merge base but gone now');
+  failsWith(result, 'marker names RISK-001, which has no entry');
+});
+
+test('--base fails: a new entry with ids skipped after it', () => {
+  const root = gitRepo();
+  write(
+    root,
+    REGISTER,
+    register(
+      'RISK-004',
+      entry('RISK-001', 'One copy of the store', FULL),
+      entry('RISK-002', 'Second', FULL),
+    ),
+  );
+  failsWith(docsCheck(root, ['--base', 'base']), 'skips ids after the newest');
+});
+
+test('two branches that take the same id conflict in git, however far apart their entries sit', () => {
+  const root = gitRepo();
+  const first = entry('RISK-001', 'One copy of the store', FULL);
+  const main = git(root, 'branch', '--show-current').trim();
+  const branch = (name, ...entries) => {
+    git(root, 'checkout', '-qb', name, 'base');
+    write(root, REGISTER, register('RISK-003', ...entries));
+    passes(docsCheck(root, ['--base', 'base']));
+    commit(root, name);
+  };
+  branch(
+    'high',
+    scored('RISK-002', 4, 4).replace('Risk RISK-002', 'Disk fills up'),
+    first,
+  );
+  branch('low', first, scored('RISK-002', 1, 1));
+  git(root, 'checkout', '-q', main);
+  git(root, 'merge', '-q', 'high');
+  assert.throws(() => git(root, 'merge', '-q', 'low'));
+  assert.match(
+    read(root, REGISTER),
+    /<<<<<<<[^]*Next id: RISK-003 [^]*>>>>>>>/,
+  );
+});
+
 test('--base: a review date that has passed fails a change to the marked file, until the entry is reviewed', () => {
   const root = repo();
   set(root, 'Review', 'indefinite', '2026-05-01');
@@ -581,6 +668,13 @@ test('--base: a review date that has passed fails a change to the marked file, u
     'a second copy costs more than the budget',
     'a second copy costs more than £15 a month',
   );
+  failsWith(
+    docsCheck(root, ['--base', 'base']),
+    'RISK-001 has been due for review since 2026-05-01',
+  );
+
+  // A later Review alone does not count as a review.
+  set(root, 'Review', '2026-05-01', '2027-05-01');
   failsWith(
     docsCheck(root, ['--base', 'base']),
     'RISK-001 has been due for review since 2026-05-01',
@@ -768,6 +862,9 @@ test("an accepted entry's words, scores and review need the owner; its Links do 
   git(root, 'tag', 'base');
   set(root, 'Review', 'indefinite', '2027-01-01');
   passes(approval(root, []));
+  set(root, 'Last reviewed', '2026-01-02', '2026-06-01');
+  failsWith(approval(root, []), 'RISK-001 says the owner reviewed it');
+  set(root, 'Last reviewed', '2026-06-01', '2026-01-02');
   set(root, 'Treatment', 'share', 'accept');
   set(root, 'Status', 'open', 'accepted');
   failsWith(approval(root, []), 'RISK-001 now accepts the risk');

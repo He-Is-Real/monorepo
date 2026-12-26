@@ -49,7 +49,16 @@ const CATEGORIES = [
 const TREATMENTS = ['reduce', 'avoid', 'share', 'accept'];
 const STATUSES = ['open', 'treating', 'accepted'];
 const READINGS = ['per person', 'whole part broken', 'one-off event'];
-export const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// A date YYYY-MM-DD that exists in the calendar.
+export const isDate = (s) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+};
+// "last added" makes two branches that take the same id change this line differently, so git
+// refuses to merge the second one until it takes a new id.
+const NEXT_LINE =
+  /^Next id: (RISK-(\d{3})) \(last added: (RISK-(\d{3})) (\S.*)\)\s*$/;
 const TICKET = /^project#(\d+)$/;
 export const REVIEW_TICKET = /^when project#(\d+) is done$/;
 const SECURITY_TITLE = /^Security risk, details in project#(\d+)$/;
@@ -70,15 +79,15 @@ export const band = (score) =>
  */
 export function parseRisks(lines) {
   const code = fenced(lines);
-  const nextLine = lines
-    .slice(0, 10)
-    .findIndex((l) => /^Next id: RISK-\d{3}\s*$/.test(l));
+  const nextLine = lines.slice(0, 10).findIndex((l) => NEXT_LINE.test(l));
+  const m = lines[nextLine]?.match(NEXT_LINE);
   const next =
     nextLine < 0
       ? undefined
       : {
-          id: lines[nextLine].slice(9).trim(),
-          num: Number(lines[nextLine].trim().slice(-3)),
+          id: m[1],
+          num: Number(m[2]),
+          last: { id: m[3], num: Number(m[4]), title: m[5] },
           line: nextLine + 1,
         };
   const entries = [];
@@ -321,14 +330,10 @@ const checkCommon = (entry, at, fail, ctx) => {
       `Status "${status}" is not one of ${STATUSES.join(', ')}`,
     );
   const review = value(entry, 'Review');
-  if (
-    review !== 'indefinite' &&
-    !DATE.test(review) &&
-    !REVIEW_TICKET.test(review)
-  )
+  if (review !== 'indefinite' && !isDate(review) && !REVIEW_TICKET.test(review))
     fail(
       line('Review'),
-      `Review "${review}" must be "indefinite", a date YYYY-MM-DD, or "when project#<number> is done"`,
+      `Review "${review}" must be "indefinite", a real date YYYY-MM-DD, or "when project#<number> is done"`,
     );
   const raised = value(entry, 'Raised');
   const reviewed = value(entry, 'Last reviewed');
@@ -336,8 +341,8 @@ const checkCommon = (entry, at, fail, ctx) => {
     ['Raised', raised],
     ['Last reviewed', reviewed],
   ])
-    if (!DATE.test(v)) fail(line(n), `${n} "${v}" must be a date YYYY-MM-DD`);
-  if (DATE.test(raised) && DATE.test(reviewed) && reviewed < raised)
+    if (!isDate(v)) fail(line(n), `${n} "${v}" must be a real date YYYY-MM-DD`);
+  if (isDate(raised) && isDate(reviewed) && reviewed < raised)
     fail(
       line('Last reviewed'),
       `Last reviewed ${reviewed} is before Raised ${raised}; fix the dates`,
@@ -402,6 +407,23 @@ function checkSorted(register, at, fail) {
   );
 }
 
+// "last added" is the id just below Next id, with that entry's title while the entry exists.
+function checkLastAdded({ next, entries }, at, fail) {
+  if (!next) return;
+  const { last } = next;
+  if (last.num !== next.num - 1)
+    fail(
+      at(next.line),
+      `"last added: ${last.id}" must be the id just below "Next id: ${next.id}"; take ids one at a time`,
+    );
+  const entry = entries.find((e) => e.id === last.id);
+  if (entry && entry.title !== last.title)
+    fail(
+      at(next.line),
+      `"last added" gives ${last.id} another title than its heading; write "last added: ${last.id} ${entry.title}"`,
+    );
+}
+
 /**
  * Checks the register file: its ids, each entry's fields and the order of the entries. `fail(where, message)`.
  * ruleIds: Map or Set of rule and principle ids; registerIds: Map of decision ids.
@@ -413,7 +435,7 @@ export function checkRisks({ root, fail, ruleIds, registerIds }) {
   if (!register.next)
     fail(
       RISKS,
-      'no "Next id: RISK-<NNN>" line in the first 10 lines; add one above the first entry',
+      'no "Next id: RISK-<NNN> (last added: RISK-<NNN> <title>)" line in the first 10 lines; add one above the first entry',
     );
   for (const n of register.badHeadings)
     fail(
@@ -434,6 +456,7 @@ export function checkRisks({ root, fail, ruleIds, registerIds }) {
         `${e.id} is at or above "Next id: ${register.next.id}"; raise Next id above ${e.id}`,
       );
   }
+  checkLastAdded(register, at, fail);
   const ctx = { ruleIds, registerIds, riskIds: seen, root };
   for (const e of register.entries) {
     const where = (n) => `${at(n)}: ${e.id}`;
