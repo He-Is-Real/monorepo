@@ -1,17 +1,16 @@
-<!-- Fill in a copy. Delete each comment, and each section with nothing to say. This text becomes the commit
-message, which is public and can't be changed after the merge. -->
+<!-- Replace each comment with your answer, and delete each section with nothing to say. This text becomes the
+commit message, which is public and can't be changed after the merge. -->
 
 <!-- One to three sentences: what is different now, for whom, and why. -->
 
-<!-- CI checks the next line. "Part of" when more pull requests follow, or "No ticket: <reason>". -->
+<!-- A check reads the next line. Put your public issue's number in it, or a short reason. The project's own team
+writes "Closes He-Is-Real/project#<number>" instead, or "Part of" when more pull requests follow. -->
 
-Closes He-Is-Real/project#
-
-Approval: <!-- For each database, API or behaviour change: the decision id and the owner's words. Otherwise "none needed: <the exemption in AGENTS.md>". -->
+No ticket: <public issue #number>
 
 ## What changed
 
-<!-- Only what the lines above and the diff don't show: decisions, side effects, removals. -->
+<!-- Only what the lines above and the code don't show: decisions, side effects, removals. -->
 
 ## How it was tested
 
@@ -21,10 +20,8 @@ Not tested: <!-- What, and why. Or "nothing left out". -->
 
 ## Needs human input
 
-<!-- "Owner:" or "Engineer:", then the question. The pull request waits for the answer. -->
+<!-- A question someone must answer before the merge, and who: the owner or an engineer. -->
 
 ## Assumptions to review
 
 <!-- Each guess, and what it means for a person or the data. -->
-
-<!-- Last line: the label from WORK-008. -->

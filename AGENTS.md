@@ -42,15 +42,16 @@ No agent (coding, reviewing or coordinating) decides these on its own:
 
 How it works:
 
-- Build only changes the owner has approved (a decision doc or a direct answer). The PR body names that
-  approval for each such change, and the same PR records the new or changed rule in the reference.
+- Build only changes the owner has approved (a decision doc or a direct answer). When an agent
+  writes the PR, its body names that approval for each such change. The same PR records the new or changed
+  rule in the reference.
 - If you need a change the owner has not approved (a new field, a changed route or payload, different
   user-visible behaviour), stop and report it as a question with a recommendation. Do not build it.
 - Reviewer agents may block a merge or deployment and make suggestions, but a finding that would change
   any of these levels is labelled "Needs human input" and goes to the owner, not to the coding agent as an
   instruction. An unapproved change at these levels is a blocking finding.
 - Exempt: bug fixes that restore approved behaviour, tests, docs, and infrastructure that does not affect
-  these levels. Say so in the PR.
+  these levels. The PR needs no line about it.
 
 ## Rules everywhere
 
