@@ -385,8 +385,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # The description names its ticket, or says why there is none, and says what happens to each risk whose
-  # marked code the change touches. It is read from GitHub rather than from the event, which keeps the old
+  # The description names its ticket, or says why there is none, says what happens to each risk whose marked
+  # code the change touches, and, when an agent wrote it, names the bugs left unfixed. It is read from GitHub rather than from the event, which keeps the old
   # text, so editing the description and re-running this job is enough.
   ticket-line:
     if: github.event_name == 'pull_request'
@@ -409,6 +409,11 @@ jobs:
       - env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
+      # An agent says which bugs it found and left. Not asked of a fork: someone outside the team can't know of it.
+      - if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node tools/scripts/pr-bugs-line.mjs < "$RUNNER_TEMP/description.md"
       # Marked code needs "Risk: RISK-NNN kept" or "changed"; closing a ticket updates its risk entry.
       - env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}

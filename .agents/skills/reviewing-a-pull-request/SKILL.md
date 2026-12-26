@@ -79,6 +79,8 @@ Read every changed file in full, not only the changed lines, and search for call
 8. Now read the description and the commit messages, and check each claim: the code does it, a test proves it,
    and the owner's words it quotes cover each database, API or behaviour change. A claim the code does not bear
    out is a finding. Drop an earlier finding only when the code, not the description, shows it is not real.
+   - On an agent's pull request, compare the line `Bugs found and not fixed:` with what you found and with the rest of
+     the description. A bug it leaves out, or one described as an assumption, is a finding.
    - A pull request the owner wrote by hand needs no quote. When another person wrote it by hand, report each
      database, API or behaviour change under "Needs human input", for the owner.
    - When the change comes from outside the team, say in the report that a person must still review it (WORK-032).
@@ -99,7 +101,8 @@ A finding about a rare edge case goes to the owner as a question, not into a fix
 
 ## Not a finding
 
-- An older fault on lines the pull request did not change, unless the change newly reaches it.
+- An older fault on lines the pull request did not change, unless the change newly reaches it. It goes under "Older
+  bugs seen".
 - Anything the linter, type checker or failing tests already catch.
 - A nitpick, or general "add more tests, docs or hardening" advice with no concrete effect.
 - A behaviour change that is clearly the purpose of the pull request.
@@ -116,8 +119,10 @@ Most severe first:
 1. Summary.
 2. Findings: severity, confidence, where, what happens, evidence, smallest fix.
 3. Lower confidence.
-4. Design concerns.
-5. Checked and fine.
+4. Older bugs seen: each fault that was there before this pull request, with where it is, who meets it and how. They
+   don't block the merge. Whoever asked for the review writes their tickets (the triaging-bugs skill).
+5. Design concerns.
+6. Checked and fine.
 
 With nothing to report, say "No findings" and still list "Checked and fine".
 

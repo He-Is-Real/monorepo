@@ -58,6 +58,8 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
   database, API, behaviour or risk change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
+- Before you merge, every bug in the review, blocking or not, and in the builder's report is fixed or has a ticket, and
+  the pull request's line `Bugs found and not fixed:` names those left (the triaging-bugs skill).
 - A change from outside the team waits for a person, however small it is (WORK-032). It is one when the pull
   request's author, or the author of any of its commits, is not in the team, or when you can't tell:
   - The team: `gh api orgs/He-Is-Real/teams/developers/members --jq '.[].login'`.
@@ -81,7 +83,7 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 ## Threads and hand-off
 
-- After reading a builder's or reviewer's result, settle its thread, so the owner's list shows only live
+- After reading a builder's or reviewer's result, and once every bug in it is fixed or has a ticket, settle its thread, so the owner's list shows only live
   work.
 - Report progress to the owner at milestones, in short plain words.
 - Near 300,000 tokens of context, or after many rounds, hand off without asking: update the local handoff
@@ -98,4 +100,4 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 ## Check
 
 Before going idle: no builder or reviewer of yours is still running unseen, every finished thread is
-settled, and the handoff file lists every open pull request with its head commit and state.
+settled, every bug found in your threads is fixed or has a ticket, and the handoff file lists every open pull request with its head commit and state.

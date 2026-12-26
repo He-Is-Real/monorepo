@@ -24,7 +24,8 @@ decides database, API, behaviour and risk changes". Follow it; this skill does n
    writing-plans, test-driven-development at the behaviour level, systematic-debugging when something
    fails, verification-before-completion before any claim that it works. Shape the design and the plan
    with the shaping-code skill.
-4. Build the change and its tests.
+4. Build the change and its tests. A bug fix starts with a test that fails on `main`. Take every bug you see on the way
+   through the triaging-bugs skill.
 5. Before pushing, run locally what the pipeline runs for the affected projects:
    `pnpm nx affected -t lint typecheck test build`, plus any end-to-end or integration suite the change
    reaches.
@@ -67,21 +68,23 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 
 - Copy `.github/pull_request_template.md` to a temp file, fill it in and pass it with `--body-file`. The
   template is the only list of what everyone writes. `gh pr create` does not show it when you pass a body.
-- An agent adds two things to it: under "What changed", the owner's approval of each database, API,
-  behaviour or risk change (the decision id and their words; nothing when there is no such change), and the WORK-008
-  label as the last line.
+- An agent adds three things to it: under "What changed", the owner's approval of each database, API,
+  behaviour or risk change (the decision id and their words; nothing when there is no such change); the line
+  `Bugs found and not fixed: none`, or the ticket numbers alone in place of `none` (the triaging-bugs skill, "Check"); and
+  the WORK-008 label as the last line.
 - Aim for a few sentences on a small change and at most 400 words on a large one. The detail is in the code,
   the tests and the ticket.
 - Say how things are now, not how the work went: no review rounds. After your last push, correct every line
   that is no longer true.
-- An assumption never becomes a behaviour line (WORK-031).
+- An assumption never becomes a behaviour line (WORK-031). Something that doesn't work is a bug with a ticket, not an
+  assumption.
 - Architecture worth revisiting while it is cheap goes in the final report, not here. When it needs a choice
   before the merge, it goes under "Needs human input".
 
 ## The final report
 
 The pull-request number and link, branch, head commit, pipeline state, a summary, the test evidence, the
-assumptions and design concerns, and anything left undone.
+assumptions and design concerns, each bug you found with its ticket number, and anything left undone.
 
 ## Check
 
