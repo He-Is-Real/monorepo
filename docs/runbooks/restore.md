@@ -157,18 +157,17 @@ states, the legal texts.
 ### 7. Replay erasures since the backup
 
 A backup still holds people who deleted their account after it was taken. api-user logs every
-erasure with internal ids only (`Erased user:<id> (<reason>); N deletion(s) queued`, as JSON, so
-the text is in `jsonPayload.message`). Find those since the backup's time:
+erasure with internal ids only (`action` is `account.erase`). Find those since the backup's time:
 
 ```bash
 gcloud logging read 'resource.labels.service_name="api-user"
-  AND (jsonPayload.message:"Erased user:" OR textPayload:"Erased user:")
+  AND jsonPayload.action="account.erase"
   AND timestamp>="2026-11-22T02:30:00Z"' --project heisreal-dev \
-  --format='value(timestamp,jsonPayload.message,textPayload)'
+  --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason)'
 ```
 
-api-user's older lines (before it logged JSON, e.g. 7 November 2026) are plain text in
-`textPayload`, so the search looks in both.
+Each line is the time, the person's record and the reason. Logs and backups are both kept for 30 days, so
+the search reaches back as far as any backup.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -181,7 +180,7 @@ TOKEN=$(curl -sS -X POST http://127.0.0.1:18000/signin -H 'Accept: application/j
 unset AP
 
 USER_ID=user:xxxxxxxx   # from the log line
-REASON=account_deleted  # the reason in brackets in the same log line
+REASON=account_deleted  # the reason on the same log line
 CLERK=$(echo "SELECT VALUE clerkUserId FROM ONLY $USER_ID;" | copy | grep -v '^$' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')
 curl -sS -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \

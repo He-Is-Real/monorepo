@@ -1,4 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -516,6 +518,31 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     expect(await left('jo')).toMatchObject({ queued: [] });
     expect(clerkApi.deleted).toContain('user_jo');
     await run(migrator, `DELETE pendingDeletion`);
+  });
+
+  it('logs each erasure the way the restore runbook searches for it, so a restore can replay it', async () => {
+    const runbook = readFileSync(
+      join(__dirname, '../../../docs/runbooks/restore.md'),
+      'utf8',
+    );
+    const step = runbook.split('### 7. ')[1].split('### 8. ')[0];
+    const action = step.match(/jsonPayload\.action="([^"]+)"/)?.[1];
+    const printed = step.match(/--format='value\(([^)]+)\)'/)?.[1].split(',');
+    await personWithStories('ned');
+    expect((await call('DELETE', '/v1/account', 'ned', traced(5))).status).toBe(
+      202,
+    );
+    const event = await requestEvent(5);
+    expect(event['action']).toBe(action);
+    const erasure = event['erasure'] as Record<string, unknown>;
+    expect(String(erasure['user_record'])).toContain('ned');
+    expect(erasure['reason']).toBe('account_deleted');
+    expect(printed).toEqual(
+      expect.arrayContaining([
+        'jsonPayload.erasure.user_record',
+        'jsonPayload.erasure.reason',
+      ]),
+    );
   });
 
   it('logs every failed deletion from both of an erasure’s passes, and those before a database error', async () => {
