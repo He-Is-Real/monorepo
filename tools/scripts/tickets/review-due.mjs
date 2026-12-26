@@ -9,7 +9,7 @@
 // A Last reviewed on or after the due date clears it.
 // Each risk has at most one review ticket ever, found in any state by the marker its text starts with, or by its
 // title "Risk review: RISK-NNN". The job opens it when there is none and reopens it when it is closed and the risk is due. It
-// comments once each time the risk falls due, keyed by the due date, never once a day.
+// comments once for each new reason, keyed by its date and ticket, never once a day.
 import { reviewDue } from '../docs-check/risk-markers.mjs';
 import { REVIEW_TICKET, value } from '../docs-check/risks.mjs';
 import { ensureLabel, github, marker, parseArgs, runJob } from './github.mjs';
@@ -40,71 +40,80 @@ function closedOn(client, entries) {
   return closed;
 }
 
-/** The first ticket the entry links that closed as completed after the owner last looked. */
-function finished(entry, tickets) {
+/**
+ * Why the risk is due, oldest first: its Review, then each linked ticket that closed as completed after
+ * the owner last looked. `key` names the reason in the marker, so each is said once.
+ */
+function reasons(entry, { today, closed, tickets }) {
+  const found = [];
+  const reviewTicket = value(entry, 'Review').match(REVIEW_TICKET)?.[1];
+  const due = reviewDue(entry, { today, closedOn: closed });
+  if (due)
+    found.push({
+      due,
+      key: due,
+      why: reviewTicket
+        ? `Its review was due when project#${reviewTicket} was done; that ticket closed on ${due}.`
+        : `Its review date, ${due}, has passed.`,
+    });
   const linked = new Set(
-    [...value(entry, 'Links').matchAll(/\bproject#(\d+)/g)].map((m) =>
-      Number(m[1]),
-    ),
+    [...value(entry, 'Links').matchAll(/\bproject#(\d+)/g)].map((m) => m[1]),
   );
-  return tickets
-    .filter(
-      (t) =>
-        linked.has(t.number) &&
-        t.state === 'closed' &&
-        t.state_reason === 'completed' &&
-        t.closed_at,
-    )
-    .map((t) => ({ number: t.number, on: t.closed_at.slice(0, 10) }))
-    .filter((t) => value(entry, 'Last reviewed') < t.on)
-    .sort((a, b) => a.on.localeCompare(b.on) || a.number - b.number)[0];
+  linked.delete(reviewTicket);
+  for (const t of tickets) {
+    if (!linked.has(String(t.number)) || t.state !== 'closed') continue;
+    if (t.state_reason !== 'completed' || !t.closed_at) continue;
+    const on = t.closed_at.slice(0, 10);
+    if (value(entry, 'Last reviewed') >= on) continue;
+    found.push({
+      due: on,
+      key: `${on} project#${t.number}`,
+      why: `project#${t.number}, which the entry links, closed as completed on ${on}, so the risk may be gone.`,
+    });
+  }
+  return found.sort((a, b) => a.due.localeCompare(b.due));
 }
 
-const why = (entry, due, done) => {
-  if (done)
-    return `project#${done.number}, which the entry links, closed as completed on ${due}, so the risk may be gone.`;
-  const t = value(entry, 'Review').match(REVIEW_TICKET);
-  return t
-    ? `Its review was due when project#${t[1]} was done; that ticket closed on ${due}.`
-    : `Its review date, ${due}, has passed.`;
-};
+const markerOf = (entry, reason) =>
+  marker(KIND, `${entry.id} due ${reason.key}`);
 
-// Said once each time the risk falls due: as the body of a new ticket, or as a comment.
-const dueText = (entry, due, done) =>
+// Said once for each reason: as the body of a new ticket, or as a comment.
+const dueText = (entry, reason) =>
   [
-    marker(KIND, `${entry.id} due ${due}`),
-    `${entry.id} ${entry.title} is due for review. ${why(entry, due, done)} Last reviewed: ${value(entry, 'Last reviewed') || 'never'}.`,
+    markerOf(entry, reason),
+    `${entry.id} ${entry.title} is due for review. ${reason.why} Last reviewed: ${value(entry, 'Last reviewed') || 'never'}.`,
     '',
     `Entry: ${entryLink(entry)}`,
     '',
     "To do: ask the owner to review the risk. Then, in a pull request to He-Is-Real/monorepo, set its Review and Last reviewed to what the owner says, or delete the entry and its markers if the risk is gone, and quote the owner's words in the pull request. Close this ticket once that pull request merges; it reopens when the risk falls due again.",
   ].join('\n');
 
-function keepOne(client, { entry, due, done }, existing) {
-  const said = (t) =>
-    t.body?.includes(marker(KIND, `${entry.id} due ${due}`)) ||
-    client
-      .comments(t.number)
-      .some((c) => c.body?.includes(marker(KIND, `${entry.id} due ${due}`)));
+function keepOne(client, { entry, due }, existing) {
   if (!existing) {
-    console.log(`${entry.id}: due ${due}; opening its review ticket`);
+    console.log(`${entry.id}: due ${due[0].key}; opening its review ticket`);
+    // Any other reason follows as a comment on the next run.
     client.open({
       title: titleOf(entry.id),
-      body: dueText(entry, due, done),
+      body: dueText(entry, due[0]),
       labels: [LABEL.name],
     });
     return;
   }
   if (existing.state === 'closed') {
-    console.log(`${entry.id}: due ${due}; reopening #${existing.number}`);
+    console.log(`${entry.id}: due; reopening #${existing.number}`);
     client.reopen(existing.number);
   }
-  if (said(existing))
-    return console.log(
-      `${entry.id}: due ${due}; #${existing.number} already says so`,
+  const texts = [
+    existing.body,
+    ...client.comments(existing.number).map((c) => c.body),
+  ];
+  for (const reason of due) {
+    const said = texts.some((t) => t?.includes(markerOf(entry, reason)));
+    console.log(
+      `${entry.id}: due ${reason.key}; ${said ? `#${existing.number} already says so` : `commenting on #${existing.number}`}`,
     );
-  console.log(`${entry.id}: due ${due}; commenting on #${existing.number}`);
-  client.comment(existing.number, dueText(entry, due, done));
+    if (!said) client.comment(existing.number, dueText(entry, reason));
+  }
 }
 
 await runJob('review-due', () => {
@@ -115,13 +124,11 @@ await runJob('review-due', () => {
   const tickets = client.tickets();
   const closed = closedOn(client, entries);
   const due = entries
-    .map((entry) => {
-      const due = reviewDue(entry, { today, closedOn: closed });
-      if (due) return { entry, due };
-      const done = finished(entry, tickets);
-      return { entry, due: done?.on, done };
-    })
-    .filter((d) => d.due);
+    .map((entry) => ({
+      entry,
+      due: reasons(entry, { today, closed, tickets }),
+    }))
+    .filter((d) => d.due.length);
   console.log(
     `${entries.length} risks, ${due.length} due for review on ${today}`,
   );
