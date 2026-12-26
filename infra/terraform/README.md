@@ -720,7 +720,7 @@ Today sandbox"): no real money.
 Stripe can't let donors type a monthly amount: "customer chooses price" works for one-off
 payments only, hence the £1 unit. Receipts are Stripe's own emails; card, Google Pay, Apple Pay
 (through Stripe) and Link come from the account's payment method settings. Gift Aid isn't
-collected yet (charity registration is pending); see "Later" below.
+collected yet; see "Later" below.
 
 **The key.** The provider runs with a restricted key read from Secret Manager (`stripe-api-key`,
 container from the bootstrap root, readable by tf-deployer only) through an `ephemeral` read, so
@@ -791,13 +791,13 @@ drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 **Going live (not now).** A production environment gets its own root with `live = true` in the
 module (it then refuses a sandbox key), a restricted **live** key in its own project's
 `stripe-api-key`, buttons made in live mode and a `pk_live_` key in its `web_donations` (dev's
-`web_donations` refuses `pk_live_`). Before that: the charity registration, Gift Aid (below),
+`web_donations` refuses `pk_live_`). Before that: Gift Aid (below),
 the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input; and
 **a provider release that reads back the portal's `products`** (above), with `products` restored:
 a new live portal would otherwise probably not let donors change the amount, which /donate's
 "change or stop it at any time" and `apps/web/src/lib/config.ts`'s donor portal promise.
 
-**Later: Gift Aid.** Once He Is Real Today is a registered charity: either collect the Gift Aid
+**Later: Gift Aid.** Either collect the Gift Aid
 declaration in Stripe (a Payment Link custom field "I am a UK taxpayer…" plus
 `billing_address_collection = "required"` for the home address HMRC needs, and claim from the
 exported payments), or a service such as Swiftaid that collects and claims it. Not built.
