@@ -157,7 +157,7 @@ states, the legal texts.
 ### 7. Replay erasures since the backup
 
 A backup still holds people who deleted their account after it was taken. api-user logs every
-erasure with internal ids only (`action` is `account.erase`).
+erasure (`action` is `account.erase`).
 
 **Use only a backup less than 29 days old.** The logs are kept for 30 days, and an older backup can still
 be in the bucket: the erasures made just after it are gone from the logs, so those people would come back.
@@ -170,10 +170,12 @@ export ends, so this covers erasures made while it ran:
 gcloud logging read 'resource.labels.service_name="api-user"
   AND jsonPayload.action="account.erase"
   AND timestamp>="2026-11-22T02:00:00Z"' --project heisreal-dev \
-  --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason)'
+  --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason,jsonPayload.user.id,jsonPayload.ref)'
 ```
 
-Each line is the time, the person's record and the reason.
+Each line is the time, the person's record, the reason, their Clerk id and the request's `ref`. A person who
+closed the page early has no Clerk id on that line: it is on the request's own event with the same `ref`. An
+erasure Clerk told us about (`clerk_user_deleted`) has none, and needs none.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -185,26 +187,43 @@ TOKEN=$(curl -sS -X POST http://127.0.0.1:18000/signin -H 'Accept: application/j
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 unset AP
 
-USER_ID=user:xxxxxxxx   # from the log line
-REASON=account_deleted  # the reason on the same log line
-CLERK=$(echo "SELECT VALUE clerkUserId FROM ONLY $USER_ID;" | copy | grep -v '^$' \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)[0] or "")')
-if [ -z "$CLERK" ]; then echo "$USER_ID: nothing to erase"; else
-  curl -sS -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
+# replay <person's record> <reason> [Clerk id], each from the log line. Any failure says FAILED.
+replay() {
+  local clerk
+  clerk=$(echo "SELECT VALUE clerkUserId FROM ONLY $1;" | copy | python3 -c '
+import json, sys
+[line] = [l for l in sys.stdin if l.strip()]
+[clerk] = json.loads(line)
+print(clerk or "")') || { echo "$1: FAILED to look them up" >&2; return 1; }
+  clerk=${clerk:-${3:-}}
+  if [ -z "$clerk" ]; then echo "$1: nothing in the copy to erase, and no Clerk id given"; return; fi
+  curl -sSf -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
     -H "Authorization: Bearer $TOKEN" -H 'surreal-ns: heisreal' -H 'surreal-db: main' \
-    --data-binary "BEGIN TRANSACTION; fn::account::erase('$CLERK', '$REASON'); COMMIT TRANSACTION;"
-fi
+    --data-binary "BEGIN TRANSACTION; fn::account::erase('$clerk', '$2'); COMMIT TRANSACTION;" |
+    python3 -c '
+import json, sys
+results = json.load(sys.stdin)
+sys.exit(not results or any(r["status"] != "OK" for r in results))' ||
+    { echo "$1: FAILED to erase them" >&2; return 1; }
+  echo "$1: erased"
+}
+
+replay user:xxxxxxxx account_deleted user_xxxxxxxx
 ```
 
-"Nothing to erase" is right for a person who joined after the backup, or was already erased in it.
-Accounts erased because they never agreed to the terms are not in this search: they hold no stories, and
-the nightly clean-up erases them again.
+Run it for every line. On FAILED, stop and find out why: that person's account and stories are still in the
+copy.
 
 Use the reason from the log line. The first erasure logs before it works through its deletion
 queue, so with `account_deleted` the Clerk account deletion may never have finished; replaying with
 the same reason queues it again, and Clerk treats an account that's already gone as done. The
-person's video files are queued for deletion again; Bunny treats a missing video as done. Afterwards the user row is `status = 'deleted'` with no Clerk id or
-agreements, and there is one more `erasedIdentity` row.
+person's video files are queued for deletion again; Bunny treats a missing video as done. Afterwards the
+user row is `status = 'deleted'` with no Clerk id or agreements, and there is an `erasedIdentity` row that
+stops them being signed in again.
+
+A person who joined after the backup is not in the copy. With their Clerk id, `replay` still writes the
+`erasedIdentity` row, but queues nothing: for `account_deleted`, delete them in the Clerk dashboard if they
+are still there.
 
 On a drill with no erasures since the backup, try it on any test person in the copy to check the
 step still works.
@@ -235,7 +254,10 @@ Not drilled end to end yet; the drill covers each step except importing into a l
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
    read the plan, `tools/scripts/tf.sh cluster apply cluster.plan`, then check the new Job
    completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`).
-6. Bring the services back and check the site.
+6. Before anyone can sign in, run the nightly clean-up:
+   `gcloud run jobs execute housekeeping --region europe-west2 --wait`. It erases again the accounts that
+   never agreed to the terms, which step 7 doesn't list. Check it ends without a failure.
+7. Bring the services back and check the site.
 
 ## Results of the last drill (2026-11-22)
 
