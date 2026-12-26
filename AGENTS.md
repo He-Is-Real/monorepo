@@ -149,6 +149,7 @@ Nx generators (`pnpm nx g ...`).
 | Opinions; how we work                      | `docs/product/principles.md`; `docs/process/working-agreements.md`                                           |
 | Building, reviewing or coordinating PRs    | the `building-a-pull-request`, `reviewing-a-pull-request` or `coordinating-work` skill                       |
 | Behaviour decisions (every decision id)    | `docs/decisions/register.md`                                                                                 |
+| Risks and accepted bugs (every risk id)    | `docs/risks/register.md`                                                                                     |
 | Any rule, opinion or term under `docs/`    | the `writing-the-reference` skill; then `pnpm docs:check`                                                    |
 | Any text an agent reads                    | the `writing-for-agents` skill (AGENTS.md, skills, briefs, code comments, PR bodies, reports)                |
 | Questions for the owner, answers to theirs | the `writing-a-decision-doc` skill                                                                           |

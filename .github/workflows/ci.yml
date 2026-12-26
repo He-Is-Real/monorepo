@@ -385,8 +385,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # The description names its ticket, or says why there is none. It is read from GitHub rather than from
-  # the event, which keeps the old text, so editing the description and re-running this job is enough.
+  # The description names its ticket, or says why there is none, and says what happens to each risk whose
+  # marked code the change touches. It is read from GitHub rather than from the event, which keeps the old
+  # text, so editing the description and re-running this job is enough.
   ticket-line:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -394,10 +395,13 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # The whole history, for the risk lines' merge base; trees load only as needed.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Its own step, so the script, which a pull request can change, never has the token.
+          filter: tree:0
+          fetch-depth: 0
+      # Its own step, so the scripts, which a pull request can change, never have the token.
       - env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -405,6 +409,11 @@ jobs:
       - env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
         run: node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
+      # Marked code needs "Risk: RISK-NNN kept" or "changed"; closing a ticket updates its risk entry.
+      - env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/scripts/pr-risk-line.mjs --base "origin/$BASE_REF" < "$RUNNER_TEMP/description.md"
 
   # The required check (protect-main requires `main`). Fails closed: `checks`, `docs` and `e2e-build` must
   # pass; `ticket-line` must pass on a pull request; the browser jobs must pass when web is affected and may

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installs the git pre-commit hook that scans staged changes for secrets with gitleaks
-# (.gitleaks.toml: the default rules plus Bunny.net keys). Once per clone; worktrees share it.
+# (.gitleaks.toml: the default rules plus Bunny.net keys) and first lists the risk-register entries
+# for staged files that hold a "risk: RISK-NNN" marker (tools/scripts/risk-hook.mjs; never blocks).
+# Once per clone; worktrees share it. Run it again to update an installed hook.
 #
 #   mise install && tools/scripts/install-hooks.sh
 set -euo pipefail
@@ -18,11 +20,15 @@ mkdir -p "$hooks"
 cat > "$hook" << HOOK
 #!/usr/bin/env bash
 $marker
+top="\$(git rev-parse --show-toplevel)"
+if command -v node > /dev/null && [ -f "\$top/tools/scripts/risk-hook.mjs" ]; then
+  node "\$top/tools/scripts/risk-hook.mjs" staged || true
+fi
 command -v gitleaks > /dev/null || {
   echo "gitleaks not found: run mise install" >&2
   exit 1
 }
-exec gitleaks git --pre-commit --staged --redact --no-banner --config "\$(git rev-parse --show-toplevel)/.gitleaks.toml"
+exec gitleaks git --pre-commit --staged --redact --no-banner --config "\$top/.gitleaks.toml"
 HOOK
 chmod +x "$hook"
 echo "install-hooks.sh: installed $hook"

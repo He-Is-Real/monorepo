@@ -55,6 +55,7 @@ spec:
           envFrom:
             - configMapRef:
                 name: surrealdb-settings
+            # risk: RISK-004 (the owner login could remove the database's guards)
             - secretRef:
                 name: surrealdb-migrator # SURREAL_USER / SURREAL_PASS (migrator, OWNER)
           resources:

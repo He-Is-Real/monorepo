@@ -1,0 +1,50 @@
+name: Risk approval
+
+# The owner decides risks (PRIN-17): a pull request that adds a risk-register entry, accepts a risk,
+# changes or deletes an accepted entry, or deletes another entry without closing a ticket it links,
+# merges only once the owner's latest review approves its head commit
+# (tools/scripts/risk-approval.mjs; the owner's login is in tools/scripts/risk-owner.json). Re-runs on
+# every push and every review, so an approval turns it green without a new commit.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions: {}
+
+jobs:
+  risk-approval:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: tree:0
+          fetch-depth: 0
+      # Its own step, so the scripts, which a pull request can change, never have the token.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" \
+            --jq '.[] | {login: .user.login, state, commit_id}' > "$RUNNER_TEMP/reviews.jsonl"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
+      # The base branch's copy of the scripts and the owner's login, so a pull request cannot change
+      # the check it is held to. Until the base branch has them, the pull request's own copy runs.
+      - env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          scripts="$GITHUB_WORKSPACE"
+          if git cat-file -e "origin/$BASE_REF:tools/scripts/risk-approval.mjs" 2> /dev/null; then
+            scripts="$RUNNER_TEMP/base"
+            mkdir -p "$scripts"
+            git archive "origin/$BASE_REF" tools/scripts | tar -x -C "$scripts"
+          fi
+          node "$scripts/tools/scripts/risk-approval.mjs" --root "$GITHUB_WORKSPACE" \
+            --base "origin/$BASE_REF" --head "$HEAD_SHA" --reviews "$RUNNER_TEMP/reviews.jsonl" \
+            --description "$RUNNER_TEMP/description.md"

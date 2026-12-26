@@ -4,23 +4,16 @@
 //
 // It reads only the public description, so it can't tell whether the ticket exists or the reason is a good
 // one: the reviewer does that.
-import { readFileSync } from 'node:fs';
+import { UPDATE_BOTS, readDescription } from './pr-description.mjs';
 
 const TICKET = 'He-Is-Real/project#';
-// GitHub allows no person a name with brackets, so nobody can pose as one of these.
-const UPDATE_BOTS = ['renovate[bot]', 'dependabot[bot]'];
 
 if (UPDATE_BOTS.includes(process.env.PR_AUTHOR)) {
   console.log('Ticket line: not needed for an automatic dependency update.');
   process.exit(0);
 }
 
-const lines = readFileSync(0, 'utf8')
-  .replace(/\r\n?/g, '\n')
-  .replace(/<!--[\s\S]*?(-->|$)/g, '')
-  .replace(/^ *```[\s\S]*?(^ *```|(?![\s\S]))/gm, '')
-  .split('\n')
-  .map((line) => line.trim());
+const lines = readDescription();
 
 // Left as the template or the message below shows it: <number>, <reason>, or an issue without its number.
 const UNFILLED = /<(number|reason)>|issue #(?!\d)/i;
