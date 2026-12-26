@@ -6,13 +6,16 @@ import { readFileSync } from 'node:fs';
 // GitHub allows no person a name with brackets, so nobody can pose as one of these.
 export const UPDATE_BOTS = ['renovate[bot]', 'dependabot[bot]'];
 
-const descriptionLines = (text) =>
+export const descriptionLines = (text) =>
   text
     .replace(/\r\n?/g, '\n')
     .replace(/<!--[\s\S]*?(-->|$)/g, '')
-    .replace(/^ *```[\s\S]*?(^ *```|(?![\s\S]))/gm, '')
+    .replace(/^ *(```|~~~)[\s\S]*?(^ *\1|(?![\s\S]))/gm, '')
     .split('\n')
     .map((line) => line.trim());
 
-/** The description CI pipes in on standard input. */
-export const readDescription = () => descriptionLines(readFileSync(0, 'utf8'));
+/** The description CI pipes in on standard input, exactly as written. */
+export const readRawDescription = () => readFileSync(0, 'utf8');
+
+/** The same, as lines the checks may count. */
+export const readDescription = () => descriptionLines(readRawDescription());
