@@ -36,16 +36,9 @@ export function loadDecisionIds(root = HERE) {
   return new Map(rows.map((r) => [r.id, r]));
 }
 
-// GitHub's anchor for a heading: lower case, punctuation dropped, spaces as hyphens.
-const anchor = (heading) =>
-  heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} _-]/gu, '')
-    .replace(/ /g, '-');
-
-/** The entry's heading in the register on GitHub. */
+/** The entry's row in the register on GitHub. */
 export const entryLink = (entry) =>
-  `${PUBLIC}/${RISKS}#${anchor(`${entry.id} ${entry.title}`)}`;
+  `${PUBLIC}/${RISKS}#${entry.id.toLowerCase()}`;
 
 /** Today as YYYY-MM-DD in UTC, or --today. */
 export const todayOf = (today) =>

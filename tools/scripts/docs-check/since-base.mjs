@@ -192,7 +192,7 @@ export const changedFiles = (root, rev) =>
 export const risksAt = (root, rev) => {
   const text = showAt(root, rev, RISKS);
   return text === undefined
-    ? { next: undefined, entries: [], badHeadings: [] }
+    ? { next: undefined, entries: [], problems: [] }
     : parseRisks(text.split('\n'));
 };
 
@@ -217,13 +217,13 @@ export const touchedRisks = (root, rev, files) => {
 
 // A deleted risk's id never comes back: "Next id:" never goes down, and a new entry's id is at or
 // above the merge base's "Next id:".
-function checkRiskIds({ fail, risks, was }) {
+function checkRiskIds({ fail, risks, was, headings }) {
   if (was.next && risks.next && risks.next.num < was.next.num)
     fail(
       RISKS,
       `"Next id: ${risks.next.id}" is lower than "Next id: ${was.next.id}" on the merge base; Next id never goes down, set it back to ${was.next.id} or higher`,
     );
-  const old = new Set(was.entries.map((e) => e.id));
+  const old = new Set([...was.entries.map((e) => e.id), ...headings]);
   for (const e of risks.entries)
     if (was.next && !old.has(e.id) && e.num < was.next.num)
       fail(
@@ -275,14 +275,18 @@ function checkRisksSinceBase({ root, base, fail }) {
     if (showAt(root, mergeBase, RISKS) !== undefined)
       fail(
         RISKS,
-        'the register is on the merge base but gone now; put it back. With no risks left it keeps its headings and its "Next id:" line, so no id is used twice',
+        'the register is on the merge base but gone now; put it back. With no risks left it keeps the header of its table and its "Next id:" line, so no id is used twice',
       );
     return;
   }
   const today =
     process.env.RISK_REVIEW_TODAY ?? new Date().toISOString().slice(0, 10);
   const was = risksAt(root, mergeBase);
-  checkRiskIds({ fail, risks, was });
+  // Before the one table (J-2026-12-26f) each risk was a heading; a merge base may still have those.
+  const headings = (showAt(root, mergeBase, RISKS) ?? '')
+    .split('\n')
+    .flatMap((l) => l.match(/^### (RISK-\d{3}) /)?.[1] ?? []);
+  checkRiskIds({ fail, risks, was, headings });
   checkDueReviews({ root, fail, risks, was, mergeBase, today });
 }
 

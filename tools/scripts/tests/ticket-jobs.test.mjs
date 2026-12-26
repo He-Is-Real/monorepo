@@ -10,6 +10,11 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import {
+  registerText as register,
+  row as entry,
+  setCell,
+} from './risk-table.mjs';
 import { tempFolder } from './temp-folder.mjs';
 
 const tickets = fileURLToPath(new URL('../tickets/', import.meta.url));
@@ -23,14 +28,6 @@ const DECISIONS = `# Decision register
 | ---- | ---------- | ----------------------- | ------ | -------- | ------ |
 | AB-1 | 2026-01-01 | Cards stay              | x      | in force | x      |
 `;
-
-const entry = (id, title, fields) =>
-  [
-    `### ${id} ${title}`,
-    '',
-    ...fields.map(([k, v]) => `- ${k}: ${v}`),
-    '',
-  ].join('\n');
 
 const full = (review, lastReviewed) => [
   [
@@ -63,18 +60,7 @@ const security = (ticket) =>
   ]);
 
 const registerText = (risks = [], securityRisks = []) =>
-  [
-    '# Risk register',
-    '',
-    `Next id: RISK-003 (last added: RISK-002 ${securityRisks.join().match(/^### RISK-002 (.*)$/m)?.[1] ?? 'A deleted risk'})`,
-    '',
-    '## Risks',
-    '',
-    ...risks,
-    '## Security risks',
-    '',
-    ...securityRisks,
-  ].join('\n');
+  register('RISK-003', ...risks, ...securityRisks);
 
 /** A temporary checkout (root), a bin folder holding the fake gh, and its state file. */
 function world({
@@ -323,7 +309,7 @@ test('a risk whose review date passed gets one review ticket, labelled, and no m
     t.body,
     /RISK-001 One copy of the store is due for review\. Its review date, 2026-06-01, has passed\./,
   );
-  assert.match(t.body, /register\.md#risk-001-one-copy-of-the-store/);
+  assert.match(t.body, /register\.md#risk-001$/m);
   assert.match(t.body, /ask the owner/);
   assert.deepEqual(s.comments, {}, 'no daily comment');
 });
@@ -427,10 +413,7 @@ test('a risk reviewed "when project#N is done" falls due when that ticket is clo
 });
 
 const LINKED = (last = '2026-01-01') =>
-  DATED('indefinite', last).replace(
-    '- Links: AB-1',
-    '- Links: AB-1, project#4',
-  );
+  setCell(DATED('indefinite', last), 'Links', 'AB-1', 'AB-1, project#4');
 
 test('a risk whose linked ticket closed as completed falls due once, until the owner has looked (TK9)', () => {
   const fixed = ticket(4, 'A slow list', 'x', {
@@ -472,9 +455,11 @@ test('each new reason for a review is said once in the one review ticket, while 
   ]) {
     const w = world({
       issues: [done(3, '02')],
-      register: DATED(review).replace(
-        '- Links: AB-1',
-        `- Links: AB-1, ${review === '2026-03-01' ? '' : 'project#3, '}project#4, project#5`,
+      register: setCell(
+        DATED(review),
+        'Links',
+        'AB-1',
+        `AB-1, ${review === '2026-03-01' ? '' : 'project#3, '}project#4, project#5`,
       ),
     });
     const run = (today) => {
@@ -582,10 +567,10 @@ test("a ticket that only quotes a review ticket's marker is left alone", () => {
 test('both daily jobs fail on a register that breaks its own format', () => {
   const good = DATED('2026-06-01');
   for (const [from, to] of [
-    ['### RISK-001', '### RISK-1'],
-    ['- Review:', '- Reviwe:'],
-    ['- Review: 2026-06-01', '- Review: 2026-02-30'],
-    ['- Category:', '- Categroy:'],
+    ['</a>RISK-001', '</a>RISK-1'],
+    ['| Review |', '| Reviwe |'],
+    ['| 2026-06-01 |', '| 2026-02-30 |'],
+    ['| data loss |', '| data lost |'],
   ]) {
     assert.ok(good.includes(from));
     const w = world({ register: good.replace(from, to) });

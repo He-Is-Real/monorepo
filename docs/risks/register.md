@@ -1,24 +1,72 @@
 # Risk register
 
-Every risk that still applies, open or decided, and every bug the owner has accepted, one entry each. A bug
-nobody has accepted is only in its private ticket, never here. The owner decides what goes in and how each
-risk is handled (PRIN-17): a pull request that adds an entry, accepts a risk, or changes or deletes an
-accepted entry merges only once the owner has approved it. No check proves that approval: ask the owner, then
-quote the owner's exact words and the date in the pull request. Anyone may fix a Links path that moved.
-`pnpm docs:check` checks every line below.
+Every risk that still applies, open or decided, and every bug the owner has accepted: one table, one row each,
+which scrolls sideways. A bug nobody has accepted is only in its private ticket, never here.
 
 Next id: RISK-005 (last added: RISK-004 The database owner login and the backup login are trusted)
 
 ## Contents
 
+- Risks
+- Who decides
+- Columns
 - Scales
-- Fields
+- A security risk
 - When the owner accepts a bug
 - When a risk no longer applies
-- Order of the entries
 - Markers in the code
-- Risks
-- Security risks
+
+## Risks
+
+<!-- prettier-ignore -->
+| ID&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Risk&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Score | Severity | Probability&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | What&nbsp;could&nbsp;happen&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Who&nbsp;it&nbsp;affects&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | How&nbsp;addressed&nbsp;or&nbsp;why&nbsp;left&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Treatment | Status | Decided | Category | Review | Last&nbsp;reviewed | Raised&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Links&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Warning&nbsp;sign |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| <a id="risk-001"></a>RISK-001 | One database node, in production too | 12 (high) | 4 | 3 (whole part broken: restarts and Spot preemptions leave it down about 0.1% to 1% of the time) | because the database runs on one node, a node failure takes the site down until the node restarts or the database is restored | every visitor, and everyone with a story or an account | a second node would cost more than the £15 a month budget allows; services wait while the database is away, and nightly backups and the restore drill limit what is lost | accept | accepted | BE-8 | availability | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-025, BE-8, infra/k8s/surrealdb/base/statefulset.yaml | |
+| <a id="risk-003"></a>RISK-003 | A page left open after its account is deleted can still read for five minutes | 6 (medium) | 3 | 2 (per person: 0.1% to 1% of account deletions happen with a page still open) | because a person's database session lasts up to five minutes, a page left open when the account is deleted can still read what is left | a person whose account is deleted while one of their pages is still open, for example on a shared computer; the page can write nothing | the session ends by itself within five minutes, and every write checks that the account is not deleted | accept | accepted | BE-7 | privacy | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-027, BE-7, libs/database/schema/access-clerk.surql | |
+| <a id="risk-002"></a>RISK-002 | A stolen user-API database login could erase accounts | 5 (medium) | 5 | 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager) | because the user API's database login may erase any account, someone who stole it could erase accounts, losing their videos and pictures for good | anyone with an account | Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; last night's backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database | accept | accepted | RR16 | data loss | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-026, BE-7, RR16, libs/database/schema/schema-02-people.surql | |
+| <a id="risk-004"></a>RISK-004 | The database owner login and the backup login are trusted | 5 (medium) | 5 | 1 (one-off event: under 1% in 12 months; only the migration Job and the nightly backup Job use them, on private nodes) | because the owner login can remove the database's guards and the backup login reads everything, someone who stole either could read or change every record | everyone with a story or an account, testimonies included | a database needs an owner to change its schema, and a backup has to read everything; both passwords come from Secret Manager and neither login is used by a service | accept | accepted | BE-7 | privacy | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-028, BE-7, infra/k8s/surrealdb/base/migrate-job.yaml, infra/k8s/surrealdb/base/backup-cronjob.yaml | |
+
+## Who decides
+
+The owner decides what goes in and how each risk is handled (PRIN-17): a pull request that adds an entry,
+accepts a risk, or changes or deletes an accepted entry merges only once the owner has approved it. No check
+proves that approval: ask the owner, then quote the owner's exact words and the date in the pull request.
+Anyone may fix a Links path that moved. `pnpm docs:check` checks the table.
+
+## Columns
+
+A new risk takes the `Next id:` above; then raise `Next id:` by one and put the new risk's id and name in
+`last added`. Two branches that take the same id then conflict in git: the second one takes the new
+`Next id:`. An id is never used twice. When you rename the newest risk, change its name in `last added` too.
+When you delete it, leave the `Next id:` line as it is.
+
+Rows go highest Score first, equal scores in id order, then security risks in id order. When a Score changes,
+move the row in the same pull request. Keep each row on one line, write a bar inside a cell as `\|`, and leave
+the header as it is: its `&nbsp;`s keep the columns wide enough to read.
+
+| Column                    | What the cell holds                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                        | `<a id="risk-<nnn>"></a>RISK-<NNN>`: the id, and the anchor that links to its row                                                                               |
+| Risk                      | Its name, in a few plain words                                                                                                                                  |
+| Score                     | `<severity × probability> (<band>)`, for example `8 (medium)`                                                                                                   |
+| Severity                  | 1 to 5, from the scales below                                                                                                                                   |
+| Probability               | `<1-5> (<reading>: <words>)`, for example `2 (per person: about 1 in 300 uploads)`                                                                              |
+| What could happen         | One line under 30 words, "because <cause>, <event>, leading to <effect>"                                                                                        |
+| Who it affects            | Which people, and how many                                                                                                                                      |
+| How addressed or why left | Plain words, with the cost in £ where there is one                                                                                                              |
+| Treatment                 | reduce, avoid, share or accept. Reduce and avoid name their ticket in Links                                                                                     |
+| Status                    | open (not decided yet), treating (work under way) or accepted. Accepted goes with Treatment accept; treating goes with reduce, avoid or share                   |
+| Decided                   | The owner's exact words in quotes and the date, or a decision id from `docs/decisions/register.md`. Empty only while Status is open and Treatment is not accept |
+| Category                  | security, privacy, data loss, availability, cost, legal or delivery                                                                                             |
+| Review                    | `indefinite`, a date `YYYY-MM-DD`, or `when project#<number> is done`                                                                                           |
+| Last reviewed             | The date the owner last looked at it, never before Raised                                                                                                       |
+| Raised                    | The date the risk was first written down                                                                                                                        |
+| Links                     | Comma-separated tickets (`project#<number>`), decision ids, rule ids, risk ids and repository paths                                                             |
+| Warning sign              | The alert or check that shows the risk starting; may be empty                                                                                                   |
+
+When a review falls due (its date has passed, or a merged pull request closed its ticket), a pull request
+that touches the row or its marked files fails until the owner has reviewed it: set a new Review and
+Last reviewed in that pull request. Change Last reviewed only when the owner has reviewed the risk.
 
 ## Scales
 
@@ -40,40 +88,12 @@ Probability takes one of three readings. Name the one you used in the entry.
 
 Score bands: 1–4 low, 5–9 medium, 10–16 high, 20–25 critical.
 
-## Fields
+## A security risk
 
-An entry is a `### RISK-<NNN> <title>` heading followed by these lines, in this order, each as
-`- <Field>: <value>`. A new entry takes the `Next id:` above; then raise `Next id:` by one and put the new
-entry's id and title in `last added`. Two branches that take the same id then conflict in git: the second one
-takes the new `Next id:`. An id is never used twice.
-When you rename the newest entry, change its title in `last added` too. When you delete it, leave the
-`Next id:` line as it is.
-
-- What could happen: one line under 30 words, "because <cause>, <event>, leading to <effect>".
-- Who it affects: which people, and how many.
-- Category: security, privacy, data loss, availability, cost, legal or delivery.
-- Severity: 1 to 5.
-- Probability: `<1-5> (<reading>: <words>)`, for example `2 (per person: about 1 in 300 uploads)`.
-- Score: `<severity × probability> (<band>)`, for example `8 (medium)`.
-- Treatment: reduce, avoid, share or accept. Reduce and avoid name their ticket in Links.
-- How addressed or why left: plain words, with the cost in £ where there is one.
-- Decided: the owner's exact words in quotes and the date, or a decision id from
-  `docs/decisions/register.md`. Empty only while Status is open. Treatment accept always needs it.
-- Review: `indefinite`, a date `YYYY-MM-DD`, or `when project#<number> is done`.
-- Links: comma-separated tickets (`project#<number>`), decision ids, rule ids, risk ids and repository paths.
-- Status: open (not decided yet), treating (work under way) or accepted. Accepted goes with Treatment
-  accept; treating goes with reduce, avoid or share.
-- Raised: the date the risk was first written down.
-- Last reviewed: the date the owner last looked at it, never before Raised.
-- Warning sign (optional): the alert or check that shows the risk starting.
-
-A security entry is public too, so it holds only the title `Security risk, details in project#<number>`,
-then Category, Review, Links (with that ticket), Status, Raised and Last reviewed. The private ticket holds
-the other fields.
-
-When a review falls due (its date has passed, or a merged pull request closed its ticket), a pull request
-that touches the entry or its marked files fails until the owner has reviewed it: set a new Review and
-Last reviewed in that pull request. Change Last reviewed only when the owner has reviewed the risk.
+Its row is public too, so it holds only the name `Security risk, details in project#<number>`, then
+Category, Review, Links (with that ticket), Status, Raised and Last reviewed. Every other cell is empty. The
+private ticket holds those, one `- <Column>: <value>` line each, in this order: What could happen, Who it
+affects, Severity, Probability, Score, Treatment, How addressed or why left, Decided, Warning sign (optional).
 
 ## When the owner accepts a bug
 
@@ -94,99 +114,3 @@ approval.
 
 A pull request whose description says `Closes He-Is-Real/project#<number>` changes or deletes every entry
 that links that ticket.
-
-## Order of the entries
-
-Entries sit under two headings, in this order:
-
-1. `## Risks`: every entry but security ones, highest Score first. Equal scores go in id order, RISK-001
-   before RISK-002.
-2. `## Security risks`: security entries, in id order. They have no public score, so their place must say
-   nothing about it.
-
-When a Score changes, move the entry to its new place in the same pull request.
-
-## Markers in the code
-
-Each repository path in an entry's Links holds a marker for it: a comment `risk: RISK-<NNN>` in that
-file's comment syntax, beside the code the risk is about, or a test whose name ends in `(RISK-<NNN>)`.
-A directory or a path under `docs/` in Links needs no marker. A marker that names an id with no entry fails
-`pnpm docs:check`.
-
-A pull request that changes a file holding a marker says, on a line of its own, `Risk: RISK-<NNN> kept`
-when the risk stays as decided, or `Risk: RISK-<NNN> changed` when it changes, with the entry updated to
-the owner's newer words, or deleted, in the same pull request.
-
-## Risks
-
-### RISK-001 One database node, in production too
-
-- What could happen: because the database runs on one node, a node failure takes the site down until the node restarts or the database is restored
-- Who it affects: every visitor, and everyone with a story or an account
-- Category: availability
-- Severity: 4
-- Probability: 3 (whole part broken: restarts and Spot preemptions leave it down about 0.1% to 1% of the time)
-- Score: 12 (high)
-- Treatment: accept
-- How addressed or why left: a second node would cost more than the £15 a month budget allows; services wait while the database is away, and nightly backups and the restore drill limit what is lost
-- Decided: BE-8
-- Review: indefinite
-- Links: REQ-DIR-025, BE-8, infra/k8s/surrealdb/base/statefulset.yaml
-- Status: accepted
-- Raised: 2026-11-27
-- Last reviewed: 2026-12-26
-
-### RISK-003 A page left open after its account is deleted can still read for five minutes
-
-- What could happen: because a person's database session lasts up to five minutes, a page left open when the account is deleted can still read what is left
-- Who it affects: a person whose account is deleted while one of their pages is still open, for example on a shared computer; the page can write nothing
-- Category: privacy
-- Severity: 3
-- Probability: 2 (per person: 0.1% to 1% of account deletions happen with a page still open)
-- Score: 6 (medium)
-- Treatment: accept
-- How addressed or why left: the session ends by itself within five minutes, and every write checks that the account is not deleted
-- Decided: BE-7
-- Review: indefinite
-- Links: REQ-DIR-027, BE-7, libs/database/schema/access-clerk.surql
-- Status: accepted
-- Raised: 2026-11-27
-- Last reviewed: 2026-12-26
-
-### RISK-002 A stolen user-API database login could erase accounts
-
-- What could happen: because the user API's database login may erase any account, someone who stole it could erase accounts, losing their videos and pictures for good
-- Who it affects: anyone with an account
-- Category: data loss
-- Severity: 5
-- Probability: 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager)
-- Score: 5 (medium)
-- Treatment: accept
-- How addressed or why left: Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; last night's backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database
-- Decided: RR16
-- Review: indefinite
-- Links: REQ-DIR-026, BE-7, RR16, libs/database/schema/schema-02-people.surql
-- Status: accepted
-- Raised: 2026-11-27
-- Last reviewed: 2026-12-26
-
-### RISK-004 The database owner login and the backup login are trusted
-
-- What could happen: because the owner login can remove the database's guards and the backup login reads everything, someone who stole either could read or change every record
-- Who it affects: everyone with a story or an account, testimonies included
-- Category: privacy
-- Severity: 5
-- Probability: 1 (one-off event: under 1% in 12 months; only the migration Job and the nightly backup Job use them, on private nodes)
-- Score: 5 (medium)
-- Treatment: accept
-- How addressed or why left: a database needs an owner to change its schema, and a backup has to read everything; both passwords come from Secret Manager and neither login is used by a service
-- Decided: BE-7
-- Review: indefinite
-- Links: REQ-DIR-028, BE-7, infra/k8s/surrealdb/base/migrate-job.yaml, infra/k8s/surrealdb/base/backup-cronjob.yaml
-- Status: accepted
-- Raised: 2026-11-27
-- Last reviewed: 2026-12-26
-
-## Security risks
-
-None.

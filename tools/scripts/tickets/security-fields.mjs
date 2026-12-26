@@ -30,7 +30,7 @@ export const problemsBody = (entry, problems) =>
     '',
     ...problems.map((p) => `- [ ] ${quote(p)}`),
     '',
-    'The format is under "Fields" at the top of docs/risks/register.md in He-Is-Real/monorepo: one "- <Field>: <value>" line for each field that the public entry leaves out, in that order. This comment is updated once a day until they pass.',
+    'The format is under "Columns" in docs/risks/register.md in He-Is-Real/monorepo: one "- <Field>: <value>" line for each cell that the public row leaves empty, in the order under "A security risk" there; Warning sign may be left out. This comment is updated once a day until they pass.',
   ].join('\n');
 
 export const fixedBody = (entry) =>
