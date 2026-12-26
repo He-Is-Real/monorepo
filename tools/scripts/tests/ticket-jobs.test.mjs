@@ -459,6 +459,21 @@ test('a renamed review ticket is still the one ticket of its risk', () => {
   assert.deepEqual(w.state().comments, {});
 });
 
+test("a ticket that only quotes a review ticket's marker is left alone", () => {
+  const quoting = ticket(
+    3,
+    'Tidy the ticket jobs',
+    'For example:\n<!-- ticket-jobs:risk-review RISK-001 due 2026-06-01 -->',
+    { state: 'closed' },
+  );
+  const w = world({ issues: [quoting], register: DATED('2026-06-01') });
+  w.run('review-due.mjs', '--root', w.root, '--today', '2026-06-02');
+  const { issues, comments } = w.state();
+  assert.deepEqual(issues[0], quoting);
+  assert.deepEqual(comments, {});
+  assert.equal(issues[1].title, 'Risk review: RISK-001');
+});
+
 test('both daily jobs fail on a register that breaks its own format', () => {
   const good = DATED('2026-06-01');
   for (const [from, to] of [
