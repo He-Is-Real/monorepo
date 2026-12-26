@@ -1,0 +1,6 @@
+# Data for Trivy's Kubernetes checks (.github/workflows/security-scan.yml, --config-data).
+# KSV-0125 reports an image from any registry not listed here. Ours pull only through our
+# Artifact Registry (infra/k8s/surrealdb/overlays/gke-dev/kustomization.yaml, images).
+ksv0125:
+  trusted_registries:
+    - europe-west2-docker.pkg.dev
