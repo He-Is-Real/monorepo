@@ -1431,12 +1431,19 @@ DEFINE FIELD OVERWRITE detachedAt      ON storyFile TYPE option<datetime>
 -- (libs/contracts transcript.ts) before it reaches us. NONE until the file is transcribed. Only
 -- the result writer writes it (the worker's answer to a transcribe job); nobody edits it, and
 -- only transcribing the file again replaces it. Public with the file (TC3), so it is on
--- story-field-visibility.int-spec.ts's public list. The item fields are defined so 3.2.4 keeps
+-- story-field-visibility.int-spec.ts's public list. Its own select rule (RR17): the owner,
+-- api-admin, workflow and housekeeping always; everyone else, api-user's login included, only
+-- what the table's public rule gives (a file an approved story points at now). A write by a
+-- login that can't read it keeps its value. The item fields are defined so 3.2.4 keeps
 -- their keys (a SCHEMAFULL table refuses an undefined key inside array<object>) and types them;
+-- they need no select rule: whoever can't read the transcript can't read them either.
 -- fn::transcript::valid still checks each item has exactly those two keys.
 DEFINE FIELD OVERWRITE transcript      ON storyFile TYPE option<array<object>>
   ASSERT $value = NONE OR fn::transcript::valid($value)
-  PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
+  PERMISSIONS FOR select WHERE person = $auth
+      OR $auth IN [service:api_admin, service:workflow, service:housekeeping]
+      OR (story.currentStatus.status = 'approved' AND (story.mediaFile = id OR story.image.file = id)),
+    FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE transcript.*.startMs ON storyFile TYPE int
   PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE transcript.*.text    ON storyFile TYPE string
@@ -1467,20 +1474,21 @@ DEFINE FUNCTION OVERWRITE fn::transcript::valid($t: array<object>) {
 -- be read by anyone with the video id (Bunny's player can't sign caption requests, tried on dev),
 -- so it is put there only while the story is published, from this field (TC14 A: by the API
 -- that publishes, in the same request). One language only (TC16: "for now one is enough").
--- NOT public, unlike the transcript: only our services read it (its own select rule, so
--- story-field-visibility.int-spec.ts keeps it off the public list). Only the result writer
--- writes it, with the transcript; nobody edits it.
+-- NOT public, unlike the transcript: only api-admin, workflow and housekeeping read it (its own
+-- select rule, so story-field-visibility.int-spec.ts keeps it off the public list); api-user's
+-- login never does (RR17): Edit takes captions off Bunny reading as the person, who gets none.
+-- Only the result writer writes it, with the transcript; nobody edits it.
 DEFINE FIELD OVERWRITE captions        ON storyFile TYPE option<object>
   ASSERT $value = NONE OR fn::captions::valid($value)
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE captions.language ON storyFile TYPE string
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE captions.vtt      ON storyFile TYPE string
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 -- Captions the database keeps (TC16): exactly `language` (lower-case ISO 639, two or three

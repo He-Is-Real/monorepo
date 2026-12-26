@@ -282,12 +282,17 @@ their fence (see "Transactions").
 - **`storyFile`: one row per uploaded file.** Id = the Bunny video id or the picture's path
   (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
   only for system users).
-  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
-    the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and `transcript` (TC3), of
-    a file an approved story points at now.
-  - **`captions` (TC13, TC16):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
-    language (`fn::captions::valid`). Its own select rule: api-user, api-admin, workflow and
-    housekeeping only, never the person or the public read, even while the story is published.
+  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all, except as
+    below; everyone else the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and
+    `transcript` (TC3), of a file an approved story points at now.
+  - **`transcript` read (RR17):** its own select rule. The person, api-admin, workflow and
+    housekeeping always; everyone else, api-user's login included, only a file an approved story
+    points at now (the table's public rule). api-user reads a person's transcript in their own
+    session ("Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
+    picture fields) leaves the transcript as it was.
+  - **`captions` (TC13, TC16, RR17):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
+    language (`fn::captions::valid`). Its own select rule: api-admin, workflow and housekeeping
+    only, never api-user's login, the person or the public read, even while the story is published.
     Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
     with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
