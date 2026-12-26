@@ -562,15 +562,14 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
   it('erases people again with the restore runbook’s own replay, and says so when it can’t', async () => {
     const commands = replayStep()
       .match(/^TOKEN=[\s\S]*?^replay\(\) \{[\s\S]*?^\}$/m)?.[0]
-      .replace('unset AP', '')
-      .replaceAll('surreal-ns: heisreal', `surreal-ns: ${t.namespace}`)
-      .replace('\\"ns\\":\\"heisreal\\"', `\\"ns\\":\\"${t.namespace}\\"`);
-    expect(t.database).toBe('main');
+      .replace('unset AP', '');
     const replay = (who: string, before = '') =>
       spawnSync('bash', ['-s'], {
         encoding: 'utf8',
         input: `
           DB_URL=${surrealTestLogin().url.replace(/^ws/, 'http')}
+          DB_NS=${t.namespace}
+          DB_NAME=${t.database}
           AP=${t.servicePasswords.get('api_user')}
           ${commands}
           ${before}

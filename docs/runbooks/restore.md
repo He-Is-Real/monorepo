@@ -168,7 +168,9 @@ export ends, so this covers erasures made while it ran:
 
 ```bash
 PROJECT=heisreal-dev              # the project the backup came from
-DB_URL=http://127.0.0.1:18000     # the restored database, never the live one
+DB_URL=http://127.0.0.1:18000     # these three name the restored database, never the old one
+DB_NS=heisreal
+DB_NAME=main
 
 gcloud logging read 'resource.labels.service_name="api-user"
   AND jsonPayload.action="account.erase"
@@ -191,6 +193,8 @@ gcloud logging read 'resource.labels.job_name="housekeeping"
 ```
 
 For each id there, the replay below is `replay user:<id> terms_never_agreed`.
+A run that was cut short logs no ids. The accounts it erased hold no stories, and the clean-up erases them
+again on its first night back.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -198,14 +202,14 @@ For each one, erase the person again in the restored database. Only api-user's l
 ```bash
 AP="$(gcloud secrets versions access latest --secret=surreal-api-user-password --project="$PROJECT")"
 TOKEN=$(curl -sS -X POST "$DB_URL/signin" -H 'Accept: application/json' \
-  -d "{\"ns\":\"heisreal\",\"db\":\"main\",\"ac\":\"svc\",\"name\":\"api_user\",\"secret\":\"$AP\"}" \
+  -d "{\"ns\":\"$DB_NS\",\"db\":\"$DB_NAME\",\"ac\":\"svc\",\"name\":\"api_user\",\"secret\":\"$AP\"}" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 unset AP
 
 # Runs SQL as api-user and prints the last statement's result; fails if any statement did.
 as_api_user() {
   curl -sSf -X POST "$DB_URL/sql" -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN" \
-    -H 'surreal-ns: heisreal' -H 'surreal-db: main' --data-binary "$1" | python3 -c '
+    -H "surreal-ns: $DB_NS" -H "surreal-db: $DB_NAME" --data-binary "$1" | python3 -c '
 import json, sys
 results = json.load(sys.stdin)
 if not results or any(r["status"] != "OK" for r in results):
@@ -266,23 +270,35 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
    stays offline until step 7: the backup still holds the published stories of people who have since deleted
    their account. In the same change set `housekeeping`'s `dry_run = true` in that environment's `gcp` root:
    the nightly clean-up would delete files whose stories the backup doesn't have. Until step 8, never run the
-   job with `HOUSEKEEPING_DRY_RUN` overridden. Then wait until no run started before the change is still going:
+   job with `HOUSEKEEPING_DRY_RUN` overridden. Also in the same change:
+   - suspend the nightly backup (`suspend: true` in `infra/k8s/surrealdb/base/backup-cronjob.yaml`). A backup
+     of the restored database before step 5 is done would bring erased people back, under a new date;
+   - on dev, set `dev_database_reset = null` in the `cluster` root, and leave it so. A backup from before the
+     last reset doesn't record it, so the migration would wipe the restored database. Every deploy to dev also
+     puts the dummy data back: before this change goes in, turn off the "Dev behavioural tests" and "Reset dev
+     data" workflows (`gh workflow disable`), for as long as dev must keep the restored data.
+
+   Then wait until no run started before the change is still going:
    `gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`.
+
 2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
    the real endpoint. Never import over a database that has data.
 4. With the site still offline, point the services and the database Jobs at the restored database (OpenTofu).
    The migration Job takes its namespace and database from `infra/k8s/surrealdb/base/settings.yaml` and its
    address from its own manifest: left alone, it migrates the old database.
-5. Replay every erasure since the backup, from both searches (the drill's step 7). This is required: people
+5. Replay every erasure since the backup, from both searches (the drill's step 7), with `DB_URL`, `DB_NS` and
+   `DB_NAME` set to the restored database: the old one may accept the same commands. This is required: people
    who deleted their account must stay deleted.
-6. Run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
+6. Check that step 1's changes are applied, then run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
    no diff if the migrations haven't changed, so force the Job to run again:
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
    read the plan (it must name the restored database), `tools/scripts/tf.sh cluster apply cluster.plan`, then
    check the new Job completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`). Then
-   check on the restored database itself that main's newest schema change is there.
-7. Only when steps 5 and 6 have finished: bring the site back and check it.
+   check on the restored database itself that main's newest schema change is there, and that
+   the backup's people and stories, apart from those erased in step 5, still are.
+7. Only when steps 5 and 6 have finished: bring the site back, check it, and turn the nightly
+   backup on again.
 8. Decide what happens to videos, audio and pictures uploaded after the backup. The clean-up's dry-run log
    lists only part of them: a video or audio file appears once it is 48 hours old, each chore lists at most
    `max_deletions` a run, and a picture with no row in the restored database is never listed or deleted. Then
