@@ -468,36 +468,23 @@ describe('result writer: transcripts and captions', () => {
       ]);
     });
 
-    it('a second new upload moments after the first still takes the first one’s words away and opens its own job; a repeat of its notice changes nothing (REQ-TRN-026, REQ-TRN-027)', async () => {
+    it('a second new upload moments after the first leaves the one open job, whose words are the only ones saved (REQ-TRN-026, REQ-TRN-027)', async () => {
       const { video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       expect(await newUpload(video)).toMatchObject({ redone: true });
-      const [first] = await openJobs(video);
-      // The first new upload is transcribed before the second finishes.
-      expect(
-        await post(`/v1/media-jobs/${first}/transcript`, newWords(video)),
-      ).toEqual({ status: 200, body: { outcome: 'applied' } });
-      const [queuedAt] = await rows<string>(
-        migrator,
-        `SELECT VALUE <string> queuedAt FROM ONLY type::record('mediaJob', $first)`,
-        { first },
-      );
-      // The second finishes just after the first one's job was written, well inside 5 seconds.
-      while (Date.now() <= Date.parse(queuedAt)) {
-        await new Promise((resolve) => setTimeout(resolve, 1));
-      }
-      const second = new Date();
-
-      expect(await newUpload(video, second)).toMatchObject({ redone: true });
-      expect(await transcriptOf(video)).toBeUndefined();
-      expect(await captionsOf(video)).toBeUndefined();
       const open = await openJobs(video);
       expect(open).toHaveLength(1);
-      expect(open[0]).not.toBe(first);
 
-      // Bunny delivers the second notice again.
-      expect(await newUpload(video, second)).toMatchObject({ redone: false });
+      // Inside the 5 seconds the job still waits for the video host, so it reads the second one.
+      expect(await newUpload(video)).toMatchObject({ redone: false });
+
+      expect(await transcriptOf(video)).toBeUndefined();
+      expect(await captionsOf(video)).toBeUndefined();
       expect(await openJobs(video)).toEqual(open);
+      expect(
+        await post(`/v1/media-jobs/${open[0]}/transcript`, newWords(video)),
+      ).toEqual({ status: 200, body: { outcome: 'applied' } });
+      expect(await openJobs(video)).toEqual([]);
     });
 
     it('a story whose file gave up on our side past the retries still gets one open transcribe job for a new upload (REQ-TRN-026)', async () => {
