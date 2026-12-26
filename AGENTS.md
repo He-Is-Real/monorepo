@@ -24,8 +24,8 @@ The open work is the tickets in the private `project` repository:
   you work on it.
 - A Critical, High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low
   bug is a ticket on its own.
-- A bug that needs an answer is a ticket labelled `needs human input`, not a decision page: the
-  `writing-a-decision-doc` skill says what it holds.
+- A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on
+  a decision page only when it needs a diagram or settles several tickets (`writing-a-decision-doc` skill).
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
   has one of these on a line of its own, and CI fails without it: `Closes He-Is-Real/project#<number>`,
   `Part of He-Is-Real/project#<number>` when more PRs follow, or `No ticket: <reason>`.
