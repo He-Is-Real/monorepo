@@ -1,15 +1,15 @@
 // The risk register (docs/risks/register.md): how it is read and the checks on its entries; the code
 // markers that point at them and due reviews are in risk-markers.mjs. Used by docs-check.mjs (and its --base checks in
 // since-base.mjs), pr-risk-line.mjs, risk-hook.mjs and the ticket jobs (tools/scripts/tickets). The format itself is
-// written once, at the top of the register file.
+// written once, in the register file, below its table.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULE_ID, fenced, lf } from './text.mjs';
 
 export const RISKS = 'docs/risks/register.md';
-const FORMAT = `the format is at the top of ${RISKS}`;
+const FORMAT = `the format is under "Columns" in ${RISKS}`;
 
-// Every field of a full entry, in order; "Warning sign" may be left out.
+// Every field of a full entry, in the order a private ticket lists them; "Warning sign" may be left out.
 export const FIELDS = [
   'What could happen',
   'Who it affects',
@@ -35,6 +35,26 @@ export const SECURITY_FIELDS = [
   'Status',
   'Raised',
   'Last reviewed',
+];
+// The one table's columns, in order: what a reader needs first stays in view before any scrolling.
+export const COLUMNS = [
+  'ID',
+  'Risk',
+  'Score',
+  'Severity',
+  'Probability',
+  'What could happen',
+  'Who it affects',
+  'How addressed or why left',
+  'Treatment',
+  'Status',
+  'Decided',
+  'Category',
+  'Review',
+  'Last reviewed',
+  'Raised',
+  'Links',
+  'Warning sign',
 ];
 const OPTIONAL = new Set(['Warning sign']);
 const CATEGORIES = [
@@ -72,10 +92,24 @@ export const band = (score) =>
         ? 'medium'
         : 'low';
 
+// A table row's cells. "\\|" is a bar inside a cell; "&nbsp;" only makes a column wider.
+const cellsOf = (line) =>
+  line
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((c) =>
+      c
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\\\|/g, '|')
+        .trim(),
+    );
+const ID_CELL = /^<a id="risk-(\d{3})"><\/a>RISK-(\d{3})$/;
+
 /**
- * Reads the register's lines: its "Next id:" line and its entries. Each entry is
- * { id, num, title, line, fields: Map(name -> { value, line }), order: [names], text, stray: [line numbers] }.
- * `badHeadings` lists "###" headings that are not "### RISK-NNN <title>".
+ * Reads the register's lines: its "Next id:" line and its one table, whose first column is "ID".
+ * Each entry is { id, num, title, line, fields: Map(name -> { value, line }), text }; an empty cell
+ * has no field. `problems` lists what is wrong with the table itself, as { line, message }.
  */
 export function parseRisks(lines) {
   const code = fenced(lines);
@@ -91,47 +125,57 @@ export function parseRisks(lines) {
           line: nextLine + 1,
         };
   const entries = [];
-  const badHeadings = [];
-  const sections = []; // { name, line } for each "## " heading
-  let entry;
-  const close = (end) => {
-    if (!entry) return;
-    entry.text = lines
-      .slice(entry.line - 1, end)
-      .join('\n')
-      .trimEnd();
-    entries.push(entry);
-    entry = undefined;
-  };
+  const problems = [];
+  const bad = (i, message) => problems.push({ line: i + 1, message });
+  const isRow = (i) => !code[i] && /^\s*\|/.test(lines[i] ?? '');
+  const heads = lines.flatMap((l, i) =>
+    isRow(i) && !isRow(i - 1) && cellsOf(l)[0] === 'ID' ? [i] : [],
+  );
   lines.forEach((l, i) => {
-    if (code[i]) return;
-    if (l.startsWith('#')) {
-      close(i);
-      if (l.startsWith('## '))
-        sections.push({ name: l.slice(3).trim(), line: i + 1 });
-      if (!l.startsWith('### ')) return;
-      const h = l.match(/^### (RISK-(\d{3})) (\S.*)$/);
-      if (!h) return badHeadings.push(i + 1);
-      entry = {
-        id: h[1],
-        num: Number(h[2]),
-        title: h[3].trim(),
-        line: i + 1,
-        section: sections.at(-1)?.name,
-        fields: new Map(),
-        order: [],
-        stray: [],
-      };
-      return;
-    }
-    if (!entry || !l.trim()) return;
-    const f = l.match(/^- ([A-Z][a-z]+(?: [a-z-]+)*):(?: (.*))?$/);
-    if (!f || entry.fields.has(f[1])) return entry.stray.push(i + 1);
-    entry.fields.set(f[1], { value: (f[2] ?? '').trim(), line: i + 1 });
-    entry.order.push(f[1]);
+    if (!code[i] && /^#+ RISK-/.test(l))
+      bad(i, `a risk is a row of the one table, not a heading; ${FORMAT}`);
   });
-  close(lines.length);
-  return { next, entries, badHeadings, sections };
+  if (!heads.length)
+    bad(0, `no table with the columns ${COLUMNS.join(', ')}; ${FORMAT}`);
+  for (const i of heads.slice(1))
+    bad(i, `a second table of risks; every risk is a row of the first one`);
+  if (heads.length && cellsOf(lines[heads[0]]).join('|') !== COLUMNS.join('|'))
+    bad(
+      heads[0],
+      `the table's columns must be ${COLUMNS.join(', ')}, in that order`,
+    );
+  else if (heads.length)
+    for (let i = heads[0] + 2; isRow(i); i++) {
+      const cells = cellsOf(lines[i]);
+      const id = cells[0].match(ID_CELL);
+      if (!id || id[1] !== id[2] || !cells[1]) {
+        bad(
+          i,
+          `a risk's row starts with <a id="risk-<nnn>"></a>RISK-<NNN>, the same number twice, then its name; ${FORMAT}`,
+        );
+        continue;
+      }
+      if (cells.length !== COLUMNS.length) {
+        bad(
+          i,
+          `RISK-${id[2]} has ${cells.length} cells and the table has ${COLUMNS.length} columns; leave a cell empty when it has no value, and write a bar inside a cell as \\|`,
+        );
+        continue;
+      }
+      entries.push({
+        id: `RISK-${id[2]}`,
+        num: Number(id[2]),
+        title: cells[1],
+        line: i + 1,
+        fields: new Map(
+          COLUMNS.slice(2).flatMap((name, k) =>
+            cells[k + 2] ? [[name, { value: cells[k + 2], line: i + 1 }]] : [],
+          ),
+        ),
+        text: lines[i].trim(),
+      });
+    }
+  return { next, entries, problems };
 }
 
 export const readRisks = (root) => {
@@ -168,42 +212,20 @@ const linkProblem = (item, { ruleIds, registerIds, riskIds, root }) => {
   return `names "${item}", which is not a ticket (project#N), a rule id, a decision id in docs/decisions/register.md, a risk id or an existing repository path; fix it`;
 };
 
-const checkOrder = (
-  entry,
-  at,
-  fail,
-  expected = isSecurity(entry) ? SECURITY_FIELDS : FIELDS,
-) => {
-  const unknown = entry.order.filter((n) => !expected.includes(n));
-  for (const n of unknown)
-    fail(
-      at(entry.fields.get(n).line),
-      isSecurity(entry)
-        ? `"${n}:" does not belong in a security entry; it goes in the private ticket. A security entry holds only ${SECURITY_FIELDS.join(', ')}`
-        : `unknown field "${n}:"; the fields are ${FIELDS.join(', ')}`,
-    );
-  const missing = expected.filter(
-    (n) => !OPTIONAL.has(n) && !entry.fields.has(n),
+// A row fills every cell its kind of entry needs. checkDecided says when Decided may be empty.
+const checkCells = (entry, at, fail) => {
+  const needed = isSecurity(entry) ? SECURITY_FIELDS : FIELDS;
+  const missing = needed.filter(
+    (n) => !OPTIONAL.has(n) && n !== 'Decided' && !entry.fields.has(n),
   );
   if (missing.length)
-    fail(
-      at(entry.line),
-      `missing ${missing.map((n) => `"${n}:"`).join(', ')}; add each line, in the order ${expected.join(', ')}`,
-    );
-  const known = entry.order.filter((n) => expected.includes(n));
-  const sorted = [...known].sort(
-    (a, b) => expected.indexOf(a) - expected.indexOf(b),
-  );
-  if (known.join() !== sorted.join())
-    fail(
-      at(entry.line),
-      `fields out of order; put them in the order ${expected.join(', ')}`,
-    );
-  for (const n of entry.stray)
-    fail(
-      at(n),
-      'an entry holds only "- <Field>: <value>" lines, each field once; fix or remove this line',
-    );
+    fail(at(entry.line), `missing ${missing.join(', ')}; fill each cell`);
+  for (const n of entry.fields.keys())
+    if (!needed.includes(n))
+      fail(
+        at(entry.line),
+        `"${n}" does not belong in a security entry; leave its cell empty and put it in the private ticket. A security entry holds only ${SECURITY_FIELDS.join(', ')}`,
+      );
 };
 
 const checkScores = (entry, at, fail) => {
@@ -388,7 +410,7 @@ const PRIVATE_LINE = new RegExp(
  * ticket are left alone. `fail(message)` for each problem; ctx: { registerIds }.
  */
 export function checkTicketFields(entry, body, fail, ctx) {
-  const ticket = { ...entry, fields: new Map(), order: [], stray: [] };
+  const ticket = { ...entry, fields: new Map() };
   String(body ?? '')
     .replace(/\r/g, '')
     .split('\n')
@@ -398,11 +420,21 @@ export function checkTicketFields(entry, body, fail, ctx) {
       if (ticket.fields.has(f[1]))
         return fail(`"${f[1]}:" is in the ticket twice; keep one`);
       ticket.fields.set(f[1], { value: (f[2] ?? '').trim(), line: i + 1 });
-      ticket.order.push(f[1]);
     });
   const at = () => 'ticket';
   const f = (_where, message) => fail(message);
-  checkOrder(ticket, at, f, PRIVATE_FIELDS);
+  const missing = PRIVATE_FIELDS.filter(
+    (n) => !OPTIONAL.has(n) && !ticket.fields.has(n),
+  );
+  if (missing.length)
+    fail(
+      `missing ${missing.map((n) => `"${n}:"`).join(', ')}; add each line, in the order ${PRIVATE_FIELDS.join(', ')}`,
+    );
+  const order = [...ticket.fields.keys()];
+  if (order.join() !== PRIVATE_FIELDS.filter((n) => order.includes(n)).join())
+    fail(
+      `fields out of order; put them in the order ${PRIVATE_FIELDS.join(', ')}`,
+    );
   const merged = {
     ...entry,
     fields: new Map([...entry.fields, ...ticket.fields]),
@@ -412,41 +444,23 @@ export function checkTicketFields(entry, body, fail, ctx) {
 
 // --- The order of the entries --------------------------------------------------------------------
 
-// Two sections, in this order. Scored entries go highest Score first, equal scores in id order.
-// Security entries have no public score, so they sit apart in id order, where their place says
-// nothing about the private score.
-export const SECTIONS = ['Risks', 'Security risks'];
-export const sectionOf = (e) => (isSecurity(e) ? 'Security risks' : 'Risks');
+// Scored entries go highest Score first, equal scores in id order. Security entries have no public
+// score, so they go last in id order, where their place says nothing about the private score.
 const scoreOf = (e) => Number(value(e, 'Score').match(/^\d+/)?.[0] ?? 0);
 const sortKey = (a, b) =>
-  SECTIONS.indexOf(sectionOf(a)) - SECTIONS.indexOf(sectionOf(b)) ||
-  (sectionOf(a) === 'Risks' ? scoreOf(b) - scoreOf(a) : 0) ||
+  isSecurity(a) - isSecurity(b) ||
+  (isSecurity(a) ? 0 : scoreOf(b) - scoreOf(a)) ||
   a.num - b.num;
-const place = (e) =>
-  sectionOf(e) === 'Risks' ? `${e.id} (score ${scoreOf(e)})` : e.id;
+const place = (e) => (isSecurity(e) ? e.id : `${e.id} (score ${scoreOf(e)})`);
 
 function checkSorted(register, at, fail) {
-  const heads = register.sections.filter((s) => SECTIONS.includes(s.name));
-  heads.forEach((s, k) => {
-    if (k && SECTIONS.indexOf(s.name) <= SECTIONS.indexOf(heads[k - 1].name))
-      fail(
-        at(s.line),
-        `"## ${s.name}" is out of order; the sections are "## ${SECTIONS.join('", then "## ')}", each at most once`,
-      );
-  });
-  for (const e of register.entries)
-    if (e.section !== sectionOf(e))
-      fail(
-        at(e.line),
-        `${e.id} is under "## ${e.section ?? '(no section)'}"; it belongs under "## ${sectionOf(e)}" (${FORMAT})`,
-      );
   const expected = [...register.entries].sort(sortKey);
   const i = register.entries.findIndex((e, k) => e !== expected[k]);
   if (i < 0) return;
   const e = expected[i];
   fail(
     at(e.line),
-    `${place(e)} is out of place; move it to just before ${place(register.entries[i])}. Entries go highest Score first and equal scores in id order; security entries go in id order in their own section`,
+    `${place(e)} is out of place; move it to just before ${place(register.entries[i])}. Rows go highest Score first and equal scores in id order, then security entries in id order`,
   );
 }
 
@@ -463,7 +477,7 @@ function checkLastAdded({ next, entries }, at, fail) {
   if (entry && entry.title !== last.title)
     fail(
       at(next.line),
-      `"last added" gives ${last.id} another title than its heading; write "last added: ${last.id} ${entry.title}"`,
+      `"last added" gives ${last.id} another name than its row; write "last added: ${last.id} ${entry.title}"`,
     );
 }
 
@@ -479,13 +493,9 @@ export function checkRisks({ root, fail, ruleIds, registerIds, skipLinks }) {
   if (!register.next)
     fail(
       RISKS,
-      'no "Next id: RISK-<NNN> (last added: RISK-<NNN> <title>)" line in the first 10 lines; add one above the first entry',
+      'no "Next id: RISK-<NNN> (last added: RISK-<NNN> <title>)" line in the first 10 lines; add one above the table',
     );
-  for (const n of register.badHeadings)
-    fail(
-      at(n),
-      `a "###" heading is a risk: "### RISK-<NNN> <title>"; ${FORMAT}`,
-    );
+  for (const p of register.problems) fail(at(p.line), p.message);
   const seen = new Map();
   for (const e of register.entries) {
     if (seen.has(e.id))
@@ -505,7 +515,7 @@ export function checkRisks({ root, fail, ruleIds, registerIds, skipLinks }) {
   for (const e of register.entries) {
     const where = (n) => `${at(n)}: ${e.id}`;
     const f = (w, msg) => fail(w, msg);
-    checkOrder(e, where, f);
+    checkCells(e, where, f);
     checkCommon(e, where, f, ctx);
     if (isSecurity(e)) checkSecurityEntry(e, where, f);
     else checkFullEntry(e, where, f, ctx);

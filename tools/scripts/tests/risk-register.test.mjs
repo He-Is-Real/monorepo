@@ -17,6 +17,12 @@ import {
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import {
+  registerText as register,
+  row as entry,
+  setCell,
+  table,
+} from './risk-table.mjs';
 import { tempFolder } from './temp-folder.mjs';
 
 const scripts = fileURLToPath(new URL('..', import.meta.url));
@@ -28,13 +34,6 @@ const CODE = 'src/store.ts';
 // Split so this file holds no marker itself.
 const MARK = (id) => `// risk${': '}${id}`;
 
-const entry = (id, title, fields) =>
-  [
-    `### ${id} ${title}`,
-    '',
-    ...fields.map(([k, v]) => `- ${k}: ${v}`),
-    '',
-  ].join('\n');
 const FULL = [
   [
     'What could happen',
@@ -54,26 +53,6 @@ const FULL = [
   ['Raised', '2026-01-01'],
   ['Last reviewed', '2026-01-02'],
 ];
-// Entries go under "## Risks" or "## Security risks" by their Category.
-const SECTION = (text) =>
-  /- Category: security/.test(text) ? 'Security risks' : 'Risks';
-const register = (next, ...entries) => {
-  const last = `RISK-${String(Number(next.slice(-3)) - 1).padStart(3, '0')}`;
-  const title =
-    entries.join('\n').match(new RegExp(`^### ${last} (.*)$`, 'm'))?.[1] ??
-    'A deleted risk';
-  return [
-    '# Risk register',
-    '',
-    `Next id: ${next} (last added: ${last} ${title})`,
-    '',
-    ...['Risks', 'Security risks'].flatMap((name) => [
-      `## ${name}`,
-      '',
-      ...entries.filter((e) => SECTION(e) === name),
-    ]),
-  ].join('\n');
-};
 const GOOD = register(
   'RISK-002',
   entry('RISK-001', 'One copy of the store', FULL),
@@ -96,12 +75,8 @@ const write = (root, file, text) => {
   writeFileSync(join(root, file), text);
 };
 const read = (root, file) => readFileSync(join(root, file), 'utf8');
-const set = (root, field, from, to, file = REGISTER) => {
-  const text = read(root, file);
-  const old = `- ${field}: ${from}`;
-  assert.ok(text.includes(old), `${file} has no "${old}"`);
-  write(root, file, text.replace(old, to === null ? '' : `- ${field}: ${to}`));
-};
+const set = (root, field, from, to) =>
+  write(root, REGISTER, setCell(read(root, REGISTER), field, from, to));
 
 // A copy of the good fixture with GOOD as the register and CODE marked for RISK-001.
 const repo = () => {
@@ -167,23 +142,46 @@ test('a register with a full entry and its marker passes', () => {
 });
 
 const entryFailures = [
+  ['a missing field', (r) => set(r, 'Severity', '4', ''), 'missing Severity'],
   [
-    'a missing field',
-    (r) => set(r, 'Severity', '4', null),
-    'missing "Severity:"',
+    'columns out of order',
+    (r) =>
+      write(
+        r,
+        REGISTER,
+        GOOD.replace('| Score | Severity |', '| Severity | Score |'),
+      ),
+    "the table's columns must be ID, Risk, Score, Severity",
   ],
   [
-    'fields out of order',
-    (r) => {
-      set(r, 'Category', 'data loss', null);
-      set(r, 'Status', 'accepted', 'accepted\n- Category: data loss');
-    },
-    'fields out of order',
+    'a row with a cell too many',
+    (r) =>
+      write(
+        r,
+        REGISTER,
+        GOOD.replace('everyone with a card', 'everyone | with a card'),
+      ),
+    'RISK-001 has 18 cells and the table has 17 columns',
   ],
   [
-    'an unknown field',
-    (r) => set(r, 'Status', 'accepted', 'accepted\n- Owner: someone'),
-    'unknown field "Owner:"',
+    'a row whose anchor names another risk',
+    (r) => write(r, REGISTER, GOOD.replace('id="risk-001"', 'id="risk-002"')),
+    "a risk's row starts with",
+  ],
+  [
+    'a second table of risks',
+    (r) =>
+      write(
+        r,
+        REGISTER,
+        `${GOOD}\n## More\n\n${table(entry('RISK-001', 'Another', FULL))}`,
+      ),
+    'a second table of risks',
+  ],
+  [
+    'no table',
+    (r) => write(r, REGISTER, GOOD.replace(/^\|.*$/gm, '')),
+    'no table with the columns ID, Risk',
   ],
   [
     'a category not on the list',
@@ -339,7 +337,7 @@ const entryFailures = [
         REGISTER,
         GOOD.replace('added: RISK-001 One copy', 'added: RISK-001 Two copies'),
       ),
-    'gives RISK-001 another title',
+    'gives RISK-001 another name',
   ],
   [
     'last added that is not the id below Next id',
@@ -362,9 +360,9 @@ const entryFailures = [
     'Last reviewed "2026-99-99"',
   ],
   [
-    'a heading that is not a risk',
-    (r) => write(r, REGISTER, `${GOOD}\n### Notes\n`),
-    'a "###" heading is a risk',
+    'a risk as a heading',
+    (r) => write(r, REGISTER, `${GOOD}\n### RISK-001 One copy\n`),
+    'a risk is a row of the one table, not a heading',
   ],
   [
     'a marker naming a missing entry',
@@ -421,14 +419,33 @@ const scored = (id, severity, probability, extra = []) =>
               : [k, v],
     ).concat(extra),
   );
-const ordered = (...entries) =>
-  [
-    '# Risk register',
-    '',
-    'Next id: RISK-009 (last added: RISK-008 A deleted risk)',
-    '',
-    ...entries,
-  ].join('\n');
+const ordered = (...rows) => register('RISK-009', ...rows);
+
+test('a cell may hold an escaped bar, and wide column names count the same', () => {
+  const root = repo();
+  write(
+    root,
+    REGISTER,
+    GOOD.replace('everyone with a card', 'everyone \\\\| with a card').replace(
+      '| What could happen |',
+      '| What&nbsp;could&nbsp;happen&nbsp;&nbsp; |',
+    ),
+  );
+  passes(docsCheck(root));
+});
+
+test('--base: risks that were headings on the merge base keep their ids as rows', () => {
+  const root = gitRepo();
+  write(
+    root,
+    REGISTER,
+    '# Risk register\n\nNext id: RISK-002 (last added: RISK-001 One copy of the store)\n\n### RISK-001 One copy of the store\n\n- Status: accepted\n',
+  );
+  commit(root, 'headings');
+  git(root, 'tag', '-f', 'base');
+  write(root, REGISTER, GOOD);
+  passes(docsCheck(root, ['--base', 'base']));
+});
 
 test('entries sorted by score, equal scores by id, then security entries by id, pass', () => {
   const root = repo();
@@ -436,12 +453,10 @@ test('entries sorted by score, equal scores by id, then security entries by id, 
     root,
     REGISTER,
     ordered(
-      '## Risks\n',
       entry('RISK-001', 'One copy of the store', FULL),
       scored('RISK-005', 2, 4),
       scored('RISK-006', 4, 2),
       scored('RISK-003', 1, 1),
-      '## Security risks\n',
       entry('RISK-002', 'Security risk, details in project#12', SECURITY),
       entry(
         'RISK-004',
@@ -461,20 +476,12 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
   };
   const top = entry('RISK-001', 'One copy of the store', FULL);
   failsWith(
-    run('## Risks\n', scored('RISK-003', 1, 1), top),
+    run(scored('RISK-003', 1, 1), top),
     'RISK-001 (score 8) is out of place; move it to just before RISK-003 (score 1)',
   );
   failsWith(
-    run('## Risks\n', top, scored('RISK-006', 4, 2), scored('RISK-005', 2, 4)),
+    run(top, scored('RISK-006', 4, 2), scored('RISK-005', 2, 4)),
     'RISK-005 (score 8) is out of place; move it to just before RISK-006 (score 8)',
-  );
-  failsWith(
-    run(
-      '## Risks\n',
-      top,
-      entry('RISK-002', 'Security risk, details in project#12', SECURITY),
-    ),
-    'RISK-002 is under "## Risks"; it belongs under "## Security risks"',
   );
   const security = (id, ticket) =>
     entry(
@@ -483,18 +490,12 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
       SECURITY.map(([k, v]) => [k, k === 'Links' ? `project#${ticket}` : v]),
     );
   failsWith(
-    run(
-      '## Risks\n',
-      top,
-      '## Security risks\n',
-      security('RISK-004', 14),
-      security('RISK-003', 13),
-    ),
+    run(top, security('RISK-004', 14), security('RISK-003', 13)),
     'RISK-003 is out of place; move it to just before RISK-004',
   );
   failsWith(
-    run('## Security risks\n', '## Risks\n', top),
-    '"## Risks" is out of order',
+    run(security('RISK-002', 12), top),
+    'RISK-001 (score 8) is out of place; move it to just before RISK-002',
   );
 });
 
@@ -539,7 +540,7 @@ test('fails: a security entry with a detail field, a telling title or without it
       ['What could happen', 'a hole'],
       ...SECURITY,
     ]),
-    '"What could happen:" does not belong in a security entry',
+    '"What could happen" does not belong in a security entry',
   );
   failsWith(
     withEntry('Anyone can read captions', SECURITY),
@@ -614,7 +615,7 @@ test('--base: an entry added and deleted on one branch keeps its id used, beside
   write(root, REGISTER, register('RISK-004', first, ...added));
   passes(docsCheck(root, ['--base', 'base']));
   commit(root, 'add two');
-  write(root, REGISTER, read(root, REGISTER).replace(added[1], ''));
+  write(root, REGISTER, read(root, REGISTER).replace(`${added[1]}\n`, ''));
   assert.match(read(root, REGISTER), /last added: RISK-003 /);
   passes(docsCheck(root, ['--base', 'base']));
 });
