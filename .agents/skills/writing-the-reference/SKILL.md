@@ -108,7 +108,7 @@ Except: <the one allowed exception>
 1. The decision exists: a decided box in a decision doc, or an approval in chat.
 2. In one pull request with the code and its tests: rewrite or add the rule line (keep the id when changing it), add its Behaviour decisions row at the top, and delete any repeat elsewhere or replace it with the id.
 3. Set the old row's status to `replaced by <new id>` if this was its only rule; otherwise leave it `in force`.
-4. The pull request description says `Approved: <decision id>`; the reviewer checks the line says what was decided, no more and no less.
+4. The building-a-pull-request skill says how the pull request names the approval; the reviewer checks the line says what was decided, no more and no less.
 5. Check: run `pnpm docs:check` (add `--base origin/main` to check only what the branch changed, as CI does) and fix every message.
 
 ## Worked example

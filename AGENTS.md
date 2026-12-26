@@ -39,22 +39,26 @@ No agent (coding, reviewing or coordinating) decides these on its own:
 - API: OpenAPI contracts, routes, request and response payloads, status and error codes.
 - Behaviour: what users, moderators and admins see and can do, including legal texts, limits and what is
   public.
-- Risks: what goes in the risk register and how each risk is handled (PRIN-16).
+- Risks: what goes in the risk register and how each risk is handled (PRIN-17).
 
 How it works:
 
-- Build only changes the owner has approved (a decision doc or a direct answer). The PR body names that
-  approval for each such change, and the same PR records the new or changed rule in the reference.
+- Build only changes the owner has approved (a decision doc or a direct answer). When an agent
+  writes the PR, its body names that approval for each such change. The same PR records the new or changed
+  rule in the reference.
 - If you need a change the owner has not approved (a new field, a changed route or payload, different
   user-visible behaviour), stop and report it as a question with a recommendation. Do not build it.
 - Reviewer agents may block a merge or deployment and make suggestions, but a finding that would change
   any of these levels is labelled "Needs human input" and goes to the owner, not to the coding agent as an
   instruction. An unapproved change at these levels is a blocking finding.
 - Exempt: bug fixes that restore approved behaviour, tests, docs, and infrastructure that does not affect
-  these levels. Say so in the PR.
+  these levels. The PR needs no line about it.
 
 ## Rules everywhere
 
+- A change by someone outside the `@He-Is-Real/developers` team always needs a person's review (WORK-032).
+  Until a person on the team has reviewed its latest commit, never merge it or copy it into another pull
+  request. Never turn on auto-merge for it. Never approve any pull request on GitHub: you use a person's account.
 - Services never call each other. Each API connects to SurrealDB as its own least-privilege user
   (api-public-read is read-only). Do not merge services or share DB users.
 - Secrets come only from GCP Secret Manager: through `libs/secrets` (SDK, ADC) in our code, and through

@@ -92,5 +92,5 @@ A mockup on the page draws the site as it will look, so the owner judges the rea
 
 ## Afterwards
 
-- A decided answer is what the Behaviour decisions row and the pull request's "Approved:" line cite (its rows: the `writing-the-reference` skill).
+- A decided answer is what the Behaviour decisions row and an agent's pull request cite (its rows: the `writing-the-reference` skill).
 - The behaviour and direction lines that follow from a decision are written as the `writing-the-reference` skill says.

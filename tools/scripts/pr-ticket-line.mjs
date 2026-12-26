@@ -22,10 +22,13 @@ const lines = readFileSync(0, 'utf8')
   .split('\n')
   .map((line) => line.trim());
 
+// Left as the template or the message below shows it: <number>, <reason>, or an issue without its number.
+const UNFILLED = /<(number|reason)>|issue #(?!\d)/i;
+
 const found = lines.find(
   (line) =>
     new RegExp(`^(Closes|Part of) ${TICKET}\\d+\\b`, 'i').test(line) ||
-    /^No ticket: *[^\s<]/i.test(line),
+    (/^No ticket: *[^\s<]/i.test(line) && !UNFILLED.test(line)),
 );
 
 if (found) {
@@ -37,6 +40,7 @@ if (found) {
   Part of ${TICKET}<number>    more pull requests follow
   No ticket: <reason>                     why it needs none
 
+From outside the team, give your public issue: "No ticket: public issue #<number>" (CONTRIBUTING.md).
 Planned work, anything visitors or staff would notice, and every security fix need a ticket.
 Edit the description, then re-run this job, or push a commit if you can't: it reads the description afresh.`);
   process.exit(1);
