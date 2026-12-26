@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { retryOnConflict, runQuery, SURREAL } from '@heisreal/database';
+import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { STORY_FILTERS_LET, storyFiltersWhere } from '@heisreal/story-filters';
 import type { RecordId, Surreal } from 'surrealdb';
 import {
@@ -138,8 +139,8 @@ function formatCountsSql(state: ListState): string {
 }
 
 /**
- * One story under review (task 3.2): what the public would see, its files' processing state, and
- * its status log with moderators' notes and, on a moderator's entry, the staff member's email
+ * One story under review (task 3.2): what the public would see, its files' processing state, the
+ * transcript of the file it uses now (never the captions, REQ-TRN-021), and its status log with moderators' notes and, on a moderator's entry, the staff member's email
  * (Joel 2026-11-17); never an entry's user id (`by`). Of the person, beyond their byline,
  * only what an Admin gets: the email and IP address it was sent with (block list).
  */
@@ -158,7 +159,8 @@ const STORY_SQL = `
     IF image != NONE {
       object::extend(image.file.{ width, height, processing },
         { path: record::id(image.file) })
-    } AS image
+    } AS image,
+    IF mediaFile != NONE { mediaFile.transcript } AS transcript
   FROM $s;
   SELECT id, action, status, actor, comment, staffEmail, at,
     IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
@@ -214,6 +216,7 @@ export interface StoryRow {
     height: number;
     processing?: Opt<string>;
   }>;
+  transcript?: Opt<TranscriptParagraph[]>;
 }
 
 export interface EntryRow {
