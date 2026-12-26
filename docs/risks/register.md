@@ -144,7 +144,7 @@ the owner's newer words, or deleted, in the same pull request.
 ### RISK-002 A stolen user-API database login could erase accounts
 
 - What could happen: because the user API's database login may erase any account, someone who stole it could erase accounts, losing their videos and pictures for good
-- Who it affects: anyone with an account; the thief could also read account ids and agreement dates, but no private drafts
+- Who it affects: anyone with an account
 - Category: data loss
 - Severity: 5
 - Probability: 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager)
