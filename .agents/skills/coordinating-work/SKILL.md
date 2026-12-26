@@ -58,6 +58,7 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
   database, API or behaviour change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
+- A pull request with an open question under "Needs human input" waits for the answer.
 - Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
   blocker, or touches production or real data.
 

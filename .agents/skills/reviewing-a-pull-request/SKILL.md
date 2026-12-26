@@ -2,8 +2,8 @@
 name: reviewing-a-pull-request
 description: >
   The method for an independent pre-merge review of a pull request in this repository: how to ask for it,
-  staying read-only, who can reach what, the passes in order (summary, stated rules, bugs, history,
-  comments, CRAP scores, security and data protection), confidence scores, what is not a finding, and the report shape.
+  staying read-only, who can reach what, the passes in order (code before description, stated rules, bugs, history,
+  comments, CRAP scores, security and data protection, the description's claims), confidence scores, what is not a finding, and the report shape.
   Use whenever you review a pull request, or brief another agent or tool (for example Gemini) to review one.
   Not for building or fixing the code (building-a-pull-request).
 ---
@@ -50,10 +50,14 @@ stored keys.
 
 Read every changed file in full, not only the changed lines, and search for callers of changed functions.
 
-1. Summarise the change.
+1. Read the ticket and the code first, and note what you find before you open the description or the commit
+   messages (PRIN-16). `gh pr diff <number>` shows the code. This prints only the ticket line:
+   `gh pr view <number> --json body --jq '.body' | grep -iE '^(Closes|Part of|No ticket:)'`.
+   Where a review recipe or plugin gives its reviewers the description, leave it out.
 2. Check the stated rules, and quote each rule you cite. Include the ticket line: a `No ticket:` reason on a
    change that needs a ticket (root `AGENTS.md`) is a finding. When the ticket is labelled `security`, public text
    that shows how to abuse the hole is a finding: send it to whoever asked for the review, never as a comment.
+   A line in `docs/product/behaviour/` that no person approved is a blocking finding (WORK-031).
 3. Scan for real bugs.
 4. Read the history of the changed code.
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
@@ -72,9 +76,12 @@ Read every changed file in full, not only the changed lines, and search for call
    protection on every sibling path; inputs a checker and its consumer read differently; error paths that
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
    infrastructure grants; pipeline trust; size, count and time limits; cost.
-8. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
-9. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
-   under "Lower confidence".
+8. Now read the description and the commit messages, and check each claim: the code does it, a test proves it,
+   and the owner's words on the "Approval:" line cover it. A claim the code does not bear out is a finding. Drop
+   an earlier finding only when the code, not the description, shows it is not real.
+9. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
+10. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
+    under "Lower confidence".
 
 A claim of passing tests or new behaviour without evidence is a finding.
 

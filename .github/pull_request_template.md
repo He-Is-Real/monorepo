@@ -1,25 +1,30 @@
-## Ticket
+<!-- Fill in a copy. Delete each comment, and each section with nothing to say. This text becomes the commit
+message, which is public and can't be changed after the merge. -->
 
-<!-- Required; CI checks it. Keep one line: "Closes" when this finishes the ticket, "Part of" when more pull
-requests follow, or "No ticket: <reason>". The root AGENTS.md says which changes need a ticket. -->
+<!-- One to three sentences: what is different now, for whom, and why. -->
+
+<!-- CI checks the next line. "Part of" when more pull requests follow, or "No ticket: <reason>". -->
 
 Closes He-Is-Real/project#
 
-## What
+Approval: <!-- For each database, API or behaviour change: the decision id and the owner's words. Otherwise "none needed: <the exemption in AGENTS.md>". -->
 
-<!-- What does this PR change? -->
+## What changed
 
-## Why
+<!-- Only what the lines above and the diff don't show: decisions, side effects, removals. -->
 
-<!-- The problem it solves or the decision it implements. -->
+## How it was tested
 
-## How to test
+<!-- What proves it. For a bug, the test that failed before the fix. Each deleted test. Not the commands CI runs. -->
 
-<!-- Commands or steps a reviewer can run. -->
+Not tested: <!-- What, and why. Or "nothing left out". -->
 
-## Checklist
+## Needs human input
 
-- [ ] `pnpm nx affected -t lint test build typecheck validate` passes
-- [ ] No secrets committed (passwords/keys live in GCP Secret Manager only)
-- [ ] GDPR: any new personal or Article 9 data is covered by consent and the erasure/retention map
-- [ ] Docs updated (README / runbooks) if behaviour or setup changed
+<!-- "Owner:" or "Engineer:", then the question. The pull request waits for the answer. -->
+
+## Assumptions to review
+
+<!-- Each guess, and what it means for a person or the data. -->
+
+<!-- Last line: the label from WORK-008. -->

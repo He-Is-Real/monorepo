@@ -2,7 +2,7 @@
 
 Who: every developer and agent working in this repository. The rules in `AGENTS.md` are not repeated here.
 Data: none.
-Next id: WORK-031
+Next id: WORK-032
 
 ## Branches and worktrees
 
@@ -19,6 +19,9 @@ Next id: WORK-031
 - **WORK-007** Pull requests merge by squash only, so the pull-request title becomes the commit title and is one clear, plain sentence. [PL-MARKS]
 - **WORK-008** A pull-request body and a doc footer written by an agent end with `Claude Code <model> <version> (<thinking mode>) on behalf of <developer's name>`, with the other tool's name in place of Claude Code. [PL-Q5]
 - **WORK-009** Nobody cuts a review, a test or a step to fit a schedule; unfinished work pauses with clean branches and a note of what is in flight. [PL-MARKS]
+
+- **WORK-031** An agent adds or changes a line in `docs/product/behaviour/` only when a person approved what it says, or to shorten or merge lines without changing their meaning. An agent's assumption stays in the pull request. [PD2]
+  Why: a guess written as a rule looks approved to everyone who reads it later.
 
 ## Data before production
 
