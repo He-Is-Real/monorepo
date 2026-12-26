@@ -138,7 +138,7 @@ Applies: every website page, API, service and route open to the internet, new on
 
 ## PRIN-16 The owner decides risks
 
-No agent adds a risk or decides how one is handled. Every addition to the risk register, and every change to a risk's scores, treatment, decision or review, merges only after the owner reviews it.
+Every addition to the risk register, every change that accepts a risk, and every change to an accepted risk's words, scores or review merges only once the owner has approved it. No agent decides how a risk is handled.
 Why: an agent that records a risk can leave a bug unfixed; only the owner decides what stays broken or at risk.
 Applies: the risk register, accepted bugs and risks, and every agent that builds, reviews or coordinates.
 [RR13]

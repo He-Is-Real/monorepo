@@ -67,7 +67,7 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 
 - The ticket line, on a line of its own (root `AGENTS.md`, the tickets at the top). CI fails without it.
 - What changed and why.
-- The approval for each database, API or behaviour change, by decision id with its words.
+- The approval for each database, API, behaviour or risk change, by decision id with its words.
 - How it was tested: the real commands and their results.
 - "Assumptions to review": every assumption made.
 - "Design concerns", when you saw architecture worth revisiting while it is cheap.

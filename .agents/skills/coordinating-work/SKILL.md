@@ -50,13 +50,13 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 - Each review round is a new task that carries the original brief, earlier findings, the responses and any
   unresolved objection.
-- A reviewer finding that would change the database, the API or behaviour is a question for the owner, not
-  an instruction to a builder.
+- A reviewer finding that would change the database, the API, behaviour or a risk is a question for the owner,
+  not an instruction to a builder.
 
 ## Merging
 
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
-  database, API or behaviour change is one the owner approved and the pull request does not go beyond.
+  database, API, behaviour or risk change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
 - Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
   blocker, or touches production or real data.
