@@ -13,7 +13,7 @@ import type { SecretsService } from '@heisreal/secrets';
  *   other language Bunny lists;
  * - leaving published (Send back, Hide, Reject, Edit, the site hiding it) deletes every language
  *   Bunny lists;
- * - a transcript that arrives after approval (TC7) is uploaded at once;
+ * - a transcript that arrives after an Admin's Approve anyway is uploaded at once;
  * - the nightly housekeeping run repairs anything a failed call left (TC15 B).
  * Each is done by the service that changed the story, in the same request, after the change is
  * saved (TC14 A: no service calls another). A failure never undoes the change: it is one ERROR

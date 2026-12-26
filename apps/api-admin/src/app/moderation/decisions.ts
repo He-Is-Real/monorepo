@@ -120,7 +120,7 @@ export function parseNote(body: unknown, field: string): string {
   return note;
 }
 
-/** Approve and Show again: `approveAnyway` (Admin only) skips the processing wait. */
+/** Approve and Show again: `approveAnyway` (Admin only) skips the waits for processing and the transcript. */
 export function parseAnyway(body: unknown): boolean {
   if (body === undefined || body === null) return false;
   if (typeof body !== 'object' || Array.isArray(body)) {
@@ -178,6 +178,18 @@ export function decisionProblem(err: unknown): unknown {
     return new ConflictException({
       code: 'media_still_processing',
       message: 'The story’s files are still being processed',
+    });
+  }
+  if (/\btranscript_not_ready:/.test(message)) {
+    return new ConflictException({
+      code: 'transcript_not_ready',
+      message: 'The story’s transcript is still being made',
+    });
+  }
+  if (/\btranscript_unavailable:/.test(message)) {
+    return new ConflictException({
+      code: 'transcript_unavailable',
+      message: 'The story’s transcript couldn’t be made',
     });
   }
   if (isMediaNotReadyError(err)) {

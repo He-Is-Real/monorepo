@@ -614,6 +614,48 @@ describe('moderation, the decisions (api-admin)', () => {
     ).toEqual([true]);
   });
 
+  it.each(['transcript_not_ready', 'transcript_unavailable'])(
+    'a video with no transcript: a Moderator is refused with %s, an Admin approves or shows it anyway and the entry says so (REQ-TRN-015, REQ-TRN-025, REQ-MOD-091, REQ-MOD-093)',
+    async (code) => {
+      const { id, video } = await sentVideo();
+      await processed(await t.service('workflow'), id, { transcribed: false });
+      if (code === 'transcript_not_ready') {
+        await run(
+          await t.service('workflow'),
+          `RETURN fn::media::queue_job(type::record('storyFile', $video), 'transcribe', 'submitted')`,
+          { video },
+        );
+      }
+      const skipped = () =>
+        rows(
+          admin,
+          `SELECT VALUE currentStatus.skippedMediaWait FROM type::record('story', $id)`,
+          { id },
+        );
+      for (const [what, before] of [
+        ['approve', 'pending'],
+        ['show', 'hidden'],
+      ] as const) {
+        const { tag } = await open(id);
+        const refused = await decide(id, what, tag);
+        expect([refused.status, refused.body.code]).toEqual([409, code]);
+        expect(await statusOf(migrator, id)).toBe(before);
+        const asked = await decide(id, what, tag, { approveAnyway: true });
+        expect([asked.status, asked.body.code]).toEqual([403, 'role_required']);
+        expect(
+          (await decide(id, what, tag, { approveAnyway: true }, ADMIN)).status,
+        ).toBe(200);
+        expect(await skipped()).toEqual([true]);
+        if (what === 'approve') {
+          const hidden = await decide(id, 'hide', (await open(id)).tag, {
+            reason: NOTE,
+          });
+          expect(hidden.status).toBe(200);
+        }
+      }
+    },
+  );
+
   // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
   // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
   it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096)', async () => {

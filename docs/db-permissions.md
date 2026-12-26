@@ -185,8 +185,11 @@ their fence (see "Transactions").
     pending or rejected, or "show again" from hidden) is refused while an upload link for the story's video,
     audio file or picture could still be used (its row's `at` or `renewedAt` plus the link's length,
     `fn::upload::link_lifetime`: 1 hour, a picture 10 minutes; `media_recently_uploaded:`, with the
-    time it can be approved) or a media job for those files is open (`media_still_processing:`). An
-    Admin may approve anyway while the media is still being processed: api-admin sets
+    time it can be approved) or a check or render job for those files is open
+    (`media_still_processing:`), or its video or audio file has no transcript
+    (`fn::story::transcript_wait`, TC21: `transcript_not_ready:` while its transcribe job may still be
+    answered, else `transcript_unavailable:`). An
+    Admin may approve anyway, except during the upload cooldown: api-admin sets
     `skippedMediaWait` (roles live in Clerk), which the database accepts only on a moderator's
     approval that the wait would refuse, and never for the upload cooldown (Joel
     2026-11-11: `media_recently_uploaded:` stands). The system's
@@ -361,7 +364,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   drafts in the index moved published stories' scores. Specs: `story-search`.
 - **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3): every
   media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`,
-  `transcribe`: never waited for by an approval or counted as "a problem on our side", TC7),
+  `transcribe`: never counted as "a problem on our side"),
   `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `submitted`, `picture_changed`,
   `resent`, `rendered`), `queuedAt`, `sentAt`, `sends`, `failures`, `lastError` (a short code),
   `madeFile` (a render job's new Bunny video, made before its row; housekeeping never deletes it

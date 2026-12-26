@@ -305,7 +305,8 @@ const fileOf = (story: Pick<ModerationStory, 'primaryFormat'>) =>
 /**
  * Why a decision didn't go through, in plain words (Joel, 2026-11-09: never codes), and what the
  * page does next: `refresh` when the story moved on (the first decision wins), `anyway` when
- * an Admin may approve anyway (only while the media is still being processed).
+ * an Admin may approve anyway (only while the media is still being processed or has no
+ * transcript).
  */
 export interface Refusal {
   message: ReactNode;
@@ -334,25 +335,14 @@ export function decisionRefusal(
   return { message: moderationProblem(err) };
 }
 
-/** api-admin's refusal codes (and a story gone), in words; null for any other problem. */
-function problemRefusal(
+/** Why the story can't be approved yet, or only by an Admin; null when no wait refused it. */
+function waitRefusal(
   err: ApiUserProblem,
   what: string,
   verb: string,
 ): Refusal | null {
   const p = err.problem as { code?: string; availableAt?: string };
   switch (p.code) {
-    case 'already_decided':
-      return {
-        message: 'Another moderator has already decided this story.',
-        refresh: true,
-      };
-    case 'wrong_status':
-      return {
-        message:
-          'This story changed since you opened it. Here it is as it is now.',
-        refresh: true,
-      };
     case 'media_recently_uploaded':
       return {
         message: p.availableAt
@@ -364,9 +354,42 @@ function problemRefusal(
         message: `The ${what} is still being processed. Try again in a few minutes.`,
         anyway: true,
       };
+    case 'transcript_not_ready':
+      return {
+        message:
+          'The transcript is still being made. Try again in a few minutes.',
+        anyway: true,
+      };
+    case 'transcript_unavailable':
+      return {
+        message: `The transcript couldn’t be made, so only an Admin can ${verb}.`,
+        anyway: true,
+      };
     case 'media_not_ready':
       return {
         message: `The ${what} hasn’t finished processing, so you can’t ${verb} yet.`,
+      };
+  }
+  return null;
+}
+
+/** api-admin's refusal codes (and a story gone), in words; null for any other problem. */
+function problemRefusal(
+  err: ApiUserProblem,
+  what: string,
+  verb: string,
+): Refusal | null {
+  switch ((err.problem as { code?: string }).code) {
+    case 'already_decided':
+      return {
+        message: 'Another moderator has already decided this story.',
+        refresh: true,
+      };
+    case 'wrong_status':
+      return {
+        message:
+          'This story changed since you opened it. Here it is as it is now.',
+        refresh: true,
       };
     case 'picture_changed_at_bunny':
       // Joel, 2026-11-17: approve anyway can't fix it; sending it back can.
@@ -384,6 +407,8 @@ function problemRefusal(
         message: err.problem.errors?.[0]?.message ?? 'Check your note.',
       };
   }
+  const wait = waitRefusal(err, what, verb);
+  if (wait) return wait;
   if (err.status === 404) {
     return {
       message: 'This story is no longer here. It may have been deleted.',

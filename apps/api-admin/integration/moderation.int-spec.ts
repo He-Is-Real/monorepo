@@ -107,7 +107,7 @@ describe('moderation, the read side (api-admin)', () => {
          image = { file: type::record('storyFile', $picture) };`,
       { video: VIDEO, picture: PICTURE },
     );
-    await processed(workflow, 'ann_video');
+    await processed(workflow, 'ann_video', { transcribed: false });
     await submit(ann, 'ann_video');
 
     // Bob's is sent back with a note and sent again: it goes to the back of the queue.
