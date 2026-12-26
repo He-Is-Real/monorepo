@@ -250,25 +250,27 @@ Not drilled end to end yet; the drill covers each step except importing into a l
 
 Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are restoring.
 
-1. Stop writes to the database (through OpenTofu, like every cloud change). Pause the nightly clean-up
-   first: `gcloud scheduler jobs pause housekeeping --location europe-west2 --project <project>`. It would
-   delete videos whose stories the backup doesn't have. An OpenTofu apply may start it again, so check
-   after each one that it is still paused.
+1. Take the site offline and stop writes to the database (through OpenTofu, like every cloud change). In the
+   same change set `housekeeping`'s `dry_run = true` in that environment's `gcp` root: the nightly clean-up
+   would delete files whose stories the backup doesn't have. Then check that no run started before it is
+   still going: `gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`.
 2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
-   the real endpoint, then point the services at it (OpenTofu). Never import over a database that has data.
+   the real endpoint. Never import over a database that has data. Don't point any service at it yet: it
+   still holds the published stories of people who have since deleted their account.
 4. Replay every erasure since the backup (the drill's step 7). This is required: people who
    deleted their account must stay deleted. Accounts erased because they never agreed to the terms are not
    in that search: they hold no stories, and the nightly clean-up erases them again.
-5. Run the schema migration so the schema matches main. A plain cluster apply shows no diff
-   (the migrations haven't changed), so force the Job to run again:
+5. Run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
+   no diff (the migrations haven't changed), so force the Job to run again:
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
    read the plan, `tools/scripts/tf.sh cluster apply cluster.plan`, then check the new Job
    completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`).
-6. Bring the services back and check the site.
-7. Decide what happens to videos uploaded after the backup, then start the nightly clean-up again
-   (`gcloud scheduler jobs resume housekeeping`, with the same options as in step 1). Its first run deletes
-   every story video over 48 hours old that no story in the restored database shows, for good.
+6. Only when steps 4 and 5 have finished: point the services at the restored database (OpenTofu), bring the
+   site back and check it.
+7. Decide what happens to videos, audio and pictures uploaded after the backup. The clean-up's log lists what
+   it would delete. Then set `dry_run` back to `false`: from the next night it deletes them for good, up to
+   `max_deletions` of each kind a night.
 
 ## Results of the last drill (2026-11-22)
 
