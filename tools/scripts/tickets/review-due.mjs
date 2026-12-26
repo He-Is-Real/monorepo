@@ -4,7 +4,9 @@
 //   node review-due.mjs [--dry-run] [--root <monorepo checkout>] [--repo <owner/name>] [--today YYYY-MM-DD]
 //
 // A risk is due when its Review date has passed, or the ticket named in "when project#N is done" is
-// closed, by a pull request or by hand; a Last reviewed on or after that date clears it (reviewDue).
+// closed, by a pull request or by hand. It is also due when a ticket its Links name closed as completed:
+// the risk may be gone. A ticket closed as "not planned" is an accepted bug, and its entry stays (TK9).
+// A Last reviewed on or after the due date clears it.
 // Each risk has at most one review ticket ever, found in any state by the marker its text starts with, or by its
 // title "Risk review: RISK-NNN". The job opens it when there is none and reopens it when it is closed and the risk is due. It
 // comments once each time the risk falls due, keyed by the due date, never once a day.
@@ -38,7 +40,29 @@ function closedOn(client, entries) {
   return closed;
 }
 
-const why = (entry, due) => {
+/** The first ticket the entry links that closed as completed after the owner last looked. */
+function finished(entry, tickets) {
+  const linked = new Set(
+    [...value(entry, 'Links').matchAll(/\bproject#(\d+)/g)].map((m) =>
+      Number(m[1]),
+    ),
+  );
+  return tickets
+    .filter(
+      (t) =>
+        linked.has(t.number) &&
+        t.state === 'closed' &&
+        t.state_reason === 'completed' &&
+        t.closed_at,
+    )
+    .map((t) => ({ number: t.number, on: t.closed_at.slice(0, 10) }))
+    .filter((t) => value(entry, 'Last reviewed') < t.on)
+    .sort((a, b) => a.on.localeCompare(b.on) || a.number - b.number)[0];
+}
+
+const why = (entry, due, done) => {
+  if (done)
+    return `project#${done.number}, which the entry links, closed as completed on ${due}, so the risk may be gone.`;
   const t = value(entry, 'Review').match(REVIEW_TICKET);
   return t
     ? `Its review was due when project#${t[1]} was done; that ticket closed on ${due}.`
@@ -46,17 +70,17 @@ const why = (entry, due) => {
 };
 
 // Said once each time the risk falls due: as the body of a new ticket, or as a comment.
-const dueText = (entry, due) =>
+const dueText = (entry, due, done) =>
   [
     marker(KIND, `${entry.id} due ${due}`),
-    `${entry.id} ${entry.title} is due for review. ${why(entry, due)} Last reviewed: ${value(entry, 'Last reviewed') || 'never'}.`,
+    `${entry.id} ${entry.title} is due for review. ${why(entry, due, done)} Last reviewed: ${value(entry, 'Last reviewed') || 'never'}.`,
     '',
     `Entry: ${entryLink(entry)}`,
     '',
-    "To do: ask the owner to review the risk. Then, in a pull request to He-Is-Real/monorepo, set its Review and Last reviewed to what the owner says, and quote the owner's words in the pull request. Close this ticket once that pull request merges; it reopens when the risk falls due again.",
+    "To do: ask the owner to review the risk. Then, in a pull request to He-Is-Real/monorepo, set its Review and Last reviewed to what the owner says, or delete the entry and its markers if the risk is gone, and quote the owner's words in the pull request. Close this ticket once that pull request merges; it reopens when the risk falls due again.",
   ].join('\n');
 
-function keepOne(client, entry, due, existing) {
+function keepOne(client, { entry, due, done }, existing) {
   const said = (t) =>
     t.body?.includes(marker(KIND, `${entry.id} due ${due}`)) ||
     client
@@ -66,7 +90,7 @@ function keepOne(client, entry, due, existing) {
     console.log(`${entry.id}: due ${due}; opening its review ticket`);
     client.open({
       title: titleOf(entry.id),
-      body: dueText(entry, due),
+      body: dueText(entry, due, done),
       labels: [LABEL.name],
     });
     return;
@@ -80,7 +104,7 @@ function keepOne(client, entry, due, existing) {
       `${entry.id}: due ${due}; #${existing.number} already says so`,
     );
   console.log(`${entry.id}: due ${due}; commenting on #${existing.number}`);
-  client.comment(existing.number, dueText(entry, due));
+  client.comment(existing.number, dueText(entry, due, done));
 }
 
 await runJob('review-due', () => {
@@ -91,18 +115,23 @@ await runJob('review-due', () => {
   const tickets = client.tickets();
   const closed = closedOn(client, entries);
   const due = entries
-    .map((e) => ({ entry: e, due: reviewDue(e, { today, closedOn: closed }) }))
+    .map((entry) => {
+      const due = reviewDue(entry, { today, closedOn: closed });
+      if (due) return { entry, due };
+      const done = finished(entry, tickets);
+      return { entry, due: done?.on, done };
+    })
     .filter((d) => d.due);
   console.log(
     `${entries.length} risks, ${due.length} due for review on ${today}`,
   );
   if (!due.length) return;
   ensureLabel(client, LABEL);
-  for (const { entry, due: date } of due) {
+  for (const risk of due) {
     // The oldest, if a person ever opened a second one by hand.
     const existing = tickets
-      .filter((t) => isReviewOf(t, entry.id))
+      .filter((t) => isReviewOf(t, risk.entry.id))
       .sort((a, b) => a.number - b.number)[0];
-    keepOne(client, entry, date, existing);
+    keepOne(client, risk, existing);
   }
 });

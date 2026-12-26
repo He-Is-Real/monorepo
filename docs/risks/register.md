@@ -1,10 +1,11 @@
 # Risk register
 
-Every risk and every bug ticket that still applies, open or decided, one entry each. The owner decides what
-goes in and how each risk is handled (PRIN-17): a pull request that adds an entry, accepts a risk, or
-changes or deletes an accepted entry merges only once the owner has approved it. No check proves that
-approval: ask the owner, then quote the owner's exact words and the date in the pull request. Anyone may fix
-a Links path that moved. `pnpm docs:check` checks every line below.
+Every risk that still applies, open or decided, and every bug the owner has accepted, one entry each. A bug
+nobody has accepted is only in its private ticket, never here. The owner decides what goes in and how each
+risk is handled (PRIN-17): a pull request that adds an entry, accepts a risk, or changes or deletes an
+accepted entry merges only once the owner has approved it. No check proves that approval: ask the owner, then
+quote the owner's exact words and the date in the pull request. Anyone may fix a Links path that moved.
+`pnpm docs:check` checks every line below.
 
 Next id: RISK-005 (last added: RISK-004 The database owner login and the backup login are trusted)
 
@@ -12,6 +13,7 @@ Next id: RISK-005 (last added: RISK-004 The database owner login and the backup 
 
 - Scales
 - Fields
+- When the owner accepts a bug
 - When a risk no longer applies
 - Order of the entries
 - Markers in the code
@@ -72,6 +74,16 @@ the other fields.
 When a review falls due (its date has passed, or a merged pull request closed its ticket), a pull request
 that touches the entry or its marked files fails until the owner has reviewed it: set a new Review and
 Last reviewed in that pull request. Change Last reviewed only when the owner has reviewed the risk.
+
+## When the owner accepts a bug
+
+1. Add its entry, with Status accepted and its ticket in Links. In that pull request write
+   `Part of He-Is-Real/project#<number>`: `Closes` would close the ticket as completed.
+2. Once that is merged, close the ticket as "not planned", with a link to the entry:
+   `gh issue close <number> -R He-Is-Real/project --reason "not planned" --comment "<link>"`.
+
+A linked ticket that closes as completed means the risk may be gone. A daily job in the project repository
+then asks for a review of the entry, in the risk's one review ticket.
 
 ## When a risk no longer applies
 

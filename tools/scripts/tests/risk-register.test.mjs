@@ -827,24 +827,6 @@ test("the file hook reads this repository's register, from any of its worktrees,
   }
 });
 
-test('the bug-ticket hook reminds the agent only for a bug ticket (RR14)', () => {
-  const hook = (command) =>
-    node('risk-hook.mjs', ['bug-ticket'], {
-      input: JSON.stringify({ tool_input: { command } }),
-    });
-  for (const command of [
-    'gh issue create -R He-Is-Real/project --label bug --title x',
-    'gh issue create --title x -l bug',
-    'gh issue create --label "security,bug" --title x',
-  ])
-    assert.match(hook(command).stdout, /risk register/, command);
-  for (const command of [
-    'gh issue create --label feature --title x',
-    'gh issue list --label bug',
-  ])
-    assert.equal(hook(command).stdout, '', command);
-});
-
 test('the pre-commit hook scans for secrets, then lists staged marked files with its own copy of the script', () => {
   const root = hookRepo();
   // A stand-in for gitleaks that says it ran, and fails when GITLEAKS_FAILS is set.

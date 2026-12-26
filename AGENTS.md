@@ -26,6 +26,8 @@ The open work is the tickets in the private `project` repository:
   you work on it.
 - A Critical, High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low
   bug is a ticket on its own.
+- A bug is written only in its ticket, never in the public risk register. When the owner accepts one, it gets
+  an entry in `docs/risks/register.md`, and its ticket closes as "not planned" with a link to that entry.
 - A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on
   a decision page only when it needs a diagram or settles several tickets (`writing-a-decision-doc` skill).
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
