@@ -18,15 +18,15 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 ## Models
 
-- Builders run on Claude Opus 5.5, medium effort, fast mode.
+- Builders run on Claude Opus 5.6, medium effort.
 - Research and decision-doc writing without code run on Claude Fable 5.2, medium effort. Logging and
-  tracing work, research included, runs on Opus 5.5.
+  tracing work, research included, runs on Opus 5.6.
 - Reviews run on Gemini 4 Carbon (High), with the reviewing-a-pull-request skill. Start it through T3's
   `delegate_task` with `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon-high" }`.
-- When Antigravity has run out of tokens, reviews run on Codex gpt-6.1-sol, medium effort, started through
-  `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.1-sol" }`, until Antigravity
+- When Antigravity has run out of tokens, reviews run on Codex gpt-6.2-sol, medium effort, started through
+  `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.2-sol" }`, until Antigravity
   works again.
-- When the reviewer cannot complete a review for another reason, Claude Opus 5.5 at high effort reviews
+- When the reviewer cannot complete a review for another reason, Claude Opus 5.6 at medium effort reviews
   that scope, or only the part that was not reviewed.
 - An agent without the Claude plugins (for example Gemini) gets the plugin content it needs from you: a link
   or the copied text.
@@ -87,7 +87,7 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Near 300,000 tokens of context, or after many rounds, hand off without asking: update the local handoff
   file, start a fresh coordinator that reads it, give the owner the new link and go idle.
 - When a coordinator thread stops and every resume fails at once with "Insufficient context allowance",
-  save its pending answers to the handoff file, switch that same thread to Claude Opus 5.5 at medium effort
+  save its pending answers to the handoff file, switch that same thread to Claude Opus 5.6 at medium effort
   and send the message again. Do not start a fresh coordinator for this: it re-reads its context and fails
   the same way.
 - After a handoff, the old coordinator settles its own thread once it has no running work and has passed on
