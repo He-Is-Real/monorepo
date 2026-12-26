@@ -12,6 +12,8 @@ allowBuilds:
 # Security floors for packages other dependencies pin below a fixed release
 # (Dependabot can't raise these itself). Remove once the parents catch up.
 overrides:
+  tslib: 2.9.1 # one copy only: surrealdb installs once per tslib version, and two copies' types don't match
+  semver@>=7.0.0 <7.8.6: ^7.8.6 # pinned by nx
   axios: ^1.20.0 # pinned by nx
   smol-toml: ^1.7.1 # pinned by nx
   brace-expansion@>=4.0.0 <5.0.12: ^5.0.12
