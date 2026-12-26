@@ -2,7 +2,7 @@
 
 Who: anyone deciding how the site, its services or its tools are built or run.
 Data: none.
-Next id: PRIN-17
+Next id: PRIN-18
 
 He Is Real Today is a faith-based website where everyday people share real stories of God in their lives, and anyone searching for answers about faith can read, watch and listen to them freely. It serves two audiences at once: people who want to share a story, and people who want to find one. It belongs to no denomination and is run by a registered charity in the UK.
 
@@ -26,6 +26,7 @@ Each opinion below is a position the project holds. A behaviour line, a directio
 - PRIN-14 No guards against harming your own browser
 - PRIN-15 Every public endpoint limits each caller
 - PRIN-16 Review the code before its description
+- PRIN-17 The owner decides risks
 
 ## PRIN-01 No preaching, no pressure
 
@@ -142,3 +143,10 @@ A reviewer reads the ticket and the code, and notes its findings, before it read
 Why: AI reviewers miss more security holes in [code described as safe](https://arxiv.org/abs/2603.18740), and agents' descriptions sometimes [claim changes that aren't there](https://arxiv.org/abs/2601.04886).
 Applies: every pull-request review, by any agent or tool.
 [PD4]
+
+## PRIN-17 The owner decides risks
+
+Every addition to the risk register, every change that accepts a risk, and every change to an accepted risk's words, scores or review merges only once the owner has approved it. No agent decides how a risk is handled.
+Why: an agent that records a risk can leave a bug unfixed; only the owner decides what stays broken or at risk.
+Applies: the risk register, accepted bugs and risks, and every agent that builds, reviews or coordinates.
+[RR13]

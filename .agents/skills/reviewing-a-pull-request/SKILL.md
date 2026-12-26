@@ -13,9 +13,9 @@ description: >
 Contents: Asking for a review · Limits · Who can reach what · Read first · Steps · Tests · Not a finding ·
 The report · Check.
 
-A reviewer may block a merge and make suggestions. A finding that would change the database, the API or
-behaviour is labelled "Needs human input" (root `AGENTS.md`, "The owner decides database, API and behaviour
-changes").
+A reviewer may block a merge and make suggestions. A finding that would change the database, the API,
+behaviour or a risk is labelled "Needs human input" (root `AGENTS.md`, "The owner decides database, API, behaviour
+and risk changes").
 
 ## Asking for a review
 

@@ -11,8 +11,8 @@ description: >
 
 # Building a pull request
 
-The rule that the owner decides database, API and behaviour changes is in the root `AGENTS.md`, "The owner
-decides database, API and behaviour changes". Follow it; this skill does not repeat it. Opinions are in
+The rule that the owner decides database, API, behaviour and risk changes is in the root `AGENTS.md`, "The owner
+decides database, API, behaviour and risk changes". Follow it; this skill does not repeat it. Opinions are in
 `docs/product/principles.md` and working agreements in `docs/process/working-agreements.md`.
 
 ## Steps
@@ -67,8 +67,8 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 
 - Copy `.github/pull_request_template.md` to a temp file, fill it in and pass it with `--body-file`. The
   template is the only list of what everyone writes. `gh pr create` does not show it when you pass a body.
-- An agent adds two things to it: under "What changed", the owner's approval of each database, API or
-  behaviour change (the decision id and their words; nothing when there is no such change), and the WORK-008
+- An agent adds two things to it: under "What changed", the owner's approval of each database, API,
+  behaviour or risk change (the decision id and their words; nothing when there is no such change), and the WORK-008
   label as the last line.
 - Aim for a few sentences on a small change and at most 400 words on a large one. The detail is in the code,
   the tests and the ticket.

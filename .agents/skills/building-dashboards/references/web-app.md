@@ -9,7 +9,7 @@ stats page adds the rest here.
 
 - The numbers a page shows, the route that serves them and who may open the page are behaviour and
   API changes. They need the owner's approval before they are built (`AGENTS.md`, "The owner decides
-  database, API and behaviour changes").
+  database, API, behaviour and risk changes").
 - Stats come from Axiom only, over the last 30 days (LG-8 in `docs/decisions/register.md`). A page
   shows no count older than that, and none from the database. A stats page that needs an older or
   exact count from the database (stories submitted, approved, removed) is a question for the owner
