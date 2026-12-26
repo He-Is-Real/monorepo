@@ -3,7 +3,8 @@
 // and see what the second run finds. Every write is also listed in state.writes.
 //
 // State: { issues: [{ number, title, body, state, closed_at? }], comments: { <number>: [{ id, body }] },
-//          labels: [names], fail?: 'read' | 'write', writes: [] }
+//          labels: [names], alerts?: { dependabot: [...], 'code-scanning': [...] },
+//          fail?: 'read' | 'write', writes: [] }
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const file = process.env.FAKE_GH_STATE;
@@ -36,6 +37,8 @@ if (method === 'GET') {
   if (state.fail === 'read') fail('HTTP 404: Not Found');
   let m;
   if (route === 'issues') out(state.issues);
+  else if ((m = route.match(/^(dependabot|code-scanning)\/alerts$/)))
+    out(state.alerts?.[m[1]] ?? []);
   else if (route === 'labels') out(state.labels.map((name) => ({ name })));
   else if ((m = route.match(/^issues\/(\d+)\/comments$/)))
     out(state.comments[m[1]] ?? []);

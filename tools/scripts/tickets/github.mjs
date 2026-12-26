@@ -1,5 +1,6 @@
 // The tickets in the private project repository, read and written through `gh api`, for the ticket
-// jobs (similar.mjs, review-due.mjs, security-fields.mjs). The project repository's workflows run them
+// jobs (similar.mjs, review-due.mjs, security-fields.mjs) and the security alert list
+// (vulnerability-alerts.mjs). The project repository's workflows run them
 // with its built-in token in GH_TOKEN; on a developer's machine `gh` uses their own sign-in. CI in this
 // public repository never runs them against the project repository: the tests put a fake `gh` first on
 // PATH.
@@ -51,9 +52,13 @@ export function github(repo, { dryRun = false, log = console.log } = {}) {
   return {
     repo,
     dryRun,
-    /** Every ticket, open and closed; pull requests left out. */
-    tickets: () =>
-      readAll('issues?state=all&per_page=100').filter((i) => !i.pull_request),
+    /** Every ticket, open and closed; pull requests left out. `query` adds filters, as `&labels=x`. */
+    tickets: (query = '') =>
+      readAll(`issues?state=all&per_page=100${query}`).filter(
+        (i) => !i.pull_request,
+      ),
+    /** The open alerts of one kind: `dependabot` or `code-scanning`. */
+    openAlerts: (kind) => readAll(`${kind}/alerts?state=open&per_page=100`),
     ticket: (n) => read(`issues/${n}`),
     comments: (n) => readAll(`issues/${n}/comments?per_page=100`),
     comment: (n, body) =>
@@ -119,13 +124,15 @@ export async function runJob(name, main) {
   }
 }
 
-/** --repo, --dry-run, --today, --root and --issue from argv; the rest stays in `words`. */
+/** --repo, --dry-run, --today, --root, --issue and --alerts-repo from argv; the rest stays in `words`. */
 export function parseArgs(argv) {
   const opts = { repo: DEFAULT_REPO, dryRun: false, words: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
-    else if (['--repo', '--today', '--root', '--issue'].includes(a)) {
+    else if (
+      ['--repo', '--today', '--root', '--issue', '--alerts-repo'].includes(a)
+    ) {
       if (argv[i + 1] === undefined) throw new JobError(`${a} needs a value`);
       opts[a.slice(2)] = argv[++i];
     } else opts.words.push(a);
