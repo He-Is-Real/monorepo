@@ -19,8 +19,13 @@ The open work is the tickets in the private `project` repository:
 - A ticket labelled `needs human input` waits for a human engineer's or the owner's review or input: its text
   says whose, and for what. Don't start it before that. Write "needs human input", never a person's name.
 - A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
-- A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
-  ticket on its own.
+- A bug's ticket says how bad it is on the scales in `docs/risks/register.md`, in this form:
+  `**Severity:** 5 × probability 1 = 5, Medium`. Score an older ticket that says only High, Medium or Low when
+  you work on it.
+- A Critical, High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low
+  bug is a ticket on its own.
+- A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on
+  a decision page only when it needs a diagram or settles several tickets (`writing-a-decision-doc` skill).
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
   has one of these on a line of its own, and CI fails without it: `Closes He-Is-Real/project#<number>`,
   `Part of He-Is-Real/project#<number>` when more PRs follow, or `No ticket: <reason>`.

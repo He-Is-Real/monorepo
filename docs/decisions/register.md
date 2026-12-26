@@ -5,6 +5,8 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| TK10 | 2026-12-26 | A bug's ticket is rated on the risk register's scales: severity times probability, and the score's word | AGENTS.md, .agents/skills/building-a-pull-request/SKILL.md | in force | ticket-system.html (Joel: "TK10 A") |
+| TK5 | 2026-12-26 | A bug that needs an answer is a ticket with its options; a script gathers them on one page | AGENTS.md, .agents/skills/writing-a-decision-doc/SKILL.md | in force | ticket-system.html (Joel: "TK5 A") |
 | SCN-1 | 2026-12-26 | Leaving LTS also counts VulnCheck's list or EPSS of 10% or more, unless our use is shown unaffected | AGENTS.md | in force | security-scanning.html (Joel: "SCN-1 B") |
 | RR16 | 2026-12-26 | The user API's database login may still erase any account; RISK-002 is accepted at severity 5 | docs/risks/register.md | in force | risk-register.html (Joel: "severity 5 is fine", "RR16 A") |
 | RR15 | 2026-12-26 | No check proves the owner approved a risk change; the written rule is enough | docs/risks/register.md | in force | risk-register.html (Joel: "RR15 C this is an exception to my preference for determinism") |
