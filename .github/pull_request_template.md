@@ -1,6 +1,9 @@
-## Linked issue
+## Ticket
 
-Closes #<!-- issue number (required) -->
+<!-- Required; CI checks it. Keep one line: "Closes" when this finishes the ticket, "Part of" when more pull
+requests follow, or "No ticket: <reason>". The root AGENTS.md says which changes need a ticket. -->
+
+Closes He-Is-Real/project#
 
 ## What
 

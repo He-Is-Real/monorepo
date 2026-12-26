@@ -1636,7 +1636,7 @@ describe('video and audio uploads', () => {
       expect(await approvalPasses(video)).toBe(true);
     });
 
-    it('accepted gap, waiting for Joel (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval', async () => {
+    it('accepted gap, needs human input (RE-5): a set call whose fetch was in time but whose save lands after a later send’s read-back is caught by the approval check when it lands before approval', async () => {
       const { id, video, version } = await sentWithPictureThenChanged('xom');
       // Send 1 asks for picture B; Bunny fetches it in time, then holds the save past the budget.
       const { refused, call: send1 } = await sendHeldPastBudget(

@@ -10,7 +10,7 @@ Last checked: 2026-10-25.
 
 From a fresh machine to `pnpm nx run-many -t lint test build typecheck` and a local OpenTofu plan:
 
-1. **Accounts:** ask Joel for a GitHub invite to the `He-Is-Real` organisation (team
+1. **Accounts:** ask the owner for a GitHub invite to the `He-Is-Real` organisation (team
    `developers`) and a `@heisreal.today` Google identity. The organisation only accepts
    `heisreal.today` identities in GCP (`infra/terraform/README.md`, "Lessons learned").
 2. **Git:** set up a GPG signing key and add it to GitHub; `main` only accepts signed commits

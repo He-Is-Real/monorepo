@@ -8,6 +8,9 @@ Thanks for your interest in He Is Real Today.
 first, and wait for a maintainer to agree it's wanted before writing code. Pull requests without a
 linked issue will be closed.
 
+Our own tickets are in a private repository, so a check asks for a line you may not have a number for.
+Write `No ticket: public issue #<number>` in the description, with your issue's number.
+
 ## What happens to your pull request
 
 - Only members of the `@He-Is-Real/developers` team can push to this repository or merge.
