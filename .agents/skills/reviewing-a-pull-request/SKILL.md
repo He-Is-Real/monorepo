@@ -77,8 +77,10 @@ Read every changed file in full, not only the changed lines, and search for call
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
    infrastructure grants; pipeline trust; size, count and time limits; cost.
 8. Now read the description and the commit messages, and check each claim: the code does it, a test proves it,
-   and the owner's words on the "Approval:" line cover it. A claim the code does not bear out is a finding. Drop
-   an earlier finding only when the code, not the description, shows it is not real.
+   and the owner's words it quotes cover each database, API or behaviour change. When a person wrote the pull
+   request, no quote is needed: the owner's own pull request, or their review on GitHub, is the approval. A
+   claim the code does not bear out is a finding. Drop an earlier finding only when the code, not the
+   description, shows it is not real.
 9. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
 10. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
     under "Lower confidence".

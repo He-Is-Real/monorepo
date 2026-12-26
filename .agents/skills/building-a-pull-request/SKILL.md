@@ -66,7 +66,10 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 ## The pull-request body
 
 - Copy `.github/pull_request_template.md` to a temp file, fill it in and pass it with `--body-file`. The
-  template is the only list of what goes in. `gh pr create` does not show it when you pass a body.
+  template is the only list of what everyone writes. `gh pr create` does not show it when you pass a body.
+- An agent adds two things to it: under "What changed", the owner's approval of each database, API or
+  behaviour change (the decision id and their words; nothing when there is no such change), and the WORK-008
+  label as the last line.
 - Aim for a few sentences on a small change and at most 400 words on a large one. The detail is in the code,
   the tests and the ticket.
 - Say how things are now, not how the work went: no review rounds. After your last push, correct every line

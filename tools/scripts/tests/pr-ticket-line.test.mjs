@@ -45,7 +45,10 @@ test('a description fails with none of them, or with one left unfinished', () =>
 
 test('the template passes only once it is filled in', () => {
   assert.ok(!passes(template));
-  assert.ok(passes(template.replace('Closes He-Is-Real/project#', '$&1')));
+  const unfilled = /^No ticket: <.*>$/m;
+  assert.match(template, unfilled);
+  assert.ok(passes(template.replace(unfilled, 'No ticket: public issue #1')));
+  assert.ok(passes(template.replace(unfilled, 'Closes He-Is-Real/project#1')));
 });
 
 test('automatic dependency updates need no line', () => {
