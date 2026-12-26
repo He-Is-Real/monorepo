@@ -17,7 +17,9 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 - A decision doc is one plain HTML page in the project repository's `context/research/` folder.
 - It copies the CSS of an existing page there and loads no outside assets.
 - Questions for the owner never go in a chat list and never in a hosted doc (a Claude Doc or a chat artifact).
-- Every question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
+- A question about one bug goes in the bug's ticket in the private project repository, not on a page. The ticket has the label `needs human input`, the options as a table, and a line `**Recommendation:** <letter>`. Then run `node tools/needs-human-input.mjs` in the project repository and commit the page it writes: the owner reads and answers there. Write the answer on the ticket and take the label off.
+- A bug question that needs a diagram, or that settles several tickets, goes on a decision page. Each ticket keeps the label and links to the page without repeating the options.
+- Every other question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
 - A secret to hand over or a job for the owner to do is not a question: it goes in a card titled "not a decision, to do".
 - After every change to the page: commit and push. An unpushed page can be lost with the machine.
 

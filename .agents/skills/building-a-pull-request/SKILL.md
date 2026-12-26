@@ -60,7 +60,7 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
   story", not "Anyone can read captions".
 - How to abuse the hole, who found it and how bad it is stay in the ticket.
 - Name tests by the right behaviour, not by the attack.
-- Once the real site is open, a High one that a stranger could use is fixed in GitHub's private copy (a draft
+- Once the real site is open, a High or Critical one that a stranger could use is fixed in GitHub's private copy (a draft
   security advisory's temporary private fork). No pipeline runs there: run its checks yourself.
 
 ## The pull-request body
