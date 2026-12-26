@@ -16,6 +16,8 @@
 #                       tests.yml dispatched on main           gcp root grants it on that Job only)
 #   ci-dev-tester       dev-behavioural-tests.yml dispatched   read the two staff test accounts'
 #                       on main                                addresses (the gcp root grants it)
+#   ci-posture-scan     cloud-posture.yml on main, weekly or   read settings, not contents; add
+#                       by hand                                results to its bucket (posture.tf)
 #
 # The gates are computed from the token's claims, so a workflow on another
 # branch, another workflow file, or an automatic trigger cannot obtain the
@@ -77,6 +79,11 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     }))
     # Ci-dev-tester: the same, for "Dev behavioural tests" alone. Tests: tests/dev-test-gate.test.mjs.
     "attribute.dev_test_gate" = trimspace(templatefile("${path.module}/dev_test_gate.cel.tftpl", {
+      repository = var.github_repository
+    }))
+    # Ci-posture-scan: the weekly Prowler check, scheduled or run by hand on main (posture.tf).
+    # Tests: tests/posture-gate.test.mjs.
+    "attribute.posture_gate" = trimspace(templatefile("${path.module}/posture_gate.cel.tftpl", {
       repository = var.github_repository
     }))
   }
@@ -324,7 +331,8 @@ resource "google_project_iam_member" "tf_deployer_parent" {
 # (Google's recommended pattern), so a permission checked on another type is
 # never caught by a missing name. Secret names use the project number; the
 # project ID form is excluded too, in case a check uses it. tf-bunny gets the
-# exact opposite (only-bunny-secrets, tf_bunny.tf).
+# exact opposite (only-bunny-secrets, tf_bunny.tf). The posture scan's results bucket (posture.tf)
+# is excluded like the state bucket, so the deployer can't grant itself or anyone the findings.
 locals {
   bunny_secret_prefixes = [
     "projects/${google_project.this.number}/secrets/bunny-",
@@ -340,9 +348,12 @@ locals {
       ])
     }
     buckets = {
-      role       = google_project_iam_custom_role.tf_buckets.name
-      title      = "not-state-bucket"
-      expression = "resource.type != 'storage.googleapis.com/Bucket' || resource.name != 'projects/_/buckets/${google_storage_bucket.tfstate.name}'"
+      role  = google_project_iam_custom_role.tf_buckets.name
+      title = "not-state-or-posture-bucket"
+      expression = join(" || ", [
+        "resource.type != 'storage.googleapis.com/Bucket'",
+        "(resource.name != 'projects/_/buckets/${google_storage_bucket.tfstate.name}' && resource.name != 'projects/_/buckets/${google_storage_bucket.posture.name}')",
+      ])
     }
   }
 }
@@ -357,6 +368,13 @@ resource "google_project_iam_member" "tf_deployer_custom" {
   condition {
     title      = each.value.title
     expression = each.value.expression
+  }
+
+  # A changed condition replaces the grant. Old and new conditions are separate bindings, so the
+  # new one is added before the old one goes: no moment without the role, which would fail a
+  # tofu-apply.yml run that changes a secret or bucket at that time.
+  lifecycle {
+    create_before_destroy = true
   }
 }
 
@@ -454,6 +472,7 @@ locals {
     planner  = google_service_account.tf_planner.name
     deployer = google_service_account.tf_deployer.name
     bunny    = google_service_account.tf_bunny.name
+    posture  = google_service_account.ci_posture_scan.name # run the scan locally as CI does
   }
 }
 

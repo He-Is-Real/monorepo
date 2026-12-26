@@ -1,0 +1,65 @@
+# Prowler's mute file for the weekly check of our Google Cloud settings
+# (.github/workflows/cloud-posture.yml). A muted finding still appears in the results, marked MUTED.
+#
+# Only findings that are false, or settings we chose on purpose, belong here, each with its reason
+# and the evidence for it. Never mute a real weakness: it goes on a private ticket, and the owner
+# decides what to do about it (PRIN-17). Resources are regular expressions matched against the
+# finding's resource name, so anchor them.
+#
+# A mute must still let a new case of the same fault through: another account, key or bucket
+# (tests/cloud-posture.test.mjs). Prowler matches only the resource name, region and labels, so
+# some findings can't be muted that way, and stay reported every week although we accept them:
+# - iam_no_service_roles_at_project_level: one finding for roles/iam.serviceAccountUser however
+#   many accounts hold it. tf-deployer holds it by design (modules/bootstrap/ci_identity.tf).
+# - iam_role_sa_enforce_separation_of_duties: one finding for the project. tf-deployer holds both
+#   roles by design (infra/terraform/README.md, "Who can do what").
+# - kms_key_rotation_enabled and kms_key_rotation_max_90_days: named by the key's short name, which
+#   a key in any other key ring could share. shell-ca and worker-ca are asymmetric signing keys,
+#   which Cloud KMS can't rotate automatically (modules/gcp/worker_identity.tf).
+Mutelist:
+  Accounts:
+    'heisreal-dev':
+      Checks:
+        # By design. tf-deployer applies the gcp, cluster, images, stripe, axiom and cloudflare roots,
+        # so it holds admin roles; only tofu-apply.yml and tofu-drift.yml on main may use it.
+        # Evidence: infra/terraform/modules/bootstrap/ci_identity.tf ("deployer"), deploy_gate.cel.tftpl;
+        # infra/terraform/README.md, "Who can do what".
+        'iam_sa_no_administrative_privileges':
+          Regions: ['*']
+          Resources:
+            - '^projects/heisreal-dev/serviceAccounts/tf-deployer@heisreal-dev\.iam\.gserviceaccount\.com$'
+          Description: 'tf-deployer applies OpenTofu, so it needs admin roles; only the apply and drift workflows on main may use it.'
+        # False. Prowler counts use from a metric that does not see these accounts' pushes to
+        # Artifact Registry through Workload Identity Federation. Evidence: images.yml signs in as
+        # ci-image-pusher on every push to main (runs on 26 December 2026); snapshot-images.yml signed
+        # in as ci-snapshot-pusher on 7 December 2026; both were still reported unused over 180 days.
+        'iam_service_account_unused':
+          Regions: ['*']
+          Resources:
+            - '^projects/heisreal-dev/serviceAccounts/ci-image-pusher@heisreal-dev\.iam\.gserviceaccount\.com$'
+            - '^projects/heisreal-dev/serviceAccounts/ci-snapshot-pusher@heisreal-dev\.iam\.gserviceaccount\.com$'
+          Description: 'Used by images.yml and snapshot-images.yml through keyless sign-in, which the usage metric does not count.'
+        # By design. Backups are deleted after backup_retention_days so a GDPR erasure is complete
+        # within that window; versions or a retention lock would keep erased data longer
+        # (modules/gcp/backups.tf). Each machine's certificate record is overwritten in place and must
+        # live as long as the machine is enrolled (modules/gcp/worker_identity.tf, "Each machine's
+        # newest certificate"). State is rewritten on every apply, which a retention policy forbids;
+        # versioning keeps 30 days of old state instead (modules/bootstrap/state.tf).
+        'cloudstorage_bucket_versioning_enabled':
+          Regions: ['*']
+          Resources:
+            - '^heisreal-dev-db-backups$'
+            - '^heisreal-dev-worker-certificates$'
+          Description: 'Backups must be gone after their retention window (GDPR erasure); certificate records are overwritten in place on purpose.'
+        'cloudstorage_bucket_sufficient_retention_period':
+          Regions: ['*']
+          Resources:
+            - '^heisreal-dev-db-backups$'
+            - '^heisreal-dev-worker-certificates$'
+            - '^heisreal-dev-tfstate$'
+          Description: 'A retention policy would stop erasure (backups), in-place updates (certificate records) and state writes (tfstate, versioned instead).'
+        'cloudstorage_bucket_lifecycle_management_enabled':
+          Regions: ['*']
+          Resources:
+            - '^heisreal-dev-worker-certificates$'
+          Description: 'One record per enrolled machine, kept while the machine is enrolled; nothing to expire.'

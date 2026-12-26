@@ -23,7 +23,8 @@
 #     The staff test accounts' addresses exist in dev only, read by dev-seed and ci-dev-tester alone.
 #     The worker shell: only shell-signer may sign with the London shell-ca key, and only the
 #     listed callers may call shell-signer.
-#   bootstrap: the _Default sink writes to the London log bucket with Google's filter.
+#   bootstrap: the _Default sink writes to the London log bucket with Google's filter; the
+#     posture scan reads settings only, and only it may add to its private results bucket.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     and its admins get only the log settings permissions they need.
 #   stripe: what donors can give and that dev refuses a live key; then, with the real

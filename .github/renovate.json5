@@ -121,6 +121,13 @@
     },
   ],
 
+  // Prowler, the weekly check of our Google Cloud settings (tools/prowler): requirements.in names
+  // it, and Renovate regenerates the hashed lock files with the `uv pip compile` command in their
+  // headers. The plain requirements manager would bump single lines of the lock without its hashes.
+  'pip-compile': {
+    managerFilePatterns: ['/^tools/prowler/(build-)?requirements\\.txt$/'],
+  },
+
   packageRules: [
     // Everything non-major merges itself after CI unless a later rule says otherwise.
     {
@@ -304,6 +311,26 @@
       automerge: false,
       prBodyNotes: [
         "**Before merging:** set `KUBECONFORM_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/tofu-plan.yml` to the `kubeconform-linux-amd64.tar.gz` line of the release's `CHECKSUMS` file and push to this branch. Renovate can't update checksums, so CI fails until then.",
+      ],
+    },
+
+    // Prowler and its dependencies, one PR, never automatic: the scan signs in to Google, so a
+    // person checks the PR (as for GitHub Actions above). The PR's `install` job in
+    // cloud-posture.yml installs it from the new hashes and checks the mute file still names
+    // real checks.
+    {
+      matchFileNames: ['tools/prowler/**'],
+      matchManagers: ['pip_requirements'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['pip-compile'],
+      matchFileNames: ['tools/prowler/**'],
+      groupName: 'Prowler',
+      groupSlug: 'prowler',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** read Prowler's release notes for renamed or new Google Cloud checks, and check the `install` job of `cloud-posture.yml` passed. After merging, run Cloud posture by hand once.",
       ],
     },
 
