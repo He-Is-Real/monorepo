@@ -180,6 +180,18 @@ Each line is the time, the person's record, the reason, their Clerk id and the r
 closed the page early has no Clerk id on that line: it is on the request's own event with the same `ref`. An
 erasure Clerk told us about (`clerk_user_deleted`) has none, and needs none.
 
+The nightly clean-up erases accounts that never agreed to the terms, and logs their ids in its own line:
+
+```bash
+gcloud logging read 'resource.labels.job_name="housekeeping"
+  AND jsonPayload.task="never-agreed-accounts"
+  AND jsonPayload.dryRun=false
+  AND timestamp>="2026-11-22T02:00:00Z"' --project "$PROJECT" \
+  --format='value(timestamp,jsonPayload.ids)'
+```
+
+For each id there, the replay below is `replay user:<id> terms_never_agreed`.
+
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
 
@@ -216,7 +228,7 @@ replay() {
 replay user:xxxxxxxx account_deleted user_xxxxxxxx
 ```
 
-Run it for every line. On FAILED, stop and find out why: that person's account and stories are still in the
+Run it for every line and every id. On FAILED, stop and find out why: that person's account and stories are still in the
 copy.
 
 Use the reason from the log line. The first erasure logs before it works through its deletion
@@ -250,27 +262,31 @@ Not drilled end to end yet; the drill covers each step except importing into a l
 
 Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are restoring.
 
-1. Take the site offline and stop writes to the database (through OpenTofu, like every cloud change). In the
-   same change set `housekeeping`'s `dry_run = true` in that environment's `gcp` root: the nightly clean-up
-   would delete files whose stories the backup doesn't have. Then check that no run started before it is
-   still going: `gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`.
+1. Take the site offline and stop writes to the database (through OpenTofu, like every cloud change). It
+   stays offline until step 7: the backup still holds the published stories of people who have since deleted
+   their account. In the same change set `housekeeping`'s `dry_run = true` in that environment's `gcp` root:
+   the nightly clean-up would delete files whose stories the backup doesn't have. Until step 8, never run the
+   job with `HOUSEKEEPING_DRY_RUN` overridden. Then wait until no run started before the change is still going:
+   `gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`.
 2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
-   the real endpoint. Never import over a database that has data. Don't point any service at it yet: it
-   still holds the published stories of people who have since deleted their account.
-4. Replay every erasure since the backup (the drill's step 7). This is required: people who
-   deleted their account must stay deleted. Accounts erased because they never agreed to the terms are not
-   in that search: they hold no stories, and the nightly clean-up erases them again.
-5. Run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
-   no diff (the migrations haven't changed), so force the Job to run again:
+   the real endpoint. Never import over a database that has data.
+4. With the site still offline, point the services and the database Jobs at the restored database (OpenTofu).
+   The migration Job takes its namespace and database from `infra/k8s/surrealdb/base/settings.yaml` and its
+   address from its own manifest: left alone, it migrates the old database.
+5. Replay every erasure since the backup, from both searches (the drill's step 7). This is required: people
+   who deleted their account must stay deleted.
+6. Run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
+   no diff if the migrations haven't changed, so force the Job to run again:
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
-   read the plan, `tools/scripts/tf.sh cluster apply cluster.plan`, then check the new Job
-   completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`).
-6. Only when steps 4 and 5 have finished: point the services at the restored database (OpenTofu), bring the
-   site back and check it.
-7. Decide what happens to videos, audio and pictures uploaded after the backup. The clean-up's log lists what
-   it would delete. Then set `dry_run` back to `false`: from the next night it deletes them for good, up to
-   `max_deletions` of each kind a night.
+   read the plan (it must name the restored database), `tools/scripts/tf.sh cluster apply cluster.plan`, then
+   check the new Job completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`). Then
+   check on the restored database itself that main's newest schema change is there.
+7. Only when steps 5 and 6 have finished: bring the site back and check it.
+8. Decide what happens to videos, audio and pictures uploaded after the backup. The clean-up's dry-run log
+   lists only part of them: a video or audio file appears once it is 48 hours old, each chore lists at most
+   `max_deletions` a run, and a picture with no row in the restored database is never listed or deleted. Then
+   set `dry_run` back to `false`: from the next night it deletes what it lists for good.
 
 ## Results of the last drill (2026-11-22)
 

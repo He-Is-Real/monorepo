@@ -612,6 +612,12 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     expect(replay('user:nobody clerk_user_deleted').stdout).toContain(
       'nothing in the copy to erase',
     );
+    // An account the nightly clean-up erased because it never agreed: its log has only the id.
+    await run(migrator, `CREATE user:una SET clerkUserId = 'user_una'`);
+    expect(replay('user:una terms_never_agreed').stdout).toBe(
+      'user:una: erased\n',
+    );
+    expect((await call('GET', '/v1/account', 'una')).status).toBe(401);
     await run(migrator, `DELETE pendingDeletion`);
   });
 
