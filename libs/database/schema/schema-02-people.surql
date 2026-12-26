@@ -328,9 +328,9 @@ DEFINE FUNCTION OVERWRITE fn::erasure::retry_after($attempts: int) {
 -- days old (Joel 2026-11-28 RQ-58, 2026-11-29 NA-1; apps/housekeeping never-agreed.ts): its rules
 -- let it read and erase only such a row, write its tombstone and queue its Clerk account. Such an
 -- account has no stories, files or hearts (each needs the terms first), so nothing else opens.
--- Accepted risk: api-user's own login can erase anyone's account. It destroys but discloses
--- nothing, and a backup recovers the database rows in its export (not the Bunny media or the
--- Clerk account erasure queues for deletion).
+-- Accepted risk (REQ-DIR-026): api-user's own login can erase anyone's account. A backup recovers
+-- the database rows in its export, not the Bunny media or the Clerk account erasure queues for
+-- deletion.
 DEFINE FUNCTION OVERWRITE fn::account::erase($clerkUserId: string, $reason: string) {
   LET $fingerprint = type::record('erasedIdentity', crypto::sha256($clerkUserId));
   IF !record::exists($fingerprint) { CREATE $fingerprint RETURN NONE };
