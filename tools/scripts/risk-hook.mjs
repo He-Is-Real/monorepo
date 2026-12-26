@@ -12,7 +12,7 @@
 //                                               entries for staged files that hold a marker. Runs
 //                                               the copy install-hooks.sh keeps beside the hook.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { markersIn } from './docs-check/risk-markers.mjs';
@@ -65,9 +65,10 @@ const say = (additionalContext) =>
 function fileHook(input) {
   const given = input.tool_input?.file_path;
   if (!given) return;
-  const path = isAbsolute(given)
-    ? given
-    : join(input.cwd ?? process.cwd(), given);
+  // The real file: a link in this checkout may lead into another repository.
+  const path = realpathSync(
+    isAbsolute(given) ? given : join(input.cwd ?? process.cwd(), given),
+  );
   const root = ourCheckout(dirname(path));
   if (!root) return;
   const rel = relative(root, path);

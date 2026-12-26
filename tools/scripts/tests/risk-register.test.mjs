@@ -11,6 +11,7 @@ import {
   mkdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -817,9 +818,13 @@ test("the file hook reads this repository's register, from any of its worktrees,
   git(root, 'worktree', 'add', '-q', tree);
   assert.match(fileHook(root, join(tree, CODE)).stdout, /RISK-001 One copy/);
 
-  const r = fileHook(root, join(gitRepo(), CODE));
-  passes(r);
-  assert.equal(r.stdout, '');
+  const other = join(gitRepo(), CODE);
+  symlinkSync(other, join(root, 'src/link.ts'));
+  for (const path of [other, join(root, 'src/link.ts')]) {
+    const r = fileHook(root, path);
+    passes(r);
+    assert.equal(r.stdout, '', path);
+  }
 });
 
 test('the bug-ticket hook reminds the agent only for a bug ticket (RR14)', () => {
