@@ -263,8 +263,8 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    (`libs/contracts/src/transcript.ts`) and calls `POST .../transcript`.
 3. The writer checks them again, then stores the paragraphs as the file's `transcript` and the
    captions as its `captions` (`{ language, vtt }`, TC16; our services read them, nobody else)
-   and ends the job `applied`, in one transaction. A story already published (TC7: approval never
-   waits for the transcript) gets its captions at Bunny at once; any other gets none there.
+   and ends the job `applied`, in one transaction. A story already published (an Admin
+   approved it anyway) gets its captions at Bunny at once; any other gets none there.
 
 #### Captions at Bunny: only while the story is published
 
@@ -350,8 +350,8 @@ the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
 `media-resend-all` ("Send every open job again" below). Once one runs, send every open job again
-to transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
-problem on our side". A transcribe job that reaches a worker with transcription off all the same
+to transcribe the stories that waited. Until its file has a transcript, only an Admin can approve a
+story (Approve anyway; TC21). Open transcribe jobs never show "a problem on our side". A transcribe job that reaches a worker with transcription off all the same
 (one sent on `media-jobs` before the topics were split) is marked taken without calling the writer
 (job event `job.step` `transcription_off`): it stays open in the table, and the resends send it to
 `transcribe-jobs`.
@@ -533,8 +533,8 @@ job's video).
 **When the PC is off:** jobs wait in the queue and the table, and the worker catches up when it
 starts. Off for longer than the certificate lifetime (24 hours): the script says the certificate
 expired; enrol the machine again (above), then start it. Approving
-a story waits for its open check and render jobs, so stories with video wait in the moderation
-queue (never for a transcribe job: TC7).
+a story waits for its open check and render jobs and for its transcript (REQ-TRN-015), so stories
+with video or audio wait in the moderation queue. Only an Admin's Approve anyway gets past that.
 
 **Is it running?** The worker's last log line, and on Google's side the `media-worker-media-jobs`
 subscription's `subscription/num_undelivered_messages` metric in Cloud Monitoring.
@@ -546,8 +546,13 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 
 While a story's file could still be replaced through its upload link (an hour after the link was
 signed; 10 minutes for a picture), or one of its files' jobs is open, a moderator can't approve it
-(`media_recently_uploaded`, with the time it can be; `media_still_processing`). An Admin can
-approve while a job is open (Approve anyway), but never while the file could be replaced
+(`media_recently_uploaded`, with the time it can be; `media_still_processing`). Nor can they while
+its video or audio file has no transcript: `transcript_not_ready` while the transcribe job is open,
+`transcript_unavailable` once none is coming (it gave up, for example on `no_speech`, or stayed
+unanswered after the evening resends). Nothing retries a transcribe job that gave up by itself: the
+next check that finds the file ready opens a new one, for example when the person sends the story
+again. An Admin can
+approve while a job is open or the transcript is missing (Approve anyway), but never while the file could be replaced
 (REQ-MOD-091).
 
 ### Processing is stalled

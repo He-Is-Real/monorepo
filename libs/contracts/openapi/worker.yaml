@@ -61,8 +61,8 @@ info:
     checks them again, then stores the paragraphs and the captions on the file's row and ends the
     job, in one transaction (TC13, TC16). Captions are at Bunny only while the story is published:
     the service that publishes a story puts them there, and the writer does so at once only for a
-    story already approved (TC7). Bunny's own transcription stays off.
-    A transcribe job never holds a story's review: a moderator may approve before it ends.
+    story already published. Bunny's own transcription stays off.
+    A story's approval waits for its file's transcript, unless an Admin approves anyway (TC21).
     Transcribe jobs go on their own topic, `transcribe-jobs` (TC9; every publisher sends them
     there, and every other kind on `media-jobs`), with the same `MediaJob` message and ordering
     key. Only a worker with transcription turned on pulls it; no job names a machine. A transcribe
@@ -362,7 +362,7 @@ paths:
         (a new upload, removed, the story deleted): `gone`, and the job ends, with nothing sent to
         Bunny. Otherwise, in one transaction, the writer stores the paragraphs as the file's
         `transcript` and the captions as its `captions` (`{ language, vtt }`, TC16), and ends the
-        job `applied`. Then, only if the story is already published (TC7), it puts the captions on
+        job `applied`. Then, only if the story is already published, it puts the captions on
         the video at Bunny (Bunny's "add caption", base64 WebVTT for `language`, labelled with the
         language's English name), deleting any other language Bunny lists; a story not published
         gets none there (TC13). Bunny failing never fails the job: it is logged as an error and

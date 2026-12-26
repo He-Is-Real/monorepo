@@ -127,9 +127,9 @@ Next id: REQ-MOD-160
   Why: what the Moderator watched is what gets published.
 - **REQ-MOD-089** An upload link can replace a video or audio file for an hour after it was signed, or signed again for a resumed upload, and a picture for 10 minutes. [DEC-5]
 - **REQ-MOD-090** While the system is still working on the story's files (for example an audio story's new picture video still being made), a Moderator can't approve: "media still being processed". [J6]
-- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, never within the upload link's time; the approval records that they skipped the wait. [G11]
-- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed. [G24]
-- **REQ-MOD-093** The waits hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
+- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed or has no transcript (REQ-TRN-015), never within the upload link's time; the approval records that they skipped the wait. [TC21]
+- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed or has no transcript. [TC21]
+- **REQ-MOD-093** The waits, the transcript's too (REQ-TRN-015), hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
 - **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]

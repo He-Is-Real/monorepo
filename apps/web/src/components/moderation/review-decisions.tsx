@@ -250,7 +250,7 @@ function DecisionButtons({
   );
 }
 
-/** Why a decision didn't go through; an Admin may approve or show anyway while the media is processing. */
+/** Why a decision didn't go through; an Admin may approve or show anyway when `anyway` says so. */
 function RefusalNotice({
   refusal,
   isAdmin,
@@ -262,7 +262,7 @@ function RefusalNotice({
   busy: boolean;
   goAnyway: (route: DecisionRoute) => void;
 }) {
-  /** Approve or Show again, refused while the media is processing: an Admin may go anyway. */
+  /** Approve or Show again, refused by a wait an Admin may skip. */
   const anywayRoute =
     refusal.anyway && refusal.route !== 'delete' ? refusal.route : null;
   return (
