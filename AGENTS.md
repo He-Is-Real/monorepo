@@ -19,6 +19,8 @@ The open work is the tickets in the private `project` repository:
 - A ticket labelled `needs human input` waits for a human engineer's or the owner's review or input: its text
   says whose, and for what. Don't start it before that. Write "needs human input", never a person's name.
 - A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
+  First run `pnpm bugs:similar "<a few words of the title>"`, and add to a close ticket instead of filing a
+  repeat.
 - A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
   ticket on its own.
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
