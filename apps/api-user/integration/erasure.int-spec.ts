@@ -526,23 +526,30 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
       'utf8',
     );
     const step = runbook.split('### 7. ')[1].split('### 8. ')[0];
-    const action = step.match(/jsonPayload\.action="([^"]+)"/)?.[1];
-    const printed = step.match(/--format='value\(([^)]+)\)'/)?.[1].split(',');
+    const [, filter, printed] =
+      step.match(
+        /gcloud logging read '([^']+)'[^`]*--format='value\(([^)]+)\)'/,
+      ) ?? [];
+    // Every clause has to hold, so an exact one names the action we log.
+    expect(filter.split(/\s+AND\s+/)).toEqual([
+      'resource.labels.service_name="api-user"',
+      'jsonPayload.action="account.erase"',
+      expect.stringMatching(/^timestamp>="/),
+    ]);
+    expect(printed.split(',')).toEqual([
+      'timestamp',
+      'jsonPayload.erasure.user_record',
+      'jsonPayload.erasure.reason',
+    ]);
     await personWithStories('ned');
     expect((await call('DELETE', '/v1/account', 'ned', traced(5))).status).toBe(
       202,
     );
-    const event = await requestEvent(5);
-    expect(event['action']).toBe(action);
-    const erasure = event['erasure'] as Record<string, unknown>;
-    expect(String(erasure['user_record'])).toContain('ned');
-    expect(erasure['reason']).toBe('account_deleted');
-    expect(printed).toEqual(
-      expect.arrayContaining([
-        'jsonPayload.erasure.user_record',
-        'jsonPayload.erasure.reason',
-      ]),
-    );
+    expect(await requestEvent(5)).toMatchObject({
+      service: { name: 'api-user' },
+      action: 'account.erase',
+      erasure: { user_record: 'user:ned', reason: 'account_deleted' },
+    });
   });
 
   it('logs every failed deletion from both of an erasure’s passes, and those before a database error', async () => {

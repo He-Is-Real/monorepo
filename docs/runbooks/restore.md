@@ -157,17 +157,23 @@ states, the legal texts.
 ### 7. Replay erasures since the backup
 
 A backup still holds people who deleted their account after it was taken. api-user logs every
-erasure with internal ids only (`action` is `account.erase`). Find those since the backup's time:
+erasure with internal ids only (`action` is `account.erase`).
+
+**Use only a backup less than 29 days old.** The logs are kept for 30 days, and an older backup can still
+be in the bucket: the erasures made just after it are gone from the logs, so those people would come back.
+If no newer backup will do, stop before the site opens again and ask the owner.
+
+Find every erasure from 30 minutes before the time in the backup's file name. The file is named after the
+export ends, so this covers erasures made while it ran:
 
 ```bash
 gcloud logging read 'resource.labels.service_name="api-user"
   AND jsonPayload.action="account.erase"
-  AND timestamp>="2026-11-22T02:30:00Z"' --project heisreal-dev \
+  AND timestamp>="2026-11-22T02:00:00Z"' --project heisreal-dev \
   --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason)'
 ```
 
-Each line is the time, the person's record and the reason. Logs and backups are both kept for 30 days, so
-the search reaches back as far as any backup.
+Each line is the time, the person's record and the reason.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -182,11 +188,17 @@ unset AP
 USER_ID=user:xxxxxxxx   # from the log line
 REASON=account_deleted  # the reason on the same log line
 CLERK=$(echo "SELECT VALUE clerkUserId FROM ONLY $USER_ID;" | copy | grep -v '^$' \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')
-curl -sS -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
-  -H "Authorization: Bearer $TOKEN" -H 'surreal-ns: heisreal' -H 'surreal-db: main' \
-  --data-binary "BEGIN TRANSACTION; fn::account::erase('$CLERK', '$REASON'); COMMIT TRANSACTION;"
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)[0] or "")')
+if [ -z "$CLERK" ]; then echo "$USER_ID: nothing to erase"; else
+  curl -sS -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
+    -H "Authorization: Bearer $TOKEN" -H 'surreal-ns: heisreal' -H 'surreal-db: main' \
+    --data-binary "BEGIN TRANSACTION; fn::account::erase('$CLERK', '$REASON'); COMMIT TRANSACTION;"
+fi
 ```
+
+"Nothing to erase" is right for a person who joined after the backup, or was already erased in it.
+Accounts erased because they never agreed to the terms are not in this search: they hold no stories, and
+the nightly clean-up erases them again.
 
 Use the reason from the log line. The first erasure logs before it works through its deletion
 queue, so with `account_deleted` the Clerk account deletion may never have finished; replaying with
@@ -213,10 +225,10 @@ Then update "Last drill" at the top of this file.
 Not drilled end to end yet; the drill covers each step except importing into a live instance.
 
 1. Stop writes to the database (through OpenTofu, like every cloud change).
-2. Pick the newest backup from before the problem.
+2. Pick the newest backup from before the problem, less than 29 days old (step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
    the real endpoint, then point the services at it (OpenTofu). Never import over a database that has data.
-4. Replay every erasure logged since the backup's time (step 7). This is required: people who
+4. Replay every erasure since the backup (step 7). This is required: people who
    deleted their account must stay deleted.
 5. Run the schema migration so the schema matches main. A plain cluster apply shows no diff
    (the migrations haven't changed), so force the Job to run again:
