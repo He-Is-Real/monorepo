@@ -1,6 +1,16 @@
 // docs-check's checks against the merge base with --base (CI on pull requests): changed tagged
-// rules need a live register row, and ids never go down or come back.
+// rules need a live register row, ids never go down or come back, and the risk register keeps
+// its ids from coming back and holds pull requests that touch a risk due for review.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  closedTickets,
+  markerIndex,
+  markersIn,
+  reviewDue,
+} from './risk-markers.mjs';
+import { RISKS, parseRisks, readRisks, value } from './risks.mjs';
 import {
   REGISTER,
   RULE_ID,
@@ -144,8 +154,141 @@ function checkIdsNeverReused({ root, base, fail, ids, nextIds, registerIds }) {
       );
 }
 
-/** Both checks, in this order; `context` holds what the main script has read of the current files. */
+// --- Shared with pr-risk-line.mjs -------------------------------------------------------------
+
+/** The merge base of `base` and HEAD. */
+export const mergeBaseOf = (root, base) =>
+  execFileSync('git', ['-C', root, 'merge-base', base, 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+
+/** A file's text at a commit, or undefined when it has no such file. */
+export const showAt = (root, rev, file) => {
+  try {
+    return lf(
+      execFileSync('git', ['-C', root, 'show', `${rev}:${file}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: 64e6,
+      }),
+    );
+  } catch {
+    return undefined;
+  }
+};
+
+/** Files changed between the merge base and the working tree (committed or not). A rename counts
+ * as both paths, and -z keeps unusual names unquoted. */
+export const changedFiles = (root, rev) =>
+  execFileSync(
+    'git',
+    ['-C', root, 'diff', '--no-renames', '--name-only', '-z', rev],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
+
+/** The risk register at a commit, parsed; an empty one when the commit has none. */
+export const risksAt = (root, rev) => {
+  const text = showAt(root, rev, RISKS);
+  return text === undefined
+    ? { next: undefined, entries: [], badHeadings: [] }
+    : parseRisks(text.split('\n'));
+};
+
+/** For each risk id, the files whose current or merge-base text marks it, among `files`. */
+export const touchedRisks = (root, rev, files) => {
+  const touched = new Map();
+  for (const file of files) {
+    let now = '';
+    try {
+      now = lf(readFileSync(join(root, file), 'utf8'));
+    } catch {
+      /* deleted */
+    }
+    const ids = new Set([
+      ...markersIn(file, now),
+      ...markersIn(file, showAt(root, rev, file) ?? ''),
+    ]);
+    for (const id of ids) touched.set(id, [...(touched.get(id) ?? []), file]);
+  }
+  return touched;
+};
+
+// A deleted risk's id never comes back: "Next id:" never goes down, and a new entry's id is at or
+// above the merge base's "Next id:".
+function checkRiskIds({ fail, risks, was }) {
+  if (was.next && risks.next && risks.next.num < was.next.num)
+    fail(
+      RISKS,
+      `"Next id: ${risks.next.id}" is lower than "Next id: ${was.next.id}" on the merge base; Next id never goes down, set it back to ${was.next.id} or higher`,
+    );
+  const old = new Set(was.entries.map((e) => e.id));
+  for (const e of risks.entries)
+    if (was.next && !old.has(e.id) && e.num < was.next.num)
+      fail(
+        `${RISKS}:${e.line}`,
+        `${e.id} is new since the merge base but below "Next id: ${was.next.id}" there, so it was used before; take the "Next id:" instead`,
+      );
+}
+
+// An entry due for review fails a change that touches its marked files or the entry itself, until
+// the entry has a Last reviewed on or after the date it fell due. A review due on the merge base
+// stays due when only its Review changes. `today` is the day to judge by
+// (RISK_REVIEW_TODAY=YYYY-MM-DD sets it, for tests).
+function checkDueReviews({ root, fail, risks, was, mergeBase, today }) {
+  const changed = changedFiles(root, mergeBase);
+  const before = new Map(was.entries.map((e) => [e.id, e]));
+  const byTicket = [...risks.entries, ...was.entries].some((e) =>
+    /^when project#/.test(e.fields.get('Review')?.value ?? ''),
+  );
+  const closedOn = byTicket ? closedTickets(root, mergeBase) : new Map();
+  const due = risks.entries
+    .map((e) => {
+      const old = before.get(e.id);
+      const owed = old && reviewDue(old, { today, closedOn });
+      const stillOwed = owed && value(e, 'Last reviewed') < owed;
+      return [e, stillOwed ? owed : reviewDue(e, { today, closedOn })];
+    })
+    .filter(([, d]) => d);
+  if (!due.length) return;
+  // A file counts when it marks the risk now or on the merge base (a removed marker too).
+  const touched = touchedRisks(root, mergeBase, changed);
+  const index = markerIndex(root);
+  for (const [e, since] of due) {
+    const files = changed.filter(
+      (f) => index.get(f)?.has(e.id) || touched.get(e.id)?.includes(f),
+    );
+    const entryChanged = before.get(e.id)?.text !== e.text;
+    if (!files.length && !entryChanged) continue;
+    fail(
+      `${RISKS}:${e.line}`,
+      `${e.id} has been due for review since ${since} and this change touches ${files.length ? files.join(', ') : 'its entry'}; ask the owner to review it, then set a new Review and "Last reviewed: ${today}" in the same pull request (PRIN-17)`,
+    );
+  }
+}
+
+function checkRisksSinceBase({ root, base, fail }) {
+  const risks = readRisks(root);
+  const mergeBase = mergeBaseOf(root, base);
+  if (!risks) {
+    if (showAt(root, mergeBase, RISKS) !== undefined)
+      fail(
+        RISKS,
+        'the register is on the merge base but gone now; put it back. With no risks left it keeps its headings and its "Next id:" line, so no id is used twice',
+      );
+    return;
+  }
+  const today =
+    process.env.RISK_REVIEW_TODAY ?? new Date().toISOString().slice(0, 10);
+  const was = risksAt(root, mergeBase);
+  checkRiskIds({ fail, risks, was });
+  checkDueReviews({ root, fail, risks, was, mergeBase, today });
+}
+
+/** All checks, in this order; `context` holds what the main script has read of the current files. */
 export function checkSinceBase(context) {
   checkChangedRules(context);
   checkIdsNeverReused(context);
+  checkRisksSinceBase(context);
 }

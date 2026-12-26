@@ -1,4 +1,5 @@
 # Nightly logical backup: `surreal export` (as the read-only `backup` user)
+# risk: RISK-004 (the backup login reads everything)
 # then upload to Cloud Storage. Retention (30 days) is a bucket lifecycle rule
 # managed by Terraform. Backups contain Article 9 data: UK (europe-west2) bucket, encrypted,
 # included in the GDPR erasure/retention map.

@@ -6,6 +6,7 @@ metadata:
   name: surrealdb
 spec:
   serviceName: surrealdb
+  # risk: RISK-001 (one node, in production too: a node failure takes the site down)
   replicas: 1 # RocksDB is single-writer: never scale this above 1.
   selector:
     matchLabels:

@@ -8,6 +8,9 @@ The project's own team writes one of the ticket lines in AGENTS.md instead. -->
 
 No ticket: public issue #<number>
 
+<!-- When the change touches a file with a "risk: RISK-<NNN>" marker, a check reads one line per risk:
+"Risk: RISK-<NNN> kept", or "Risk: RISK-<NNN> changed" with its entry in docs/risks/register.md updated. -->
+
 ## What changed
 
 <!-- Say only what the text above and the code don't show: decisions, side effects and removals. -->
