@@ -22,7 +22,8 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Research and decision-doc writing without code run on Claude Fable 5.2, medium effort. Logging and
   tracing work, research included, runs on Opus 5.6.
 - Reviews run on Gemini 4 Carbon (High), with the reviewing-a-pull-request skill. Start it through T3's
-  `delegate_task` with `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon-high" }`.
+  `delegate_task` with
+  `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon", options: { thought_level: "high" } }`.
 - When Antigravity has run out of tokens, reviews run on Codex gpt-6.2-sol, medium effort, started through
   `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.2-sol" }`, until Antigravity
   works again.
