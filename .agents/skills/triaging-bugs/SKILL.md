@@ -53,14 +53,16 @@ it is a bug, however small, and never an "assumption" or an "accepted limitation
    lost, private words seen by others, people misled about money, a law broken, or the site down for hours. Only
    the owner takes it off an unfixed bug. The ticket still joins its EPIC.
 6. **Decide when it is fixed.** The first line that fits:
-   - The fix would change the database, the API, behaviour or a risk: label it `needs human input`, with options
-     and a recommendation in the ticket. Don't build it.
+   - The fix needs the owner's approval (root `AGENTS.md`, "The owner decides database, API, behaviour and risk
+     changes"): label it `needs human input`, with options
+     and a recommendation in the ticket. Don't build it. Putting back
+     what was already approved needs no new answer.
    - Your pull request brought it in: fix it before the merge.
    - It is small and in code you are already changing: fix it now, in the same pull request.
    - Otherwise leave the ticket open. Bugs labelled `before real stories` are fixed first, then by score.
 
-Only the owner decides to leave something broken. Never close an unfixed bug as "not planned", or call it
-acceptable, without their answer.
+Only the owner decides to leave something broken. Never close a bug you have shown to be real while it is unfixed, or
+call it acceptable, without their answer. "Not reproduced" below is for a bug nobody could show.
 
 ## Why it was missed
 

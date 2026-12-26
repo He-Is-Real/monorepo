@@ -44,14 +44,24 @@ test('an agent without a finished line fails', () => {
     'Bugs found and not fixed: <numbers>',
     'It says Bugs found and not fixed: none in a sentence',
     '<!-- Bugs found and not fixed: none -->',
+    '```\nBugs found and not fixed: none\n```',
+    '~~~\nBugs found and not fixed: none\n~~~',
     'Bugs found and not fixed: none\nBugs found and not fixed: 231',
   ])
     assert.ok(!passes(`${line}\n\n${LABEL}`), JSON.stringify(line));
 });
 
 test('a form GitHub would read as an order to close the ticket fails', () => {
-  for (const ticket of ['#231', 'He-Is-Real/project#231', 'project#231'])
-    assert.ok(!passes(`Bugs found and not fixed: ${ticket}\n\n${LABEL}`));
+  for (const ticket of [
+    '#231',
+    'He-Is-Real/project#231',
+    'https://github.com/He-Is-Real/project/issues/231',
+  ]) {
+    const line = `Bugs found and not fixed: ${ticket}`;
+    assert.ok(!passes(`${line}\n\n${LABEL}`), line);
+    const example = `Bugs found and not fixed: none\n\n\`\`\`\n${line}\n\`\`\``;
+    assert.ok(!passes(`${example}\n\n${LABEL}`), example);
+  }
 });
 
 test('a person and an update bot need no line', () => {
