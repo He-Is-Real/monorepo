@@ -81,7 +81,10 @@
 //   rejected is no longer found. Fixed refusals: `mod_raced` was just decided by another
 //   moderator (409 `already_decided`), `mod_cooldown`'s video was uploaded recently (409
 //   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
-//   processed (409 `media_still_processing` unless an Admin approves anyway). Besides the queue,
+//   processed (409 `media_still_processing` unless an Admin approves anyway). In a session named
+//   `…transcript-wait…` or `…no-transcript…` every approval and Show again is refused for the
+//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway.
+//   Besides the queue,
 //   `mod_published` is on the site and `mod_taken_down` was hidden by a moderator. Two rows say
 //   "a problem on our side" (Part 1a, `mediaProblem: ours`): the waiting `mod_processing` and
 //   `mod_hidden_by_site`, which the site took off itself; one waiting story was sent back
@@ -728,6 +731,13 @@ const MODERATION = [
       },
     ],
     image: null,
+    // Its file has been transcribed (transcript.e2e.ts, REQ-TRN-024).
+    transcript: [
+      [0, 'The first paragraph of a made-up transcript.'],
+      [5200, 'The second paragraph, said by nobody. '.repeat(6).trim()],
+      [65000, 'A paragraph after a minute, also made up. '.repeat(12).trim()],
+      [120000, 'The last paragraph, two minutes in.'],
+    ].map(([startMs, text]) => ({ startMs, text })),
   },
   {
     id: 'mod_written',
@@ -858,6 +868,7 @@ const MODERATION = [
     status: 'pending',
     description: `How ${s.title.toLowerCase()} came about`,
     body: s.primaryFormat === 'written' ? MOD_TEXT : null,
+    transcript: s.transcript ?? null,
     submittedAt: sent,
     statusLog,
   };
@@ -972,6 +983,7 @@ const MOD_EXTRA = [
   primaryFormat: s.primaryFormat ?? 'written',
   media: [],
   image: null,
+  transcript: null,
   themes: s.themes ?? [],
   // Each its own hours; the decisions' two waiting ones after the list's 24.
   submittedAt: s.log.length ? modHour(s.late ? 40 + n : -50 + 3 * n) : null,
@@ -1000,12 +1012,21 @@ function moderationFor(token) {
   }
   return moderationState.get(token);
 }
+let signings = 0;
 /** A story as moderators open it, or undefined (not found; a draft, unless an Admin's). */
 function moderated(token, id) {
   const story = moderationFor(token).get(id);
   if (!story || (story.statusLog.length === 0 && roleOf(token) !== 'Admin'))
     return undefined;
-  return { ...story, reviewTag: tagOf(story) };
+  return {
+    ...story,
+    // Signed afresh on every answer, as api-admin's links are.
+    media: story.media.map((m) => ({
+      ...m,
+      playbackUrl: m.playbackUrl && `${m.playbackUrl}&signed=${++signings}`,
+    })),
+    reviewTag: tagOf(story),
+  };
 }
 
 // Joel, 2026-11-20: a rejected story can be approved, sent back or put back in
@@ -1113,6 +1134,10 @@ async function decideStory(req, res, token, id, route) {
     }
     if (id === 'mod_processing' && !anyway)
       return problem(res, 409, 'Conflict', 'media_still_processing');
+    if (!anyway && /transcript-wait/.test(token))
+      return problem(res, 409, 'Conflict', 'transcript_not_ready');
+    if (!anyway && /no-transcript/.test(token))
+      return problem(res, 409, 'Conflict', 'transcript_unavailable');
   }
   story.status = d.to;
   story.statusLog.push({

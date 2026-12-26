@@ -9,7 +9,14 @@ import {
   shareStory,
   TestDatabase,
 } from './support/harness';
-import { answered, draft, ERASE, step, submit } from './support/world';
+import {
+  answered,
+  draft,
+  ERASE,
+  MADE_UP_TRANSCRIPT,
+  step,
+  submit,
+} from './support/world';
 
 /**
  * Review round 2, P1-A. A transaction reads a snapshot, so its permission and agreement checks can
@@ -157,8 +164,9 @@ describe('concurrent transactions are fenced per person', () => {
       `CREATE storyFile:vidvic CONTENT { story: story:vic_story, person: user:vic,
          format: 'video', contentType: 'video/mp4', sizeBytes: 1, storyVersion: 1,
          processing: 'ready', width: 720, height: 1280, lengthSeconds: 20,
-         at: time::now() - 1d };
+         transcript: $transcript, at: time::now() - 1d };
        UPDATE story:vic_story SET mediaFile = storyFile:vidvic;`,
+      { transcript: MADE_UP_TRANSCRIPT },
     );
     await submit(vic, 'vic_story');
     await answered(workflow, 'vic_story');

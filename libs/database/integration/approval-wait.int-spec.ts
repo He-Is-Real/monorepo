@@ -8,7 +8,7 @@ import {
   TestDatabase,
   trustSubmitters,
 } from './support/harness';
-import { draft, processed, step, submit } from './support/world';
+import { draft, edit, processed, step, submit } from './support/world';
 
 /**
  * A moderator's approval waits for the media (Joel, 2026-11-07,
@@ -16,8 +16,9 @@ import { draft, processed, step, submit } from './support/world';
  * - the upload cooldown: not while the last upload link signed for the story's video, audio file
  *   or picture could still replace it (an hour for video and audio, 10 minutes for a picture,
  *   from the row's `at` or a resume's `renewedAt`); the refusal says when it can be approved;
- * - an open media job: not while a check or render for those files hasn't ended.
- * An Admin may approve anyway, and the approval records it. Neither rule touches the system
+ * - an open media job: not while a check or render for those files hasn't ended;
+ * - the transcript (TC21): not while the story's video or audio file has none.
+ * An Admin may approve anyway (the last two), and the approval records it. No rule touches the system
  * hiding or showing again an approved story when its files change.
  */
 describe('a moderator’s approval waits for the media', () => {
@@ -42,6 +43,8 @@ describe('a moderator’s approval waits for the media', () => {
     video?: string;
     audio?: string;
     picture?: string;
+    /** false: its video or audio file has no transcript yet. */
+    transcribed?: boolean;
   }) => {
     const id = `wait_${++n}`;
     const format = files.video ? 'video' : files.audio ? 'audio' : 'written';
@@ -75,7 +78,7 @@ describe('a moderator’s approval waits for the media', () => {
     }
     expect(await submit(pat, id)).toHaveLength(1);
     // The writer answers the check written at Submit.
-    await processed(workflow, id);
+    await processed(workflow, id, { transcribed: files.transcribed });
     return id;
   };
 
@@ -312,6 +315,251 @@ describe('a moderator’s approval waits for the media', () => {
       ).toMatchObject({
         ok: false,
         error: expect.stringContaining('media_still_processing:'),
+      });
+    });
+  });
+
+  describe('the transcript (TC21)', () => {
+    const MAKING = {
+      ok: false,
+      error: expect.stringContaining(
+        'transcript_not_ready: the transcript of the story’s video or audio is still being made',
+      ),
+    };
+    const NONE_COMING = {
+      ok: false,
+      error: expect.stringContaining(
+        'transcript_unavailable: the transcript of the story’s video or audio couldn’t be made',
+      ),
+    };
+    /** The result writer applies a check that finds the story's file ready. */
+    const checkedReady = (id: string) =>
+      run(
+        workflow,
+        `UPDATE type::record('storyFile', $key) SET processing = 'ready',
+           checkedAt = time::now() RETURN NONE;
+         UPDATE mediaJob SET doneAt = time::now(), outcome = 'applied'
+           WHERE file = type::record('storyFile', $key) AND kind = 'check' AND doneAt = NONE
+           RETURN NONE;`,
+        { key: `${id}-media` },
+      );
+    const transcribeJobs = (id: string) =>
+      truth<{ open: boolean }>(
+        `SELECT doneAt = NONE AS open, queuedAt FROM mediaJob
+         WHERE file = type::record('storyFile', $key) AND kind = 'transcribe'
+         ORDER BY queuedAt ASC`,
+        { key: `${id}-media` },
+      ).then((jobs) => jobs.map((j) => j.open));
+    /** The transcribe job gives up, as after the worker's third failure. */
+    const giveUp = (id: string) =>
+      run(
+        workflow,
+        `UPDATE mediaJob SET doneAt = time::now(), outcome = 'gave_up', errorType = 'other',
+           lastError = 'no_speech'
+         WHERE file = type::record('storyFile', $key) AND kind = 'transcribe' AND doneAt = NONE`,
+        { key: `${id}-media` },
+      );
+    /** The worker's answer: the transcript is on the file and the job has ended. */
+    const transcribe = (id: string) =>
+      run(
+        workflow,
+        `UPDATE type::record('storyFile', $key) SET
+           transcript = [{ startMs: 0, text: 'A made-up transcript.' }] RETURN NONE;
+         UPDATE mediaJob SET doneAt = time::now(), outcome = 'applied'
+           WHERE file = type::record('storyFile', $key) AND kind = 'transcribe' AND doneAt = NONE
+           RETURN NONE;`,
+        { key: `${id}-media` },
+      );
+    const showAgain = (id: string, extra: Record<string, unknown> = {}) =>
+      outcome(
+        admin,
+        `CREATE storyStatusLog CONTENT object::extend({ story: type::record('story', $id),
+           action: 'shownByModerator', by: user:moderator,
+           staffEmail: 'moderator@heisreal.today' }, $extra)`,
+        { id, extra },
+      );
+
+    it.each(['video', 'audio'] as const)(
+      'refuses a Moderator’s approval of %s while its transcript is being made, and approves once it is there (REQ-TRN-015)',
+      async (format) => {
+        const id = await waiting({ [format]: '1d', transcribed: false });
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([true]);
+        expect(await approve(id)).toEqual(MAKING);
+        expect(await statusOf(id)).toBe('pending');
+        await transcribe(id);
+        expect(await approve(id)).toMatchObject({ ok: true });
+      },
+    );
+
+    it('says the transcript couldn’t be made once its job gave up, not that it is coming (REQ-TRN-025)', async () => {
+      const id = await waiting({ video: '1d', transcribed: false });
+      await checkedReady(id);
+      await giveUp(id);
+      expect(await approve(id)).toEqual(NONE_COMING);
+    });
+
+    it('says so too when no job is coming: none was ever opened, or the worker never answered it (REQ-TRN-025)', async () => {
+      const never = await waiting({ video: '1d', transcribed: false });
+      expect(await transcribeJobs(never)).toEqual([]);
+      expect(await approve(never)).toEqual(NONE_COMING);
+
+      // Lost: sent on its first evening and the three after, the last over 12 hours ago.
+      const lost = await waiting({ video: '1d', transcribed: false });
+      await checkedReady(lost);
+      const sent = (ago: string) =>
+        run(
+          migrator,
+          `UPDATE mediaJob SET sends = 4, sentAt = time::now() - <duration> $ago
+           WHERE file = type::record('storyFile', $key) AND kind = 'transcribe'`,
+          { key: `${lost}-media`, ago },
+        );
+      await sent('11h');
+      expect(await approve(lost)).toEqual(MAKING);
+      await sent('13h');
+      expect(await approve(lost)).toEqual(NONE_COMING);
+    });
+
+    it('an Admin may approve in both cases, and the entry records it (REQ-MOD-091)', async () => {
+      for (const gaveUp of [false, true]) {
+        const id = await waiting({ video: '1d', transcribed: false });
+        await checkedReady(id);
+        if (gaveUp) await giveUp(id);
+        expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+          ok: true,
+        });
+        expect(
+          await rows(
+            admin,
+            `SELECT VALUE currentStatus.skippedMediaWait FROM ONLY type::record('story', $id)`,
+            { id },
+          ),
+        ).toEqual([true]);
+      }
+    });
+
+    it('an Admin still can’t skip the upload link’s time, or a file that isn’t ready (REQ-MOD-086, REQ-MOD-091)', async () => {
+      const recent = await waiting({ video: '5m', transcribed: false });
+      expect(await approve(recent, { skippedMediaWait: true })).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('media_recently_uploaded:'),
+      });
+      const broken = await waiting({ video: '1d', transcribed: false });
+      await run(
+        workflow,
+        `UPDATE type::record('storyFile', $key) SET processing = 'processing'`,
+        { key: `${broken}-media` },
+      );
+      // Not "the transcript couldn't be made": no one can approve this one.
+      expect(await approve(broken)).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('media_not_ready:'),
+      });
+    });
+
+    it('a written story never waits for a transcript (REQ-TRN-015)', async () => {
+      expect(await approve(await waiting({}))).toMatchObject({ ok: true });
+      expect(await approve(await waiting({ picture: '1d' }))).toMatchObject({
+        ok: true,
+      });
+    });
+
+    it('holds a Moderator’s Show again, never the system’s hide and restore (REQ-MOD-093)', async () => {
+      const id = await waiting({ video: '1d', transcribed: false });
+      await checkedReady(id);
+      expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+        ok: true,
+      });
+      for (const [processing, status] of [
+        ['processing', 'hidden'],
+        ['ready', 'approved'],
+      ]) {
+        await run(
+          workflow,
+          `UPDATE type::record('storyFile', $key) SET processing = $processing`,
+          { key: `${id}-media`, processing },
+        );
+        expect(await statusOf(id)).toBe(status);
+      }
+      await step(admin, id, 'hiddenByModerator');
+      expect(await showAgain(id)).toEqual(MAKING);
+      expect(await showAgain(id, { skippedMediaWait: true })).toMatchObject({
+        ok: true,
+      });
+    });
+
+    describe('every story a Moderator can approve or show has its transcript made (REQ-TRN-010)', () => {
+      it('a file that was ready before the story was sent', async () => {
+        const id = `wait_${++n}`;
+        await draft(pat, id, { primaryFormat: 'video', body: undefined });
+        await run(
+          migrator,
+          `CREATE type::record('storyFile', $id + '-media') CONTENT {
+             story: type::record('story', $id), person: user:pat, format: 'video',
+             contentType: 'x/y', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d };
+           UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $id + '-media');`,
+          { id },
+        );
+        await processed(workflow, id, { transcribed: false });
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([]);
+        await submit(pat, id);
+        // Sending opens a check: until it ends, that is what a Moderator waits for.
+        expect(await approve(id)).toMatchObject({
+          ok: false,
+          error: expect.stringContaining('media_still_processing:'),
+        });
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([true]);
+      });
+
+      it('a story sent back and sent again with the same file tries again after a give-up', async () => {
+        const id = await waiting({ video: '1d', transcribed: false });
+        await checkedReady(id);
+        await giveUp(id);
+        await step(admin, id, 'changesRequested');
+        await submit(pat, id);
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([false, true]);
+        expect(await approve(id)).toEqual(MAKING);
+        await edit(pat, id);
+        await submit(pat, id);
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([false, true]);
+      });
+
+      it.each([
+        ['rejected, then put back in the waiting list', 'rejected'],
+        ['taken down', 'hiddenByModerator'],
+      ])('a story %s before its file’s check ended', async (_name, action) => {
+        const id = await waiting({ video: '1d', transcribed: false });
+        await openJob(`${id}-media`);
+        if (action === 'hiddenByModerator') {
+          expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+            ok: true,
+          });
+        }
+        await step(admin, id, action);
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([true]);
+        if (action === 'rejected') {
+          expect(await approve(id)).toEqual(MAKING);
+          await step(admin, id, 'returnedToQueue');
+          expect(await approve(id)).toEqual(MAKING);
+        } else {
+          expect(await showAgain(id)).toEqual(MAKING);
+        }
+      });
+
+      it('a story published while its file’s check was still open', async () => {
+        const id = await waiting({ video: '1d', transcribed: false });
+        await openJob(`${id}-media`);
+        expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+          ok: true,
+        });
+        await checkedReady(id);
+        expect(await transcribeJobs(id)).toEqual([true]);
+        expect(await statusOf(id)).toBe('approved');
       });
     });
   });

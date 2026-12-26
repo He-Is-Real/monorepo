@@ -1,3 +1,21 @@
+import { buildPolicy } from './content-security-policy';
+
+it('a page may load pictures from our two picture hosts and from the storage host the review page shows them from (REQ-DIR-033)', () => {
+  const policy = buildPolicy({
+    clerkHost: undefined,
+    apis: [],
+    bunny: {
+      player: 'https://player.example',
+      pictures: ['https://stream.example', 'https://images.example'],
+      storage: 'https://storage.example',
+    },
+    development: false,
+  });
+  expect(policy).toMatch(
+    /; img-src [^;]* https:\/\/stream\.example https:\/\/images\.example https:\/\/storage\.example;/,
+  );
+});
+
 describe('pagePolicy with a malformed Clerk key', () => {
   const saved = process.env['CLERK_PUBLISHABLE_KEY'];
   afterEach(() => {

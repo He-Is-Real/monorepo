@@ -13,6 +13,7 @@ import {
   answered,
   approve,
   ERASE,
+  MADE_UP_TRANSCRIPT,
   processed,
   step,
   submit,
@@ -425,10 +426,9 @@ describe('approval waits for media processing (A2, R12)', () => {
         const path = c.path.split(c.videoId).join(key);
         await setFile(
           id,
-          `processing = 'ready', lengthSeconds = 30, width = 1280, height = 720, thumbnailPath = $path`.replace(
-            '$path',
-            JSON.stringify(path),
-          ),
+          `processing = 'ready', lengthSeconds = 30, width = 1280, height = 720,
+           transcript = ${JSON.stringify(MADE_UP_TRANSCRIPT)},
+           thumbnailPath = ${JSON.stringify(path)}`,
         );
         if (c.ok) {
           expect(await step(admin, id, 'approved')).toHaveLength(1);

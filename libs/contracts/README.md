@@ -15,9 +15,6 @@ spec in the same PR as the code that implements it. The rules they all follow ar
 | [`shell-signer.yaml`](openapi/shell-signer.yaml)       | `shell-signer`: 10-minute shell certificates (WES-3)  | `tools/scripts/worker-shell.sh`, as a listed developer  |
 | [`components.yaml`](openapi/components.yaml)           | Shared schemas, parameters, headers and responses     | Referenced by the specs above; not served on its own    |
 
-Each operation carries `x-milestone` (the milestone that builds it). M0 builds `GET /v1/stories/{slug}`
-and the `/health` probes (signed-in routes use Clerk since task 0.5, `libs/auth`).
-
 ```bash
 pnpm nx run contracts:lint-openapi      # Redocly, recommended-strict (also runs as part of `lint`)
 pnpm exec redocly bundle libs/contracts/openapi/api-user.yaml -o /tmp/api-user.yaml   # one file

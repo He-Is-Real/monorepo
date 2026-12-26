@@ -52,7 +52,6 @@ paths:
         Then signs a 24-hour certificate for the key, naming the machine, and records it as the
         machine's newest. Any failed check is `403 enrolment_refused`; the reason is logged by
         the service, not returned.
-      x-milestone: M7
       requestBody:
         required: true
         content:

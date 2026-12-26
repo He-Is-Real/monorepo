@@ -380,7 +380,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       const s = await videoDraft();
       await submit(await t.person('user_pat'), s.story);
       await checkedReady(s.video);
-      await processed(workflow, s.story);
+      await processed(workflow, s.story, { transcribed: false });
       // `processed` ended every open job: the transcribe job is opened again by the next check.
       await checkedReady(s.video);
       queue.sent.length = 0;

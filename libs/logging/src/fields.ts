@@ -194,6 +194,7 @@ export const LOG_FIELDS: readonly string[] = [
   'upload.max_bytes',
   'upload.orphaned',
   'upload.orphaned_video_id',
+  'upload.video_check_failed',
   'upload.video_id',
   'url',
   'user.email',
