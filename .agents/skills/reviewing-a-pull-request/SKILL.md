@@ -77,11 +77,11 @@ Read every changed file in full, not only the changed lines, and search for call
    fall back to "allow"; a check that reads a different field from the action; sensitive data in logs;
    infrastructure grants; pipeline trust; size, count and time limits; cost.
 8. Now read the description and the commit messages, and check each claim: the code does it, a test proves it,
-   and the owner's words it quotes cover each database, API or behaviour change. When a person wrote the pull
-   request, no quote is needed: the owner's own pull request, or their review on GitHub, is the approval. For
-   an outside contributor's change, say in the report that a person must still review it (WORK-032). A
-   claim the code does not bear out is a finding. Drop an earlier finding only when the code, not the
-   description, shows it is not real.
+   and the owner's words it quotes cover each database, API or behaviour change. A claim the code does not bear
+   out is a finding. Drop an earlier finding only when the code, not the description, shows it is not real.
+   - A pull request the owner wrote by hand needs no quote. When another person wrote it by hand, report each
+     database, API or behaviour change under "Needs human input", for the owner.
+   - When the change comes from outside the team, say in the report that a person must still review it (WORK-032).
 9. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.
 10. Score each finding 0, 25, 50, 75 or 100. Report those at 50 or more; list 25 to 49 in one line each
     under "Lower confidence".

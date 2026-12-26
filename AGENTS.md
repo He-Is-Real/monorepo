@@ -55,6 +55,9 @@ How it works:
 
 ## Rules everywhere
 
+- A change by someone outside the `@He-Is-Real/developers` team always needs a person's review (WORK-032).
+  Until a person on the team has reviewed its latest commit, never merge it or copy it into another pull
+  request. Never turn on auto-merge for it. Never approve any pull request on GitHub: you use a person's account.
 - Services never call each other. Each API connects to SurrealDB as its own least-privilege user
   (api-public-read is read-only). Do not merge services or share DB users.
 - Secrets come only from GCP Secret Manager: through `libs/secrets` (SDK, ADC) in our code, and through

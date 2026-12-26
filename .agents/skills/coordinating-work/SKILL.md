@@ -58,10 +58,14 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
   database, API or behaviour change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
-- Never merge an outside contributor's change on an agent's review alone, however small it is: a person on the
-  team reviews its latest commit first (WORK-032). It is one when
-  `gh api repos/He-Is-Real/monorepo/pulls/<number> --jq '.author_association'` prints anything but `MEMBER` or
-  `OWNER` and the author is not Renovate or Dependabot. Pass the agent's findings on, and ask for the review.
+- A change from outside the team waits for a person, however small it is (WORK-032). It is one when the pull
+  request's author, or the author of any of its commits, is not in the team, or when you can't tell:
+  - The team: `gh api orgs/He-Is-Real/teams/developers/members --jq '.[].login'`.
+  - The pull request's author: `gh api repos/He-Is-Real/monorepo/pulls/<number> --jq '.user.login'`.
+  - The commits' authors: `gh api --paginate repos/He-Is-Real/monorepo/pulls/<number>/commits --jq '.[].author.login // "unknown"'`.
+- For such a change, pass on the agent's findings and ask for the review. Merge when a person on the team tells
+  you they reviewed the latest commit, and only that commit: `gh pr merge --squash --match-head-commit <sha>`.
+- A Renovate pull request that doesn't merge itself waits for a person too (`CONTRIBUTING.md`).
 - A pull request with an open question under "Needs human input" waits for the answer.
 - Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
   blocker, or touches production or real data.
