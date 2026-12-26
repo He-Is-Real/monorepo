@@ -426,6 +426,111 @@ test('a risk reviewed "when project#N is done" falls due when that ticket is clo
   assert.deepEqual(openWork.state().writes, []);
 });
 
+const LINKED = (last = '2026-01-01') =>
+  DATED('indefinite', last).replace(
+    '- Links: AB-1',
+    '- Links: AB-1, project#4',
+  );
+
+test('a risk whose linked ticket closed as completed falls due once, until the owner has looked (TK9)', () => {
+  const fixed = ticket(4, 'A slow list', 'x', {
+    state: 'closed',
+    state_reason: 'completed',
+    closed_at: '2026-03-10T12:00:00Z',
+  });
+  const w = world({ issues: [fixed], register: LINKED() });
+  for (const today of ['2026-03-11', '2026-03-12']) {
+    const r = w.run('review-due.mjs', '--root', w.root, '--today', today);
+    assert.equal(r.code, 0, r.err);
+  }
+  const { issues, comments } = w.state();
+  assert.equal(issues.length, 2);
+  assert.equal(issues[1].title, 'Risk review: RISK-001');
+  assert.match(
+    issues[1].body,
+    /project#4, which the entry links, closed as completed on 2026-03-10/,
+  );
+  assert.match(issues[1].body, /delete the entry and its markers/);
+  assert.deepEqual(comments, {});
+
+  const seen = world({ issues: [fixed], register: LINKED('2026-03-10') });
+  seen.run('review-due.mjs', '--root', seen.root, '--today', '2026-03-11');
+  assert.deepEqual(seen.state().writes, []);
+});
+
+test('each new reason for a review is said once in the one review ticket, while an older one waits (TK9)', () => {
+  const done = (number, day) =>
+    ticket(number, `Work ${number}`, 'x', {
+      state: 'closed',
+      state_reason: 'completed',
+      closed_at: `2026-03-${day}T12:00:00Z`,
+    });
+  for (const [review, first] of [
+    ['2026-03-01', /review date, 2026-03-01, has passed/],
+    ['when project#3 is done', /due when project#3 was done/],
+    ['indefinite', /project#3, which the entry links/],
+  ]) {
+    const w = world({
+      issues: [done(3, '02')],
+      register: DATED(review).replace(
+        '- Links: AB-1',
+        `- Links: AB-1, ${review === '2026-03-01' ? '' : 'project#3, '}project#4, project#5`,
+      ),
+    });
+    const run = (today) => {
+      const r = w.run('review-due.mjs', '--root', w.root, '--today', today);
+      assert.equal(r.code, 0, r.err);
+    };
+    run('2026-03-03');
+    const reviewTicket = w.state().issues.at(-1);
+    assert.match(reviewTicket.body, first);
+    assert.deepEqual(w.state().comments, {}, review);
+
+    // Two more tickets finish on one day, one of them after that day's run.
+    w.setState({ issues: [...w.state().issues, done(4, '10')] });
+    run('2026-03-10');
+    w.setState({ issues: [...w.state().issues, done(5, '10')] });
+    run('2026-03-11');
+    run('2026-03-12');
+    const { issues, comments } = w.state();
+    assert.equal(
+      issues.filter((i) => i.title === 'Risk review: RISK-001').length,
+      1,
+    );
+    const said = comments[reviewTicket.number].map((c) => c.body);
+    assert.equal(said.length, 2, review);
+    assert.match(said[0], /project#4, which the entry links/);
+    assert.match(said[1], /project#5, which the entry links/);
+  }
+});
+
+test('an accepted bug, whose ticket closed as not planned, keeps its entry (TK9)', () => {
+  for (const extra of [
+    { state: 'closed', state_reason: 'not_planned' },
+    { state: 'closed', state_reason: 'duplicate' },
+    { state: 'open', state_reason: 'reopened' },
+  ]) {
+    const w = world({
+      issues: [
+        ticket(4, 'A slow list', 'x', {
+          closed_at: extra.state === 'closed' ? '2026-03-10T12:00:00Z' : null,
+          ...extra,
+        }),
+      ],
+      register: LINKED(),
+    });
+    const r = w.run(
+      'review-due.mjs',
+      '--root',
+      w.root,
+      '--today',
+      '2026-03-11',
+    );
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(w.state().writes, [], extra.state_reason);
+  }
+});
+
 test('a dry run of the review job writes nothing and says what it would do', () => {
   const old = ticket(7, 'Risk review: RISK-001', '', {
     state: 'closed',

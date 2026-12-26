@@ -24,21 +24,6 @@
             "timeout": 10
           }
         ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "if": "Bash(gh issue create *)",
-            "command": "node",
-            "args": [
-              "${CLAUDE_PROJECT_DIR}/tools/scripts/risk-hook.mjs",
-              "bug-ticket"
-            ],
-            "timeout": 10
-          }
-        ]
       }
     ]
   }

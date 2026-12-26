@@ -5,9 +5,6 @@
 //   node tools/scripts/risk-hook.mjs file        Claude Code PostToolUse hook on Read, Edit and Write
 //                                               (.claude/settings.json): when the file holds a
 //                                               "risk: RISK-NNN" marker, gives the agent that entry.
-//   node tools/scripts/risk-hook.mjs bug-ticket  Claude Code PostToolUse hook on Bash: after
-//                                               `gh issue create` with the bug label, reminds the
-//                                               agent that the ticket needs a register entry.
 //   node tools/scripts/risk-hook.mjs staged      git pre-commit hook (install-hooks.sh): lists the
 //                                               entries for staged files that hold a marker. Runs
 //                                               the copy install-hooks.sh keeps beside the hook.
@@ -84,18 +81,6 @@ function fileHook(input) {
   );
 }
 
-// `gh issue create … --label bug`, `-l bug` or `--label "bug,security"`.
-const BUG_LABEL = /(?:--label|-l)(?:=|\s+)["']?(?:[^"'\s]*,)?bug\b/;
-
-function bugTicketHook(input) {
-  const command = input.tool_input?.command ?? '';
-  if (!/\bgh\s+issue\s+create\b/.test(command) || !BUG_LABEL.test(command))
-    return;
-  say(
-    `A bug ticket needs an entry in the monorepo's risk register (${RISKS}): a "### RISK-<NNN> <title>" heading with the file's "Next id:", Status open, and Links naming the new ticket as project#<number>. For a ticket labelled security, use the short security entry the file describes. The owner approves the entry's pull request (PRIN-17).`,
-  );
-}
-
 function stagedHook() {
   const here = revParse(process.cwd(), '--show-toplevel');
   const git = (...a) =>
@@ -134,7 +119,6 @@ try {
   else {
     const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
     if (mode === 'file') fileHook(input);
-    else if (mode === 'bug-ticket') bugTicketHook(input);
   }
 } catch {
   // Never block: CI holds the same line.
