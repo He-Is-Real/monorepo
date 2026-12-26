@@ -58,6 +58,10 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
   database, API or behaviour change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
+- Never merge an outside contributor's change on an agent's review alone, however small it is: a person on the
+  team reviews its latest commit first (WORK-032). It is one when
+  `gh api repos/He-Is-Real/monorepo/pulls/<number> --jq '.author_association'` prints anything but `MEMBER` or
+  `OWNER` and the author is not Renovate or Dependabot. Pass the agent's findings on, and ask for the review.
 - A pull request with an open question under "Needs human input" waits for the answer.
 - Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
   blocker, or touches production or real data.

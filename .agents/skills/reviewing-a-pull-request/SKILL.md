@@ -57,7 +57,7 @@ Read every changed file in full, not only the changed lines, and search for call
 2. Check the stated rules, and quote each rule you cite. Include the ticket line: a `No ticket:` reason on a
    change that needs a ticket (root `AGENTS.md`) is a finding. When the ticket is labelled `security`, public text
    that shows how to abuse the hole is a finding: send it to whoever asked for the review, never as a comment.
-   A line in `docs/product/behaviour/` that no person approved is a blocking finding (WORK-031).
+   A line in `docs/product/behaviour/` that WORK-031 doesn't allow is a blocking finding.
 3. Scan for real bugs.
 4. Read the history of the changed code.
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
@@ -78,7 +78,8 @@ Read every changed file in full, not only the changed lines, and search for call
    infrastructure grants; pipeline trust; size, count and time limits; cost.
 8. Now read the description and the commit messages, and check each claim: the code does it, a test proves it,
    and the owner's words it quotes cover each database, API or behaviour change. When a person wrote the pull
-   request, no quote is needed: the owner's own pull request, or their review on GitHub, is the approval. A
+   request, no quote is needed: the owner's own pull request, or their review on GitHub, is the approval. For
+   an outside contributor's change, say in the report that a person must still review it (WORK-032). A
    claim the code does not bear out is a finding. Drop an earlier finding only when the code, not the
    description, shows it is not real.
 9. Before reporting a finding, look for evidence that it is not real, and cite file and line either way.

@@ -1,27 +1,29 @@
-<!-- Replace each comment with your answer, and delete each section with nothing to say. This text becomes the
+<!-- Answer each prompt, then delete every comment and each section with nothing to say. This text becomes the
 commit message, which is public and can't be changed after the merge. -->
 
-<!-- One to three sentences: what is different now, for whom, and why. -->
+<!-- Say in one to three sentences what is different now, for whom, and why. -->
 
-<!-- A check reads the next line. Put your public issue's number in it, or a short reason. The project's own team
-writes "Closes He-Is-Real/project#<number>" instead, or "Part of" when more pull requests follow. -->
+<!-- A check reads the next line. Replace <number> with the number of your public issue (see CONTRIBUTING.md).
+The project's own team writes one of the ticket lines in AGENTS.md instead. -->
 
-No ticket: <public issue #number>
+No ticket: public issue #<number>
 
 ## What changed
 
-<!-- Only what the lines above and the code don't show: decisions, side effects, removals. -->
+<!-- Say only what the text above and the code don't show: decisions, side effects and removals. -->
 
 ## How it was tested
 
-<!-- What proves it. For a bug, the test that failed before the fix. Each deleted test. Not the commands CI runs. -->
+<!-- Say what proves that the change works. For a bug, name the test that failed before the fix. List each test
+you deleted. Leave out the commands CI runs. -->
 
-Not tested: <!-- What, and why. Or "nothing left out". -->
+Not tested: <!-- Say what you did not test, and why. Otherwise write "nothing left out". -->
 
 ## Needs human input
 
-<!-- A question someone must answer before the merge, and who: the owner or an engineer. -->
+<!-- Ask each question that someone must answer before the merge. Say who (the owner or an engineer), and what
+each answer means for a person or the data. -->
 
 ## Assumptions to review
 
-<!-- Each guess, and what it means for a person or the data. -->
+<!-- List each guess you made, and what it means for a person or the data. -->

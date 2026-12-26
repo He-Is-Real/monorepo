@@ -2,7 +2,7 @@
 
 Who: every developer and agent working in this repository. The rules in `AGENTS.md` are not repeated here.
 Data: none.
-Next id: WORK-032
+Next id: WORK-033
 
 ## Branches and worktrees
 
@@ -22,6 +22,9 @@ Next id: WORK-032
 
 - **WORK-031** An agent adds or changes a line in `docs/product/behaviour/` only when a person approved what it says, or to shorten or merge lines without changing their meaning. An agent's assumption stays in the pull request. [PD2]
   Why: a guess written as a rule looks approved to everyone who reads it later.
+
+- **WORK-032** A change by a person outside the `@He-Is-Real/developers` team merges only after a person on the team has reviewed its latest commit. An agent never gives that review, turns on auto-merge for the change, or carries it into another pull request to avoid it. [J-2026-12-26]
+  Why: agents use a team member's GitHub account, so an agent's approval there looks like a person's.
 
 ## Data before production
 
