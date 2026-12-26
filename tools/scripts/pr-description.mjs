@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 // GitHub allows no person a name with brackets, so nobody can pose as one of these.
 export const UPDATE_BOTS = ['renovate[bot]', 'dependabot[bot]'];
 
-export const descriptionLines = (text) =>
+const descriptionLines = (text) =>
   text
     .replace(/\r\n?/g, '\n')
     .replace(/<!--[\s\S]*?(-->|$)/g, '')

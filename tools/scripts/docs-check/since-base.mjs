@@ -154,7 +154,7 @@ function checkIdsNeverReused({ root, base, fail, ids, nextIds, registerIds }) {
       );
 }
 
-// --- Shared with pr-risk-line.mjs and risk-approval.mjs ------------------------------------------
+// --- Shared with pr-risk-line.mjs -------------------------------------------------------------
 
 /** The merge base of `base` and HEAD. */
 export const mergeBaseOf = (root, base) =>

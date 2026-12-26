@@ -2,8 +2,9 @@
 
 Every risk and every bug ticket that still applies, open or decided, one entry each. The owner decides what
 goes in and how each risk is handled (PRIN-17): a pull request that adds an entry, accepts a risk, or
-changes or deletes an accepted entry merges only with the owner's approval on GitHub. Anyone may fix a
-Links path that moved. `pnpm docs:check` checks every line below.
+changes or deletes an accepted entry merges only once the owner has approved it. No check proves that
+approval: ask the owner, then quote the owner's exact words and the date in the pull request. Anyone may fix
+a Links path that moved. `pnpm docs:check` checks every line below.
 
 Next id: RISK-005 (last added: RISK-004 The database owner login and the backup login are trusted)
 
@@ -70,7 +71,7 @@ the other fields.
 
 When a review falls due (its date has passed, or a merged pull request closed its ticket), a pull request
 that touches the entry or its marked files fails until the owner has reviewed it: set a new Review and
-Last reviewed in that pull request. Changing Last reviewed needs the owner's approval on GitHub.
+Last reviewed in that pull request. Change Last reviewed only when the owner has reviewed the risk.
 
 ## When a risk no longer applies
 

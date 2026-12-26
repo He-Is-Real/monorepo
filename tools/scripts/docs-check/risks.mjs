@@ -1,6 +1,6 @@
 // The risk register (docs/risks/register.md): how it is read and the checks on its entries; the code
 // markers that point at them and due reviews are in risk-markers.mjs. Used by docs-check.mjs (and its --base checks in
-// since-base.mjs), pr-risk-line.mjs, risk-approval.mjs and risk-hook.mjs. The format itself is
+// since-base.mjs), pr-risk-line.mjs and risk-hook.mjs. The format itself is
 // written once, at the top of the register file.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
