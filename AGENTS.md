@@ -19,6 +19,8 @@ The open work is the tickets in the private `project` repository:
 - A ticket labelled `needs human input` waits for a human engineer's or the owner's review or input: its text
   says whose, and for what. Don't start it before that. Write "needs human input", never a person's name.
 - A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
+  First run `pnpm bugs:similar "<a few words of the title>"`, and add to a close ticket instead of filing a
+  repeat.
 - A bug's ticket says how bad it is on the scales in `docs/risks/register.md`, in this form:
   `**Severity:** 5 × probability 1 = 5, Medium`. Score an older ticket that says only High, Medium or Low when
   you work on it.

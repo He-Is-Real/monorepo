@@ -1,6 +1,6 @@
 // The risk register (docs/risks/register.md): how it is read and the checks on its entries; the code
 // markers that point at them and due reviews are in risk-markers.mjs. Used by docs-check.mjs (and its --base checks in
-// since-base.mjs), pr-risk-line.mjs and risk-hook.mjs. The format itself is
+// since-base.mjs), pr-risk-line.mjs, risk-hook.mjs and the ticket jobs (tools/scripts/tickets). The format itself is
 // written once, at the top of the register file.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -168,8 +168,12 @@ const linkProblem = (item, { ruleIds, registerIds, riskIds, root }) => {
   return `names "${item}", which is not a ticket (project#N), a rule id, a decision id in docs/decisions/register.md, a risk id or an existing repository path; fix it`;
 };
 
-const checkOrder = (entry, at, fail) => {
-  const expected = isSecurity(entry) ? SECURITY_FIELDS : FIELDS;
+const checkOrder = (
+  entry,
+  at,
+  fail,
+  expected = isSecurity(entry) ? SECURITY_FIELDS : FIELDS,
+) => {
   const unknown = entry.order.filter((n) => !expected.includes(n));
   for (const n of unknown)
     fail(
@@ -347,7 +351,7 @@ const checkCommon = (entry, at, fail, ctx) => {
       line('Last reviewed'),
       `Last reviewed ${reviewed} is before Raised ${raised}; fix the dates`,
     );
-  for (const item of links(entry)) {
+  for (const item of ctx.skipLinks ? [] : links(entry)) {
     const problem = linkProblem(item, ctx);
     if (problem) fail(line('Links'), `Links ${problem}`);
   }
@@ -366,6 +370,45 @@ const checkSecurityEntry = (entry, at, fail) => {
       `a security entry's Links include its ticket, project#${t[1]}`,
     );
 };
+
+// --- A security entry's private ticket ------------------------------------------------------------
+
+// The fields a security entry leaves out of the public file; its private ticket holds them.
+export const PRIVATE_FIELDS = FIELDS.filter(
+  (n) => !SECURITY_FIELDS.includes(n),
+);
+const PRIVATE_LINE = new RegExp(
+  `^\\s*- (${PRIVATE_FIELDS.join('|')}):(?: (.*))?$`,
+);
+
+/**
+ * Checks the private ticket of a security entry: its text holds each field the public entry leaves
+ * out, as "- <Field>: <value>" lines in the order of a full entry, and those fields pass the checks a
+ * full entry passes, read together with the public entry's Status and Links. Other lines in the
+ * ticket are left alone. `fail(message)` for each problem; ctx: { registerIds }.
+ */
+export function checkTicketFields(entry, body, fail, ctx) {
+  const ticket = { ...entry, fields: new Map(), order: [], stray: [] };
+  String(body ?? '')
+    .replace(/\r/g, '')
+    .split('\n')
+    .forEach((l, i) => {
+      const f = l.match(PRIVATE_LINE);
+      if (!f) return;
+      if (ticket.fields.has(f[1]))
+        return fail(`"${f[1]}:" is in the ticket twice; keep one`);
+      ticket.fields.set(f[1], { value: (f[2] ?? '').trim(), line: i + 1 });
+      ticket.order.push(f[1]);
+    });
+  const at = () => 'ticket';
+  const f = (_where, message) => fail(message);
+  checkOrder(ticket, at, f, PRIVATE_FIELDS);
+  const merged = {
+    ...entry,
+    fields: new Map([...entry.fields, ...ticket.fields]),
+  };
+  checkFullEntry(merged, at, f, ctx);
+}
 
 // --- The order of the entries --------------------------------------------------------------------
 
@@ -426,9 +469,10 @@ function checkLastAdded({ next, entries }, at, fail) {
 
 /**
  * Checks the register file: its ids, each entry's fields and the order of the entries. `fail(where, message)`.
- * ruleIds: Map or Set of rule and principle ids; registerIds: Map of decision ids.
+ * ruleIds: Map or Set of rule and principle ids; registerIds: Map of decision ids. skipLinks leaves out
+ * what each Links item names, for a checkout without the code (the ticket jobs).
  */
-export function checkRisks({ root, fail, ruleIds, registerIds }) {
+export function checkRisks({ root, fail, ruleIds, registerIds, skipLinks }) {
   const register = readRisks(root);
   if (!register) return undefined;
   const at = (n) => `${RISKS}:${n}`;
@@ -457,7 +501,7 @@ export function checkRisks({ root, fail, ruleIds, registerIds }) {
       );
   }
   checkLastAdded(register, at, fail);
-  const ctx = { ruleIds, registerIds, riskIds: seen, root };
+  const ctx = { ruleIds, registerIds, riskIds: seen, root, skipLinks };
   for (const e of register.entries) {
     const where = (n) => `${at(n)}: ${e.id}`;
     const f = (w, msg) => fail(w, msg);
