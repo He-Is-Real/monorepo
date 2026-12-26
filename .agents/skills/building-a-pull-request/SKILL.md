@@ -11,8 +11,8 @@ description: >
 
 # Building a pull request
 
-The rule that the owner decides database, API and behaviour changes is in the root `AGENTS.md`, "The owner
-decides database, API and behaviour changes". Follow it; this skill does not repeat it. Opinions are in
+The rule that the owner decides database, API, behaviour and risk changes is in the root `AGENTS.md`, "The owner
+decides database, API, behaviour and risk changes". Follow it; this skill does not repeat it. Opinions are in
 `docs/product/principles.md` and working agreements in `docs/process/working-agreements.md`.
 
 ## Steps

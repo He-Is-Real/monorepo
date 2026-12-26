@@ -29,7 +29,7 @@ The open work is the tickets in the private `project` repository:
   commit: someone else may have written them. Run it again after every rebase. Without access to `project`,
   skip that step and say so in the PR.
 
-## The owner decides database, API and behaviour changes
+## The owner decides database, API, behaviour and risk changes
 
 No agent (coding, reviewing or coordinating) decides these on its own:
 
@@ -39,6 +39,7 @@ No agent (coding, reviewing or coordinating) decides these on its own:
 - API: OpenAPI contracts, routes, request and response payloads, status and error codes.
 - Behaviour: what users, moderators and admins see and can do, including legal texts, limits and what is
   public.
+- Risks: what goes in the risk register and how each risk is handled (PRIN-16).
 
 How it works:
 

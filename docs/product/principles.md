@@ -2,7 +2,7 @@
 
 Who: anyone deciding how the site, its services or its tools are built or run.
 Data: none.
-Next id: PRIN-16
+Next id: PRIN-17
 
 He Is Real Today is a faith-based website where everyday people share real stories of God in their lives, and anyone searching for answers about faith can read, watch and listen to them freely. It serves two audiences at once: people who want to share a story, and people who want to find one. It belongs to no denomination and is run by a registered charity in the UK.
 
@@ -25,6 +25,7 @@ Each opinion below is a position the project holds. A behaviour line, a directio
 - PRIN-13 No edge-case rabbit holes
 - PRIN-14 No guards against harming your own browser
 - PRIN-15 Every public endpoint limits each caller
+- PRIN-16 The owner decides risks
 
 ## PRIN-01 No preaching, no pressure
 
@@ -134,3 +135,10 @@ Every route anyone on the internet can reach limits how often each caller may us
 Why: one unlimited route lets one caller run up the cloud bill and flood the logs.
 Applies: every website page, API, service and route open to the internet, new ones included.
 [WES-5]
+
+## PRIN-16 The owner decides risks
+
+No agent adds a risk or decides how one is handled. Every addition to the risk register, and every change to a risk's scores, treatment, decision or review, merges only after the owner reviews it.
+Why: an agent that records a risk can leave a bug unfixed; only the owner decides what stays broken or at risk.
+Applies: the risk register, accepted bugs and risks, and every agent that builds, reviews or coordinates.
+[RR13]
