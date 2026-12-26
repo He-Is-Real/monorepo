@@ -3,10 +3,10 @@ name: triaging-vulnerabilities
 description: >
   Judges the monorepo's open security alerts (Dependabot, and code scanning from CodeQL, Trivy and zizmor)
   that have no verdict, or whose verdict no longer holds: works out what each one means for us, records the
-  verdict with evidence, and dismisses, tickets or fixes it, without asking anyone. Use when the daily cloud
-  run starts, when asked to triage a vulnerability, CVE, advisory or security alert, or when
-  `node tools/scripts/tickets/vulnerability-alerts.mjs` lists anything. Works in a cloud session with `gh`
-  and no Google Cloud access, and on a laptop.
+  verdict with evidence, and dismisses, tickets or fixes it, without asking anyone. Use when asked to
+  triage a vulnerability, CVE, advisory or security alert, when a person starts an agent on the security
+  findings or on a job's warning about them, or when `node tools/scripts/tickets/vulnerability-alerts.mjs`
+  lists anything.
 ---
 
 # Triaging vulnerabilities
@@ -14,6 +14,8 @@ description: >
 Contents: Steps · The tree · Recording the verdict · The verdict block · Rules for every verdict · Check.
 
 ## Steps
+
+A person starts this on a developer's machine. Never schedule it or run it on Anthropic's servers (J-2026-12-26g).
 
 1. Run `node tools/scripts/tickets/vulnerability-alerts.mjs` from a clone of the monorepo. It needs `gh`
    signed in with read access to the monorepo's security alerts and the project repository's tickets.
@@ -88,8 +90,8 @@ gh api --method PATCH repos/He-Is-Real/monorepo/code-scanning/alerts/<n> \
 
 Only the owner decides to leave a flaw unfixed for good (PRIN-17). When a verdict needs that decision, label
 the ticket `needs human input` and write the options in it, each with what it costs and what happens to people
-or data. A cloud session never dismisses an alert as `tolerable_risk` or `won't fix`: an agent working with
-the owner does it after their answer, and quotes the answer in the comment.
+or data. Dismiss an alert as `tolerable_risk` or `won't fix` only after their answer, and quote the answer
+in the comment.
 
 ## The verdict block
 
@@ -114,9 +116,8 @@ A closed ticket brings its open alerts back: reopen it before you add a verdict 
 ## Rules for every verdict
 
 - One ticket per cause. One base image update can clear dozens of alerts: one ticket, one verdict
-  naming all of them. Before opening a ticket, run `node tools/scripts/tickets/similar.mjs "<a few words>"`
-  (`pnpm bugs:similar` on a laptop) and the script's "Already judged in this group" line, and add to an
-  existing ticket instead.
+  naming all of them. Before opening a ticket, run `pnpm bugs:similar "<a few words>"`
+  and read the script's "Already judged in this group" line, and add to an existing ticket instead.
 - A new ticket: `gh issue create -R He-Is-Real/project --label security --project "Ticket Board"`. If
   the board cannot be set from your sign-in, create it without `--project` and say so in the report.
 - Score each ticket on the scales in `docs/risks/register.md`, in this form:
@@ -126,7 +127,7 @@ A closed ticket brings its open alerts back: reopen it before you add a verdict 
   what changes, never which weakness is open: "update domutils", not the flaw. Details stay on the
   ticket. No risk-register entry: the owner adds one when they accept a risk.
 - Never run the script in the monorepo's CI. Its output names open weaknesses, and CI logs are public.
-- A cloud session never merges and never asks anyone; what needs a person goes on a ticket labelled
+- Triage never merges and never waits for an answer; what needs a person goes on a ticket labelled
   `needs human input`.
 
 ## Check

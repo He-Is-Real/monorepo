@@ -1,7 +1,8 @@
 // The tickets in the private project repository, read and written through `gh api`, for the ticket
 // jobs (similar.mjs, review-due.mjs, security-fields.mjs) and the security alert list
-// (vulnerability-alerts.mjs). The project repository's workflows run them
-// with its built-in token in GH_TOKEN; on a developer's machine `gh` uses their own sign-in. CI in this
+// (vulnerability-alerts.mjs). The project repository's workflows run the
+// ticket jobs with its built-in token in GH_TOKEN; the alert list runs only on a developer's machine,
+// where `gh` uses their own sign-in. CI in this
 // public repository never runs them against the project repository: the tests put a fake `gh` first on
 // PATH.
 //
