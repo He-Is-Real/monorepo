@@ -193,8 +193,14 @@ gcloud logging read 'resource.labels.job_name="housekeeping"
 ```
 
 For each id there, the replay below is `replay user:<id> terms_never_agreed`.
-A run that was cut short logs no ids. The accounts it erased hold no stories, and the clean-up erases them
-again on its first night back.
+
+**If the old database can still be read, use its list too.** api-user or the clean-up can stop after erasing
+someone and before logging it. Every erased person is still a row in the old database:
+`SELECT VALUE id FROM user WHERE status = 'deleted';`. Replay each one that neither search found, with the
+reason `account_deleted`; for people already erased in the backup, `replay` says there is nothing to erase.
+
+If the old database is gone, look for an api-user or clean-up run that crashed since the backup. If there was
+one, someone it erased may be back: ask the owner before the site opens again.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
@@ -232,7 +238,7 @@ replay() {
 replay user:xxxxxxxx account_deleted user_xxxxxxxx
 ```
 
-Run it for every line and every id. On FAILED, stop and find out why: that person's account and stories are still in the
+Run it for every line, every id and everyone on the old database's list. On FAILED, stop and find out why: that person's account and stories are still in the
 copy.
 
 Use the reason from the log line. The first erasure logs before it works through its deletion
@@ -278,8 +284,10 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
      puts the dummy data back: before this change goes in, turn off the "Dev behavioural tests" and "Reset dev
      data" workflows (`gh workflow disable`), for as long as dev must keep the restored data.
 
-   Then wait until no run started before the change is still going:
-   `gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`.
+   Pausing stops new runs, not ones already started or queued. Wait until none is left of: the clean-up
+   (`gcloud run jobs executions list --job housekeeping --region europe-west2 --project <project>`), backups
+   (`kubectl -n database get jobs`), and on dev the two workflows (`gh run list`) and the `dev-seed` job
+   (as for `housekeeping`).
 
 2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
@@ -287,7 +295,7 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
 4. With the site still offline, point the services and the database Jobs at the restored database (OpenTofu).
    The migration Job takes its namespace and database from `infra/k8s/surrealdb/base/settings.yaml` and its
    address from its own manifest: left alone, it migrates the old database.
-5. Replay every erasure since the backup, from both searches (the drill's step 7), with `DB_URL`, `DB_NS` and
+5. Replay every erasure since the backup, from both searches and the old database's own list (the drill's step 7), with `DB_URL`, `DB_NS` and
    `DB_NAME` set to the restored database: the old one may accept the same commands. This is required: people
    who deleted their account must stay deleted.
 6. Check that step 1's changes are applied, then run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
