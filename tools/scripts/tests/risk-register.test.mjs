@@ -174,6 +174,17 @@ const entryFailures = [
     'must hold "---" 17 times',
   ],
   [
+    'a line under the column names that holds more than dashes',
+    (r) => write(r, REGISTER, GOOD.replace('| --- |', '| &nbsp;--- |')),
+    'must hold "---" 17 times',
+  ],
+  [
+    'a row after a blank line with its id in backticks',
+    (r) =>
+      write(r, REGISTER, `${GOOD}\n| \`RISK-001\` | Another | 8 (medium) |\n`),
+    'this risk is outside the table',
+  ],
+  [
     'a row after a blank line',
     (r) => write(r, REGISTER, GOOD.replace('| <a id', '\n| <a id')),
     'this risk is outside the table',

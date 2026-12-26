@@ -105,7 +105,7 @@ const cellsOf = (line) =>
         .trim(),
     );
 // A line that is meant as a risk's row, whether or not the table holds it.
-const LIKE_ROW = /^\s*\|?\s*(?:<a\b[^>]*>\s*<\/a>)?\s*RISK-\d+\s*\|/i;
+const LIKE_ROW = /^[^|]*\|?[^|]*\bRISK-\d+[^|]*\|/i;
 const ID_CELL = /^<a id="risk-(\d{3})"><\/a>RISK-(\d{3})$/;
 
 // GitHub shows a table only with a full line of dashes under its names, and a row that sits outside
@@ -114,7 +114,8 @@ function checkShape({ lines, code, head, end, bad }) {
   const dashes = cellsOf(lines[head + 1] ?? '');
   if (
     dashes.length !== COLUMNS.length ||
-    !dashes.every((c) => /^:?-+:?$/.test(c))
+    !dashes.every((c) => /^:?-+:?$/.test(c)) ||
+    lines[head + 1].includes('&nbsp;')
   )
     bad(
       head + 1,
