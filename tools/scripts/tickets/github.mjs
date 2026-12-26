@@ -61,6 +61,32 @@ export function github(repo, { dryRun = false, log = console.log } = {}) {
     openAlerts: (kind) => readAll(`${kind}/alerts?state=open&per_page=100`),
     ticket: (n) => read(`issues/${n}`),
     comments: (n) => readAll(`issues/${n}/comments?per_page=100`),
+    /**
+     * When a ticket's text was last written. Only GraphQL has it: the ticket's `updated_at` also
+     * moves with every comment and label.
+     */
+    bodyWrittenAt: (n) => {
+      const [owner, name] = repo.split('/');
+      const answer = gh([
+        'api',
+        'graphql',
+        '-f',
+        `query=query($owner: String!, $name: String!, $number: Int!) {
+          repository(owner: $owner, name: $name) {
+            issue(number: $number) { createdAt lastEditedAt }
+          }
+        }`,
+        '-f',
+        `owner=${owner}`,
+        '-f',
+        `name=${name}`,
+        '-F',
+        `number=${n}`,
+      ]);
+      const { createdAt, lastEditedAt } =
+        JSON.parse(answer).data.repository.issue;
+      return lastEditedAt ?? createdAt;
+    },
     comment: (n, body) =>
       write('POST', `issues/${n}/comments`, { body }, `comment on #${n}`),
     editComment: (id, body, n) =>
