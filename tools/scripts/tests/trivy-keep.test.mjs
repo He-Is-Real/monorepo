@@ -41,14 +41,18 @@ const report = {
         vuln('CVE-FIXED', '1.2.3'),
         vuln('CVE-UNFIXED'),
         vuln('CVE-EMPTY-FIX', ''),
-        vuln('CVE-ATTACKED'),
+        vuln('CVE-2024-1111'),
       ],
     },
     { Class: 'lang-pkgs', Target: 'x' },
   ],
 };
 const catalogue = {
-  vulnerabilities: [{ cveID: 'CVE-ATTACKED' }, { cveID: 'CVE-OTHER' }],
+  vulnerabilities: [
+    { cveID: 'CVE-2024-0001' },
+    { cveID: 'CVE-2024-1111' },
+    { cveID: 'CVE-2024-2222' },
+  ],
 };
 
 test('keeps findings with a fix and attacked ones without, drops the rest and leaves the report whole', () => {
@@ -57,7 +61,7 @@ test('keeps findings with a fix and attacked ones without, drops the rest and le
   const kept = JSON.parse(out.stdout);
   assert.deepEqual(
     kept.Results[0].Vulnerabilities.map((v) => v.VulnerabilityID),
-    ['CVE-FIXED', 'CVE-ATTACKED'],
+    ['CVE-FIXED', 'CVE-2024-1111'],
   );
   assert.deepEqual(kept.Metadata, report.Metadata);
   assert.deepEqual(kept.Results[1], report.Results[1]);
@@ -69,6 +73,12 @@ test('a missing, broken or empty catalogue fails rather than passing the scan th
     'not JSON': '{',
     empty: { vulnerabilities: [] },
     'another file': { Results: [] },
+    'not a list': { vulnerabilities: { cveID: 'CVE-2024-0001' } },
+    'a list of text': { vulnerabilities: 'CVE-2024-0001' },
+    'entries without a CVE id': {
+      vulnerabilities: [{ cveID: 'CVE-2024-0001' }, {}],
+    },
+    'an id that is not a CVE': { vulnerabilities: [{ cveID: 'x' }] },
   })) {
     const out = keep(report, kev);
     assert.equal(out.status, 1, name);

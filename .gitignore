@@ -99,3 +99,6 @@ vitest.config.*.timestamp*
 
 # The certificate agent built for the worker image (pnpm nx run worker-agent:image-file).
 /infra/worker-os/agent/
+
+# The security scan renders Kubernetes here before Trivy reads it (security-scan.yml).
+/rendered/

@@ -1,36 +1,8 @@
 # Trivy's accepted findings (.github/workflows/security-scan.yml). Each one only with evidence
-# that it does not affect us; a real finding is never put here.
+# that it does not affect us; a real finding is never put here. Here: whole Dockerfiles, each one
+# image, by its own path. An OpenTofu finding is accepted for one resource instead, by a
+# `#trivy:ignore:<id>` comment above it with its reason (tools/scripts/tests/workflows.test.mjs).
 misconfigurations:
-  # Kustomize renders these files before they are applied: infra/k8s/surrealdb/base/
-  # kustomization.yaml sets `namespace: database` and pins every image by tag and digest, and the
-  # applied overlay (overlays/gke-dev) pulls them from our own Artifact Registry. Trivy reads the
-  # files unrendered, so it sees no tag, the default namespace and Docker Hub.
-  - id: KSV-0013
-    paths:
-      - infra/k8s/surrealdb/base/*.yaml
-    statement: images are pinned by tag and digest in kustomization.yaml
-  - id: KSV-0110
-    paths:
-      - infra/k8s/surrealdb/base/*.yaml
-    statement: kustomization.yaml sets namespace database
-  - id: KSV-0125
-    paths:
-      - infra/k8s/surrealdb/base/*.yaml
-    statement: pinned by digest, pulled from our own Artifact Registry in the applied overlay
-  # The control plane has no IP endpoint (ip_endpoints_config enabled = false); it is reached
-  # only through its DNS endpoint, which checks Google sign-in. Authorised networks apply to
-  # IP endpoints only.
-  - id: GCP-0061
-    paths:
-      - infra/terraform/modules/gcp/gke.tf
-    statement: IP endpoints are disabled; access is through the IAM-checked DNS endpoint
-  # dev was created by hand and its default network was imported and destroyed (infra/terraform/
-  # README.md, "Bootstrapping a new environment"); `gcloud compute networks list` shows only
-  # heisreal-dev (26 December 2026). A new project is created with auto_create_network = false.
-  - id: GCP-0010
-    paths:
-      - infra/terraform/modules/bootstrap/main.tf
-    statement: the default network no longer exists; new projects set auto_create_network = false
   # A bootc operating system image: systemd runs as root by nature; the media worker inside runs
   # as its own user (apps/media-worker/image/Containerfile, USER 65534). Health is the systemd
   # watchdog, not a container HEALTHCHECK.

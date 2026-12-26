@@ -303,43 +303,180 @@ describe('security-scan.yml', () => {
         paths.some((p) => p.test(f)),
         f,
       );
-    for (const config of ['.trivyignore.yaml', '.github/zizmor.yml'])
+    for (const config of [
+      '.trivyignore.yaml',
+      '.github/zizmor.yml',
+      'tools/trivy/registries.yaml',
+    ])
       assert.ok(
         paths.some((p) => p.test(config)),
         config,
       );
   });
 
-  // The Artifact Registry images are scanned through their base image alone, so their final
-  // stage may add our files but never install anything.
-  test('the service images add no packages on top of their base image', () => {
-    const docker = join(repo, 'tools/docker');
-    for (const f of readdirSync(docker).filter((n) =>
-      n.endsWith('.Dockerfile'),
-    )) {
-      const lines = readFileSync(join(docker, f), 'utf8')
-        .replace(/\\\n/g, ' ')
-        .split('\n')
-        .map((l) => l.trim())
-        .filter((l) => l && !l.startsWith('#'));
-      const final = lines.slice(lines.findLastIndex((l) => /^FROM\s/i.test(l)));
-      for (const l of final)
-        assert.match(
-          l,
-          /^(FROM|WORKDIR|ENV|COPY|ARG|USER|CMD|ENTRYPOINT|LABEL|EXPOSE)\s/i,
-          `${f}: ${l}`,
+  test('the configuration scan reads the applied Kubernetes overlay as rendered, and fails when it left a file out', () => {
+    const { run } = workflow.jobs.config.steps.find((s) =>
+      s.run?.includes('trivy config'),
+    );
+    const render = run.indexOf(
+      'kubectl kustomize infra/k8s/surrealdb/overlays/gke-dev',
+    );
+    const scan = run.indexOf('trivy config');
+    assert.ok(render >= 0 && render < scan, 'renders before it scans');
+    const command = run.slice(scan, run.indexOf('\n', scan));
+    assert.match(command, /--skip-dirs infra\/k8s\b/);
+    assert.match(command, /--config-data tools\/trivy\b/);
+    // Without --quiet Trivy logs a file it could not parse; the log goes to a file, never the job's.
+    assert.doesNotMatch(command, /--quiet/);
+    assert.match(command, /2> "\$RUNNER_TEMP\/trivy\.log"/);
+    const read = run.indexOf('tools/scripts/trivy-read-check.sh');
+    assert.ok(read > scan && read < run.indexOf('trivy convert'));
+    assert.match(run.slice(read), /"\$RUNNER_TEMP\/trivy\.log"/);
+  });
+
+  // The Artifact Registry images are scanned through their base image alone: the last FROM of
+  // each tools/docker/*.Dockerfile (security-scan.yml, images job). So each listed service must be
+  // built from one of those files, and its final stage may add only our build output, never a
+  // package.
+  const finalStageProblems = (text) => {
+    const lines = text
+      .replace(/\\\n/g, ' ')
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'));
+    const froms = lines.flatMap((l, i) => (/^FROM\s/i.test(l) ? [i] : []));
+    if (froms.length === 0) return ['no FROM'];
+    const stages = new Set(
+      froms
+        .slice(0, -1)
+        .map((i) => lines[i].match(/\sAS\s+(\S+)$/i)?.[1]?.toLowerCase())
+        .filter(Boolean),
+    );
+    const setUp = /^(WORKDIR|ENV|ARG|USER|CMD|ENTRYPOINT|LABEL|EXPOSE)$/i;
+    return lines.slice(froms.at(-1) + 1).filter((l) => {
+      const [instruction, ...args] = l.split(/\s+/);
+      if (setUp.test(instruction)) return false;
+      if (!/^COPY$/i.test(instruction)) return true;
+      const flags = args.filter((a) => a.startsWith('--'));
+      const sources = args.filter((a) => !a.startsWith('--')).slice(0, -1);
+      if (flags.some((f) => !/^--(from|chown|chmod|link)(=|$)/i.test(f)))
+        return true;
+      if (sources.length === 0 || sources[0].startsWith('[')) return true;
+      const from = flags
+        .find((f) => /^--from=/i.test(f))
+        ?.slice(7)
+        .toLowerCase();
+      // The build context is the service's own pruned build output (apps/<name>/dist); an
+      // earlier stage gives only what it built under /app (deps: node_modules from our lock file).
+      if (from === undefined)
+        return sources.some(
+          (s) => s.startsWith('/') || s.includes('..') || s.includes('://'),
         );
+      return !stages.has(from) || sources.some((s) => !s.startsWith('/app/'));
+    });
+  };
+
+  test('the final-stage check flags anything that could add a package', () => {
+    const base =
+      'FROM node AS deps\nRUN make\nFROM gcr.io/distroless/x\nWORKDIR /app\n';
+    for (const ok of [
+      'COPY --from=deps /app/node_modules ./node_modules',
+      'COPY *.js ./',
+      'COPY --chown=1:1 apps ./apps',
+      'USER nonroot',
+    ])
+      assert.deepEqual(finalStageProblems(base + ok), [], ok);
+    for (const bad of [
+      'RUN apt-get install -y curl',
+      'ADD https://example.com/x.deb /x.deb',
+      'COPY --from=debian:13 /usr/lib/x /usr/lib/x',
+      'COPY --from=deps /usr/lib/x /usr/lib/x',
+      'COPY /etc/passwd /etc/passwd',
+      'COPY ["a", "b"]',
+      'COPY --parents a b',
+    ])
+      assert.deepEqual(finalStageProblems(base + bad), [bad], bad);
+  });
+
+  test('each image service is built from a tools/docker file whose final stage adds only our build output', () => {
+    const services = readFileSync(
+      join(repo, 'tools/scripts/image-services.txt'),
+      'utf8',
+    )
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'));
+    assert.ok(services.length > 0);
+    for (const service of services) {
+      const targets = JSON.parse(
+        readFileSync(join(repo, 'apps', service, 'package.json'), 'utf8'),
+      ).nx.targets;
+      const commands = Object.values(targets).flatMap((t) =>
+        [t.options?.command, ...(t.options?.commands ?? [])].filter(Boolean),
+      );
+      // What `docker build` reads: the Dockerfile copied into dist, the folder it builds.
+      const copied = commands.flatMap((c) =>
+        [...c.matchAll(/\bcp\s+(\S+)\s+(\S*)\bdist\/Dockerfile\b/g)].map((m) =>
+          m[1].replace(/^(\.\.\/)+/, ''),
+        ),
+      );
+      assert.equal(
+        copied.length,
+        1,
+        `${service}: one Dockerfile copied into dist`,
+      );
+      assert.match(copied[0], /^tools\/docker\/[\w.-]+\.Dockerfile$/, service);
+      assert.match(
+        targets.container.options.command,
+        new RegExp(`^docker build -t \\S+ apps/${service}/dist$`),
+        service,
+      );
+      const problems = finalStageProblems(
+        readFileSync(join(repo, copied[0]), 'utf8'),
+      );
+      assert.deepEqual(problems, [], `${service} (${copied[0]})`);
     }
   });
 
-  test('every accepted Trivy finding gives its reason and its files', () => {
+  // An accepted finding covers one Dockerfile (an image) in .trivyignore.yaml, or one OpenTofu
+  // resource by an inline comment above it, so a new case elsewhere is still reported.
+  test('every accepted Trivy finding gives its reason and covers one file or one resource', () => {
     const { misconfigurations } = load(join(repo, '.trivyignore.yaml'));
-    assert.ok(misconfigurations.length > 0);
-    for (const { id, paths, statement } of misconfigurations) {
+    for (const { id, paths, statement } of misconfigurations ?? []) {
       assert.match(id, /^[A-Z]+-\d{4}$/);
       assert.ok(statement?.length > 10, id);
       assert.ok(paths?.length > 0, `${id}: limited to named files`);
+      for (const path of paths) {
+        assert.doesNotMatch(path, /[*?[{]/, `${id}: ${path} is one file`);
+        assert.ok(existsSync(join(repo, path)), `${id}: ${path}`);
+      }
     }
+    const tofu = execFileSync('git', ['ls-files', '*.tf'], {
+      cwd: repo,
+      encoding: 'utf8',
+    })
+      .split('\n')
+      .filter(Boolean);
+    let inline = 0;
+    for (const f of tofu) {
+      const lines = readFileSync(join(repo, f), 'utf8').split('\n');
+      lines.forEach((line, i) => {
+        if (!line.includes('trivy:ignore:')) return;
+        inline++;
+        assert.match(line, /^#trivy:ignore:[A-Z]+-\d{4}$/, `${f}:${i + 1}`);
+        assert.match(
+          lines[i - 1] ?? '',
+          /^# .{10,}/,
+          `${f}:${i + 1}: reason above`,
+        );
+        assert.match(
+          lines[i + 1] ?? '',
+          /^resource "/,
+          `${f}:${i + 1}: one resource`,
+        );
+      });
+    }
+    assert.ok(inline > 0);
   });
 
   // An accepted zizmor finding is a file and line; the line must still hold what was accepted.

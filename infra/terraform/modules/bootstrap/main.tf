@@ -35,6 +35,11 @@ locals {
 
 # The project itself (created by hand on 2026-09-27, adopted via an import block
 # in the live root). Billing is linked here; it is never unlinked by automation.
+# dev's default network was imported and destroyed (README, "Bootstrapping a new environment");
+# `gcloud compute networks list` shows only heisreal-dev (26 December 2026). This resource does
+# not set auto_create_network = false: a new project gets a default network unless whoever
+# creates it adds that, as the README's step 1 says (security-scan.yml).
+#trivy:ignore:GCP-0010
 resource "google_project" "this" {
   project_id      = var.project_id
   name            = var.project_name

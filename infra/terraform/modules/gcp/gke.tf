@@ -13,6 +13,10 @@ resource "google_project_iam_member" "gke_nodes" {
   member  = google_service_account.gke_nodes.member
 }
 
+# Authorised networks apply to IP endpoints only, and this control plane has none
+# (ip_endpoints_config enabled = false): it is reached only through its DNS endpoint, which
+# checks Google sign-in (security-scan.yml).
+#trivy:ignore:GCP-0061
 resource "google_container_cluster" "this" {
   project          = var.project_id
   name             = local.name

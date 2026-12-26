@@ -28,6 +28,7 @@ on:
       - .github/actions/**
       - .github/zizmor.yml
       - .trivyignore.yaml
+      - tools/trivy/**
   schedule:
     - cron: '41 5 * * 4' # Thursday 05:41 UTC: new advisories against an unchanged main
 
@@ -49,10 +50,10 @@ env:
 
 jobs:
   # Which images to scan, one matrix entry each (each needs its own SARIF category).
-  # - The services in Artifact Registry (tools/scripts/image-services.txt) are each a final stage
-  #   that only copies our files onto one base image and installs nothing
-  #   (tools/scripts/tests/workflows.test.mjs), so that base, by digest, holds every
-  #   operating-system package they ship. Scanning it needs no Google sign-in and no build; the
+  # - The services in Artifact Registry (tools/scripts/image-services.txt) are each built from a
+  #   tools/docker file whose final stage only copies our build output onto its base image and
+  #   installs nothing (tools/scripts/tests/workflows.test.mjs), so that base, by digest, holds
+  #   every operating-system package they ship. Scanning it needs no Google sign-in and no build; the
   #   Node packages on top are Dependabot's, from the lock file. Read from the checkout, so a pull
   #   request that moves a base image scans its new one.
   # - The media worker and speech recogniser images install their own packages, so they are
@@ -150,14 +151,20 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"
           tar xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/bin" trivy
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # Into a file, never the log. It must have read all three kinds of file.
+      # Into a file, never the log. Kubernetes as applied: the gke-dev overlay rendered (namespace,
+      # images by digest from our Artifact Registry), not its unrendered parts; tools/trivy names
+      # that registry as trusted. Trivy skips a file it can't parse and still exits 0, so its log
+      # (into a file too) and its report must show every OpenTofu, Kubernetes and Docker file read
+      # (tools/scripts/trivy-read-check.sh). kubectl is on GitHub's runner.
       - name: Scan
         run: |
-          trivy config --quiet --ignorefile .trivyignore.yaml --format json --output "$RUNNER_TEMP/scan.json" .
-          for kind in terraform kubernetes dockerfile; do
-            jq -e --arg kind "$kind" '[.Results[]? | select(.Type == $kind)] | length > 0' "$RUNNER_TEMP/scan.json" > /dev/null ||
-              { echo "::error::no $kind files read"; exit 1; }
-          done
+          mkdir rendered
+          kubectl kustomize infra/k8s/surrealdb/overlays/gke-dev > rendered/surrealdb-gke-dev.yaml
+          trivy config --skip-dirs infra/k8s --config-data tools/trivy --ignorefile .trivyignore.yaml --format json --output "$RUNNER_TEMP/scan.json" . 2> "$RUNNER_TEMP/trivy.log"
+          # shellcheck disable=SC2046 # one file name per word: no tracked name has a space
+          tools/scripts/trivy-read-check.sh "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/trivy.log" rendered/surrealdb-gke-dev.yaml \
+            $(git ls-files ':(glob)**/Containerfile' ':(glob)**/*.Containerfile' ':(glob)**/*.Dockerfile' ':(glob)**/Dockerfile') \
+            $(git grep -l '^kind:' -- '*.yaml' '*.yml' ':!infra/k8s') >> "$GITHUB_STEP_SUMMARY"
           trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/scan.json"
           tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

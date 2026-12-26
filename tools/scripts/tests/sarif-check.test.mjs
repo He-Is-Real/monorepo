@@ -34,6 +34,22 @@ test('a result with findings or with none passes, and the summary line names no 
   }
 });
 
+test('a run that ended well, with notes or warnings from the tool, passes', () => {
+  const invocations = [
+    {
+      executionSuccessful: true,
+      toolExecutionNotifications: [
+        { level: 'warning', message: { text: 'w' } },
+      ],
+      toolConfigurationNotifications: [
+        { level: 'note', message: { text: 'n' } },
+      ],
+    },
+  ];
+  const out = check({ runs: [{ ...run('Trivy', []), invocations }] });
+  assert.equal(out.status, 0, out.stderr);
+});
+
 test('a missing, empty, broken or wrong file fails', () => {
   const cases = {
     missing: undefined,
@@ -43,6 +59,41 @@ test('a missing, empty, broken or wrong file fails', () => {
     'another tool': { runs: [run('zizmor', [])] },
     'one run from another tool': { runs: [run('Trivy', []), run('x', [])] },
     'no results list': { runs: [{ tool: { driver: { name: 'Trivy' } } }] },
+    'a run that says it failed': {
+      runs: [
+        { ...run('Trivy', []), invocations: [{ executionSuccessful: false }] },
+      ],
+    },
+    'an error from running the tool': {
+      runs: [
+        {
+          ...run('Trivy', []),
+          invocations: [
+            {
+              executionSuccessful: true,
+              toolExecutionNotifications: [
+                { level: 'error', message: { text: 'e' } },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    "an error in the tool's configuration": {
+      runs: [
+        {
+          ...run('Trivy', []),
+          invocations: [
+            {
+              executionSuccessful: true,
+              toolConfigurationNotifications: [
+                { level: 'error', message: { text: 'e' } },
+              ],
+            },
+          ],
+        },
+      ],
+    },
   };
   for (const [name, content] of Object.entries(cases)) {
     const out = check(content);
