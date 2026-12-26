@@ -9,7 +9,8 @@
 //                                               `gh issue create` with the bug label, reminds the
 //                                               agent that the ticket needs a register entry.
 //   node tools/scripts/risk-hook.mjs staged      git pre-commit hook (install-hooks.sh): lists the
-//                                               entries for staged files that hold a marker.
+//                                               entries for staged files that hold a marker. Runs
+//                                               the copy install-hooks.sh keeps beside the hook.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
@@ -17,18 +18,20 @@ import { fileURLToPath } from 'node:url';
 import { markersIn } from './docs-check/risk-markers.mjs';
 import { RISKS, isSecurity, readRisks, value } from './docs-check/risks.mjs';
 
-// This checkout. A file the agent opens may sit in another worktree; fileHook uses that one's register.
-const here = fileURLToPath(new URL('../..', import.meta.url));
-const toplevel = (dir) => {
-  try {
-    return execFileSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return here;
-  }
-};
+const revParse = (dir, ...args) =>
+  execFileSync('git', ['-C', dir, 'rev-parse', ...args], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  }).trim();
+const commonDir = (dir) =>
+  revParse(dir, '--path-format=absolute', '--git-common-dir');
+
+/** The checkout `dir` is in, when it is this repository or one of its worktrees; else undefined. */
+function ourCheckout(dir) {
+  const here = fileURLToPath(new URL('.', import.meta.url));
+  if (commonDir(dir) !== commonDir(here)) return undefined;
+  return revParse(dir, '--show-toplevel');
+}
 
 /** What a reader needs before changing code that holds the risk, in a few lines. */
 function describe(entry) {
@@ -62,8 +65,11 @@ const say = (additionalContext) =>
 function fileHook(input) {
   const given = input.tool_input?.file_path;
   if (!given) return;
-  const path = isAbsolute(given) ? given : join(input.cwd ?? here, given);
-  const root = toplevel(dirname(path));
+  const path = isAbsolute(given)
+    ? given
+    : join(input.cwd ?? process.cwd(), given);
+  const root = ourCheckout(dirname(path));
+  if (!root) return;
   const rel = relative(root, path);
   if (rel === RISKS) return;
   const ids = markersIn(rel, readFileSync(path, 'utf8'));
@@ -90,6 +96,7 @@ function bugTicketHook(input) {
 }
 
 function stagedHook() {
+  const here = revParse(process.cwd(), '--show-toplevel');
   const git = (...a) =>
     execFileSync('git', ['-C', here, ...a], {
       encoding: 'utf8',

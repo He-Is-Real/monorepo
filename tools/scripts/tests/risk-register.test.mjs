@@ -779,19 +779,47 @@ test('closing a ticket that an open entry links needs that entry changed (RR14)'
 
 // --- The hooks (risk-hook.mjs) ------------------------------------------------------------------
 
-test('the file hook gives the entry for a marked file, and nothing for others (RR4)', () => {
+// A gitRepo() with its own copy of the scripts, as the monorepo has.
+const hookRepo = () => {
   const root = gitRepo();
-  const hook = (file) =>
-    node('risk-hook.mjs', ['file'], {
-      input: JSON.stringify({ tool_input: { file_path: join(root, file) } }),
-    });
-  const r = hook(CODE);
+  cpSync(scripts, join(root, 'tools/scripts'), {
+    recursive: true,
+    filter: (src) => !src.includes('/tests'),
+  });
+  commit(root, 'scripts');
+  return root;
+};
+const fileHook = (root, path) =>
+  spawnSync(
+    process.execPath,
+    [join(root, 'tools/scripts/risk-hook.mjs'), 'file'],
+    {
+      encoding: 'utf8',
+      env,
+      input: JSON.stringify({ tool_input: { file_path: path } }),
+    },
+  );
+
+test('the file hook gives the entry for a marked file, and nothing for others (RR4)', () => {
+  const root = hookRepo();
+  const r = fileHook(root, join(root, CODE));
   passes(r);
   const out = JSON.parse(r.stdout).hookSpecificOutput;
   assert.equal(out.hookEventName, 'PostToolUse');
   assert.match(out.additionalContext, /RISK-001 One copy of the store/);
   assert.match(out.additionalContext, /Decided: AB-1/);
-  assert.equal(hook('src/other.ts').stdout, '');
+  assert.equal(fileHook(root, join(root, 'src/other.ts')).stdout, '');
+});
+
+test("the file hook reads this repository's register, from any of its worktrees, and no other's", () => {
+  const root = hookRepo();
+  const tree = join(tempFolder('risk-worktree-'), 'tree');
+  git(root, 'worktree', 'add', '-q', tree);
+  assert.match(fileHook(root, join(tree, CODE)).stdout, /RISK-001 One copy/);
+
+  const r = fileHook(root, join(gitRepo(), CODE));
+  passes(r);
+  assert.equal(r.stdout, '');
 });
 
 test('the bug-ticket hook reminds the agent only for a bug ticket (RR14)', () => {
@@ -812,24 +840,38 @@ test('the bug-ticket hook reminds the agent only for a bug ticket (RR14)', () =>
     assert.equal(hook(command).stdout, '', command);
 });
 
-test('the pre-commit hook lists staged marked files and never blocks', () => {
-  const root = gitRepo();
-  // The hook reads the register of the checkout it sits in, so run a copy of the scripts there.
-  cpSync(scripts, join(root, 'tools/scripts'), {
-    recursive: true,
-    filter: (src) => !src.includes('/tests'),
-  });
-  write(root, CODE, `${MARK('RISK-001')}\nexport const store = 2;\n`);
-  git(root, 'add', CODE);
-  const r = spawnSync(
-    process.execPath,
-    [join(root, 'tools/scripts/risk-hook.mjs'), 'staged'],
-    {
+test('the pre-commit hook scans for secrets, then lists staged marked files with its own copy of the script', () => {
+  const root = hookRepo();
+  // A stand-in for gitleaks that says it ran, and fails when GITLEAKS_FAILS is set.
+  const bin = tempFolder('risk-bin-');
+  writeFileSync(
+    join(bin, 'gitleaks'),
+    '#!/usr/bin/env bash\necho "gitleaks ran" >&2\n[ -z "${GITLEAKS_FAILS:-}" ]\n',
+    { mode: 0o755 },
+  );
+  const hookEnv = { ...gitEnv, PATH: `${bin}:${process.env.PATH}` };
+  const run = (command, args, extra = {}) =>
+    spawnSync(command, args, {
       encoding: 'utf8',
       cwd: root,
-      env,
-    },
-  );
+      env: { ...hookEnv, ...extra },
+    });
+  passes(run('bash', [join(root, 'tools/scripts/install-hooks.sh')]));
+
+  // The branch's copy changes; the installed one is what runs.
+  write(root, 'tools/scripts/risk-hook.mjs', "console.error('branch copy');\n");
+  write(root, CODE, `${MARK('RISK-001')}\nexport const store = 2;\n`);
+  git(root, 'add', '-A');
+  const args = ['-c', 'commit.gpgsign=false', 'commit', '-m', 'change'];
+  const refused = run('git', args, { GITLEAKS_FAILS: '1' });
+  assert.notEqual(refused.status, 0);
+  assert.doesNotMatch(refused.stderr, /RISK-001/);
+
+  const r = run('git', args);
   passes(r);
-  assert.match(r.stderr, /src\/store\.ts:\nRISK-001 One copy of the store/);
+  assert.match(
+    r.stderr,
+    /gitleaks ran[^]*src\/store\.ts:\nRISK-001 One copy of the store/,
+  );
+  assert.doesNotMatch(r.stderr, /branch copy/);
 });
