@@ -12,7 +12,7 @@ stats page adds the rest here.
   database, API and behaviour changes").
 - Stats come from Axiom only, over the last 30 days (LG-8 in `docs/decisions/register.md`). A page
   shows no count older than that, and none from the database. A stats page that needs an older or
-  exact count from the database (stories submitted, approved, removed) is a question for Joel
+  exact count from the database (stories submitted, approved, removed) is a question for the owner
   (the `writing-a-decision-doc` skill); do not build it.
 - "What a chart may show" in the skill applies unchanged: no story, address, visit or token; accounts
   listed in one agreed place only. A page that staff open is still a page of stats.

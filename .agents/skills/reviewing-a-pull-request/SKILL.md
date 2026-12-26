@@ -14,7 +14,7 @@ Contents: Asking for a review · Limits · Who can reach what · Read first · S
 The report · Check.
 
 A reviewer may block a merge and make suggestions. A finding that would change the database, the API or
-behaviour is labelled "Needs Joel" (root `AGENTS.md`, "The owner decides database, API and behaviour
+behaviour is labelled "Needs human input" (root `AGENTS.md`, "The owner decides database, API and behaviour
 changes").
 
 ## Asking for a review

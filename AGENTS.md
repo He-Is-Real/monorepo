@@ -16,6 +16,9 @@ The open work is the tickets in the private `project` repository:
 - The title of a `feature` ticket is published on `docs/delivery-status.md`, unless the ticket also has the
   `security`, `bug`, `qol` or `maintenance` label. Other labels, such as `needs refinement`, don't hide it. Use
   plain words and nothing private; security detail goes in a ticket labelled `security`.
+- A ticket labelled `needs human input` waits for a human engineer's or the owner's review or input: its text
+  says whose, and for what. Don't start it before that. Write "needs human input", never a person's name.
+- A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
 - A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
   ticket on its own.
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
@@ -44,7 +47,7 @@ How it works:
 - If you need a change the owner has not approved (a new field, a changed route or payload, different
   user-visible behaviour), stop and report it as a question with a recommendation. Do not build it.
 - Reviewer agents may block a merge or deployment and make suggestions, but a finding that would change
-  any of these levels is labelled "Needs Joel" and goes to the owner, not to the coding agent as an
+  any of these levels is labelled "Needs human input" and goes to the owner, not to the coding agent as an
   instruction. An unapproved change at these levels is a blocking finding.
 - Exempt: bug fixes that restore approved behaviour, tests, docs, and infrastructure that does not affect
   these levels. Say so in the PR.

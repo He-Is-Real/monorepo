@@ -190,7 +190,7 @@ and job's timeline goes to Axiom's `heisreal-traces` dataset beside the logs.
   pattern (`http.route` / `next.route`), exceptions reduced to their type,
   no status message, no trace state. That also covers Next's built-in spans on the website (its `http.target` and
   `http.url` hold the query and are dropped; a fetch span keeps only the host it called). A new
-  attribute needs Joel's decision.
+  attribute needs the owner's decision.
 - **Processors of our own:** `startTracing({ processors })` hands every span this process records
   to those processors first, before anything is filtered or sent; given any, spans are recorded
   even where none are sent (locally, tests), and still nothing leaves the process. The website

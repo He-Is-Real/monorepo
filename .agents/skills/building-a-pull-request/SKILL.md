@@ -3,7 +3,7 @@ name: building-a-pull-request
 description: >
   How a builder agent turns a task brief into a finished pull request in this repository: what to read,
   which skills to use in what order, local checks, the pull-request body (approvals, test evidence,
-  "Assumptions for Joel", "Design concerns"), waiting for the pipeline and the final report. Use whenever
+  "Assumptions to review", "Design concerns"), waiting for the pipeline and the final report. Use whenever
   you are asked to build, fix or change code, docs or infrastructure and open a pull request. Not for
   reviewing someone else's pull request (reviewing-a-pull-request) or coordinating several builders
   (coordinating-work).
@@ -69,7 +69,7 @@ The branch name, commits, pull request, its comments and the pipeline's logs are
 - What changed and why.
 - The approval for each database, API or behaviour change, by decision id with its words.
 - How it was tested: the real commands and their results.
-- "Assumptions for Joel": every assumption made.
+- "Assumptions to review": every assumption made.
 - "Design concerns", when you saw architecture worth revisiting while it is cheap.
 - Those two sections use plain words: never a decision or pull request by number alone, and they say what
   would happen to a person or the data.
