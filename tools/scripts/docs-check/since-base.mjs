@@ -200,7 +200,6 @@ export const risksAt = (root, rev) => {
 export const touchedRisks = (root, rev, files) => {
   const touched = new Map();
   for (const file of files) {
-    if (file === RISKS || file.startsWith('docs/')) continue;
     let now = '';
     try {
       now = lf(readFileSync(join(root, file), 'utf8'));

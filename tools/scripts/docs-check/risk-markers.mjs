@@ -23,9 +23,14 @@ const COMMENT_MARKER =
 // A test name ending in a bracket that names the risk: it('…keeps the old file (RISK-001)', …).
 const TEST_NAME_END = /\(([^()'"`\n]*)\)\s*['"`]/g;
 
+// Files that never hold real markers: the reference (it names risks in prose) and these scripts'
+// own tests and fixtures, which hold sample markers.
+const NOT_CODE = /^docs\/|^tools\/scripts\/tests\//;
+
 /** The risk ids a file's text marks: comment markers anywhere, and test names in test files. */
 export function markersIn(file, text) {
   const ids = new Set();
+  if (NOT_CODE.test(file)) return ids;
   for (const m of text.matchAll(COMMENT_MARKER)) ids.add(m[1]);
   if (TEST_FILE.test(file))
     for (const m of text.matchAll(TEST_NAME_END))
@@ -33,9 +38,6 @@ export function markersIn(file, text) {
   return ids;
 }
 
-// Files that never hold real markers: the reference (it names risks in prose) and these scripts'
-// own tests and fixtures, which hold sample markers.
-export const NOT_CODE = /^docs\/|^tools\/scripts\/tests\//;
 const SKIP_DIRS = new Set([
   'node_modules',
   'dist',

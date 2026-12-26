@@ -741,6 +741,13 @@ test('a change to a marked file needs "Risk: … kept" or "changed" with the ent
   passes(riskLine(gitRepo(), '', 'renovate[bot]'));
 });
 
+test("sample markers in the scripts' own tests need no line", () => {
+  const root = gitRepo();
+  write(root, 'tools/scripts/tests/x.test.mjs', `${MARK('RISK-001')}\n`);
+  git(root, 'add', '-A');
+  passes(riskLine(root, 'No ticket: x'));
+});
+
 test('removing a marker still needs the line', () => {
   const root = gitRepo();
   write(root, CODE, 'export const store = 1;\n');
