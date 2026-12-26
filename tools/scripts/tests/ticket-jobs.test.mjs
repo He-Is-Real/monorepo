@@ -192,6 +192,19 @@ test('a new ticket with no close ticket is left alone', () => {
   assert.deepEqual(w.state().writes, []);
 });
 
+test('an EPIC, which groups tickets on its subject, never counts as a duplicate', () => {
+  const issues = UPLOADS.map((t) =>
+    t.number === 1 ? { ...t, labels: [{ name: 'EPIC' }] } : t,
+  );
+  const w = world({ issues });
+  assert.match(w.run('similar.mjs', '--issue', '3').out, /#3: no close ticket/);
+  assert.deepEqual(w.state().writes, []);
+  assert.doesNotMatch(
+    w.run('similar.mjs', 'video upload freezes at ninety percent').out,
+    /#1/,
+  );
+});
+
 test('closed tickets are matched too', () => {
   const issues = UPLOADS.map((t) =>
     t.number === 1 ? { ...t, state: 'closed' } : t,

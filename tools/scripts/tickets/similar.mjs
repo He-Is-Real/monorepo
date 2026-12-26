@@ -26,6 +26,10 @@ export const LABEL = {
 };
 const KIND = 'possible-duplicates';
 
+// An EPIC groups tickets on one subject, so its own tickets share its words without repeating it.
+const notEpics = (tickets) =>
+  tickets.filter((t) => !t.labels?.some((l) => l.name === 'EPIC'));
+
 const line = ({ ticket, score }) =>
   `- #${ticket.number} ${quote(ticket.title)} (${ticket.state}, score ${score.toFixed(2)})`;
 
@@ -45,7 +49,7 @@ function onOpened(client, number) {
   if (!ticket) throw new JobError(`ticket #${number} is not in ${client.repo}`);
   const matches = closest(
     ticketWords(ticket),
-    all.filter((t) => t.number !== number),
+    notEpics(all).filter((t) => t.number !== number),
   );
   if (!matches.length) return console.log(`#${number}: no close ticket`);
   if (findMarked(client.comments(number), KIND))
@@ -70,7 +74,7 @@ function search(client, text) {
   }
   const bag = new Map();
   for (const w of wordsOf(text)) bag.set(w, (bag.get(w) ?? 0) + 1);
-  const matches = closest(bag, all);
+  const matches = closest(bag, notEpics(all));
   if (!matches.length)
     return console.log(`No ticket in ${client.repo} is close to those words.`);
   console.log(`Tickets in ${client.repo} close to those words, closest first:`);
