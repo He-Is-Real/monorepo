@@ -53,10 +53,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>90%</td><td>Staff check every story before it goes public</td></tr>
-<tr><td colspan="4"><details><summary>3 to do and 29 done</summary><table>
+<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>93%</td><td>Staff check every story before it goes public</td></tr>
+<tr><td colspan="4"><details><summary>2 to do and 30 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>3 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>2 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Plain error messages ("Something went wrong. Please try again later.")</td><td nowrap>✅ Done</td></tr>
 <tr><td>Staff roles: User, Moderator and Admin, with a Staff page for Admins</td><td nowrap>✅ Done</td></tr>
 <tr><td>One "Admin" link in the site's menu, opening an admin page to choose from</td><td nowrap>✅ Done</td></tr>
@@ -81,7 +81,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Stories page "Favourites only" switch there from the start, so the filters never jump</td><td nowrap>✅ Done</td></tr>
 <tr><td>Choose several themes at once on the Stories page and the moderators' list</td><td nowrap>✅ Done</td></tr>
 <tr><td>An Accessibility page says what the site aims for and how to report a problem</td><td nowrap>✅ Done</td></tr>
-<tr><td><i>5 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>6 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Donations</b></td><td nowrap>🟡 Being built</td><td>66%</td><td>People can give money through Stripe</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 2 done</summary><table>

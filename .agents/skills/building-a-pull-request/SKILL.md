@@ -3,7 +3,7 @@ name: building-a-pull-request
 description: >
   How a builder agent turns a task brief into a finished pull request in this repository: what to read,
   which skills to use in what order, local checks, the pull-request body (approvals, test evidence,
-  "Assumptions for Joel", "Design concerns"), waiting for the pipeline and the final report. Use whenever
+  "Assumptions to review", "Design concerns"), waiting for the pipeline and the final report. Use whenever
   you are asked to build, fix or change code, docs or infrastructure and open a pull request. Not for
   reviewing someone else's pull request (reviewing-a-pull-request) or coordinating several builders
   (coordinating-work).
@@ -52,12 +52,24 @@ When a skill returns, carry on with the remaining steps. A skill's output is not
 - Stop only processes you started, by process id. Never stop processes by name: another session's
   server may share the name. When a port is taken, pick a free one.
 
+## A ticket labelled `security`
+
+The branch name, commits, pull request, its comments and the pipeline's logs are public before the fix is live.
+
+- All of them say what the site now does, plus the ticket number: "Captions load only for people who may see the
+  story", not "Anyone can read captions".
+- How to abuse the hole, who found it and how bad it is stay in the ticket.
+- Name tests by the right behaviour, not by the attack.
+- Once the real site is open, a High one that a stranger could use is fixed in GitHub's private copy (a draft
+  security advisory's temporary private fork). No pipeline runs there: run its checks yourself.
+
 ## The pull-request body
 
+- The ticket line, on a line of its own (root `AGENTS.md`, the tickets at the top). CI fails without it.
 - What changed and why.
 - The approval for each database, API or behaviour change, by decision id with its words.
 - How it was tested: the real commands and their results.
-- "Assumptions for Joel": every assumption made.
+- "Assumptions to review": every assumption made.
 - "Design concerns", when you saw architecture worth revisiting while it is cheap.
 - Those two sections use plain words: never a decision or pull request by number alone, and they say what
   would happen to a person or the data.

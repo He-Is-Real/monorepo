@@ -142,7 +142,7 @@ export const uuidv7TraceIds: IdGenerator = {
  * `http.*` (method, route pattern, status), `outcome`, `error.type / code`, `db.*` (SurrealDB and
  * the query's name: a function or a statement and table, never the variables), `external.*` (the
  * service and the HTTP method), `job.name`, `process.cold_start / uptime_ms`. Next's own (the website): its route patterns, span
- * kinds, fetch cache state and the API host it called. A new attribute needs Joel's decision
+ * kinds, fetch cache state and the API host it called. A new attribute needs the owner's decision
  * first (AGENTS.md, logging).
  */
 export const SPAN_ATTRIBUTES: ReadonlySet<string> = new Set([

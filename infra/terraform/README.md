@@ -792,7 +792,7 @@ drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 module (it then refuses a sandbox key), a restricted **live** key in its own project's
 `stripe-api-key`, buttons made in live mode and a `pk_live_` key in its `web_donations` (dev's
 `web_donations` refuses `pk_live_`). Before that: the charity registration, Gift Aid (below),
-the privacy text, and Stripe's live-mode payment method and receipt settings, all for Joel; and
+the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input; and
 **a provider release that reads back the portal's `products`** (above), with `products` restored:
 a new live portal would otherwise probably not let donors change the amount, which /donate's
 "change or stop it at any time" and `apps/web/src/lib/config.ts`'s donor portal promise.
@@ -851,7 +851,7 @@ state, so every token is made by hand (the three tokens: `docs/tooling-and-accou
 
 `live/dev/cloudflare` with `modules/cloudflare` (CWA-22, CWA-6 D; how the shell works:
 [docs/runbooks/worker-os.md](../../docs/runbooks/worker-os.md), "Shell"). All on Cloudflare's
-free Zero Trust plan (up to 50 users): £0. Ask Joel before anything that would leave the free
+free Zero Trust plan (up to 50 users): £0. Ask the owner before anything that would leave the free
 plan.
 
 - **Per machine** with an `address` in its gcp line (`worker_identity.machines`, read through
