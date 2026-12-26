@@ -167,9 +167,12 @@ Find every erasure from 30 minutes before the time in the backup's file name. Th
 export ends, so this covers erasures made while it ran:
 
 ```bash
+PROJECT=heisreal-dev              # the project the backup came from
+DB_URL=http://127.0.0.1:18000     # the restored database, never the live one
+
 gcloud logging read 'resource.labels.service_name="api-user"
   AND jsonPayload.action="account.erase"
-  AND timestamp>="2026-11-22T02:00:00Z"' --project heisreal-dev \
+  AND timestamp>="2026-11-22T02:00:00Z"' --project "$PROJECT" \
   --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason,jsonPayload.user.id,jsonPayload.ref)'
 ```
 
@@ -181,29 +184,31 @@ For each one, erase the person again in the restored database. Only api-user's l
 (root is refused on purpose), so sign in as api-user:
 
 ```bash
-AP="$(gcloud secrets versions access latest --secret=surreal-api-user-password --project=heisreal-dev)"
-TOKEN=$(curl -sS -X POST http://127.0.0.1:18000/signin -H 'Accept: application/json' \
+AP="$(gcloud secrets versions access latest --secret=surreal-api-user-password --project="$PROJECT")"
+TOKEN=$(curl -sS -X POST "$DB_URL/signin" -H 'Accept: application/json' \
   -d "{\"ns\":\"heisreal\",\"db\":\"main\",\"ac\":\"svc\",\"name\":\"api_user\",\"secret\":\"$AP\"}" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 unset AP
 
+# Runs SQL as api-user and prints the last statement's result; fails if any statement did.
+as_api_user() {
+  curl -sSf -X POST "$DB_URL/sql" -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN" \
+    -H 'surreal-ns: heisreal' -H 'surreal-db: main' --data-binary "$1" | python3 -c '
+import json, sys
+results = json.load(sys.stdin)
+if not results or any(r["status"] != "OK" for r in results):
+    sys.exit("The database refused it: " + json.dumps(results))
+print(results[-1]["result"] or "")'
+}
+
 # replay <person's record> <reason> [Clerk id], each from the log line. Any failure says FAILED.
 replay() {
   local clerk
-  clerk=$(echo "SELECT VALUE clerkUserId FROM ONLY $1;" | copy | python3 -c '
-import json, sys
-[line] = [l for l in sys.stdin if l.strip()]
-[clerk] = json.loads(line)
-print(clerk or "")') || { echo "$1: FAILED to look them up" >&2; return 1; }
+  clerk=$(as_api_user "SELECT VALUE clerkUserId FROM ONLY $1;") ||
+    { echo "$1: FAILED to look them up" >&2; return 1; }
   clerk=${clerk:-${3:-}}
   if [ -z "$clerk" ]; then echo "$1: nothing in the copy to erase, and no Clerk id given"; return; fi
-  curl -sSf -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
-    -H "Authorization: Bearer $TOKEN" -H 'surreal-ns: heisreal' -H 'surreal-db: main' \
-    --data-binary "BEGIN TRANSACTION; fn::account::erase('$clerk', '$2'); COMMIT TRANSACTION;" |
-    python3 -c '
-import json, sys
-results = json.load(sys.stdin)
-sys.exit(not results or any(r["status"] != "OK" for r in results))' ||
+  as_api_user "BEGIN TRANSACTION; fn::account::erase('$clerk', '$2'); COMMIT TRANSACTION;" > /dev/null ||
     { echo "$1: FAILED to erase them" >&2; return 1; }
   echo "$1: erased"
 }
@@ -243,21 +248,27 @@ Then update "Last drill" at the top of this file.
 
 Not drilled end to end yet; the drill covers each step except importing into a live instance.
 
-1. Stop writes to the database (through OpenTofu, like every cloud change).
-2. Pick the newest backup from before the problem, less than 29 days old (step 7 says why).
+Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are restoring.
+
+1. Stop writes to the database (through OpenTofu, like every cloud change). Pause the nightly clean-up
+   first: `gcloud scheduler jobs pause housekeeping --location europe-west2 --project <project>`. It would
+   delete videos whose stories the backup doesn't have. An OpenTofu apply may start it again, so check
+   after each one that it is still paused.
+2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
    the real endpoint, then point the services at it (OpenTofu). Never import over a database that has data.
-4. Replay every erasure since the backup (step 7). This is required: people who
-   deleted their account must stay deleted.
+4. Replay every erasure since the backup (the drill's step 7). This is required: people who
+   deleted their account must stay deleted. Accounts erased because they never agreed to the terms are not
+   in that search: they hold no stories, and the nightly clean-up erases them again.
 5. Run the schema migration so the schema matches main. A plain cluster apply shows no diff
    (the migrations haven't changed), so force the Job to run again:
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
    read the plan, `tools/scripts/tf.sh cluster apply cluster.plan`, then check the new Job
    completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`).
-6. Before anyone can sign in, run the nightly clean-up:
-   `gcloud run jobs execute housekeeping --region europe-west2 --wait`. It erases again the accounts that
-   never agreed to the terms, which step 7 doesn't list. Check it ends without a failure.
-7. Bring the services back and check the site.
+6. Bring the services back and check the site.
+7. Decide what happens to videos uploaded after the backup, then start the nightly clean-up again
+   (`gcloud scheduler jobs resume housekeeping`, with the same options as in step 1). Its first run deletes
+   every story video over 48 hours old that no story in the restored database shows, for good.
 
 ## Results of the last drill (2026-11-22)
 

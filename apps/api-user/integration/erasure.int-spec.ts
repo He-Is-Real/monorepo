@@ -560,44 +560,41 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
   });
 
   it('erases people again with the restore runbook’s own replay, and says so when it can’t', async () => {
-    const { url: at, user, pass } = surrealTestLogin();
-    const http = at.replace(/^ws/, 'http');
-    const names = `-H 'Accept: application/json' -H 'surreal-ns: ${t.namespace}' -H 'surreal-db: ${t.database}'`;
-    const fn = replayStep().match(/^replay\(\) \{\n[\s\S]*?\n\}\n/m)?.[0] ?? '';
-    const replay = (who: string, given: { token?: string; copy?: string }) =>
+    const commands = replayStep()
+      .match(/^TOKEN=[\s\S]*?^replay\(\) \{[\s\S]*?^\}$/m)?.[0]
+      .replace('unset AP', '')
+      .replaceAll('surreal-ns: heisreal', `surreal-ns: ${t.namespace}`)
+      .replace('\\"ns\\":\\"heisreal\\"', `\\"ns\\":\\"${t.namespace}\\"`);
+    expect(t.database).toBe('main');
+    const replay = (who: string, before = '') =>
       spawnSync('bash', ['-s'], {
         encoding: 'utf8',
         input: `
-          TOKEN=${given.token ?? '$(' + signIn + ')'}
-          copy() { ${given.copy ?? `curl -sS -u '${user}:${pass}' ${names} --data-binary @- ${http}/sql | python3 -c 'import json, sys; print(json.dumps([r["result"] for r in json.load(sys.stdin)]))'`}; }
-          ${fn
-            .replace('http://127.0.0.1:18000', http)
-            .replace('surreal-ns: heisreal', `surreal-ns: ${t.namespace}`)
-            .replace('surreal-db: main', `surreal-db: ${t.database}`)}
+          DB_URL=${surrealTestLogin().url.replace(/^ws/, 'http')}
+          AP=${t.servicePasswords.get('api_user')}
+          ${commands}
+          ${before}
           replay ${who}`,
       });
-    const signIn = `curl -sS -X POST ${http}/signin -H 'Accept: application/json' -d '${JSON.stringify(
-      {
-        ns: t.namespace,
-        db: t.database,
-        ac: 'svc',
-        name: 'api_user',
-        secret: t.servicePasswords.get('api_user'),
-      },
-    )}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])'`;
 
     await personWithStories('oli');
-    // A lookup or an erasure that fails is never taken for "nothing to erase".
-    for (const given of [{ copy: 'false' }, { token: 'refused' }]) {
-      const r = replay('user:oli account_deleted user_oli', given);
-      expect([r.status, r.stderr]).toEqual([
+    // A lookup or an erasure that fails is never taken for "nothing to erase": a refused login, a
+    // lookup the database can't run, and an erasure it refuses.
+    for (const [who, before] of [
+      ['user:oli account_deleted user_oli', 'TOKEN=refused'],
+      ['"user:oli.nonsense()" account_deleted user_oli', ''],
+      [`user:oli "x'); THROW ('no" user_oli`, ''],
+    ]) {
+      const r = replay(who, before);
+      expect([r.status, r.stdout, r.stderr]).toEqual([
         1,
-        expect.stringContaining('user:oli: FAILED'),
+        '',
+        expect.stringMatching(/^user:oli.*: FAILED/m),
       ]);
     }
     expect((await left('oli')).rowsForClerkId).toHaveLength(1);
 
-    const done = replay('user:oli account_deleted', {});
+    const done = replay('user:oli account_deleted');
     expect([done.status, done.stdout, done.stderr]).toEqual([
       0,
       'user:oli: erased\n',
@@ -608,11 +605,11 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
       user: [undefined, true],
     });
     // Someone who joined after the backup: not in the copy, but still kept from signing in again.
-    expect(replay('user:nobody account_deleted user_zed', {}).stdout).toBe(
+    expect(replay('user:nobody account_deleted user_zed').stdout).toBe(
       'user:nobody: erased\n',
     );
     expect((await call('GET', '/v1/account', 'zed')).status).toBe(401);
-    expect(replay('user:nobody clerk_user_deleted', {}).stdout).toContain(
+    expect(replay('user:nobody clerk_user_deleted').stdout).toContain(
       'nothing in the copy to erase',
     );
     await run(migrator, `DELETE pendingDeletion`);
