@@ -395,13 +395,16 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Its own step, so the script, which a pull request can change, never has the token.
       - env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
+      - env:
           PR_AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
-          node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
+        run: node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
 
   # The required check (protect-main requires `main`). Fails closed: `checks`, `docs` and `e2e-build` must
   # pass; `ticket-line` must pass on a pull request; the browser jobs must pass when web is affected and may

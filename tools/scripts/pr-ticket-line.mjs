@@ -38,6 +38,6 @@ if (found) {
   No ticket: <reason>                     why it needs none
 
 Planned work, anything visitors or staff would notice, and every security fix need a ticket.
-Edit the description, then re-run this job: it reads the description afresh.`);
+Edit the description, then re-run this job, or push a commit if you can't: it reads the description afresh.`);
   process.exit(1);
 }
