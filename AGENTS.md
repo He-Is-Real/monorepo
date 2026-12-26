@@ -175,6 +175,7 @@ Nx generators (`pnpm nx g ...`).
 | CLIs, accounts, local set-up               | `docs/tooling-and-accounts.md`                                                                               |
 | Reading logs                               | `docs/runbooks/logs.md`                                                                                      |
 | Dashboards, charts, stats pages            | the `building-dashboards` skill                                                                              |
+| Security alerts, vulnerabilities, CVEs     | the `triaging-vulnerabilities` skill                                                                         |
 | Code shape: files, modules, queries        | the `shaping-code` skill                                                                                     |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Transcripts: rules, fillers, paragraphs    | `docs/product/behaviour/transcripts.md`; a media-worker test fails when it and the code differ               |

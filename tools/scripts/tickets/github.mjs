@@ -1,5 +1,6 @@
 // The tickets in the private project repository, read and written through `gh api`, for the ticket
-// jobs (similar.mjs, review-due.mjs, security-fields.mjs). The project repository's workflows run them
+// jobs (similar.mjs, review-due.mjs, security-fields.mjs) and the security alert list
+// (vulnerability-alerts.mjs). The project repository's workflows run them
 // with its built-in token in GH_TOKEN; on a developer's machine `gh` uses their own sign-in. CI in this
 // public repository never runs them against the project repository: the tests put a fake `gh` first on
 // PATH.
@@ -51,11 +52,41 @@ export function github(repo, { dryRun = false, log = console.log } = {}) {
   return {
     repo,
     dryRun,
-    /** Every ticket, open and closed; pull requests left out. */
-    tickets: () =>
-      readAll('issues?state=all&per_page=100').filter((i) => !i.pull_request),
+    /** Every ticket, open and closed; pull requests left out. `query` adds filters, as `&labels=x`. */
+    tickets: (query = '') =>
+      readAll(`issues?state=all&per_page=100${query}`).filter(
+        (i) => !i.pull_request,
+      ),
+    /** The open alerts of one kind: `dependabot` or `code-scanning`. */
+    openAlerts: (kind) => readAll(`${kind}/alerts?state=open&per_page=100`),
     ticket: (n) => read(`issues/${n}`),
     comments: (n) => readAll(`issues/${n}/comments?per_page=100`),
+    /**
+     * When a ticket's text was last written. Only GraphQL has it: the ticket's `updated_at` also
+     * moves with every comment and label.
+     */
+    bodyWrittenAt: (n) => {
+      const [owner, name] = repo.split('/');
+      const answer = gh([
+        'api',
+        'graphql',
+        '-f',
+        `query=query($owner: String!, $name: String!, $number: Int!) {
+          repository(owner: $owner, name: $name) {
+            issue(number: $number) { createdAt lastEditedAt }
+          }
+        }`,
+        '-f',
+        `owner=${owner}`,
+        '-f',
+        `name=${name}`,
+        '-F',
+        `number=${n}`,
+      ]);
+      const { createdAt, lastEditedAt } =
+        JSON.parse(answer).data.repository.issue;
+      return lastEditedAt ?? createdAt;
+    },
     comment: (n, body) =>
       write('POST', `issues/${n}/comments`, { body }, `comment on #${n}`),
     editComment: (id, body, n) =>
@@ -119,13 +150,15 @@ export async function runJob(name, main) {
   }
 }
 
-/** --repo, --dry-run, --today, --root and --issue from argv; the rest stays in `words`. */
+/** --repo, --dry-run, --today, --root, --issue and --alerts-repo from argv; the rest stays in `words`. */
 export function parseArgs(argv) {
   const opts = { repo: DEFAULT_REPO, dryRun: false, words: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
-    else if (['--repo', '--today', '--root', '--issue'].includes(a)) {
+    else if (
+      ['--repo', '--today', '--root', '--issue', '--alerts-repo'].includes(a)
+    ) {
       if (argv[i + 1] === undefined) throw new JobError(`${a} needs a value`);
       opts[a.slice(2)] = argv[++i];
     } else opts.words.push(a);
