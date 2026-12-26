@@ -39,6 +39,7 @@ import {
   parseReviewTag,
   requireAdminForAnyway,
   reviewTag,
+  storyChanged,
 } from './decisions';
 import {
   LIST_STATES,
@@ -183,12 +184,7 @@ function reviewedOf(ifMatch: string | undefined): Reviewed {
     );
   }
   if (reviewed === 'invalid') {
-    throw new ProblemException(
-      HttpStatus.PRECONDITION_FAILED,
-      'stale_version',
-      'Precondition failed',
-      'This story changed since you opened it',
-    );
+    throw storyChanged();
   }
   return reviewed;
 }
@@ -248,9 +244,7 @@ export class ModerationController {
     const by = await this.people.run(req, async ({ user }) => user);
     // Approve, Approve anyway and Show again put the story on the site.
     const publishes = action === 'approved' || action === 'shownByModerator';
-    if (publishes) {
-      await this.confirmVideoPicture(id);
-    }
+    const checked = publishes ? await this.checkFiles(id, reviewed) : undefined;
     const done = await this.store.decide({
       id,
       reviewed,
@@ -259,6 +253,7 @@ export class ModerationController {
       staffEmail,
       comment,
       anyway,
+      checked,
     });
     // LGG-3: the decision's own read answers the title; plain on the event, never hashed.
     currentEvent()?.set({ story: { title: done.title } });
@@ -270,14 +265,16 @@ export class ModerationController {
   }
 
   /**
-   * Joel, 2026-11-17: a person's video story (not an audio story's picture video) is
-   * approved only while Bunny shows the picture api-user recorded at send (StoryMedia). Also
-   * (Joel, 2026-11-17): "Show again" runs the same check, so a hidden story never goes back on
-   * the site unchecked.
+   * Approve and Show again, anyway or not, put on the site only the files the moderator's page
+   * showed (StoryMedia.refusal), asked as the last thing before the decision is written. The
+   * decision is refused for what this finds, or because an upload link had not ended by `at`.
    */
-  private async confirmVideoPicture(id: string): Promise<void> {
-    const video = await this.store.recordedVideo(id);
-    if (video) await this.media.confirmPicture(video);
+  private async checkFiles(id: string, reviewed: Reviewed) {
+    const files = await this.store.files(id);
+    return {
+      at: files?.at,
+      refusal: files && (await this.media.refusal(files, reviewed)),
+    };
   }
 
   @Post('stories/:id/approve')
@@ -487,7 +484,10 @@ export class ModerationController {
     const admin = role === 'Admin';
     const senderIp = admin && sent ? or(sent.senderIp) : null;
     const senderEmail = admin && sent ? or(sent.senderEmail) : null;
-    const blocked = await this.store.senderBlocked(senderEmail, senderIp);
+    const [blocked, tag] = await Promise.all([
+      this.store.senderBlocked(senderEmail, senderIp),
+      this.tagOf(s),
+    ]);
     return conditional(
       res,
       {
@@ -497,11 +497,7 @@ export class ModerationController {
         senderIpBlocked: senderIp ? blocked.ip : null,
         senderEmail,
         senderEmailBlocked: senderEmail ? blocked.email : null,
-        reviewTag: reviewTag({
-          entry: s.entry ?? '',
-          media: or(s.mediaKey),
-          image: or(s.imageKey),
-        }),
+        reviewTag: tag,
         statusLog: log.map((e) => ({
           action: e.action,
           status: e.status,
@@ -513,6 +509,20 @@ export class ModerationController {
       },
       ifNoneMatch,
     );
+  }
+
+  /** What a decision on the story as this page shows it names, with its files' fingerprints. */
+  private async tagOf(s: StoryRow): Promise<string> {
+    const media = or(s.mediaKey);
+    const image = or(s.imageKey);
+    // A video or audio file not ready has no player on the page, so nothing was reviewed.
+    const played = s.media[0]?.processing === 'ready' ? media : null;
+    return reviewTag({
+      entry: s.entry ?? '',
+      media,
+      image,
+      ...(await this.media.fingerprints(played, image)),
+    });
   }
 
   /** What the public would see of the story, its files signed for {@link MODERATION_LINK_SECONDS}. */
@@ -545,7 +555,9 @@ export class ModerationController {
       }),
       image: s.image
         ? {
-            url: urls.imageUrl(s.image.path),
+            url:
+              this.media.pictureLink(s.image.path, MODERATION_LINK_SECONDS) ??
+              urls.imageUrl(s.image.path),
             width: s.image.width,
             height: s.image.height,
             processing: or(s.image.processing),

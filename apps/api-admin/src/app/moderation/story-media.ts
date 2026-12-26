@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  type HttpException,
   HttpStatus,
   Inject,
   Injectable,
@@ -13,6 +14,8 @@ import {
   BUNNY_STREAM,
   type BunnyStream,
   createBunnyStream,
+  type StreamVideo,
+  VIDEO_FINISHED,
 } from '@heisreal/story-cards/bunny-stream';
 import {
   BUNNY_CAPTIONS,
@@ -26,31 +29,70 @@ import {
   discardDeletedStoryMedia,
   STORY_MEDIA_BUDGET_MS,
 } from '@heisreal/story-cards/story-media';
-import { deleteStoryFolder } from '@heisreal/story-cards/upload-signing';
+import {
+  deleteStoryFolder,
+  presignStorageUrl,
+  storyImageFingerprint,
+} from '@heisreal/story-cards/upload-signing';
+import type { LogFields } from '@heisreal/logging';
 import { currentEvent } from '@heisreal/logging/event';
 import type { Surreal } from 'surrealdb';
+import { type Fingerprints, type Reviewed, storyChanged } from './decisions';
 
 /**
- * A deleted story's picture folder in the images zone, `stories/<id>/` (null when the zone is
- * off here). A stand-in replaces it in the integration tests.
+ * The stories' pictures in the images zone (null when the zone is off here). A stand-in replaces it
+ * in the integration tests.
  */
-export interface StoryFolders {
+export interface StoryPictures {
+  /** Deletes a story's folder, `stories/<id>/`. */
   deleteFolder(folder: string): Promise<void>;
+  /** The stored picture's SHA-256, or null if the zone names none (`storyImageFingerprint`). */
+  fingerprint(path: string, signal: AbortSignal): Promise<string | null>;
+  /** A link to the stored picture itself, for `seconds`. */
+  link(path: string, seconds: number): string;
 }
-export const STORY_FOLDERS = Symbol('STORY_FOLDERS');
+export const STORY_PICTURES = Symbol('STORY_PICTURES');
 
-/** How long an approval waits for Bunny's answer about a video's picture. */
+/** How long an approval waits for Bunny's answer about each of the story's files. */
 export const PICTURE_CHECK_MS = Symbol('PICTURE_CHECK_MS');
 export const DEFAULT_PICTURE_CHECK_MS = 10_000;
+/** The review page waits less: it opens without the fingerprints when Bunny is slow or down. */
+const PAGE_CHECK_MS = 3_000;
 
 /** What a moderator reads when Bunny shows another picture than the one recorded (Joel). */
 export const PICTURE_CHANGED =
   'The picture changed at Bunny. Send it back so the person sends again.';
 
-/** A person's video as the approval check reads it: its Bunny id and recorded thumbnail path. */
-export interface RecordedVideo {
-  id: string;
-  thumbnailPath?: string | null;
+/** The files a story shows, as an approval reads them. */
+export interface StoryFiles {
+  /** The database's time, before the files are looked up at Bunny. */
+  at: string;
+  media?: {
+    /** Its id at Bunny Stream. */
+    id: string;
+    /** A person's video, whose picture api-user recorded; not an audio story's picture video. */
+    ownPicture: boolean;
+    thumbnailPath?: string | null;
+  } | null;
+  /** The picture's path in the images zone. */
+  image?: string | null;
+}
+
+/**
+ * A refusal found at the video host, held until the database has had its say (moderation.store.ts,
+ * DECIDE_SQL). `raise` throws the problem, with why on the request's event only then.
+ */
+export class HeldRefusal extends Error {
+  constructor(
+    private readonly problem: HttpException,
+    private readonly why: LogFields = {},
+  ) {
+    super('Refused for what the video host holds');
+  }
+  raise(): never {
+    currentEvent()?.set(this.why);
+    throw this.problem;
+  }
 }
 
 /**
@@ -62,7 +104,7 @@ export interface RecordedVideo {
 export class StoryMedia {
   constructor(
     @Inject(BUNNY_STREAM) private readonly stream: BunnyStream | null,
-    @Inject(STORY_FOLDERS) private readonly folders: StoryFolders | null,
+    @Inject(STORY_PICTURES) private readonly pictures: StoryPictures | null,
     @Inject(STORY_MEDIA_BUDGET_MS) private readonly budgetMs: number,
     @Inject(PICTURE_CHECK_MS) private readonly pictureCheckMs: number,
     @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
@@ -90,55 +132,177 @@ export class StoryMedia {
   }
 
   /**
-   * Joel, 2026-11-17: before a person's video story is approved (also "approve anyway",
-   * and "show again"),
-   * Bunny's current thumbnail file must be the one api-user recorded when the story was sent
-   * (`thumbnailPath`, `<video id>/<file name>`). A picture that reached Bunny late (an earlier send
-   * that timed out, or another tab) would otherwise be published unseen.
-   * - recorded path missing, or Bunny names another file: `409 picture_changed_at_bunny`
-   *   ({@link PICTURE_CHANGED});
-   * - Bunny down, too slow ({@link DEFAULT_PICTURE_CHECK_MS}), refusing, or without the video:
-   *   `502 bunny_unavailable` (the web's generic "try again"); never approved unchecked;
-   * - Bunny Stream off here (no key: local runs and tests without Bunny): not checked, as the rest
-   *   of api-admin's Bunny work is skipped when it is off (logged at start-up).
+   * SB43: the fingerprints of the files the review page shows, for its `reviewTag`. Read before the
+   * page's player or picture loads, so a file replaced later never has the fingerprint named here.
+   * Null for a file Bunny is still processing, and when Bunny is off, down or slow: the page opens,
+   * and an approval from it is refused until it is opened again.
    */
-  async confirmPicture(video: RecordedVideo): Promise<void> {
-    if (!this.stream) return;
-    const [folder, name, ...rest] = (video.thumbnailPath ?? '').split('/');
-    if (folder !== video.id || !name || rest.length > 0) throw pictureChanged();
-    let shown: string | null | undefined;
-    const abort = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
+  async fingerprints(
+    video: string | null,
+    image: string | null,
+  ): Promise<Fingerprints> {
+    const { stream, pictures } = this;
+    const orNull = async (
+      file: 'video' | 'image',
+      read: (signal: AbortSignal) => Promise<string | null>,
+    ) => {
+      try {
+        return await this.ask(
+          read,
+          Math.min(PAGE_CHECK_MS, this.pictureCheckMs),
+        );
+      } catch (err) {
+        const failed = err instanceof Error ? err.name : 'error';
+        currentEvent()?.set({ upload: { [`${file}_check_failed`]: failed } });
+        return null;
+      }
+    };
+    const [mediaHash, imageHash] = await Promise.all([
+      stream && video
+        ? orNull('video', async (signal) =>
+            finishedHash(await stream.video(video, signal)),
+          )
+        : null,
+      pictures && image
+        ? orNull('image', (signal) => pictures.fingerprint(image, signal))
+        : null,
+    ]);
+    return { mediaHash, imageHash };
+  }
+
+  /**
+   * A link to the stored picture itself, or null when the zone is off here. Moderators get this and
+   * not the delivery network's link, so they see the stored file {@link fingerprints} names. The
+   * player needs no such link: it plays the stored file (checked on dev).
+   */
+  pictureLink(path: string, seconds: number): string | null {
+    return this.pictures?.link(path, seconds) ?? null;
+  }
+
+  /**
+   * Why the story's files can't go on the site on the strength of this review, or undefined when
+   * they can (SB43; also "approve anyway", which can't get past it, and "show again"):
+   * - a file isn't the one the review page showed, is being processed again, or has no fingerprint
+   *   here or in the review: `412 stale_version`, after which the page reads the story again;
+   * - a person's video whose picture at Bunny isn't the one recorded at send (a picture from an
+   *   earlier send that timed out, or another tab): `409 picture_changed_at_bunny`;
+   * - Bunny down, too slow ({@link DEFAULT_PICTURE_CHECK_MS}), refusing, or without the video:
+   *   `502 bunny_unavailable` (the web's generic "try again"); never approved unchecked.
+   * Bunny Stream or the images zone off here (no key): a local run or test skips its files' check,
+   * as the rest of api-admin's Bunny work is skipped (logged at start-up); a deployed service
+   * refuses, as when Bunny is down.
+   *
+   * The decision is also refused unless the upload links had ended when this look began
+   * (`StoryFiles.at`).
+   */
+  async refusal(
+    files: StoryFiles,
+    reviewed: Reviewed,
+  ): Promise<HeldRefusal | undefined> {
+    const { media, image } = files;
+    // Other files than the reviewed ones: the database refuses that itself, and a story never goes
+    // back to a file it stopped showing.
+    if (
+      (media?.id ?? null) !== reviewed.media ||
+      (image ?? null) !== reviewed.image
+    ) {
+      return new HeldRefusal(storyChanged());
+    }
+    const looks = await Promise.allSettled([
+      media && this.confirmVideo(media, reviewed.mediaHash),
+      image && this.confirmImage(image, reviewed.imageHash),
+    ]);
+    const failed = looks.find((l) => l.status === 'rejected')?.reason;
+    if (failed && !(failed instanceof HeldRefusal)) throw failed;
+    return failed;
+  }
+
+  private async confirmVideo(
+    video: NonNullable<StoryFiles['media']>,
+    reviewed: string | null,
+  ): Promise<void> {
+    const { stream } = this;
+    const upload = { video_id: video.id };
+    if (!stream) return skipUnlessDeployed(upload);
+    const found = await this.askOrRefuse(upload, async (signal) => {
+      const v = await stream.video(video.id, signal);
+      if (!v) throw new Error('Bunny has no such video');
+      return v;
+    });
+    const hash = finishedHash(found);
+    if (!hash || hash !== reviewed) {
+      throw new HeldRefusal(storyChanged(), {
+        upload,
+        error: { type: 'ReviewedFileChanged' },
+      });
+    }
+    if (
+      video.ownPicture &&
+      (!found.thumbnailFileName ||
+        video.thumbnailPath !== `${video.id}/${found.thumbnailFileName}`)
+    ) {
+      throw new HeldRefusal(pictureChanged(), {
+        upload,
+        error: { type: 'PictureChanged' },
+      });
+    }
+  }
+
+  private async confirmImage(
+    path: string,
+    reviewed: string | null,
+  ): Promise<void> {
+    const { pictures } = this;
+    const upload = { image_path: path };
+    if (!pictures) return skipUnlessDeployed(upload);
+    const hash = await this.askOrRefuse(upload, (signal) =>
+      pictures.fingerprint(path, signal),
+    );
+    if (!hash || hash !== reviewed) {
+      throw new HeldRefusal(storyChanged(), {
+        upload,
+        error: { type: 'ReviewedFileChanged' },
+      });
+    }
+  }
+
+  /** `read`'s answer, or `502 bunny_unavailable` when it fails or takes too long. */
+  private async askOrRefuse<T>(
+    upload: LogFields,
+    read: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
     try {
-      const found = await Promise.race([
-        this.stream.video(video.id, abort.signal),
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            abort.abort();
-            reject(new Error(`no answer within ${this.pictureCheckMs} ms`));
-          }, this.pictureCheckMs);
-        }),
-      ]);
-      if (!found) throw new Error('Bunny has no such video');
-      shown = found.thumbnailFileName;
+      return await this.ask(read, this.pictureCheckMs);
     } catch (err) {
-      currentEvent()?.set({
-        upload: { video_id: video.id },
+      throw new HeldRefusal(bunnyUnavailable(), {
+        upload,
         error: {
           type: 'PictureCheckUnavailable',
           message: err instanceof Error ? err.message : 'error',
         },
       });
-      throw bunnyUnavailable();
+    }
+  }
+
+  /** `read`'s answer, cut off and failed after `ms`. */
+  private async ask<T>(
+    read: (signal: AbortSignal) => Promise<T>,
+    ms: number,
+  ): Promise<T> {
+    const abort = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        read(abort.signal),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            abort.abort();
+            reject(new Error(`no answer within ${ms} ms`));
+          }, ms);
+        }),
+      ]);
     } finally {
       clearTimeout(timer);
-    }
-    if (shown !== name) {
-      currentEvent()?.set({
-        upload: { video_id: video.id },
-        error: { type: 'PictureChanged' },
-      });
-      throw pictureChanged();
     }
   }
 
@@ -146,7 +310,7 @@ export class StoryMedia {
     return discardDeletedStoryMedia(
       {
         stream: this.stream,
-        folders: this.folders,
+        folders: this.pictures,
         budgetMs: this.budgetMs,
       },
       storyId,
@@ -154,6 +318,10 @@ export class StoryMedia {
     );
   }
 }
+
+/** The fingerprint of a video Bunny has finished processing, else null. */
+const finishedHash = (video: StreamVideo | null): string | null =>
+  video?.status === VIDEO_FINISHED ? (video.originalHash ?? null) : null;
 
 const pictureChanged = () =>
   new ConflictException({
@@ -169,9 +337,21 @@ const bunnyUnavailable = () =>
   );
 
 /**
- * Bunny Stream and the images zone for an Admin's Delete (and Bunny Stream for the approval's
- * picture check): each null (off) without its `BUNNY_*` variables, when the story's files wait
- * for the nightly clean-up and the picture isn't checked.
+ * With Bunny off here, a file can't be checked: fine in a local run or test, refused in a deployed
+ * service (Cloud Run sets `K_SERVICE`), where it means a setting is missing.
+ */
+function skipUnlessDeployed(upload: LogFields): void {
+  if (!process.env['K_SERVICE']) return;
+  throw new HeldRefusal(bunnyUnavailable(), {
+    upload,
+    error: { type: 'PictureCheckUnavailable', message: 'Bunny is off here' },
+  });
+}
+
+/**
+ * Bunny Stream and the images zone for an Admin's Delete and for the check of the reviewed files:
+ * each null (off) without its `BUNNY_*` variables, when the story's files wait for the nightly
+ * clean-up, and an approval is refused where the service is deployed.
  */
 @Module({
   providers: [
@@ -182,23 +362,33 @@ const bunnyUnavailable = () =>
         createBunnyStream(
           secrets,
           process.env,
-          'Bunny Stream is off (no BUNNY_STREAM_API_KEY_SECRET): deleted stories’ videos wait for the nightly sweep',
+          'Bunny Stream is off (no BUNNY_STREAM_API_KEY_SECRET): deleted stories’ videos wait for the nightly sweep, and videos aren’t checked before approval',
         ),
     },
     {
-      provide: STORY_FOLDERS,
+      provide: STORY_PICTURES,
       inject: [SecretsService],
       useFactory: async (
         secrets: SecretsService,
-      ): Promise<StoryFolders | null> => {
+      ): Promise<StoryPictures | null> => {
         const zone = await loadImagesZone(secrets);
         if (!zone) {
-          new Logger('StoryFolders').warn(
-            'The images zone is off (no BUNNY_STORAGE_PASSWORD_SECRET): deleted stories’ folders wait for housekeeping',
+          new Logger('StoryPictures').warn(
+            'The images zone is off (no BUNNY_STORAGE_PASSWORD_SECRET): deleted stories’ folders wait for housekeeping, and pictures aren’t checked before approval',
           );
           return null;
         }
-        return { deleteFolder: (folder) => deleteStoryFolder(zone, folder) };
+        return {
+          deleteFolder: (folder) => deleteStoryFolder(zone, folder),
+          fingerprint: (path, signal) =>
+            storyImageFingerprint(zone, path, signal),
+          link: (path, seconds) =>
+            presignStorageUrl(zone, {
+              method: 'GET',
+              key: path,
+              expiresIn: seconds,
+            }),
+        };
       },
     },
     {

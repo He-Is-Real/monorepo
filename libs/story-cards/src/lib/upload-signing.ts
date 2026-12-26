@@ -150,6 +150,48 @@ export async function deleteStoryImage(
 }
 
 /**
+ * The SHA-256 (lower-case hex) of a story's picture as the zone stores it now, from Bunny's Edge
+ * Storage listing of the story's folder; null when the zone has no such picture or names no
+ * checksum for it. Throws when the zone gives no clear answer. Not the S3 `ETag`: that is an MD5,
+ * and two different files can be made to share one.
+ */
+export async function storyImageFingerprint(
+  zone: Pick<StorageZone, 'name' | 'password' | 'host'>,
+  path: string,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (!STORY_IMAGE_PATH.test(path)) throw new Error('Not a story’s picture');
+  const cut = path.lastIndexOf('/') + 1;
+  const timeout = AbortSignal.timeout(10_000);
+  const res = await timedFetch('bunny')(
+    `${edgeStorageBase(zone)}/${path.slice(0, cut)}`,
+    {
+      headers: { AccessKey: zone.password, Accept: 'application/json' },
+      // The zone's password goes to Bunny only: a redirect fails the read.
+      redirect: 'error',
+      signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+    },
+  );
+  if (res.status === 404) {
+    await res.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  const files = res.ok ? ((await res.json()) as unknown) : undefined;
+  if (!Array.isArray(files)) {
+    throw new Error(
+      `The images zone answered ${res.status} to listing a story’s pictures`,
+    );
+  }
+  const file = (files as { ObjectName?: unknown; Checksum?: unknown }[]).find(
+    (f) => f?.ObjectName === path.slice(cut),
+  );
+  const checksum = file?.Checksum;
+  return typeof checksum === 'string' && /^[0-9A-Fa-f]{64}$/.test(checksum)
+    ? checksum.toLowerCase()
+    : null;
+}
+
+/**
  * Deletes a story's whole folder in the images zone (`stories/<story id>/`), with everything in
  * it: the story's picture and any it replaced, or one a late PUT put there. Only for a story that
  * is gone (its delete queued the folder). Through Bunny's Edge Storage API
