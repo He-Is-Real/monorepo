@@ -143,16 +143,18 @@ for (const [what, files, expected] of [
     assert.equal(decide(files), expected);
   });
 
-test("a library's file counts once the worker's JavaScript loads the library", () => {
-  const loads = { worker: 'require("@heisreal/contracts")' };
-  assert.equal(
-    decide(
-      { 'pnpm-lock.yaml': lockfile({ ...loads, described: 'two' }) },
-      { before: loads },
-    ),
-    ALL,
-  );
-});
+for (const [javascript, expected] of [
+  ['require("@heisreal/contracts")', ALL],
+  ['load("@heisreal/contracts")', ALL],
+  ["trace.getTracer('@heisreal/logging')", NOTHING],
+])
+  test(`a library's file, when the worker's JavaScript has ${javascript}`, () => {
+    const before = { worker: javascript };
+    const files = {
+      'pnpm-lock.yaml': lockfile({ ...before, described: 'two' }),
+    };
+    assert.equal(decide(files, { before }), expected);
+  });
 
 test('a package that moves from one processor to the other counts', () => {
   assert.equal(decide({ 'pnpm-lock.yaml': lockfile({ only: 'arm64' }) }), ALL);
@@ -239,16 +241,18 @@ test('on main the base is the run before, and only if it succeeded', () => {
   assert.equal(base([run(5, null)]), 'sha=\n');
 });
 
-test('no job moves a dev tag once a newer run has succeeded', () => {
+test('a re-run moves no dev tag unless it is of the newest run', () => {
   for (const [name, moves] of [
     ['worker-index', /manifest push/],
     ['release', /skopeo copy/],
   ]) {
     const { steps } = jobs[name];
-    const guard = steps.findIndex((s) => /newer run/.test(s.name));
+    const guard = steps.findIndex((s) => /re-run/.test(s.name));
     assert.ok(guard >= 0 && guard < steps.findIndex((s) => moves.test(s.run)));
     const status = (runs) => ask(steps[guard], runs, 5).status;
     assert.equal(status([run(5, 'success'), run(4, 'success')]), 0, name);
-    assert.equal(status([run(6, 'success'), run(5, null)]), 1, name);
+    for (const newer of ['success', 'failure', 'cancelled', null])
+      assert.equal(status([run(6, newer), run(5, null)]), 1, name);
+    assert.equal(steps[guard].if, 'github.run_attempt > 1');
   }
 });

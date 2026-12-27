@@ -279,7 +279,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       packages: write
-      actions: read # whether a newer run succeeded
+      actions: read # whether there is a newer run
     outputs:
       image: ${{ steps.push.outputs.image }}
     steps:
@@ -287,14 +287,16 @@ jobs:
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
           podman --version
-      # A re-run of an old run must not move dev back: stop if a later one has succeeded.
-      - name: Check no newer run has published
+      # First attempts run in order, one at a time. A re-run of an old run would move dev back, even
+      # past a newer one that failed after moving some tags: only the newest run may be re-run.
+      - name: Check a re-run is of the newest run
+        if: github.run_attempt > 1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/worker-os.yml/runs?branch=main&event=push&status=success&per_page=20" \
+          newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/worker-os.yml/runs?branch=main&event=push&per_page=20" \
             --jq "[.workflow_runs[].run_number | select(. > $GITHUB_RUN_NUMBER)] | max // empty")"
-          [ -z "$newer" ] || { echo "::error::Run $newer is newer and succeeded, so dev stays where it is."; exit 1; }
+          [ -z "$newer" ] || { echo "::error::Run $newer is newer: re-run that one instead. No dev tag was moved."; exit 1; }
       - name: Push the multi-platform tags
         id: push
         env:
@@ -428,16 +430,18 @@ jobs:
     permissions:
       contents: write # create the release and its tag
       packages: write # move the images' dev tags
-      actions: read # whether a newer run succeeded
+      actions: read # whether there is a newer run
     steps:
-      # A re-run of an old run must not move dev back: stop if a later one has succeeded.
-      - name: Check no newer run has published
+      # First attempts run in order, one at a time. A re-run of an old run would move dev back, even
+      # past a newer one that failed after moving some tags: only the newest run may be re-run.
+      - name: Check a re-run is of the newest run
+        if: github.run_attempt > 1
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/worker-os.yml/runs?branch=main&event=push&status=success&per_page=20" \
+          newer="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/worker-os.yml/runs?branch=main&event=push&per_page=20" \
             --jq "[.workflow_runs[].run_number | select(. > $GITHUB_RUN_NUMBER)] | max // empty")"
-          [ -z "$newer" ] || { echo "::error::Run $newer is newer and succeeded, so dev stays where it is."; exit 1; }
+          [ -z "$newer" ] || { echo "::error::Run $newer is newer: re-run that one instead. No dev tag was moved."; exit 1; }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: worker-os-*-release

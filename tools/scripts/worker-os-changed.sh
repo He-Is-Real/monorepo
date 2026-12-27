@@ -86,8 +86,9 @@ packages() {
     rm -rf "$app"/package.json "$app"/pnpm-lock.yaml "$app"/pnpm-workspace.yaml \
       "$app"/node_modules/.modules.yaml "$app"/node_modules/.pnpm* &&
     # Webpack puts our own libraries inside the worker's JavaScript, so their copies (API
-    # descriptions, tests) are not read. If the JavaScript names one to load or find, they count.
-    { grep -Eq "(require|import|resolve|\))\(['\"]@heisreal/" "$app"/*.js ||
+    # descriptions, tests) are not read. If the JavaScript passes a library's name to any function
+    # but getTracer, which only labels traces, it may load one, and they count.
+    { grep -Eoh "[[:alnum:]_]*\(['\"]@heisreal/" "$app"/*.js | grep -v '^getTracer(' >/dev/null ||
       rm -rf "$app"/workspace_modules "$app"/node_modules/@heisreal; } &&
     (cd "$app" && find -L . -type f -exec sha256sum {} + | sort -k2 | sed "s/\$/ ($2)/")
 }
