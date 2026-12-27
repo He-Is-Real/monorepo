@@ -128,7 +128,7 @@ jobs:
           tools/scripts/trivy-keep.sh "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/kev.json" > "$RUNNER_TEMP/kept.json"
           trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/kept.json"
           tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/trivy.sarif
           category: trivy-image-${{ matrix.name }}
@@ -167,7 +167,7 @@ jobs:
             $(git grep -l '^kind:' -- '*.yaml' '*.yml' ':!infra/k8s') >> "$GITHUB_STEP_SUMMARY"
           trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/scan.json"
           tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/trivy.sarif
           category: trivy-config
@@ -198,7 +198,7 @@ jobs:
         run: |
           zizmor --no-progress --no-exit-codes --format sarif . > "$RUNNER_TEMP/zizmor.sarif"
           tools/scripts/sarif-check.sh "$RUNNER_TEMP/zizmor.sarif" zizmor >> "$GITHUB_STEP_SUMMARY"
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: ${{ runner.temp }}/zizmor.sarif
           category: zizmor
