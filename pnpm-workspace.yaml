@@ -9,10 +9,10 @@ allowBuilds:
   '@nestjs/core': false
   sharp: false
   protobufjs: false
-# Every package, those that other packages bring in included, waits 7 days after its release, so a
+# Every npm package, those that other packages bring in included, waits 7 days after its release, so a
 # hijacked one has time to be pulled (SFD-7). In minutes; Renovate waits as long
-# (.github/renovate.json5). An install fails on a younger version, in CI too. A security fix we
-# need sooner gets its exact version here, with its advisory: CONTRIBUTING.md, "Dependency updates".
+# (.github/renovate.json5). An install fails on a younger version, in CI too. Only a security fix we
+# need gets its exact version in the list below, with its advisory: CONTRIBUTING.md, "Dependency updates".
 minimumReleaseAge: 10080
 minimumReleaseAgeExcludePrune: true # an install that changes the lockfile drops versions it no longer has
 minimumReleaseAgeExclude:

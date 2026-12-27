@@ -31,11 +31,15 @@ opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renov
   hijacked release has time to be pulled. pnpm holds every npm package to the same wait, added by hand
   or brought in by another package included, and `pnpm install` fails on a younger one
   (`minimumReleaseAge` in `pnpm-workspace.yaml`).
-- **Only a security fix we need skips the wait.** Renovate offers it at once, but `pnpm install` fails
-  while the release is younger than seven days. Add its exact version (`name@1.2.3`), and that of any young
-  package it brings in, to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with the advisory's id
-  in a comment. Then run `pnpm install` and push to the same PR. Remove the lines once the release is
-  seven days old.
+- **Only a security fix we need skips the wait.** For a security alert on a version we use, Renovate
+  opens the PR at once. `pnpm install` fails on it while the fix is younger than seven days, unless
+  Renovate has added the exception itself. Add the fix's exact version (`name@1.2.3`), and that of any
+  other young package it brings in, to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with the
+  advisory's id in a comment. Then run `pnpm install` and push to the same PR. Remove the lines once the
+  releases are seven days old.
+- **When `pnpm install` or `pnpm add` asks to allow a young version, answer no**, unless it is such a
+  security fix: yes adds the exception by itself. pnpm can't check the age of a package that comes from Git
+  or a file, or that its registry gives no date for.
 - **An update Renovate can't date** (the distroless base image's digests on gcr.io) waits under
   "Pending Status Checks" on the Dependency Dashboard until someone ticks it. Docker Hub dates an image
   by its last push.
