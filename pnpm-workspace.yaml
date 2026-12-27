@@ -18,4 +18,4 @@ overrides:
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0 # same code on glob 13 not 10 (GHSA-c6wh-w8c3-cv3g), via jest's babel-plugin-istanbul
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.10 # GHSA ReDoS in minimatch 10; ts-eslint >= 8.73 asks for 11 itself
   minimatch@>=11.0.6 <11.0.10: ^11.0.10 # GHSA-3924-r96c-gp9w, via nx
-  css-what@>=3.0.0 <8.1.0: ^8.1.0 # GHSA-4x64-245j-54h4, via svgo's css-select 6 (cssnano in @nx/webpack)
+  css-minimizer-webpack-plugin>cssnano: '-' # not installed: only @nx/webpack's CSS minifier loads it, and we don't use that. Remove once svgo asks for css-select 7, or if we do
