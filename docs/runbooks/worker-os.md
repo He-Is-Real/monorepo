@@ -103,10 +103,12 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
 
 The workflow `.github/workflows/worker-os.yml` builds, in order, the worker image (only when its
 files changed), then both system images, then both disk files, on each pull request that changes
-them, and keeps the files as that run's artifacts for 7 days. A change to the lockfile or a shared
-library builds nothing unless it changes a file the images copy: the workflow's first job makes
-those files before and after the change and compares them (`tools/scripts/worker-os-changed.sh`).
-On main it compares with the last commit whose run succeeded. Each platform builds on a runner of its own processor, and the worker
+them, and keeps the files as that run's artifacts for 7 days. By itself, a change to the lockfile, a
+shared library or the workspace's settings builds nothing unless it changes a file the images copy:
+the workflow's first job makes those files before and after the change and compares them
+(`tools/scripts/worker-os-changed.sh`). When it can't tell, everything is built. On main it compares
+with the run before; if that one didn't succeed, everything is built. A re-run of an old run stops
+before it moves a `dev` tag if a newer run has succeeded. Each platform builds on a runner of its own processor, and the worker
 image is tested there before anything uses it (its recogniser on a spoken sentence, its ffmpeg on
 a picture video). A pull request's system images name the published `dev` worker by digest, not
 the worker it built, so its disk files are made exactly as a merge makes them; first,

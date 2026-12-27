@@ -24,6 +24,8 @@ case "$*" in
   *--prod*)
     mkdir -p node_modules/pkg
     from installed > node_modules/pkg/index.js
+    # An optional package made for one processor is installed only there.
+    case "$*" in *"--cpu=$(from only)"*) echo native > node_modules/pkg/native.js ;; esac
     date +%N > node_modules/.modules.yaml ;;
   nx*)
     [ "$(from broken)" = "" ] || exit 1
@@ -42,6 +44,7 @@ const LOCK = {
   agent: 'one',
   described: 'one',
   website: 'one',
+  only: 'x64',
   broken: '',
 };
 const lockfile = (change = {}) =>
@@ -81,11 +84,18 @@ function decide(files, { base = 'HEAD^', before = {} } = {}) {
   mkdirSync(bin);
   mkdirSync(work);
   writeFileSync(join(bin, 'pnpm'), PNPM);
-  chmodSync(join(bin, 'pnpm'), 0o755);
+  // npx --yes pnpm@<the image's version> …
+  writeFileSync(
+    join(bin, 'npx'),
+    '#!/usr/bin/env bash\n[ "$2" = pnpm@1.2.3 ] || exit 1\nshift 2\nexec pnpm "$@"\n',
+  );
+  for (const name of ['pnpm', 'npx']) chmodSync(join(bin, name), 0o755);
   git('init', '-q');
   commit({
     'pnpm-lock.yaml': lockfile(before),
     'pnpm-workspace.yaml': '',
+    'apps/media-worker/image/Containerfile':
+      'RUN corepack prepare pnpm@1.2.3 --activate\n',
     '.gitignore': 'dist\nagent\n',
   });
   commit(files);
@@ -144,12 +154,19 @@ test("a library's file counts once the worker's JavaScript loads the library", (
   );
 });
 
+test('a package that moves from one processor to the other counts', () => {
+  assert.equal(decide({ 'pnpm-lock.yaml': lockfile({ only: 'arm64' }) }), ALL);
+});
+
 for (const [file, expected] of [
   ['apps/media-worker/image/Containerfile', ALL],
   ['.github/workflows/worker-os.yml', ALL],
   ['infra/worker-os/Containerfile', SYSTEM],
   ['apps/worker-agent/src/main.ts', SYSTEM],
   ['tools/scripts/worker-disk.sh', SYSTEM],
+  ['infra/worker-os/rootfs/etc/café.conf', SYSTEM],
+  ['.nvmrc', ALL],
+  ['nx.json', NOTHING],
   ['tools/scripts/worker-os-changed.sh', NOTHING],
 ])
   test(`a change to ${file}`, () => {
@@ -181,10 +198,57 @@ test('worker-os.yml builds only when the script says so', () => {
     assert.match(jobs[name].if, /needs\.changes\.outputs\.build == 'true'/);
   assert.match(jobs.worker.if, /needs\.changes\.outputs\.worker == 'true'/);
 });
-test('worker-os.yml compares main with the last run that succeeded, so a cancelled run is not lost', () => {
-  const step = jobs.changes.steps.find((s) => s.id === 'base');
-  assert.match(
-    step.run,
-    /worker-os\.yml\/runs\?branch=main&event=push&status=success/,
+
+// The jq of a step's `gh api` call, run on these runs (newest first) by a stub gh.
+function ask(step, runs, number) {
+  const dir = tempFolder('worker-os-runs-');
+  writeFileSync(
+    join(dir, 'gh'),
+    `#!/usr/bin/env bash\nwhile [ "$1" != --jq ]; do shift; done\njq -r "$2" <<<'${JSON.stringify({ workflow_runs: runs })}'\n`,
   );
+  chmodSync(join(dir, 'gh'), 0o755);
+  const output = join(dir, 'output');
+  writeFileSync(output, '');
+  const { status } = spawnSync('bash', ['-e', '-c', step.run], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      EVENT: 'push',
+      GITHUB_REPOSITORY: 'o/r',
+      GITHUB_RUN_NUMBER: String(number),
+      GITHUB_OUTPUT: output,
+    },
+  });
+  return { status, output: readFileSync(output, 'utf8') };
+}
+const run = (run_number, conclusion) => ({
+  run_number,
+  conclusion,
+  head_sha: `commit${run_number}`,
+});
+
+test('on main the base is the run before, and only if it succeeded', () => {
+  const step = jobs.changes.steps.find((s) => s.id === 'base');
+  const base = (runs) => ask(step, runs, 5).output;
+  const ok = run(3, 'success');
+  assert.equal(base([run(5, null), run(4, 'success'), ok]), 'sha=commit4\n');
+  for (const conclusion of ['failure', 'cancelled'])
+    assert.equal(base([run(5, null), run(4, conclusion), ok]), 'sha=\n');
+  assert.equal(base([run(6, 'success'), run(5, null), ok]), 'sha=commit3\n');
+  assert.equal(base([run(5, null)]), 'sha=\n');
+});
+
+test('no job moves a dev tag once a newer run has succeeded', () => {
+  for (const [name, moves] of [
+    ['worker-index', /manifest push/],
+    ['release', /skopeo copy/],
+  ]) {
+    const { steps } = jobs[name];
+    const guard = steps.findIndex((s) => /newer run/.test(s.name));
+    assert.ok(guard >= 0 && guard < steps.findIndex((s) => moves.test(s.run)));
+    const status = (runs) => ask(steps[guard], runs, 5).status;
+    assert.equal(status([run(5, 'success'), run(4, 'success')]), 0, name);
+    assert.equal(status([run(6, 'success'), run(5, null)]), 1, name);
+  }
 });
