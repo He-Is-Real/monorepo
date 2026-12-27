@@ -32,11 +32,14 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     ffmpeg -hide_banner -version | head -n 1
 
+# Only what runs stays (REQ-DIR-036): no pip, no pip cache, no requirements file.
 COPY requirements.txt /app/requirements.txt
 RUN set -eux; \
     pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary=:all: \
       -r /app/requirements.txt; \
-    ORT_DISABLE_TELEMETRY=1 python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"
+    ORT_DISABLE_TELEMETRY=1 python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"; \
+    rm /app/requirements.txt; \
+    python -m pip uninstall -q -y --root-user-action=ignore pip
 
 # The models, by Hugging Face commit, each file checked (fetch-models.sh, shared with the worker
 # image).
