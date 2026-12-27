@@ -11,4 +11,4 @@ rules:
     ignore:
       # matrix.shard and strategy.job-total are the fixed list [1..6] in ci.yml itself, not input
       # from outside.
-      - ci.yml:318
+      - ci.yml:325

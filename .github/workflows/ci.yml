@@ -8,9 +8,11 @@ on:
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
 
+# A new push to a pull request cancels its older run. On main every merge has its own group, so its
+# run always finishes: the deploy waits for it (tofu-apply.yml, `ci`), and a red run names its merge.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NX_CACHE_DIRECTORY: .nx/cache
@@ -110,8 +112,11 @@ jobs:
           fi
           gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts="$range"
 
-      # Base/head SHAs so `nx affected` only runs what a change touches.
+      # Base/head SHAs so `nx affected` only runs what a change touches. per-commit: on main, the newest
+      # earlier commit whose run passed; the default can pick a later commit, as runs on main overlap.
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          lookup-strategy: per-commit
 
       - run: pnpm nx format:check
       # The WIF condition gating tf-cluster-planner, against GitHub OIDC claim fixtures.
@@ -215,6 +220,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          lookup-strategy: per-commit
       # Always web=true or web=false; an Nx error fails the job (and so `main`).
       - id: affected
         run: |
