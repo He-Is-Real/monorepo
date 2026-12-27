@@ -1,4 +1,4 @@
-# Google's notices about any project, all but product news, go to the listed inboxes, and to
+# Google's security, suspension, technical, billing and legal notices go to the listed inboxes, and to
 # heisreal.today addresses only. Mock provider: no Google access.
 
 mock_provider "google" {}
@@ -11,7 +11,7 @@ variables {
   notice_emails        = ["info@heisreal.today", "joel@heisreal.today"]
 }
 
-run "both_inboxes_get_every_kind_but_product_news" {
+run "both_inboxes_get_the_five_kinds" {
   command = plan
 
   assert {
@@ -27,7 +27,7 @@ run "both_inboxes_get_every_kind_but_product_news" {
       c.parent == "organizations/463617123121" &&
       toset(c.notification_category_subscriptions) == toset(["BILLING", "LEGAL", "SECURITY", "SUSPENSION", "TECHNICAL"])
     ])
-    error_message = "Each contact gets the five kinds of notice for the whole organisation."
+    error_message = "Each contact gets security, suspension, technical, billing and legal notices for the whole organisation."
   }
 }
 
