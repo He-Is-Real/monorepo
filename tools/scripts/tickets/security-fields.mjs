@@ -10,7 +10,6 @@
 // ticket's own text.
 import { checkTicketFields, isSecurity } from '../docs-check/risks.mjs';
 import {
-  JobError,
   findMarked,
   github,
   marker,
@@ -18,10 +17,9 @@ import {
   quote,
   runJob,
 } from './github.mjs';
-import { loadDecisionIds, loadRegister } from './register.mjs';
+import { loadDecisionIds, loadRegister, privateTicketOf } from './register.mjs';
 
 const KIND = 'security-fields';
-const TICKET_OF = /^Security risk, details in project#(\d+)$/;
 
 export const problemsBody = (entry, problems) =>
   [
@@ -40,11 +38,7 @@ export const fixedBody = (entry) =>
   ].join('\n');
 
 function checkOne(client, entry, registerIds) {
-  const number = entry.title.match(TICKET_OF)?.[1];
-  if (!number)
-    throw new JobError(
-      `${entry.id} is a security entry whose title names no ticket; pnpm docs:check fails on it too`,
-    );
+  const number = privateTicketOf(entry);
   const ticket = client.ticket(number);
   const problems = [];
   checkTicketFields(entry, ticket.body, (m) => problems.push(m), {

@@ -435,7 +435,8 @@ const PRIVATE_LINE = new RegExp(
  * Checks the private ticket of a security entry: its text holds each field the public entry leaves
  * out, as "- <Field>: <value>" lines in the order of a full entry, and those fields pass the checks a
  * full entry passes, read together with the public entry's Status and Links. Other lines in the
- * ticket are left alone. `fail(message)` for each problem; ctx: { registerIds }.
+ * ticket are left alone. `fail(message)` for each problem; ctx: { registerIds }. Returns the entry with
+ * the ticket's fields filled in.
  */
 export function checkTicketFields(entry, body, fail, ctx) {
   const ticket = { ...entry, fields: new Map() };
@@ -468,13 +469,14 @@ export function checkTicketFields(entry, body, fail, ctx) {
     fields: new Map([...entry.fields, ...ticket.fields]),
   };
   checkFullEntry(merged, at, f, ctx);
+  return merged;
 }
 
 // --- The order of the entries --------------------------------------------------------------------
 
 // Scored entries go highest Score first, equal scores in id order. Security entries have no public
 // score, so they go last in id order, where their place says nothing about the private score.
-const scoreOf = (e) => Number(value(e, 'Score').match(/^\d+/)?.[0] ?? 0);
+export const scoreOf = (e) => Number(value(e, 'Score').match(/^\d+/)?.[0] ?? 0);
 const sortKey = (a, b) =>
   isSecurity(a) - isSecurity(b) ||
   (isSecurity(a) ? 0 : scoreOf(b) - scoreOf(a)) ||
