@@ -103,7 +103,7 @@
     }
   },
   "dependencies": {
-    "@google-cloud/secret-manager": "^7.2.0",
+    "@google-cloud/secret-manager": "^8.1.1",
     "@heisreal/contracts": "workspace:*",
     "@heisreal/logging": "workspace:*",
     "@heisreal/secrets": "workspace:*",

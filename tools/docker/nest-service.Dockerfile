@@ -11,7 +11,7 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY workspace_modules ./workspace_modules
 RUN corepack enable \
- && corepack prepare pnpm@11.3.0 --activate \
+ && corepack prepare pnpm@12.30.1 --activate \
  && pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted
 
 # --- runtime: distroless (no shell, no package manager, non-root) ------------
