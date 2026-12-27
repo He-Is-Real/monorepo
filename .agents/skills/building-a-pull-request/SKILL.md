@@ -39,8 +39,10 @@ decides database, API, behaviour and risk changes". Follow it; this skill does n
    for coverage), or raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with
    a reason. A warning alone never blocks a merge. A bash function's test counts only when it runs
    the script as `bash <script>` and is listed in `TRACED_TESTS` in `tools/scripts/crap-report.mjs`.
-10. Remove every temp folder and extra worktree you made, and every container image you pulled or built only for
-    a check. `docker run --rm` removes the container but keeps its image. Keep an image that the repository names.
+10. Remove every temp folder and extra worktree you made, and every container image that only your check added:
+    `docker run --rm` removes the container but keeps its image. List `docker images` (or `podman images`) before
+    the check, so you know which are yours. Keep an image that was there before, that the repository names or
+    that another session uses. Remove the others by name with `docker rmi <image>`, without `--force`.
 11. Send the final report (below).
 
 When a skill returns, carry on with the remaining steps. A skill's output is not the final report.
@@ -90,4 +92,4 @@ assumptions and design concerns, each bug you found with its ticket number, and 
 ## Check
 
 `gh pr checks <number>` shows every check passed, `git worktree list` shows no worktree of yours
-except the pull request's own, and `docker images` and `podman images` show no image you got only for a check.
+except the pull request's own, and `docker images` and `podman images` show no image that step 10 says to remove.
