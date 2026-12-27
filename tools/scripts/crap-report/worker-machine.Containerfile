@@ -9,7 +9,7 @@
 # PYTHONPATH but still reads .pth files. The scripts, their
 # settings and the tests' stand-in programs are mounted from the checkout at each run, so this
 # image holds none of our code; it runs without a network.
-FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+FROM docker.io/library/debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 RUN apt-get update \
  && apt-get install -y --no-install-recommends jq openssl openssh-client netcat-openbsd python3 \
       systemd openssh-server \
