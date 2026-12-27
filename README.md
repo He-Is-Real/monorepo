@@ -54,7 +54,7 @@ worker, the media worker (its own app, `apps/media-worker`), comes with the next
 Every CLI and account you need, and a new-developer checklist, are in
 [docs/tooling-and-accounts.md](docs/tooling-and-accounts.md).
 
-Needs **Node.js 24 LTS** (`.nvmrc`), **pnpm 11** (`packageManager`), and **gcloud** logged in with
+Needs **Node.js 24 LTS** (`.nvmrc`), **pnpm 12** (`packageManager`), and **gcloud** logged in with
 `gcloud auth application-default login` (plus `gcloud auth login`, same account, for the local
 `images` OpenTofu root). `kubectl` and kubeconform (`mise install`, pinned in
 `mise.toml`) only for the database manifests.
