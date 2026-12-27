@@ -40,8 +40,22 @@ install() {
   # only as source build with pinned tools rather than whatever pip would fetch.
   "${pip[@]}" install --require-hashes --no-deps --only-binary=:all: -r "$config/build-requirements.txt"
   "${pip[@]}" install --require-hashes --no-deps --no-build-isolation -r "$config/requirements.txt"
-  "${pip[@]}" check
+  complete "$venv"
   "$venv/bin/prowler" --version
+}
+
+# Every package the installed ones require is there, except those tools/prowler/overrides.txt leaves
+# out of Prowler's.
+complete() {
+  local venv="$1" said left names
+  if said="$("$venv/bin/python" -I -m pip --disable-pip-version-check check)"; then return; fi
+  names="$(entries "$config/overrides.txt" | cut -d ' ' -f 1 | paste -sd '|')"
+  left="$(grep -v -i -x -E "prowler [^ ]+ requires ($names), which is not installed\." <<<"$said" || true)"
+  # Failing without a word is pip breaking, not a package we left out.
+  if [ -z "$said" ] || [ -n "$left" ]; then
+    echo "pip check failed: ${left:-no output}" >&2
+    return 1
+  fi
 }
 
 # Every check the mute file, the exclusions or the judgement list name exists in this Prowler, so a
