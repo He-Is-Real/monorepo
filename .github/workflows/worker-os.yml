@@ -38,13 +38,14 @@ on:
       - libs/contracts/**
       - libs/secrets/**
       # The agent and the worker bundle their dependencies: a lockfile-only update (or an
-      # override, or a path mapping) changes what is installed too.
+      # override, or a path mapping) can change them. Most don't: the "changes" job tells.
       - pnpm-lock.yaml
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - tools/scripts/worker-disk.sh
       - tools/scripts/worker-bound-images.sh
       - tools/scripts/worker-bound-image-check.sh
+      - tools/scripts/worker-os-changed.sh
       - .github/workflows/worker-os.yml
   push:
     branches: [main]
@@ -62,41 +63,58 @@ env:
   WORKER: ghcr.io/he-is-real/media-worker
 
 jobs:
-  # Whether the worker image's inputs changed, so it is built only then. Everything the worker's
-  # build reads: its folder, the libraries it imports, the lockfile and this workflow.
+  # Whether the worker image or the operating system changed, so each is built only then. For the
+  # lockfile and the shared libraries it compares what the images would copy
+  # (tools/scripts/worker-os-changed.sh).
   changes:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read # the last successful run on main
     outputs:
       worker: ${{ steps.diff.outputs.worker }}
+      build: ${{ steps.diff.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: diff
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # A pull request is checked out merged into its base, so its first parent is the base. On main
+      # the base is the last commit whose run succeeded, not the one before: a run that failed, or
+      # that a newer merge replaced while it waited, left its changes unpublished.
+      - name: Choose the commit to compare with
+        id: base
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          BEFORE: ${{ github.event.before }}
         run: |
-          if [ "$EVENT" = pull_request ]; then range="$BASE...HEAD"; else range="$BEFORE..$GITHUB_SHA"; fi
-          # A new branch or a force push has no usable "before": build.
-          if ! files="$(git diff --name-only "$range" 2>/dev/null)"; then
-            echo "worker=true" >> "$GITHUB_OUTPUT"; exit 0
+          if [ "$EVENT" = pull_request ]; then
+            base="$(git rev-parse HEAD^1)"
+          else
+            base="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/worker-os.yml/runs?branch=main&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // ""')" || base=""
           fi
-          pattern='^(apps/media-worker/|libs/(logging|worker-identity|contracts|secrets)/|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.base\.json$|\.github/workflows/worker-os\.yml$)'
-          if grep -Eq "$pattern" <<<"$files"; then worker=true; else worker=false; fi
-          echo "worker=$worker" >> "$GITHUB_OUTPUT"
-          echo "Worker image changed: $worker" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+      - name: Compare
+        id: diff
+        env:
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          changed="$(tools/scripts/worker-os-changed.sh "$BASE" HEAD)"
+          echo "$changed" >> "$GITHUB_OUTPUT"
+          { echo '```'; echo "$changed"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
   # Pull requests: build and test, read-only. One job per machine: the worker image (when it
   # changed) and its tests, then the operating system naming the published dev worker, then the
   # disk file.
   build:
     needs: changes
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.build == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -282,7 +300,7 @@ jobs:
           echo "image=$WORKER@$(cat digest)" >> "$GITHUB_OUTPUT"
           echo "Pushed \`$WORKER:dev\` = \`$WORKER@$(cat digest)\`" >> "$GITHUB_STEP_SUMMARY"
 
-  # A merge to main: the operating system, naming the worker image just pushed (or the current dev
+  # A merge to main that changed either: the operating system, naming the worker image just pushed (or the current dev
   # one when the worker did not change), and its disk file; then push it under its commit tag and
   # hand the disk file to the release job, which moves dev. Runs after a skipped worker build,
   # never after a failed one.
@@ -290,6 +308,7 @@ jobs:
     needs: [changes, worker-index]
     if: >-
       always() && github.event_name == 'push' && needs.changes.result == 'success' &&
+      needs.changes.outputs.build == 'true' &&
       (needs.worker-index.result == 'success' ||
       (needs.worker-index.result == 'skipped' && needs.changes.outputs.worker == 'false'))
     strategy:
