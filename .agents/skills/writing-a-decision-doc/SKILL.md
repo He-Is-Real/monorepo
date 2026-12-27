@@ -28,13 +28,9 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 
 ## Before you ask
 
-An answer the owner already gave stands. Asking again costs their time.
-
-1. Take the names of the thing itself (the account, file, table or setting: `tf-bunny`), not only the words of your question.
-2. Search for those names in the monorepo (`git grep -n "<name>" origin/main`: code comments, READMEs, `docs/decisions/register.md`, `docs/risks/register.md`), in the project repository (`grep -ril "<name>" context`), and in its tickets (`gh issue list -R He-Is-Real/project --state all --search "<name>"`). Read what stands around each "accepted", "decided" or "on purpose".
-3. An earlier answer covers it: do not ask. Follow that answer, and cite it where you would have asked.
-4. Ask again only when a fact the answer rested on has changed, or the answer left this case for later. The question then opens with the earlier answer, its date and what changed since.
-5. Trace the option you recommend through the code. It must close the problem on every route, not only the one a scanner or reviewer named. If it does not, say so in the question.
+1. Search for an earlier answer by the thing's name (`tf-bunny`), not your question's words: the monorepo, the project repository's `context/`, and its tickets, closed ones included.
+2. If an answer covers this case, follow and cite it instead of asking. Ask again only when a fact behind it has changed or it left this case open, and start the question with that answer and what changed.
+3. Check in the code that the option you recommend closes every route to the problem, not only the reported one.
 
 ## Showing the page to the owner
 
