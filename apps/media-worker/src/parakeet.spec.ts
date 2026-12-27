@@ -108,13 +108,29 @@ describe('the Parakeet recogniser', () => {
     expect(err).not.toBeInstanceOf(RecogniserUnavailable);
   });
 
-  it('is ready only when the image is on this machine (REQ-TRN-018)', async () => {
+  it('is ready only when Podman can start the image as a job does (REQ-TRN-018)', async () => {
     const there = fake({ code: 0, stdout: '' });
     await expect(there.recogniser.ready()).resolves.toBe(true);
-    expect(there.calls[0].args).toEqual(['image', 'exists', IMAGE]);
-    await expect(
-      fake({ code: 1, stdout: '' }).recogniser.ready(),
-    ).resolves.toBe(false);
+    await there.recogniser.recognise('/w/j/sound.mp4').catch(() => undefined);
+    const [check, job] = there.calls.map(({ args }) => args);
+    // Every flag of a job up to its time limit and folder, so what stops a job stops the start-up.
+    const shared = job.slice(
+      0,
+      job.findIndex((a) => a.startsWith('--timeout=')),
+    );
+    expect(shared).toContain('--userns=keep-id:uid=65534,gid=65534');
+    expect(check.slice(0, shared.length)).toEqual(shared);
+    expect(check.slice(shared.length, -1)).toEqual([
+      '--entrypoint=python',
+      IMAGE,
+      '-c',
+    ]);
+    // 125: the image is missing, or Podman refuses a flag. 1: it runs as another user.
+    for (const code of [125, 1]) {
+      await expect(fake({ code, stdout: '' }).recogniser.ready()).resolves.toBe(
+        false,
+      );
+    }
   });
 
   it('refuses an image name that isn’t one', () => {

@@ -44,8 +44,17 @@ chmod 600 "$work/sound.mp4"
 # The worker image's own user is not this one, so there the file is open to all.
 [ ${#command[@]} -eq 0 ] || chmod a+rX "$work" "$work/sound.mp4"
 
-podman run --rm --log-driver=none --pull=never --network=none --read-only --tmpfs /tmp \
-  --cap-drop=all --security-opt=no-new-privileges "${user[@]}" "${command[@]}" \
+run=(podman run --rm --log-driver=none --pull=never --network=none --read-only --tmpfs /tmp
+  --cap-drop=all --security-opt=no-new-privileges "${user[@]}")
+
+# The recogniser image runs as nobody. A container's root could read the file too, so the words
+# alone don't show it.
+if [ ${#command[@]} -eq 0 ]; then
+  ids="$("${run[@]}" --entrypoint=python "$image" -c 'import os; print(os.getuid(), os.getgid())')"
+  [ "$ids" = "65534 65534" ] || { echo "runs as $ids, not as 65534 65534" >&2; exit 1; }
+fi
+
+"${run[@]}" "${command[@]}" \
   -v "$work:/in:ro,Z" "$image" "${args[@]}" >"$work/out.json"
 
 python3 - "$work/out.json" <<'EOF'

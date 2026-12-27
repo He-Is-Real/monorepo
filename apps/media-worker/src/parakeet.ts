@@ -61,6 +61,28 @@ export function isImageName(image: string): boolean {
   return IMAGE.test(image);
 }
 
+/** How the container is started, for a job and for the check at start-up. */
+const CONTAINER = [
+  'run',
+  '--rm',
+  // Its stdout is the whole transcript: Podman's log driver (journald by default) would keep a
+  // copy in the machine's journal after the job, and after the story's erasure. Node reads it.
+  '--log-driver=none',
+  '--pull=never',
+  '--network=none',
+  '--read-only',
+  '--tmpfs',
+  '/tmp',
+  '--cap-drop=all',
+  '--security-opt=no-new-privileges',
+  // In the container it runs as nobody (65534), which Podman maps to the worker's own user, so
+  // it can still read the job's folder, private to that user (0700).
+  '--userns=keep-id:uid=65534,gid=65534',
+];
+/** Fails unless the container runs as nobody. */
+const USER_CHECK =
+  'import os; assert (os.getuid(), os.getgid()) == (65534, 65534)';
+
 export class ParakeetRecogniser implements Recogniser {
   constructor(
     private readonly image: string,
@@ -70,12 +92,17 @@ export class ParakeetRecogniser implements Recogniser {
       throw new Error('The recogniser image is malformed');
   }
 
-  /** Whether the image is on this machine, so the worker can refuse to start without it. */
+  /**
+   * Whether the image is on this machine and Podman can start it as a job does, as nobody: a
+   * Podman older than 4.3, or a user without subordinate ids, can't. The first start of a version
+   * copies the image for that user, which can take minutes.
+   */
   async ready(): Promise<boolean> {
-    const r = await this.run('podman', ['image', 'exists', this.image], {
-      timeoutMs: 60_000,
-      maxStdout: 1024,
-    });
+    const r = await this.run(
+      'podman',
+      [...CONTAINER, '--entrypoint=python', this.image, '-c', USER_CHECK],
+      { timeoutMs: 10 * 60_000, maxStdout: 1024 },
+    );
     return r.code === 0;
   }
 
@@ -97,21 +124,7 @@ export class ParakeetRecogniser implements Recogniser {
   /** `podman run` as the image's smoke test runs it (recogniser/smoke-test.sh). */
   args(soundFile: string): string[] {
     return [
-      'run',
-      '--rm',
-      // Its stdout is the whole transcript: Podman's log driver (journald by default) would keep a
-      // copy in the machine's journal after the job, and after the story's erasure. Node reads it.
-      '--log-driver=none',
-      '--pull=never',
-      '--network=none',
-      '--read-only',
-      '--tmpfs',
-      '/tmp',
-      '--cap-drop=all',
-      '--security-opt=no-new-privileges',
-      // In the container it runs as nobody (65534), which Podman maps to the worker's own user, so
-      // it can still read the job's folder, private to that user (0700).
-      '--userns=keep-id:uid=65534,gid=65534',
+      ...CONTAINER,
       // Podman stops the container itself too, should this process go first.
       `--timeout=${RECOGNISE_TIMEOUT_MS / 1000}`,
       '-v',
@@ -208,7 +221,7 @@ export async function readyRecogniser(
     throw new Error(
       local
         ? 'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing'
-        : 'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine (podman pull it)',
+        : 'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine or Podman cannot start it (docs/runbooks/media.md, "Transcription on or off")',
     );
   }
   return recogniser;

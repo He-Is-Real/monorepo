@@ -374,15 +374,15 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
   `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman 4.3 or later (your system's
-  package), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
+  package), run as your own user with subordinate ids (a line for you in `/etc/subuid` and `/etc/subgid`), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
   disk again for the copy Podman makes when a version first runs;
   `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
   `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
   `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
   off. While both the Pi and the PC have it on they share the jobs, first come first served: to
   reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image
-  refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
+- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image,
+  or a Podman that can't start it, refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
   later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
   worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
   three times at most from one worker, then left open for the resends). Restart the worker after
