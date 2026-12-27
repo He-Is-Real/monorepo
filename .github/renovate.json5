@@ -187,27 +187,19 @@
       matchUpdateTypes: ['major'],
       enabled: false,
     },
-    // Majors our other tools don't accept yet, so there is nothing to approve. Each rule names what
-    // blocks it: remove the rule when that changes.
-    // TypeScript 7: Nx 24 takes 5.9 or 6 (`npm view @nx/js peerDependencies.typescript`) and
-    // typescript-eslint less than 6.1.
+    // Majors our other tools don't accept yet, so there is nothing to approve. Remove a name when its
+    // blocker goes. `enabled: false`, never `allowedVersions`: a security fix overrides the first and
+    // still arrives, but a version cap would hide it.
+    // - typescript 7: Nx 24 takes 5.9 or 6 (`npm view @nx/js peerDependencies.typescript`) and
+    //   typescript-eslint less than 6.1.
+    // - eslint 10: the latest eslint-plugin-react (7.37), eslint-plugin-import (2.32) and
+    //   eslint-plugin-jsx-a11y (6.10) stop at 9, and the first fails on 10 (its issue 3977).
+    // - webpack-cli 8: @nx/webpack 24 takes 5 to 7.
     {
       matchManagers: ['npm'],
-      matchPackageNames: ['typescript'],
-      allowedVersions: '<6.1',
-    },
-    // ESLint 10: the latest eslint-plugin-react (7.37), eslint-plugin-import (2.32) and
-    // eslint-plugin-jsx-a11y (6.10) stop at 9, and the first fails on 10 (its issue 3977).
-    {
-      matchManagers: ['npm'],
-      matchPackageNames: ['eslint', '@eslint/js'],
-      allowedVersions: '<10',
-    },
-    // webpack-cli 8: @nx/webpack 24 takes 5 to 7.
-    {
-      matchManagers: ['npm'],
-      matchPackageNames: ['webpack-cli'],
-      allowedVersions: '<8',
+      matchPackageNames: ['typescript', 'eslint', '@eslint/js', 'webpack-cli'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
     },
     // pnpm-workspace.yaml's glob override is a security floor for jest's own copy, not a dependency
     // of ours: a newer major would only move jest further from the glob it was written for.
@@ -230,14 +222,16 @@
     {
       matchManagers: ['gomod'],
       matchFileNames: ['apps/media-worker/compat/go-auth/**'],
+      matchPackageNames: ['cloud.google.com/go/auth'],
       enabled: false,
     },
-    // The Cloud posture jobs stay on Ubuntu 24.04 for its Python 3.12, which Prowler's lock file is
-    // made for (cloud-posture.yml).
+    // The runners pinned to Ubuntu 24.04 LTS stay there: Prowler's lock file needs its Python 3.12
+    // (cloud-posture.yml), and 26.04's own Skopeo, which would publish the worker machines' images
+    // (worker-os.yml), is a pre-release (1.21.0-dev).
     {
       matchManagers: ['github-actions'],
-      matchFileNames: ['.github/workflows/cloud-posture.yml'],
       matchDepNames: ['ubuntu'],
+      matchUpdateTypes: ['major'],
       enabled: false,
     },
     // The media images stay on Python 3.12: the recogniser's pinned packages
@@ -411,11 +405,12 @@
     },
     // google/cloud-sdk's slim image has no python3 from 592 on, and the database's readiness check,
     // migrations and backup all run it (infra/k8s/surrealdb/base). Remove once they use an image that
-    // has it (He-Is-Real/project#288). A pattern, as for Python above: the tag ends in "-slim".
+    // has it (He-Is-Real/project#288).
     {
       matchManagers: ['kustomize'],
       matchPackageNames: ['google/cloud-sdk'],
-      allowedVersions: '/^5(8\\d|9[01])\\./',
+      matchUpdateTypes: ['major'],
+      enabled: false,
     },
   ],
 }
