@@ -317,11 +317,15 @@ them, write-only. To change both, bump `test_staff_rotation`, apply, then run "R
 
 ## Project defaults
 
-`modules/bootstrap/project_defaults.tf` turns on OS Login for the project and disables Google's default
-service accounts, listed in `default_service_accounts` in `live/<env>/bootstrap/main.tf`. Nothing runs
-as them, so name an account on anything new that would otherwise use one, such as a Cloud Build build
-(`--service-account`). To undo it, set the account to `"enable"` and apply bootstrap locally. The apply
-calls `gcloud` as your signed-in account. Every plan warns if an account is not as listed.
+`modules/bootstrap/project_defaults.tf` turns on OS Login for the project and disables Google's two
+default service accounts: the Compute Engine one and the App Engine one. Nothing runs as them, so name
+an account on anything new that would otherwise use one, such as a Cloud Build build
+(`--service-account`). To undo it, set the account to `false` in `default_service_accounts_disabled` in
+`live/<env>/bootstrap/main.tf` and apply bootstrap locally. Removing its line leaves the account
+disabled: OpenTofu only forgets it.
+
+OpenTofu adopts the accounts and never makes or deletes one. If one is missing in Google Cloud, the plan
+fails and says what to do. A new environment lists an account only once Google has made it.
 
 ## Database on Spot
 

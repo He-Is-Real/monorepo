@@ -59,13 +59,13 @@ variable "developers" {
   type        = list(string)
 }
 
-variable "default_service_accounts" {
-  description = "Google's default service accounts in this project: email => \"disable\" or \"enable\" (project_defaults.tf)."
-  type        = map(string)
+variable "default_service_accounts_disabled" {
+  description = "Google's default service accounts to manage: \"compute\" and \"app_engine\" => whether it is disabled (project_defaults.tf). One left out isn't managed."
+  type        = map(bool)
   default     = {}
 
   validation {
-    condition     = alltrue([for action in values(var.default_service_accounts) : contains(["disable", "enable"], action)])
-    error_message = "Each default service account is set to \"disable\" or \"enable\"."
+    condition     = alltrue([for name in keys(var.default_service_accounts_disabled) : contains(["compute", "app_engine"], name)])
+    error_message = "Only Google's own default service accounts, \"compute\" and \"app_engine\", can be set here."
   }
 }

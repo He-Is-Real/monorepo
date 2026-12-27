@@ -73,3 +73,11 @@ output "kms_bunny_key" {
   description = "KMS key for the bunny root's state and plans."
   value       = google_kms_crypto_key.bunny.id
 }
+
+output "default_service_accounts" {
+  description = "Import ids of the default service accounts this environment manages, for the live root's import block."
+  value = {
+    for name in keys(var.default_service_accounts_disabled) :
+    name => "projects/${var.project_id}/serviceAccounts/${local.default_service_account_emails[name]}"
+  }
+}

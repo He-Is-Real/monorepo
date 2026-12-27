@@ -11,43 +11,37 @@ resource "google_compute_project_metadata_item" "os_login" {
   depends_on = [google_project_service.this]
 }
 
-# Google makes these accounts when the Compute Engine API is enabled. Never deleted: that can't be
-# undone after 30 days. To undo, set the account to "enable" and apply; removing its line changes
-# nothing in Google Cloud.
-#
-# A command, because the provider (8.9.0) can't do it: google_project_default_service_accounts
-# finds accounts by display name and silently skips "Default compute service account", and
-# google_service_account refuses an account id that starts with a digit.
-resource "terraform_data" "default_service_account" {
-  for_each = var.default_service_accounts
-
-  triggers_replace = [each.key, each.value]
-
-  provisioner "local-exec" {
-    command = "gcloud iam service-accounts \"$ACTION\" \"$ACCOUNT\" --project=\"$PROJECT\" --quiet"
-    environment = {
-      ACTION  = each.value
-      ACCOUNT = each.key
-      PROJECT = google_project.this.project_id
-    }
+# Google's two default accounts. Enabling the Compute Engine API makes the first; App Engine makes the
+# second. Their addresses come from the project itself, so no other account can be named here.
+locals {
+  default_service_account_emails = {
+    compute    = "${google_project.this.number}-compute@developer.gserviceaccount.com"
+    app_engine = "${google_project.this.project_id}@appspot.gserviceaccount.com"
   }
-
-  depends_on = [google_project_service.this]
 }
 
-# terraform_data doesn't notice a change made elsewhere, so every plan compares the real accounts.
-check "default_service_accounts" {
-  data "google_service_accounts" "all" {
-    project    = google_project.this.project_id
-    depends_on = [terraform_data.default_service_account]
-  }
+# Adopted by the import block in the live root, never made here. Never deleted: that can't be undone
+# after 30 days. To undo, set the account to false in default_service_accounts_disabled and apply;
+# removing its line only makes OpenTofu forget it, and the account stays as it is.
+resource "google_service_account" "google_default" {
+  for_each = var.default_service_accounts_disabled
 
-  assert {
-    condition = alltrue([
-      for email, action in var.default_service_accounts : contains([
-        for account in data.google_service_accounts.all.accounts : account.disabled if account.email == email
-      ], action == "disable")
-    ])
-    error_message = "A default service account is not in the state default_service_accounts asks for. Apply bootstrap with -replace='module.bootstrap.terraform_data.default_service_account[\"<email>\"]'."
+  project = google_project.this.project_id
+  # Required, but never used: the provider refuses the Compute Engine account's real id, which starts
+  # with a digit.
+  account_id = "adopted-never-created"
+  disabled   = each.value
+
+  lifecycle {
+    ignore_changes  = [account_id, display_name, description]
+    prevent_destroy = true
+    destroy         = false
+
+    # The provider knows a new account's address while planning, so an account that is missing in
+    # Google Cloud fails the plan instead of being made under the id above.
+    postcondition {
+      condition     = self.email == local.default_service_account_emails[each.key]
+      error_message = "Google's ${each.key} default service account doesn't exist or isn't imported, and OpenTofu must not make one. Restore it (gcloud iam service-accounts undelete, within 30 days), or take it out of default_service_accounts_disabled."
+    }
   }
 }

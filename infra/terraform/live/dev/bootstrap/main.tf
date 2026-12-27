@@ -59,9 +59,9 @@ module "bootstrap" {
 
   # Nothing runs as these: every service, job and node has its own account. A Cloud Build build must
   # name its account, because its default is the first of these.
-  default_service_accounts = {
-    "236063168938-compute@developer.gserviceaccount.com" = "disable"
-    "heisreal-dev@appspot.gserviceaccount.com"           = "disable"
+  default_service_accounts_disabled = {
+    compute    = true
+    app_engine = true
   }
 }
 
@@ -98,6 +98,13 @@ import {
 import {
   to = module.bootstrap.google_logging_project_sink.default
   id = "projects/heisreal-dev/sinks/_Default"
+}
+
+# --- Adopt Google's default service accounts (project_defaults.tf) ----------
+import {
+  for_each = module.bootstrap.default_service_accounts
+  to       = module.bootstrap.google_service_account.google_default[each.key]
+  id       = each.value
 }
 
 output "bootstrap" {

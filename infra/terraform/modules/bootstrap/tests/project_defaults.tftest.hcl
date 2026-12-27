@@ -1,5 +1,6 @@
-# Google's project-wide defaults (project_defaults.tf): OS Login is on, and a default service account
-# can't be deleted. Mock providers, plan only: no gcloud call.
+# Google's project-wide defaults (project_defaults.tf): OS Login is on; only the project's own two
+# default service accounts can be managed, disabled or enabled, and one that is missing is never made.
+# Mock providers, plan only: no Google access.
 
 mock_provider "google" {
   mock_resource "google_service_account" {
@@ -40,12 +41,64 @@ run "os_login_on" {
     )
     error_message = "OS Login is on for the whole project."
   }
+  assert {
+    condition     = length(google_service_account.google_default) == 0
+    error_message = "A new environment manages no default service account until it lists one."
+  }
 }
 
-run "only_disable_or_enable" {
+# The two accounts as they are in Google Cloud.
+run "disabled_or_enabled" {
   command = plan
   variables {
-    default_service_accounts = { "1-compute@developer.gserviceaccount.com" = "delete" }
+    default_service_accounts_disabled = { compute = true, app_engine = false }
   }
-  expect_failures = [var.default_service_accounts]
+  override_resource {
+    target = google_project.this
+    values = { number = "123456789012" }
+  }
+  override_resource {
+    target = google_service_account.google_default["compute"]
+    values = { email = "123456789012-compute@developer.gserviceaccount.com" }
+  }
+  override_resource {
+    target = google_service_account.google_default["app_engine"]
+    values = { email = "heisreal-dev@appspot.gserviceaccount.com" }
+  }
+
+  assert {
+    condition = (
+      google_service_account.google_default["compute"].disabled == true &&
+      google_service_account.google_default["app_engine"].disabled == false
+    )
+    error_message = "Each account is disabled or enabled as listed."
+  }
+  assert {
+    condition = (
+      length(output.default_service_accounts) == 2 &&
+      output.default_service_accounts["compute"] == "projects/heisreal-dev/serviceAccounts/123456789012-compute@developer.gserviceaccount.com" &&
+      output.default_service_accounts["app_engine"] == "projects/heisreal-dev/serviceAccounts/heisreal-dev@appspot.gserviceaccount.com"
+    )
+    error_message = "The two addresses come from the project's number and id."
+  }
+}
+
+# A missing account would be planned as a new one, at another address.
+run "never_created" {
+  command = plan
+  variables {
+    default_service_accounts_disabled = { compute = true, app_engine = true }
+  }
+  expect_failures = [
+    google_service_account.google_default["compute"],
+    google_service_account.google_default["app_engine"],
+  ]
+}
+
+run "no_other_account" {
+  command = plan
+  variables {
+    default_service_accounts_disabled = { "api-user@heisreal-dev.iam.gserviceaccount.com" = true }
+  }
+  expect_failures = [var.default_service_accounts_disabled]
 }
