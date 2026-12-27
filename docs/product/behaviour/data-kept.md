@@ -2,7 +2,7 @@
 
 Who: the system, Admin.
 Data: `docs/db-permissions.md#person-linked-tables`, `docs/db-permissions.md#erasure`
-Next id: REQ-DAT-052
+Next id: REQ-DAT-053
 
 ## Stories
 
@@ -33,6 +33,7 @@ Next id: REQ-DAT-052
 - **REQ-DAT-017** The email a story was sent with is kept as long as the story and goes with the story or with the account. [EM-1]
 - **REQ-DAT-019** Backups age out; they are never edited after a deletion, and restoring one replays the erasures logged since it was taken (`docs/runbooks/restore.md`). [D40]
 - **REQ-DAT-028** Backups are taken nightly and kept in the UK. [RQ-107]
+- **REQ-DAT-052** When a backup is 23 days old, it is deleted, and it can be recovered for 7 more days. A deleted story is therefore gone from every backup about 30 days after its deletion. [SFD-1]
 - **REQ-DAT-020** Our services' logs are kept 30 days in London, and a copy 30 days at our log service in Frankfurt. [LG-3]
 - **REQ-DAT-048** There is no audit log. A setting that can be changed records only who changed it last, and a legal text version records who published it. [DB2-R3]
 

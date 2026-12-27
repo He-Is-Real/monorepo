@@ -530,8 +530,8 @@ After the commit api-user drains the queue (Bunny, picture folders, Clerk last, 
 sessions); a failure waits with backoff for the nightly housekeeping, and the answer is still `202`.
 What remains: the stub (id, `createdAt`, `status`) and the tombstone. There is no audit log
 (database review 2): who changed something last is on that row (`changedBy`, `publishedBy`). Each
-erasure logs internal ids only, which the restore runbook replays; backups age out after
-`backup_retention_days`.
+erasure logs internal ids only, which the restore runbook replays; backups age out as
+REQ-DAT-052 says.
 
 - **Race-safe for the linked tables only:** a write for an erased person is refused, even from a
   session opened before; a write overlapping erasure fails at commit; erasure losing that race is
