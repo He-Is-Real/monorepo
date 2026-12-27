@@ -22,7 +22,8 @@ gs://heisreal-<env>-db-backups/surrealdb/heisreal-main-<YYYYMMDDTHHMMSSZ>.surql
 ```
 
 The job signs in as the read-only `backup` login and can only create files, never read or
-overwrite older ones. Files are deleted after 30 days. They hold Article 9 data (people's
+overwrite older ones. Files are deleted after 23 days, and a developer can bring a
+deleted one back for 7 more days (the bucket's soft delete). They hold Article 9 data (people's
 testimonies): download them only to your own machine, and delete them when you're done.
 
 ```mermaid
@@ -159,8 +160,12 @@ states, the legal texts.
 A backup still holds people who deleted their account after it was taken. api-user logs every
 erasure (`action` is `account.erase`).
 
-**Use only a backup less than 29 days old.** The logs are kept for 30 days, and an older backup can still
-be in the bucket: the erasures made just after it are gone from the logs, so those people would come back.
+**Use only a backup less than 29 days old, by the time in its file name.** The logs are kept for 30 days. For
+an older backup, the erasures made just after it are gone from the logs, so those people would come back.
+A nightly file is deleted before it gets that old, but one brought back from the soft delete can be older.
+Bringing it back makes a new copy: the bucket shows a new date and counts 23 days again, so delete that copy
+from the bucket as soon as you have downloaded it.
+
 If no newer backup will do, stop before the site opens again and ask the owner.
 
 Find every erasure from 30 minutes before the time in the backup's file name. The file is named after the

@@ -39,8 +39,8 @@ Mutelist:
             - '^projects/heisreal-dev/serviceAccounts/ci-image-pusher@heisreal-dev\.iam\.gserviceaccount\.com$'
             - '^projects/heisreal-dev/serviceAccounts/ci-snapshot-pusher@heisreal-dev\.iam\.gserviceaccount\.com$'
           Description: 'Used by images.yml and snapshot-images.yml through keyless sign-in, which the usage metric does not count.'
-        # By design. Backups are deleted after backup_retention_days so a GDPR erasure is complete
-        # within that window; versions or a retention lock would keep erased data longer
+        # By design. Backups are deleted after backup_retention_days and the 7-day soft delete, so a
+        # GDPR erasure is complete by then; versions or a retention lock would keep erased data longer
         # (modules/gcp/backups.tf). Each machine's certificate record is overwritten in place and must
         # live as long as the machine is enrolled (modules/gcp/worker_identity.tf, "Each machine's
         # newest certificate"). State is rewritten on every apply, which a retention policy forbids;
