@@ -410,8 +410,8 @@
       automerge: false,
     },
     // google/cloud-sdk's slim image has no python3 from 592 on, and the database's readiness check,
-    // migrations and backup all run it (infra/k8s/surrealdb/base). Remove with He-Is-Real/project#288, once they use an image that
-    // has it. A pattern, as for Python above: the tag ends in "-slim".
+    // migrations and backup all run it (infra/k8s/surrealdb/base). Remove once they use an image that
+    // has it (He-Is-Real/project#288). A pattern, as for Python above: the tag ends in "-slim".
     {
       matchManagers: ['kustomize'],
       matchPackageNames: ['google/cloud-sdk'],
