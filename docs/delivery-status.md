@@ -105,7 +105,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>The admin dashboard</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A view of background jobs for admins</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Transcription</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Transcripts, captions and summaries made automatically</td></tr>
+<tr><td nowrap><b>Transcription</b></td><td nowrap>✅ Done</td><td>100%</td><td>Transcripts and captions made automatically</td></tr>
 <tr><td colspan="4"><details><summary>8 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Speech-to-text runs on our own Raspberry Pi</td><td nowrap>✅ Done</td></tr>
