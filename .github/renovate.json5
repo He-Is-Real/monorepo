@@ -4,7 +4,6 @@
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended', 'helpers:pinGitHubActionDigests'],
-  dependencyDashboard: true,
   labels: ['dependencies'],
 
   // One window a week. Security fixes ignore it (vulnerabilityAlerts below).
@@ -12,6 +11,10 @@
   schedule: ['* 0-5 * * 1'], // Monday, midnight to 6am
   prConcurrentLimit: 5,
   prHourlyLimit: 2,
+
+  // Rebase a PR only when it conflicts with main. The default ('auto') rebases every auto-merging PR
+  // each time main moves, and each rebase is a full CI run. main doesn't require PRs to be up to date.
+  rebaseWhen: 'conflicted',
 
   // Every update waits until its release is three days old, so a bad or hijacked release has time
   // to be pulled. Security fixes don't wait (vulnerabilityAlerts' own default, applied over every
