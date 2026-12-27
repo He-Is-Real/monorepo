@@ -33,6 +33,8 @@ die() {
   exit 1
 }
 
+[ "${TRANSCRIBE_ENABLED:-false}" != true ] ||
+  die "this worker can't transcribe: start the PC image's worker instead (docs/runbooks/media.md, \"Transcription on or off\")"
 command -v node >/dev/null || die "node isn't installed (mise install)"
 command -v ffmpeg >/dev/null || die "ffmpeg isn't installed: install your system's ffmpeg (6 or later, with libx264)"
 ffmpeg_major="$(ffmpeg -hide_banner -version | sed -n '1s/^ffmpeg version n\{0,1\}\([0-9]\{1,\}\).*/\1/p')"

@@ -47,7 +47,7 @@ decides nothing: it describes the worst case in someone else's system.
    When the script names the alert's pull request, read its state first and use it, never a second one. Still
    stuck: say on the same ticket what blocks it, and label the ticket `needs human input`.
 2. **Do we ship it?** Shipped means in a deployed image (the services in `tools/scripts/image-services.txt`,
-   built from `tools/docker/*.Dockerfile`; the media worker and recogniser images) or in the Worker OS
+   built from `tools/docker/*.Dockerfile`; the media worker image) or in the Worker OS
    image (`infra/worker-os/Containerfile`). Test runners, build tools, lint tools and local helpers are
    not shipped. Dependabot's "development" is evidence; its "runtime" is not proof either way: check
    which project's package imports it and whether that code is in a built image. No: **Track**.

@@ -990,7 +990,6 @@ Axiom, 30 days, like every service ([logs.md](logs.md)): the request event with
 - Refusing an image that CI did not sign.
 - The heartbeat.
 - The alert when a machine's renewal is refused because another copy of its key enrolled.
-- The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad
   image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.
 - Media worker settings for production: the image has dev's only

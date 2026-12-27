@@ -366,7 +366,7 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
 - **A developer's PC** (`tools/scripts/media-worker.sh`): always off. Dapr has no `transcribe-jobs`
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
-- **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
+- **Turn it on by hand on a PC** (only to test or to reproduce a bug [SFD-9]):
   run the PC image on your own PC or as a virtual machine, and turn transcription on there
   (`docs/runbooks/worker-os.md`, "Run the PC image as a virtual machine" and "The media worker").
   While both the Pi and the PC have it on they share the jobs, first come first served.
