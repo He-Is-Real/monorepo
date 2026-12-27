@@ -4,7 +4,7 @@ import { runCommand } from './run-command';
 
 /** media-worker's recogniser/smoke-test.sh's base: Debian's espeak-ng, pinned by digest. */
 const SPEAKER_IMAGE =
-  'docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016';
+  'docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76';
 /** Speaking: Podman may first pull the image, and apt installs espeak-ng. */
 const SPEAKER_WAIT_MS = 5 * 60_000;
 /**
