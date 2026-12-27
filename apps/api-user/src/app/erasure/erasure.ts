@@ -8,6 +8,7 @@ import {
   PENDING_DELETIONS_DUE,
   pendingDeletionFailed,
   type PendingDeletion,
+  recordText,
   retryOnConflict,
   runQuery,
   SURREAL,
@@ -79,7 +80,7 @@ export class Erasure {
         {
           action: 'account.erase',
           erasure: {
-            user_record: user,
+            user_record: recordText(user),
             reason,
             queued_count: pending.length,
           },

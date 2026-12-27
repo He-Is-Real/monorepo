@@ -234,9 +234,9 @@ describe('erasing accounts that never agreed to the terms, on housekeeping’s l
     expect(user).toBe('user:due');
     expect(pending).toHaveLength(1);
     expect(await userRow('due')).toEqual([{ status: 'deleted' }]);
-    expect(await truth('SELECT VALUE id FROM erasedIdentity')).toEqual([
-      `erasedIdentity:${fingerprint('user_due')}`,
-    ]);
+    expect(
+      await truth('SELECT VALUE record::id(id) FROM erasedIdentity'),
+    ).toEqual([fingerprint('user_due')]);
     expect(await truth('SELECT kind, ref FROM pendingDeletion')).toEqual([
       { kind: 'clerk_user', ref: 'user_due' },
     ]);
