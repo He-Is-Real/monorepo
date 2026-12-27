@@ -25,6 +25,8 @@
 #     listed callers may call shell-signer.
 #   bootstrap: the _Default sink writes to the London log bucket with Google's filter; the
 #     posture scan reads settings only, and only it may add to its private results bucket.
+#     OS Login is on without replacing the project's other metadata; only Google's own two
+#     default service accounts can be disabled or enabled, and a missing one is never made.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     its admins get only the log settings permissions they need, and Google's security and
 #     suspension notices go to the listed heisreal.today inboxes.

@@ -315,6 +315,18 @@ The Job also makes dev's two staff test accounts in Clerk (`modules/gcp/test_sta
 `apps/dev-seed/README.md`, "Signing in as staff"). Their addresses are the secret: OpenTofu makes
 them, write-only. To change both, bump `test_staff_rotation`, apply, then run "Reset dev data".
 
+## Project defaults
+
+`modules/bootstrap/project_defaults.tf` turns on OS Login for the project and disables Google's two
+default service accounts: the Compute Engine one and the App Engine one. Nothing runs as them, so name
+an account on anything new that would otherwise use one, such as a Cloud Build build
+(`--service-account`). To undo it, set the account to `false` in `default_service_accounts_disabled` in
+`live/<env>/bootstrap/main.tf` and apply bootstrap locally. Removing its line leaves the account
+disabled: OpenTofu only forgets it.
+
+OpenTofu adopts the accounts and never makes or deletes one. If one is missing in Google Cloud, the plan
+fails and says what to do. A new environment lists an account only once Google has made it.
+
 ## Database on Spot
 
 SurrealDB runs on Spot in dev and production (Joel, 2026-11-07); see
