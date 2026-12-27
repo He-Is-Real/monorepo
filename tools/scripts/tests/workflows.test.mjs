@@ -475,7 +475,7 @@ describe('security-scan.yml', () => {
     for (const { id, paths, statement } of misconfigurations ?? []) {
       assert.match(id, /^[A-Z]+-\d{4}$/);
       assert.ok(statement?.length > 10, id);
-      assert.ok(paths?.length > 0, `${id}: limited to named files`);
+      assert.equal(paths?.length, 1, `${id}: limited to one named file`);
       for (const path of paths) {
         assert.doesNotMatch(path, /[*?[{]/, `${id}: ${path} is one file`);
         assert.ok(existsSync(join(repo, path)), `${id}: ${path}`);

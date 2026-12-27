@@ -23,3 +23,29 @@ misconfigurations:
     paths:
       - tools/scripts/crap-report/worker-machine.Containerfile
     statement: CI-only test machine, never shipped
+  # Cloud Run doesn't use a Dockerfile's HEALTHCHECK, and these images are distroless, with no
+  # shell or client to run a check with. The services built from this file each have a startup
+  # probe (startup_probe in infra/terraform/modules/gcp); the two Jobs, dev-seed and housekeeping,
+  # run to their end under a time limit and report their exit code.
+  - id: DS-0026
+    paths:
+      - tools/docker/nest-service.Dockerfile
+    statement: Cloud Run ignores HEALTHCHECK; services have a startup probe, Jobs a time limit
+  # The website, also on Cloud Run and distroless: its startup probe is in
+  # infra/terraform/modules/gcp/web.tf.
+  - id: DS-0026
+    paths:
+      - tools/docker/next-web.Dockerfile
+    statement: Cloud Run ignores HEALTHCHECK and checks the website with its own startup probe
+  # start.sh ends the container when the worker or Dapr's sidecar stops, and systemd starts it
+  # again (infra/worker-os/rootfs/usr/share/containers/systemd/media-worker.container).
+  - id: DS-0026
+    paths:
+      - apps/media-worker/image/Containerfile
+    statement: systemd restarts the container when either program in it stops, not a HEALTHCHECK
+  # Not a service: the media worker runs it once per job, with a time limit, and reads its exit
+  # code (apps/media-worker/src/parakeet.ts).
+  - id: DS-0026
+    paths:
+      - apps/media-worker/recogniser/Containerfile
+    statement: a command that runs once per job and exits, with nothing to health-check
