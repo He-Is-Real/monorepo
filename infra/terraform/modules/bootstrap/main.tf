@@ -18,6 +18,7 @@ locals {
     "compute.googleapis.com",
     "container.googleapis.com",
     "dns.googleapis.com",
+    "essentialcontacts.googleapis.com", # who gets Google's notices (modules/org, live/org)
     "iam.googleapis.com",
     "iamcredentials.googleapis.com",
     "logging.googleapis.com",
