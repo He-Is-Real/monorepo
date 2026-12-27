@@ -1,6 +1,6 @@
 # OpenTofu
 
-**Every cloud change goes through OpenTofu, including proofs of concept** (OpenTofu 1.13.2,
+**Every cloud change goes through OpenTofu, including proofs of concept** (OpenTofu 1.13.13,
 never Terraform; the directory keeps its name). No console clicks or ad-hoc `gcloud … create`.
 Anything created by hand gets adopted with an `import` block. Read-only `gcloud`/`kubectl`
 commands are fine. Exceptions: the Clerk instance's settings (`infra/clerk`) and
