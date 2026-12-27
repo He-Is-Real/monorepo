@@ -74,11 +74,15 @@ for (const [file, workflow] of Object.entries(workflows)) {
 
 // No workflow needs the run's token for git: the repository is public, and every other use passes it
 // to its own step.
-const actionsDir = join(repo, '.github/actions');
+// A local action can live in any folder, and GitHub ignores case in an action's owner and name.
 const actions = Object.fromEntries(
-  readdirSync(actionsDir, { recursive: true })
-    .filter((f) => /(^|\/)action\.ya?ml$/.test(f))
-    .map((f) => [`actions/${f}`, load(join(actionsDir, f))]),
+  execFileSync('git', ['ls-files', 'action.y*ml', '**/action.y*ml'], {
+    cwd: repo,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean)
+    .map((f) => [f, load(join(repo, f))]),
 );
 test('every checkout in every workflow and local action keeps its token off disk', () => {
   assert.ok(Object.keys(actions).length > 0);
@@ -89,7 +93,7 @@ test('every checkout in every workflow and local action keeps its token off disk
   })) {
     for (const [name, { steps }] of Object.entries(jobs ?? { runs })) {
       for (const { uses, with: inputs } of steps ?? []) {
-        if (!uses?.startsWith('actions/checkout@')) continue;
+        if (!/^actions\/checkout@/i.test(uses ?? '')) continue;
         checkouts++;
         assert.equal(
           inputs?.['persist-credentials'],
