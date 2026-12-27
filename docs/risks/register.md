@@ -3,7 +3,7 @@
 Every risk that still applies, open or decided, and every bug the owner has accepted: one table, one row each,
 which scrolls sideways. A bug nobody has accepted is only in its private ticket, never here.
 
-Next id: RISK-012 (last added: RISK-011 Security risk, details in project#282)
+Next id: RISK-013 (last added: RISK-012 Security risk, details in project#287)
 
 ## Contents
 
@@ -32,6 +32,7 @@ Next id: RISK-012 (last added: RISK-011 Security risk, details in project#282)
 | <a id="risk-009"></a>RISK-009 | Security risk, details in project#276 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#276 | |
 | <a id="risk-010"></a>RISK-010 | Security risk, details in project#281 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#281 | |
 | <a id="risk-011"></a>RISK-011 | Security risk, details in project#282 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#282 | |
+| <a id="risk-012"></a>RISK-012 | Security risk, details in project#287 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#287 | |
 
 ## Who decides
 
