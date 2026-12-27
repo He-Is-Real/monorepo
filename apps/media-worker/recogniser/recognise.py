@@ -14,7 +14,7 @@ transcription test the owner ran on the Pi (project/experiments/transcription-te
 recognised word is kept. The language is guessed from the words (py3langid, among the 25
 languages Parakeet v3 knows), since Parakeet does not report one; null when there are no words.
 
-Runs offline: the models are in the image (Containerfile), and the worker starts it with no
+Runs offline: the models are in the worker image (../image/Containerfile), and the worker starts it with no
 network. Nothing but the JSON goes to stdout; a short reason goes to stderr and the exit status
 is 1 when it fails, 2 when it was called wrongly.
 """

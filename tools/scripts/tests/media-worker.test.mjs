@@ -1,5 +1,5 @@
 // tools/scripts/media-worker.sh --check-ffmpeg against a stub `ffmpeg` on PATH: the start
-// script's ffmpeg check alone, never the worker, Dapr, the network or the cloud. The long
+// script's checks before it builds, never the worker, Dapr, the network or the cloud. The long
 // encoder list guards PR #382: under pipefail, `ffmpeg -encoders | grep -q libx264` failed
 // when grep stopped early (SIGPIPE), so a good ffmpeg was refused.
 //
@@ -54,12 +54,13 @@ esac
 };
 
 // The stub first, then node and the system's tools (sed, grep, head).
-const check = (bin) =>
+const check = (bin, env = {}) =>
   spawnSync('bash', [script, '--check-ffmpeg'], {
     encoding: 'utf8',
     env: {
       PATH: [bin, dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
       HOME: stubs,
+      ...env,
     },
   });
 
@@ -81,20 +82,8 @@ test('an ffmpeg that cannot read webp is refused', () => {
   assert.match(r.stderr, /media-worker: your ffmpeg can't read webp pictures/);
 });
 
-// TC9: transcription is off unless TRANSCRIBE_ENABLED is exactly `true`; a typo stops the start
-// before anything else, so it never turns transcription on.
-test('a TRANSCRIBE_ENABLED that is neither true nor false is refused (REQ-TRN-018)', () => {
-  const r = spawnSync('bash', [script, '--check-ffmpeg'], {
-    encoding: 'utf8',
-    env: {
-      PATH: [ffmpeg(), dirname(process.execPath), '/usr/bin', '/bin'].join(':'),
-      HOME: stubs,
-      TRANSCRIBE_ENABLED: 'yes',
-    },
-  });
+test('asking it to transcribe is refused, with where to do that instead', () => {
+  const r = check(ffmpeg(), { TRANSCRIBE_ENABLED: 'true' });
   assert.equal(r.status, 1);
-  assert.match(
-    r.stderr,
-    /media-worker: TRANSCRIBE_ENABLED must be true or false/,
-  );
+  assert.match(r.stderr, /can't transcribe.*docs\/runbooks\/media\.md/);
 });

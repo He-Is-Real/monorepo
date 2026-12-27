@@ -234,7 +234,7 @@
       matchUpdateTypes: ['major'],
       enabled: false,
     },
-    // The media images stay on Python 3.12: the recogniser's pinned packages
+    // The media worker image stays on Python 3.12: the recogniser's pinned packages
     // (apps/media-worker/recogniser/requirements.txt) have checked wheels for 3.12 only. Moving to
     // a newer line is done by hand, together with those pins. 3.12 patches and digests still flow.
     // A pattern, not '<3.13': Renovate reads the tag's "-slim-trixie" as a pre-release, so that

@@ -5,7 +5,7 @@
  * says: change its sentence or voice in src/app/media.ts until the recogniser hears them all.
  *
  *   pnpm nx run dev-seed:generate-media
- *   pnpm nx run dev-seed:transcribe-media     (needs Podman; pulls the recogniser, about 1.4 GB)
+ *   pnpm nx run dev-seed:transcribe-media     (needs Podman; pulls the worker image, about 1.8 GB)
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,14 +17,14 @@ import { runCommand } from './run-command';
 const ROOT = join(__dirname, '../../../..');
 const RECORD = join(__dirname, '../app/speech.json');
 const IMAGE =
-  process.env['RECOGNISER_IMAGE'] ?? 'ghcr.io/he-is-real/media-recogniser:dev';
+  process.env['MEDIA_WORKER_IMAGE'] ?? 'ghcr.io/he-is-real/media-worker:dev';
 
 const words = (text: string) =>
   (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).join(' ');
 
 async function main(): Promise<void> {
   await runCommand('podman', ['pull', '--quiet', IMAGE], {
-    what: 'pulling the recogniser',
+    what: 'pulling the worker image',
     timeoutMs: 20 * 60_000,
   });
   const speech: Record<string, Speech> = {};

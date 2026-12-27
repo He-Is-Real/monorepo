@@ -1,11 +1,9 @@
 #!/bin/sh
 # The recogniser's model files, fetched at image build (never at run time) into /models, each
 # checked against its sha256: Parakeet TDT 0.6B v3 int8, exported to ONNX by onnx-asr's author
-# (Creative Commons Attribution 4.0, NVIDIA's model: attribution in the images' labels and
+# (Creative Commons Attribution 4.0, NVIDIA's model: attribution in the image's labels and
 # docs/runbooks/media.md), and the Silero voice detector (MIT), at the Hugging Face revisions the
-# owner's Pi test used. Both images that carry the recogniser run it: this folder's Containerfile
-# (the recogniser alone, for a developer's PC) and ../image/Containerfile (the worker image,
-# CWA-31). Needs python3 and sha256sum.
+# owner's Pi test used. The worker image runs it (../image/Containerfile, CWA-31). Needs python3 and sha256sum.
 set -eu
 parakeet=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/58ad42ca7cd6be27495249391ac7ad53db30d16e
 silero=https://huggingface.co/istupakov/silero-vad-onnx/resolve/97001b57f56c1d04527594beeeafa6f5f21466dc
