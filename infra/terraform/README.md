@@ -1019,7 +1019,8 @@ project in `heisreal.today` (so no other root may call it, and a prod bootstrap 
   `europe-west2` and its zones; Google adds new UK locations to it): creating a location-bound
   resource elsewhere fails. It checks new resources, including the VMs GKE creates when it scales,
   and some services check updates too. Existing resources keep running.
-- **Who gets Google's notices** (`notice_emails`): security and suspension notices about any project.
+- **Who gets Google's notices** (`notice_emails`): security, suspension, technical, billing and legal
+  notices about any project.
   Bootstrap turns on the Essential Contacts API these need, so apply `bootstrap` before `org`. To check that
   an inbox receives them, send it a test email from the console's Essential Contacts page.
 

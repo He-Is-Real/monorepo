@@ -28,8 +28,8 @@
 #     OS Login is on without replacing the project's other metadata; only Google's own two
 #     default service accounts can be disabled or enabled, and a missing one is never made.
 #   org: only London locations are allowed, new projects' logs start in London,
-#     its admins get only the log settings permissions they need, and Google's security and
-#     suspension notices go to the listed heisreal.today inboxes.
+#     its admins get only the log settings permissions they need, and Google's notices
+#     go to the listed heisreal.today inboxes.
 #   stripe: what donors can give and that dev refuses a live key; then, with the real
 #     provider planning offline against a written state (stripe/tests/link-lifecycle.sh), that
 #     a new price replaces its Payment Link, that anything deactivated in the Dashboard is drift,
