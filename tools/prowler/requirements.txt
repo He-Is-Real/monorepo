@@ -391,183 +391,6 @@ attrs==26.1.0 \
     #   aiohttp
     #   jsonschema
     #   referencing
-azure-common==1.1.28 \
-    --hash=sha256:4ac0cd3214e36b6a1b6a442686722a5d8cc449603aa833f3f0f40bda836704a3 \
-    --hash=sha256:5c12d3dcf4ec20599ca6b0d3e09e86e146353d443e7fcc050c9a19c1f9df20ad
-    # via
-    #   azure-mgmt-apimanagement
-    #   azure-mgmt-applicationinsights
-    #   azure-mgmt-authorization
-    #   azure-mgmt-compute
-    #   azure-mgmt-containerregistry
-    #   azure-mgmt-containerservice
-    #   azure-mgmt-cosmosdb
-    #   azure-mgmt-databricks
-    #   azure-mgmt-keyvault
-    #   azure-mgmt-loganalytics
-    #   azure-mgmt-monitor
-    #   azure-mgmt-network
-    #   azure-mgmt-postgresqlflexibleservers
-    #   azure-mgmt-rdbms
-    #   azure-mgmt-recoveryservices
-    #   azure-mgmt-recoveryservicesbackup
-    #   azure-mgmt-resource
-    #   azure-mgmt-search
-    #   azure-mgmt-security
-    #   azure-mgmt-sql
-    #   azure-mgmt-storage
-    #   azure-mgmt-subscription
-    #   azure-mgmt-web
-azure-core==1.41.0 \
-    --hash=sha256:522b4011e8180b1a3dcd2024396a4e7fe9ac37fb8597db47163d230b5efe892d \
-    --hash=sha256:f46ff5dfcd230f25cf1c19e8a34b8dc08a337b2503e268bb600a16c00db8ad5a
-    # via
-    #   azure-identity
-    #   azure-keyvault-keys
-    #   azure-mgmt-core
-    #   azure-monitor-query
-    #   azure-storage-blob
-    #   msrest
-azure-identity==1.21.0 \
-    --hash=sha256:258ea6325537352440f71b35c3dffe9d240eae4a5126c1b7ce5efd5766bd9fd9 \
-    --hash=sha256:ea22ce6e6b0f429bc1b8d9212d5b9f9877bd4c82f1724bfa910760612c07a9a6
-    # via prowler
-azure-keyvault-keys==4.10.0 \
-    --hash=sha256:210227e0061f641a79755f0e0bcbcf27bbfb4df630a933c43a99a29962283d0d \
-    --hash=sha256:511206ae90aec1726a4d6ff5a92d754bd0c0f1e8751891368d30fb70b62955f1
-    # via prowler
-azure-mgmt-apimanagement==5.0.0 \
-    --hash=sha256:0ab7fe17e70fe3154cd840ff47d19d7a4610217003eaa7c21acf3511a6e57999 \
-    --hash=sha256:b88c42a392333b60722fb86f15d092dfc19a8d67510dccd15c217381dff4e6ec
-    # via prowler
-azure-mgmt-applicationinsights==4.1.0 \
-    --hash=sha256:15531390f12ce3d767cd3f1949af36aa39077c145c952fec4d80303c86ec7b6c \
-    --hash=sha256:9e71f29b01e505a773501451d12fd6a10482cf4b13e9ac2bff72f5380496d979
-    # via prowler
-azure-mgmt-authorization==4.0.0 \
-    --hash=sha256:69b85abc09ae64fc72975bd43431170d8c7eb5d166754b98aac5f3845de57dc4 \
-    --hash=sha256:d8feeb3842e6ddf1a370963ca4f61fb6edc124e8997b807dd025bc9b2379cd1a
-    # via prowler
-azure-mgmt-cognitiveservices==14.1.0 \
-    --hash=sha256:3c0eecc00d183842a11d754f4f5c3328ff86f2d6c0a2b81b28dd7e073680258e \
-    --hash=sha256:915191374d0adb443863c20aaea2c9f3b9d558a849ac2b78f152249262fdcaf8
-    # via prowler
-azure-mgmt-compute==34.0.0 \
-    --hash=sha256:58cd01d025efa02870b84dbfb69834a3b23501a135658c03854d2434e8dfee1e \
-    --hash=sha256:f8f7b1c5c187a26fae4d1f099adf93561244242f28899484d9a42747bf0d5af4
-    # via prowler
-azure-mgmt-containerregistry==12.0.0 \
-    --hash=sha256:464abd4d3d9ecc0456ed8f63a6b9b93afc2e3e194f2d34f26a758afb67ad3b5c \
-    --hash=sha256:f19f8faa7881deaf2b5015c0eb050a92e2380cd9d18dee33cdb5f27d44a06c03
-    # via prowler
-azure-mgmt-containerservice==34.1.0 \
-    --hash=sha256:1faa1714e0100c6ee4cfb8d2eadb1c270b548a84b0070c74e9fe646056a5cb12 \
-    --hash=sha256:637a6cf8f06636c016ad151d76f9c7ba75bd05d4334b3dd7837eb8b517f30dbe
-    # via prowler
-azure-mgmt-core==1.6.0 \
-    --hash=sha256:0460d11e85c408b71c727ee1981f74432bc641bb25dfcf1bb4e90a49e776dbc4 \
-    --hash=sha256:b26232af857b021e61d813d9f4ae530465255cb10b3dde945ad3743f7a58e79c
-    # via
-    #   azure-mgmt-apimanagement
-    #   azure-mgmt-applicationinsights
-    #   azure-mgmt-authorization
-    #   azure-mgmt-cognitiveservices
-    #   azure-mgmt-compute
-    #   azure-mgmt-containerregistry
-    #   azure-mgmt-containerservice
-    #   azure-mgmt-cosmosdb
-    #   azure-mgmt-databricks
-    #   azure-mgmt-keyvault
-    #   azure-mgmt-loganalytics
-    #   azure-mgmt-monitor
-    #   azure-mgmt-network
-    #   azure-mgmt-postgresqlflexibleservers
-    #   azure-mgmt-rdbms
-    #   azure-mgmt-recoveryservices
-    #   azure-mgmt-recoveryservicesbackup
-    #   azure-mgmt-resource
-    #   azure-mgmt-search
-    #   azure-mgmt-security
-    #   azure-mgmt-sql
-    #   azure-mgmt-storage
-    #   azure-mgmt-subscription
-    #   azure-mgmt-web
-azure-mgmt-cosmosdb==9.7.0 \
-    --hash=sha256:b5072d319f11953d8f12e22459aded1912d5f27e442e1d8b49596a85005410a1 \
-    --hash=sha256:be735a554d16995c8cefe413e62119985f8fabae1cb45a6f6ad2c3958bed14da
-    # via prowler
-azure-mgmt-databricks==2.0.0 \
-    --hash=sha256:0c29434a7339e74231bd171a6c08dcdf8153abaebd332658d7f66b8ea143fa17 \
-    --hash=sha256:70d11362dc2d17f5fb1db0cfe65c1af55b8f136f1a0db9a5b51e7acf760cf5b9
-    # via prowler
-azure-mgmt-keyvault==10.3.1 \
-    --hash=sha256:34b92956aefbdd571cae5a03f7078e037d8087b2c00cfa6748835dc73abb5a30 \
-    --hash=sha256:a18a27a06551482d31f92bc43ac8b0846af02cd69511f80090865b4c5caa3c21
-    # via prowler
-azure-mgmt-loganalytics==12.0.0 \
-    --hash=sha256:75ac1d47dd81179905c40765be8834643d8994acff31056ddc1863017f3faa02 \
-    --hash=sha256:da128a7e0291be7fa2063848df92a9180cf5c16d42adc09d2bc2efd711536bfb
-    # via prowler
-azure-mgmt-monitor==6.0.2 \
-    --hash=sha256:5ffbf500e499ab7912b1ba6d26cef26480d9ae411532019bb78d72562196e07b \
-    --hash=sha256:fe4cf41e6680b74a228f81451dc5522656d599c6f343ecf702fc790fda9a357b
-    # via prowler
-azure-mgmt-network==28.1.0 \
-    --hash=sha256:8c84bffb5ec75c6e0244e58ecf07c00d5fc421d616b0cb369c6fe585af33cf87 \
-    --hash=sha256:8ddb0e9ec8f10c9c152d60fc945908d113e4591f397ea3e40b92290ec2b01658
-    # via prowler
-azure-mgmt-postgresqlflexibleservers==1.1.0 \
-    --hash=sha256:87ddb5a5e6d12c45769485d234cfe0322140e3a0a7636d0e61fb00ac544b5d20 \
-    --hash=sha256:9ede9d8ba63e9d2879cb74adc903c649af3bc5460a02787287b0cd18d754af14
-    # via prowler
-azure-mgmt-rdbms==10.1.0 \
-    --hash=sha256:8eac17d1341a91d7ed914435941ba917b5ef1568acabc3e65653603966a7cc88 \
-    --hash=sha256:a87d401c876c84734cdd4888af551e4a1461b4b328d9816af60cb8ac5979f035
-    # via prowler
-azure-mgmt-recoveryservices==3.1.0 \
-    --hash=sha256:21c58afdf4ae66806783e95f8cd17e3bec31be7178c48784db21f0b05de7fa66 \
-    --hash=sha256:7f2db98401708cf145322f50bc491caf7967bec4af3bf7b0984b9f07d3092687
-    # via prowler
-azure-mgmt-recoveryservicesbackup==9.2.0 \
-    --hash=sha256:c0002858d0166b6a10189a1fd580a49c83dc31b111e98010a5b2ea0f767dfff1 \
-    --hash=sha256:c402b3e22a6c3879df56bc37e0063142c3352c5102599ff102d19824f1b32b29
-    # via prowler
-azure-mgmt-resource==24.0.0 \
-    --hash=sha256:27b32cd223e2784269f5a0db3c282042886ee4072d79cedc638438ece7cd0df4 \
-    --hash=sha256:cf6b8995fcdd407ac9ff1dd474087129429a1d90dbb1ac77f97c19b96237b265
-    # via prowler
-azure-mgmt-search==9.1.0 \
-    --hash=sha256:488ff81477e980e2b7abf0b857387c74ebbad419e6f6126044e3e6fad2da72b6 \
-    --hash=sha256:53bc6eeadb0974d21f120bb21bb5e6827df6d650e17347460fd83e2d68883599
-    # via prowler
-azure-mgmt-security==7.0.0 \
-    --hash=sha256:5912eed7e9d3758fdca8d26e1dc26b41943dc4703208a1184266e2c252e1ad66 \
-    --hash=sha256:85a6d8b7a5cd74884a548ed53fed034449f54a9989edd64e9020c5837db96933
-    # via prowler
-azure-mgmt-sql==3.0.1 \
-    --hash=sha256:129042cc011225e27aee6ef2697d585fa5722e5d1aeb0038af6ad2451a285457 \
-    --hash=sha256:1d1dd940d4d41be4ee319aad626341251572a5bf4a2addec71779432d9a1381f
-    # via prowler
-azure-mgmt-storage==22.1.1 \
-    --hash=sha256:25aaa5ae8c40c30e2f91f8aae6f52906b0557e947d5c1b9817d4ff9decc11340 \
-    --hash=sha256:a4a4064918dcfa4f1cbebada5bf064935d66f2a3647a2f46a1f1c9348736f5d9
-    # via prowler
-azure-mgmt-subscription==3.1.1 \
-    --hash=sha256:38d4574a8d47fa17e3587d756e296cb63b82ad8fb21cd8543bcee443a502bf48 \
-    --hash=sha256:4e255b4ce9b924357bb8c5009b3c88a2014d3203b2495e2256fa027bf84e800e
-    # via prowler
-azure-mgmt-web==8.0.0 \
-    --hash=sha256:0536aac05bfc673b56ed930f2966b77856e84df675d376e782a7af6bb92449af \
-    --hash=sha256:c8d9c042c09db7aacb20270a9effed4d4e651e365af32d80897b84dc7bf35098
-    # via prowler
-azure-monitor-query==2.0.0 \
-    --hash=sha256:7b05f2fcac4fb67fc9f77a7d4c5d98a0f3099fb73b57c69ec1b080773994671b \
-    --hash=sha256:8f52d581271d785e12f49cd5aaa144b8910fb843db2373855a7ef94c7fc462ea
-    # via prowler
-azure-storage-blob==12.24.1 \
-    --hash=sha256:052b2a1ea41725ba12e2f4f17be85a54df1129e13ea0321f5a2fcc851cbf47d4 \
-    --hash=sha256:77fb823fdbac7f3c11f7d86a5892e2f85e161e8440a7489babe2195bf248f09e
-    # via prowler
 boto3==1.40.61 \
     --hash=sha256:6b9c57b2a922b5d8c17766e29ed792586a818098efe84def27c8f582b33f898c \
     --hash=sha256:d6c56277251adf6c2bdd25249feae625abe4966831676689ff23b4694dea5b12
@@ -584,7 +407,6 @@ certifi==2026.11.20 \
     --hash=sha256:af1cb240a8133f105aa52684a3a3258339d7f2fd0bd4e2812698ff5cf5588c4e
     # via
     #   kubernetes
-    #   msrest
     #   requests
 cffi==2.1.1 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e \
@@ -921,14 +743,8 @@ cryptography==50.0.0 \
     #   alibabacloud-darabonba-signature-util
     #   alibabacloud-openapi-util
     #   alibabacloud-tea-openapi
-    #   azure-identity
-    #   azure-keyvault-keys
-    #   azure-storage-blob
     #   google-auth
-    #   msal
     #   prowler
-    #   pyjwt
-    #   stackit-core
 darabonba-core==1.0.11 \
     --hash=sha256:260f8e56f6969e667975d8482a61305997e9799e2a2d7a72f035a1431593dd46 \
     --hash=sha256:8ffd2577ebd85415c0f62ae695da7787c13daf8038588b519e95e782ce259183
@@ -1138,33 +954,6 @@ idna==3.22 \
     #   email-validator
     #   requests
     #   yarl
-isodate==0.7.2 \
-    --hash=sha256:28009937d8031054830160fce6d409ed342816b543597cece116d966c6d99e15 \
-    --hash=sha256:4cd1aa0f43ca76f4a6c6c0292a85f40b35ec2e43e315b59f06e6d32171a953e6
-    # via
-    #   azure-keyvault-keys
-    #   azure-mgmt-apimanagement
-    #   azure-mgmt-applicationinsights
-    #   azure-mgmt-authorization
-    #   azure-mgmt-compute
-    #   azure-mgmt-containerregistry
-    #   azure-mgmt-containerservice
-    #   azure-mgmt-cosmosdb
-    #   azure-mgmt-databricks
-    #   azure-mgmt-keyvault
-    #   azure-mgmt-monitor
-    #   azure-mgmt-network
-    #   azure-mgmt-postgresqlflexibleservers
-    #   azure-mgmt-recoveryservices
-    #   azure-mgmt-recoveryservicesbackup
-    #   azure-mgmt-resource
-    #   azure-mgmt-search
-    #   azure-mgmt-security
-    #   azure-mgmt-storage
-    #   azure-mgmt-web
-    #   azure-monitor-query
-    #   azure-storage-blob
-    #   msrest
 jmespath==1.1.0 \
     --hash=sha256:472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d \
     --hash=sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64
@@ -1407,25 +1196,6 @@ markupsafe==3.0.4 \
     --hash=sha256:fd9f8797427910198f95bced71ddfed61130d7e349213bfb8466c9c99e2c46a8 \
     --hash=sha256:fdb4ca07ab75ffadab4a8b135ad59cdbb3156b99310f3d565370da74a15d6bd3
     # via -r requirements.in
-msal==1.40.0 \
-    --hash=sha256:1ba3f419ef75ae01a5367ef4c582bbfc2ee89997446ade053cb2da74aaa58760 \
-    --hash=sha256:333d1bd95a4cf81034b187b96077db46d7e501a2e4eb3ccad10e3d842ea92b8b
-    # via
-    #   azure-identity
-    #   msal-extensions
-msal-extensions==1.3.1 \
-    --hash=sha256:96d3de4d034504e969ac5e85bae8106c8373b5c6568e4c8fa7af2eca9dbe6bca \
-    --hash=sha256:c5b0fd10f65ef62b5f1d62f4251d51cbcaf003fcedae8c91b040a488614be1a4
-    # via azure-identity
-msrest==0.7.1 \
-    --hash=sha256:21120a810e1233e5e6cc7fe40b474eeb4ec6f757a15d7cf86702c369f9567c32 \
-    --hash=sha256:6e7661f46f3afd88b75667b7187a92829924446c7ea1d169be8c4bb7eeb788b9
-    # via
-    #   azure-mgmt-cognitiveservices
-    #   azure-mgmt-loganalytics
-    #   azure-mgmt-rdbms
-    #   azure-mgmt-sql
-    #   azure-mgmt-subscription
 multidict==7.3.0 \
     --hash=sha256:02a723c11d809340b2fb544db70a127d120c58ea6c075d20640442a0d7ce6481 \
     --hash=sha256:049bccc01a9879183d1b8fabf679e9424aa686d97538a43b1d4636525015d211 \
@@ -1778,11 +1548,6 @@ pydantic==2.12.5 \
     # via
     #   prowler
     #   py-ocsf-models
-    #   stackit-core
-    #   stackit-iaas
-    #   stackit-objectstorage
-    #   stackit-resourcemanager
-    #   stackit-ske
 pydantic-core==2.41.5 \
     --hash=sha256:0177272f88ab8312479336e1d777f6b124537d47f2123f89cb37e0accea97f90 \
     --hash=sha256:01a3d0ab748ee531f4ea6c3e48ad9dac84ddba4b0d82291f87248f2f9de8d740 \
@@ -1906,12 +1671,6 @@ pydantic-core==2.41.5 \
     --hash=sha256:f41eb9797986d6ebac5e8edff36d5cef9de40def462311b3eb3eeded1431e425 \
     --hash=sha256:f547144f2966e1e16ae626d8ce72b4cfa0caedc7fa28052001c94fb2fcaa1c52
     # via pydantic
-pyjwt==2.15.1 \
-    --hash=sha256:42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193 \
-    --hash=sha256:4f259e80cdfb6b3fc18a7de51fd1ef9ec79652f25019bae68975ca2468a34df8
-    # via
-    #   msal
-    #   stackit-core
 pyparsing==3.3.4 \
     --hash=sha256:908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac \
     --hash=sha256:dc235457bb2f8ec8dd7c902195634c4287a65c7a8cd616570a530538299fc260
@@ -1923,10 +1682,6 @@ python-dateutil==2.9.0.post0 \
     #   botocore
     #   kubernetes
     #   prowler
-    #   stackit-iaas
-    #   stackit-objectstorage
-    #   stackit-resourcemanager
-    #   stackit-ske
 pytz==2025.1 \
     --hash=sha256:89dd22dca55b46eac6eda23b2d72721bf1bdfef212645d81513ef5d03038de57 \
     --hash=sha256:c2db42be2a2518b28e65f9207c4d05e6ff547d1efa4086469ef855e4ab70178e
@@ -2135,24 +1890,14 @@ requests==2.34.2 \
     --hash=sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed
     # via
     #   alibabacloud-tea
-    #   azure-core
     #   darabonba-core
     #   google-api-core
     #   kubernetes
-    #   msal
-    #   msrest
     #   requests-oauthlib
-    #   stackit-core
-    #   stackit-iaas
-    #   stackit-objectstorage
-    #   stackit-resourcemanager
-    #   stackit-ske
 requests-oauthlib==2.0.0 \
     --hash=sha256:7dd8a5c40426b779b0868c404bdef9768deccf22749cde15852df527e6269b36 \
     --hash=sha256:b3dffaebd884d8cd778494369603a9e7b58d29111bf6b41bdc2dcd87203af4e9
-    # via
-    #   kubernetes
-    #   msrest
+    # via kubernetes
 rpds-py==2026.12.2 \
     --hash=sha256:018b16474b9d935917641e695165bfa2a6e45753635e730129defd5f420530d6 \
     --hash=sha256:036d61b66db5b90dd2eaf7a5fec81e42b9e67343f9b8e51891779a944538276e \
@@ -2279,31 +2024,6 @@ slack-sdk==3.39.0 \
     --hash=sha256:6a56be10dc155c436ff658c6b776e1c082e29eae6a771fccf8b0a235822bbcb1 \
     --hash=sha256:b1556b2f5b8b12b94e5ea3f56c4f2c7f04462e4e1013d325c5764ff118044fa8
     # via prowler
-stackit-core==0.2.0 \
-    --hash=sha256:04632fc6742790d08ddfcb7f2313e04d1254827397a80250f838a2f81b92645b \
-    --hash=sha256:b8af91877cdb060d6969a303d8cf20bc0b33b345afd91f679c44a987381e2d47
-    # via
-    #   prowler
-    #   stackit-iaas
-    #   stackit-objectstorage
-    #   stackit-resourcemanager
-    #   stackit-ske
-stackit-iaas==1.4.0 \
-    --hash=sha256:3f4a32321b57ac238f73e5d660c6428186b92cc0425c1f0783ba801e377149d9 \
-    --hash=sha256:93523b23442350c7ebefd9129485c4c2a539f694a9c36a0f8edfaba9862057ea
-    # via prowler
-stackit-objectstorage==1.4.0 \
-    --hash=sha256:1a3285c6840d95cff591d84fd21803575cb0d010c398e6575ed92987b9c39866 \
-    --hash=sha256:4a3812b4de102b199f061706a802909f9e53ae9b0858769d5bd720f814c8bdbe
-    # via prowler
-stackit-resourcemanager==0.8.0 \
-    --hash=sha256:dd04bb8353d041a137c4dcba190beabded7acfaff1bc98b218fce20a99389ebc \
-    --hash=sha256:f44542beab4130857f5a7f465cf02defeef657bdf63c1beeb3102f0ba3c003fe
-    # via prowler
-stackit-ske==1.12.0 \
-    --hash=sha256:45bd8084d87f14f818b3d7e824450248c8784ed204ca1b2dc108f491dcbdb1a3 \
-    --hash=sha256:62814279f3b7fb2387648f92d14453a8905ad60115c07579f2741ddb7d1fcc94
-    # via prowler
 tabulate==0.9.0 \
     --hash=sha256:0095b12bf5966de529c0feb1fa08671671b3368eec77d7ef7ab114be2c068b3c \
     --hash=sha256:024ca478df22e9340661486f85298cff5f6dcdba14f3813e8830015b9ed1948f
@@ -2318,26 +2038,6 @@ typing-extensions==4.16.0 \
     # via
     #   aiohttp
     #   aiosignal
-    #   azure-core
-    #   azure-identity
-    #   azure-keyvault-keys
-    #   azure-mgmt-apimanagement
-    #   azure-mgmt-applicationinsights
-    #   azure-mgmt-cognitiveservices
-    #   azure-mgmt-compute
-    #   azure-mgmt-containerregistry
-    #   azure-mgmt-containerservice
-    #   azure-mgmt-cosmosdb
-    #   azure-mgmt-keyvault
-    #   azure-mgmt-network
-    #   azure-mgmt-postgresqlflexibleservers
-    #   azure-mgmt-recoveryservices
-    #   azure-mgmt-recoveryservicesbackup
-    #   azure-mgmt-resource
-    #   azure-mgmt-storage
-    #   azure-mgmt-web
-    #   azure-monitor-query
-    #   azure-storage-blob
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
@@ -2369,7 +2069,6 @@ urllib3==2.8.1 \
     #   darabonba-core
     #   kubernetes
     #   requests
-    #   stackit-core
 uuid6==2024.7.10 \
     --hash=sha256:2d29d7f63f593caaeea0e0d0dd0ad8129c9c663b29e19bdf882e864bedf18fb0 \
     --hash=sha256:93432c00ba403751f722829ad21759ff9db051dea140bf81493271e8e4dd18b7

@@ -96,6 +96,7 @@ const STUB_PYTHON3 = `#!/usr/bin/env bash
 `;
 const STUB_VENV_PYTHON = `#!/usr/bin/env bash
 [ "\${!#}" = check ] || exit 0
+[ -z "$STUB_PIP_WARNING" ] || echo "$STUB_PIP_WARNING" >&2
 [ -z "$STUB_PIP_CHECK" ] || { echo "$STUB_PIP_CHECK"; exit 1; }
 exit "$STUB_PIP_EXIT"
 `;
@@ -138,6 +139,7 @@ function run(command, overrides = {}) {
     STUB_UPLOAD: 'ok',
     STUB_CHECKS: '',
     STUB_PIP_CHECK: '',
+    STUB_PIP_WARNING: '',
     STUB_PIP_EXIT: '0',
     POSTURE_PROJECT: 'heisreal-dev',
     POSTURE_BUCKET: 'heisreal-dev-posture',
@@ -431,6 +433,16 @@ for (const [name, line] of [
     assert.ok(!r.stderr.includes(allowed));
   });
 }
+
+test('install fails when pip also warns that it could not read a package', () => {
+  const warning = 'WARNING: Error parsing dependencies of broken: ???';
+  const r = install({
+    STUB_PIP_CHECK: missing('prowler', 'oci'),
+    STUB_PIP_WARNING: warning,
+  });
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes(warning));
+});
 
 test('install fails when pip check breaks without saying why', () => {
   const r = install({ STUB_PIP_EXIT: '2' });

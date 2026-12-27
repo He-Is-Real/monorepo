@@ -45,10 +45,10 @@ install() {
 }
 
 # Every package the installed ones require is there, except those tools/prowler/overrides.txt leaves
-# out of Prowler's.
+# out of Prowler's. Anything else pip says as it fails, on either stream, fails the install.
 complete() {
   local venv="$1" said left names
-  if said="$("$venv/bin/python" -I -m pip --disable-pip-version-check check)"; then return; fi
+  if said="$("$venv/bin/python" -I -m pip --disable-pip-version-check check 2>&1)"; then return; fi
   names="$(entries "$config/overrides.txt" | cut -d ' ' -f 1 | paste -sd '|')"
   left="$(grep -v -i -x -E "prowler [^ ]+ requires ($names), which is not installed\." <<<"$said" || true)"
   # Failing without a word is pip breaking, not a package we left out.
