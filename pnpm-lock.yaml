@@ -68,7 +68,7 @@ importers:
         version: 24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233)
       '@nx/eslint-plugin':
         specifier: 24.2.1
-        version: 24.2.1(43399d65fefb9f3d4708a26ec0262ed0)
+        version: 24.2.1(f5a29a9fad4c058b279555c695510cca)
       '@nx/jest':
         specifier: 24.2.1
         version: 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(jest@30.5.2(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(supports-color@8.1.1))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
@@ -77,13 +77,13 @@ importers:
         version: 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
       '@nx/next':
         specifier: 24.2.1
-        version: 24.2.1(98bba3e8ce7d13b3c033df4e858071ac)
+        version: 24.2.1(784bd59e2e4e79e0440ba84e272a222a)
       '@nx/react':
         specifier: 24.2.1
-        version: 24.2.1(6d54396fe9da37c3a5c5dce957303444)
+        version: 24.2.1(cb339c24db47da571a5511087768fb49)
       '@nx/vitest':
         specifier: 24.2.1
-        version: 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)
+        version: 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       '@nx/webpack':
         specifier: 24.2.1
         version: 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(lightningcss@1.33.0)(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(webpack-cli@7.3.4)(webpack@5.114.3)
@@ -118,8 +118,8 @@ importers:
         specifier: ^19.0.0
         version: 19.3.0(@types/react@19.3.4)
       '@vitest/coverage-v8':
-        specifier: ~4.1.12
-        version: 4.1.12(vitest@4.1.12)
+        specifier: ~5.1.2
+        version: 5.1.2(vitest@5.1.2)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -142,8 +142,8 @@ importers:
         specifier: ^7.35.0
         version: 7.37.5(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))
       eslint-plugin-react-hooks:
-        specifier: 5.2.0
-        version: 5.2.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))
+        specifier: 7.1.1
+        version: 7.1.1(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       jest:
         specifier: ~30.5.2
         version: 30.5.2(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(supports-color@8.1.1)
@@ -172,8 +172,8 @@ importers:
         specifier: ^8.3.3
         version: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)
       vitest:
-        specifier: ~4.1.0
-        version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
+        specifier: ~5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
       webpack:
         specifier: ^5.101.3
         version: 5.114.3(@swc/core@1.16.32(@swc/helpers@0.5.24))(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@24.19.5))(webpack-cli@7.3.4)
@@ -410,8 +410,8 @@ importers:
   apps/dev-seed:
     dependencies:
       '@google-cloud/secret-manager':
-        specifier: ^7.2.0
-        version: 7.2.0(supports-color@8.1.1)
+        specifier: ^8.1.1
+        version: 8.1.1(supports-color@8.1.1)
       '@heisreal/logging':
         specifier: workspace:*
         version: link:../../libs/logging
@@ -447,8 +447,8 @@ importers:
         specifier: ^6.3.2
         version: 6.5.2(supports-color@8.1.1)
       '@google-cloud/secret-manager':
-        specifier: ^7.2.0
-        version: 7.2.0(supports-color@8.1.1)
+        specifier: ^8.1.1
+        version: 8.1.1(supports-color@8.1.1)
       '@heisreal/database':
         specifier: workspace:*
         version: link:../../libs/database
@@ -474,8 +474,8 @@ importers:
   apps/media-worker:
     dependencies:
       '@google-cloud/secret-manager':
-        specifier: ^7.2.0
-        version: 7.2.0(supports-color@8.1.1)
+        specifier: ^8.1.1
+        version: 8.1.1(supports-color@8.1.1)
       '@heisreal/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts
@@ -565,11 +565,11 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0
       diff:
-        specifier: ^9.0.0
-        version: 9.0.0
+        specifier: ^10.0.1
+        version: 10.0.1
       markdown-it:
-        specifier: ^14.3.3
-        version: 14.4.0
+        specifier: ^15.2.1
+        version: 15.2.1
       next:
         specifier: ~16.5.0
         version: 16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.105.0)
@@ -595,9 +595,6 @@ importers:
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.5
-      '@types/markdown-it':
-        specifier: ^14.2.0
-        version: 14.2.0
       postcss:
         specifier: ^8.5.31
         version: 8.5.35
@@ -813,8 +810,8 @@ importers:
         specifier: ^8.7.5
         version: 8.7.6(express@5.3.0(supports-color@8.1.1))(supports-color@8.1.1)
       helmet:
-        specifier: ^8.3.0
-        version: 8.3.1
+        specifier: ^9.0.0
+        version: 9.0.0
     devDependencies:
       '@opentelemetry/api':
         specifier: ^1.10.0
@@ -861,8 +858,8 @@ importers:
   libs/secrets:
     dependencies:
       '@google-cloud/secret-manager':
-        specifier: ^7.2.0
-        version: 7.2.0(supports-color@8.1.1)
+        specifier: ^8.1.1
+        version: 8.1.1(supports-color@8.1.1)
       '@nestjs/common':
         specifier: ^12.3.2
         version: 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -1800,8 +1797,8 @@ packages:
     resolution: {integrity: sha512-VW0lWDFzatC2VlfeCBW1cht6IsGwpGPqdqoOxSQ7lvMJGd0Zfz6Fi9gWeaxyw/PX0SUEzP7iq+MizIUyWYWz9w==}
     engines: {node: '>=22'}
 
-  '@google-cloud/secret-manager@7.2.0':
-    resolution: {integrity: sha512-SQ/e9mo7Pl5QpFIn3GOa8K/PhS+3HgQnlWpMZbaE1UiZBa42AFB+EqxWQZOljv0kNwemo/PWiesAh8TywU9uVw==}
+  '@google-cloud/secret-manager@8.1.1':
+    resolution: {integrity: sha512-APta0PDG5cl+byGxm4jYJcD4G0KqSsJEEZOzKyHO1eipfF7VNUpKNsgzIbwqS1+GO4oN95a1MDM0DgDE2Tcl9g==}
     engines: {node: '>=22'}
 
   '@grpc/grpc-js@1.14.5':
@@ -4071,15 +4068,6 @@ packages:
   '@types/json5@0.0.29':
     resolution: {integrity: sha512-dRLjCWHYg4oaA77cxO64oO+7JwCwnIzkZPdrrC71jQmQtlhM556pwKo5bUzqvZndkVbeFLIIi+9TC40JNF5hNQ==}
 
-  '@types/linkify-it@5.0.0':
-    resolution: {integrity: sha512-sVDA58zAw4eWAffKOaQH5/5j3XeayukzDk+ewSsnv3p4yJEZHCCzMDiZM8e0OUrRvmpGZ85jf4yDHkHsgBNr9Q==}
-
-  '@types/markdown-it@14.2.0':
-    resolution: {integrity: sha512-NoQ2yGlLWj4wpxMs+TYmRKk3thDrQ97agr7sFqfLsAlvoS8SNQuTrlObhFqG9iugdTtgOE9jpJ6FNM4ZGsa5xQ==}
-
-  '@types/mdurl@2.0.0':
-    resolution: {integrity: sha512-RGdgjQUZba5p6QEFAVx2OGb8rQDL/cPRG7GiedRzMcJ1tYnUANBncjbSB1NRGwbvjcPeikRABz2nshyPk1bhWg==}
-
   '@types/node@24.19.5':
     resolution: {integrity: sha512-ec/rFZqAUZi/EC7ULlCz+5PA1LhVyJRuKosNWxIwxqmTBl2s3HrNfHePxJboPKzzjPl4POoSp1b0bSyrjz2sRQ==}
 
@@ -4348,22 +4336,27 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vitest/coverage-v8@4.1.12':
-    resolution: {integrity: sha512-6S7/iVknKglLAxMFxQGNppBI0iqJS2NgM6FBxavitj7KaDq/vywOWGf6dGu7F2L1Qy0G6S3uTp7aGshHrzK8JA==}
+  '@vitest/coverage-v8@5.1.2':
+    resolution: {integrity: sha512-VG0JLv0T4kr1fR6QAfe8PTou+Frc4t0u4j+oKgDH3djJpFawzBfGyX14/z56NXoCTNem3OEphzCJhc4DkE62xQ==}
     peerDependencies:
-      '@vitest/browser': 4.1.12
-      vitest: 4.1.12
+      '@vitest/browser': 5.1.2
+      vitest: 5.1.2
     peerDependenciesMeta:
       '@vitest/browser':
         optional: true
 
-  '@vitest/expect@4.1.12':
-    resolution: {integrity: sha512-vFlTt+YEu9WBpNjdGayNmlMVzrWPi1+sv853/7t2FU7hpO5gAFBKHzQmkCq5Xjpr+evegF2994LQT3hF3mRlqQ==}
+  '@vitest/istanbul-lib-coverage@2.2.0':
+    resolution: {integrity: sha512-EE9K4fKe9DNzEqtQfjZQrWssv8PbZvOPY4lPjmG9aBPiUfcqBzUTqvy1/hqX65x/cCa5o39tAHRw7BDfiWZz4w==}
+    engines: {node: '>=22'}
 
-  '@vitest/mocker@4.1.12':
-    resolution: {integrity: sha512-fKShNpKZzupWZuY0z7egydvL0sqW4INEZBEExMBMAa6izlENEVHwoXgdaTCaBZ5fwlr4xf2o1wXC83n9RpO+NA==}
+  '@vitest/istanbul-lib-report@2.2.0':
+    resolution: {integrity: sha512-NwsIDdBMdORDIaX8BXuc+k5aiPg54QKth1Wahsify29rggY1okDdHgAATw64LuzEFcDIBf74uQx1yB1xDeVbTQ==}
+    engines: {node: '>=22'}
+
+  '@vitest/mocker@5.1.2':
+    resolution: {integrity: sha512-UGc97wUIy0Ji2+9GxzHEJiOhiwkaukgE7VYcUNnjpX3sWnwQ8XogmNXX4WyOukxYgKb8Nh2XFa7KId0ZjpmVhQ==}
     peerDependencies:
-      msw: ^2.4.9
+      msw: ^2.4.9 || ^3.0.0
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       msw:
@@ -4371,20 +4364,8 @@ packages:
       vite:
         optional: true
 
-  '@vitest/pretty-format@4.1.12':
-    resolution: {integrity: sha512-XW9O8+Mxx4VpCtkYdMJLZQQwsVryP9wk7cPKDxtXFfwSak6yRh5+2fep/Y0XF/ElBvJHq8bcYdi6aeuai0opZA==}
-
-  '@vitest/runner@4.1.12':
-    resolution: {integrity: sha512-NKlVKCr5QnCe8jijdMnmkpHHU+WTqiLFR6G0pHji9uRjXK9xJl1k1nTw6F3pOOj2PDcsDt2GKQMI7wIsaT491w==}
-
-  '@vitest/snapshot@4.1.12':
-    resolution: {integrity: sha512-ko1y1Qgb/slzQ9mr+b89Cuqud8WG1TKtsPD8r7ZUBdvVOGt85Af2HwCqHujrhwJq95hs/9RM7fcAPg57o1vlzw==}
-
-  '@vitest/spy@4.1.12':
-    resolution: {integrity: sha512-RGq9x4JNGNTZHEJxvN0oSiJjeSCExm0n2gZKKJZHY9cX5AVA6M7VJILBT3ZJ/tJ/0J9uWT7fETV9/btoi//vSg==}
-
-  '@vitest/utils@4.1.12':
-    resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
+  '@vitest/spy@5.1.2':
+    resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
   '@webassemblyjs/ast@1.14.1':
     resolution: {integrity: sha512-nuBEDgQfm1ccRp/8bCQrx1frohyufl4JlbMMZ4P1wpeOfDhF6FQkxZJ1b/e+PLwr6X1Nhw6OLme5usuBWYBvuQ==}
@@ -4513,6 +4494,9 @@ packages:
 
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
+
+  argparse@3.0.5:
+    resolution: {integrity: sha512-U1dXhyJkpza1NJXMyVfCTWtELao3TFxb8BW060AdsHFNCOtfRxPCCB9vQTthvAJJv7WdSX1wFBc6r4/y/zeiyw==}
 
   aria-query@5.3.0:
     resolution: {integrity: sha512-b0P0sZPKtyu8HkeRAfCq0IfURZK+SuwMjY1UXGBU27wpAiTwQAIlq56IbIO+ytk/JjS1fMR14ee5WBBfKi5J6A==}
@@ -5063,9 +5047,8 @@ packages:
     engines: {node: '>= 16.0.0'}
     hasBin: true
 
-  diff@9.0.0:
-    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
-    engines: {node: '>=0.3.1'}
+  diff@10.0.1:
+    resolution: {integrity: sha512-fWUzbsVHDNoW/++dd0s3nrRiidk2uU12VJYV+km5D1KrDmYeBytG2aNcdHQqB/M2dHGBtrKAV2/sFVCvk1392w==}
 
   doctrine@2.1.0:
     resolution: {integrity: sha512-35mSku4ZXK0vfCuHEDAwt55dg2jNajHZ1odvF+8SSr82EsZY4QmXfuWso8oEd8zRhVObSN18aM0CjSdoBX7zIw==}
@@ -5132,13 +5115,13 @@ packages:
     resolution: {integrity: sha512-2NjfiEb9rnQdwYRribMsOKy+XV7pCs4tMw3Irqmdfw6re4dHxGdTkrbdXH54kdkOy2SOPN191ORPDpWN4K9zQQ==}
     engines: {node: '>=10.13.0'}
 
-  entities@4.5.0:
-    resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
-    engines: {node: '>=0.12'}
-
   entities@6.0.1:
     resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
     engines: {node: '>=0.12'}
+
+  entities@8.1.0:
+    resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
+    engines: {node: '>=20.19.0'}
 
   env-paths@2.2.1:
     resolution: {integrity: sha512-+h1lkLKhZMTYjog1VEpJNG7NZJWcuc2DDk/qsqSTRRCOXiLjeQ1d1/udrUGhqMxUgAlwKNZ0cf2uqan5GLuS2A==}
@@ -5264,11 +5247,11 @@ packages:
     peerDependencies:
       eslint: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9
 
-  eslint-plugin-react-hooks@5.2.0:
-    resolution: {integrity: sha512-+f15FfK64YQwZdJNELETdn5ibXEUQmW1DZL6KXhNnc2heoy/sg9VJJeT7n8TlMWouzWqSWavFkIhHyIbIAEapg==}
-    engines: {node: '>=10'}
+  eslint-plugin-react-hooks@7.1.1:
+    resolution: {integrity: sha512-f2I7Gw6JbvCexzIInuSbZpfdQ44D7iqdWX01FKLvrPgqxoE7oMj8clOfto8U6vYiz4yd5oKu39rRSVOe1zRu0g==}
+    engines: {node: '>=18'}
     peerDependencies:
-      eslint: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0
+      eslint: ^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0
 
   eslint-plugin-react@7.37.5:
     resolution: {integrity: sha512-Qteup0SqU15kdocexFNAJMvCJEfa2xUKNV4CC1xsVMrIIqEy3SQ/rqyxCWNzfrd3/ldy6HMlD2e0JDVpDg2qIA==}
@@ -5669,9 +5652,15 @@ packages:
     resolution: {integrity: sha512-EQfezRg0NCZGNlhlDR3Evrw1FVL2G3LhU7EgPoxufQKruNBSYA8MiRPHeWbU+36o+Fhel0wMwM+sLEiBAlNLJA==}
     engines: {node: '>=10.0.0'}
 
-  helmet@8.3.1:
-    resolution: {integrity: sha512-lanF8Fty4Q28Mg8A6FVPhBTgtEb+grzFhwLyc2VzWqHUN7/i1BAeObw7ChDB4aN+hSQJmF+w+53wYpuEV851lg==}
-    engines: {node: '>=18.0.0'}
+  helmet@9.0.0:
+    resolution: {integrity: sha512-qUB7OsI+3U0xCSYLJZE10TwIwG+I87WtJYUhSc/A/uEiWMYW8y425Ey8OODnZXm+P8WCr8qdtWEMHnH2D/bgfg==}
+    engines: {node: '>=22.0.0'}
+
+  hermes-estree@0.25.1:
+    resolution: {integrity: sha512-0wUoCcLp+5Ev5pDW2OriHC2MJCbwLwuRx+gAqMTOkGKJJiBCLjtrvy4PWUGn6MIVefecRpzoOZ/UV6iGdOr+Cw==}
+
+  hermes-parser@0.25.1:
+    resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
   html-encoding-sniffer@3.0.0:
     resolution: {integrity: sha512-oWv4T4yJ52iKrufjnyZPkrN0CH3QnrUqdB6In1g5Fe1mia8GmF36gnfNySxoZtxD5+NmYw1EElVXiBk93UeskA==}
@@ -6300,8 +6289,8 @@ packages:
     resolution: {integrity: sha512-cNOjgCnLB+FnvWWtyRTzmB3POJ+cXxTA81LoW7u8JdmhfXzriropYwpjShnz1QLLWsQwY7nIxoDmcPTwphDK9w==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  linkify-it@5.0.4:
-    resolution: {integrity: sha512-LQa75vMl41qm+x6IfNJ36KR9eQwd+aKPJXe7CD1o2OWJvcWdSgN82g6uIO9JA4Z0z6jn5OLe70tcWUP/5OaLlg==}
+  linkify-it@6.1.2:
+    resolution: {integrity: sha512-cSnsAHdN6l53Dnq8OWZhivjOtShE/c39QDt891RYmA8KLN9Wt8szHE63V8Z7b2tTADnFnp5/i/Y07DHRzEUnTQ==}
 
   load-esm@1.0.3:
     resolution: {integrity: sha512-v5xlu8eHD1+6r8EHTg6hfmO97LN8ugKtiXcy5e6oN72iD2r6u0RPfLl6fxM+7Wnh2ZRq15o0russMst44WauPA==}
@@ -6380,9 +6369,6 @@ packages:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
 
-  magic-string@0.30.21:
-    resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
-
   magic-string@1.5.3:
     resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
@@ -6397,8 +6383,8 @@ packages:
     resolution: {integrity: sha512-IfpFq6UM39dUNiphpA6uDezNx/AvWyhwfICWPR3t1VspkgkMZrL+Rk1RbN1bx+aeNYwOrqGJgEgV3yotk+ZUVw==}
     engines: {node: '>=18'}
 
-  markdown-it@14.4.0:
-    resolution: {integrity: sha512-OXJxMvzdiUryreoW6HTXFQ2olQTn9lVt5QiPsBOa6OC/VTzvD6DWZDOHliyLBcWodVFLLt1b59mfkSkJaPD/nQ==}
+  markdown-it@15.2.1:
+    resolution: {integrity: sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ==}
     hasBin: true
 
   math-intrinsics@1.1.0:
@@ -6704,8 +6690,8 @@ packages:
     resolution: {integrity: sha512-gXah6aZrcUxjWg2zR2MwouP2eHlCBzdV4pygudehaKXSGW4v2AsRQUK+lwwXhii6KFZcunEnmSUoYp5CXibxtA==}
     engines: {node: '>= 0.4'}
 
-  obug@2.2.1:
-    resolution: {integrity: sha512-XrsrhT5sybtKI6wakr2SPOlGZWWYbUXZ7a0jT8/QOeAPau+1X/bSegNe5YR75oJmEZQbKningirmGOEJCIk61Q==}
+  obug@3.0.0:
+    resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
   on-finished@2.4.1:
@@ -6813,9 +6799,6 @@ packages:
   path-type@4.0.0:
     resolution: {integrity: sha512-gDKb8aZMDeD/tZWs9P6+q0J9Mwkdl6xMV8TjnGP3qJVJ06bdMgkbBlLU8IdfOsIsFz2BW1rNVT3XuNEl8zPAvw==}
     engines: {node: '>=8'}
-
-  pathe@2.0.3:
-    resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
 
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
@@ -7448,9 +7431,6 @@ packages:
     resolution: {integrity: sha512-6x6dK6zJdpTzF4sQeNYxwtvBzf6Eg4GtlesS94HOvTudUeyK2WXAaIfmDgsyslYrRBeFIlsi54AYsFGUuhmvrQ==}
     engines: {node: '>= 0.4'}
 
-  siginfo@2.0.0:
-    resolution: {integrity: sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==}
-
   signal-exit@3.0.7:
     resolution: {integrity: sha512-wnD2ZE+l+SPC/uoS0vXeE9L1+0wuaMqKlfz9AMUo38JsyLSBWSFcHR1Rri62LZc12vLr1gb3jl7iwQhgwpAbGQ==}
 
@@ -7500,9 +7480,6 @@ packages:
   stack-utils@2.0.6:
     resolution: {integrity: sha512-XlkWvfIm6RmsWtNJx+uqtKLS8eqFbxUg0ZzLXqY0caEy9l7hruX8IpiDnjsLavoBgqCCR71TqWO8MaXYheJ3RQ==}
     engines: {node: '>=10'}
-
-  stackback@0.0.2:
-    resolution: {integrity: sha512-1XMJE5fQo1jGH6Y/7ebnwPOBEkIEnT4QF32d5R1+VXdXveM0IBMJt8zfaxX1P3QhVwrYe+576+jkANtSS2mBbw==}
 
   statuses@2.0.2:
     resolution: {integrity: sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw==}
@@ -7719,8 +7696,9 @@ packages:
     resolution: {integrity: sha512-ZOffsNrXYggvU1mDGHk54I96r26P8SyMjO5slMKSc7+IWmtB/MQKnEC2fP51imB3/pT6YK5cT5E8f+Dd9KdyOQ==}
     engines: {node: 20 || >=22}
 
-  tinybench@2.9.0:
-    resolution: {integrity: sha512-0+DUvqWMValLmha6lr4kD8iAMK1HzV0/aKnCtWb9v9641TnP/MFb7Pc2bxoxQjTXAErryXVgUOfv2YqNllqGeg==}
+  tinybench@6.2.6:
+    resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
+    engines: {node: '>=20.0.0'}
 
   tinyexec@1.3.1:
     resolution: {integrity: sha512-GCvB3aoys96IuDFBMcTB46JOR6mdMtAToqwiW8JlWhsoh1mhHi/xn9ss/Dg7N555GiJyEt2qzoG/NHCwM6h1EA==}
@@ -7858,8 +7836,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  uc.micro@2.1.0:
-    resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
+  uc.micro@3.0.0:
+    resolution: {integrity: sha512-U3PppEkleoTnIfi8BozMx3yju3qc/L6SwqWo2Sw+54PX+PX0q9I+r1Um5HCmqD7n9VDX5/v3vQH/AjA6deDdtw==}
 
   uid@2.0.2:
     resolution: {integrity: sha512-u3xV3X7uzvi5b1MncmZo3i2Aw222Zk1keqLA1YkHldREkAhAqi65wuPfe7lHx8H/Wzy+8CE7S7uS3jekIM5s8g==}
@@ -8007,23 +7985,23 @@ packages:
       yaml:
         optional: true
 
-  vitest@4.1.12:
-    resolution: {integrity: sha512-5eWdz2yb3ajxWF3C8C4TjkXl7FGm3n2E/VlazALrQHzK7nYMSGFnCZto0bbPNl77AwkOZVLk0YnBAejUu0NiWA==}
-    engines: {node: ^20.0.0 || ^22.0.0 || >=24.0.0}
+  vitest@5.1.2:
+    resolution: {integrity: sha512-VIa2wXV208WraXUbzH+dQUrGcFpPuaiRA8HlhXS8R6/sy9cynw6OMqGj8fmAlH1hot7huTCtWUE14+FdXU3eLw==}
+    engines: {node: ^22.12.0 || ^24.0.0 || >=26.0.0}
     hasBin: true
     peerDependencies:
       '@edge-runtime/vm': '*'
       '@opentelemetry/api': ^1.9.0
-      '@types/node': ^20.0.0 || ^22.0.0 || >=24.0.0
-      '@vitest/browser-playwright': 4.1.12
-      '@vitest/browser-preview': 4.1.12
-      '@vitest/browser-webdriverio': ^4.1.11
-      '@vitest/coverage-istanbul': 4.1.12
-      '@vitest/coverage-v8': 4.1.12
-      '@vitest/ui': 4.1.12
+      '@types/node': ^22.0.0 || >=24.0.0
+      '@vitest/browser-playwright': 5.1.2
+      '@vitest/browser-preview': 5.1.2
+      '@vitest/browser-webdriverio': ^5.0.0-beta.5 || >=5.0.0
+      '@vitest/coverage-istanbul': 5.1.2
+      '@vitest/coverage-v8': 5.1.2
+      '@vitest/ui': 5.1.2
       happy-dom: '*'
       jsdom: '*'
-      vite: ^6.0.0 || ^7.0.0 || ^8.0.0
+      vite: ^6.4.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       '@edge-runtime/vm':
         optional: true
@@ -8105,10 +8083,6 @@ packages:
     resolution: {integrity: sha512-LnL6Z3GGDPht/AigwRh2dvL9PQPFQ8skEpVrWZXLWBYmqcaojHNN0onvHzie6rq7EWKrrBfPYqNEzTJgiwEQDQ==}
     engines: {node: '>=6'}
 
-  webpack-sources@3.5.3:
-    resolution: {integrity: sha512-F/zS5rEcCKxS6hrhxkLjOzblTsuv89rkuDyP+vToquds6KfPJ3fDqg9UNzbtJcA2AgXZOLMYLQqZpuyE5zDfxg==}
-    engines: {node: '>=10.13.0'}
-
   webpack-sources@3.8.1:
     resolution: {integrity: sha512-OjcooOB+EABwfODAWGMN+SU8RLET9q1maeasrRq1gHprkMwRV0N6xwEOrZsHyZPuNFBaY6StBn9TZUIOgXPHig==}
     engines: {node: '>=10.13.0'}
@@ -8177,9 +8151,9 @@ packages:
     engines: {node: ^14.17.0 || ^16.13.0 || >=18.0.0}
     hasBin: true
 
-  why-is-node-running@2.3.0:
-    resolution: {integrity: sha512-hUrmaWBdVDcxvYqnyh09zunKzROWjbZTiNy8dBEjkS7ehEDQibXJ7XvlmtbwuTclUiIyN+CyXQD4Vmko8fNm8w==}
-    engines: {node: '>=8'}
+  why-is-node-running@3.2.1:
+    resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
+    engines: {node: '>=20.11'}
     hasBin: true
 
   wildcard@2.0.1:
@@ -8255,6 +8229,15 @@ packages:
   yocto-queue@1.2.2:
     resolution: {integrity: sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ==}
     engines: {node: '>=12.20'}
+
+  zod-validation-error@4.0.2:
+    resolution: {integrity: sha512-Q6/nZLe6jxuU80qb/4uJ4t5v2VEZ44lzQjPDhYJNztRQ4wyWc6VF3D3Kb/fAuPetZQnhS3hnajCf9CsWesghLQ==}
+    engines: {node: '>=18.0.0'}
+    peerDependencies:
+      zod: ^3.25.0 || ^4.0.0
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
 
@@ -9351,9 +9334,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@google-cloud/secret-manager@7.2.0(supports-color@8.1.1)':
+  '@google-cloud/secret-manager@8.1.1(supports-color@8.1.1)':
     dependencies:
-      google-gax: 6.7.0(supports-color@8.1.1)
+      google-gax: 6.18.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
@@ -9951,7 +9934,7 @@ snapshots:
       tslib: 2.9.1
       yargs-parser: 21.1.1
 
-  '@nx/eslint-plugin@24.2.1(43399d65fefb9f3d4708a26ec0262ed0)':
+  '@nx/eslint-plugin@24.2.1(f5a29a9fad4c058b279555c695510cca)':
     dependencies:
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
@@ -9970,7 +9953,7 @@ snapshots:
       eslint-plugin-import: 2.32.0(@typescript-eslint/parser@8.77.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3))(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))
-      eslint-plugin-react-hooks: 5.2.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))
+      eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       typescript: 6.0.3
       typescript-eslint: 8.77.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)(typescript@6.0.3)
     transitivePeerDependencies:
@@ -10073,14 +10056,14 @@ snapshots:
       - '@swc/core'
       - supports-color
 
-  '@nx/next@24.2.1(98bba3e8ce7d13b3c033df4e858071ac)':
+  '@nx/next@24.2.1(784bd59e2e4e79e0440ba84e272a222a)':
     dependencies:
       '@babel/plugin-proposal-decorators': 7.29.7(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/eslint': 24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233)
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@nx/react': 24.2.1(6d54396fe9da37c3a5c5dce957303444)
-      '@nx/web': 24.2.1(cbdc4cb5411785e544c55b5791dc3f70)
+      '@nx/react': 24.2.1(cb339c24db47da571a5511087768fb49)
+      '@nx/web': 24.2.1(13b0b216a4b2241ae591da71be84980a)
       copy-webpack-plugin: 14.0.0(webpack@5.114.3)
       ignore: 7.0.12
       next: 16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.105.0)
@@ -10143,20 +10126,20 @@ snapshots:
   '@nx/nx-win32-x64-msvc@24.2.1':
     optional: true
 
-  '@nx/react@24.2.1(6d54396fe9da37c3a5c5dce957303444)':
+  '@nx/react@24.2.1(cb339c24db47da571a5511087768fb49)':
     dependencies:
       '@babel/preset-react': 7.29.7(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/eslint': 24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233)
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@nx/web': 24.2.1(cbdc4cb5411785e544c55b5791dc3f70)
+      '@nx/web': 24.2.1(13b0b216a4b2241ae591da71be84980a)
       minimatch: 11.0.10
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       semver: 7.8.6
       tslib: 2.9.1
     optionalDependencies:
-      '@nx/vite': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)
+      '@nx/vite': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       typescript: 6.0.3
     transitivePeerDependencies:
       - '@babel/core'
@@ -10177,11 +10160,11 @@ snapshots:
       - vite
       - vitest
 
-  '@nx/vite@24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)':
+  '@nx/vite@24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@nx/vitest': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)
+      '@nx/vitest': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       ajv: 8.20.0
       picomatch: 4.0.7
       semver: 7.8.6
@@ -10201,7 +10184,7 @@ snapshots:
       - vitest
     optional: true
 
-  '@nx/vitest@24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)':
+  '@nx/vitest@24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
@@ -10211,7 +10194,7 @@ snapshots:
       '@nx/eslint': 24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233)
       typescript: 6.0.3
       vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)
-      vitest: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
@@ -10221,7 +10204,7 @@ snapshots:
       - supports-color
       - verdaccio
 
-  '@nx/web@24.2.1(cbdc4cb5411785e544c55b5791dc3f70)':
+  '@nx/web@24.2.1(13b0b216a4b2241ae591da71be84980a)':
     dependencies:
       '@nx/devkit': 24.2.1(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))
       '@nx/js': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
@@ -10232,7 +10215,7 @@ snapshots:
     optionalDependencies:
       '@nx/eslint': 24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233)
       '@nx/jest': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(jest@30.5.2(@types/node@24.19.5)(babel-plugin-macros@3.1.0)(supports-color@8.1.1))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)
-      '@nx/vite': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@4.1.12)
+      '@nx/vite': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@nx/eslint@24.2.1(1d8b62f5763d382c6dc8a4fdbbe16233))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))(vitest@5.1.2)
       '@nx/webpack': 24.2.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(lightningcss@1.33.0)(nx@24.2.1(@swc-node/register@1.12.1(@swc/core@1.16.32(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@8.1.1)(typescript@6.0.3))(@swc/core@1.16.32(@swc/helpers@0.5.24))(typescript@6.0.3))(supports-color@8.1.1)(typescript@6.0.3)(webpack-cli@7.3.4)(webpack@5.114.3)
     transitivePeerDependencies:
       - '@babel/traverse'
@@ -11645,15 +11628,6 @@ snapshots:
 
   '@types/json5@0.0.29': {}
 
-  '@types/linkify-it@5.0.0': {}
-
-  '@types/markdown-it@14.2.0':
-    dependencies:
-      '@types/linkify-it': 5.0.0
-      '@types/mdurl': 2.0.0
-
-  '@types/mdurl@2.0.0': {}
-
   '@types/node@24.19.5':
     dependencies:
       undici-types: 7.24.6
@@ -11914,60 +11888,34 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.12.2':
     optional: true
 
-  '@vitest/coverage-v8@4.1.12(vitest@4.1.12)':
+  '@vitest/coverage-v8@5.1.2(vitest@5.1.2)':
     dependencies:
       '@bcoe/v8-coverage': 1.0.2
-      '@vitest/utils': 4.1.12
+      '@vitest/istanbul-lib-coverage': 2.2.0
+      '@vitest/istanbul-lib-report': 2.2.0
       ast-v8-to-istanbul: 1.0.8
-      istanbul-lib-coverage: 3.2.2
-      istanbul-lib-report: 3.0.1
-      istanbul-reports: 3.2.0
       magicast: 0.5.5
-      obug: 2.2.1
+      obug: 3.0.0
       std-env: 4.3.0
       tinyrainbow: 3.2.0
-      vitest: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
 
-  '@vitest/expect@4.1.12':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-      '@types/chai': 5.2.3
-      '@vitest/spy': 4.1.12
-      '@vitest/utils': 4.1.12
-      chai: 6.3.0
-      tinyrainbow: 3.2.0
+  '@vitest/istanbul-lib-coverage@2.2.0': {}
 
-  '@vitest/mocker@4.1.12(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))':
+  '@vitest/istanbul-lib-report@2.2.0':
     dependencies:
-      '@vitest/spy': 4.1.12
+      '@vitest/istanbul-lib-coverage': 2.2.0
+
+  '@vitest/mocker@5.1.2(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))':
+    dependencies:
+      '@jridgewell/trace-mapping': 0.3.31
+      '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
-      magic-string: 0.30.21
+      magic-string: 1.5.3
     optionalDependencies:
       vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)
 
-  '@vitest/pretty-format@4.1.12':
-    dependencies:
-      tinyrainbow: 3.2.0
-
-  '@vitest/runner@4.1.12':
-    dependencies:
-      '@vitest/utils': 4.1.12
-      pathe: 2.0.3
-
-  '@vitest/snapshot@4.1.12':
-    dependencies:
-      '@vitest/pretty-format': 4.1.12
-      '@vitest/utils': 4.1.12
-      magic-string: 0.30.21
-      pathe: 2.0.3
-
-  '@vitest/spy@4.1.12': {}
-
-  '@vitest/utils@4.1.12':
-    dependencies:
-      '@vitest/pretty-format': 4.1.12
-      convert-source-map: 2.0.0
-      tinyrainbow: 3.2.0
+  '@vitest/spy@5.1.2': {}
 
   '@webassemblyjs/ast@1.14.1':
     dependencies:
@@ -12117,6 +12065,8 @@ snapshots:
       sprintf-js: 1.0.3
 
   argparse@2.0.1: {}
+
+  argparse@3.0.5: {}
 
   aria-query@5.3.0:
     dependencies:
@@ -12696,7 +12646,7 @@ snapshots:
     dependencies:
       address: 2.0.3
 
-  diff@9.0.0: {}
+  diff@10.0.1: {}
 
   doctrine@2.1.0:
     dependencies:
@@ -12757,9 +12707,9 @@ snapshots:
       graceful-fs: 4.2.11
       tapable: 2.3.6
 
-  entities@4.5.0: {}
-
   entities@6.0.1: {}
+
+  entities@8.1.0: {}
 
   env-paths@2.2.1: {}
 
@@ -12971,9 +12921,16 @@ snapshots:
       safe-regex-test: 1.1.0
       string.prototype.includes: 2.0.1
 
-  eslint-plugin-react-hooks@5.2.0(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1)):
+  eslint-plugin-react-hooks@7.1.1(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
+      '@babel/core': 7.29.7(supports-color@8.1.1)
+      '@babel/parser': 7.29.9
       eslint: 9.39.5(jiti@2.7.0)(supports-color@8.1.1)
+      hermes-parser: 0.25.1
+      zod: 4.6.7
+      zod-validation-error: 4.0.2(zod@4.6.7)
+    transitivePeerDependencies:
+      - supports-color
 
   eslint-plugin-react@7.37.5(eslint@9.39.5(jiti@2.7.0)(supports-color@8.1.1)):
     dependencies:
@@ -13481,7 +13438,13 @@ snapshots:
 
   heap-js@2.7.1: {}
 
-  helmet@8.3.1: {}
+  helmet@9.0.0: {}
+
+  hermes-estree@0.25.1: {}
+
+  hermes-parser@0.25.1:
+    dependencies:
+      hermes-estree: 0.25.1
 
   html-encoding-sniffer@3.0.0:
     dependencies:
@@ -14247,7 +14210,7 @@ snapshots:
 
   license-webpack-plugin@4.0.2(webpack@5.114.3):
     dependencies:
-      webpack-sources: 3.5.3
+      webpack-sources: 3.8.1
     optionalDependencies:
       webpack: 5.114.3(@swc/core@1.16.32(@swc/helpers@0.5.24))(lightningcss@1.33.0)(postcss@8.5.35)(sharp@0.35.6(@types/node@24.19.5))(webpack-cli@7.3.4)
 
@@ -14304,9 +14267,9 @@ snapshots:
 
   lines-and-columns@2.0.3: {}
 
-  linkify-it@5.0.4:
+  linkify-it@6.1.2:
     dependencies:
-      uc.micro: 2.1.0
+      uc.micro: 3.0.0
 
   load-esm@1.0.3: {}
 
@@ -14378,10 +14341,6 @@ snapshots:
 
   lz-string@1.5.0: {}
 
-  magic-string@0.30.21:
-    dependencies:
-      '@jridgewell/sourcemap-codec': 1.6.0
-
   magic-string@1.5.3:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -14399,14 +14358,14 @@ snapshots:
   make-dir@5.1.0:
     optional: true
 
-  markdown-it@14.4.0:
+  markdown-it@15.2.1:
     dependencies:
-      argparse: 2.0.1
-      entities: 4.5.0
-      linkify-it: 5.0.4
+      argparse: 3.0.5
+      entities: 8.1.0
+      linkify-it: 6.1.2
       mdurl: 2.1.0
       punycode.js: 2.3.1
-      uc.micro: 2.1.0
+      uc.micro: 3.0.0
 
   math-intrinsics@1.1.0: {}
 
@@ -14724,7 +14683,7 @@ snapshots:
       define-properties: 1.2.1
       es-object-atoms: 1.1.1
 
-  obug@2.2.1: {}
+  obug@3.0.0: {}
 
   on-finished@2.4.1:
     dependencies:
@@ -14843,8 +14802,6 @@ snapshots:
   path-to-regexp@8.4.2: {}
 
   path-type@4.0.0: {}
-
-  pathe@2.0.3: {}
 
   picocolors@1.1.1: {}
 
@@ -15566,8 +15523,6 @@ snapshots:
       side-channel-map: 1.0.1
       side-channel-weakmap: 1.0.2
 
-  siginfo@2.0.0: {}
-
   signal-exit@3.0.7: {}
 
   signal-exit@4.1.0: {}
@@ -15602,8 +15557,6 @@ snapshots:
   stack-utils@2.0.6:
     dependencies:
       escape-string-regexp: 2.0.0
-
-  stackback@0.0.2: {}
 
   statuses@2.0.2: {}
 
@@ -15802,7 +15755,7 @@ snapshots:
       glob: 14.0.7
       minimatch: 10.2.6
 
-  tinybench@2.9.0: {}
+  tinybench@6.2.6: {}
 
   tinyexec@1.3.1: {}
 
@@ -15963,7 +15916,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  uc.micro@2.1.0: {}
+  uc.micro@3.0.0: {}
 
   uid@2.0.2:
     dependencies:
@@ -16092,32 +16045,26 @@ snapshots:
       terser: 5.51.4
       yaml: 2.9.1
 
-  vitest@4.1.12(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@4.1.12)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)):
+  vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(jsdom@26.1.0(supports-color@8.1.1))(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)):
     dependencies:
-      '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
-      '@vitest/pretty-format': 4.1.12
-      '@vitest/runner': 4.1.12
-      '@vitest/snapshot': 4.1.12
-      '@vitest/spy': 4.1.12
-      '@vitest/utils': 4.1.12
+      '@types/chai': 5.2.3
+      '@vitest/mocker': 5.1.2(vite@8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1))
+      chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
-      magic-string: 0.30.21
-      obug: 2.2.1
-      pathe: 2.0.3
+      magic-string: 1.5.3
+      obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
-      tinybench: 2.9.0
+      tinybench: 6.2.6
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
       vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(less@4.8.1(supports-color@8.1.1))(sass-embedded@1.105.0)(sass@1.105.0)(terser@5.51.4)(yaml@2.9.1)
-      why-is-node-running: 2.3.0
+      why-is-node-running: 3.2.1
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
       '@types/node': 24.19.5
-      '@vitest/coverage-v8': 4.1.12(vitest@4.1.12)
+      '@vitest/coverage-v8': 5.1.2(vitest@5.1.2)
       jsdom: 26.1.0(supports-color@8.1.1)
     transitivePeerDependencies:
       - msw
@@ -16164,8 +16111,6 @@ snapshots:
       wildcard: 2.0.1
 
   webpack-node-externals@3.0.0: {}
-
-  webpack-sources@3.5.3: {}
 
   webpack-sources@3.8.1: {}
 
@@ -16276,10 +16221,7 @@ snapshots:
     dependencies:
       isexe: 2.0.0
 
-  why-is-node-running@2.3.0:
-    dependencies:
-      siginfo: 2.0.0
-      stackback: 0.0.2
+  why-is-node-running@3.2.1: {}
 
   wildcard@2.0.1: {}
 
@@ -16329,3 +16271,9 @@ snapshots:
   yocto-queue@0.1.0: {}
 
   yocto-queue@1.2.2: {}
+
+  zod-validation-error@4.0.2(zod@4.6.7):
+    dependencies:
+      zod: 4.6.7
+
+  zod@4.6.7: {}
