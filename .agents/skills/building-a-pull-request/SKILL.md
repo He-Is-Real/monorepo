@@ -42,7 +42,8 @@ decides database, API, behaviour and risk changes". Follow it; this skill does n
 10. Remove every temp folder and extra worktree you made, and every container image that only your check added:
     `docker run --rm` removes the container but keeps its image. List `docker images` (or `podman images`) before
     the check, so you know which are yours. Keep an image that was there before, that the repository names or
-    that another session uses. Remove the others by name, without `--force`.
+    that another session uses. Remove the others by name using `docker image rm --no-prune` or
+    `podman rmi --no-prune`, without `--force`.
 11. Send the final report (below).
 
 When a skill returns, carry on with the remaining steps. A skill's output is not the final report.
