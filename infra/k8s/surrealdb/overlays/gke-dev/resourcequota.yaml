@@ -1,4 +1,8 @@
 # Scale-up cap for the database namespace: anything beyond this is refused.
+# Because it names limits.cpu and limits.memory, Kubernetes also refuses every new pod with a
+# container that has no CPU or memory limit. OpenTofu applies it after the workloads
+# (modules/cluster/surrealdb.tf). The limits fit SurrealDB (3 CPUs, 640Mi), two backup pods
+# (2 CPUs, 512Mi each) and two migrate pods (1 CPU, 256Mi each) at once: 9 CPUs, 2176Mi.
 apiVersion: v1
 kind: ResourceQuota
 metadata:
@@ -8,5 +12,7 @@ spec:
     pods: '6'
     requests.cpu: '1'
     requests.memory: 2Gi
+    limits.cpu: '10'
+    limits.memory: 3Gi
     persistentvolumeclaims: '1'
     requests.storage: 10Gi
