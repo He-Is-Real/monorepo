@@ -21,10 +21,9 @@ On a phone, scroll the table sideways to see it all.
 <table>
 <tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
-<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
+<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
+<tr><td colspan="4"><details><summary>7 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Home page</td><td nowrap>✅ Done</td></tr>
 <tr><td>Browse and search stories by theme and type</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video, audio and written story pages, with related stories</td><td nowrap>✅ Done</td></tr>
@@ -33,10 +32,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Pages kept for a short time so repeat visits are faster</td><td nowrap>✅ Done</td></tr>
 <tr><td>A set of made-up test stories that can be reset at any time</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>People sign up, agree to the terms and share their own story</td></tr>
-<tr><td colspan="4"><details><summary>4 to do and 27 done</summary><table>
+<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>People sign up, agree to the terms and share their own story</td></tr>
+<tr><td colspan="4"><details><summary>27 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>4 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
 <tr><td>The terms and consent texts stay folded until opened</td><td nowrap>✅ Done</td></tr>
@@ -65,10 +63,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>Staff check every story before it goes public</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 31 done</summary><table>
+<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Staff check every story before it goes public</td></tr>
+<tr><td colspan="4"><details><summary>30 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Plain error messages ("Something went wrong. Please try again later.")</td><td nowrap>✅ Done</td></tr>
 <tr><td>Staff roles: User, Moderator and Admin, with a Staff page for Admins</td><td nowrap>✅ Done</td></tr>
 <tr><td>One "Admin" link in the site's menu, opening an admin page to choose from</td><td nowrap>✅ Done</td></tr>
@@ -93,7 +90,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Stories page "Favourites only" switch there from the start, so the filters never jump</td><td nowrap>✅ Done</td></tr>
 <tr><td>Choose several themes at once on the Stories page and the moderators' list</td><td nowrap>✅ Done</td></tr>
 <tr><td>An Accessibility page says what the site aims for and how to report a problem</td><td nowrap>✅ Done</td></tr>
-<tr><td><i>7 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>6 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Donations</b></td><td nowrap>🟡 Being built</td><td>66%</td><td>People can give money through Stripe</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 2 done</summary><table>
@@ -120,15 +117,15 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Deleting a story also deletes its transcripts and captions</td><td nowrap>✅ Done</td></tr>
 <tr><td>A "Transcript" button on a story page shows its timed words</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>20%</td><td>The 24 existing testimonies brought in</td></tr>
-<tr><td colspan="4"><details><summary>8 to do and 2 done</summary><table>
+<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>25%</td><td>The 24 existing testimonies brought in</td></tr>
+<tr><td colspan="4"><details><summary>6 to do and 2 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Check and publish the real consent, terms and privacy texts</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>7 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>22%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
-<tr><td colspan="4"><details><summary>24 to do and 7 done</summary><table>
+<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>27%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
+<tr><td colspan="4"><details><summary>16 to do and 6 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
@@ -140,8 +137,8 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Have a person, ideally a lawyer, review how we count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>14 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>7 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>6 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>6 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Emails</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Confirmation and result emails to storytellers</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
@@ -159,11 +156,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A recording replaces an uploaded file only when the person says so</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Media work</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>A "media" staff group for trusted uploaders</td></tr>
-<tr><td colspan="4"><details><summary>3 to do</summary><table>
+<tr><td colspan="4"><details><summary>2 to do</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>A “media” staff group for trusted uploaders</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Decide which picture a shared story link shows</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>1 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Impact numbers</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Home shows real figures for the work's reach</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
@@ -171,10 +167,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Home’s impact figures, with real numbers</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Gift Aid</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>UK taxpayers add Gift Aid to their donations</td></tr>
-<tr><td colspan="4"><details><summary>2 to do</summary><table>
+<tr><td colspan="4"><details><summary>1 to do</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Donations offer Gift Aid</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>1 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Forms</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>The contact form asks what kind of request it is</td></tr>
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
@@ -206,5 +201,6 @@ page with your change. `tools/scripts/delivery-status.mjs` says what it counts.
 - **The title of a `feature` ticket in a `feature` EPIC is public.** Write it in plain words for the project
   owner, with nothing private. Give a ticket whose title must not show the `security` or `bug` label before this
   page is next committed: afterwards the title stays in the public history.
+- Bugs are never counted here. They sit in their own EPIC in `project`.
 - The table shows only EPICs with the `feature` label. Upkeep and security EPICs stay in `project`.
 - How the site behaves is in [product/behaviour/](product/behaviour), one file per area.
