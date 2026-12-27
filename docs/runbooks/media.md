@@ -340,8 +340,9 @@ namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
 `ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
 0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
 pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
-read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
+(`src/parakeet.ts`): as nobody (Podman maps that user to yours, so it can read the job's folder), no
+network, no container log (its output is the transcript), a read-only root, no capabilities, only the
+job's folder, read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
 guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
 and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
 moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
@@ -372,8 +373,9 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman (your system's
-  package), and pulls the recogniser image at each start (about 1.4 GB the first time;
+  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman 4.3 or later (your system's
+  package), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
+  disk again for the copy Podman makes when a version first runs;
   `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
   `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
   `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it

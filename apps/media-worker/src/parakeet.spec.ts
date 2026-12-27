@@ -33,7 +33,7 @@ const fake = (result: RunResult) => {
 };
 
 describe('the Parakeet recogniser', () => {
-  it('runs the image with no network, no container log of its output (the transcript), a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
+  it('runs the image as an ordinary user that can read the worker’s files, with no network, no container log of its output (the transcript), a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
     const { calls, recogniser } = fake({ code: 0, stdout: LINE });
     await expect(
       recogniser.recognise('/run/user/1000/work/transcribe-abc/sound.mp4'),
@@ -57,6 +57,7 @@ describe('the Parakeet recogniser', () => {
         '--read-only',
         '--cap-drop=all',
         '--security-opt=no-new-privileges',
+        '--userns=keep-id:uid=65534,gid=65534',
         '/run/user/1000/work/transcribe-abc:/in:ro,Z',
       ]),
     );

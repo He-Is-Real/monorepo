@@ -8,10 +8,11 @@
 # same script, packages and models inside the worker image (../image/Containerfile, CWA-31). Keep
 # the base and requirements.txt the same in both.
 #
-# The media worker runs it once per transcribe job (src/parakeet.ts), with no network, a
-# read-only root and the job's folder read-only:
+# The media worker runs it once per transcribe job (src/parakeet.ts), as nobody, with no network,
+# a read-only root and the job's folder read-only:
 #
-#   podman run --rm --network=none --read-only --tmpfs /tmp <image> /in/sound.mp4
+#   podman run --rm --userns=keep-id:uid=65534,gid=65534 --network=none --read-only --tmpfs /tmp \
+#     <image> /in/sound.mp4
 #
 # and reads one JSON line from stdout (recognise.py). Everything it needs is in the image: the
 # Python packages, pinned by version and checksum (requirements.txt), and the model files,

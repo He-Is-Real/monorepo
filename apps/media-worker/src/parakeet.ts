@@ -10,8 +10,9 @@ import type { RecogniserSetting } from './settings';
  *
  * - ParakeetRecogniser, on a developer's PC (tools/scripts/media-worker.sh): the recogniser image
  *   (apps/media-worker/recogniser/, ghcr.io/he-is-real/media-recogniser), started with Podman. The
- *   container gets no network, a read-only root, no capabilities and only the job's folder,
- *   read-only. `--pull=never`: the image is pulled when the worker starts, never mid-job.
+ *   container runs as nobody and gets no network, a read-only root, no capabilities and only the
+ *   job's folder, read-only. `--pull=never`: the image is pulled when the worker starts, never
+ *   mid-job.
  * - LocalParakeetRecogniser, inside the worker image on a worker machine (CWA-31: one image with
  *   every job's tools, apps/media-worker/image/): recognise.py and the models are beside the
  *   worker, so it runs as a child process, in a network namespace of its own (no network, as in
@@ -108,6 +109,9 @@ export class ParakeetRecogniser implements Recogniser {
       '/tmp',
       '--cap-drop=all',
       '--security-opt=no-new-privileges',
+      // In the container it runs as nobody (65534), which Podman maps to the worker's own user, so
+      // it can still read the job's folder, private to that user (0700).
+      '--userns=keep-id:uid=65534,gid=65534',
       // Podman stops the container itself too, should this process go first.
       `--timeout=${RECOGNISE_TIMEOUT_MS / 1000}`,
       '-v',
