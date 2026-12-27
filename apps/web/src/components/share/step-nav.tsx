@@ -25,6 +25,9 @@ interface Live {
 /** The step showing, and moving between steps (Continue, Back, or a step at the top). */
 export function useStepNav() {
   const [step, setStep] = useState<Step>('choose');
+  /** The step now, for work that waited (not as of the render that started it). */
+  const showing = useRef(step);
+  showing.current = step;
   /** A step to show its Continue checks' messages (the steps at the top stopped there). */
   const [checks, setChecks] = useState<{ step: Step; n: number }>({
     step: 'choose',
@@ -51,6 +54,7 @@ export function useStepNav() {
   const checksFor = (s: Step) => (checks.step === s ? checks.n : 0);
   return {
     step,
+    showing,
     setStep,
     go,
     moved,

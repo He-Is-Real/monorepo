@@ -11,6 +11,7 @@ import { useWhenStale } from './draft-stale';
 import { type KeptChanges, useKeptChanges } from './draft-kept';
 import { useCatchUp } from './draft-catch-up';
 import { idOf } from './draft-known';
+import { useLastRead } from './draft-last-read';
 import { useSaveWhenOnline } from './draft-online';
 import { type UnsentNotice, useUnsent } from './draft-unsent';
 import {
@@ -150,7 +151,8 @@ export interface Draft {
    * Loads a draft from the server (resuming after a reload, or "Continue"). Answers whether it
    * can still be edited: `false` when it has been submitted meanwhile (e.g. a submission whose
    * answer was lost went through), and then nothing is kept for it; `null`, changing nothing,
-   * when another draft or a new story was asked for while it was read.
+   * when another draft or a new story was asked for while it was read. Asked for again meanwhile,
+   * it answers what the last read does (draft-last-read.ts).
    */
   load: (id: string) => Promise<boolean | null>;
   /**
@@ -261,6 +263,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const away = useUnsent(api, owner, { state, alive, conflict, resend });
   /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
   const intent = useRef(0);
+  const asked = useLastRead(intent);
   /**
    * The one guard (draft-token.ts): every await below takes a token when it starts and asks
    * `isCurrent` before it writes state, status, an error or this tab's copy of the open draft.
@@ -507,31 +510,31 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   const load = useCallback(
-    async (id: string): Promise<boolean | null> => {
-      if (!api) return false;
-      const mine = ++intent.current;
-      // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
-      if (id === state.current.draftId && conflict.current) return true;
-      // An edit still in its pause in typing saves now, as the draft it was typed in: the save
-      // starts before the other draft is on the page, and stays with its own (Codex #438 round 2).
-      if (id !== state.current.draftId && timer.current) void flush();
-      const from = token();
-      /** Nothing else was asked for, or put on the page, while this draft was read. */
-      const still = () => intent.current === mine && isCurrent(from);
-      let story: MyStory;
-      try {
-        story = await away.story(api, id);
-      } catch (err) {
-        // Overtaken, or the flow gone: the failure is no longer this page's to show.
+    (id: string) =>
+      asked(id, async (mine) => {
+        if (!api) return false;
+        // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
+        if (id === state.current.draftId && conflict.current) return true;
+        // An edit still in its pause in typing saves now, as the draft it was typed in: the save
+        // starts before the other draft is on the page, and stays with its own (Codex #438 round 2).
+        if (id !== state.current.draftId && timer.current) void flush();
+        const from = token();
+        /** Nothing else was asked for, or put on the page, while this draft was read. */
+        const still = () => intent.current === mine && isCurrent(from);
+        let story: MyStory;
+        try {
+          story = await away.story(api, id);
+        } catch (err) {
+          // Overtaken, or the flow gone: the failure is no longer this page's to show.
+          if (!still()) return null;
+          throw err;
+        }
+        if (!alive.current) return false;
+        // Another draft or a new story was asked for, or opened, meanwhile: this answer changes nothing.
         if (!still()) return null;
-        throw err;
-      }
-      if (!alive.current) return false;
-      // Another draft or a new story was asked for, or opened, meanwhile: this answer changes nothing.
-      if (!still()) return null;
-      return install(id, story, from.hold);
-    },
-    [api, flush, install, isCurrent, token, away.story],
+        return install(id, story, from.hold);
+      }),
+    [api, asked, flush, install, isCurrent, token, away.story],
   );
 
   const reload = useCallback(async () => {

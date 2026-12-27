@@ -10,12 +10,18 @@ export const openAt = (editable: boolean | null): Step | null =>
   editable === null ? null : editable ? 'write' : 'done';
 
 /**
- * The step the address's draft opens at (`openAt`). Back on the page while its last save is still
- * under way, the page reads the draft itself and overtakes this visit's read (draft-catch-up.ts):
- * it already holds that draft (`held`), so it opens at its writing step, not at Choose.
+ * The step the address's draft opens at once read. A save refused meanwhile until the person
+ * agrees keeps the consent step (`asked`: where to go back to after it), then opens the draft.
  */
-export const resumeAtStep = (editable: boolean | null, held: boolean) =>
-  openAt(editable) ?? (held ? 'write' : null);
+export const stepOnceRead = (
+  editable: boolean | null,
+  asked: { current: Step | null },
+): Step | null => {
+  const next = openAt(editable);
+  if (next !== 'write' || !asked.current) return next;
+  asked.current = next;
+  return 'consent';
+};
 
 /** What the share page has read, and whether it can show yet. */
 export type Loaded =

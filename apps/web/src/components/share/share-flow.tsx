@@ -26,8 +26,8 @@ import {
   type Loaded,
   openAt,
   opened,
-  resumeAtStep,
   resumeWith,
+  stepOnceRead,
 } from './share-loaded';
 import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
@@ -101,7 +101,7 @@ function SignedInFlow({
   const draft = useDraft(calls, owner);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
-  const { step, setStep, go, moved } = nav;
+  const { step, showing, setStep, go, moved } = nav;
   const guard = useLeaveGuard();
   useShareOpen(draft.openAs);
   /** Where to go back to after the consent step, when a save or submission asked for it. */
@@ -193,6 +193,7 @@ function SignedInFlow({
     // Put away first, so the drafts listed have its last edits.
     const fresh = id ? null : newStory();
     setLoaded({ state: 'loading' });
+    resumeAt.current = null;
     setStep('choose');
     setStarted(false);
     setFile('none');
@@ -224,8 +225,7 @@ function SignedInFlow({
           setStarted(true);
           const editable = await draft.load(id);
           if (visit.current !== mine) return;
-          const held = draft.current().draftId === id;
-          const next = resumeAtStep(editable, held);
+          const next = stepOnceRead(editable, resumeAt);
           if (next) setStep(next);
         } catch (err) {
           if (visit.current !== mine) return;
@@ -284,7 +284,7 @@ function SignedInFlow({
   // wrote): the testimony consent's step, then back to where they were; the terms of use on their
   // own page, coming back to this draft. The draft stays in this tab meanwhile.
   const askAgreement = useCallback(
-    async (which: 'testimony-consent' | 'terms-of-use', from: Step) => {
+    async (which: 'testimony-consent' | 'terms-of-use') => {
       if (which === 'terms-of-use') {
         toTermsKeepingWords();
         return;
@@ -294,7 +294,7 @@ function SignedInFlow({
         setLoaded((l) =>
           l.state === 'ready' ? { ...l, account, askConsent: true } : l,
         );
-        resumeAt.current = from;
+        resumeAt.current = showing.current;
         go('consent');
       } catch {
         // Can't tell now: the draft's own message stays, and saving again asks again.
@@ -304,7 +304,7 @@ function SignedInFlow({
   );
   useEffect(() => {
     if (draft.agreementNeeded && step !== 'consent')
-      void askAgreement(draft.agreementNeeded, step);
+      void askAgreement(draft.agreementNeeded);
     // Only when a save says so, not on every step change (`step` is read, not watched).
   }, [draft.agreementNeeded, askAgreement]);
 
@@ -523,7 +523,7 @@ function SignedInFlow({
             themes={themes}
             sharing={legal.sharing}
             calls={calls}
-            onAgreementNeeded={(which) => void askAgreement(which, 'review')}
+            onAgreementNeeded={(which) => void askAgreement(which)}
             refreshLimits={refreshLimits}
             refreshThemes={reloadThemes}
             onEdit={(s) => go(s)}
