@@ -27,6 +27,7 @@ export const BASH_SCOPE = [
     path: 'apps/media-worker/image/start.sh',
     installed: '/usr/local/bin/media-worker',
   },
+  { path: 'tools/scripts/worker-os-changed.sh' },
 ];
 
 const isShell = (path) =>

@@ -228,6 +228,7 @@ const TRACED_TESTS = [
   'tools/scripts/tests/worker-shell-session.test.mjs',
   'tools/scripts/tests/media-worker-start.test.mjs',
   'tools/scripts/tests/cloud-posture.test.mjs',
+  'tools/scripts/tests/worker-os-changed.test.mjs',
 ];
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
 
