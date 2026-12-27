@@ -27,6 +27,7 @@
 #     posture scan reads settings only, and only it may add to its private results bucket.
 #     OS Login is on without replacing the project's other metadata; only Google's own two
 #     default service accounts can be disabled or enabled, and a missing one is never made.
+#     Reads of secrets and stored files and uses of KMS keys are recorded, for every identity.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     its admins get only the log settings permissions they need, and Google's notices
 #     go to the listed heisreal.today inboxes.

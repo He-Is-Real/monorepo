@@ -14,7 +14,7 @@ Background and decisions (project docs, `context/research/`): `terraform-state-o
 
 ```
 modules/
-  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses, the posture scan's identity and results bucket
+  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses, the audit log of reads, the posture scan's identity and results bucket
   org/         organisation-wide UK settings and the roles to set them (live/org only; its README)
   gcp/         network, Artifact Registry, GKE Autopilot, secrets, backups, Cloud Run, dev-seed Job (dev), media ready's Pub/Sub
   cluster/     inside GKE: External Secrets Operator, SurrealDB (Kustomize overlay), migrations
@@ -326,6 +326,20 @@ disabled: OpenTofu only forgets it.
 
 OpenTofu adopts the accounts and never makes or deletes one. If one is missing in Google Cloud, the plan
 fails and says what to do. A new environment lists an account only once Google has made it.
+
+## Who read what
+
+`modules/bootstrap/audit.tf` makes Google record each read of a secret's value or a stored file, and each
+use of a KMS key, with the identity that did it. To read the entries (needs `roles/logging.privateLogViewer`
+or owner):
+
+```sh
+gcloud logging read 'LOG_ID("cloudaudit.googleapis.com/data_access")
+  protoPayload.serviceName="secretmanager.googleapis.com"' --project heisreal-dev --freshness 1d \
+  --format 'table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName, protoPayload.resourceName)'
+```
+
+Use `storage.googleapis.com` for files and `cloudkms.googleapis.com` for keys.
 
 ## Database on Spot
 
@@ -986,6 +1000,7 @@ exactly what was checked.
 | Cloud Run services and jobs, Artifact Registry images   | London                                    | `gcp`                                    |
 | Secrets (Secret Manager)                                | London only (user-managed replication)    | `gcp`, `bootstrap`, `bunny`              |
 | Our services' logs (`_Default` sink, 30 days)           | London (`default-europe-west2`)           | `modules/bootstrap/logging.tf`           |
+| Who read secrets, stored files or used keys (30 days)   | London (`default-europe-west2`)           | `modules/bootstrap/audit.tf`             |
 | Google's audit logs (`_Required`, 400 days)             | `global` in dev (can't move); new: London | `modules/org` (`live/org`)               |
 | Images (Bunny storage)                                  | London                                    | `bunny`                                  |
 | Story videos and audio (Bunny Stream)                   | Frankfurt (Bunny's only choice)           | `bunny`                                  |
