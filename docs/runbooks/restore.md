@@ -163,8 +163,7 @@ erasure (`action` is `account.erase`).
 **Use only a backup less than 29 days old, by the time in its file name.** The logs are kept for 30 days. For
 an older backup, the erasures made just after it are gone from the logs, so those people would come back.
 A nightly file is deleted before it gets that old, but one brought back from the soft delete can be older.
-Bringing it back makes a new copy: the bucket shows a new date and counts 23 days again, so delete that copy
-from the bucket as soon as you have downloaded it.
+Check the age again when you run the searches below: a backup can pass 29 days while you work.
 
 If no newer backup will do, stop before the site opens again and ask the owner.
 
@@ -304,7 +303,9 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
    kubectl --token="$(gcloud auth application-default print-access-token)" -n database get jobs
    ```
 
-2. Pick the newest backup from before the problem, less than 29 days old (the drill's step 7 says why).
+2. Pick the newest backup from before the problem, less than 29 days old by the time in its file name (the
+   drill's step 7 says why). The drill's step 1 lists and downloads the ones from the last 23 days. Only if none
+   of those will do, use "Bring back a deleted backup" below.
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
    the real endpoint. Never import over a database that has data.
 4. With the site still offline, point the services and the database Jobs at the restored database (OpenTofu).
@@ -326,6 +327,27 @@ Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are r
    lists only part of them: a video or audio file appears once it is 48 hours old, each chore lists at most
    `max_deletions` a run, and a picture with no row in the restored database is never listed or deleted. Then
    set `dry_run` back to `false`: from the next night it deletes what it lists for good.
+
+### Bring back a deleted backup
+
+For 7 days after its deletion, a backup can be brought back. **Ask the owner first.** Bringing it back makes a new
+copy, and that copy can be recovered for 7 days after you delete it. Words that people deleted are then kept
+longer than the 30 days or so in REQ-DAT-052.
+
+```bash
+BUCKET=gs://heisreal-dev-db-backups      # the project you are restoring
+gcloud storage ls -l --soft-deleted "$BUCKET/surrealdb/"
+# Choose by the time in the file name, less than 29 days ago. Copy the name with its #number.
+FILE='heisreal-main-<YYYYMMDDTHHMMSSZ>.surql#<number>'
+gcloud storage restore "$BUCKET/surrealdb/$FILE" --if-generation-match=0   # refuses if a live file has the name
+```
+
+Download it as in the drill's step 1, with the name without `#number`. The bucket now shows today's date for the
+copy and would keep it 23 more days. Check that the download is complete, then delete the copy at once:
+
+```bash
+gcloud storage rm "$BUCKET/surrealdb/${FILE%%#*}"
+```
 
 ## Results of the last drill (2026-11-22)
 

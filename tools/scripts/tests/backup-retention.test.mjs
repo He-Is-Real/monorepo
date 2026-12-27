@@ -15,10 +15,14 @@ const number = (text, pattern) => Number(text.match(pattern)?.[1]);
 
 test('a backup is deleted after 23 days and gone for good 7 days later (REQ-DAT-052)', () => {
   const bucket = read('modules/gcp/backups.tf');
-  assert.match(bucket, /^\s*age = var\.backup_retention_days$/m);
+  // The delete rule has no other condition, such as a prefix that leaves the backups out.
+  assert.match(
+    bucket,
+    /lifecycle_rule \{\s*condition \{\s*age = var\.backup_retention_days\s*\}\s*action \{\s*type = "Delete"\s*\}\s*\}/,
+  );
   assert.doesNotMatch(bucket, /^\s*(versioning|retention_policy)\s*\{/m);
   assert.equal(
-    number(bucket, /^\s*retention_duration_seconds = (\d+)/m),
+    number(bucket, /^\s*retention_duration_seconds = (\d+)(?: #.*)?$/m),
     7 * 24 * 60 * 60,
   );
   assert.equal(
