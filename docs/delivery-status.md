@@ -108,7 +108,6 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>The admin dashboard</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A view of background jobs for admins</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Community vetting</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Trusted members help check stories</td></tr>
 <tr><td nowrap><b>Transcription</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Transcripts, captions and summaries made automatically</td></tr>
 <tr><td colspan="4"><details><summary>8 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
@@ -121,7 +120,6 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Deleting a story also deletes its transcripts and captions</td><td nowrap>✅ Done</td></tr>
 <tr><td>A "Transcript" button on a story page shows its timed words</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Embeddable widgets</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Stories shown on other websites</td></tr>
 <tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>20%</td><td>The 24 existing testimonies brought in</td></tr>
 <tr><td colspan="4"><details><summary>8 to do and 2 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
