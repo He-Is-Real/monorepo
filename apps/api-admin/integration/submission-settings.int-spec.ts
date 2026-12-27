@@ -15,6 +15,9 @@ import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
 import { clashOn, PLAIN_500 } from './database-clash';
 
+/** Starts with a digit, as some people's random ids do: as text, those are written in ⟨⟩. */
+const ADMIN_ID = '7admin';
+
 /**
  * The submission limits through api-admin's real AppModule on its own
  * login and a real SurrealDB, as /admin/limits calls them: read them with their version,
@@ -97,7 +100,10 @@ describe('submission settings (api-admin)', () => {
       database: t.database,
     });
     migrator = await t.migrator();
-    await createPeople(t, { admin: 'user_admin', moderator: 'user_moderator' });
+    await createPeople(t, {
+      [ADMIN_ID]: 'user_admin',
+      moderator: 'user_moderator',
+    });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SURREAL)
       .useValue(await t.service('api_admin'))
@@ -179,10 +185,10 @@ describe('submission settings (api-admin)', () => {
       await rows(migrator, `RETURN fn::upload::image_limits().maxBytes`),
     ).toEqual([1024 * 1024]);
     expect(await changedBy()).toEqual([
-      { by: 'admin', changedByRole: 'Admin' },
+      { by: ADMIN_ID, changedByRole: 'Admin' },
     ]);
     const again = (await (await read()).json()) as { changedBy: string };
-    expect(again.changedBy).toBe('admin');
+    expect(again.changedBy).toBe(ADMIN_ID);
   });
 
   it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing (REQ-ADM-038, REQ-DAT-007, REQ-SHR-131)', async () => {

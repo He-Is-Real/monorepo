@@ -590,13 +590,11 @@ export const oldMediaJobsTask: Task = {
           ctx.db,
           `DELETE $ids.map(|$id| type::record('mediaJob', $id))
              WHERE doneAt != NONE AND doneAt <= time::now() - ${KEEP_ENDED}
-               AND !fn::media::job_kept(file) RETURN BEFORE`,
+               AND !fn::media::job_kept(file) RETURN VALUE record::id($before.id)`,
           { ids: batch },
         );
         result.deleted.push(
-          ...((results.at(-1) as { id: unknown }[]) ?? []).map((r) =>
-            String(r.id).replace(/^mediaJob:/, ''),
-          ),
+          ...((results.at(-1) as string[] | undefined) ?? []),
         );
       } catch {
         result.failed.push(...batch);
