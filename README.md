@@ -22,7 +22,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 | `apps/api-admin`       | Moderation/admin API (restricted hostname)      | DB login `service:api_admin`                                             |
 | `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend          | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
 | `apps/workflow`        | Media result writer, Cloud Run                  | Only the media worker may call it; DB login `service:workflow`           |
-| `apps/media-worker`    | Media worker with Dapr, on Joel's machine       | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
+| `apps/media-worker`    | Media worker with Dapr, on the Raspberry Pi     | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
 | `apps/dev-seed`        | Dev-only Job: resets dev to dummy data          | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
 | `libs/secrets`         | Reads GCP Secret Manager via the SDK            | Fetched once at startup; missing secret = clear failure                  |
 | `libs/database`        | SurrealDB client (surrealdb.js), schema         | Own login per service; startup fails after 15 s if DB is down            |
@@ -42,7 +42,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 Services never call each other; each API only talks to SurrealDB (and, later, queues).
 
 **Background work (Dapr off Google Cloud).** The Dapr workers run off Google Cloud, on
-Joel's machine and later on church hardware, never on GKE. They pull work from Pub/Sub and connect
+our Raspberry Pi and later in the church, never on GKE. They pull work from Pub/Sub and connect
 outbound only, so they can't reach the database. They call the Cloud Run result writer,
 `apps/workflow`, directly with their answers (only the worker's Google account may), and it writes
 them to SurrealDB; every job is written to the `mediaJob` table before it is queued. The first
