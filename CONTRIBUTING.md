@@ -25,6 +25,8 @@ date; its settings are in [`.github/renovate.json5`](.github/renovate.json5). De
 opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renovate reads them.
 
 - **When:** once a week, Monday before 6am London time. Security fixes come straight away.
+- **When `main` moves, an open PR is rebased only if it now conflicts.** A newer release of a package in
+  it still updates the PR. To rebase one sooner, tick the rebase box in its description.
 - **Every update waits three days** after its release before Renovate offers it, so a bad or
   hijacked release has time to be pulled. Only security fixes skip the wait. An update Renovate
   can't date (the distroless base image's digests on gcr.io) waits under "Pending Status Checks" on
