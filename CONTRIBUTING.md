@@ -27,10 +27,18 @@ opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renov
 - **When:** once a week, Monday before 6am London time. Security fixes come straight away.
 - **When `main` moves, an open PR is rebased only if it now conflicts.** A newer release of a package in
   it still updates the PR. To rebase one sooner, tick the rebase box in its description.
-- **Every update waits three days** after its release before Renovate offers it, so a bad or
-  hijacked release has time to be pulled. Only security fixes skip the wait. An update Renovate
-  can't date (the distroless base image's digests on gcr.io) waits under "Pending Status Checks" on
-  the Dependency Dashboard until someone ticks it. Docker Hub dates an image by its last push.
+- **Every update waits seven days** after its release before Renovate offers it, so a bad or
+  hijacked release has time to be pulled. pnpm holds every npm package to the same wait, added by hand
+  or brought in by another package included, and `pnpm install` fails on a younger one
+  (`minimumReleaseAge` in `pnpm-workspace.yaml`).
+- **Only a security fix we need skips the wait.** Renovate offers it at once, but `pnpm install` fails
+  while the release is younger than seven days. Add its exact version (`name@1.2.3`), and that of any young
+  package it brings in, to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml`, with the advisory's id
+  in a comment. Then run `pnpm install` and push to the same PR. Remove the lines once the release is
+  seven days old.
+- **An update Renovate can't date** (the distroless base image's digests on gcr.io) waits under
+  "Pending Status Checks" on the Dependency Dashboard until someone ticks it. Docker Hub dates an image
+  by its last push.
 - **What arrives:** one PR per group, labelled `dependencies`: npm (every minor and patch update),
   OpenTofu providers (all roots and modules), Docker base images, GitHub Actions (still pinned by
   commit SHA), and the vendor CLIs in `mise.toml`. Each of
@@ -41,7 +49,7 @@ opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renov
   required `main` check passes. A provider update that merges this way is applied to dev by
   `tofu-apply.yml` like any merge.
 - **These never merge themselves:** majors; GitHub Actions, which run in workflows that sign in
-  to Google (check that the new SHA belongs to the release the comment names: the three-day wait
+  to Google (check that the new SHA belongs to the release the comment names: the seven-day wait
   dates a tag by its release, so it can't catch a tag that was moved to other code); OpenTofu itself (read its release notes first);
   gitleaks and kubeconform, whose download checksums in the workflows Renovate can't update
   (the PR says where to paste the new one, and CI fails until you do); and the SurrealDB and
