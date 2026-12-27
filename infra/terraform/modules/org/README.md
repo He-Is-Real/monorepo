@@ -9,8 +9,8 @@ It holds settings that cover every project in `heisreal.today`, dev and prod ali
 - **London logs by default:** the organisation's default log location, `europe-west2`. Every project created
   afterwards (prod included) gets its log buckets, Google's 400-day audit logs (`_Required`)
   among them, in London.
-- **Google's notices (`contacts.tf`):** the inboxes in `notice_emails` get Google Cloud's security and
-  suspension notices about every project.
+- **Google's notices (`contacts.tf`):** the inboxes in `notice_emails` get Google Cloud's security, suspension,
+  technical, billing and legal notices about every project.
 - **`access.tf`:** what the people in `admins` need to set the first two: `roles/iam.organizationRoleAdmin`,
   the custom role `logSettingsAdmin` (only `logging.settings.get` and `.update`) and
   `roles/orgpolicy.policyAdmin` (adopted; it was granted by hand).

@@ -52,12 +52,12 @@ variable "admins" {
 }
 
 variable "notice_emails" {
-  description = "Inboxes that get Google Cloud's security and suspension notices for every project."
+  description = "Inboxes that get Google Cloud's notices for every project (the kinds are in contacts.tf)."
   type        = list(string)
 
   validation {
     condition     = length(var.notice_emails) > 0
-    error_message = "Someone must get Google's security and suspension notices."
+    error_message = "Someone must get Google's notices."
   }
   # The organisation's allowedContactDomains policy refuses any other domain, but only at apply.
   validation {
