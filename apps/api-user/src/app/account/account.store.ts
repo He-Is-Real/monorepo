@@ -1,4 +1,4 @@
-import { retryOnConflict, runQuery } from '@heisreal/database';
+import { recordText, retryOnConflict, runQuery } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import {
   AGREEMENTS,
@@ -123,7 +123,7 @@ export async function agree(
           { table, version },
         ),
       // The person's own `user` row, which two saves of theirs both write.
-      { record: String(user) },
+      { record: recordText(user) },
     );
   } catch (err) {
     throw agreementRefusalOf(err) ?? err;

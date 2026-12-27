@@ -6,6 +6,7 @@ import {
   DatabaseQueryError,
   isTransactionConflict,
   noteThirdTry,
+  recordText,
   requireWritten,
   runQuery,
 } from './query';
@@ -136,7 +137,7 @@ export async function runIdempotent(
       const wait = backoffMs * attempt;
       if (!retryable) throw err;
       // The saves fought over the person's own records (their fence).
-      const subject = { record: String(scope.owner) };
+      const subject = { record: recordText(scope.owner) };
       if (attempt >= attempts || Date.now() + wait >= deadline) {
         conflictGaveUp(err, attempt, subject);
         throw err;

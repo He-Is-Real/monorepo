@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { retryOnConflict, runQuery } from '@heisreal/database';
+import { recordText, retryOnConflict, runQuery } from '@heisreal/database';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
@@ -17,7 +17,7 @@ import type { Task, TaskContext, TaskResult } from './tasks';
 const KEYS_PER_DELETION = 20;
 
 const label = (id: unknown) =>
-  createHash('sha256').update(String(id)).digest('hex').slice(0, 16);
+  createHash('sha256').update(recordText(id)).digest('hex').slice(0, 16);
 
 /** The longest-expired keys' ids, at most `limit`. */
 async function expiredKeys(

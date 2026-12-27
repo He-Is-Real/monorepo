@@ -546,16 +546,16 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
       'jsonPayload.user.id',
       'jsonPayload.ref',
     ]);
-    await personWithStories('ned');
-    expect((await call('DELETE', '/v1/account', 'ned', traced(5))).status).toBe(
-      202,
-    );
+    await personWithStories('7ned');
+    expect(
+      (await call('DELETE', '/v1/account', '7ned', traced(5))).status,
+    ).toBe(202);
     expect(await requestEvent(5)).toMatchObject({
       ref: ref(5),
       service: { name: 'api-user' },
       action: 'account.erase',
-      user: { id: 'user_ned' },
-      erasure: { user_record: 'user:ned', reason: 'account_deleted' },
+      user: { id: 'user_7ned' },
+      erasure: { user_record: 'user:7ned', reason: 'account_deleted' },
     });
   });
 
