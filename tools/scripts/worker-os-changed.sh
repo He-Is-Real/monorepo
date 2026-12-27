@@ -88,7 +88,8 @@ packages() {
     # Webpack puts our own libraries inside the worker's JavaScript, so their copies (API
     # descriptions, tests) are not read. If the JavaScript passes a library's name to any function
     # but getTracer, which only labels traces, it may load one, and they count.
-    { grep -Eoh "[[:alnum:]_]*\(['\"]@heisreal/" "$app"/*.js | grep -v '^getTracer(' >/dev/null ||
+    { grep -Eoh "[[:alnum:]_$.]*\([[:space:]]*['\"]@heisreal/" "$app"/*.js |
+      grep -Ev '(^|\.)getTracer\(' >/dev/null ||
       rm -rf "$app"/workspace_modules "$app"/node_modules/@heisreal; } &&
     (cd "$app" && find -L . -type f -exec sha256sum {} + | sort -k2 | sed "s/\$/ ($2)/")
 }

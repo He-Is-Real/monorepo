@@ -145,7 +145,8 @@ for (const [what, files, expected] of [
 
 for (const [javascript, expected] of [
   ['require("@heisreal/contracts")', ALL],
-  ['load("@heisreal/contracts")', ALL],
+  ['load( "@heisreal/contracts")', ALL],
+  ['$getTracer("@heisreal/contracts")', ALL],
   ["trace.getTracer('@heisreal/logging')", NOTHING],
 ])
   test(`a library's file, when the worker's JavaScript has ${javascript}`, () => {
@@ -202,7 +203,7 @@ test('worker-os.yml builds only when the script says so', () => {
 });
 
 // The jq of a step's `gh api` call, run on these runs (newest first) by a stub gh.
-function ask(step, runs, number) {
+function ask(step, runs, number, attempt = 1) {
   const dir = tempFolder('worker-os-runs-');
   writeFileSync(
     join(dir, 'gh'),
@@ -219,6 +220,7 @@ function ask(step, runs, number) {
       EVENT: 'push',
       GITHUB_REPOSITORY: 'o/r',
       GITHUB_RUN_NUMBER: String(number),
+      GITHUB_RUN_ATTEMPT: String(attempt),
       GITHUB_OUTPUT: output,
     },
   });
@@ -241,18 +243,28 @@ test('on main the base is the run before, and only if it succeeded', () => {
   assert.equal(base([run(5, null)]), 'sha=\n');
 });
 
-test('a re-run moves no dev tag unless it is of the newest run', () => {
+test('an old run moves no dev tag past a newer one', () => {
   for (const [name, moves] of [
     ['worker-index', /manifest push/],
     ['release', /skopeo copy/],
   ]) {
     const { steps } = jobs[name];
-    const guard = steps.findIndex((s) => /re-run/.test(s.name));
+    const guard = steps.findIndex((s) => /newer run/.test(s.name));
     assert.ok(guard >= 0 && guard < steps.findIndex((s) => moves.test(s.run)));
-    const status = (runs) => ask(steps[guard], runs, 5).status;
-    assert.equal(status([run(5, 'success'), run(4, 'success')]), 0, name);
-    for (const newer of ['success', 'failure', 'cancelled', null])
-      assert.equal(status([run(6, newer), run(5, null)]), 1, name);
-    assert.equal(steps[guard].if, 'github.run_attempt > 1');
+    // The stub gh ignores the address, so a filter there would go unseen.
+    assert.doesNotMatch(steps[guard].run, /status=/);
+    const stops = (newer, attempt) =>
+      ask(steps[guard], [...newer, run(5, null), run(4, 'success')], 5, attempt)
+        .status === 1;
+    for (const attempt of [1, 2]) {
+      assert.equal(stops([], attempt), false, `${name}: the newest run`);
+      for (const conclusion of ['success', 'failure'])
+        assert.equal(stops([run(6, conclusion)], attempt), true, name);
+    }
+    // A newer run still waiting, or replaced while it waited: normal on a first attempt.
+    for (const conclusion of [null, 'cancelled']) {
+      assert.equal(stops([run(6, conclusion)], 1), false, name);
+      assert.equal(stops([run(6, conclusion)], 2), true, name);
+    }
   }
 });
