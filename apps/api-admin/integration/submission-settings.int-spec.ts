@@ -102,6 +102,7 @@ describe('submission settings (api-admin)', () => {
     migrator = await t.migrator();
     await createPeople(t, {
       [ADMIN_ID]: 'user_admin',
+      other_admin: 'user_otheradmin',
       moderator: 'user_moderator',
     });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -234,11 +235,16 @@ describe('submission settings (api-admin)', () => {
   it('two admins saving the same version at once: one is saved, the other gets 412 (REQ-SAV-001)', async () => {
     const [a, b] = await Promise.all([
       save({ ...DEFAULTS, openDraftsMax: 4 }, '"2"'),
-      save({ ...DEFAULTS, openDraftsMax: 5 }, '"2"'),
+      save({ ...DEFAULTS, openDraftsMax: 5 }, '"2"', as('user_otheradmin')),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 412]);
-    const winner = a.status === 200 ? 4 : 5;
-    expect(await stored()).toMatchObject({ openDraftsMax: winner, version: 3 });
+    const [draftsMax, by] =
+      a.status === 200 ? [4, ADMIN_ID] : [5, 'other_admin'];
+    expect(await stored()).toMatchObject({
+      openDraftsMax: draftsMax,
+      version: 3,
+    });
+    expect(await changedBy()).toEqual([{ by, changedByRole: 'Admin' }]);
   });
 
   it('a database clash is tried again, and one that outlasts its three tries is the plain 500, never "someone else changed the limits"', async () => {
