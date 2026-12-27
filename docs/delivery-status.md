@@ -21,10 +21,9 @@ On a phone, scroll the table sideways to see it all.
 <table>
 <tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
-<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
+<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
+<tr><td colspan="4"><details><summary>7 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Home page</td><td nowrap>✅ Done</td></tr>
 <tr><td>Browse and search stories by theme and type</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video, audio and written story pages, with related stories</td><td nowrap>✅ Done</td></tr>

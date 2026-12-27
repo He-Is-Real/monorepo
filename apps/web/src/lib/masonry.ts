@@ -16,6 +16,7 @@ import { audioSize, cardAspect } from './shape';
 // media is predicted at its widest card and the text at its narrowest, so a prediction errs tall
 // by a few pixels. Before the bands, one guess covered 640 to 1023 px and cards jumped up by 100
 // px or more once measured (Joel, 2026-10-31, option B: guess better).
+// risk: RISK-013 (cards still move a little once measured)
 //
 // Cards never overlap, whatever the guess: each card's list item fills the rows it spans and
 // clips what doesn't fit (MASONRY_CSS). A guess too short (text in a fallback font while DM Sans
