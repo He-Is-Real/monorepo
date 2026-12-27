@@ -88,10 +88,11 @@ gh api --method PATCH repos/He-Is-Real/monorepo/code-scanning/alerts/<n> \
   -f state=dismissed -f 'dismissed_reason=false positive' -f dismissed_comment='<evidence>'
 ```
 
-Only the owner decides to leave a flaw unfixed for good (PRIN-17). When a verdict needs that decision, label
-the ticket `needs human input` and write the options in it, each with what it costs and what happens to people
-or data. Dismiss an alert as `tolerable_risk` or `won't fix` only after their answer, and quote the answer
-in the comment.
+Only the owner decides to leave a flaw unfixed for good (PRIN-17). When a verdict needs that decision, first
+search for an earlier answer (`writing-a-decision-doc` skill) and quote it if it covers this flaw. If none does,
+label the ticket `needs human input` and write the options in it, each with what it costs and what happens to
+people or data. Dismiss an alert as `tolerable_risk` or `won't fix` only after their answer, and quote the
+answer in the comment.
 
 ## The verdict block
 

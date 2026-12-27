@@ -26,6 +26,12 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 - A secret to hand over or a job for the owner to do is not a question: it goes in a card titled "not a decision, to do".
 - After every change to the page: commit and push. An unpushed page can be lost with the machine.
 
+## Before you ask
+
+1. Search for an earlier answer by the thing's name (`tf-bunny`), not your question's words: the monorepo, the project repository's `context/`, and its tickets, closed ones included.
+2. If an answer covers this case, follow and cite it instead of asking. Ask again only when a fact behind it has changed or it left this case open, and start the question with that answer and what changed.
+3. Check in the code that the option you recommend closes every route to the problem, not only the reported one.
+
 ## Showing the page to the owner
 
 The agent whose thread the owner reads does both steps. A sub-agent that writes a page sends back its absolute path instead.
