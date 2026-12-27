@@ -194,10 +194,10 @@ What runs where.
 ```mermaid
 flowchart TB
   subgraph github[GitHub]
-    worker_amd[ubuntu-24.04 runner: worker image for amd64, tested]
-    worker_arm[ubuntu-24.04-arm runner: worker image for arm64, tested]
-    runner_pc[ubuntu-24.04 runner: PC image and disk file]
-    runner_pi[ubuntu-24.04-arm runner: Pi image and disk file]
+    worker_amd[ubuntu-26.04 runner: worker image for amd64, tested]
+    worker_arm[ubuntu-26.04-arm runner: worker image for arm64, tested]
+    runner_pc[ubuntu-26.04 runner: PC image and disk file]
+    runner_pi[ubuntu-26.04-arm runner: Pi image and disk file]
     registry[(Container registry, public: media-worker, worker-os-pc, worker-os-pi)]
     releases[(Release per published image, public: worker-os-pc.img.xz, worker-os-pi.img.xz)]
     artefact[(A pull request's artifacts: both disk files, 7 days)]
