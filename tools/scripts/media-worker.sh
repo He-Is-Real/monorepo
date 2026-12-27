@@ -14,7 +14,7 @@
 # it with Ctrl+C. Settings: IDENTITY_RENEW_HOURS (default 6), WORKER_IDENTITY_DIR, and
 # TRANSCRIBE_ENABLED (TC9): off on a PC unless set to `true` by hand, as a fallback or to test or
 # reproduce a bug (docs/runbooks/media.md, "Transcription on or off"); only then does this worker
-# pull transcribe-jobs, which the always-on Pi takes by default. Transcription also needs Podman:
+# pull transcribe-jobs, which the always-on Pi takes by default. Transcription also needs Podman 4.3+:
 # the speech recogniser is the image RECOGNISER_IMAGE (default the newest from main,
 # ghcr.io/he-is-real/media-recogniser:dev), pulled here at each start. A picture
 # video's files live in $XDG_RUNTIME_DIR (memory, readable by you only), removed when it stops.

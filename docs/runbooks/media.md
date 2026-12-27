@@ -340,8 +340,9 @@ namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
 `ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
 0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
 pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
-read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
+(`src/parakeet.ts`): as nobody (Podman maps that user to yours, so it can read the job's folder), no
+network, no container log (its output is the transcript), a read-only root, no capabilities, only the
+job's folder, read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
 guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
 and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
 moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
@@ -372,15 +373,16 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman (your system's
-  package), and pulls the recogniser image at each start (about 1.4 GB the first time;
+  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman 4.3 or later (your system's
+  package), run as your own user with subordinate ids (a line for you in `/etc/subuid` and `/etc/subgid`), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
+  disk again for the copy Podman makes when a version first runs;
   `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
   `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
   `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
   off. While both the Pi and the PC have it on they share the jobs, first come first served: to
   reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image
-  refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
+- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image,
+  or a Podman that can't start it, refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
   later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
   worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
   three times at most from one worker, then left open for the resends). Restart the worker after
