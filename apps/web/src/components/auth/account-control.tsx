@@ -324,6 +324,7 @@ function useFixtureKeptWords(
     () => (owner && apiUserUrl ? apiUser(apiUserUrl, e2eFixtureToken) : null),
     [owner, apiUserUrl],
   );
+  useForgetOthersShareStorage(owner !== undefined, owner);
   useKeptWords(owner, api);
 }
 

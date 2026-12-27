@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react';
 import { goToTermsInPage } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
 import { getShareItem, onlyOnPage, shareKeysOf } from '@/lib/share-storage';
+import { onSendNow, sendNow, startAfresh, tried } from './draft-retry';
 import { onLeftBehind, track, underway } from './draft-sends';
 import { type Sent, sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
@@ -19,7 +20,8 @@ import { shareApi } from './share-api';
  * browser's own "Leave site?" question; no words of our own (browsers show only theirs). Moving
  * between the site's pages stays in the page and Back is left alone: neither asks.
  *
- * When the browser is back online, on any page, each kept draft is sent by itself with the usual
+ * When the browser is back online, when a failed save's next try is due (draft-retry.ts), and when
+ * a page opens with words not tried yet, on any page, each kept draft is sent by itself with the usual
  * save (`sendKept`: its version, never overwriting; a story not created yet is created, once);
  * one changed elsewhere stays kept, and the share page asks to reload when it is carried on. The
  * draft the share flow has open is its own to send (draft-online.ts), and every save of a draft
@@ -110,33 +112,56 @@ export function useShareOpen(draftId: string | null) {
   }, [me, draftId]);
 }
 
-/** Sends `owner`'s kept drafts, one at a time, each as that draft's only save (draft-sends.ts). */
+/**
+ * Sends `owner`'s kept draft `id` as that draft's only save (draft-sends.ts), unless the share
+ * flow has it open. `afresh`: as the first of a new set of tries (draft-retry.ts).
+ */
+async function sendOne(
+  api: ApiUser,
+  owner: string,
+  id: string | null,
+  alive: { current: boolean },
+  afresh: boolean,
+) {
+  if (!alive.current || isOpenInShare(id)) return;
+  // Already being saved (an earlier "online", the share page's save, the notice's Try
+  // again): this one waits for it. If it then failed while the browser is online again (this
+  // reconnect came during it), this one sends what is still kept; refused as changed
+  // elsewhere, it stays for the share page.
+  const under = underway(owner, id);
+  const ended = under
+    ? await under.then(
+        (r) => r,
+        () => null,
+      )
+    : null;
+  if ((ended as Sent | null)?.outcome === 'changed') return;
+  if (!alive.current || !navigator.onLine || underway(owner, id)) return;
+  if (afresh) startAfresh(owner, id);
+  // A failure leaves that draft kept, for the next time.
+  await track(owner, id, sendKept(shareApi(api), owner, id, alive)).catch(
+    () => undefined,
+  );
+}
+
+/** Back online: `owner`'s kept drafts, one at a time, each with a new set of tries. */
 async function sendAll(
   api: ApiUser,
   owner: string,
   alive: { current: boolean },
 ) {
-  const calls = shareApi(api);
+  const ids = draftsToSend(owner);
+  // None's next try goes beside these.
+  for (const id of ids) if (!isOpenInShare(id)) startAfresh(owner, id);
+  for (const id of ids) await sendOne(api, owner, id, alive, true);
+}
+
+/** Sends at once `owner`'s words not tried yet since they were typed, or since the page loaded. */
+async function sendUntried(owner: string, alive: { current: boolean }) {
   for (const id of draftsToSend(owner)) {
-    if (!alive.current) return;
-    if (isOpenInShare(id)) continue;
-    // Already being saved (an earlier "online", the share page's save, the notice's Try
-    // again): this one waits for it. If it then failed while the browser is online again (this
-    // reconnect came during it), this one sends what is still kept; refused as changed
-    // elsewhere, it stays for the share page.
-    const under = underway(owner, id);
-    const ended = under
-      ? await under.then(
-          (r) => r,
-          () => null,
-        )
-      : null;
-    if ((ended as Sent | null)?.outcome === 'changed') continue;
-    if (!alive.current || !navigator.onLine || underway(owner, id)) continue;
-    // A failure leaves that draft kept, for the next time.
-    await track(owner, id, sendKept(calls, owner, id, alive)).catch(
-      () => undefined,
-    );
+    await underway(owner, id)?.catch(() => undefined);
+    if (alive.current && navigator.onLine && !tried(owner, id))
+      sendNow(owner, id);
   }
 }
 
@@ -174,6 +199,9 @@ export function useKeptWords(
     const online = () => {
       if (api) void sendAll(api, owner, alive);
     };
+    const stopSending = onSendNow((who, id) => {
+      if (who === owner && api) void sendOne(api, owner, id, alive, false);
+    });
     // Back from the page loaded on purpose (the browser's back-forward cache): ask again.
     const back = () => {
       onPurpose = false;
@@ -181,16 +209,26 @@ export function useKeptWords(
     // A share page's save answered after the page was put out of sight (a story made, words
     // saved): what that page still had is kept on this device, and sent from here while online.
     const stopHearing = onLeftBehind((who) => {
-      if (who === owner && navigator.onLine) online();
+      if (who === owner) void sendUntried(owner, alive);
     });
     window.addEventListener('beforeunload', ask);
     window.addEventListener('online', online);
     window.addEventListener('pageshow', back);
     return () => {
       stopHearing();
+      stopSending();
       window.removeEventListener('beforeunload', ask);
       window.removeEventListener('online', online);
       window.removeEventListener('pageshow', back);
     };
   }, [owner, api]);
+  // A page loaded in full, or come to by a link: words never sent go now (REQ-SAV-010).
+  useEffect(() => {
+    if (!owner || !api) return;
+    void sendUntried(owner, {
+      get current() {
+        return signedIn === owner;
+      },
+    });
+  }, [owner, api, pathname]);
 }

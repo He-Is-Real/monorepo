@@ -11,7 +11,8 @@ import { useWhenStale } from './draft-stale';
 import { type KeptChanges, useKeptChanges } from './draft-kept';
 import { useCatchUp } from './draft-catch-up';
 import { idOf } from './draft-known';
-import { useSaveWhenOnline } from './draft-online';
+import { type SavesByItself, useSaveByItself } from './draft-online';
+import { startAfresh } from './draft-retry';
 import { type UnsentNotice, useUnsent } from './draft-unsent';
 import {
   canCreate,
@@ -60,8 +61,8 @@ import {
  *   (REQ-SAV-001): nothing is merged or overwritten. The text on screen stays until they press
  *   Reload, which puts the server's latest version on the page and keeps this page's unsaved
  *   title and text beside it, in "Your unsaved changes" (REQ-SAV-006, DH8; draft-kept.ts).
- * - Kept changes are saved by themselves when the browser is back online (REQ-SAV-007, DH1;
- *   draft-online.ts).
+ * - Kept changes are saved by themselves when the browser is back online, and a save that failed
+ *   on our side is tried again (REQ-SAV-007, REQ-SAV-009; draft-online.ts, draft-retry.ts).
  */
 
 export type { SubmitAttempt } from './draft-storage';
@@ -94,7 +95,7 @@ export type StaleOutcome =
    */
   | 'overtaken';
 
-export interface Draft {
+export interface Draft extends SavesByItself {
   draftId: string | null;
   /** Shown again while a send of this draft by a page's resend ends: no edits (draft-catch-up.ts). */
   catchingUp: boolean;
@@ -382,6 +383,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             resend.current &&
             navigator.onLine
           ) {
+            startAfresh(owner, idOf(owner, state.current));
             again.current = true;
             continue;
           }
@@ -417,7 +419,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, isCurrent, saveOnce, showRead, token, away.watch]);
+  }, [commit, isCurrent, owner, saveOnce, showRead, token, away.watch]);
 
   /** Saves once typing pauses: each call starts the pause again. */
   const saveSoon = useCallback(() => {
@@ -433,6 +435,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       // Asked to reload: the text stays on screen, and nothing is saved until then.
       if (conflict.current) return;
       setStatus(s.draftId ? 'saving' : 'unsaved');
+      startAfresh(owner, idOf(owner, s));
       saveSoon();
     },
     [commit, owner, saveSoon],
@@ -633,7 +636,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [commit, owner],
   );
 
-  useSaveWhenOnline({ state, conflict, resend, flush });
+  const byItself = useSaveByItself({ owner, state, conflict, resend, flush });
   const hold = { owner, state, alive, catching, conflict, commit };
   const caught = useCatchUp({ ...hold, setStatus, load, flush });
   wait.current = caught.waiting;
@@ -663,6 +666,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     error,
     errorReference,
     noAnswer,
+    ...byItself,
     themesChanged,
     agreementNeeded,
     update,

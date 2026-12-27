@@ -5,12 +5,12 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ApiUserProblem, ApiUserUnavailable } from '@/lib/api-user';
 import { MAX_TRIES } from '@/lib/retries';
 import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
 import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
+import { passesByItself, startAfresh, stopTrying } from './draft-retry';
 import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
@@ -64,14 +64,6 @@ export interface UnsentNotice {
 
 /** The quiet tries after "Share my …" share at most this long, in all (REQ-SHR-169, DH11). */
 export const QUIET_MS = 10_000;
-
-/**
- * Whether a failed save may pass by itself (no answer, a server error, the database restarting),
- * so it is tried again quietly; a refusal is not (REQ-ERR-038).
- */
-const passesByItself = (err: unknown): boolean =>
-  err instanceof ApiUserUnavailable ||
-  (err instanceof ApiUserProblem && err.status >= 500);
 
 /** What a send of a kept copy ended with; `last` is that copy as it ended (id, version, saved). */
 export type Sent = (
@@ -282,6 +274,11 @@ export function useUnsent(
       });
       pageSaves.add(run);
       return track(owner, id, run)
+        .then((ok) => {
+          // Refused as changed elsewhere: only Reload goes on (REQ-SAV-001).
+          if (conflict.current) stopTrying(owner, state.current.draftId);
+          return ok;
+        })
         .catch((err: unknown) => {
           failed.current = err;
           if (id) failedOf.current.set(id, err);
@@ -291,7 +288,7 @@ export function useUnsent(
           if (cancel.current === mine) cancel.current = null;
         });
     },
-    [owner, resend, state],
+    [conflict, owner, resend, state],
   );
 
   /**
@@ -384,6 +381,8 @@ export function useUnsent(
         clearTimeout(timer);
         budget.current = null;
       }
+      // Those were its three tries (REQ-ERR-033): the notice's Try again starts afresh.
+      if (!sent && id) stopTrying(owner, id);
       if (still()) leftUnsent(sent, over);
     },
     [another, conflict, ended, hold, leftUnsent, owner, resend, state],
@@ -398,6 +397,7 @@ export function useUnsent(
       await under.catch(() => undefined);
       return;
     }
+    startAfresh(owner, id);
     const run = hold(id, sendKept(api, owner, id, alive));
     try {
       const sent = await run;

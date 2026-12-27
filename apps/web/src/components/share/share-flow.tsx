@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { backWithoutAgreeing } from '@/components/consent/consent-prompts';
-import { type Account, type ApiUser, ApiUserProblem } from '@/lib/api-user';
+import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
@@ -20,12 +20,8 @@ import {
 import { MediaStep, useChosenVideo } from './media-step';
 import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
-import {
-  type MyStory,
-  shareApi,
-  type SubmissionLimits,
-  type ThemeCategory,
-} from './share-api';
+import { shareApi } from './share-api';
+import { type Loaded, useRefreshedLimits } from './share-loaded';
 import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
@@ -91,18 +87,6 @@ export function ShareFlow({
  */
 const openAt = (editable: boolean | null): Step | null =>
   editable === null ? null : editable ? 'write' : 'done';
-
-type Loaded =
-  | { state: 'loading' }
-  | { state: 'failed' }
-  | {
-      state: 'ready';
-      account: Account;
-      limits: SubmissionLimits;
-      themes: ThemeCategory[];
-      drafts: MyStory[];
-      askConsent: boolean;
-    };
 
 function SignedInFlow({
   api,
@@ -264,23 +248,14 @@ function SignedInFlow({
     if (!visit.current || !backWithoutAgreeing()) void start(); // else left as it was
   }, [start]);
 
-  // After an upload is counted, and back on Choose: the numbers shown and the drafts listed
-  // follow together, so a draft this tab made is offered to carry on even when it filled the
-  // open drafts (the old ones stay if this fails).
-  const refreshLimits = useCallback(
-    () =>
-      void Promise.all([calls.limits(), calls.openDrafts()])
-        .then(([limits, drafts]) =>
-          setLoaded((l) =>
-            l.state === 'ready' ? { ...l, limits, drafts } : l,
-          ),
-        )
-        .catch(() => undefined),
-    [calls],
-  );
-  useEffect(() => {
-    if (step === 'choose' && moved.current) refreshLimits();
-  }, [step, refreshLimits]);
+  const refreshLimits = useRefreshedLimits({
+    calls,
+    step,
+    moved,
+    draftId: draft.draftId,
+    loaded,
+    setLoaded,
+  });
 
   // A chosen theme was deleted meanwhile: the list is read again to choose from. Answers
   // the list read, or null if it couldn't be.

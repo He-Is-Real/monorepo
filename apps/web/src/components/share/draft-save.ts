@@ -275,7 +275,8 @@ export async function saveDraft({
         signal,
       );
     } catch (err) {
-      if (!alive.current) return false;
+      // Not the page's to show; thrown, so it is tried again if it may pass (draft-retry.ts).
+      if (!alive.current) throw err;
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
@@ -383,7 +384,8 @@ export async function saveDraft({
       );
       return saved(s, draftId, version, patch, sent);
     } catch (err) {
-      if (!alive.current || moved()) return false;
+      // As for a create: another page, or another draft, is open now.
+      if (!alive.current || moved()) throw err;
       return refused(err, draftId, retried);
     }
   };
@@ -494,10 +496,6 @@ export function saveFailure(err: unknown): {
         : null,
     message: needs
       ? 'Please agree to the latest version to save your story.'
-      : plainMessage(
-          err,
-          'Your story couldn’t be saved. Please try again.',
-          'Not saved yet. It will save when you’re back online.',
-        ),
+      : plainMessage(err, 'Your story couldn’t be saved. Please try again.'),
   };
 }
