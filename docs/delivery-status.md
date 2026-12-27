@@ -108,11 +108,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>The admin dashboard</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A view of background jobs for admins</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Community vetting</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Trusted members help check stories</td></tr>
-<tr><td nowrap><b>Background AI</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Transcripts, captions and summaries made automatically</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
+<tr><td nowrap><b>Transcription</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Transcripts, captions and summaries made automatically</td></tr>
+<tr><td colspan="4"><details><summary>8 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>Run the AI work on Joel’s machine, later on church hardware</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Speech-to-text runs on our own Raspberry Pi</td><td nowrap>✅ Done</td></tr>
 <tr><td>Rules that turn the Raspberry Pi's speech-to-text into a readable, timed transcript</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video and audio stories get a transcript and captions when sent for review</td><td nowrap>✅ Done</td></tr>
 <tr><td>Try captions on dev and give Joel the timings</td><td nowrap>✅ Done</td></tr>
@@ -121,7 +120,6 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Deleting a story also deletes its transcripts and captions</td><td nowrap>✅ Done</td></tr>
 <tr><td>A "Transcript" button on a story page shows its timed words</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Embeddable widgets</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Stories shown on other websites</td></tr>
 <tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>20%</td><td>The 24 existing testimonies brought in</td></tr>
 <tr><td colspan="4"><details><summary>8 to do and 2 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
@@ -129,8 +127,8 @@ On a phone, scroll the table sideways to see it all.
 <tr><td><i>7 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>25%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
-<tr><td colspan="4"><details><summary>20 to do and 7 done</summary><table>
+<tr><td nowrap><b>Go live</b></td><td nowrap>🟡 Being built</td><td>22%</td><td>The real heisreal.today site replaces Squarespace</td></tr>
+<tr><td colspan="4"><details><summary>24 to do and 7 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Connect the heisreal.today domain and the real sign-in service</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Switch Stripe from test mode to real payments</td><td nowrap>⚪ To do</td></tr>
@@ -142,7 +140,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Have a person, ideally a lawyer, review how we count page views with the sign-in cookie</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Browser recordings stay in full HD (1080p) on the real site</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Move off Squarespace</td><td nowrap>⚪ To do</td></tr>
-<tr><td><i>10 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>14 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>7 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Emails</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Confirmation and result emails to storytellers</td></tr>
@@ -150,10 +148,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Confirmation, result and draft-deletion emails</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Being built</td><td>85%</td><td>Record a video or audio story straight in the browser</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 6 done</summary><table>
+<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Record a video or audio story straight in the browser</td></tr>
+<tr><td colspan="4"><details><summary>6 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Record video or audio on the share page, on a phone or a computer</td><td nowrap>✅ Done</td></tr>
 <tr><td>The privacy notice says a recording stays on the device until it is used</td><td nowrap>✅ Done</td></tr>
 <tr><td>On a computer, choose which camera and microphone to record with</td><td nowrap>✅ Done</td></tr>
@@ -188,6 +185,11 @@ On a phone, scroll the table sideways to see it all.
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Decide what AI moderation does</td><td nowrap>⚪ To do</td></tr>
+</table></details></td></tr>
+<tr><td nowrap><b>Phone sign-in</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Sign in on a phone by scanning a QR code on the computer</td></tr>
+<tr><td colspan="4"><details><summary>1 to do</summary><table>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 </table>
 
