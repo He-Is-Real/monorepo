@@ -43,9 +43,3 @@ misconfigurations:
     paths:
       - apps/media-worker/image/Containerfile
     statement: systemd restarts the container when either program in it stops, not a HEALTHCHECK
-  # Not a service: the media worker runs it once per job, with a time limit, and reads its exit
-  # code (apps/media-worker/src/parakeet.ts).
-  - id: DS-0026
-    paths:
-      - apps/media-worker/recogniser/Containerfile
-    statement: a command that runs once per job and exits, with nothing to health-check

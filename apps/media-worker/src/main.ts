@@ -98,7 +98,7 @@ async function main() {
     defaultPicture,
     port,
     appApiToken,
-    recogniser: recogniserSetting,
+    recogniserScript,
   } = workerSettings();
   const audience = writerUrl.origin;
 
@@ -132,10 +132,10 @@ async function main() {
     defaultPicture,
   });
   // Transcription (TC9): only with a recogniser that can run here (parakeet.ts readyRecogniser).
-  const transcriber = recogniserSetting
+  const transcriber = recogniserScript
     ? new SoundTranscriber({
         bunny,
-        recogniser: await readyRecogniser(recogniserSetting),
+        recogniser: await readyRecogniser(recogniserScript),
         workDir,
       })
     : null;

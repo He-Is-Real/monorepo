@@ -1,12 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { isImageName } from './parakeet';
 import { isPicture } from './render';
 
 const LIBRARY = /^[0-9]{1,12}$/;
 const NAME = /^[A-Za-z0-9_-]{1,255}$/;
 
-/** The media worker's settings (tools/scripts/media-worker.sh sets them), checked at start-up. */
+/** The media worker's settings (image/start.sh or tools/scripts/media-worker.sh sets them), checked at start-up. */
 export interface WorkerSettings {
   project: string;
   account: string;
@@ -20,56 +19,32 @@ export interface WorkerSettings {
   port: number;
   appApiToken: string;
   /**
-   * With transcription on (TRANSCRIBE_ENABLED, TC9), where the speech recogniser is (parakeet.ts);
-   * null with it off. Dapr then also loads the transcribe-jobs component (dapr/transcribe/) and the
+   * With transcription on (TRANSCRIBE_ENABLED, TC9), the path of recognise.py (parakeet.ts); null
+   * with it off. Dapr then also loads the transcribe-jobs component (dapr/transcribe/) and the
    * worker asks for that topic too.
    */
-  recogniser: RecogniserSetting | null;
+  recogniserScript: string | null;
 }
 
 /**
- * The recogniser's image, run with Podman (RECOGNISER_IMAGE: a developer's PC,
- * tools/scripts/media-worker.sh), or recognise.py inside the worker image (RECOGNISER_SCRIPT:
- * worker machines, apps/media-worker/image/).
+ * TRANSCRIBE_ENABLED (TC9): unset is off; anything but `true` or `false` stops the start-up, so a
+ * typo never takes jobs. With it on, RECOGNISER_SCRIPT names recognise.py inside the worker image
+ * (image/start.sh): a worker that can't recognise speech would take transcribe jobs off the queue
+ * only to fail them.
  */
-export type RecogniserSetting = { image: string } | { script: string };
-
-/**
- * TRANSCRIBE_ENABLED (TC9, Joel 2026-12-12: "allow transcription on pc as a manual fallback or
- * testing/ bug reproduction option but by default in dev transcription is only on the pi"): unset
- * is off; anything but `true` or `false` stops the start-up, so a typo never takes jobs. With it
- * on, exactly one recogniser must be named, RECOGNISER_IMAGE or RECOGNISER_SCRIPT: a worker that
- * can't recognise speech would take transcribe jobs off the queue only to fail them.
- */
-export function recogniserSetting(
-  env: NodeJS.ProcessEnv,
-): RecogniserSetting | null {
+function recogniserScriptSetting(env: NodeJS.ProcessEnv): string | null {
   const value = env['TRANSCRIBE_ENABLED'];
   if (value === undefined || value === '' || value === 'false') return null;
   if (value !== 'true') {
     throw new Error('TRANSCRIBE_ENABLED must be true or false');
   }
-  const image = env['RECOGNISER_IMAGE'];
   const script = env['RECOGNISER_SCRIPT'];
-  if (image && script) {
+  if (!script || !isAbsolute(script) || !existsSync(script)) {
     throw new Error(
-      'TRANSCRIBE_ENABLED is true, but both RECOGNISER_IMAGE and RECOGNISER_SCRIPT are set: name one recogniser',
+      'TRANSCRIBE_ENABLED is true, but RECOGNISER_SCRIPT (the speech recogniser) is not an existing absolute path',
     );
   }
-  if (script) {
-    if (!isAbsolute(script) || !existsSync(script)) {
-      throw new Error(
-        'TRANSCRIBE_ENABLED is true, but RECOGNISER_SCRIPT (the speech recogniser) is not an existing absolute path',
-      );
-    }
-    return { script };
-  }
-  if (!image || !isImageName(image)) {
-    throw new Error(
-      'TRANSCRIBE_ENABLED is true, but RECOGNISER_IMAGE (the speech recogniser) is missing or malformed',
-    );
-  }
-  return { image };
+  return script;
 }
 
 function setting(
@@ -113,7 +88,7 @@ export function workerSettings(
   const port = Number(setting(env, 'APP_PORT', /^[0-9]{2,5}$/));
   // Dapr's sidecar sends it with every call; the server refuses anything without it.
   const appApiToken = setting(env, 'APP_API_TOKEN', /^[A-Za-z0-9_-]{32,}$/);
-  const recogniser = recogniserSetting(env);
+  const recogniserScript = recogniserScriptSetting(env);
   return {
     project,
     account,
@@ -124,6 +99,6 @@ export function workerSettings(
     defaultPicture,
     port,
     appApiToken,
-    recogniser,
+    recogniserScript,
   };
 }

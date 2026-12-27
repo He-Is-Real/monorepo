@@ -112,19 +112,19 @@ describe('a transcribe job’s sound and speech', () => {
     expect(await readdir(workDir)).toEqual([]);
   });
 
-  it('says the recogniser is unavailable, not that the file failed, when Podman can’t run it (REQ-TRN-018)', async () => {
+  it('says the recogniser is unavailable, not that the file failed, when it can’t be started (REQ-TRN-018)', async () => {
     const transcriber = new SoundTranscriber({
       bunny: bunny({ status: 4, availableResolutions: '360p' }),
       workDir,
       fetcher: zone([]).fetcher,
       recogniser: {
         recognise: async () => {
-          throw new RecogniserUnavailable('podman_125');
+          throw new RecogniserUnavailable('ENOENT');
         },
       },
     });
     await expect(transcriber.transcribe(VIDEO, links)).resolves.toEqual({
-      unavailable: 'podman_125',
+      unavailable: 'ENOENT',
     });
     expect(await readdir(workDir)).toEqual([]);
   });

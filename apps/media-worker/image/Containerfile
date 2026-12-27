@@ -5,7 +5,8 @@
 #   - the media worker (Node 24 LTS, the pruned webpack build from apps/media-worker/dist);
 #   - ffmpeg 6 or later with libx264, WebP and JPEG, for audio stories' picture videos;
 #   - the speech recogniser (PTR1): Python 3.12, recognise.py, the pinned onnx-asr and onnxruntime
-#     wheels, and the Parakeet and Silero model files, as in ../recogniser/;
+#     wheels, and the Parakeet and Silero model files (../recogniser/), as the owner's Pi test ran
+#     them;
 #   - Dapr's sidecar, daprd, copied from Dapr's own image, pinned by digest.
 #
 # start.sh starts the worker and daprd together, as tools/scripts/media-worker.sh does on a PC.
@@ -35,8 +36,8 @@ RUN corepack enable \
 # certificate's renewal without a restart (compat/go-auth, docs/runbooks/media.md).
 FROM docker.io/daprio/daprd:1.19.3@sha256:fdc1337c9e237cb5ff5a4fe394221b79d7456cee96de6440b35d7845f636a997 AS dapr
 
-# The runtime: the recogniser's own base (Python 3.12 on Debian 13), so its wheels are the ones
-# the recogniser image and the owner's Pi test use. Keep it the same as ../recogniser/Containerfile.
+# The runtime: Python 3.12 on Debian 13, the only line the recogniser's pinned wheels
+# (../recogniser/requirements.txt) are checked for, and the one the owner's Pi test used.
 FROM docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
@@ -59,7 +60,7 @@ RUN set -eux; \
     rm /tmp/encoders /tmp/decoders
 
 # The recogniser: its pinned wheels (version and sha256) and its model files (Hugging Face
-# commit and sha256), the same files as the recogniser image. Only what runs stays (REQ-DIR-036):
+# commit and sha256). Only what runs stays (REQ-DIR-036):
 # no pip, no pip cache, no requirements file; pnpm and the build stay in the first stage, and
 # only the built .js files are copied, without source maps or tests.
 COPY recogniser/requirements.txt /opt/recogniser/requirements.txt
