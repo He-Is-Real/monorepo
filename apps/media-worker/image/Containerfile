@@ -68,7 +68,8 @@ RUN set -eux; \
       -r /opt/recogniser/requirements.txt; \
     ORT_DISABLE_TELEMETRY=1 python3 -I -c "import onnx_asr, onnxruntime, py3langid"; \
     rm /opt/recogniser/requirements.txt; \
-    python3 -m pip uninstall -q -y --root-user-action=ignore pip
+    python3 -m pip uninstall -q -y --root-user-action=ignore pip; \
+    rm -r /usr/local/lib/python3.12/ensurepip
 COPY recogniser/fetch-models.sh /tmp/fetch-models.sh
 RUN sh /tmp/fetch-models.sh && rm /tmp/fetch-models.sh
 COPY recogniser/recognise.py /opt/recogniser/recognise.py
