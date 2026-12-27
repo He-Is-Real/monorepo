@@ -72,6 +72,40 @@ for (const [file, workflow] of Object.entries(workflows)) {
   }
 }
 
+// No workflow needs the run's token for git: the repository is public, and every other use passes it
+// to its own step.
+// A local action can live in any folder, and GitHub ignores case in an action's owner and name.
+const actions = Object.fromEntries(
+  execFileSync('git', ['ls-files', 'action.y*ml', '**/action.y*ml'], {
+    cwd: repo,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean)
+    .map((f) => [f, load(join(repo, f))]),
+);
+test('every checkout in every workflow and local action keeps its token off disk', () => {
+  assert.ok(Object.keys(actions).length > 0);
+  let checkouts = 0;
+  for (const [file, { jobs, runs }] of Object.entries({
+    ...workflows,
+    ...actions,
+  })) {
+    for (const [name, { steps }] of Object.entries(jobs ?? { runs })) {
+      for (const { uses, with: inputs } of steps ?? []) {
+        if (!/^actions\/checkout@/i.test(uses ?? '')) continue;
+        checkouts++;
+        assert.equal(
+          inputs?.['persist-credentials'],
+          false,
+          `${file}: ${name}: a checkout without persist-credentials: false`,
+        );
+      }
+    }
+  }
+  assert.ok(checkouts > 0);
+});
+
 // Dev's staff test accounts (apps/dev-seed/src/app/staff.ts): whoever knows an address can sign in
 // as it, and this repository's logs and artifacts are public.
 test('dev-behavioural-tests.yml: masks both staff test addresses before the tests, and uploads nothing', () => {
@@ -229,13 +263,9 @@ describe('security-scan.yml', () => {
     }
   });
 
-  test('it uses no Trivy action and keeps the checkout token off disk', () => {
-    for (const { uses, with: inputs } of steps) {
-      if (!uses) continue;
+  test('it uses no Trivy action', () => {
+    for (const { uses = '' } of steps)
       assert.doesNotMatch(uses, /aquasecurity/i);
-      if (uses.startsWith('actions/checkout@'))
-        assert.equal(inputs?.['persist-credentials'], false);
-    }
   });
 
   test('each scanner is downloaded by its pinned version and checked against its checksum before it runs', () => {
