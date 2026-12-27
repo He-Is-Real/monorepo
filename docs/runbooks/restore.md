@@ -22,7 +22,8 @@ gs://heisreal-<env>-db-backups/surrealdb/heisreal-main-<YYYYMMDDTHHMMSSZ>.surql
 ```
 
 The job signs in as the read-only `backup` login and can only create files, never read or
-overwrite older ones. Files are deleted after 30 days. They hold Article 9 data (people's
+overwrite older ones. Files are deleted after 23 days, and a developer can bring a
+deleted one back for 7 more days (the bucket's soft delete). They hold Article 9 data (people's
 testimonies): download them only to your own machine, and delete them when you're done.
 
 ```mermaid
@@ -157,43 +158,103 @@ states, the legal texts.
 ### 7. Replay erasures since the backup
 
 A backup still holds people who deleted their account after it was taken. api-user logs every
-erasure with internal ids only (`Erased user:<id> (<reason>); N deletion(s) queued`, as JSON, so
-the text is in `jsonPayload.message`). Find those since the backup's time:
+erasure (`action` is `account.erase`).
+
+**Use only a backup less than 29 days old, by the time in its file name.** The logs are kept for 30 days. For
+an older backup, the erasures made just after it are gone from the logs, so those people would come back.
+A nightly file is deleted before it gets that old, but one brought back from the soft delete can be older.
+Check the age again when you run the searches below: a backup can pass 29 days while you work.
+
+If no newer backup will do, stop before the site opens again and ask the owner.
+
+Find every erasure from 30 minutes before the time in the backup's file name. The file is named after the
+export ends, so this covers erasures made while it ran:
 
 ```bash
+PROJECT=heisreal-dev              # the project the backup came from
+DB_URL=http://127.0.0.1:18000     # these three name the restored database, never the old one
+DB_NS=heisreal
+DB_NAME=main
+
 gcloud logging read 'resource.labels.service_name="api-user"
-  AND (jsonPayload.message:"Erased user:" OR textPayload:"Erased user:")
-  AND timestamp>="2026-11-22T02:30:00Z"' --project heisreal-dev \
-  --format='value(timestamp,jsonPayload.message,textPayload)'
+  AND jsonPayload.action="account.erase"
+  AND timestamp>="2026-11-22T02:00:00Z"' --project "$PROJECT" \
+  --format='value(timestamp,jsonPayload.erasure.user_record,jsonPayload.erasure.reason,jsonPayload.user.id,jsonPayload.ref)'
 ```
 
-api-user's older lines (before it logged JSON, e.g. 7 November 2026) are plain text in
-`textPayload`, so the search looks in both.
+Each line is the time, the person's record, the reason, their Clerk id and the request's `ref`. A person who
+closed the page early has no Clerk id on that line: it is on the request's own event with the same `ref`. An
+erasure Clerk told us about (`clerk_user_deleted`) has none, and needs none.
+
+The nightly clean-up erases accounts that never agreed to the terms, and logs their ids in its own line:
+
+```bash
+gcloud logging read 'resource.labels.job_name="housekeeping"
+  AND jsonPayload.task="never-agreed-accounts"
+  AND jsonPayload.dryRun=false
+  AND timestamp>="2026-11-22T02:00:00Z"' --project "$PROJECT" \
+  --format='value(timestamp,jsonPayload.ids)'
+```
+
+For each id there, the replay below is `replay user:<id> terms_never_agreed`.
+
+**If the old database can still be read, use its list too.** api-user or the clean-up can stop after erasing
+someone and before logging it. Every erased person is still a row in the old database:
+`SELECT VALUE id FROM user WHERE status = 'deleted';`. Replay each one that neither search found, with the
+reason `account_deleted`; for people already erased in the backup, `replay` says there is nothing to erase.
+
+If the old database can't be read, the searches alone don't prove that everyone was found: ask the owner
+before the site opens again.
 
 For each one, erase the person again in the restored database. Only api-user's login may erase
 (root is refused on purpose), so sign in as api-user:
 
 ```bash
-AP="$(gcloud secrets versions access latest --secret=surreal-api-user-password --project=heisreal-dev)"
-TOKEN=$(curl -sS -X POST http://127.0.0.1:18000/signin -H 'Accept: application/json' \
-  -d "{\"ns\":\"heisreal\",\"db\":\"main\",\"ac\":\"svc\",\"name\":\"api_user\",\"secret\":\"$AP\"}" \
+AP="$(gcloud secrets versions access latest --secret=surreal-api-user-password --project="$PROJECT")"
+TOKEN=$(curl -sS -X POST "$DB_URL/signin" -H 'Accept: application/json' \
+  -d "{\"ns\":\"$DB_NS\",\"db\":\"$DB_NAME\",\"ac\":\"svc\",\"name\":\"api_user\",\"secret\":\"$AP\"}" \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 unset AP
 
-USER_ID=user:xxxxxxxx   # from the log line
-REASON=account_deleted  # the reason in brackets in the same log line
-CLERK=$(echo "SELECT VALUE clerkUserId FROM ONLY $USER_ID;" | copy | grep -v '^$' \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)[0])')
-curl -sS -X POST http://127.0.0.1:18000/sql -H 'Accept: application/json' \
-  -H "Authorization: Bearer $TOKEN" -H 'surreal-ns: heisreal' -H 'surreal-db: main' \
-  --data-binary "BEGIN TRANSACTION; fn::account::erase('$CLERK', '$REASON'); COMMIT TRANSACTION;"
+# Runs SQL as api-user and prints the last statement's result; fails if any statement did.
+as_api_user() {
+  curl -sSf -X POST "$DB_URL/sql" -H 'Accept: application/json' -H "Authorization: Bearer $TOKEN" \
+    -H "surreal-ns: $DB_NS" -H "surreal-db: $DB_NAME" --data-binary "$1" | python3 -c '
+import json, sys
+results = json.load(sys.stdin)
+if not results or any(r["status"] != "OK" for r in results):
+    sys.exit("The database refused it: " + json.dumps(results))
+print(results[-1]["result"] or "")'
+}
+
+# replay <person's record> <reason> [Clerk id], each from the log line. Any failure says FAILED.
+replay() {
+  local clerk
+  clerk=$(as_api_user "SELECT VALUE clerkUserId FROM ONLY $1;") ||
+    { echo "$1: FAILED to look them up" >&2; return 1; }
+  clerk=${clerk:-${3:-}}
+  if [ -z "$clerk" ]; then echo "$1: nothing in the copy to erase, and no Clerk id given"; return; fi
+  as_api_user "BEGIN TRANSACTION; fn::account::erase('$clerk', '$2'); COMMIT TRANSACTION;" > /dev/null ||
+    { echo "$1: FAILED to erase them" >&2; return 1; }
+  echo "$1: erased"
+}
+
+replay user:xxxxxxxx account_deleted user_xxxxxxxx
 ```
+
+Run it for every line, every id and everyone on the old database's list. On FAILED, stop and find out why: that person's account and stories are still in the
+copy.
 
 Use the reason from the log line. The first erasure logs before it works through its deletion
 queue, so with `account_deleted` the Clerk account deletion may never have finished; replaying with
 the same reason queues it again, and Clerk treats an account that's already gone as done. The
-person's video files are queued for deletion again; Bunny treats a missing video as done. Afterwards the user row is `status = 'deleted'` with no Clerk id or
-agreements, and there is one more `erasedIdentity` row.
+person's video files are queued for deletion again; Bunny treats a missing video as done. Afterwards the
+user row is `status = 'deleted'` with no Clerk id or agreements, and there is an `erasedIdentity` row that
+stops them being signed in again.
+
+A person who joined after the backup is not in the copy. With their Clerk id, `replay` still writes the
+`erasedIdentity` row, but queues nothing: for `account_deleted`, delete them in the Clerk dashboard if they
+are still there.
 
 On a drill with no erasures since the backup, try it on any test person in the copy to check the
 step still works.
@@ -213,18 +274,80 @@ Then update "Last drill" at the top of this file.
 
 Not drilled end to end yet; the drill covers each step except importing into a live instance.
 
-1. Stop writes to the database (through OpenTofu, like every cloud change).
-2. Pick the newest backup from before the problem.
+Steps 1 and 7 of the drill name dev's project and bucket: use the ones you are restoring.
+
+1. Take the site offline and stop writes to the database (through OpenTofu, like every cloud change). It
+   stays offline until step 7: the backup still holds the published stories of people who have since deleted
+   their account. In the same change set `housekeeping`'s `dry_run = true` in that environment's `gcp` root:
+   the nightly clean-up would delete files whose stories the backup doesn't have. Until step 8, never run the
+   job with `HOUSEKEEPING_DRY_RUN` overridden. Also in the same change:
+   - suspend the nightly backup (`suspend: true` in `infra/k8s/surrealdb/base/backup-cronjob.yaml`). A backup
+     of the restored database before step 5 is done would bring erased people back, under a new date;
+   - on dev, set `dev_database_reset = null` in the `cluster` root, and leave it so. A backup from before the
+     last reset doesn't record it, so the migration would wipe the restored database. Every deploy to dev also
+     puts the dummy data back: before this change goes in, turn off the "Dev behavioural tests" and "Reset dev
+     data" workflows (`gh workflow disable`), for as long as dev must keep the restored data.
+
+   Pausing stops new runs, not ones already started or queued. Wait until none is left, in this order (the
+   workflows and `dev-seed` are dev's only; `PROJECT` is the project you are restoring):
+
+   ```bash
+   for w in "Dev behavioural tests" "Reset dev data"; do    # prints the runs not finished yet
+     gh run list -R He-Is-Real/monorepo --all --workflow "$w" -L 50 --json status,url \
+       -q '.[] | select(.status != "completed") | .url'
+   done
+   for job in dev-seed housekeeping; do
+     gcloud run jobs executions list --job "$job" --region europe-west2 --project "$PROJECT"
+   done
+   # kubectl's context must be the cluster you are restoring.
+   kubectl --token="$(gcloud auth application-default print-access-token)" -n database get jobs
+   ```
+
+2. Pick the newest backup from before the problem, less than 29 days old by the time in its file name (the
+   drill's step 7 says why). The drill's step 1 lists and downloads the ones from the last 23 days. Only if none
+   of those will do, use "Bring back a deleted backup" below.
 3. Import it into a new, empty database on the instance (or a new instance), as above but against
-   the real endpoint, then point the services at it (OpenTofu). Never import over a database that has data.
-4. Replay every erasure logged since the backup's time (step 7). This is required: people who
-   deleted their account must stay deleted.
-5. Run the schema migration so the schema matches main. A plain cluster apply shows no diff
-   (the migrations haven't changed), so force the Job to run again:
+   the real endpoint. Never import over a database that has data.
+4. With the site still offline, point the services and the database Jobs at the restored database (OpenTofu).
+   The migration Job takes its namespace and database from `infra/k8s/surrealdb/base/settings.yaml` and its
+   address from its own manifest: left alone, it migrates the old database.
+5. Replay every erasure since the backup, from both searches and the old database's own list (the drill's step 7), with `DB_URL`, `DB_NS` and
+   `DB_NAME` set to the restored database: the old one may accept the same commands. This is required: people
+   who deleted their account must stay deleted.
+6. Check that step 1's changes are applied, then run the schema migration on the restored database so the schema matches main. A plain cluster apply shows
+   no diff if the migrations haven't changed, so force the Job to run again:
    `tools/scripts/tf.sh cluster plan -replace='module.cluster.kustomization_resource.migrate' -out=cluster.plan`,
-   read the plan, `tools/scripts/tf.sh cluster apply cluster.plan`, then check the new Job
-   completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`).
-6. Bring the services back and check the site.
+   read the plan (it must name the restored database), `tools/scripts/tf.sh cluster apply cluster.plan`, then
+   check the new Job completes ("Order: migrate, then deploy" in `infra/k8s/surrealdb/README.md`). Then
+   check on the restored database itself that main's newest schema change is there, and that
+   the backup's people and stories, apart from those erased in step 5, still are.
+7. Only when steps 5 and 6 have finished: bring the site back, check it, and turn the nightly
+   backup on again.
+8. Decide what happens to videos, audio and pictures uploaded after the backup. The clean-up's dry-run log
+   lists only part of them: a video or audio file appears once it is 48 hours old, each chore lists at most
+   `max_deletions` a run, and a picture with no row in the restored database is never listed or deleted. Then
+   set `dry_run` back to `false`: from the next night it deletes what it lists for good.
+
+### Bring back a deleted backup
+
+For 7 days after its deletion, a backup can be brought back. **Ask the owner first.** Bringing it back makes a new
+copy, and that copy can be recovered for 7 days after you delete it. Words that people deleted are then kept
+longer than the 30 days or so in REQ-DAT-052.
+
+```bash
+BUCKET=gs://heisreal-dev-db-backups      # the project you are restoring
+gcloud storage ls -l --soft-deleted "$BUCKET/surrealdb/"
+# Choose by the time in the file name, less than 29 days ago. Copy the name with its #number.
+FILE='heisreal-main-<YYYYMMDDTHHMMSSZ>.surql#<number>'
+gcloud storage restore "$BUCKET/surrealdb/$FILE" --if-generation-match=0   # refuses if a live file has the name
+```
+
+Download it as in the drill's step 1, with the name without `#number`. The bucket now shows today's date for the
+copy and would keep it 23 more days. Check that the download is complete, then delete the copy at once:
+
+```bash
+gcloud storage rm "$BUCKET/surrealdb/${FILE%%#*}"
+```
 
 ## Results of the last drill (2026-11-22)
 

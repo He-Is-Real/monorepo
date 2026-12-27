@@ -456,7 +456,7 @@ describe('result writer: transcripts and captions', () => {
 
     it('a transcript that arrives after approval puts its captions at Bunny at once, deleting any other language there (REQ-TRN-015, REQ-TRN-022)', async () => {
       const { story, video, job } = await sentAndReady();
-      // TC7: approved before its transcript. An earlier transcript left German captions.
+      // An Admin approved it before its transcript (TC21). An earlier transcript left German captions.
       await loadApproval(migrator, story);
       expect(await statusOf(migrator, story)).toBe('approved');
       stream.has.set(video, new Set(['de']));

@@ -213,6 +213,13 @@ test('any change in wave 1 goes to go-1; no change skips it', () => {
   );
 });
 
+// CI runs on main are never cancelled, so main can move during the CI wait and the run still passes.
+test('both checks that main has not moved run after the CI wait', () => {
+  assert.ok(go1.needs.includes('ci'), 'go-1');
+  assert.ok(workflow.jobs['go-2'].needs.includes('stage-gcp'), 'go-2');
+  assert.ok(workflow.jobs['stage-gcp'].needs.includes('ci'), 'stage-gcp');
+});
+
 test('dev applies wait for no approval: no job runs in a GitHub environment', () => {
   for (const [name, j] of Object.entries(workflow.jobs)) {
     assert.equal(j.environment, undefined, name);

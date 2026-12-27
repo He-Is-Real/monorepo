@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-158
+Next id: REQ-MOD-160
 
 ## Contents
 
@@ -127,14 +127,17 @@ Next id: REQ-MOD-158
   Why: what the Moderator watched is what gets published.
 - **REQ-MOD-089** An upload link can replace a video or audio file for an hour after it was signed, or signed again for a resumed upload, and a picture for 10 minutes. [DEC-5]
 - **REQ-MOD-090** While the system is still working on the story's files (for example an audio story's new picture video still being made), a Moderator can't approve: "media still being processed". [J6]
-- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, never within the upload link's time; the approval records that they skipped the wait. [G11]
-- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed. [G24]
-- **REQ-MOD-093** The waits hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
+- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed or has no transcript (REQ-TRN-015), never within the upload link's time; the approval records that they skipped the wait. [TC21]
+- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed or has no transcript. [TC21]
+- **REQ-MOD-093** The waits, the transcript's too (REQ-TRN-015), hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
 - **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
-- **REQ-MOD-097** If the video host can't answer the picture check within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
+- **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
+- **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
+  Why: what the Moderator saw is what gets published.
+- **REQ-MOD-159** When the review page opens while the video host can't name a file it shows, the page still opens, and approving or showing the story again is refused until the page has read it again. [SB43]
 - **REQ-MOD-098** When an approved story's media breaks, the system hides it, not un-approves it, and it comes back on its own when the same files work again. [D60]
 - **REQ-MOD-099** The approval records which video or audio file and which picture the Moderator reviewed; the story shows again only while it points at both, so after a new video or picture it stays hidden until a Moderator looks. [R12]
 - **REQ-MOD-150** When a published story's files stop being ready, or stop being the files that were reviewed, the site hides the story in that same moment. [J-2026-10-23-DB]

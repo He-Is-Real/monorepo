@@ -229,7 +229,7 @@ export class MediaJobsController {
   /**
    * A transcribe job's answer (TC1, TC13, TC16): the paragraphs, the detected language and the
    * captions. The transcript and the captions go onto the file's row with the job's end, in one
-   * transaction; then Bunny's captions are put right (a published story's go up at once, TC7).
+   * transaction; then Bunny's captions are put right (a published story's go up at once).
    * Bunny off or failing never fails the job: the nightly run repairs the captions (TC15 B).
    */
   @Post(':job/transcript')

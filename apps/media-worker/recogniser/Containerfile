@@ -8,10 +8,11 @@
 # same script, packages and models inside the worker image (../image/Containerfile, CWA-31). Keep
 # the base and requirements.txt the same in both.
 #
-# The media worker runs it once per transcribe job (src/parakeet.ts), with no network, a
-# read-only root and the job's folder read-only:
+# The media worker runs it once per transcribe job (src/parakeet.ts), as nobody, with no network,
+# a read-only root and the job's folder read-only:
 #
-#   podman run --rm --network=none --read-only --tmpfs /tmp <image> /in/sound.mp4
+#   podman run --rm --userns=keep-id:uid=65534,gid=65534 --network=none --read-only --tmpfs /tmp \
+#     <image> /in/sound.mp4
 #
 # and reads one JSON line from stdout (recognise.py). Everything it needs is in the image: the
 # Python packages, pinned by version and checksum (requirements.txt), and the model files,
@@ -19,7 +20,7 @@
 #
 # Python 3.12 (still a supported Python release line) on Debian 13, pinned by the multi-platform
 # index digest (`curl -sI` the registry's manifest with an index Accept header).
-FROM docker.io/library/python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today media worker speech recogniser (Parakeet TDT 0.6B v3 int8, onnx-asr)" \
@@ -32,11 +33,16 @@ RUN set -eux; \
     rm -rf /var/lib/apt/lists/*; \
     ffmpeg -hide_banner -version | head -n 1
 
+# Only what runs stays (REQ-DIR-036): no pip (nor the copy Python keeps in ensurepip), no pip
+# cache, no requirements file.
 COPY requirements.txt /app/requirements.txt
 RUN set -eux; \
     pip install --no-cache-dir --root-user-action=ignore --require-hashes --only-binary=:all: \
       -r /app/requirements.txt; \
-    ORT_DISABLE_TELEMETRY=1 python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"
+    ORT_DISABLE_TELEMETRY=1 python -c "import onnx_asr, onnxruntime, py3langid; print(onnxruntime.__version__)"; \
+    rm /app/requirements.txt; \
+    python -m pip uninstall -q -y --root-user-action=ignore pip; \
+    rm -r /usr/local/lib/python3.12/ensurepip
 
 # The models, by Hugging Face commit, each file checked (fetch-models.sh, shared with the worker
 # image).

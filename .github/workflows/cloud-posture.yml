@@ -1,0 +1,73 @@
+name: Cloud posture
+
+# Weekly, read-only: Prowler checks heisreal-dev's Google Cloud settings (SCN-4 A, owner
+# 26 December 2026; tools/scripts/cloud-posture.sh). The repository is public, so its logs and
+# artifacts are too: findings go only to the private bucket gs://heisreal-dev-posture, which only
+# developers can read, and never to this log, the summary or an artifact.
+#
+#   scan     schedule or Run workflow, on main only: signs in as ci-posture-scan, which reads
+#            settings, not contents (infra/terraform/modules/bootstrap/posture.tf) and may only add
+#            results to the bucket. Findings never fail it; a scan that broke, checked
+#            nothing or left a setting unread does.
+#   install  pull requests that change Prowler, its pins or its mute file: install it from the
+#            pinned hashes and check the mute file, exclusions and judgement list name real
+#            checks. No sign-in.
+
+on:
+  schedule:
+    - cron: '43 5 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - tools/prowler/**
+      - tools/scripts/cloud-posture.sh
+      - .github/workflows/cloud-posture.yml
+
+# Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
+permissions: {}
+
+concurrency:
+  group: cloud-posture-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # -eo pipefail: any failing command fails the step
+
+jobs:
+  scan:
+    # ci-posture-scan's gate also refuses any other branch (posture_gate.cel.tftpl).
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # 24.04 for its Python 3.12, which tools/prowler/requirements.txt is pinned for.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # keyless Google auth (ci-posture-scan)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/scripts/cloud-posture.sh install "$RUNNER_TEMP/prowler"
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/236063168938/locations/global/workloadIdentityPools/github/providers/github-actions
+          service_account: ci-posture-scan@heisreal-dev.iam.gserviceaccount.com
+      - env:
+          POSTURE_PROJECT: heisreal-dev
+          POSTURE_BUCKET: heisreal-dev-posture
+          POSTURE_RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: tools/scripts/cloud-posture.sh scan "$RUNNER_TEMP/prowler"
+
+  install:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tools/scripts/cloud-posture.sh install "$RUNNER_TEMP/prowler"
+      - run: tools/scripts/cloud-posture.sh check "$RUNNER_TEMP/prowler"

@@ -185,8 +185,11 @@ their fence (see "Transactions").
     pending or rejected, or "show again" from hidden) is refused while an upload link for the story's video,
     audio file or picture could still be used (its row's `at` or `renewedAt` plus the link's length,
     `fn::upload::link_lifetime`: 1 hour, a picture 10 minutes; `media_recently_uploaded:`, with the
-    time it can be approved) or a media job for those files is open (`media_still_processing:`). An
-    Admin may approve anyway while the media is still being processed: api-admin sets
+    time it can be approved) or a check or render job for those files is open
+    (`media_still_processing:`), or its video or audio file has no transcript
+    (`fn::story::transcript_wait`, TC21: `transcript_not_ready:` while its transcribe job may still be
+    answered, else `transcript_unavailable:`). An
+    Admin may approve anyway, except during the upload cooldown: api-admin sets
     `skippedMediaWait` (roles live in Clerk), which the database accepts only on a moderator's
     approval that the wait would refuse, and never for the upload cooldown (Joel
     2026-11-11: `media_recently_uploaded:` stands). The system's
@@ -279,12 +282,17 @@ their fence (see "Transactions").
 - **`storyFile`: one row per uploaded file.** Id = the Bunny video id or the picture's path
   (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
   only for system users).
-  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
-    the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and `transcript` (TC3), of
-    a file an approved story points at now.
-  - **`captions` (TC13, TC16):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
-    language (`fn::captions::valid`). Its own select rule: api-user, api-admin, workflow and
-    housekeeping only, never the person or the public read, even while the story is published.
+  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all, except as
+    below; everyone else the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and
+    `transcript` (TC3), of a file an approved story points at now.
+  - **`transcript` read (RR17):** its own select rule. The person, api-admin, workflow and
+    housekeeping always; everyone else, api-user's login included, only a file an approved story
+    points at now (the table's public rule). api-user reads a person's transcript in their own
+    session ("Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
+    picture fields) leaves the transcript as it was.
+  - **`captions` (TC13, TC16, RR17):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
+    language (`fn::captions::valid`). Its own select rule: api-admin, workflow and housekeeping
+    only, never api-user's login, the person or the public read, even while the story is published.
     Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
     with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
@@ -361,7 +369,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   drafts in the index moved published stories' scores. Specs: `story-search`.
 - **`mediaJob`** (media ready; Joel 2026-11-07, `media-worker-final.html` section 3): every
   media job, written before it is queued: `file` (the storyFile), `kind` (`check`, `render`,
-  `transcribe`: never waited for by an approval or counted as "a problem on our side", TC7),
+  `transcribe`: never counted as "a problem on our side"),
   `reasons` (`bunny_finished`, `bunny_failed`, `bunny_deleted`, `submitted`, `picture_changed`,
   `resent`, `rendered`), `queuedAt`, `sentAt`, `sends`, `failures`, `lastError` (a short code),
   `madeFile` (a render job's new Bunny video, made before its row; housekeeping never deletes it
@@ -522,14 +530,14 @@ After the commit api-user drains the queue (Bunny, picture folders, Clerk last, 
 sessions); a failure waits with backoff for the nightly housekeeping, and the answer is still `202`.
 What remains: the stub (id, `createdAt`, `status`) and the tombstone. There is no audit log
 (database review 2): who changed something last is on that row (`changedBy`, `publishedBy`). Each
-erasure logs internal ids only, which the restore runbook replays; backups age out after
-`backup_retention_days`.
+erasure logs internal ids only, which the restore runbook replays; backups age out as
+REQ-DAT-052 says.
 
 - **Race-safe for the linked tables only:** a write for an erased person is refused, even from a
   session opened before; a write overlapping erasure fails at commit; erasure losing that race is
   retried. Bunny and Clerk are application ordering.
-- **Accepted risk:** a compromised api-user login can erase anyone (destructive, not a
-  disclosure); the backup restores it and the erasure log keeps erased people erased.
+- **Accepted risk:** a stolen api-user login (REQ-DIR-026). After a restore, the erasure log keeps erased
+  people erased.
 
 Specs: `erasure`, `person-linked`, `concurrency`, api-user's `erasure`, `libs/auth`'s
 `clerk-session`.

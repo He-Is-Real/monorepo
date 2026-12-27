@@ -8,7 +8,12 @@ import {
   run,
   TestDatabase,
 } from './support/harness';
-import { approve, processed, submit } from './support/world';
+import {
+  approve,
+  MADE_UP_TRANSCRIPT,
+  processed,
+  submit,
+} from './support/world';
 
 /**
  * A story is exactly one of three types, each with one main part and one optional part,
@@ -618,6 +623,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
           width: 1080,
           height: 1920,
           lengthSeconds: 60,
+          transcript: MADE_UP_TRANSCRIPT,
         },
       ]);
     });

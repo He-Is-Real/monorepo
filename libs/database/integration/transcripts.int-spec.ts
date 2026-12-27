@@ -27,7 +27,7 @@ import {
 } from './support/world';
 
 /**
- * A story file's transcript (TC1, TC3, TC4, TC5, TC7, TC8): the shape the database keeps, who may
+ * A story file's transcript (TC1, TC3, TC4, TC5, TC8, TC21): the shape the database keeps, who may
  * write and read it, the transcribe job a story sent for review gets once its file is ready, and
  * the story's search words.
  */
@@ -62,7 +62,7 @@ describe('a story file’s transcript', () => {
   const publishedStory = async () => {
     const s = await videoStory();
     await submit(pat, s.story);
-    await processed(workflow, s.story);
+    await processed(workflow, s.story, { transcribed: false });
     await loadApproval(migrator, s.story);
     return s;
   };
@@ -336,12 +336,112 @@ describe('a story file’s transcript', () => {
           )
         )[0];
       const sam = await t.person('user_sam');
-      for (const db of [publicRead, sam, pat]) {
+      for (const db of [publicRead, sam, pat, apiUser]) {
         expect(await read(db)).not.toHaveProperty('captions');
       }
-      for (const db of [apiUser, admin, workflow, housekeeping]) {
+      for (const db of [admin, workflow, housekeeping]) {
         expect((await read(db))?.['captions']).toEqual(CAPTIONS);
       }
+    });
+  });
+
+  describe('the user API’s own login', () => {
+    const CAPTIONS = {
+      language: 'en',
+      vtt: 'WEBVTT\n\n00:00:00.000 --> 00:00:01.900\nI grew up by the sea.\n',
+    };
+    /** A video story sent for review, its file processed with a transcript and captions. */
+    const waitingStory = async () => {
+      const s = await videoStory();
+      await submit(pat, s.story);
+      await processed(workflow, s.story, { transcribed: false });
+      await run(
+        workflow,
+        `UPDATE type::record('storyFile', $video) SET transcript = $transcript,
+           captions = $captions RETURN NONE`,
+        { video: s.video, transcript: TRANSCRIPT, captions: CAPTIONS },
+      );
+      return s;
+    };
+    /** What api-user's login reads of the file: the whole row, and the paragraphs' texts. */
+    const readAsApiUser = async (video: string) => {
+      const [row] = await rows(
+        apiUser,
+        `SELECT * FROM type::record('storyFile', $video)`,
+        { video },
+      );
+      const [texts] = await rows(
+        apiUser,
+        `SELECT VALUE transcript.*.text FROM type::record('storyFile', $video)`,
+        { video },
+      );
+      return { row, texts };
+    };
+    /** The file's transcript and captions as stored, read by a system user. */
+    const kept = async (video: string) =>
+      (
+        await rows(
+          migrator,
+          `SELECT transcript, captions FROM type::record('storyFile', $video)`,
+          { video },
+        )
+      )[0];
+
+    it('reads a file’s transcript only while a published story uses it, as everyone does (REQ-TRN-012, REQ-ACS-012)', async () => {
+      const { story, video } = await waitingStory();
+      // Waiting for review: the file's other fields, but not its transcript.
+      let seen = await readAsApiUser(video);
+      expect(seen.row).toHaveProperty('person');
+      expect(seen.row).not.toHaveProperty('transcript');
+      expect(seen.texts ?? []).toEqual([]);
+
+      await loadApproval(migrator, story);
+      seen = await readAsApiUser(video);
+      expect(seen.row?.['transcript']).toEqual(TRANSCRIPT);
+      expect(seen.texts).toEqual(TRANSCRIPT.map((p) => p.text));
+
+      // Taken back to edit: no longer published.
+      await edit(pat, story);
+      seen = await readAsApiUser(video);
+      expect(seen.row).toHaveProperty('person');
+      expect(seen.row).not.toHaveProperty('transcript');
+      expect(seen.texts ?? []).toEqual([]);
+      expect(await kept(video)).toMatchObject({ transcript: TRANSCRIPT });
+    });
+
+    it('never reads a file’s captions: waiting for review, published or taken back to edit (REQ-TRN-021)', async () => {
+      const { story, video } = await waitingStory();
+      const captionsSeen = async () => {
+        const [row] = await rows(
+          apiUser,
+          `SELECT captions, captions.language AS language, captions.vtt AS vtt
+           FROM type::record('storyFile', $video)`,
+          { video },
+        );
+        return [row?.['captions'], row?.['language'], row?.['vtt']];
+      };
+      expect(await captionsSeen()).toEqual([undefined, undefined, undefined]);
+      await loadApproval(migrator, story);
+      expect(await captionsSeen()).toEqual([undefined, undefined, undefined]);
+      await edit(pat, story);
+      expect(await captionsSeen()).toEqual([undefined, undefined, undefined]);
+      expect(await kept(video)).toMatchObject({ captions: CAPTIONS });
+    });
+
+    it('updating a file it can’t read the transcript of leaves the transcript and captions as they were (REQ-TRN-011, REQ-TRN-013)', async () => {
+      const { story, video } = await waitingStory();
+      await edit(pat, story);
+      // A resumed upload renews the row on api-user's login (fn::upload::renew).
+      const [renewed] = await run(
+        apiUser,
+        `RETURN fn::upload::renew(type::record('story', $story), user:pat, $video)`,
+        { story, video },
+      );
+      expect(renewed).toBeTruthy();
+      expect(await kept(video)).toEqual({
+        transcript: TRANSCRIPT,
+        captions: CAPTIONS,
+      });
     });
   });
 
@@ -377,21 +477,12 @@ describe('a story file’s transcript', () => {
       expect(await transcribeJobs(encoding.video)).toEqual([]);
     });
 
-    it('never holds a moderator’s approval: a story is approved while its transcript is still coming (REQ-TRN-015)', async () => {
+    it('isn’t “a problem on our side” in the moderators’ list when it gives up', async () => {
       const { story, video } = await videoStory();
       await submit(pat, story);
-      await processed(workflow, story);
+      await processed(workflow, story, { transcribed: false });
       await checkedReady(video);
       expect(await transcribeJobs(video)).toEqual([{ reasons: ['submitted'] }]);
-      // Judged after the upload link has run out, as a moderator's approval an hour later is.
-      const [wait] = await rows(
-        migrator,
-        `LET $s = (SELECT * FROM ONLY type::record('story', $story));
-         RETURN fn::story::approval_wait($s, time::now() + 2h);`,
-        { story },
-      );
-      expect(wait).toBeUndefined();
-      // Nor does it count as "a problem on our side" if it gives up.
       await run(
         workflow,
         `UPDATE mediaJob SET doneAt = time::now(), outcome = 'gave_up', errorType = 'worker_error'

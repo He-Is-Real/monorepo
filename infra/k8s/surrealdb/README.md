@@ -318,7 +318,7 @@ it's redeployed:
 The CronJob runs at 02:30 London time, an hour before the housekeeping: it exports `heisreal/main` as `backup` and uploads
 `gs://<bucket>/surrealdb/heisreal-main-<timestamp>.surql` with a create-only PUT (the job can't
 read or overwrite earlier backups). Backups are Article 9 data: UK bucket, readable only by
-developers, deleted after 30 days, part of the GDPR erasure/retention map.
+developers, deleted after 23 days and recoverable for 7 more, part of the GDPR erasure/retention map.
 
 - **Back up now:** GKE: `terraform -chdir=infra/terraform/live/dev/cluster apply -var backup_run=<new id>`.
   Locally: `kubectl -n database create job --from=cronjob/surrealdb-backup backup-manual`.

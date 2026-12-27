@@ -15,6 +15,9 @@ import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
 import { clashOn, PLAIN_500 } from './database-clash';
 
+/** Starts with a digit, as some people's random ids do: as text, those are written in ⟨⟩. */
+const ADMIN_ID = '7admin';
+
 /**
  * The submission limits through api-admin's real AppModule on its own
  * login and a real SurrealDB, as /admin/limits calls them: read them with their version,
@@ -97,7 +100,11 @@ describe('submission settings (api-admin)', () => {
       database: t.database,
     });
     migrator = await t.migrator();
-    await createPeople(t, { admin: 'user_admin', moderator: 'user_moderator' });
+    await createPeople(t, {
+      [ADMIN_ID]: 'user_admin',
+      other_admin: 'user_otheradmin',
+      moderator: 'user_moderator',
+    });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SURREAL)
       .useValue(await t.service('api_admin'))
@@ -179,10 +186,10 @@ describe('submission settings (api-admin)', () => {
       await rows(migrator, `RETURN fn::upload::image_limits().maxBytes`),
     ).toEqual([1024 * 1024]);
     expect(await changedBy()).toEqual([
-      { by: 'admin', changedByRole: 'Admin' },
+      { by: ADMIN_ID, changedByRole: 'Admin' },
     ]);
     const again = (await (await read()).json()) as { changedBy: string };
-    expect(again.changedBy).toBe('admin');
+    expect(again.changedBy).toBe(ADMIN_ID);
   });
 
   it('refuses limits out of bounds or a minimum over its maximum, field by field, writing nothing (REQ-ADM-038, REQ-DAT-007, REQ-SHR-131)', async () => {
@@ -228,11 +235,16 @@ describe('submission settings (api-admin)', () => {
   it('two admins saving the same version at once: one is saved, the other gets 412 (REQ-SAV-001)', async () => {
     const [a, b] = await Promise.all([
       save({ ...DEFAULTS, openDraftsMax: 4 }, '"2"'),
-      save({ ...DEFAULTS, openDraftsMax: 5 }, '"2"'),
+      save({ ...DEFAULTS, openDraftsMax: 5 }, '"2"', as('user_otheradmin')),
     ]);
     expect([a.status, b.status].sort()).toEqual([200, 412]);
-    const winner = a.status === 200 ? 4 : 5;
-    expect(await stored()).toMatchObject({ openDraftsMax: winner, version: 3 });
+    const [draftsMax, by] =
+      a.status === 200 ? [4, ADMIN_ID] : [5, 'other_admin'];
+    expect(await stored()).toMatchObject({
+      openDraftsMax: draftsMax,
+      version: 3,
+    });
+    expect(await changedBy()).toEqual([{ by, changedByRole: 'Admin' }]);
   });
 
   it('a database clash is tried again, and one that outlasts its three tries is the plain 500, never "someone else changed the limits"', async () => {

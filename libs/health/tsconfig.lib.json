@@ -18,9 +18,6 @@
   "include": ["src/**/*.ts"],
   "references": [
     {
-      "path": "../secrets/tsconfig.lib.json"
-    },
-    {
       "path": "../roles/tsconfig.lib.json"
     },
     {

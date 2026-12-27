@@ -8,9 +8,11 @@ on:
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
 
+# A new push to a pull request cancels its older run. On main every merge has its own group, so its
+# run always finishes: the deploy waits for it (tofu-apply.yml, `ci`), and a red run names its merge.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NX_CACHE_DIRECTORY: .nx/cache
@@ -46,12 +48,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           filter: tree:0
           fetch-depth: 0
 
       # Uses the pnpm version from package.json "packageManager".
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -109,8 +112,11 @@ jobs:
           fi
           gitleaks git --config .gitleaks.toml --redact --no-banner --log-opts="$range"
 
-      # Base/head SHAs so `nx affected` only runs what a change touches.
+      # Base/head SHAs so `nx affected` only runs what a change touches. per-commit: on main, the newest
+      # earlier commit whose run passed; the default can pick a later commit, as runs on main overlap.
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          lookup-strategy: per-commit
 
       - run: pnpm nx format:check
       # The WIF condition gating tf-cluster-planner, against GitHub OIDC claim fixtures.
@@ -158,11 +164,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           filter: tree:0
           fetch-depth: 0
       # Uses the pnpm version from package.json "packageManager".
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -203,15 +210,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           filter: tree:0
           fetch-depth: 0
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
+        with:
+          lookup-strategy: per-commit
       # Always web=true or web=false; an Nx error fails the job (and so `main`).
       - id: affected
         run: |
@@ -254,8 +264,10 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -341,10 +353,12 @@ jobs:
     steps:
       - if: ${{ !cancelled() && needs.e2e.result == 'failure' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - if: ${{ !cancelled() && needs.e2e.result == 'failure' }}
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - if: ${{ !cancelled() && needs.e2e.result == 'failure' }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -385,11 +399,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # The description names its ticket, or says why there is none, says what happens to each risk whose marked
+  # code the change touches, and, when an agent wrote it, names the bugs left unfixed. It is read from GitHub rather than from the event, which keeps the old
+  # text, so editing the description and re-running this job is enough.
+  ticket-line:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The whole history, for the risk lines' merge base; trees load only as needed.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          filter: tree:0
+          fetch-depth: 0
+      # Its own step, so the scripts, which a pull request can change, never have the token.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/description.md"
+      - env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node tools/scripts/pr-ticket-line.mjs < "$RUNNER_TEMP/description.md"
+      # An agent says which bugs it found and left. Not asked of a fork: someone outside the team can't know of it.
+      - if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: node tools/scripts/pr-bugs-line.mjs < "$RUNNER_TEMP/description.md"
+      # Marked code needs "Risk: RISK-NNN kept" or "changed"; closing a ticket updates its risk entry.
+      - env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_REF: ${{ github.base_ref }}
+        run: node tools/scripts/pr-risk-line.mjs --base "origin/$BASE_REF" < "$RUNNER_TEMP/description.md"
+
   # The required check (protect-main requires `main`). Fails closed: `checks`, `docs` and `e2e-build` must
-  # pass; the browser jobs must pass when web is affected and may be skipped only when e2e-build
-  # said web=false.
+  # pass; `ticket-line` must pass on a pull request; the browser jobs must pass when web is affected and may
+  # be skipped only when e2e-build said web=false.
   main:
-    needs: [checks, docs, e2e-build, e2e, e2e-report]
+    needs: [checks, docs, ticket-line, e2e-build, e2e, e2e-report]
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
@@ -397,13 +446,16 @@ jobs:
       - env:
           CHECKS: ${{ needs.checks.result }}
           DOCS: ${{ needs.docs.result }}
+          EVENT: ${{ github.event_name }}
+          TICKET: ${{ needs.ticket-line.result }}
           BUILD: ${{ needs.e2e-build.result }}
           WEB: ${{ needs.e2e-build.outputs.web }}
           E2E: ${{ needs.e2e.result }}
           REPORT: ${{ needs.e2e-report.result }}
         run: |
-          echo "checks=$CHECKS docs=$DOCS e2e-build=$BUILD web=$WEB e2e=$E2E e2e-report=$REPORT"
+          echo "checks=$CHECKS docs=$DOCS ticket-line=$TICKET e2e-build=$BUILD web=$WEB e2e=$E2E e2e-report=$REPORT"
           [ "$CHECKS" = success ] && [ "$DOCS" = success ] && [ "$BUILD" = success ] || exit 1
+          [ "$TICKET" = success ] || { [ "$EVENT" != pull_request ] && [ "$TICKET" = skipped ]; } || exit 1
           case "$WEB" in
             true) [ "$E2E" = success ] && [ "$REPORT" = success ] ;;
             false) [ "$E2E" = skipped ] && [ "$REPORT" = skipped ] ;;

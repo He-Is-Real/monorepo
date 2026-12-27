@@ -1,5 +1,6 @@
-# Nightly SurrealDB exports (Article 9 data): UK only, private, deleted after
-# backup_retention_days so GDPR erasure completes within that window.
+# Nightly SurrealDB exports (Article 9 data): UK only, private. A backup is deleted after
+# backup_retention_days, then stays recoverable for the soft delete's 7 days. An erased story is
+# gone from the backups after both: about 30 days (REQ-DAT-052). Changing either changes that total.
 
 resource "google_storage_bucket" "backups" {
   project                     = var.project_id
@@ -17,6 +18,10 @@ resource "google_storage_bucket" "backups" {
     action {
       type = "Delete"
     }
+  }
+
+  soft_delete_policy {
+    retention_duration_seconds = 604800 # 7 days
   }
 }
 

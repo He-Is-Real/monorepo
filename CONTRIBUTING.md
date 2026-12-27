@@ -8,6 +8,9 @@ Thanks for your interest in He Is Real Today.
 first, and wait for a maintainer to agree it's wanted before writing code. Pull requests without a
 linked issue will be closed.
 
+Our own tickets are in a private repository, so a check asks for a line you may not have a number for.
+Write `No ticket: public issue #<number>` in the description, with your issue's number.
+
 ## What happens to your pull request
 
 - Only members of the `@He-Is-Real/developers` team can push to this repository or merge.
@@ -46,7 +49,8 @@ opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renov
   "Pending Approval" and tick its box. Renovate opens the PR on its next run; review it and merge
   it like any other. nx and NestJS majors each come as one PR for the whole family.
 - **Never offered:** Node majors (LTS only, chosen by hand; 24 now) and `@types/node` majors,
-  which follow Node.
+  which follow Node; and Python after 3.12 for the media images, whose pinned packages are checked
+  for 3.12 only.
 
 ## Security
 

@@ -71,6 +71,6 @@ These lines say what we build with today. None is a promise to users; the behavi
 ## Accepted risks
 
 - **REQ-DIR-025** One database node, in production too. [BE-8]
-- **REQ-DIR-026** If the user API's own database login were stolen, it could delete anyone's account. Accepted: the backup restores it, and nothing is disclosed. [BE-7]
+- **REQ-DIR-026** If the user API's own database login were stolen, it could delete anyone's account. Accepted: last night's backup restores accounts and written stories, but not videos, pictures or sign-ins; an attacker could also read account ids and agreement dates, but no unpublished story's words. [J-2026-12-26e]
 - **REQ-DIR-027** A page left open when its account is deleted can still read what is left for up to five minutes; it can write nothing. [BE-7]
 - **REQ-DIR-028** The database's own owner login and the backup login are trusted: the owner could remove the database's guards, and the backup reads everything. [BE-7]

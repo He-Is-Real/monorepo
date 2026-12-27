@@ -1,0 +1,12 @@
+# Checks whose MANUAL result asks a person to judge a setting Prowler did read
+# (tools/scripts/cloud-posture.sh). Any other MANUAL result means a setting could not be read, and
+# fails the run. Add a check only after reading its code in the pinned Prowler: every MANUAL it
+# gives must come from a read that worked.
+
+# MANUAL for a GKE node with more than one network interface, which GKE may need; Prowler read the
+# instance (prowler/providers/gcp/services/compute/compute_instance_single_network_interface).
+compute_instance_single_network_interface
+# MANUAL for an App Engine version on the flexible environment or an unparsed PHP runtime; Prowler
+# read the version (services/appengine/appengine_version_php_runtime_supported). We don't use App
+# Engine.
+appengine_version_php_runtime_supported

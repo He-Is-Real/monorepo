@@ -177,14 +177,14 @@ export interface BunnyOrigins {
   player: string;
   /** The two picture hosts (Stream's and our images zone), where set. */
   pictures: string[];
-  /** The images storage zone's S3 host, where the share page uploads pictures, if set. */
+  /** The images storage zone's S3 host, if set: the share page uploads pictures to it, and the review page shows them from it. */
   storage: string | undefined;
 }
 
 /**
  * The Bunny addresses the browser loads from, for the page policy (proxy.ts), set by OpenTofu
  * per environment: `BUNNY_STREAM_CDN_URL` and `BUNNY_IMAGES_CDN_URL` (pictures) and
- * `BUNNY_STORAGE_URL` (picture uploads). Each is an origin as for `apiUserUrl()`. e2e only
+ * `BUNNY_STORAGE_URL` (picture uploads, and the review page's pictures). Each is an origin as for `apiUserUrl()`. e2e only
  * (`E2E_FIXTURES=true`): `E2E_BUNNY_PLAYER_URL` puts the stub's player in place of Bunny's.
  */
 export function bunnyOrigins(): BunnyOrigins {

@@ -12,4 +12,5 @@
 DEFINE ACCESS OVERWRITE clerk ON DATABASE TYPE RECORD
   WITH JWT ALGORITHM RS256 KEY $clerk_jwt_public_key
   AUTHENTICATE (SELECT VALUE id FROM user WHERE clerkUserId = $token.sub AND status != 'deleted' LIMIT 1)[0]
+  -- risk: RISK-003 (an open page reads for up to 5 minutes after erasure)
   DURATION FOR SESSION 5m;

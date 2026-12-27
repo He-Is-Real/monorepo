@@ -18,15 +18,16 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 ## Models
 
-- Builders run on Claude Opus 5.5, medium effort, fast mode.
+- Builders run on Claude Opus 5.6, medium effort.
 - Research and decision-doc writing without code run on Claude Fable 5.2, medium effort. Logging and
-  tracing work, research included, runs on Opus 5.5.
+  tracing work, research included, runs on Opus 5.6.
 - Reviews run on Gemini 4 Carbon (High), with the reviewing-a-pull-request skill. Start it through T3's
-  `delegate_task` with `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon-high" }`.
-- When Antigravity has run out of tokens, reviews run on Codex gpt-6.1-sol, medium effort, started through
-  `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.1-sol" }`, until Antigravity
+  `delegate_task` with
+  `target: { providerInstanceId: "antigravity", model: "gemini-4-carbon", options: { thought_level: "high" } }`.
+- When Antigravity has run out of tokens, reviews run on Codex gpt-6.2-sol, medium effort, started through
+  `delegate_task` with `target: { providerInstanceId: "codex", model: "gpt-6.2-sol" }`, until Antigravity
   works again.
-- When the reviewer cannot complete a review for another reason, Claude Opus 5.5 at high effort reviews
+- When the reviewer cannot complete a review for another reason, Claude Opus 5.6 at medium effort reviews
   that scope, or only the part that was not reviewed.
 - An agent without the Claude plugins (for example Gemini) gets the plugin content it needs from you: a link
   or the copied text.
@@ -50,14 +51,25 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 - Each review round is a new task that carries the original brief, earlier findings, the responses and any
   unresolved objection.
-- A reviewer finding that would change the database, the API or behaviour is a question for the owner, not
-  an instruction to a builder.
+- A reviewer finding that would change the database, the API, behaviour or a risk is a question for the owner,
+  not an instruction to a builder.
 
 ## Merging
 
 - Merge without asking when the reviewer reports no blocking finding, the pipeline is green, and every
-  database, API or behaviour change is one the owner approved and the pull request does not go beyond.
+  database, API, behaviour or risk change is one the owner approved and the pull request does not go beyond.
   Squash-merge the reviewed commit, deploy to dev, report afterwards.
+- Before you merge, every bug in the review, blocking or not, and in the builder's report is fixed or has a ticket, and
+  the pull request's line `Bugs found and not fixed:` names those left (the triaging-bugs skill).
+- A change from outside the team waits for a person, however small it is (WORK-032). It is one when the pull
+  request's author, or the author of any of its commits, is not in the team, or when you can't tell:
+  - The team: `gh api orgs/He-Is-Real/teams/developers/members --jq '.[].login'`.
+  - The pull request's author: `gh api repos/He-Is-Real/monorepo/pulls/<number> --jq '.user.login'`.
+  - The commits' authors: `gh api --paginate repos/He-Is-Real/monorepo/pulls/<number>/commits --jq '.[].author.login // "unknown"'`.
+- For such a change, pass on the agent's findings and ask for the review. Merge when a person on the team tells
+  you they reviewed the latest commit, and only that commit: `gh pr merge --squash --match-head-commit <sha>`.
+- A Renovate pull request that doesn't merge itself waits for a person too (`CONTRIBUTING.md`).
+- A pull request with an open question under "Needs human input" waits for the answer.
 - Ask the owner before merging when the pull request holds a choice only the owner can make, has a critical
   blocker, or touches production or real data.
 
@@ -72,13 +84,13 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 
 ## Threads and hand-off
 
-- After reading a builder's or reviewer's result, settle its thread, so the owner's list shows only live
+- After reading a builder's or reviewer's result, and once every bug in it is fixed or has a ticket, settle its thread, so the owner's list shows only live
   work.
 - Report progress to the owner at milestones, in short plain words.
 - Near 300,000 tokens of context, or after many rounds, hand off without asking: update the local handoff
   file, start a fresh coordinator that reads it, give the owner the new link and go idle.
 - When a coordinator thread stops and every resume fails at once with "Insufficient context allowance",
-  save its pending answers to the handoff file, switch that same thread to Claude Opus 5.5 at medium effort
+  save its pending answers to the handoff file, switch that same thread to Claude Opus 5.6 at medium effort
   and send the message again. Do not start a fresh coordinator for this: it re-reads its context and fails
   the same way.
 - After a handoff, the old coordinator settles its own thread once it has no running work and has passed on
@@ -89,4 +101,4 @@ private project repo at `context/private-agent-notes.md`: read that file when yo
 ## Check
 
 Before going idle: no builder or reviewer of yours is still running unseen, every finished thread is
-settled, and the handoff file lists every open pull request with its head commit and state.
+settled, every bug found in your threads is fixed or has a ticket, and the handoff file lists every open pull request with its head commit and state.

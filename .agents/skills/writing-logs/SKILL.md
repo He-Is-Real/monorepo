@@ -15,7 +15,7 @@ description: >
 
 Based on [loggingsucks.com](https://loggingsucks.com/) (Boris Tane) and Joel's logging decisions
 in `../project/context/research/logging.html`. Every point is decided; if something new comes up that the rules below don't
-cover, don't invent an answer: ask Joel.
+cover, don't invent an answer: ask the owner.
 
 ## The idea in one line
 
@@ -63,7 +63,7 @@ then }`, written with `writeRetryLimit` (`@heisreal/logging/event`), carrying th
    allowlist in `libs/logging/src/tracing.ts` (`SPAN_ATTRIBUTES`: route pattern, method, status,
    outcome, error type and code, query name, outside service and method, job name, cold start
    and uptime) leaves the process, with no trace state. Never an IP, email, user agent, URL query, search term, story text, token, cookie or
-   the id of a person or story; a new attribute needs Joel's decision. The website's Next.js spans
+   the id of a person or story; a new attribute needs the owner's decision. The website's Next.js spans
    pass through the same allowlist. The request span is hand-made only until
    `@opentelemetry/instrumentation-nestjs-core` supports NestJS 12 (libs/logging README, "Tracing").
 8. **No sampling (Joel 24 Nov).** Every event is kept, for 30 days. Deleting an account doesn't remove its log events; they age out after 30 days (LGG-4). Don't add sampling
@@ -312,6 +312,6 @@ without dashes>"` for Cloud Run's line (the trace field that follows a request e
 - Search events: their own `event: "search"`, no `ref` or session/token hash; terms plain, who
   searched only as `hs1:` hashes, never plain; the route's own event has no terms.
 - No hand-made spans beyond the wide event's, no automatic instrumentations, no new
-  span attribute without Joel.
+  span attribute without the owner's decision.
 - Outside calls timed; errors as fields; `ref` present (except on search events).
 - Log sending can't throw or block.

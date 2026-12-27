@@ -31,7 +31,7 @@ const VALUES: { icon: IconName; title: string; text: string }[] = [
   {
     icon: 'heart',
     title: 'Not for profit',
-    text: 'A UK-based not-for-profit organisation. Charity registration pending in England and Wales.',
+    text: 'Registered charity in England and Wales, number 1218169.',
   },
 ];
 

@@ -720,7 +720,7 @@ describe('browse API over the dev dataset', () => {
         `LET $old = story:seed_v03.mediaFile.*;
          CREATE type::record('storyFile', $guid) CONTENT object::extend(
            $old.{ story, person, format, contentType, sizeBytes, storyVersion, width, height,
-             lengthSeconds, processing },
+             lengthSeconds, processing, transcript },
            { thumbnailPath: $guid + '/thumbnail.jpg', at: time::now() - 1d });
          UPDATE story:seed_v03 SET mediaFile = type::record('storyFile', $guid);`,
         { guid: GUID },

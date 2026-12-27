@@ -31,17 +31,26 @@ export const NOTE_MAX = 2000;
  * story's current status entry and the files the review page showed, never the edit number
  * (background work changes the version without changing what was reviewed, and a picture video
  * replaces the file without it). Sent back in `If-Match` as an opaque tag.
+ * `media` and `image` are the files' ids, which a file replaced at the video host keeps, so the tag
+ * also carries the fingerprints of what the page showed (SB43; story-media.ts). Not signed: opening
+ * the story gives any moderator a current tag, so making one up gains them nothing.
  */
-export interface Reviewed {
+export interface Reviewed extends Fingerprints {
   entry: string;
   media: string | null;
   image: string | null;
 }
 
+/** The SHA-256 of each file the review page showed; null: it has none, or couldn't be read. */
+export interface Fingerprints {
+  mediaHash: string | null;
+  imageHash: string | null;
+}
+
 export function reviewTag(r: Reviewed): string {
-  return Buffer.from(JSON.stringify([r.entry, r.media, r.image])).toString(
-    'base64url',
-  );
+  return Buffer.from(
+    JSON.stringify([r.entry, r.media, r.image, r.mediaHash, r.imageHash]),
+  ).toString('base64url');
 }
 
 /**
@@ -60,7 +69,7 @@ export function parseReviewTag(
     ) as unknown;
     if (
       Array.isArray(parts) &&
-      parts.length === 3 &&
+      parts.length === 5 &&
       typeof parts[0] === 'string' &&
       parts[0] !== '' &&
       parts.slice(1).every((p) => p === null || typeof p === 'string')
@@ -69,6 +78,8 @@ export function parseReviewTag(
         entry: parts[0],
         media: parts[1] as string | null,
         image: parts[2] as string | null,
+        mediaHash: parts[3] as string | null,
+        imageHash: parts[4] as string | null,
       };
     }
   } catch {
@@ -76,6 +87,15 @@ export function parseReviewTag(
   }
   return 'invalid';
 }
+
+/** The story, or a file it shows, isn't what the moderator reviewed. */
+export const storyChanged = () =>
+  new ProblemException(
+    HttpStatus.PRECONDITION_FAILED,
+    'stale_version',
+    'Precondition failed',
+    'This story changed since you opened it',
+  );
 
 const invalid = (pointer: string, message: string) =>
   new BadRequestException({
@@ -100,7 +120,7 @@ export function parseNote(body: unknown, field: string): string {
   return note;
 }
 
-/** Approve and Show again: `approveAnyway` (Admin only) skips the processing wait. */
+/** Approve and Show again: `approveAnyway` (Admin only) skips the waits for processing and the transcript. */
 export function parseAnyway(body: unknown): boolean {
   if (body === undefined || body === null) return false;
   if (typeof body !== 'object' || Array.isArray(body)) {
@@ -145,12 +165,7 @@ export function decisionProblem(err: unknown): unknown {
     });
   }
   if (message.includes('moderation_cmd:changed')) {
-    return new ProblemException(
-      HttpStatus.PRECONDITION_FAILED,
-      'stale_version',
-      'Precondition failed',
-      'This story changed since you opened it',
-    );
+    return storyChanged();
   }
   if (/\bmedia_recently_uploaded:/.test(message)) {
     return new ConflictException({
@@ -163,6 +178,18 @@ export function decisionProblem(err: unknown): unknown {
     return new ConflictException({
       code: 'media_still_processing',
       message: 'The story’s files are still being processed',
+    });
+  }
+  if (/\btranscript_not_ready:/.test(message)) {
+    return new ConflictException({
+      code: 'transcript_not_ready',
+      message: 'The story’s transcript is still being made',
+    });
+  }
+  if (/\btranscript_unavailable:/.test(message)) {
+    return new ConflictException({
+      code: 'transcript_unavailable',
+      message: 'The story’s transcript couldn’t be made',
     });
   }
   if (isMediaNotReadyError(err)) {

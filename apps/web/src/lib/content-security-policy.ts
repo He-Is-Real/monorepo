@@ -31,8 +31,8 @@ export interface PolicySources {
  *   `'unsafe-inline'` styles, which it writes at run time.
  * - Stripe's Buy Button on /donate: its script and frames, `hooks.stripe.com` frames and
  *   `api.stripe.com` calls (Stripe's list for Stripe.js). Its payment page opens on its own.
- * - Bunny: the player's frames, our two picture hosts, and uploads to Stream
- *   (`video.bunnycdn.com`) and to our storage host. `blob:` pictures and video are the share
+ * - Bunny: the player's frames, our two picture hosts and, on the review page, our storage host's
+ *   pictures; uploads to Stream (`video.bunnycdn.com`) and to our storage host. `blob:` pictures and video are the share
  *   page's previews of a person's own files.
  * - Fonts are our own build files. The browser calls api-user and api-admin, never
  *   api-public-read (web's server does).
@@ -65,6 +65,8 @@ export function buildPolicy(s: PolicySources): string {
       'data:',
       'https://img.clerk.com',
       ...s.bunny.pictures,
+      // The review page shows a story's picture as it is stored.
+      s.bunny.storage,
     ],
     'media-src': ["'self'", 'blob:'],
     'font-src': ["'self'"],

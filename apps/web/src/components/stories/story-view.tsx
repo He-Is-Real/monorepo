@@ -90,26 +90,91 @@ export type StoryContent = Pick<
 >;
 
 /**
+ * The row under a story's media: the heart at its start, Share and the Transcript button at its
+ * end. Nothing when the page has none of them.
+ */
+function Toolbar({
+  heart,
+  share,
+  transcript,
+  written,
+}: {
+  heart?: React.ReactNode;
+  share?: React.ReactNode;
+  transcript: boolean;
+  written: boolean;
+}) {
+  if (!heart && !share && !transcript) return null;
+  return (
+    <div
+      className={`${COLUMN} flex flex-wrap items-center gap-2 border-b border-border py-3 ${heart ? 'justify-between' : 'justify-end'} ${written ? 'mt-8' : ''}`}
+    >
+      {heart}
+      {transcript ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {share}
+          <TranscriptButton />
+        </div>
+      ) : (
+        share
+      )}
+    </div>
+  );
+}
+
+/** A video or audio story's player and the row under it, with its transcript if it has one. */
+function Player({
+  audio,
+  media,
+  toolbar,
+  transcript,
+}: {
+  audio: boolean;
+  media: React.ReactNode;
+  toolbar: React.ReactNode;
+  transcript: PublicStory['transcript'];
+}) {
+  if (!transcript) {
+    return (
+      <>
+        {media}
+        {toolbar}
+      </>
+    );
+  }
+  return (
+    <StoryTranscript
+      paragraphs={transcript}
+      format={audio ? 'audio' : 'video'}
+      media={media}
+      toolbar={toolbar}
+    />
+  );
+}
+
+/**
  * A story's article, from the mockups' story pages: the public story page's and, through the
  * same parts, the moderators' review page (M3 plan PR 1), so moderators see what the public
  * will. Video and audio: the player first, then the title, then the person's own text. Written:
  * a centred header, the description as a pull quote, then the text. `dateLine` says when
- * ("Shared …"); `toolbar` sits under the media (the public page's heart and Share); `after`
+ * ("Shared …"); `heart` and `share` are the public page's, in the row under the media; `after`
  * follows the text; `speedMenu` turns on the player's playback-speed menu. `transcript`: the
- * file's paragraphs, beside or under the player (the public page only, REQ-TRN-014); its
- * `toolbar` holds the TranscriptButton.
+ * paragraphs of a video or audio story's file, beside or under the player on both pages
+ * (REQ-TRN-014, REQ-TRN-024); its button joins that row. A written story never shows one.
  */
 export function StoryArticle({
   story,
   dateLine,
-  toolbar,
+  heart,
+  share,
   after,
   speedMenu = false,
   transcript,
 }: {
   story: StoryContent;
   dateLine: React.ReactNode;
-  toolbar?: React.ReactNode;
+  heart?: React.ReactNode;
+  share?: React.ReactNode;
   after?: React.ReactNode;
   speedMenu?: boolean;
   transcript?: PublicStory['transcript'];
@@ -120,6 +185,15 @@ export function StoryArticle({
     ...(story.bylineName?.trim() || story.title),
   ][0]?.toUpperCase();
   const media = <StoryMedia story={story} speedMenu={speedMenu} />;
+  const spoken = !written && transcript?.length ? transcript : null;
+  const toolbar = (
+    <Toolbar
+      heart={heart}
+      share={share}
+      transcript={Boolean(spoken)}
+      written={written}
+    />
+  );
 
   return (
     // One centred column at every width. The reading column (max-w-measure, Joel 2026-10-24) holds
@@ -160,19 +234,12 @@ export function StoryArticle({
           </>
         ) : (
           <>
-            {transcript?.length ? (
-              <StoryTranscript
-                paragraphs={transcript}
-                format={story.primaryFormat === 'audio' ? 'audio' : 'video'}
-                media={media}
-                toolbar={toolbar}
-              />
-            ) : (
-              <>
-                {media}
-                {toolbar}
-              </>
-            )}
+            <Player
+              audio={story.primaryFormat === 'audio'}
+              media={media}
+              toolbar={toolbar}
+              transcript={spoken}
+            />
             <header className={`${COLUMN} mt-8`}>
               <Heading level={1} id={`story-${story.id}`}>
                 {story.title}
@@ -227,13 +294,10 @@ export function StoryView({
   /** Staff-only controls the browser fills in (Take down), after the story's text. */
   staff?: React.ReactNode;
 }) {
-  const written = story.primaryFormat === 'written';
-  // Video and audio stories whose file has a transcript (REQ-TRN-014).
-  const transcript = written ? null : story.transcript;
   return (
     <StoryArticle
       story={story}
-      transcript={transcript}
+      transcript={story.transcript}
       dateLine={
         <>
           Shared{' '}
@@ -242,21 +306,8 @@ export function StoryView({
           </time>
         </>
       }
-      toolbar={
-        <div
-          className={`${COLUMN} flex flex-wrap items-center justify-between gap-2 border-b border-border py-3 ${written ? 'mt-8' : ''}`}
-        >
-          <StoryHeart storyId={story.id} />
-          {transcript?.length ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <ShareMenu title={story.title} />
-              <TranscriptButton />
-            </div>
-          ) : (
-            <ShareMenu title={story.title} />
-          )}
-        </div>
-      }
+      heart={<StoryHeart storyId={story.id} />}
+      share={<ShareMenu title={story.title} />}
       after={
         <>
           {staff}

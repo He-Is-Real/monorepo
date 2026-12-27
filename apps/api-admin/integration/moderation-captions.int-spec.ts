@@ -27,7 +27,7 @@ import {
 } from '@heisreal/story-cards/captions';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { STORY_FOLDERS } from '../src/app/moderation/story-media';
+import { STORY_PICTURES } from '../src/app/moderation/story-media';
 
 /** Bunny's captions, in memory: what each video has, every upload; `down` fails every call. */
 class FakeCaptions implements BunnyCaptions {
@@ -178,10 +178,10 @@ describe('moderation: captions at Bunny follow the decision (api-admin)', () => 
       .useValue('test-project')
       .overrideProvider(MediaUrls)
       .useValue(new MediaUrls(null))
-      // Bunny Stream off: the approval's picture check is skipped (story-media.ts).
+      // Bunny Stream off: the approval's checks of the files are skipped (story-media.ts).
       .overrideProvider(BUNNY_STREAM)
       .useValue(null)
-      .overrideProvider(STORY_FOLDERS)
+      .overrideProvider(STORY_PICTURES)
       .useValue(null)
       .overrideProvider(BUNNY_CAPTIONS)
       .useValue(captions)

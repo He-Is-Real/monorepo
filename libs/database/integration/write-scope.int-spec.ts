@@ -1,6 +1,13 @@
 import type { Surreal } from 'surrealdb';
 import { rows, run, TestDatabase } from './support/harness';
-import { answered, approve, buildWorld, statusOf, step } from './support/world';
+import {
+  answered,
+  approve,
+  buildWorld,
+  MADE_UP_TRANSCRIPT,
+  statusOf,
+  step,
+} from './support/world';
 
 /**
  * Write scope (review round 1, finding 3): field-level write scope on `story`.
@@ -98,7 +105,9 @@ describe('write scope on story fields (D41)', () => {
       await run(
         workflow,
         `UPDATE storyFile:vidorig SET thumbnailPath = 'vidorig/thumbnail_1.jpg',
-           lengthSeconds = 93, width = 1080, height = 1920, processing = 'ready'`,
+           lengthSeconds = 93, width = 1080, height = 1920, processing = 'ready',
+           transcript = $transcript`,
+        { transcript: MADE_UP_TRANSCRIPT },
       );
       expect(await file()).toMatchObject({
         story: 'story:bob_pending',
@@ -190,6 +199,7 @@ describe('write scope on story fields (D41)', () => {
             width,
             height,
             lengthSeconds,
+            transcript: MADE_UP_TRANSCRIPT,
           },
         },
       ];

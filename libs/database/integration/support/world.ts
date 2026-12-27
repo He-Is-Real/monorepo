@@ -164,16 +164,26 @@ export async function statusOf(
   return found as unknown as string;
 }
 
+/** A made-up transcript, as the transcript step would store one (REQ-TRN-007). */
+export const MADE_UP_TRANSCRIPT = [
+  { startMs: 0, text: 'This is a made-up transcript for a test.' },
+];
+
 /**
  * M7 processing as workflow will record it: the story's video or audio file and its
  * picture `ready`, with the facts processing found (a video's size and length; an audio file's
  * length and its thumbnail, by default the site's 1280 x 720 default audio thumbnail, with that
- * picture's size). Approval and publishing are refused until then. Answers the files' rows.
+ * picture's size), and the video or audio file's transcript (`transcribed: false` leaves it out, for
+ * a file still to be transcribed). Approval and publishing are refused until then. Answers the
+ * files' rows.
  */
 export async function processed(
   workflow: SurrealQueryable,
   id: string,
-  { durationSeconds = 60 }: { durationSeconds?: number } = {},
+  {
+    durationSeconds = 60,
+    transcribed = true,
+  }: { durationSeconds?: number; transcribed?: boolean } = {},
 ): Promise<Row[]> {
   const results = await run(
     workflow,
@@ -184,10 +194,15 @@ export async function processed(
        height = height ?? (IF format = 'video' { 1920 } ELSE { 720 }),
        thumbnailPath = IF format = 'audio' {
          thumbnailPath ?? (record::id(id) + '/thumbnail_0a1b2c3d.jpg') } ELSE { thumbnailPath },
+       transcript = transcript ?? $transcript,
        thumbnailOf = $s.image.file) };
      LET $i = IF $s.image != NONE { (UPDATE ONLY $s.image.file SET processing = 'ready') };
      RETURN [$m, $i].filter(|$f| $f != NONE);`,
-    { id, durationSeconds },
+    {
+      id,
+      durationSeconds,
+      transcript: transcribed ? MADE_UP_TRANSCRIPT : undefined,
+    },
   );
   await answered(workflow, id);
   return results.at(-1) as Row[];

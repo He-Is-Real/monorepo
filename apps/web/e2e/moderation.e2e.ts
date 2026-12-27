@@ -368,6 +368,47 @@ test.describe('moderation', () => {
     ).toHaveCount(0);
   });
 
+  for (const { session, approve, show } of [
+    {
+      session: 'transcript-wait',
+      approve:
+        'The transcript is still being made. Try again in a few minutes.',
+      show: 'The transcript is still being made. Try again in a few minutes.',
+    },
+    {
+      session: 'no-transcript',
+      approve:
+        'The transcript couldn’t be made, so only an Admin can approve it.',
+      show: 'The transcript couldn’t be made, so only an Admin can show it again.',
+    },
+  ])
+    test(`a Moderator can’t approve or show again without the transcript, an Admin can: ${session} (REQ-TRN-015, REQ-TRN-025, REQ-MOD-091, REQ-MOD-092, REQ-MOD-093)`, async ({
+      page,
+    }) => {
+      const refused = page.locator('[data-decision-refused]');
+      const press = async (story: string, name: string) => {
+        await page.goto(`${WEB_SIGNED_IN_URL}/moderation/${story}`);
+        await decisions(page).getByRole('button', { name }).click();
+      };
+      await useSession(page, fresh(`moderator-${session}`));
+      await press('mod_video', 'Approve');
+      await expect(refused).toHaveText(approve);
+      await press('mod_taken_down', 'Show again');
+      await expect(refused).toHaveText(show);
+
+      await useSession(page, fresh(`admin-${session}`));
+      await press('mod_video', 'Approve');
+      await expect(refused).toContainText(approve);
+      await page.getByRole('button', { name: 'Approve anyway' }).click();
+      await expect(notice(page)).toHaveText('Approved. It’s on the site now.');
+      await press('mod_taken_down', 'Show again');
+      await expect(refused).toContainText(show);
+      await page.getByRole('button', { name: 'Show anyway' }).click();
+      await expect(notice(page)).toHaveText(
+        'Shown again. It’s back on the site.',
+      );
+    });
+
   test('take down a published story with a reason, and show it again (G5) (REQ-MOD-057)', async ({
     page,
   }) => {

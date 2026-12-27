@@ -50,3 +50,18 @@ variable "admins" {
     error_message = "admins are heisreal.today users: user:<name>@heisreal.today."
   }
 }
+
+variable "notice_emails" {
+  description = "Inboxes that get Google Cloud's notices for every project (the kinds are in contacts.tf)."
+  type        = list(string)
+
+  validation {
+    condition     = length(var.notice_emails) > 0
+    error_message = "Someone must get Google's notices."
+  }
+  # The organisation's allowedContactDomains policy refuses any other domain, but only at apply.
+  validation {
+    condition     = alltrue([for e in var.notice_emails : can(regex("^[a-z0-9._%+-]+@heisreal\\.today$", e))])
+    error_message = "notice_emails are heisreal.today addresses."
+  }
+}

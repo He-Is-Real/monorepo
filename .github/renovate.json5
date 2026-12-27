@@ -33,7 +33,7 @@
   },
 
   // CLIs pinned in more than one place, all moving in one PR with mise.toml (tf.sh refuses any
-  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck and kubeconform by version + checksum).
+  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck, kubeconform, Trivy and zizmor by version + checksum).
   customManagers: [
     {
       customType: 'regex',
@@ -58,6 +58,26 @@
       matchStrings: ['GITLEAKS_VERSION: (?<currentValue>\\d[^\\s]*)'],
       depNameTemplate: 'gitleaks',
       packageNameTemplate: 'gitleaks/gitleaks',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'Trivy in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['TRIVY_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'trivy',
+      packageNameTemplate: 'aquasecurity/trivy',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'zizmor in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['ZIZMOR_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'zizmor',
+      packageNameTemplate: 'zizmorcore/zizmor',
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.+)$',
     },
@@ -100,6 +120,13 @@
       datasourceTemplate: 'npm',
     },
   ],
+
+  // Prowler, the weekly check of our Google Cloud settings (tools/prowler): requirements.in names
+  // it, and Renovate regenerates the hashed lock files with the `uv pip compile` command in their
+  // headers. The plain requirements manager would bump single lines of the lock without its hashes.
+  'pip-compile': {
+    managerFilePatterns: ['/^tools/prowler/(build-)?requirements\\.txt$/'],
+  },
 
   packageRules: [
     // Everything non-major merges itself after CI unless a later rule says otherwise.
@@ -154,6 +181,16 @@
       matchDepNames: ['node', 'nodejs'],
       matchUpdateTypes: ['major'],
       enabled: false,
+    },
+    // The media images stay on Python 3.12: the recogniser's pinned packages
+    // (apps/media-worker/recogniser/requirements.txt) have checked wheels for 3.12 only. Moving to
+    // a newer line is done by hand, together with those pins. 3.12 patches and digests still flow.
+    // A pattern, not '<3.13': Renovate reads the tag's "-slim-trixie" as a pre-release, so that
+    // range would refuse the 3.12 patches too.
+    {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['docker.io/library/python'],
+      allowedVersions: '/^3\\.12\\./',
     },
 
     // OpenTofu providers in every root and module: one PR, from the OpenTofu registry (the lock
@@ -251,6 +288,24 @@
         "**Before merging:** set `SHFMT_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/crap-report.yml` to the sha256 digest GitHub shows for the release's `shfmt_v<version>_linux_amd64` asset and push to this branch. Renovate can't update checksums, so CI fails until then.",
       ],
     },
+    {
+      matchDepNames: ['trivy'],
+      groupName: 'Trivy',
+      groupSlug: 'trivy',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `TRIVY_SHA256` in `.github/workflows/security-scan.yml` to the `Linux-64bit.tar.gz` line of the release's `trivy_<version>_checksums.txt` and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
+      ],
+    },
+    {
+      matchDepNames: ['zizmor'],
+      groupName: 'zizmor',
+      groupSlug: 'zizmor',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `ZIZMOR_SHA256` in `.github/workflows/security-scan.yml` to the sha256 digest GitHub shows for the release's `zizmor-x86_64-unknown-linux-gnu.tar.gz` asset (the release publishes no checksum file) and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
+      ],
+    },
     // mise looks kubeconform up by git tag; the workflows' regex managers use GitHub releases.
     // Use releases everywhere, so a tag pushed before its release can't move mise.toml alone.
     // (OpenTofu and gitleaks already use releases in both.)
@@ -266,6 +321,26 @@
       automerge: false,
       prBodyNotes: [
         "**Before merging:** set `KUBECONFORM_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/tofu-plan.yml` to the `kubeconform-linux-amd64.tar.gz` line of the release's `CHECKSUMS` file and push to this branch. Renovate can't update checksums, so CI fails until then.",
+      ],
+    },
+
+    // Prowler and its dependencies, one PR, never automatic: the scan signs in to Google, so a
+    // person checks the PR (as for GitHub Actions above). The PR's `install` job in
+    // cloud-posture.yml installs it from the new hashes and checks the mute file still names
+    // real checks.
+    {
+      matchFileNames: ['tools/prowler/**'],
+      matchManagers: ['pip_requirements'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['pip-compile'],
+      matchFileNames: ['tools/prowler/**'],
+      groupName: 'Prowler',
+      groupSlug: 'prowler',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** read Prowler's release notes for renamed or new Google Cloud checks, and check the `install` job of `cloud-posture.yml` passed. After merging, run Cloud posture by hand once.",
       ],
     },
 

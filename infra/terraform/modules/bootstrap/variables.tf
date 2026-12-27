@@ -58,3 +58,14 @@ variable "developers" {
   description = "Google identities of developers (user:email) allowed to read/write Terraform state."
   type        = list(string)
 }
+
+variable "default_service_accounts_disabled" {
+  description = "Google's default service accounts to manage: \"compute\" and \"app_engine\" => whether it is disabled (project_defaults.tf). One left out isn't managed."
+  type        = map(bool)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for name in keys(var.default_service_accounts_disabled) : contains(["compute", "app_engine"], name)])
+    error_message = "Only Google's own default service accounts, \"compute\" and \"app_engine\", can be set here."
+  }
+}

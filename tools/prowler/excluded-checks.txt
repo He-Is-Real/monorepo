@@ -1,0 +1,10 @@
+# Prowler checks the weekly scan leaves out (tools/scripts/cloud-posture.sh), one per line, each with
+# its reason. The scan's identity reads one project's settings and nothing at organisation level.
+
+# Reads the organisation's essential contacts: organisation-level, which the scan's identity can't
+# read, so the check would always fail.
+iam_organization_essential_contacts_configured
+# Reads VPC Service Controls access policies: organisation-level, same reason.
+cloudstorage_uses_vpc_service_controls
+# Sends our public addresses to Shodan, a third-party service, with an account key we don't have.
+compute_public_address_shodan

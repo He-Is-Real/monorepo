@@ -2,8 +2,8 @@
 name: building-a-pull-request
 description: >
   How a builder agent turns a task brief into a finished pull request in this repository: what to read,
-  which skills to use in what order, local checks, the pull-request body (approvals, test evidence,
-  "Assumptions for Joel", "Design concerns"), waiting for the pipeline and the final report. Use whenever
+  which skills to use in what order, local checks, filling in the pull-request template, waiting for the
+  pipeline and the final report. Use whenever
   you are asked to build, fix or change code, docs or infrastructure and open a pull request. Not for
   reviewing someone else's pull request (reviewing-a-pull-request) or coordinating several builders
   (coordinating-work).
@@ -11,8 +11,8 @@ description: >
 
 # Building a pull request
 
-The rule that the owner decides database, API and behaviour changes is in the root `AGENTS.md`, "The owner
-decides database, API and behaviour changes". Follow it; this skill does not repeat it. Opinions are in
+The rule that the owner decides database, API, behaviour and risk changes is in the root `AGENTS.md`, "The owner
+decides database, API, behaviour and risk changes". Follow it; this skill does not repeat it. Opinions are in
 `docs/product/principles.md` and working agreements in `docs/process/working-agreements.md`.
 
 ## Steps
@@ -24,7 +24,8 @@ decides database, API and behaviour changes". Follow it; this skill does not rep
    writing-plans, test-driven-development at the behaviour level, systematic-debugging when something
    fails, verification-before-completion before any claim that it works. Shape the design and the plan
    with the shaping-code skill.
-4. Build the change and its tests.
+4. Build the change and its tests. A bug fix starts with a test that fails on `main`. Take every bug you see on the way
+   through the triaging-bugs skill.
 5. Before pushing, run locally what the pipeline runs for the affected projects:
    `pnpm nx affected -t lint typecheck test build`, plus any end-to-end or integration suite the change
    reaches.
@@ -52,21 +53,38 @@ When a skill returns, carry on with the remaining steps. A skill's output is not
 - Stop only processes you started, by process id. Never stop processes by name: another session's
   server may share the name. When a port is taken, pick a free one.
 
+## A ticket labelled `security`
+
+The branch name, commits, pull request, its comments and the pipeline's logs are public before the fix is live.
+
+- All of them say what the site now does, plus the ticket number: "Captions load only for people who may see the
+  story", not "Anyone can read captions".
+- How to abuse the hole, who found it and how bad it is stay in the ticket.
+- Name tests by the right behaviour, not by the attack.
+- Once the real site is open, a High or Critical one that a stranger could use is fixed in GitHub's private copy (a draft
+  security advisory's temporary private fork). No pipeline runs there: run its checks yourself.
+
 ## The pull-request body
 
-- What changed and why.
-- The approval for each database, API or behaviour change, by decision id with its words.
-- How it was tested: the real commands and their results.
-- "Assumptions for Joel": every assumption made.
-- "Design concerns", when you saw architecture worth revisiting while it is cheap.
-- Those two sections use plain words: never a decision or pull request by number alone, and they say what
-  would happen to a person or the data.
-- The label line from WORK-008 last.
+- Copy `.github/pull_request_template.md` to a temp file, fill it in and pass it with `--body-file`. The
+  template is the only list of what everyone writes. `gh pr create` does not show it when you pass a body.
+- An agent adds three things to it: under "What changed", the owner's approval of each database, API,
+  behaviour or risk change (the decision id and their words; nothing when there is no such change); the line
+  `Bugs found and not fixed: none`, or the ticket numbers alone in place of `none` (the triaging-bugs skill, "Check"); and
+  the WORK-008 label as the last line.
+- Aim for a few sentences on a small change and at most 400 words on a large one. The detail is in the code,
+  the tests and the ticket.
+- Say how things are now, not how the work went: no review rounds. After your last push, correct every line
+  that is no longer true.
+- An assumption never becomes a behaviour line (WORK-031). Something that doesn't work is a bug with a ticket, not an
+  assumption.
+- Architecture worth revisiting while it is cheap goes in the final report, not here. When it needs a choice
+  before the merge, it goes under "Needs human input".
 
 ## The final report
 
 The pull-request number and link, branch, head commit, pipeline state, a summary, the test evidence, the
-assumptions and design concerns, and anything left undone.
+assumptions and design concerns, each bug you found with its ticket number, and anything left undone.
 
 ## Check
 

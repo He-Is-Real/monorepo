@@ -1,22 +1,32 @@
-## Linked issue
+<!-- Answer each prompt, then delete every comment and each section with nothing to say. This text becomes the
+commit message, which is public and can't be changed after the merge. -->
 
-Closes #<!-- issue number (required) -->
+<!-- Say in one to three sentences what is different now, for whom, and why. -->
 
-## What
+<!-- A check reads the next line. Replace <number> with the number of your public issue (see CONTRIBUTING.md).
+The project's own team writes one of the ticket lines in AGENTS.md instead. -->
 
-<!-- What does this PR change? -->
+No ticket: public issue #<number>
 
-## Why
+<!-- When the change touches a file with a "risk: RISK-<NNN>" marker, a check reads one line per risk:
+"Risk: RISK-<NNN> kept", or "Risk: RISK-<NNN> changed" with its entry in docs/risks/register.md updated. -->
 
-<!-- The problem it solves or the decision it implements. -->
+## What changed
 
-## How to test
+<!-- Say only what the text above and the code don't show: decisions, side effects and removals. -->
 
-<!-- Commands or steps a reviewer can run. -->
+## How it was tested
 
-## Checklist
+<!-- Say what proves that the change works. For a bug, name the test that failed before the fix. List each test
+you deleted. Leave out the commands CI runs. -->
 
-- [ ] `pnpm nx affected -t lint test build typecheck validate` passes
-- [ ] No secrets committed (passwords/keys live in GCP Secret Manager only)
-- [ ] GDPR: any new personal or Article 9 data is covered by consent and the erasure/retention map
-- [ ] Docs updated (README / runbooks) if behaviour or setup changed
+Not tested: <!-- Say what you did not test, and why. Otherwise write "nothing left out". -->
+
+## Needs human input
+
+<!-- Ask each question that someone must answer before the merge. Say who (the owner or an engineer), and what
+each answer means for a person or the data. -->
+
+## Assumptions to review
+
+<!-- List each guess you made, and what it means for a person or the data. -->

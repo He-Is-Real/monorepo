@@ -22,7 +22,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 | `apps/api-admin`       | Moderation/admin API (restricted hostname)      | DB login `service:api_admin`                                             |
 | `apps/housekeeping`    | Cloud Run Job: clean-ups, media resend          | DB login `service:housekeeping`; [README](apps/housekeeping/README.md)   |
 | `apps/workflow`        | Media result writer, Cloud Run                  | Only the media worker may call it; DB login `service:workflow`           |
-| `apps/media-worker`    | Media worker with Dapr, on Joel's machine       | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
+| `apps/media-worker`    | Media worker with Dapr, on the Raspberry Pi     | No database; acts as `media-worker` ([runbook](docs/runbooks/media.md))  |
 | `apps/dev-seed`        | Dev-only Job: resets dev to dummy data          | System user `dev_seed` (dev only); [README](apps/dev-seed/README.md)     |
 | `libs/secrets`         | Reads GCP Secret Manager via the SDK            | Fetched once at startup; missing secret = clear failure                  |
 | `libs/database`        | SurrealDB client (surrealdb.js), schema         | Own login per service; startup fails after 15 s if DB is down            |
@@ -42,7 +42,7 @@ commands vs CRUD, errors, versioning, concurrency, "agree first") in
 Services never call each other; each API only talks to SurrealDB (and, later, queues).
 
 **Background work (Dapr off Google Cloud).** The Dapr workers run off Google Cloud, on
-Joel's machine and later on church hardware, never on GKE. They pull work from Pub/Sub and connect
+our Raspberry Pi and later in the church, never on GKE. They pull work from Pub/Sub and connect
 outbound only, so they can't reach the database. They call the Cloud Run result writer,
 `apps/workflow`, directly with their answers (only the worker's Google account may), and it writes
 them to SurrealDB; every job is written to the `mediaJob` table before it is queued. The first
@@ -114,7 +114,9 @@ GKE Autopilot Spot Pods, about £3–5/month.
   `libs/contracts/openapi/api-public-read.yaml`, and api-user's integration tests and the stub's api-user half against
   `api-user.yaml`, so the stubs can't drift from the APIs.
 - **`crap-report.yml`** (every PR and push to `main`, its own workflow): scores every function in the services (apps but web, libs but web-ui) by CRAP from unit and integration coverage (`tools/scripts/crap-report.mjs`) into the run summary and a 90-day `crap-report` artifact. A report, not a gate: neither CI nor the deploy waits for it.
-- **`codeql.yml`** (every PR, push to `main` and weekly, its own workflow): GitHub CodeQL code scanning of the JavaScript/TypeScript and the workflows themselves (`actions`), from the sources with no build, default query suite (`.github/codeql/codeql-config.yml` skips build output and test fixtures). Alerts land under Security > Code scanning. Never a deploy gate: neither CI's required check nor `tofu-apply.yml` waits for it.
+- **`codeql.yml`** (every PR, push to `main` and weekly, its own workflow): GitHub CodeQL code scanning of the JavaScript/TypeScript, the Python and the workflows themselves (`actions`), from the sources with no build, default query suite (`.github/codeql/codeql-config.yml` skips build output and test fixtures). Alerts land under Security > Code scanning. Never a deploy gate: neither CI's required check nor `tofu-apply.yml` waits for it.
+- **`security-scan.yml`** (pull requests that touch what it reads, push to `main` and weekly, its own workflow): Trivy on the system packages of our images and on the OpenTofu, Kubernetes and Docker files, zizmor on the workflows. Findings land beside CodeQL's and never fail it; a scan that could not finish does. Never a deploy gate.
+- **`cloud-posture.yml`** (weekly, or by hand on `main`): Prowler reads the settings of the dev Google Cloud project with an identity that can only read. Findings go to a private bucket and never fail it; a setting it could not read does (`infra/terraform/README.md`).
 - **`images.yml`** ("Release Images", every push to `main`; it skips the build when no service
   changed) and **`snapshot-images.yml`** (manual, any branch): build the services whose code
   changed, side by side in one job, and push them to `apps` / `apps-scratch`. Which build each

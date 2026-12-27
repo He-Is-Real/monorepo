@@ -10,7 +10,7 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
-import { ifNoneMatches, ProblemException } from '@heisreal/http';
+import { ifNoneMatches, ProblemException, recordKey } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import type { Request, Response } from 'express';
 import { currentEvent } from '@heisreal/logging/event';
@@ -160,12 +160,11 @@ export class SubmissionSettingsController {
       res.status(HttpStatus.NOT_MODIFIED);
       return undefined;
     }
-    const changedBy = row['changedBy'] ? String(row['changedBy']) : null;
     return {
       version: Number(row['version']),
       updatedAt: new Date(String(row['updatedAt'])).toISOString(),
       // Their user record's id (Clerk holds names).
-      changedBy: changedBy ? changedBy.slice(changedBy.indexOf(':') + 1) : null,
+      changedBy: row['changedBy'] ? recordKey(String(row['changedBy'])) : null,
       settings: Object.fromEntries(
         FIELDS.map((f) => [f, Number(values[f])]),
       ) as SubmissionSettings,

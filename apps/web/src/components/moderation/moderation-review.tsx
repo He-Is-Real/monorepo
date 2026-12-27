@@ -277,6 +277,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
       <StoryArticle
         story={story}
         speedMenu
+        transcript={story.transcript}
         dateLine={
           story.submittedAt ? (
             <>

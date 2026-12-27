@@ -450,9 +450,9 @@ variable "web_site_url" {
 }
 
 variable "backup_retention_days" {
-  description = "Delete database backups after this many days (GDPR erasure window)."
+  description = "Delete database backups after this many days. The bucket's 7-day soft delete comes on top (backups.tf)."
   type        = number
-  default     = 30
+  default     = 23
 }
 
 variable "dev_seed" {

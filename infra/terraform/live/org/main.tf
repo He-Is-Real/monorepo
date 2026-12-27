@@ -1,7 +1,7 @@
 # The organisation-wide UK settings (heisreal.today: every project in it, dev and prod alike):
 # Google refuses to create a resource outside the UK, and new projects' log buckets start
 # in London. Turned on by Joel on 2026-11-08 (decision doc "org setup and picture/video",
-# O1), ending their postponement.
+# O1), ending their postponement. Also who gets Google's notices.
 #
 # Not under live/dev: these settings belong to no environment, and only this root may set them,
 # so a prod copy of live/dev can't carry a second one. Its location check blocks (tf.sh). Its
@@ -37,6 +37,11 @@ module "org" {
 
   admins = [
     "user:joel@heisreal.today",
+  ]
+
+  notice_emails = [
+    "info@heisreal.today",
+    "joel@heisreal.today",
   ]
 }
 

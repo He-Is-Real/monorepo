@@ -198,6 +198,13 @@ anyway can't skip it. `Couldn’t check video <id>’s picture at Bunny before a
 didn't answer (10 seconds) or has no such video: the moderator tries again later; if it persists,
 check Bunny's status and api-admin's Bunny Stream key.
 
+**"This story changed since you opened it"** with `error.type` `ReviewedFileChanged` on the
+decision's event: the video, audio or picture file at Bunny isn't the one the review page showed
+(REQ-MOD-158), by Bunny's `originalHash` for a video and the images zone's `Checksum` for a picture.
+The page reads the story again, so the moderator reviews the new file. If it is refused every time,
+look at the file at Bunny: a video that isn't finished (`status` 4) or has no `originalHash`, or a
+picture with no `Checksum`, can't be approved.
+
 **Picture failed at submit** (api-user logs `Bunny didn’t take video <id>’s picture: …`): the
 story wasn't sent and the person saw "We couldn't add your picture. Please add it again, then
 submit." Nothing to put right: the person adds the picture again (or sends again) and the next
@@ -256,8 +263,8 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    (`libs/contracts/src/transcript.ts`) and calls `POST .../transcript`.
 3. The writer checks them again, then stores the paragraphs as the file's `transcript` and the
    captions as its `captions` (`{ language, vtt }`, TC16; our services read them, nobody else)
-   and ends the job `applied`, in one transaction. A story already published (TC7: approval never
-   waits for the transcript) gets its captions at Bunny at once; any other gets none there.
+   and ends the job `applied`, in one transaction. A story already published (an Admin
+   approved it anyway) gets its captions at Bunny at once; any other gets none there.
 
 #### Captions at Bunny: only while the story is published
 
@@ -333,8 +340,9 @@ namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
 `ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
 0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
 pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
-read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
+(`src/parakeet.ts`): as nobody (Podman maps that user to yours, so it can read the job's folder), no
+network, no container log (its output is the transcript), a read-only root, no capabilities, only the
+job's folder, read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
 guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
 and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
 moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
@@ -343,8 +351,8 @@ the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
 `media-resend-all` ("Send every open job again" below). Once one runs, send every open job again
-to transcribe the stories that waited. Open transcribe jobs never hold a review and never show "a
-problem on our side". A transcribe job that reaches a worker with transcription off all the same
+to transcribe the stories that waited. Until its file has a transcript, only an Admin can approve a
+story (Approve anyway; TC21). Open transcribe jobs never show "a problem on our side". A transcribe job that reaches a worker with transcription off all the same
 (one sent on `media-jobs` before the topics were split) is marked taken without calling the writer
 (job event `job.step` `transcription_off`): it stays open in the table, and the resends send it to
 `transcribe-jobs`.
@@ -365,15 +373,16 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman (your system's
-  package), and pulls the recogniser image at each start (about 1.4 GB the first time;
+  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman 4.3 or later (your system's
+  package), run as your own user with subordinate ids (a line for you in `/etc/subuid` and `/etc/subgid`), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
+  disk again for the copy Podman makes when a version first runs;
   `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
   `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
   `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
   off. While both the Pi and the PC have it on they share the jobs, first come first served: to
   reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image
-  refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
+- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image,
+  or a Podman that can't start it, refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
   later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
   worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
   three times at most from one worker, then left open for the resends). Restart the worker after
@@ -526,8 +535,8 @@ job's video).
 **When the PC is off:** jobs wait in the queue and the table, and the worker catches up when it
 starts. Off for longer than the certificate lifetime (24 hours): the script says the certificate
 expired; enrol the machine again (above), then start it. Approving
-a story waits for its open check and render jobs, so stories with video wait in the moderation
-queue (never for a transcribe job: TC7).
+a story waits for its open check and render jobs and for its transcript (REQ-TRN-015), so stories
+with video or audio wait in the moderation queue. Only an Admin's Approve anyway gets past that.
 
 **Is it running?** The worker's last log line, and on Google's side the `media-worker-media-jobs`
 subscription's `subscription/num_undelivered_messages` metric in Cloud Monitoring.
@@ -539,8 +548,13 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 
 While a story's file could still be replaced through its upload link (an hour after the link was
 signed; 10 minutes for a picture), or one of its files' jobs is open, a moderator can't approve it
-(`media_recently_uploaded`, with the time it can be; `media_still_processing`). An Admin can
-approve while a job is open (Approve anyway), but never while the file could be replaced
+(`media_recently_uploaded`, with the time it can be; `media_still_processing`). Nor can they while
+its video or audio file has no transcript: `transcript_not_ready` while the transcribe job is open,
+`transcript_unavailable` once none is coming (it gave up, for example on `no_speech`, or stayed
+unanswered after the evening resends). Nothing retries a transcribe job that gave up by itself: the
+next check that finds the file ready opens a new one, for example when the person sends the story
+again. An Admin can
+approve while a job is open or the transcript is missing (Approve anyway), but never while the file could be replaced
 (REQ-MOD-091).
 
 ### Processing is stalled
@@ -556,10 +570,10 @@ A story's video stays "not processed yet" (no `processing`) or `processing`.
    FROM mediaJob WHERE file = storyFile:`<video id>` ORDER BY queuedAt;
    ```
 
-   - **No job:** Bunny's notice didn't arrive or was refused. api-user logs `Refused a Bunny
-webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the library's current
-     read-only key, which the bunny root writes):
-     `gcloud logging read 'resource.labels.service_name="api-user" AND jsonPayload.message:"Bunny"' --limit 20`.
+   - **No job:** Bunny's notice didn't arrive or was refused. A refused one is a request event in
+     api-user's log with `error.type: WebhookRefused` (bad signature: check the secret
+     `bunny-stream-readonly-key` has the library's current read-only key, which the bunny root writes):
+     `gcloud logging read 'jsonPayload.http.route="/v1/webhooks/bunny" AND jsonPayload.error.type="WebhookRefused"' --project heisreal-dev --limit 20`.
    - **Open, `sentAt` empty:** the send failed. In api-user's log: the webhook's request line
      answers 503 with `error.type: MediaQueueUnavailable` (`error.code` says why: `TimeoutError`
      means Pub/Sub never answered within 10 seconds), or, after a submit or a picture change,

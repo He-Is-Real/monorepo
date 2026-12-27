@@ -22,7 +22,7 @@
 
 # The worker's production packages (the pruned lockfile), installed as for the Cloud Run services
 # (tools/docker/nest-service.Dockerfile), and Node itself, copied into the runtime below.
-FROM docker.io/library/node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d AS node
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
 WORKDIR /app
 COPY dist/package.json dist/pnpm-lock.yaml dist/pnpm-workspace.yaml ./
 COPY dist/workspace_modules ./workspace_modules
@@ -37,7 +37,7 @@ FROM docker.io/daprio/daprd:1.19.3@sha256:fdc1337c9e237cb5ff5a4fe394221b79d7456c
 
 # The runtime: the recogniser's own base (Python 3.12 on Debian 13), so its wheels are the ones
 # the recogniser image and the owner's Pi test use. Keep it the same as ../recogniser/Containerfile.
-FROM docker.io/library/python:3.15.2-slim-trixie@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today media worker: every media job, speech recognition (Parakeet TDT 0.6B v3 int8) and Dapr's sidecar" \
@@ -68,7 +68,8 @@ RUN set -eux; \
       -r /opt/recogniser/requirements.txt; \
     ORT_DISABLE_TELEMETRY=1 python3 -I -c "import onnx_asr, onnxruntime, py3langid"; \
     rm /opt/recogniser/requirements.txt; \
-    python3 -m pip uninstall -q -y --root-user-action=ignore pip
+    python3 -m pip uninstall -q -y --root-user-action=ignore pip; \
+    rm -r /usr/local/lib/python3.12/ensurepip
 COPY recogniser/fetch-models.sh /tmp/fetch-models.sh
 RUN sh /tmp/fetch-models.sh && rm /tmp/fetch-models.sh
 COPY recogniser/recognise.py /opt/recogniser/recognise.py
