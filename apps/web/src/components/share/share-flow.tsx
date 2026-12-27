@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, Text } from '@heisreal/web-ui';
 import { AgreementStep } from '@/components/consent/agreement-step';
 import { backWithoutAgreeing } from '@/components/consent/consent-prompts';
-import { type Account, type ApiUser, ApiUserProblem } from '@/lib/api-user';
+import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
@@ -20,12 +20,15 @@ import {
 import { MediaStep, useChosenVideo } from './media-step';
 import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
+import { shareApi } from './share-api';
 import {
-  type MyStory,
-  shareApi,
-  type SubmissionLimits,
-  type ThemeCategory,
-} from './share-api';
+  isLoading,
+  type Loaded,
+  openAt,
+  opened,
+  resumeAtStep,
+  resumeWith,
+} from './share-loaded';
 import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
@@ -84,25 +87,6 @@ export function ShareFlow({
     </LeaveGuardProvider>
   );
 }
-
-/**
- * The step a draft opens at, from what `draft.load` answered: its upload or writing step, "Thank
- * you" when it was submitted meanwhile, or none when the load was overtaken (`null`).
- */
-const openAt = (editable: boolean | null): Step | null =>
-  editable === null ? null : editable ? 'write' : 'done';
-
-type Loaded =
-  | { state: 'loading' }
-  | { state: 'failed' }
-  | {
-      state: 'ready';
-      account: Account;
-      limits: SubmissionLimits;
-      themes: ThemeCategory[];
-      drafts: MyStory[];
-      askConsent: boolean;
-    };
 
 function SignedInFlow({
   api,
@@ -228,29 +212,30 @@ function SignedInFlow({
       if (visit.current !== mine) return;
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
-      const read = { account, limits, themes, drafts, askConsent };
       // Resuming a draft (?draft=…, kept in the address after it was created).
-      if (id && account.termsOfUse.upToDate) {
-        if (askConsent) setStep('consent');
-        else {
-          try {
-            // "Loading" stays until the draft is read, so the first step never shows before it
-            // (REQ-SHR-171). Already submitted (a lost answer that went through): say so.
-            const next = openAt(await draft.load(id));
-            if (visit.current !== mine) return;
-            setStarted(true);
-            if (next) setStep(next);
-          } catch (err) {
-            if (visit.current !== mine) return;
-            // Not theirs, or gone: nothing to retry; offer a new story instead.
-            if (!(err instanceof ApiUserProblem && err.status === 404))
-              throw err;
-            window.history.replaceState(window.history.state, '', '/share');
-            setMissingDraft(true);
-          }
+      const resume = resumeWith(id, account);
+      const opening = resume === 'draft';
+      const read = { account, limits, themes, drafts, askConsent, opening };
+      setLoaded({ state: 'ready', ...read });
+      if (resume === 'consent') setStep('consent');
+      if (id && opening) {
+        try {
+          // Already submitted (a lost answer that went through): say so.
+          setStarted(true);
+          const editable = await draft.load(id);
+          if (visit.current !== mine) return;
+          const held = draft.current().draftId === id;
+          const next = resumeAtStep(editable, held);
+          if (next) setStep(next);
+        } catch (err) {
+          if (visit.current !== mine) return;
+          // Not theirs, or gone: nothing to retry; offer a new story instead.
+          if (!(err instanceof ApiUserProblem && err.status === 404)) throw err;
+          window.history.replaceState(window.history.state, '', '/share');
+          setMissingDraft(true);
         }
       }
-      setLoaded({ state: 'ready', ...read });
+      setLoaded(opened);
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }
@@ -340,9 +325,9 @@ function SignedInFlow({
     window.history.replaceState(window.history.state, '', url);
   }, [draft.draftId]);
 
-  if (loaded.state === 'loading') return <LoadingStory />;
+  if (isLoading(loaded)) return <LoadingStory />;
   if (missingDraft) return <DraftMissing />;
-  if (loaded.state === 'failed') {
+  if (loaded.state !== 'ready') {
     return <LoadFailed onRetry={() => void start()} />;
   }
   const { account, limits, themes, drafts, askConsent } = loaded;

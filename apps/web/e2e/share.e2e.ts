@@ -1188,6 +1188,77 @@ test.describe('behaviour', () => {
       ).not.toContain('How would you like to share?');
     });
 
+  // Codex review of #583, round 1: what the page read again while the draft loaded was dropped.
+  // Its last save is still on its way too: that used to open the first step, not the draft.
+  test('themes read again while the draft is loading are the ones shown when it opens (REQ-SHR-171)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, SIGNED_UP);
+    await toWrite(page);
+    await field(page, 'Title').fill('Still writing');
+    await field(page, 'Your story').fill(TEXT);
+    await saved(page);
+
+    const gate = () => {
+      let open = () => undefined as void;
+      const opened = new Promise<void>((r) => (open = r));
+      return { open, opened };
+    };
+    const [saving, refuse, reading, read] = [gate(), gate(), gate(), gate()];
+    // The last save waits, then is refused: a theme was deleted.
+    let refused = false;
+    await page.route(`${STUB_USER_URL}/v1/stories/*`, async (route) => {
+      if (route.request().method() !== 'PATCH' || refused)
+        return route.fallback();
+      saving.open();
+      await refuse.opened;
+      refused = true;
+      return route.fulfill(
+        problem(
+          400,
+          'themes_changed',
+          'Themes have changed, please choose again',
+        ),
+      );
+    });
+    // From then on the list no longer has it.
+    await page.route(`${STUB_USER_URL}/v1/themes`, async (route) => {
+      if (!refused) return route.fallback();
+      const response = await route.fetch();
+      const body = await response.text();
+      return route.fulfill({ response, body: body.replaceAll('Hope', 'Joy') });
+    });
+    await page.route(`${STUB_USER_URL}/v1/account/stories/*`, async (route) => {
+      reading.open();
+      await read.opened;
+      return route.fallback();
+    });
+
+    await field(page, 'Title').fill('Still writing it');
+    await saving.opened;
+    await headerLink(page, 'About');
+    await expect(page).toHaveURL(/\/about$/);
+    await page.goBack();
+    await reading.opened;
+    await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+    const again = page.waitForResponse(`${STUB_USER_URL}/v1/themes`);
+    refuse.open();
+    await (await again).finished();
+    read.open();
+
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Write your story' }),
+    ).toBeVisible();
+    await expect(field(page, 'Title')).toHaveValue('Still writing it');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const themes = page.getByRole('group', {
+      name: 'Which themes fit your story?',
+    });
+    await expect(themes.getByText('Joy', { exact: true })).toBeVisible();
+    await expect(themes.getByText('Hope', { exact: true })).toHaveCount(0);
+  });
+
   test('a draft changed in another tab: the save is refused, nothing is merged or overwritten, and Reload shows the latest (REQ-SAV-001)', async ({
     page,
     request,
