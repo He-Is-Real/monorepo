@@ -51,8 +51,10 @@ opens version-update PRs. GitHub's Dependabot security alerts stay on, and Renov
   "Pending Approval" and tick its box. Renovate opens the PR on its next run; review it and merge
   it like any other. nx and NestJS majors each come as one PR for the whole family.
 - **Never offered:** Node majors (LTS only, chosen by hand; 24 now) and `@types/node` majors,
-  which follow Node; and Python after 3.12 for the media images, whose pinned packages are checked
-  for 3.12 only.
+  which follow Node; Python after 3.12 for the media images, whose pinned packages are checked
+  for 3.12 only; a new Fedora release for the worker machines, whose tag appears before the release
+  is stable; cloud-sdk after 591, which has no `python3`; and majors that Nx or an ESLint plugin
+  doesn't accept yet (TypeScript 7, ESLint 10, webpack-cli 8). `.github/renovate.json5` gives each one's reason and what lifts it.
 
 ## Security
 
