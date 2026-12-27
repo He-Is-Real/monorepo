@@ -330,8 +330,9 @@ fails and says what to do. A new environment lists an account only once Google h
 ## Who read what
 
 `modules/bootstrap/audit.tf` makes Google record each read of a secret's value or a stored file, and each
-use of a KMS key, with the identity that did it. To read the entries (needs `roles/logging.privateLogViewer`
-or owner):
+use of a KMS key, with the identity that did it. Two reads of files name less: a signed link names the
+account that signed it, not who opened it, and Google hides the identity of a browser download made with a
+Google sign-in outside its console. To read the entries (needs `roles/logging.privateLogViewer` or owner):
 
 ```sh
 gcloud logging read 'LOG_ID("cloudaudit.googleapis.com/data_access")

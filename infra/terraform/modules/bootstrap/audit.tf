@@ -1,5 +1,6 @@
 # Google's record of who read what: each read below leaves an entry in the Data Access audit log
-# that names the identity, the time and what was read, never the contents. Entries go through the
+# that names the identity, the time and what was read, never the contents (README, "Who read what",
+# lists two file reads that name less). Entries go through the
 # `_Default` sink (logging.tf) to the London bucket, kept 30 days. No sink copies them elsewhere.
 #
 # DATA_READ is the only type set:
