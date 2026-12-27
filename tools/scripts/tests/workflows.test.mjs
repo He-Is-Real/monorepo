@@ -509,6 +509,17 @@ describe('security-scan.yml', () => {
     assert.ok(inline > 0);
   });
 
+  // Runs on main overlap. The action's default lookup can return a newer commit that finished first,
+  // and `nx affected` then sees no change and tests nothing.
+  test('ci.yml compares each commit on main with an earlier one', () => {
+    const lookups = Object.values(workflows['ci.yml'].jobs)
+      .flatMap((job) => job.steps ?? [])
+      .filter((step) => step.uses?.startsWith('nrwl/nx-set-shas@'));
+    assert.ok(lookups.length > 0);
+    for (const step of lookups)
+      assert.equal(step.with?.['lookup-strategy'], 'per-commit');
+  });
+
   // An accepted zizmor finding is a file and line; the line must still hold what was accepted.
   test('every accepted zizmor finding still points at what it accepted', () => {
     const expected = {

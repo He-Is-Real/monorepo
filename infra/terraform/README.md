@@ -160,10 +160,10 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   job waits for it beside the plans, so the wait mostly overlaps them; every
   apply job and wave 1's stages need it (`tools/scripts/tests/tf-apply-order.test.mjs`). If CI
   failed (say a flaky test), nothing applies and the run is red: re-run CI's failed jobs, and once
-  it's green dispatch "OpenTofu apply". If CI was cancelled because `main` moved on, the newer
-  run deploys.
+  it's green dispatch "OpenTofu apply". If `main` moved on
+  meanwhile, the run applies nothing and the newer run deploys.
 - **Two waves.** Wave 1: gcp, bunny, stripe and axiom plan in parallel; if any changes, `go-1`
-  checks the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
+  checks, once CI has finished, that the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
   once bunny applied or had no changes (bunny grants gcp's services access to keys they read at
   start-up, e.g. api-user's link-signing keys; a failed bunny plan or apply holds gcp back, and
   wave 2 with it, until a dispatched run; `tools/scripts/tests/tf-apply-order.test.mjs`). Wave 2: cluster, cloudflare (and images)

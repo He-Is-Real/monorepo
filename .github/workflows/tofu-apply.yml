@@ -24,7 +24,7 @@ name: OpenTofu apply
 #     and fails unless it succeeded. It runs beside the plans, so the wait overlaps them. A
 #     failed CI applies nothing; recover by re-running CI's failed jobs, then dispatching.
 #   - Wave 1: gcp, bunny, stripe and axiom plan in parallel; if any changes, go-1 checks the run
-#     is still main's newest and their applies follow. gcp applies after bunny (bunny grants gcp's
+#     is still main's newest once CI has finished, and their applies follow. gcp applies after bunny (bunny grants gcp's
 #     services access to keys they read). stripe (donations' Stripe sandbox objects) and axiom
 #     (the logs dataset) depend on nothing and nothing waits on them.
 #     Wave 2: cluster, cloudflare (the worker shell's tunnels, #418) and images read gcp's
@@ -142,8 +142,8 @@ jobs:
             exit 1
           fi
 
-  # The CI gate: nothing applies unless ci.yml passed on main for the target. Beside the plans
-  # and go-1, so its wait overlaps them; every apply job and every stage needs it.
+  # The CI gate: nothing applies unless ci.yml passed on main for the target. Beside the
+  # plans, so its wait overlaps them; go-1, every apply job and every stage needs it.
   ci:
     needs: target
     runs-on: ubuntu-latest
@@ -391,8 +391,9 @@ jobs:
           esac
 
   go-1:
-    needs: [target, plan-gcp, plan-bunny, plan-stripe, plan-axiom]
-    # Is the target still main's newest? No approval: dev applies run on their own.
+    needs: [target, ci, plan-gcp, plan-bunny, plan-stripe, plan-axiom]
+    # Is the target still main's newest? Asked after the CI wait, during which main can move. No
+    # approval: dev applies run on their own.
     # always(): a failed plan on one side doesn't stop the other side's applies.
     if: >-
       always() && needs.target.result == 'success' &&
