@@ -204,8 +204,9 @@ const misplaced = epics
   .filter((epic) => category(epic) === 'feature')
   .flatMap((epic) => epic.subIssues.nodes.filter(isBug));
 if (misplaced.length)
+  // Numbers only: a bug's title can describe a security hole, and output gets pasted into public places.
   console.warn(
-    `delivery-status: these bugs are in a feature EPIC and are not counted. Move them to the Bugs EPIC:${list(misplaced)}`,
+    `delivery-status: these bugs are in a feature EPIC and are not counted. Move them to the Bugs EPIC: ${misplaced.map((t) => `#${t.number}`).join(', ')}`,
   );
 
 const closing = new Set([...named, ...branchCloses]);

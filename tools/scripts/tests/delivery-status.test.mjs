@@ -181,7 +181,8 @@ test('a bug in a feature EPIC changes nothing on the page, and the script asks t
   assert.equal(mixed.status, 0, mixed.stderr);
   assert.match(mixed.page, />50%</);
   assert.equal(mixed.page, clean.page);
-  assert.match(mixed.stderr, /Bugs EPIC:\n {2}#4 Ticket 4\n {2}#5 Ticket 5\n/);
+  assert.match(mixed.stderr, /Bugs EPIC: #4, #5\n/);
+  assert.doesNotMatch(mixed.stderr, /Ticket \d/);
   assert.equal(clean.stderr, '');
 
   // An open bug does not hold back a finished EPIC.
