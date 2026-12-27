@@ -7,13 +7,6 @@ settings:
 overrides:
   tslib: 2.9.1
   semver@>=7.0.0 <7.8.6: ^7.8.6
-  axios: ^1.20.0
-  smol-toml: ^1.7.1
-  brace-expansion@>=4.0.0 <5.0.12: ^5.0.12
-  source-map-js@<1.2.2: ^1.2.2
-  follow-redirects@<1.16.2: ^1.16.2
-  terser@>=5.0.0 <5.51.3: ^5.51.3
-  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
   glob@>=13.0.5 <14.0.6: ^14.0.6
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.10
@@ -8242,7 +8235,7 @@ packages:
       sass-embedded: ^1.70.0
       stylus: '>=0.54.8'
       sugarss: ^5.0.0
-      terser: ^5.51.3
+      terser: ^5.16.0
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
