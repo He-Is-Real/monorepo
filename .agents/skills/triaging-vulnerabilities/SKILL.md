@@ -90,9 +90,9 @@ gh api --method PATCH repos/He-Is-Real/monorepo/code-scanning/alerts/<n> \
 
 Only the owner decides to leave a flaw unfixed for good (PRIN-17). When a verdict needs that decision, first
 search for an earlier answer, as "Before you ask" in the `writing-a-decision-doc` skill says: an answer that
-covers this flaw counts as theirs, and you quote it. With none, label the ticket `needs human input` and write the options in it, each with what it costs and what happens to people
-or data. Dismiss an alert as `tolerable_risk` or `won't fix` only after their answer, and quote the answer
-in the comment.
+covers this flaw counts as theirs, and you quote it. With none, label the ticket `needs human input` and write
+the options in it, each with what it costs and what happens to people or data. Dismiss an alert as
+`tolerable_risk` or `won't fix` only after their answer, and quote the answer in the comment.
 
 ## The verdict block
 
