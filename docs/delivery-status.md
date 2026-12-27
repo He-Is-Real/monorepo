@@ -150,10 +150,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Confirmation, result and draft-deletion emails</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Being built</td><td>85%</td><td>Record a video or audio story straight in the browser</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 6 done</summary><table>
+<tr><td nowrap><b>Recording in the browser</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Record a video or audio story straight in the browser</td></tr>
+<tr><td colspan="4"><details><summary>6 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Record video or audio on the share page, on a phone or a computer</td><td nowrap>✅ Done</td></tr>
 <tr><td>The privacy notice says a recording stays on the device until it is used</td><td nowrap>✅ Done</td></tr>
 <tr><td>On a computer, choose which camera and microphone to record with</td><td nowrap>✅ Done</td></tr>
@@ -188,6 +187,11 @@ On a phone, scroll the table sideways to see it all.
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Decide what AI moderation does</td><td nowrap>⚪ To do</td></tr>
+</table></details></td></tr>
+<tr><td nowrap><b>Phone sign-in</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Sign in on a phone by scanning a QR code on the computer</td></tr>
+<tr><td colspan="4"><details><summary>1 to do</summary><table>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 </table>
 
