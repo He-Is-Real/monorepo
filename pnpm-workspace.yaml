@@ -14,13 +14,6 @@ allowBuilds:
 overrides:
   tslib: 2.9.1 # one copy only: surrealdb installs once per tslib version, and two copies' types don't match. Not a floor: keep it
   semver@>=7.0.0 <7.8.6: ^7.8.6 # pinned by nx
-  axios: ^1.20.0 # pinned by nx
-  smol-toml: ^1.7.1 # pinned by nx
-  brace-expansion@>=4.0.0 <5.0.12: ^5.0.12
-  source-map-js@<1.2.2: ^1.2.2
-  follow-redirects@<1.16.2: ^1.16.2
-  terser@>=5.0.0 <5.51.3: ^5.51.3 # GHSA-6jpm-p5cq-9q44, via webpack
-  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0 # GHSA-ghv9-86vm-4v8m, via eslint and nx
   glob@>=13.0.5 <14.0.6: ^14.0.6 # GHSA-qxr8-q827-836c and GHSA-c6wh-w8c3-cv3g, via jest
   test-exclude@>=7.0.0 <8.0.0: ^8.0.0 # same code on glob 13 not 10 (GHSA-c6wh-w8c3-cv3g), via jest's babel-plugin-istanbul
   '@typescript-eslint/typescript-estree>minimatch': ^11.0.10 # GHSA ReDoS in minimatch 10; ts-eslint >= 8.73 asks for 11 itself

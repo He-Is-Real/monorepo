@@ -31,6 +31,7 @@ const PRIVATE = 'bucket-with-a-weakness';
 const STUB_PROWLER = `#!/usr/bin/env bash
 set -euo pipefail
 echo "$*" > "$STUB_DIR/prowler.args"
+[ "$1" != --version ] || exit 0
 if [ "$2" = --list-checks-json ]; then
   printf '{"gcp": [%s]}' "$STUB_CHECKS"; exit 0
 fi
@@ -89,21 +90,41 @@ echo "$url" > "$STUB_DIR/url"
 printf '%s' "$headers" > "$STUB_DIR/headers"
 `;
 
-function setup() {
+// python3: 3.12, and makes no venv. The venv's python: installs nothing, and `pip check` prints
+// STUB_PIP_CHECK, failing when it says anything (or when STUB_PIP_EXIT says so).
+const STUB_PYTHON3 = `#!/usr/bin/env bash
+`;
+const STUB_VENV_PYTHON = `#!/usr/bin/env bash
+[ "\${!#}" = check ] || exit 0
+[ -z "$STUB_PIP_WARNING" ] || echo "$STUB_PIP_WARNING" >&2
+[ -z "$STUB_PIP_CHECK" ] || { echo "$STUB_PIP_CHECK"; exit 1; }
+exit "$STUB_PIP_EXIT"
+`;
+
+function setup(command) {
   const dir = tempFolder('cloud-posture-');
   mkdirSync(join(dir, 'venv/bin'), { recursive: true });
   mkdirSync(join(dir, 'bin'));
   writeFileSync(join(dir, 'venv/bin/prowler'), STUB_PROWLER);
   writeFileSync(join(dir, 'bin/gcloud'), STUB_GCLOUD);
   writeFileSync(join(dir, 'bin/curl'), STUB_CURL);
-  for (const f of ['venv/bin/prowler', 'bin/gcloud', 'bin/curl'])
+  writeFileSync(join(dir, 'venv/bin/python'), STUB_VENV_PYTHON);
+  for (const f of [
+    'venv/bin/prowler',
+    'venv/bin/python',
+    'bin/gcloud',
+    'bin/curl',
+  ])
     chmodSync(join(dir, f), 0o755);
+  // Only for install: scan and the stub prowler use the real one.
+  if (command === 'install')
+    writeFileSync(join(dir, 'bin/python3'), STUB_PYTHON3, { mode: 0o755 });
   writeFileSync(join(dir, 'summary.md'), '');
   return dir;
 }
 
 function run(command, overrides = {}) {
-  const dir = setup();
+  const dir = setup(command);
   const env = {
     // The CRAP report's bash trace (tools/scripts/crap-report.mjs, TRACED_TESTS).
     ...(process.env.BASH_ENV && { BASH_ENV: process.env.BASH_ENV }),
@@ -117,6 +138,9 @@ function run(command, overrides = {}) {
     STUB_MANUAL: '',
     STUB_UPLOAD: 'ok',
     STUB_CHECKS: '',
+    STUB_PIP_CHECK: '',
+    STUB_PIP_WARNING: '',
+    STUB_PIP_EXIT: '0',
     POSTURE_PROJECT: 'heisreal-dev',
     POSTURE_BUCKET: 'heisreal-dev-posture',
     POSTURE_RUN: 'run-1',
@@ -381,6 +405,49 @@ test('check fails when an update renamed a muted check', () => {
   const r = run('check', { STUB_CHECKS: checks });
   assert.equal(r.status, 1);
   assert.match(r.stderr, new RegExp(`Unknown Prowler check: ${named[0]}`));
+});
+
+const missing = (parent, name) =>
+  `${parent} 1.0 requires ${name}, which is not installed.`;
+const install = (overrides) => run('install', overrides);
+
+test('install passes when only the packages we leave out are missing', () => {
+  const lines = listed('overrides.txt').map((l) =>
+    missing('prowler', l.split(' ')[0]),
+  );
+  assert.ok(lines.length > 0);
+  assert.equal(install({ STUB_PIP_CHECK: lines.join('\n') }).status, 0);
+  assert.equal(install().status, 0);
+});
+
+for (const [name, line] of [
+  ['another package is missing', missing('prowler', 'boto3')],
+  ['another package needs one we leave out', missing('stackit-core', 'numpy')],
+  ['a version does not match', 'prowler 1.0 has requirement six==2, but 1.'],
+]) {
+  test(`install fails when ${name}`, () => {
+    const allowed = missing('prowler', 'oci');
+    const r = install({ STUB_PIP_CHECK: `${allowed}\n${line}` });
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.includes(line));
+    assert.ok(!r.stderr.includes(allowed));
+  });
+}
+
+test('install fails when pip also warns that it could not read a package', () => {
+  const warning = 'WARNING: Error parsing dependencies of broken: ???';
+  const r = install({
+    STUB_PIP_CHECK: missing('prowler', 'oci'),
+    STUB_PIP_WARNING: warning,
+  });
+  assert.equal(r.status, 1);
+  assert.ok(r.stderr.includes(warning));
+});
+
+test('install fails when pip check breaks without saying why', () => {
+  const r = install({ STUB_PIP_EXIT: '2' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /pip check failed: no output/);
 });
 
 // A mute must still let a new case of the same fault through: another account, key or bucket.

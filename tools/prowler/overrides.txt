@@ -1,0 +1,76 @@
+# Packages Prowler requires that our Google Cloud scan does without, left out of requirements.txt:
+# SDKs of other clouds and services, and its dashboard. `python_version < "3"` is never true here, so
+# uv drops the package and everything only it needs. An override rather than uv's --excludes, which
+# Renovate's pip-compile manager refuses in the lock file's header.
+#
+# Alibaba Cloud, AWS, Kubernetes and Slack stay: Prowler can't start without them, whichever cloud it
+# scans. If an update can't start without a package below, the `install` job of cloud-posture.yml
+# fails: delete its line and recompile (requirements.in). A cloud we don't scan whose package is
+# missing is only skipped with a notice, and that job passes.
+
+# Other clouds and services
+alibabacloud-sts20150401 ; python_version < "3"
+azure-identity ; python_version < "3"
+azure-keyvault-keys ; python_version < "3"
+azure-mgmt-apimanagement ; python_version < "3"
+azure-mgmt-applicationinsights ; python_version < "3"
+azure-mgmt-authorization ; python_version < "3"
+azure-mgmt-cognitiveservices ; python_version < "3"
+azure-mgmt-compute ; python_version < "3"
+azure-mgmt-containerregistry ; python_version < "3"
+azure-mgmt-containerservice ; python_version < "3"
+azure-mgmt-cosmosdb ; python_version < "3"
+azure-mgmt-databricks ; python_version < "3"
+azure-mgmt-keyvault ; python_version < "3"
+azure-mgmt-loganalytics ; python_version < "3"
+azure-mgmt-monitor ; python_version < "3"
+azure-mgmt-network ; python_version < "3"
+azure-mgmt-postgresqlflexibleservers ; python_version < "3"
+azure-mgmt-rdbms ; python_version < "3"
+azure-mgmt-recoveryservices ; python_version < "3"
+azure-mgmt-recoveryservicesbackup ; python_version < "3"
+azure-mgmt-resource ; python_version < "3"
+azure-mgmt-search ; python_version < "3"
+azure-mgmt-security ; python_version < "3"
+azure-mgmt-sql ; python_version < "3"
+azure-mgmt-storage ; python_version < "3"
+azure-mgmt-subscription ; python_version < "3"
+azure-mgmt-web ; python_version < "3"
+azure-monitor-query ; python_version < "3"
+azure-storage-blob ; python_version < "3"
+cloudflare ; python_version < "3"
+dulwich ; python_version < "3"
+huaweicloudsdkcore ; python_version < "3"
+huaweicloudsdkcts ; python_version < "3"
+huaweicloudsdkecs ; python_version < "3"
+huaweicloudsdkelb ; python_version < "3"
+huaweicloudsdkevs ; python_version < "3"
+huaweicloudsdkiam ; python_version < "3"
+huaweicloudsdkkms ; python_version < "3"
+huaweicloudsdkobs ; python_version < "3"
+huaweicloudsdkrds ; python_version < "3"
+huaweicloudsdksmn ; python_version < "3"
+huaweicloudsdkvpc ; python_version < "3"
+huaweicloudsdkwaf ; python_version < "3"
+linode-api4 ; python_version < "3"
+microsoft-kiota-abstractions ; python_version < "3"
+msgraph-sdk ; python_version < "3"
+oci ; python_version < "3"
+okta ; python_version < "3"
+openstacksdk ; python_version < "3"
+py-iam-expand ; python_version < "3"
+pygithub ; python_version < "3"
+scaleway ; python_version < "3"
+stackit-core ; python_version < "3"
+stackit-iaas ; python_version < "3"
+stackit-objectstorage ; python_version < "3"
+stackit-resourcemanager ; python_version < "3"
+stackit-ske ; python_version < "3"
+# Only for the Shodan check, which excluded-checks.txt leaves out
+shodan ; python_version < "3"
+
+# `prowler dashboard`
+dash ; python_version < "3"
+dash-bootstrap-components ; python_version < "3"
+numpy ; python_version < "3"
+pandas ; python_version < "3"
