@@ -3,7 +3,7 @@
 Every risk that still applies, open or decided, and every bug the owner has accepted: one table, one row each,
 which scrolls sideways. A bug nobody has accepted is only in its private ticket, never here.
 
-Next id: RISK-005 (last added: RISK-004 The database owner login and the backup login are trusted)
+Next id: RISK-010 (last added: RISK-009 Security risk, details in project#276)
 
 ## Contents
 
@@ -25,6 +25,11 @@ Next id: RISK-005 (last added: RISK-004 The database owner login and the backup 
 | <a id="risk-003"></a>RISK-003 | A page left open after its account is deleted can still read for five minutes | 6 (medium) | 3 | 2 (per person: 0.1% to 1% of account deletions happen with a page still open) | because a person's database session lasts up to five minutes, a page left open when the account is deleted can still read what is left | a person whose account is deleted while one of their pages is still open, for example on a shared computer; the page can write nothing | the session ends by itself within five minutes, and every write checks that the account is not deleted | accept | accepted | BE-7 | privacy | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-027, BE-7, libs/database/schema/access-clerk.surql | |
 | <a id="risk-002"></a>RISK-002 | A stolen user-API database login could erase accounts | 5 (medium) | 5 | 1 (one-off event: under 1% in 12 months; the login's secret lives only in Secret Manager) | because the user API's database login may erase any account, someone who stole it could erase accounts, losing their videos and pictures for good | anyone with an account | Clerk's notice that a sign-in was deleted comes with no session of the person's, so erasure runs as this login; last night's backup restores accounts and written stories, but not the videos, pictures and sign-ins that erasure deletes outside the database | accept | accepted | RR16 | data loss | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-026, BE-7, RR16, libs/database/schema/schema-02-people.surql | |
 | <a id="risk-004"></a>RISK-004 | The database owner login and the backup login are trusted | 5 (medium) | 5 | 1 (one-off event: under 1% in 12 months; only the migration Job and the nightly backup Job use them, on private nodes) | because the owner login can remove the database's guards and the backup login reads everything, someone who stole either could read or change every record | everyone with a story or an account, testimonies included | a database needs an owner to change its schema, and a backup has to read everything; both passwords come from Secret Manager and neither login is used by a service | accept | accepted | BE-7 | privacy | indefinite | 2026-12-26 | 2026-11-27 | REQ-DIR-028, BE-7, infra/k8s/surrealdb/base/migrate-job.yaml, infra/k8s/surrealdb/base/backup-cronjob.yaml | |
+| <a id="risk-005"></a>RISK-005 | Security risk, details in project#272 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#272 | |
+| <a id="risk-006"></a>RISK-006 | Security risk, details in project#273 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#273 | |
+| <a id="risk-007"></a>RISK-007 | Security risk, details in project#274 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#274 | |
+| <a id="risk-008"></a>RISK-008 | Security risk, details in project#275 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#275 | |
+| <a id="risk-009"></a>RISK-009 | Security risk, details in project#276 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-26 | project#276 | |
 
 ## Who decides
 
