@@ -315,6 +315,14 @@ The Job also makes dev's two staff test accounts in Clerk (`modules/gcp/test_sta
 `apps/dev-seed/README.md`, "Signing in as staff"). Their addresses are the secret: OpenTofu makes
 them, write-only. To change both, bump `test_staff_rotation`, apply, then run "Reset dev data".
 
+## Project defaults
+
+`modules/bootstrap/project_defaults.tf` turns on OS Login for the project and disables Google's default
+service accounts, listed in `default_service_accounts` in `live/<env>/bootstrap/main.tf`. Nothing runs
+as them, so name an account on anything new that would otherwise use one, such as a Cloud Build build
+(`--service-account`). To undo it, set the account to `"enable"` and apply bootstrap locally. The apply
+calls `gcloud` as your signed-in account. Every plan warns if an account is not as listed.
+
 ## Database on Spot
 
 SurrealDB runs on Spot in dev and production (Joel, 2026-11-07); see

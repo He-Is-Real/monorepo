@@ -56,6 +56,13 @@ module "bootstrap" {
   developers = [
     "user:joel@heisreal.today",
   ]
+
+  # Nothing runs as these: every service, job and node has its own account. A Cloud Build build must
+  # name its account, because its default is the first of these.
+  default_service_accounts = {
+    "236063168938-compute@developer.gserviceaccount.com" = "disable"
+    "heisreal-dev@appspot.gserviceaccount.com"           = "disable"
+  }
 }
 
 # The organisation-wide UK settings moved out of this root (2026-10-30) and now

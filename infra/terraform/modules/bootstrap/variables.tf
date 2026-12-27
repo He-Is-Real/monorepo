@@ -58,3 +58,14 @@ variable "developers" {
   description = "Google identities of developers (user:email) allowed to read/write Terraform state."
   type        = list(string)
 }
+
+variable "default_service_accounts" {
+  description = "Google's default service accounts in this project: email => \"disable\" or \"enable\" (project_defaults.tf)."
+  type        = map(string)
+  default     = {}
+
+  validation {
+    condition     = alltrue([for action in values(var.default_service_accounts) : contains(["disable", "enable"], action)])
+    error_message = "Each default service account is set to \"disable\" or \"enable\"."
+  }
+}

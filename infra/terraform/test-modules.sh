@@ -25,6 +25,8 @@
 #     listed callers may call shell-signer.
 #   bootstrap: the _Default sink writes to the London log bucket with Google's filter; the
 #     posture scan reads settings only, and only it may add to its private results bucket.
+#     OS Login is on without replacing the project's other metadata, and a default service account
+#     can only be disabled or enabled.
 #   org: only London locations are allowed, new projects' logs start in London,
 #     and its admins get only the log settings permissions they need.
 #   stripe: what donors can give and that dev refuses a live key; then, with the real
