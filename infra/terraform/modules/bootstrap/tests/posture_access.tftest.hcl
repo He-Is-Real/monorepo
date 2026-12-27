@@ -1,6 +1,6 @@
 # The weekly Prowler check's identity (posture.tf) reads settings, not contents, and its results
-# bucket is closed to every CI identity but the scan itself, which may only add to it. Mock
-# providers: no Google access.
+# bucket's contents are closed to every CI identity but the scan itself, which may only add to them.
+# Mock providers: no Google access.
 
 mock_provider "google" {
   mock_resource "google_service_account" {
@@ -75,14 +75,15 @@ run "results_bucket_is_private" {
     condition     = google_storage_bucket.posture.retention_policy[0].is_locked == false
     error_message = "The results bucket's retention policy stays unlocked."
   }
-  # Authoritative policy with one binding: the scan adds results, nothing else. Developers read
-  # them through storage.admin on the project (state.tf).
+  # Authoritative policy: one identity adds results, one reads the bucket's settings, and none reads
+  # a result. Developers read them through storage.admin on the project (state.tf).
   assert {
     condition = (
-      length(data.google_iam_policy.posture.binding) == 1 &&
-      alltrue([for b in data.google_iam_policy.posture.binding : b.role == "roles/storage.objectCreator"])
+      length(data.google_iam_policy.posture.binding) == 2 &&
+      toset([for b in data.google_iam_policy.posture.binding : b.role]) == toset(["roles/storage.objectCreator", "roles/storage.bucketViewer"]) &&
+      alltrue([for b in data.google_iam_policy.posture.binding : length(b.members) == 1])
     )
-    error_message = "Only the scan, and only to add results, is named on the results bucket."
+    error_message = "On the results bucket the scan may only add results, and the drift plan may only read its settings."
   }
   # tf-deployer's bucket role (with setIamPolicy) stops at this bucket and the state bucket.
   assert {

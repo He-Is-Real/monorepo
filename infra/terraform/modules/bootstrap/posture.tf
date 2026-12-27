@@ -145,11 +145,16 @@ resource "google_storage_bucket" "posture" {
 # Authoritative: replaces the default "project viewers can read objects" bindings. The scan may
 # only add results (no read, list, replace or delete); developers read them through their
 # project-level storage.admin (state.tf). tf-deployer can't change this policy (ci_identity.tf,
-# deployer_fences), and tf-planner, which any workflow may use, gets nothing here.
+# deployer_fences). tf-planner, which any workflow may use, reads the bucket's settings, never a result.
 data "google_iam_policy" "posture" {
   binding {
     role    = "roles/storage.objectCreator"
     members = [google_service_account.ci_posture_scan.member]
+  }
+  # The bootstrap drift plan refreshes the bucket itself (storage.buckets.get), as in state.tf.
+  binding {
+    role    = "roles/storage.bucketViewer"
+    members = [google_service_account.tf_planner.member]
   }
 }
 
