@@ -11,7 +11,8 @@ stories", then "Go live", then "Emails".
 
 **Tickets done** is the share of an EPIC's tickets that are finished. It counts tickets, not effort, so it can
 fall when tickets are added. "Last check" means every ticket is finished and someone still has to look at the
-result. "Behind the scenes" counts tickets that aren't features, such as security and upkeep.
+result. "Behind the scenes" counts tickets that aren't features, such as security and upkeep. Bugs are kept
+apart and never counted here.
 
 On a phone, scroll the table sideways to see it all.
 
