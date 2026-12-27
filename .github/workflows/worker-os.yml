@@ -70,7 +70,7 @@ jobs:
   # lockfile and the shared libraries it compares what the images would copy
   # (tools/scripts/worker-os-changed.sh).
   changes:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read # the run before this one on main
@@ -126,11 +126,11 @@ jobs:
           - machine: pc
             arch: amd64
             platform: linux/amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - machine: pi
             arch: arm64
             platform: linux/arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -224,9 +224,9 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - arch: arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -276,7 +276,7 @@ jobs:
   # platform from it, at install and at update.
   worker-index:
     needs: worker
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       packages: write
       actions: read # whether there is a newer run
@@ -332,10 +332,10 @@ jobs:
         include:
           - machine: pc
             platform: linux/amd64
-            runner: ubuntu-24.04
+            runner: ubuntu-26.04
           - machine: pi
             platform: linux/arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -426,7 +426,7 @@ jobs:
     # Without an `if` of its own, GitHub would skip it whenever the worker build before publish was
     # skipped, and no machine would get a change to the operating system alone.
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: write # create the release and its tag
       packages: write # move the images' dev tags
