@@ -12,9 +12,11 @@
   prConcurrentLimit: 5,
   prHourlyLimit: 2,
 
-  // Rebase a PR only when it conflicts with main. The default ('auto') rebases every auto-merging PR
-  // each time main moves, and each rebase is a full CI run. main doesn't require PRs to be up to date.
+  // When main moves, rebase a PR only if it now conflicts. The default ('auto') rebases every open
+  // auto-merging PR that is behind main, and each rebase is a full CI run. main doesn't require PRs to
+  // be up to date. Pin updates have a default of their own, so they are set too.
   rebaseWhen: 'conflicted',
+  pin: { rebaseWhen: 'conflicted' },
 
   // Every update waits until its release is three days old, so a bad or hijacked release has time
   // to be pulled. Security fixes don't wait (vulnerabilityAlerts' own default, applied over every
