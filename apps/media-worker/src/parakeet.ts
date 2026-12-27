@@ -1,25 +1,14 @@
 import { spawn } from 'node:child_process';
-import { basename, dirname, isAbsolute } from 'node:path';
+import { isAbsolute } from 'node:path';
 import type { Recogniser, Recognition } from './recogniser';
-import type { RecogniserSetting } from './settings';
 
 /**
- * Speech recognition with Parakeet TDT 0.6B v3 (PTR1), as the owner's Pi test ran it, in one of
- * two ways, each once per transcribe job and each printing one JSON line (recognise.py), checked
- * here before anything uses it:
- *
- * - ParakeetRecogniser, on a developer's PC (tools/scripts/media-worker.sh): the recogniser image
- *   (apps/media-worker/recogniser/, ghcr.io/he-is-real/media-recogniser), started with Podman. The
- *   container runs as nobody and gets no network, a read-only root, no capabilities and only the
- *   job's folder, read-only. `--pull=never`: the image is pulled when the worker starts, never
- *   mid-job.
- * - LocalParakeetRecogniser, inside the worker image on a worker machine (CWA-31: one image with
- *   every job's tools, apps/media-worker/image/): recognise.py and the models are beside the
- *   worker, so it runs as a child process, in a network namespace of its own (no network, as in
- *   the image) and with a bare environment.
+ * Speech recognition with Parakeet TDT 0.6B v3 (PTR1), as the owner's Pi test ran it, once per
+ * transcribe job: recognise.py and the models are beside the worker in the worker image (CWA-31,
+ * apps/media-worker/image/). It prints one JSON line, checked here before anything uses it.
  */
 
-/** Podman couldn't run the image at all (not installed, the image missing): not the file's fault. */
+/** The recogniser couldn't be started at all (`unshare` missing): not the file's fault. */
 export class RecogniserUnavailable extends Error {
   constructor(readonly code: string) {
     super(`The speech recogniser can't run: ${code}`);
@@ -50,101 +39,16 @@ export type Runner = (
 const RECOGNISE_TIMEOUT_MS = 4 * 60 * 60_000;
 /** One JSON line of segments: far more than the 200,000 characters a transcript may hold. */
 const MAX_STDOUT = 16 * 1024 * 1024;
-/** Podman's own exit codes: 125 Podman failed, 126 the command can't run, 127 not found. */
-const PODMAN_FAILED = new Set([125, 126, 127]);
-
-/** An image name: registry/path, then a tag or a digest. */
-const IMAGE =
-  /^[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9._-]+)+(?::[A-Za-z0-9._-]{1,128}|@sha256:[0-9a-f]{64})$/;
-
-export function isImageName(image: string): boolean {
-  return IMAGE.test(image);
-}
-
-/** How the container is started, for a job and for the check at start-up. */
-const CONTAINER = [
-  'run',
-  '--rm',
-  // Its stdout is the whole transcript: Podman's log driver (journald by default) would keep a
-  // copy in the machine's journal after the job, and after the story's erasure. Node reads it.
-  '--log-driver=none',
-  '--pull=never',
-  '--network=none',
-  '--read-only',
-  '--tmpfs',
-  '/tmp',
-  '--cap-drop=all',
-  '--security-opt=no-new-privileges',
-  // In the container it runs as nobody (65534), which Podman maps to the worker's own user, so
-  // it can still read the job's folder, private to that user (0700).
-  '--userns=keep-id:uid=65534,gid=65534',
-];
-/** Fails unless the container runs as nobody. */
-const USER_CHECK =
-  'import os; assert (os.getuid(), os.getgid()) == (65534, 65534)';
-
-export class ParakeetRecogniser implements Recogniser {
-  constructor(
-    private readonly image: string,
-    private readonly run: Runner = runCommand,
-  ) {
-    if (!isImageName(image))
-      throw new Error('The recogniser image is malformed');
-  }
-
-  /**
-   * Whether the image is on this machine and Podman can start it as a job does, as nobody: a
-   * Podman older than 4.3, or a user without subordinate ids, can't. The first start of a version
-   * copies the image for that user, which can take minutes.
-   */
-  async ready(): Promise<boolean> {
-    const r = await this.run(
-      'podman',
-      [...CONTAINER, '--entrypoint=python', this.image, '-c', USER_CHECK],
-      { timeoutMs: 10 * 60_000, maxStdout: 1024 },
-    );
-    return r.code === 0;
-  }
-
-  async recognise(soundFile: string): Promise<Recognition> {
-    const r = await this.run('podman', this.args(soundFile), {
-      timeoutMs: RECOGNISE_TIMEOUT_MS,
-      maxStdout: MAX_STDOUT,
-    });
-    if (r.startError) throw new RecogniserUnavailable(r.startError);
-    if (r.code !== null && PODMAN_FAILED.has(r.code)) {
-      throw new RecogniserUnavailable(`podman_${r.code}`);
-    }
-    if (r.code !== 0) {
-      throw new Error(`The recogniser stopped with ${r.code ?? 'a timeout'}`);
-    }
-    return parseRecognition(r.stdout);
-  }
-
-  /** `podman run` as the image's smoke test runs it (recogniser/smoke-test.sh). */
-  args(soundFile: string): string[] {
-    return [
-      ...CONTAINER,
-      // Podman stops the container itself too, should this process go first.
-      `--timeout=${RECOGNISE_TIMEOUT_MS / 1000}`,
-      '-v',
-      `${dirname(soundFile)}:/in:ro,Z`,
-      this.image,
-      `/in/${basename(soundFile)}`,
-    ];
-  }
-}
-
 /**
  * recognise.py run by the worker itself, inside the worker image (apps/media-worker/image/), where
  * the Python packages and the model files are installed beside it. `unshare --user --net` gives it
- * a network namespace with nothing in it, as the separate image had: the recogniser has no way to
+ * a network namespace with nothing in it: the recogniser has no way to
  * send anything anywhere (onnxruntime's own telemetry included, also turned off). The child gets
  * no stdin, its stderr is dropped unread, and its environment holds only what Python needs: none
  * of the worker's settings, tokens or credential paths. It still runs as the worker's user, with
  * the worker's files in view, as the render's ffmpeg does.
  */
-export class LocalParakeetRecogniser implements Recogniser {
+export class ParakeetRecogniser implements Recogniser {
   constructor(
     private readonly script: string,
     private readonly run: Runner = runCommand,
@@ -206,22 +110,17 @@ export class LocalParakeetRecogniser implements Recogniser {
 const ISOLATE = ['--user', '--net', '--'];
 
 /**
- * The recogniser the setting names, once it is ready to run here (TC9). Otherwise a throw, so the
- * worker doesn't start rather than take transcribe jobs it would fail.
+ * The recogniser, once it is ready to run here (TC9). Otherwise a throw, so the worker doesn't
+ * start rather than take transcribe jobs it would fail.
  */
 export async function readyRecogniser(
-  setting: RecogniserSetting,
+  script: string,
   run: Runner = runCommand,
 ): Promise<Recogniser> {
-  const local = 'script' in setting;
-  const recogniser = local
-    ? new LocalParakeetRecogniser(setting.script, run)
-    : new ParakeetRecogniser(setting.image, run);
+  const recogniser = new ParakeetRecogniser(script, run);
   if (!(await recogniser.ready())) {
     throw new Error(
-      local
-        ? 'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing'
-        : 'TRANSCRIBE_ENABLED is true, but the recogniser image is not on this machine or Podman cannot start it (docs/runbooks/media.md, "Transcription on or off")',
+      'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing',
     );
   }
   return recogniser;

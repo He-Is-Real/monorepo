@@ -332,21 +332,16 @@ internal api endpoint to trigger this on the server." In Axiom, `captions.durati
 is that signal: report it to the owner. A slow change is a WARNING only where it is its own line
 (outside a request); inside a request it is the `slow` field on the request's event.
 
-**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1). On a worker machine it is part of the
-worker image (`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`), with the same
-Python packages and model files, and the worker runs `recognise.py` as a child process in a network
-namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
-`LocalParakeetRecogniser`). On a developer's PC it runs as its own image,
-`ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
-0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
-pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): as nobody (Podman maps that user to yours, so it can read the job's folder), no
-network, no container log (its output is the transcript), a read-only root, no capabilities, only the
-job's folder, read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
-guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
-and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
-moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
-the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The model is NVIDIA's, under the Creative Commons Attribution 4.0 licence.
+**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1), part of the worker image
+(`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`): Python 3.12, onnx-asr
+0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, and the model files
+pinned by Hugging Face revision and checksum (`apps/media-worker/recogniser/`). The worker runs
+`recognise.py` once per job as a child process in a network namespace of its own with nothing in it
+(`RECOGNISER_SCRIPT`, `src/parakeet.ts` `ParakeetRecogniser`). It prints the timed segments, cut to
+caption size as in the Pi test, and the language, guessed from the words among Parakeet's 25
+languages (Parakeet reports none). CI builds the worker image for PCs and the Pi and tests each on a
+spoken sentence (`recogniser/smoke-test.sh`, `.github/workflows/worker-os.yml`). The model is
+NVIDIA's, under the Creative Commons Attribution 4.0 licence.
 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
@@ -364,29 +359,22 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
 
 - **The Pi** (the always-on worker in dev): its worker starts at power-on, once the machine is
   enrolled, with transcription on (`docs/runbooks/worker-os.md`, "The media worker", which also
-  says how to turn it off). There the recogniser runs inside the worker image, as a child process
-  with no network, instead of as its own image.
-- **A worker machine's PC** (`worker-os-pc`, also as a virtual machine): its worker takes no jobs
+  says how to turn it off).
+- **The PC image** (`worker-os-pc`, on a developer's own PC or as a virtual machine): its worker takes no jobs
   at all until a person starts it, and then has transcription off unless they turn it on (CWA-44;
   the commands are in "The media worker").
-- **A developer's PC** (`tools/scripts/media-worker.sh`): off by default. Dapr then has no `transcribe-jobs`
+- **A developer's PC** (`tools/scripts/media-worker.sh`): always off. Dapr has no `transcribe-jobs`
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
 - **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman 4.3 or later (your system's
-  package), run as your own user with subordinate ids (a line for you in `/etc/subuid` and `/etc/subgid`), and pulls the recogniser image at each start (about 1.4 GB the first time, and as much
-  disk again for the copy Podman makes when a version first runs;
-  `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
-  `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
-  `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
-  off. While both the Pi and the PC have it on they share the jobs, first come first served: to
-  reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image,
-  or a Podman that can't start it, refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
-  later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
-  worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
-  three times at most from one worker, then left open for the resends). Restart the worker after
-  fixing it.
+  run the PC image on your own PC or as a virtual machine, and turn transcription on there
+  (`docs/runbooks/worker-os.md`, "Run the PC image as a virtual machine" and "The media worker").
+  While both the Pi and the PC have it on they share the jobs, first come first served.
+- Any value but `true` or `false` stops the start-up. A worker with it on whose recogniser can't
+  run refuses to start too, so it never takes jobs only to fail them. If the recogniser can't be
+  started later, a job is not failed: it goes back to the queue for any worker with transcription on
+  (job event `job.step` `recogniser_unavailable`, outcome `error`, three times at most from one
+  worker, then left open for the resends). Restart the worker after fixing it.
 - How many wait: `subscription/num_undelivered_messages` of `media-worker-transcribe-jobs` in
   Cloud Monitoring.
 

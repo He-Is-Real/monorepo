@@ -1,9 +1,9 @@
 # Worker machines: the operating system
 
-The worker machines are always-on computers at the church that run background jobs. This page
-covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
-a PC is made and written, how a machine updates itself, how it enrols itself and keeps a worker
-certificate, how a developer or an agent opens a shell on one, and the media worker they carry: the
+The worker machines are always-on Raspberry Pis at the church that run background jobs. A PC image
+follows the Pi's, for tests on a developer's own PC only (SFD-9). This page covers their operating
+system: what it is, where its parts run, how a disk file for a Raspberry Pi or a PC is made and
+written, how a machine updates itself, how it enrols itself and keeps a worker certificate, how a developer or an agent opens a shell on one, and the media worker they carry: the
 Pi runs it from power-on with transcription on; a PC carries it but runs it only when a person
 starts it (CWA-44).
 
@@ -37,8 +37,11 @@ One build file, `infra/worker-os/Containerfile`, makes two bootc images (CWA-29,
 | `ghcr.io/he-is-real/worker-os-pc` | 64-bit Intel and AMD PCs (`linux/amd64`)   |
 | `ghcr.io/he-is-real/worker-os-pi` | the Raspberry Pi 4 Model B (`linux/arm64`) |
 
-Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). A
-machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
+Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). The
+PC image follows the Pi's: the same build file, base and worker image digest. It is only for tests on
+a developer's own PC and never goes on a church machine (SFD-9).
+
+A machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
 `infra/worker-os/rootfs/`:
 
 - **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
@@ -207,12 +210,14 @@ flowchart TB
     script[Linux only: tools/scripts/worker-disk.sh]
     vm[The PC image as a virtual machine]
   end
+  subgraph devpc[A developer's own PC, tests only]
+    pc[PC: worker-os-pc, worker stopped]
+  end
   subgraph google[Google Cloud, London]
     enrolsvc[Cloud Run: worker-enrol]
     signersvc[Cloud Run: cert-signer]
   end
   subgraph church[Church]
-    pc[PC: worker-os-pc, worker stopped]
     pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD, worker running]
   end
   worker_amd -- one index for both --> registry
@@ -454,7 +459,7 @@ instead. For a local worker, the disk script has `bootc install` copy it from ro
 ```bash
 pnpm nx run media-worker:prune
 podman build -f apps/media-worker/image/Containerfile -t localhost/media-worker:test apps/media-worker
-apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:test
+apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:test
 MEDIA_WORKER_IMAGE=localhost/media-worker:test pnpm nx run media-worker:image-test
 podman save localhost/media-worker:test | sudo podman load
 sudo podman build --platform linux/amd64 --build-arg MEDIA_WORKER_IMAGE=localhost/media-worker:test \
@@ -531,7 +536,7 @@ Each image published from main has a public pre-release on the repository's rele
 
 | File                  | For                                                |
 | --------------------- | -------------------------------------------------- |
-| `worker-os-pc.img.xz` | a 64-bit Intel or AMD PC's disk or USB stick       |
+| `worker-os-pc.img.xz` | a developer's own 64-bit Intel or AMD PC (SFD-9)   |
 | `worker-os-pi.img.xz` | a Raspberry Pi 4 Model B's microSD card or USB SSD |
 
 Take the newest. Its notes name the image digests it was built from. No sign-in is needed; on the

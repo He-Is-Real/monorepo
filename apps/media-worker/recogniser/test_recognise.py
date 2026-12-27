@@ -2,7 +2,7 @@
 
     python3 -m unittest discover -s apps/media-worker/recogniser -p 'test_*.py'
 
-CI runs it before building the image (.github/workflows/media-recogniser.yml). Plain Python: the
+CI runs it before building the worker image (.github/workflows/worker-os.yml). Plain Python: the
 model libraries are imported only when recognising, so none is needed here.
 """
 

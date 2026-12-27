@@ -56,9 +56,9 @@ jobs:
   #   every operating-system package they ship. Scanning it needs no Google sign-in and no build; the
   #   Node packages on top are Dependabot's, from the lock file. Read from the checkout, so a pull
   #   request that moves a base image scans its new one.
-  # - The media worker and speech recogniser images install their own packages, so they are
-  #   scanned as published (public, on GitHub's container registry, `dev` = newest from main), on
-  #   main and weekly only: a pull request doesn't change them.
+  # - The media worker image installs its own packages, so it is scanned as published (public, on
+  #   GitHub's container registry, `dev` = newest from main), on main and weekly only: a pull
+  #   request doesn't change it.
   # - Not the worker operating system images: Trivy can't read Fedora and would report nothing.
   images:
     runs-on: ubuntu-latest
@@ -81,7 +81,7 @@ jobs:
           [ -n "$bases" ] || { echo "::error::no base image found in tools/docker"; exit 1; }
           published=""
           if [ "$EVENT" != pull_request ]; then
-            published="ghcr.io/he-is-real/media-worker:dev ghcr.io/he-is-real/media-recogniser:dev"
+            published="ghcr.io/he-is-real/media-worker:dev"
           fi
           # name: the image without registry, tag or digest, for the SARIF category.
           matrix=$(printf '%s\n' $bases $published | jq -Rnc '[inputs | select(length > 0)

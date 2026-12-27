@@ -730,13 +730,13 @@ describe('a transcribe job', () => {
   it('when the recogniser itself can’t run, tells the writer nothing and leaves the job on the queue for a worker that can, logged as an error (REQ-TRN-018)', async () => {
     const { d, calls, logs } = run(
       { 'sound-link': ok(SOUND_240) },
-      hearing({ unavailable: 'podman_125' }),
+      hearing({ unavailable: 'ENOENT' }),
     );
     await expect(handleJob(transcribe, d)).resolves.toBe('RETRY');
     expect(calls.map((c) => c.route)).toEqual(['sound-link']);
     expect(logs.at(-1)).toMatchObject({
       step: 'recogniser_unavailable',
-      code: 'podman_125',
+      code: 'ENOENT',
       delivery: 'RETRY',
     });
     expect(

@@ -168,6 +168,10 @@ jobs:
           ARCH: ${{ matrix.arch }}
           WORKER_IMAGE: ${{ steps.worker.outputs.image }}
         run: tools/scripts/worker-bound-image-check.sh --arch "$ARCH" "$WORKER_IMAGE"
+      # The recogniser's own steps first, without the models (tokens to words, words to segments).
+      - name: Test recognise.py
+        if: env.CHANGED == 'true'
+        run: python3 -I -m unittest discover -s apps/media-worker/recogniser -p 'test_*.py'
       - name: Build the worker image
         if: env.CHANGED == 'true'
         env:
@@ -179,7 +183,7 @@ jobs:
           echo "| worker image, $PLATFORM | $(podman image inspect --format '{{.Size}}' localhost/media-worker:build) bytes |" >> "$GITHUB_STEP_SUMMARY"
       - name: Test the worker image's recogniser on a spoken sentence
         if: env.CHANGED == 'true'
-        run: apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:build
+        run: apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:build
       - name: Test the worker image's picture videos
         if: env.CHANGED == 'true'
         env:
@@ -245,6 +249,9 @@ jobs:
         run: |
           command -v podman >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q podman; }
           podman --version
+      # The recogniser's own steps first, without the models (tokens to words, words to segments).
+      - name: Test recognise.py
+        run: python3 -I -m unittest discover -s apps/media-worker/recogniser -p 'test_*.py'
       - name: Build the worker image
         env:
           ARCH: ${{ matrix.arch }}
@@ -254,7 +261,7 @@ jobs:
             -f apps/media-worker/image/Containerfile -t localhost/media-worker:build apps/media-worker
       # Before the push: a build that fails its tests never reaches the registry.
       - name: Test the recogniser on a spoken sentence
-        run: apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:build
+        run: apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:build
       - name: Test the picture videos
         env:
           MEDIA_WORKER_IMAGE: localhost/media-worker:build
