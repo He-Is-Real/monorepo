@@ -65,6 +65,20 @@ run "scan_reads_settings_not_contents" {
 
 run "results_bucket_is_private" {
   command = plan
+  override_resource {
+    target = google_service_account.ci_posture_scan
+    values = {
+      name   = "projects/heisreal-dev/serviceAccounts/ci-posture-scan@heisreal-dev.iam.gserviceaccount.com"
+      member = "serviceAccount:ci-posture-scan@heisreal-dev.iam.gserviceaccount.com"
+    }
+  }
+  override_resource {
+    target = google_service_account.tf_planner
+    values = {
+      name   = "projects/heisreal-dev/serviceAccounts/tf-planner@heisreal-dev.iam.gserviceaccount.com"
+      member = "serviceAccount:tf-planner@heisreal-dev.iam.gserviceaccount.com"
+    }
+  }
 
   assert {
     condition     = google_storage_bucket.posture.location == "europe-west2" && google_storage_bucket.posture.public_access_prevention == "enforced" && google_storage_bucket.posture.uniform_bucket_level_access
@@ -78,11 +92,12 @@ run "results_bucket_is_private" {
   # Authoritative policy: one identity adds results, one reads the bucket's settings, and none reads
   # a result. Developers read them through storage.admin on the project (state.tf).
   assert {
-    condition = (
-      length(data.google_iam_policy.posture.binding) == 2 &&
-      toset([for b in data.google_iam_policy.posture.binding : b.role]) == toset(["roles/storage.objectCreator", "roles/storage.bucketViewer"]) &&
-      alltrue([for b in data.google_iam_policy.posture.binding : length(b.members) == 1])
-    )
+    condition = toset([
+      for b in data.google_iam_policy.posture.binding : "${b.role} ${join(",", b.members)}"
+      ]) == toset([
+      "roles/storage.objectCreator serviceAccount:ci-posture-scan@heisreal-dev.iam.gserviceaccount.com",
+      "roles/storage.bucketViewer serviceAccount:tf-planner@heisreal-dev.iam.gserviceaccount.com",
+    ])
     error_message = "On the results bucket the scan may only add results, and the drift plan may only read its settings."
   }
   # tf-deployer's bucket role (with setIamPolicy) stops at this bucket and the state bucket.
