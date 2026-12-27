@@ -228,23 +228,18 @@ function SignedInFlow({
       if (visit.current !== mine) return;
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
-      setLoaded({
-        state: 'ready',
-        account,
-        limits,
-        themes,
-        drafts,
-        askConsent,
-      });
+      const read = { account, limits, themes, drafts, askConsent };
       // Resuming a draft (?draft=…, kept in the address after it was created).
       if (id && account.termsOfUse.upToDate) {
         if (askConsent) setStep('consent');
         else {
           try {
-            // Already submitted (a lost answer that went through): say so.
-            setStarted(true);
+            // "Loading" stays until the draft is read, so the first step never shows before it
+            // (REQ-SHR-171). Already submitted (a lost answer that went through): say so.
             const next = openAt(await draft.load(id));
-            if (visit.current === mine && next) setStep(next);
+            if (visit.current !== mine) return;
+            setStarted(true);
+            if (next) setStep(next);
           } catch (err) {
             if (visit.current !== mine) return;
             // Not theirs, or gone: nothing to retry; offer a new story instead.
@@ -255,6 +250,7 @@ function SignedInFlow({
           }
         }
       }
+      setLoaded({ state: 'ready', ...read });
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }

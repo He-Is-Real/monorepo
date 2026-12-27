@@ -1124,6 +1124,70 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Title')).toHaveValue('Still writing');
   });
 
+  for (const how of ['Back', 'a reload', 'Continue in My submissions'] as const)
+    test(`opening a draft by ${how} shows “Loading…” until it is ready, never the first step on the way (REQ-SHR-171)`, async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      // Every heading the page shows, however briefly.
+      await page.addInitScript(() => {
+        const shown = ((window as unknown as { shown: string[] }).shown = []);
+        new MutationObserver(() => {
+          for (const h of document.querySelectorAll('main h2'))
+            if (h.checkVisibility()) shown.push(h.textContent as never);
+        }).observe(document, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+        });
+      });
+      await toWrite(page);
+      await field(page, 'Title').fill('Still writing');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (how === 'Back') {
+        await headerLink(page, 'About');
+        await expect(page).toHaveURL(/\/about$/);
+      } else if (how === 'Continue in My submissions') {
+        await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+        await expect(
+          page.getByRole('heading', { name: 'My submissions' }),
+        ).toBeVisible();
+      }
+      await page.evaluate(() => {
+        (window as unknown as { shown: string[] }).shown.length = 0;
+      });
+
+      // The draft's own read waits: everything else the page needs has been answered by then.
+      let release = () => undefined as void;
+      const held = new Promise<void>((r) => (release = r));
+      let asked = false;
+      await page.route(
+        `${STUB_USER_URL}/v1/account/stories/*`,
+        async (route) => {
+          asked = true;
+          await held;
+          return route.fallback();
+        },
+      );
+      if (how === 'Back') await page.goBack();
+      else if (how === 'a reload') await page.reload();
+      else await page.getByRole('link', { name: /^Continue/ }).click();
+      await expect.poll(() => asked).toBe(true);
+      await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+      release();
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Write your story' }),
+      ).toBeVisible();
+      await expect(field(page, 'Title')).toHaveValue('Still writing');
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { shown: string[] }).shown,
+        ),
+      ).not.toContain('How would you like to share?');
+    });
+
   test('a draft changed in another tab: the save is refused, nothing is merged or overwritten, and Reload shows the latest (REQ-SAV-001)', async ({
     page,
     request,

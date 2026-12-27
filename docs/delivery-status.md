@@ -21,10 +21,9 @@ On a phone, scroll the table sideways to see it all.
 <table>
 <tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
-<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
+<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
+<tr><td colspan="4"><details><summary>7 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Home page</td><td nowrap>✅ Done</td></tr>
 <tr><td>Browse and search stories by theme and type</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video, audio and written story pages, with related stories</td><td nowrap>✅ Done</td></tr>
@@ -33,10 +32,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Pages kept for a short time so repeat visits are faster</td><td nowrap>✅ Done</td></tr>
 <tr><td>A set of made-up test stories that can be reset at any time</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>People sign up, agree to the terms and share their own story</td></tr>
-<tr><td colspan="4"><details><summary>4 to do and 27 done</summary><table>
+<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>90%</td><td>People sign up, agree to the terms and share their own story</td></tr>
+<tr><td colspan="4"><details><summary>3 to do and 28 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>4 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>3 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
 <tr><td>The terms and consent texts stay folded until opened</td><td nowrap>✅ Done</td></tr>
@@ -63,7 +62,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Joel connects his PC to the video checker</td><td nowrap>✅ Done</td></tr>
 <tr><td>Videos that waited too long for the video checker can be sent again</td><td nowrap>✅ Done</td></tr>
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
-<tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>2 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>Staff check every story before it goes public</td></tr>
 <tr><td colspan="4"><details><summary>1 to do and 31 done</summary><table>
