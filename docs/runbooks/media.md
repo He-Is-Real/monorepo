@@ -466,7 +466,8 @@ lifetimes are the safety net.
   the very moment of the swap can pair the old certificate with the new key and fail once; the
   worker's own sign-in tries again at once, and Dapr's Pub/Sub connection reconnects on its own.
   A certificate shorter-lived than the interval is renewed in the last quarter of its life
-  instead. A failure logs one `identity_renewal_failed` line and tries again after 1, 2, 4 … up
+  instead. A failure logs one `identity_renewal_failed` line, whose `code` says whether Google, the
+  signing service or the network failed, and tries again after 1, 2, 4 … up
   to 30 minutes, sooner if the certificate would expire first, for as long as it takes; from the
   third failure in a row the line also carries the shared `retry_limit` fields
   (`what: worker_certificate_renewal`, `then: keeps_trying`). `IDENTITY_RENEW_HOURS` above 596

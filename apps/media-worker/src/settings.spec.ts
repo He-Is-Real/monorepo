@@ -1,6 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { StartError } from './stop-reason';
 import { workerSettings } from './settings';
 
 /**
@@ -114,12 +115,12 @@ describe('the media worker’s settings', () => {
   );
 
   it('refuses a result writer that isn’t https: the worker’s ID tokens would go in the clear', () => {
-    env['RESULT_WRITER_URL'] = 'http://workflow-abc123-nw.a.run.app';
-    expect(() => workerSettings(env)).toThrow(
-      'RESULT_WRITER_URL must be https',
-    );
-    env['RESULT_WRITER_URL'] = 'workflow';
-    expect(() => workerSettings(env)).toThrow();
+    for (const address of ['http://workflow-abc123-nw.a.run.app', 'workflow']) {
+      env['RESULT_WRITER_URL'] = address;
+      expect(() => workerSettings(env)).toThrow(
+        new StartError('RESULT_WRITER_URL must be an https address'),
+      );
+    }
   });
 
   it.each([

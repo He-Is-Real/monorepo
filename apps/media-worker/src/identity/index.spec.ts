@@ -130,9 +130,11 @@ describe('the worker’s identity at start-up', () => {
   );
 
   it('refuses a signing service that isn’t https: the renewal’s ID token would go in the clear', async () => {
-    await expect(
-      start(await enrolled({ signerUrl: 'http://cert-signer.example' })),
-    ).rejects.toThrow('the signing service must be https');
+    for (const signerUrl of ['http://cert-signer.example', 'cert-signer']) {
+      await expect(start(await enrolled({ signerUrl }))).rejects.toThrow(
+        "the signing service's address (signerUrl in identity.json) must be https",
+      );
+    }
   });
 
   it('refuses to start on a machine that was never enrolled', async () => {

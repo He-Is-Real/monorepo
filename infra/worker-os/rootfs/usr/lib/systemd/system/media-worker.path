@@ -6,7 +6,8 @@ Description=Start the media worker once this machine is enrolled
 
 [Path]
 PathExists=/var/lib/worker-identity/environment
-Unit=media-worker.service
+# A unit that stays active once started, never the worker's own (media-worker-start.service).
+Unit=media-worker-start.service
 
 [Install]
 WantedBy=multi-user.target
