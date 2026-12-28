@@ -68,9 +68,7 @@ DEFINE FIELD OVERWRITE title         ON story TYPE string
   ASSERT string::len($value) > 0 AND string::len($value) <= 140
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
--- Every story has one text, its body (BWF1). The stories that had a description beside it:
--- data/0011 moves their words. Drop this REMOVE once every database has run it.
-REMOVE FIELD IF EXISTS description ON story;
+-- Every story has one text, its body (BWF1).
 DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- a written story needs it (shape_problem)
   -- A hard ceiling; the limit itself is a setting (storyTextMax, story_text_limits).
   ASSERT $value = NONE OR string::len($value) <= 50000

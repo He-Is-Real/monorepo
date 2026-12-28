@@ -120,7 +120,6 @@ function story(i: number) {
     id,
     person: `sp_${Math.floor(random() * PEOPLE)}`,
     title: `Story ${i}: ${pick(WORDS)} and ${pick(WORDS)}`,
-    description: `How ${pick(WORDS)} led me to ${pick(WORDS)}, ${text(40)}`,
     body: format === 'written' ? text(800 + random() * 2_000) : text(220),
     primaryFormat: format,
     themes: [...themes],

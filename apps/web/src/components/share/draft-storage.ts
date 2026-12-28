@@ -134,28 +134,10 @@ export function createdWith(owner: string, createKey: string): string | null {
 export const dirty = (s: Stored) =>
   Object.keys(mergePatch(s.local, s.saved)).length > 0;
 
-/**
- * A story had a description beside its body until BWF1, and a tab may still keep words from then:
- * they move into an empty body, as data/0011 moved them in the database.
- */
-function oneText({
-  description,
-  ...f
-}: StoryFields & { description?: string }): StoryFields {
-  return { ...f, body: f.body.trim() ? f.body : (description ?? f.body) };
-}
-
 export function readStored(owner: string, id: string | null): Stored | null {
   try {
     const raw = getShareItem(KEY(owner, id));
-    if (!raw) return null;
-    const s = JSON.parse(raw) as Stored;
-    return {
-      ...s,
-      saved: oneText(s.saved),
-      local: oneText(s.local),
-      createSent: s.createSent && oneText(s.createSent),
-    };
+    return raw ? (JSON.parse(raw) as Stored) : null;
   } catch {
     return null; // garbled: nothing to restore
   }
