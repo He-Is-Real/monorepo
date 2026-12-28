@@ -40,11 +40,26 @@ function staffAddress(role: StaffRole): Promise<string> {
   return address;
 }
 
+/**
+ * Each page opened preloads every link on it, about 25 requests that web counts per visitor address
+ * (`webPages`, libs/http/src/lib/rate-limit/limits.ts). All the tests come from one address, and the
+ * staff tests run last: with their preloads the run went over the limit, and web refused a page.
+ * They follow no link, so nothing they check is lost.
+ */
+async function dropLinkPreloads(page: Page) {
+  await page.route(/[?&]_rsc=/, (route) =>
+    route.request().headers()['next-router-prefetch']
+      ? route.abort()
+      : route.fallback(),
+  );
+}
+
 /** Signs `page` in to dev as the Moderator or the Admin test account. */
 export async function signInAsStaff(
   page: Page,
   role: StaffRole,
 ): Promise<void> {
+  await dropLinkPreloads(page);
   await signInByCode(page, await staffAddress(role));
   const account = await asPerson(page, '/v1/account');
   expect(account.status, 'the staff test account at api-user').toBe(200);
