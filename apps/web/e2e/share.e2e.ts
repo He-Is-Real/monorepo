@@ -629,13 +629,19 @@ test.describe('behaviour', () => {
 
     // Each link's word sits on its label's line.
     const change = page.getByRole('button', { name: 'Change title' });
-    const [label, link] = await Promise.all([
-      page.locator('dt', { hasText: 'Title' }).boundingBox(),
-      change.boundingBox(),
-    ]);
-    const middle = (b: { y: number; height: number } | null) =>
-      (b?.y ?? 0) + (b?.height ?? 0) / 2;
-    expect(Math.abs(middle(label) - middle(link))).toBeLessThanOrEqual(2);
+    const label = page.locator('dt', { hasText: 'Title' });
+    // Both at the same moment: the page can still be scrolling to the step's start.
+    const apart = await change.evaluate(
+      (link, title) => {
+        const middle = (el: Element) => {
+          const { y, height } = el.getBoundingClientRect();
+          return y + height / 2;
+        };
+        return Math.abs(middle(title as Element) - middle(link));
+      },
+      await label.elementHandle(),
+    );
+    expect(apart).toBeLessThanOrEqual(2);
     await expectTarget(page, change);
 
     await change.click();
