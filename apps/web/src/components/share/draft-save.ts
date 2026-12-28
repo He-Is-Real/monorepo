@@ -13,7 +13,9 @@ import {
   dirty,
   forgetSubmitted,
   readKnown,
+  readNew,
   readStored,
+  removeNew,
   removeStored,
   type Commit,
   type Stored,
@@ -29,9 +31,10 @@ import {
   type StoryFormat,
 } from './share-api';
 import { behind, idOf, noteCreated, noteSaved } from './draft-known';
+import { agreementFor, noteChanged, noteRefused } from './draft-retry';
 import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
-import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
+import type { Draft, SaveStatus, StaleOutcome } from './draft-types';
 
 /**
  * One save of the draft (use-draft.ts): a create once it has what it needs, then the fields that
@@ -92,34 +95,42 @@ function keep(hold: ShareHold, s: Stored) {
   else removeStored(hold.owner, s.draftId);
 }
 
-const withoutCreate = (s: Stored): Stored => ({
+/**
+ * A create refused for good: the next one sends the words as they are then. Its key stays (our
+ * server keeps one only for a story made), unless it is `used`: a duplicate of this tab made its
+ * story with it, from other words, so this copy's words are a story of their own.
+ */
+const withoutCreate = (s: Stored, used: boolean): Stored => ({
   ...s,
-  createKey: null,
+  createKey: used ? newIdempotencyKey() : s.createKey,
   createSent: null,
 });
 
-/**
- * A create refused for a story no longer open: its own copy (kept under no id, as a story not
- * created yet) forgets the key, so carrying it on makes a new create.
- */
-function forgetCreate(hold: ShareHold, createKey: string) {
-  const kept = readStored(hold.owner, null);
-  if (kept && kept.createKey === createKey)
-    writeStored(hold, withoutCreate(kept));
-}
+const keyUsed = (err: unknown) =>
+  err instanceof ApiUserProblem && err.code === 'idempotency_key_reused';
 
 /** Something typed in a story not created yet. */
 const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
 
-/** A new draft created after another draft was opened: kept on this device under its id. */
+/** A story not created yet gets its one create key with its first words (REQ-SAV-003). */
+export const withCreateKey = (s: Stored): Stored =>
+  !s.draftId && !s.createKey && begun(s.local)
+    ? { ...s, createKey: newIdempotencyKey() }
+    : s;
+
+/**
+ * A new draft created with `createKey` after another draft was opened: kept on this device under
+ * its id.
+ */
 function keepCreated(
   hold: ShareHold,
   s: Stored,
+  createKey: string,
   created: { id: string; version: number },
   sent: StoryFields,
 ): Stored {
-  const kept = readStored(hold.owner, null) ?? s;
-  removeStored(hold.owner, null);
+  const kept = readNew(hold.owner, createKey) ?? s;
+  removeNew(hold.owner, createKey);
   const next: Stored = {
     ...kept,
     draftId: created.id,
@@ -174,17 +185,33 @@ export async function saveDraft({
   /** The draft this save is for: no id yet for a new story, until its create answers. */
   const token = tokenOf(open);
   const moved = () => !isCurrent(open, token);
-  /** A create refused for good: the next try is a new create, for the open draft or its own copy. */
-  const dropCreate = (createKey: string) => {
-    if (!moved()) commit(withoutCreate(state.current), hold);
-    else forgetCreate(hold, createKey);
+  /** A create refused for good (`withoutCreate`), for the open draft or its own copy. */
+  const dropCreate = (createKey: string, used: boolean) => {
+    if (!moved()) return commit(withoutCreate(state.current, used), hold);
+    const kept = readNew(owner, createKey);
+    if (!kept) return;
+    const next = withoutCreate(kept, used);
+    writeStored(hold, next);
+    // The share page out of sight goes on with the same key when it is shown again.
+    if (stillOpen(null))
+      state.current = {
+        ...state.current,
+        createKey: next.createKey,
+        createSent: null,
+      };
+  };
+  /** Whether what was sent of `s` is all there is: words typed since weren't refused. */
+  const allSent = (s: Stored) => {
+    const now = moved() ? readStored(owner, s.draftId) : state.current;
+    return !now || !Object.keys(mergePatch(now.local, s.local)).length;
   };
   /**
    * The newest words of a story not created yet: words typed while its create was on its way (the
    * share page, while a page's resend made it) are in the copy kept under no id, so they stay to
    * save next, never lost.
    */
-  const newest = () => (readStored(owner, null) ?? state.current).local;
+  const newest = (createKey: string) =>
+    (readNew(owner, createKey) ?? state.current).local;
   /**
    * The share page put out of sight meanwhile (Next keeps a page left in the background, its
    * effects stopped): `alive` is false, but this is still its draft. What a save answers then
@@ -208,8 +235,8 @@ export async function saveDraft({
     sent: StoryFields,
   ): false => {
     // Only while that copy is still this person's (never one forgotten for another person).
-    if (readStored(owner, null)?.createKey !== createKey) return false;
-    const next = keepCreated(hold, state.current, created, sent);
+    if (!readNew(owner, createKey)) return false;
+    const next = keepCreated(hold, state.current, createKey, created, sent);
     if (stillOpen(null)) state.current = next;
     leftBehind(owner);
     return false;
@@ -229,12 +256,12 @@ export async function saveDraft({
     // visit by this person replays the create (same key and body) and recovers the draft.
     if (!alive.current) return handOver(createKey, created, sent);
     if (moved() || state.current.draftId !== null) {
-      keepCreated(hold, s, created, sent);
+      keepCreated(hold, s, createKey, created, sent);
       return false;
     }
     token.id = created.id; // the same draft, now with its id
-    const latest = newest();
-    removeStored(owner, null);
+    const latest = newest(createKey);
+    removeNew(owner, createKey);
     commit(
       {
         draftId: created.id,
@@ -249,6 +276,13 @@ export async function saveDraft({
       hold,
     );
     return 'next';
+  };
+  /** The key made a duplicated tab's story: these words, none refused, go under their own at once. */
+  const ownKey = (createKey: string): false | 'next' => {
+    dropCreate(createKey, true);
+    if (!moved()) return 'next';
+    if (here()) leftBehind(owner);
+    return false;
   };
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
@@ -275,12 +309,15 @@ export async function saveDraft({
         signal,
       );
     } catch (err) {
-      if (!alive.current) return false;
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
-        dropCreate(createKey);
+        if (keyUsed(err)) return ownKey(createKey);
+        dropCreate(createKey, false);
+        if (allSent(s) && readNew(owner, createKey))
+          noteRefused(hold, null, err);
       }
+      // Thrown even when it isn't the page's to show: tried again if it may pass (draft-retry.ts).
       throw err;
     }
     return made(s, createKey, created, sent);
@@ -303,21 +340,19 @@ export async function saveDraft({
         stop();
         return false;
       }
-      const outcome = await whenStale();
       // `same` only while this draft is open (the check answers `overtaken` otherwise).
-      return outcome === 'same' && !moved() ? 'again' : false;
+      return (await whenStale()) === 'same' && !moved() ? 'again' : false;
     }
     if (err instanceof ApiUserProblem && err.code === 'story_locked') {
       // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
       // there is nothing left to save here: say so (the flow shows "Thank you").
-      const story = await api.story(draftId);
-      if (!alive.current) return false;
-      if (story.status !== 'editing') {
-        forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
+      // A read that fails says nothing of the save: it stays refused (REQ-ERR-038).
+      const story = await api.story(draftId).catch(() => null);
+      if (story && story.status !== 'editing') {
+        if (here()) forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
         if (!moved()) setStatus('submitted');
         return false;
       }
-      if (moved()) return false;
     }
     throw err;
   };
@@ -383,7 +418,12 @@ export async function saveDraft({
       );
       return saved(s, draftId, version, patch, sent);
     } catch (err) {
-      if (!alive.current || moved()) return false;
+      // Refused from now on, whatever becomes of the check: only that it finds the same words and
+      // picture lifts it (`whenStale`).
+      if (err instanceof StaleVersion) noteChanged(hold, draftId);
+      else if (allSent(s)) noteRefused(hold, draftId, err);
+      // As for a create: another page, or another draft, is open now.
+      if (!alive.current || moved()) throw err;
       return refused(err, draftId, retried);
     }
   };
@@ -406,8 +446,7 @@ export async function saveDraft({
     if (now.draftId === null) {
       follow(owner, null, id);
       // Its copy as not created goes (words typed meanwhile put it back), never another story's.
-      const copy = readStored(owner, null);
-      if (copy && copy.createKey === s.createKey) removeStored(owner, null);
+      removeNew(owner, s.createKey);
       token.id = id; // the same draft, now with its id
     }
     if (story.status !== 'editing') {
@@ -443,7 +482,8 @@ export async function saveDraft({
   let retried = false;
   // A create, the save of what changed since, then "saved": the retries rule's three rounds.
   for (let round = 0; round < MAX_TRIES; round++) {
-    if (!alive.current || conflict.current || moved()) return false;
+    // Nothing more is asked for someone signed out meanwhile, even if the page still shows.
+    if (!alive.current || !here() || conflict.current || moved()) return false;
     const s = state.current;
     const step = behind(owner, s)
       ? await goOnFromKnown(s)
@@ -469,6 +509,12 @@ export const readFailure = (err: unknown) => ({
   reference: isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
 });
 
+const NOT_SAVED = 'Your story couldn’t be saved. Please try again.';
+
+/** What a refused save shows when it isn't sent again (`err`: its error, if this page knows it). */
+export const refusedMessage = (err: unknown): string =>
+  err ? saveFailure(err).message : NOT_SAVED;
+
 /**
  * What a failed save shows: the agreement it waits for (plan 4e), the reference of a failure on
  * our side (the call's, or a fresh one), and its message.
@@ -478,14 +524,7 @@ export function saveFailure(err: unknown): {
   reference: string | null;
   message: string;
 } {
-  const needs =
-    err instanceof ApiUserProblem
-      ? err.code === 'testimony_consent_required'
-        ? 'testimony-consent'
-        : err.code === 'terms_agreement_required'
-          ? 'terms-of-use'
-          : null
-      : null;
+  const needs = agreementFor(err);
   return {
     needs,
     reference:
@@ -494,10 +533,6 @@ export function saveFailure(err: unknown): {
         : null,
     message: needs
       ? 'Please agree to the latest version to save your story.'
-      : plainMessage(
-          err,
-          'Your story couldn’t be saved. Please try again.',
-          'Not saved yet. It will save when you’re back online.',
-        ),
+      : plainMessage(err, NOT_SAVED),
   };
 }

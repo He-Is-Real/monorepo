@@ -8,6 +8,8 @@ import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
+import { noteAgreed, personActed } from './draft-retry';
+import { NotSavedOnStep } from './not-saved-notice';
 import { DetailsStep } from './details-step';
 import { DoneStep } from './done-step';
 import {
@@ -22,12 +24,14 @@ import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
 import { shareApi } from './share-api';
 import {
+  draftInAddress,
   isLoading,
   type Loaded,
   openAt,
   opened,
   resumeWith,
   stepOnceRead,
+  useRefreshedLimits,
 } from './share-loaded';
 import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
@@ -188,7 +192,7 @@ function SignedInFlow({
     // Read before anything else runs: the page can come back from an earlier visit with its
     // last story still on it (Next keeps a page's state between visits), and only the address
     // says whether this visit carries on a draft (?draft=…) or starts at Choose.
-    const id = new URLSearchParams(window.location.search).get('draft');
+    const id = draftInAddress();
     addressed.current = id;
     // Put away first, so the drafts listed have its last edits.
     const fresh = id ? null : newStory();
@@ -213,6 +217,7 @@ function SignedInFlow({
       if (visit.current !== mine) return;
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
+      noteAgreed(owner, account);
       // Resuming a draft (?draft=…, kept in the address after it was created).
       const resume = resumeWith(id, account);
       const opening = resume === 'draft';
@@ -239,29 +244,20 @@ function SignedInFlow({
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }
-  }, [calls, newStory, forgetVideo]);
+  }, [calls, newStory, forgetVideo, owner]);
 
   useEffect(() => {
     if (!visit.current || !backWithoutAgreeing()) void start(); // else left as it was
   }, [start]);
 
-  // After an upload is counted, and back on Choose: the numbers shown and the drafts listed
-  // follow together, so a draft this tab made is offered to carry on even when it filled the
-  // open drafts (the old ones stay if this fails).
-  const refreshLimits = useCallback(
-    () =>
-      void Promise.all([calls.limits(), calls.openDrafts()])
-        .then(([limits, drafts]) =>
-          setLoaded((l) =>
-            l.state === 'ready' ? { ...l, limits, drafts } : l,
-          ),
-        )
-        .catch(() => undefined),
-    [calls],
-  );
-  useEffect(() => {
-    if (step === 'choose' && moved.current) refreshLimits();
-  }, [step, refreshLimits]);
+  const refreshLimits = useRefreshedLimits({
+    calls,
+    step,
+    moved,
+    draftId: draft.draftId,
+    loaded,
+    setLoaded,
+  });
 
   // A chosen theme was deleted meanwhile: the list is read again to choose from. Answers
   // the list read, or null if it couldn't be.
@@ -294,7 +290,9 @@ function SignedInFlow({
         setLoaded((l) =>
           l.state === 'ready' ? { ...l, account, askConsent: true } : l,
         );
-        resumeAt.current = showing.current;
+        // Asked meanwhile for another reason, by a story just started: it goes on from there.
+        resumeAt.current =
+          showing.current === 'consent' ? 'prepare' : showing.current;
         go('consent');
       } catch {
         // Can't tell now: the draft's own message stays, and saving again asks again.
@@ -328,7 +326,15 @@ function SignedInFlow({
   if (isLoading(loaded)) return <LoadingStory />;
   if (missingDraft) return <DraftMissing />;
   if (loaded.state !== 'ready') {
-    return <LoadFailed onRetry={() => void start()} />;
+    return (
+      <LoadFailed
+        onRetry={() => {
+          // Its words not saved yet have new tries too (REQ-SAV-010).
+          if (addressed.current) personActed(owner, addressed.current);
+          void start();
+        }}
+      />
+    );
   }
   const { account, limits, themes, drafts, askConsent } = loaded;
   if (!account.termsOfUse.upToDate) return <TermsFirst />;
@@ -349,6 +355,7 @@ function SignedInFlow({
    */
   const openDraft = async (id: string) => {
     setNotOpened(null);
+    personActed(owner, id); // carried on: what was refused of it may be sent again
     let editable: boolean | null;
     try {
       editable = await draft.load(id);
@@ -444,9 +451,7 @@ function SignedInFlow({
                 go(back);
                 return;
               }
-              const id = new URLSearchParams(window.location.search).get(
-                'draft',
-              );
+              const id = draftInAddress();
               if (id && id !== draft.draftId) await openDraft(id);
               else go(after('consent'));
             }}
@@ -576,6 +581,12 @@ function SignedInFlow({
             />
           )}
           <div hidden={!!agreeing}>
+            <NotSavedOnStep
+              owner={owner}
+              step={step}
+              openAs={draft.openAs}
+              putAway={draft.unsent.shown}
+            />
             {step === after('choose') && <UnsentNotice unsent={draft.unsent} />}
             <AgreeAgain.Provider value={again.agreeAgain}>
               {view()}

@@ -1,11 +1,16 @@
+import { saveAnswered, saveBegan, saveFailed } from './draft-retry';
+
 /**
  * One save at a time for each of a person's drafts in this tab, whoever started it: the share
  * flow's "Share my …" notice and quiet tries (draft-unsent.ts), or a page's resend when back
  * online (leave-warning.ts; REQ-SAV-007). A save that starts while another of the same draft is
  * under way waits for it, or joins it, and so never races it with an old version (REQ-SAV-001);
  * a story not created yet is one draft too (no id), so it is never created twice (REQ-SAV-003).
+ * Each one's end says whether it is tried again by itself (draft-retry.ts).
  */
 const sends = new Map<string, Promise<unknown>>();
+/** The id each save's draft got while it was under way (`follow`). */
+const given = new WeakMap<Promise<unknown>, string>();
 /** The share page's own saves (`watch`, draft-unsent.ts): never one it waits for (draft-catch-up.ts). */
 export const pageSaves = new WeakSet<Promise<unknown>>();
 type Ended = (owner: string, id: string | null, result: unknown) => void;
@@ -25,11 +30,28 @@ export function track<T>(
 ): Promise<T> {
   const key = keyOf(owner, id);
   sends.set(key, run);
+  saveBegan(owner, id);
+  /** The draft's id now, unless a later save of it is already in charge. */
+  const mine = (): string | null | undefined => {
+    const now = given.get(run) ?? id;
+    return sends.get(keyOf(owner, now)) === run ? now : undefined;
+  };
   const done = (result?: unknown) => {
     if (sends.get(key) === run) sends.delete(key);
     for (const listener of listeners) listener(owner, id, result);
   };
-  run.then(done, () => done());
+  run.then(
+    (result) => {
+      const now = mine();
+      if (now !== undefined) saveAnswered(owner, id, now);
+      done(result);
+    },
+    (err: unknown) => {
+      const now = mine();
+      if (now !== undefined) saveFailed(owner, id, now, err);
+      done();
+    },
+  );
   return run;
 }
 
@@ -40,6 +62,7 @@ export function track<T>(
 export function follow(owner: string, from: string | null, to: string) {
   const run = sends.get(keyOf(owner, from));
   if (!run || from === to) return;
+  given.set(run, to);
   const key = keyOf(owner, to);
   sends.set(key, run);
   const done = () => {

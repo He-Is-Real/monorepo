@@ -10,9 +10,15 @@ import { holdOf, type ShareHold } from '@/lib/share-storage';
 import { behind, idOf } from './draft-known';
 import { pageSaves, underway } from './draft-sends';
 import { canCreate } from './draft-save';
-import { type Commit, dirty, readStored, type Stored } from './draft-storage';
+import {
+  type Commit,
+  dirty,
+  readNew,
+  readStored,
+  type Stored,
+} from './draft-storage';
 import { mergePatch, normalise } from './share-api';
-import type { SaveStatus } from './use-draft';
+import type { SaveStatus } from './draft-types';
 
 /**
  * The share page shown again (REQ-SAV-007, REQ-SAV-001). Next keeps a page the person moved away
@@ -45,11 +51,14 @@ export function useCatchUp({
   commit: Commit;
   setStatus: (status: SaveStatus) => void;
   load: (id: string) => Promise<boolean | null>;
+  /** Saves unless it failed or was refused before (draft-online.ts). */
   flush: () => Promise<boolean>;
 }) {
   const [catchingUp, setCatchingUp] = useState(false);
   /** Steps on each time the page is shown: a catch-up for an earlier showing stops. */
   const shown = useRef(0);
+  /** The latest catch-up, until it is over. */
+  const running = useRef<Promise<void>>(Promise.resolve());
 
   /**
    * Opens the draft afresh, as a first visit does. The page's unsaved words are the newest (the
@@ -75,8 +84,8 @@ export function useCatchUp({
       };
       if (id === null) {
         // Still not created: its own copy on this device, if any (the same create key).
-        const kept = readStored(owner, null);
-        if (kept && kept.createKey === s.createKey) commit(kept, hold);
+        const kept = readNew(owner, s.createKey);
+        if (kept) commit(kept, hold);
         keepTyped();
         const now = state.current;
         setStatus(canCreate(now.local, now.format) ? 'unsaved' : 'idle');
@@ -110,7 +119,7 @@ export function useCatchUp({
       setCatchingUp(true);
       // Asked to reload: that stays, with Reload (nothing is saved until then).
       if (!conflict.current) latest.current.setStatus('saving');
-      void (async () => {
+      running.current = (async () => {
         await under?.then(
           () => undefined,
           () => undefined,
@@ -120,8 +129,8 @@ export function useCatchUp({
         if (!alive.current || shown.current !== showing) return;
         catching.current = false;
         setCatchingUp(false);
-        if (conflict.current) latest.current.setStatus('conflict');
-        else if (dirty(state.current)) void latest.current.flush();
+        if (conflict.current) return latest.current.setStatus('conflict');
+        if (dirty(state.current)) void latest.current.flush();
       })();
     },
     [alive, catching, conflict, owner, state],
@@ -154,5 +163,11 @@ export function useCatchUp({
     return true;
   }, [catchUp, catching, othersSend]);
 
-  return { catchingUp, waiting };
+  /** The end of what the page waits for, the draft opened afresh; null when it waits for nothing. */
+  const ended = useCallback(
+    () => (waiting() ? running.current : null),
+    [waiting],
+  );
+
+  return { catchingUp, waiting, ended };
 }

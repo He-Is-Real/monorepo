@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-049
+Next id: REQ-ERR-051
 
 ## When something goes wrong on our side
 
@@ -14,7 +14,7 @@ Next id: REQ-ERR-049
 - **REQ-ERR-004** When the page's own JavaScript fails in the browser, it says "This page stopped working. Reloading it usually fixes this.", with "Reload page" and "Go to the home page". [LG-13c]
   Not: a page that fails while the server builds it, which shows the generic message.
 - **REQ-ERR-005** When a call from the browser to our APIs gets no answer (offline, or none within the time allowed), it says "We couldn't reach He Is Real. Check your internet connection and try again." [LG-13c]
-- **REQ-ERR-006** For REQ-ERR-005, a screen that did not load has a "Try again" button; after a button press (Save, Send, Delete) that button is how the person tries again, followed by what happens to their work, never where it is kept ("Not saved yet. It will save when you're back online."). [DH10]
+- **REQ-ERR-006** For REQ-ERR-005, a screen that did not load has a "Try again" button; after a button press (Save, Send, Delete) that button is how the person tries again, followed by what happens to their work, never where it is kept ("Not saved yet."). [DH10]
 - **REQ-ERR-043** When loading more stories on the Stories page gets no answer (offline, or none within the time allowed), the page keeps the stories shown and says the REQ-ERR-005 message with a "Try again" button that loads more again; any other failure there says the REQ-ERR-001 message. [LG-13d]
 - **REQ-ERR-008** Every error message from REQ-ERR-001 to REQ-ERR-006, and the restart countdown, shows a reference under it: a small quiet line "Reference: 0193…" with a Copy button. [LG-1]
 - **REQ-ERR-009** The message on a card's player has a reference but no Copy button, because it sits over the picture and takes no presses; the reference can still be selected. [LG-1]
@@ -33,7 +33,10 @@ Next id: REQ-ERR-049
 
 - **REQ-ERR-046** While the browser reports it is offline, every page shows "You're offline." in one quiet line at the bottom of the screen, with no reference, and it goes when the browser reports it is back online; nothing else on the page changes. [DH2]
   Not: greying out or disabling buttons; a call that gets no answer still says the REQ-ERR-005 message, whatever the browser reports.
-- **REQ-ERR-047** When a save in the share flow gets no answer (REQ-ERR-005), the share flow keeps what the person writes, and its save status says "Not saved yet. It will save when you're back online." after the REQ-ERR-005 message. [DH10]
+- **REQ-ERR-047** While the browser reports it is offline, a share flow save with no answer is followed, after the REQ-ERR-005 message, by "Not saved yet. It will save when you're back online."; what the person writes is kept. [DH10]
+- **REQ-ERR-049** After a failed save's last try (REQ-SAV-009), the story's own steps and Share's first step say "Not saved yet." with "Try again". Other pages show nothing. [BFX6]
+  Not: a refusal (REQ-ERR-038), which keeps its own message.
+- **REQ-ERR-050** While a failed save is to be tried again by itself (REQ-SAV-009), its message is followed by "Not saved yet. We'll try again shortly." [BFX1]
 
 ## Retries
 
