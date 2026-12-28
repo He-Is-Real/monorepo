@@ -98,11 +98,13 @@ function keep(hold: ShareHold, s: Stored) {
  * server keeps one only for a story made), unless it is `used`: a duplicate of this tab made its
  * story with it, from other words, so this copy's words are a story of their own.
  */
-const withoutCreate = (s: Stored, used: boolean): Stored => ({
-  ...s,
-  createKey: used ? newIdempotencyKey() : s.createKey,
-  createSent: null,
-});
+const withoutCreate = (s: Stored, used: boolean): Stored => {
+  const createKey = used ? newIdempotencyKey() : s.createKey;
+  if (used && createKey) ownKeys.add(createKey);
+  return { ...s, createKey, createSent: null };
+};
+/** Keys given here in place of a used one: a story made with one is this tab's own. */
+const ownKeys = new Set<string>();
 
 const keyUsed = (err: unknown) =>
   err instanceof ApiUserProblem && err.code === 'idempotency_key_reused';
@@ -270,6 +272,24 @@ export async function saveDraft({
     );
     return 'next';
   };
+  /** The key made a duplicated tab's story: these words, none refused, go under their own at once. */
+  const ownKey = (createKey: string): false | 'next' => {
+    dropCreate(createKey, true);
+    if (!moved()) return 'next';
+    if (here()) leftBehind(owner);
+    return false;
+  };
+  /**
+   * The story just answered as made isn't there: a duplicate of this tab made it with the same key
+   * and words, and it was deleted since. Our server answers a key it knows with what it made.
+   * Asked once: a server that wrongly says "not found" can't have a draft made at every save.
+   */
+  const isGone = async (createKey: string, id: string): Promise<boolean> =>
+    !ownKeys.has(createKey) &&
+    api.story(id).then(
+      () => false,
+      (err: unknown) => err instanceof ApiUserProblem && err.status === 404,
+    );
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
@@ -298,19 +318,14 @@ export async function saveDraft({
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
-        const used = keyUsed(err);
-        dropCreate(createKey, used);
-        if (used) {
-          // Nothing of these words was refused: they go under their own key at once.
-          if (!moved()) return 'next';
-          if (here()) leftBehind(owner);
-          return false;
-        }
+        if (keyUsed(err)) return ownKey(createKey);
+        dropCreate(createKey, false);
         if (allSent(s)) noteRefused(hold, null, err);
       }
       // Thrown even when it isn't the page's to show: tried again if it may pass (draft-retry.ts).
       throw err;
     }
+    if (await isGone(createKey, created.id)) return ownKey(createKey);
     return made(s, createKey, created, sent);
   };
   /**

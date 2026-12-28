@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-172
+Next id: REQ-SHR-174
 
 ## Contents
 
@@ -79,6 +79,8 @@ Next id: REQ-SHR-172
 - **REQ-SHR-169** When "Share my …" puts away a draft whose last changes have not reached us, they are tried again quietly, at most three tries within 10 seconds, before the new story starts. A try still waiting at 10 seconds counts as no answer. [DH4]
 - **REQ-SHR-170** When those changes still fail, the new story's first step says "Your last changes to your draft haven't been saved yet.", with "Try again" and the reference. [DH4]
 - **REQ-SHR-171** When the share page opens on a draft (Back, a reload, or "Continue" in My submissions), it shows "Loading…" until the draft is ready, never the first step on the way. [BFX3]
+- **REQ-SHR-172** When the person presses "Share my …" while words with no draft yet are being saved or have a try left (REQ-SAV-009), the page waits for that save, 10 seconds at most. Once saved, they are under "Your drafts" and an empty story of the chosen type opens. [BFX5]
+- **REQ-SHR-173** When the save in REQ-SHR-172 fails or 10 seconds pass, the old words open again, their type unchanged. An answer after that leaves the words and type on the page as they are, and makes no second draft. [BFX5]
 - **REQ-SHR-129** A person can start a draft only as themselves, with an existing account, after agreeing to the latest terms of use and testimony consent. [J-2026-11-01-DB]
 - **REQ-SHR-130** Only the person can change their story's content (title, words, name, themes, picture and file), and only while it is in editing; staff and the system never change it, apart from an audio story's picture video (REQ-SHR-106) and a theme an Admin renames or deletes (REQ-ADM-036). [D41]
 

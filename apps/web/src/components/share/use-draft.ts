@@ -12,6 +12,7 @@ import { useKeptChanges } from './draft-kept';
 import { useCatchUp } from './draft-catch-up';
 import { idOf } from './draft-known';
 import { useLastRead } from './draft-last-read';
+import { useFirstSave, wholeButUnsaved } from './draft-first-save';
 import { useFlushByItself, useSaveByItself } from './draft-online';
 import type { Draft, SaveStatus } from './draft-types';
 import { noteChanged, personActed, startAfresh } from './draft-retry';
@@ -29,6 +30,7 @@ import {
   type Commit,
   dirty,
   forgetSubmitted,
+  NOTHING_TYPED,
   readRefusal,
   readStored,
   removeStored,
@@ -37,7 +39,6 @@ import {
 } from './draft-storage';
 import { useSubmitAttempts } from './use-submit-attempts';
 import {
-  EMPTY_FIELDS,
   fieldsOf,
   type MyStory,
   type ShareApi,
@@ -77,14 +78,7 @@ const DEBOUNCE_MS = 1200;
 
 /** `owner`: the signed-in person's Clerk user id. */
 export function useDraft(api: ShareApi | null, owner: string): Draft {
-  const state = useRef<Stored>({
-    draftId: null,
-    version: null,
-    saved: EMPTY_FIELDS,
-    local: EMPTY_FIELDS,
-    createKey: null,
-    createSent: null,
-  });
+  const state = useRef<Stored>(NOTHING_TYPED);
   const [, render] = useState(0);
   const [status, setStatus] = useState<SaveStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +113,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   /** Shown again while a page's resend sends this draft: no edits or saves (draft-catch-up.ts). */
   const catching = useRef(false);
   const wait = useRef<() => boolean>(() => false);
+  const others = useRef<() => Promise<void> | null>(() => null);
   const generation = useRef(0);
   const away = useUnsent(api, owner, { state, alive, conflict, resend });
   /** Steps on with each `load` and `startNew`: an overtaken `load` or `startNew` does nothing. */
@@ -213,6 +208,20 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     [api, commit, owner, stop, whenStale],
   );
 
+  /** A failed save's message, its reference, and the agreement it waits for. */
+  const showFailure = useCallback((err: unknown) => {
+    const failed = saveFailure(err);
+    setAgreementNeeded(failed.needs);
+    setErrorReference(failed.reference);
+    setNoAnswer(isNoAnswer(err));
+    if (err instanceof ApiUserUnavailable) {
+      setStatus('offline');
+    } else {
+      setStatus('error');
+      setError(failed.message);
+    }
+  }, []);
+
   const flush = useCallback(async (): Promise<boolean> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -263,16 +272,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
             );
             setThemesChanged((n) => n + 1);
           }
-          const failed = saveFailure(err);
-          setAgreementNeeded(failed.needs);
-          setErrorReference(failed.reference);
-          setNoAnswer(isNoAnswer(err));
-          if (err instanceof ApiUserUnavailable) {
-            setStatus('offline');
-          } else {
-            setStatus('error');
-            setError(failed.message);
-          }
+          showFailure(err);
           return false;
         }
       } while (again.current && alive.current && !conflict.current);
@@ -284,7 +284,18 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     } finally {
       running.current = null;
     }
-  }, [commit, isCurrent, owner, saveOnce, showRead, token, away.watch]);
+  }, [
+    commit,
+    isCurrent,
+    owner,
+    saveOnce,
+    showFailure,
+    showRead,
+    token,
+    away.watch,
+  ]);
+
+  const { beforeNew, moveOn } = useFirstSave({ owner, state, flush, others });
 
   const flushByItself = useFlushByItself({
     owner,
@@ -303,6 +314,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   const update = useCallback(
     (change: Partial<StoryFields>) => {
       if (wait.current()) return;
+      moveOn();
       const s = state.current;
       commit({ ...s, local: { ...s.local, ...change } }, holdOf(owner));
       // Asked to reload: the text stays on screen, and nothing is saved until then.
@@ -311,7 +323,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       personActed(owner, idOf(owner, s));
       saveSoon();
     },
-    [commit, owner, saveSoon],
+    [commit, moveOn, owner, saveSoon],
   );
 
   /**
@@ -464,10 +476,19 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const startNew = useCallback(
     async (format?: StoryFormat): Promise<boolean> => {
+      moveOn();
+      const waited = format ? beforeNew() : null;
+      if (waited) {
+        const went = await waited;
+        if (went !== 'saved') return went === 'open';
+      }
       const mine = ++intent.current;
       if (!state.current.draftId) {
         if (format) {
-          commit({ ...state.current, format }, holdOf(owner));
+          // Words that could be a draft by now are one of their own type: a create of them may
+          // have reached our server, whatever its answer.
+          if (!wholeButUnsaved(state.current))
+            commit({ ...state.current, format }, holdOf(owner));
           // Gone on with: words left before their save went (the page left or loaded again in the
           // pause after typing) go now, without another key press.
           if (dirty(state.current)) saveSoon();
@@ -483,21 +504,21 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       replaced();
       setSubmittedBefore(false);
       setStatus('idle');
-      commit(
-        {
-          draftId: null,
-          version: null,
-          saved: EMPTY_FIELDS,
-          local: EMPTY_FIELDS,
-          createKey: null,
-          createSent: null,
-          format: format ?? 'written',
-        },
-        from.hold,
-      );
+      commit({ ...NOTHING_TYPED, format: format ?? 'written' }, from.hold);
       return true;
     },
-    [commit, flush, isCurrent, owner, replaced, saveSoon, token, away.put],
+    [
+      beforeNew,
+      commit,
+      flush,
+      isCurrent,
+      moveOn,
+      owner,
+      replaced,
+      saveSoon,
+      token,
+      away.put,
+    ],
   );
 
   const knowPicture = useCallback(
@@ -518,13 +539,16 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     setStatus,
     load,
     flush: flushByItself,
+    showFailure,
   });
   wait.current = caught.waiting;
+  others.current = caught.ended;
 
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      moveOn();
       if (timer.current) clearTimeout(timer.current);
       // Asked for on its own page: shown again, only the next refusal asks again.
       setAgreementNeeded(null);

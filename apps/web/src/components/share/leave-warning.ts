@@ -97,7 +97,7 @@ export function unsavedWords(
 }
 
 /** `owner`'s drafts kept in this tab with changes the server hasn't got (null: not created yet). */
-function draftsToSend(owner: string): (string | null)[] {
+export function draftsToSend(owner: string): (string | null)[] {
   const ids: (string | null)[] = [];
   try {
     for (const [, value] of keptOf(owner))

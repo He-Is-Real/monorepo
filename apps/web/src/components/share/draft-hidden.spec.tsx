@@ -601,6 +601,7 @@ describe('The share page going on from a story this tab already made, its read w
   async function readingAgain(fake: ReturnType<typeof fakeApi>) {
     const view = await offlineStory(fake, { body: 'First.' });
     await resendOf(fake, null);
+    (fake.api.story as jest.Mock).mockClear(); // the create's own check that it is there
     (fake.api.story as jest.Mock).mockRejectedValueOnce(
       new ApiUserUnavailable('No answer'),
     );
@@ -699,7 +700,7 @@ describe('A story not created yet, left within the pause after typing', () => {
       },
     ],
   ])(
-    'is saved by itself once it is taken up again, with no more typing: %s (REQ-SAV-007, REQ-SHR-034)',
+    'is saved when “Write my story” is pressed, which opens an empty one: %s (REQ-SHR-172, REQ-SHR-034)',
     async (_, comeBack) => {
       const fake = fakeApi();
       jest.useFakeTimers();
@@ -712,21 +713,58 @@ describe('A story not created yet, left within the pause after typing', () => {
       type('Your story', 'Words.');
       comeBack(view, fake.api);
       await tick(5_000);
-      // Not while the first step shows: "Write my story" goes on with it there.
+      // The header sends it (leave-warning.ts), which isn't on this page.
       expect(fake.api.create).not.toHaveBeenCalled();
 
       fireEvent.click(screen.getByRole('button', { name: 'Write my story' }));
-      await tick(1_200);
-      expect(valueOf('Your story')).toBe('Words.');
+      await tick(0);
+      expect(valueOf('Your story')).toBe('');
       expect(fake.server.fields).toMatchObject({
         title: 'Mine',
         body: 'Words.',
       });
-      expect(status()).toBe('saved');
+      expect(status()).toBe('idle');
       expect(fake.api.create).toHaveBeenCalledTimes(1);
-      expect(keptKeys()).toEqual([]);
     },
   );
+});
+
+it('“Write my story” pressed between two tries of a story never saved sends it and opens an empty one; failing again, its words stay (REQ-SHR-172, REQ-SHR-173)', async () => {
+  const fake = fakeApi();
+  const view = await offlineStory(fake, { body: 'First.' });
+  view.rerender(<Page api={fake.api} shown />);
+  (fake.api.create as jest.Mock).mockRejectedValueOnce(
+    new ApiUserUnavailable('No answer'),
+  );
+  await press('Write my story');
+  await settle();
+  expect(valueOf('Your story')).toBe('First.');
+  expect(status()).toBe('offline');
+  expect(fake.api.create).toHaveBeenCalledTimes(2);
+
+  await press('Write my story');
+  await settle();
+  expect(valueOf('Your story')).toBe('');
+  expect(fake.server.fields?.body).toBe('First.');
+  expect(fake.api.create).toHaveBeenCalledTimes(3);
+});
+
+it('a server that wrongly says each story just made isn’t there has the words made a draft twice at most (REQ-SAV-003)', async () => {
+  const fake = fakeApi();
+  (fake.api.story as jest.Mock).mockRejectedValue(
+    new ApiUserProblem({ type: 'about:blank', title: 'Gone', status: 404 }),
+  );
+  render(<Page api={fake.api} shown />);
+  type('Title', 'Mine');
+  type('Your story', 'First.');
+  await press('Save now');
+  await settle();
+  expect(status()).toBe('saved');
+  type('Your story', 'First. More.');
+  await press('Save now');
+  await settle();
+  expect(fake.api.create).toHaveBeenCalledTimes(2);
+  expect(fake.server.fields?.body).toBe('First. More.');
 });
 
 describe('Typing that goes on through every round of a save', () => {

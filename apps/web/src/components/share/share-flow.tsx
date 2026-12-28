@@ -9,6 +9,7 @@ import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
 import { noteAgreed, personActed } from './draft-retry';
+import { NotSavedNotice } from './not-saved-notice';
 import { DetailsStep } from './details-step';
 import { DoneStep } from './done-step';
 import {
@@ -288,7 +289,9 @@ function SignedInFlow({
         setLoaded((l) =>
           l.state === 'ready' ? { ...l, account, askConsent: true } : l,
         );
-        resumeAt.current = showing.current;
+        // Asked meanwhile for another reason, by a story just started: it goes on from there.
+        resumeAt.current =
+          showing.current === 'consent' ? 'prepare' : showing.current;
         go('consent');
       } catch {
         // Can't tell now: the draft's own message stays, and saving again asks again.
@@ -571,6 +574,7 @@ function SignedInFlow({
             />
           )}
           <div hidden={!!agreeing}>
+            {step === 'choose' && <NotSavedNotice owner={owner} />}
             {step === after('choose') && <UnsentNotice unsent={draft.unsent} />}
             <AgreeAgain.Provider value={again.agreeAgain}>
               {view()}

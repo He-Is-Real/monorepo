@@ -119,13 +119,13 @@ export function StepActions({
 }
 
 /** After the last try, or a refusal on our side: the person's "Try again" sends it. */
-const NOT_SAVED = 'Not saved yet.';
+export const NOT_SAVED = 'Not saved yet.';
 
 /** What happens next to words a failed save left unsaved (REQ-ERR-047, REQ-ERR-049). */
-const nextText = (draft: Draft, offline: boolean): string =>
+export const nextText = (tryingAgain: boolean, offline: boolean): string =>
   offline
     ? 'Not saved yet. It will save when you’re back online.'
-    : draft.tryingAgain
+    : tryingAgain
       ? 'Not saved yet. We’ll try again shortly.'
       : NOT_SAVED;
 
@@ -163,7 +163,7 @@ export function SaveState({
   draft: Draft;
   exit: SaveAndExit;
 }) {
-  const next = nextText(draft, useOffline());
+  const next = nextText(draft.tryingAgain, useOffline());
   const text = saveText(draft, next);
   const quiet = draft.status === 'saving' || draft.status === 'saved' || !text;
   const failed = draft.status === 'offline' || draft.status === 'error';

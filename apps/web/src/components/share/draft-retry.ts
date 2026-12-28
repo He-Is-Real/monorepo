@@ -37,6 +37,11 @@ interface Tries {
   error?: unknown;
 }
 const sets = new Map<string, Tries>();
+/**
+ * The drafts whose last try failed, until a save of them answers (not-saved-notice.tsx), each
+ * with its latest failed try's error, kept while new tries go.
+ */
+const left = new Map<string, unknown>();
 type Due = (owner: string, id: string | null) => void;
 const senders = new Set<Due>();
 
@@ -118,7 +123,14 @@ export function stopTrying(
 ) {
   take(owner, id);
   sets.set(keyOf(owner, id), { count: MAX_TRIES, error });
+  if (error === undefined || isRefused(owner, id))
+    left.delete(keyOf(owner, id));
+  else left.set(keyOf(owner, id), error);
 }
+
+/** That draft's last try failed, and no save of it has answered since: its latest error, else none. */
+export const leftError = (owner: string, id: string | null): unknown =>
+  left.get(keyOf(owner, id));
 
 /** How many of that draft's three tries are left, whoever sent the ones made. */
 export const triesLeft = (owner: string, id: string | null): number =>
@@ -148,6 +160,8 @@ export function saveAnswered(
 ) {
   take(owner, from);
   take(owner, id);
+  left.delete(keyOf(owner, from));
+  left.delete(keyOf(owner, id));
   // It answered by asking to reload.
   if (isRefused(owner, id)) stopTrying(owner, id);
 }
@@ -161,10 +175,15 @@ export function saveFailed(
 ) {
   // Started afresh while it was on its way (more typed): it is the new set's first.
   const count = Math.max(take(owner, from).count, 1);
-  if (from !== id) take(owner, id);
+  if (from !== id) {
+    take(owner, id);
+    if (left.delete(keyOf(owner, from))) left.set(keyOf(owner, id), err);
+  }
   if (!passesByItself(err)) return stopTrying(owner, id, err);
   const set: Tries = { count, error: err };
   sets.set(keyOf(owner, id), set);
+  if (count >= MAX_TRIES || left.has(keyOf(owner, id)))
+    left.set(keyOf(owner, id), err);
   // Offline, being back online sends it (REQ-SAV-007).
   if (count >= MAX_TRIES || !navigator.onLine) return;
   set.timer = setTimeout(

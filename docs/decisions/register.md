@@ -5,6 +5,9 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| BFX7 | 2026-12-28 | New typing, "Try again", a page load and coming back online each start three new tries of a save | REQ-SAV-010 | in force | bug-fix-options.html (Joel: "BFX7 A") |
+| BFX6 | 2026-12-28 | After the last try, "Not saved yet." with "Try again" shows on the story's steps and Share's first step only | REQ-ERR-049, REQ-ERR-050 | in force | bug-fix-options.html (Joel: "BFX6 A") |
+| BFX5 | 2026-12-28 | "Share my …" waits 10 seconds at most for old words' save: an empty story opens, or the old words | REQ-SHR-172, REQ-SHR-173 | in force | bug-fix-options.html (Joel: "BFX5 A") |
 | BFX1 | 2026-12-27 | A failed save is tried again by itself, three tries in all on any page, then "Try again" shows | REQ-SAV-009, REQ-SAV-010, REQ-ERR-047, REQ-ERR-049 | in force | bug-fix-options.html (Joel: "BFX1 A") |
 | BFX3 | 2026-12-27 | Share stays on "Loading…" until the draft it opens on is ready; the first step never shows first | REQ-SHR-171 | in force | bug-fix-options.html (Joel: "BFX3 A") |
 | J-2026-12-27b | 2026-12-27 | Summaries made from transcripts are not needed; Transcription covers transcripts and captions only | docs/delivery-status.md | in force | chat (Joel: "We dont need summaries, delete that ticket") |

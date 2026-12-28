@@ -11,6 +11,7 @@ import {
 import type { AgreementName } from '@/lib/legal-text';
 import { removeKept } from './draft-kept';
 import {
+  EMPTY_FIELDS,
   mergePatch,
   type SocialMediaSharing,
   type StoryFields,
@@ -50,6 +51,16 @@ export interface Stored {
    */
   picture?: string | null;
 }
+
+/** A new story, before its first words. */
+export const NOTHING_TYPED: Stored = {
+  draftId: null,
+  version: null,
+  saved: EMPTY_FIELDS,
+  local: EMPTY_FIELDS,
+  createKey: null,
+  createSent: null,
+};
 
 /**
  * Puts `next` on the page and keeps it on this device, under `hold` (share-storage.ts): taken
