@@ -11,7 +11,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import { LegalMarkdown } from '@/components/legal/legal-markdown';
 import { Redline } from '@/components/legal/redline';
 import {
@@ -104,6 +105,9 @@ export function AdminConsent({ apiAdminUrl }: { apiAdminUrl?: string }) {
   );
 }
 
+/** What failed, when a text can't be shown. */
+const LOAD_FAILED = 'The versions couldn’t be loaded.';
+
 function ConsentTexts({ client }: { client: ApiUser }) {
   // Joel, 2026-11-17: the chosen text is in the address, so a link opens it and Back
   // returns to the text before.
@@ -155,18 +159,24 @@ function ConsentTexts({ client }: { client: ApiUser }) {
       client
         .get<VersionList>(`/v1/admin/legal-documents/${which}/versions`)
         .then(
-          ({ data }) => {
+          ({ data, reference }) => {
             if (data?.latest) setCurrent(which, data.latest);
             if (load.current !== mine) return;
             setLoaded(
               data?.latest
                 ? { status: 'ready', list: data }
-                : { status: 'failed', message: 'No answer.' },
+                : {
+                    status: 'failed',
+                    message: staffProblem(emptyAnswer(reference), LOAD_FAILED),
+                  },
             );
           },
           (err: unknown) => {
             if (load.current === mine)
-              setLoaded({ status: 'failed', message: problemText(err) });
+              setLoaded({
+                status: 'failed',
+                message: staffProblem(err, LOAD_FAILED),
+              });
           },
         );
     },
@@ -329,7 +339,10 @@ function EditVersion({
       setStatus(
         err instanceof ApiUserProblem && err.status === 409
           ? { kind: 'stale' }
-          : { kind: 'error', message: problemText(err) },
+          : {
+              kind: 'error',
+              message: staffProblem(err, `Version ${next} couldn’t be saved.`),
+            },
       );
     }
   }

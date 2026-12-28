@@ -187,7 +187,7 @@ export class StoryMedia {
    * - a person's video whose picture at Bunny isn't the one recorded at send (a picture from an
    *   earlier send that timed out, or another tab): `409 picture_changed_at_bunny`;
    * - Bunny down, too slow ({@link DEFAULT_PICTURE_CHECK_MS}), refusing, or without the video:
-   *   `502 bunny_unavailable` (the web's generic "try again"); never approved unchecked.
+   *   `502 bunny_unavailable` (the page says which file, and why); never approved unchecked.
    * Bunny Stream or the images zone off here (no key): a local run or test skips its files' check,
    * as the rest of api-admin's Bunny work is skipped (logged at start-up); a deployed service
    * refuses, as when Bunny is down.
@@ -223,8 +223,9 @@ export class StoryMedia {
   ): Promise<void> {
     const { stream } = this;
     const upload = { video_id: video.id };
-    if (!stream) return skipUnlessDeployed(upload);
-    const found = await this.askOrRefuse(upload, async (signal) => {
+    const what = video.ownPicture ? 'video' : 'audio file';
+    if (!stream) return skipUnlessDeployed(what, upload);
+    const found = await this.askOrRefuse(what, upload, async (signal) => {
       const v = await stream.video(video.id, signal);
       if (!v) throw new Error('Bunny has no such video');
       return v;
@@ -254,8 +255,8 @@ export class StoryMedia {
   ): Promise<void> {
     const { pictures } = this;
     const upload = { image_path: path };
-    if (!pictures) return skipUnlessDeployed(upload);
-    const hash = await this.askOrRefuse(upload, (signal) =>
+    if (!pictures) return skipUnlessDeployed('picture', upload);
+    const hash = await this.askOrRefuse('picture', upload, (signal) =>
       pictures.fingerprint(path, signal),
     );
     if (!hash || hash !== reviewed) {
@@ -268,19 +269,18 @@ export class StoryMedia {
 
   /** `read`'s answer, or `502 bunny_unavailable` when it fails or takes too long. */
   private async askOrRefuse<T>(
+    what: CheckedFile,
     upload: LogFields,
     read: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
     try {
       return await this.ask(read, this.pictureCheckMs);
     } catch (err) {
-      throw new HeldRefusal(bunnyUnavailable(), {
+      throw checkUnavailable(
+        what,
         upload,
-        error: {
-          type: 'PictureCheckUnavailable',
-          message: err instanceof Error ? err.message : 'error',
-        },
-      });
+        err instanceof Error ? err.message : 'error',
+      );
     }
   }
 
@@ -329,23 +329,34 @@ const pictureChanged = () =>
     message: PICTURE_CHANGED,
   });
 
-const bunnyUnavailable = () =>
-  new ProblemException(
-    HttpStatus.BAD_GATEWAY,
-    'bunny_unavailable',
-    'Bad gateway',
+/** Which of the story's files an approval was checking. */
+type CheckedFile = 'video' | 'audio file' | 'picture';
+
+/** `502 bunny_unavailable`, with why (`message`) on the event and for the staff page. */
+const checkUnavailable = (
+  what: CheckedFile,
+  upload: LogFields,
+  message: string,
+) =>
+  new HeldRefusal(
+    new ProblemException(
+      HttpStatus.BAD_GATEWAY,
+      'bunny_unavailable',
+      'Bad gateway',
+      `The ${what} couldn’t be checked.`,
+      undefined,
+      message,
+    ),
+    { upload, error: { type: 'PictureCheckUnavailable', message } },
   );
 
 /**
  * With Bunny off here, a file can't be checked: fine in a local run or test, refused in a deployed
  * service (Cloud Run sets `K_SERVICE`), where it means a setting is missing.
  */
-function skipUnlessDeployed(upload: LogFields): void {
+function skipUnlessDeployed(what: CheckedFile, upload: LogFields): void {
   if (!process.env['K_SERVICE']) return;
-  throw new HeldRefusal(bunnyUnavailable(), {
-    upload,
-    error: { type: 'PictureCheckUnavailable', message: 'Bunny is off here' },
-  });
+  throw checkUnavailable(what, upload, 'Bunny is off here');
 }
 
 /**

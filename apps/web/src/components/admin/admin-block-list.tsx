@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
   Card,
@@ -44,6 +45,9 @@ interface BlockList {
 }
 
 type Kind = 'emails' | 'ips';
+
+/** What an error calls an entry: never the email or address itself (REQ-ERR-032). */
+const NAMED: Record<Kind, string> = { emails: 'email', ips: 'IP address' };
 
 /** A block note's longest length, in characters (Joel 2026-11-22; api-admin checks it too). */
 export const BLOCK_NOTE_MAX = 500;
@@ -152,6 +156,9 @@ export function AdminBlockList({
   );
 }
 
+/** What failed, when the list can't be shown. */
+const LIST_FAILED = 'The block list couldn’t be loaded.';
+
 function Blocks({
   client,
   initialIp,
@@ -168,17 +175,23 @@ function Blocks({
   const refresh = useCallback(() => {
     const mine = ++load.current;
     client.get<BlockList>('/v1/admin/block-list').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', list: data }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(reference), LIST_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LIST_FAILED),
+          });
       },
     );
   }, [client]);
@@ -191,12 +204,13 @@ function Blocks({
   }, [note]);
 
   /**
-   * Runs one change, then shows `done` (or why not) and reads the list again. `done` may depend
+   * Runs one change, then shows `done` (or `failed` and why) and reads the list again. `done` may depend
    * on the answer's status.
    */
   async function change(
     work: () => Promise<{ status: number }>,
     done: string | ((status: number) => string),
+    failed: string,
   ): Promise<boolean> {
     setBusy(true);
     setNote(null);
@@ -208,7 +222,7 @@ function Blocks({
       });
       return true;
     } catch (err) {
-      setNote({ kind: 'error', text: problemText(err) });
+      setNote({ kind: 'error', text: staffProblem(err, failed) });
       return false;
     } finally {
       setBusy(false);
@@ -231,6 +245,7 @@ function Blocks({
           : `${value} was already blocked.${
               trimNote(note) ? ' Its note was not changed.' : ''
             }`,
+      `The ${NAMED[kind]} couldn’t be blocked.`,
     );
   /** Any Admin changes the note; blank clears it ("No note yet"). */
   const saveNote = (kind: Kind, value: string, note: string) =>
@@ -242,38 +257,45 @@ function Blocks({
           body: blockNoteBody(note),
         }),
       `The note on ${value} is saved.`,
+      'The note couldn’t be saved.',
     );
   const remove = (kind: Kind, value: string) =>
     void change(
       () => client.command(path(kind, value), { method: 'DELETE' }),
       `${value} is no longer blocked.`,
+      `The ${NAMED[kind]} couldn’t be unblocked.`,
     );
 
   if (loaded.status === 'loading') {
     return <Text tone="quiet">Loading the block list…</Text>;
   }
+  // What a change did stays beside a list that then can't be read again.
+  const outcome = note && (
+    <Notice
+      kind={note.kind === 'error' ? 'danger' : 'success'}
+      ref={noteRef}
+      tabIndex={-1}
+      role={note.kind === 'error' ? 'alert' : 'status'}
+      className="outline-none"
+      data-block-status={note.kind}
+    >
+      {note.text}
+    </Notice>
+  );
   if (loaded.status === 'failed') {
     return (
-      <Notice kind="danger" as="p" role="alert">
-        {loaded.message}
-      </Notice>
+      <section className="space-y-8">
+        {outcome}
+        <Notice kind="danger" as="p" role="alert">
+          {loaded.message}
+        </Notice>
+      </section>
     );
   }
 
   return (
     <section className="space-y-8">
-      {note && (
-        <Notice
-          kind={note.kind === 'error' ? 'danger' : 'success'}
-          ref={noteRef}
-          tabIndex={-1}
-          role={note.kind === 'error' ? 'alert' : 'status'}
-          className="outline-none"
-          data-block-status={note.kind}
-        >
-          {note.text}
-        </Notice>
-      )}
+      {outcome}
       <BlockPart
         kind="emails"
         heading="Emails"

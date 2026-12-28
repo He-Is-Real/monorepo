@@ -198,10 +198,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Questions that help someone find and shape their story</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A short video on how to share your story</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Detailed errors for staff</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Staff see what went wrong and why when something fails in the admin area</td></tr>
-<tr><td colspan="4"><details><summary>1 to do</summary><table>
+<tr><td nowrap><b>Detailed errors for staff</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Staff see what went wrong and why when something fails in the admin area</td></tr>
+<tr><td colspan="4"><details><summary>1 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td>Staff pages say what went wrong when something fails</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Staff pages say what went wrong when something fails</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 </table>
 

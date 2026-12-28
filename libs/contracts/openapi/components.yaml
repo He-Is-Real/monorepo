@@ -289,7 +289,7 @@ components:
       type: object
       description: |
         RFC 9457 problem details, served as `application/problem+json`. Never echoes testimony
-        text or other personal data.
+        text or other personal data. api-admin's `StaffProblem` adds `cause`, for staff only.
       required: [type, title, status]
       properties:
         type:

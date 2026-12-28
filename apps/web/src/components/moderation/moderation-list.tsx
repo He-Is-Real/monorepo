@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { AdminAccess, useRole } from '@/components/admin/admin-access';
+import { emptyAnswer } from '@/components/admin/staff-problem';
 import { type StoryFormat as Format } from '@heisreal/story-filters';
 import {
   Button,
@@ -139,8 +140,8 @@ function Filtered({
       if (cursor) sp.set('cursor', cursor);
       return client
         .get<ListPage>(`/v1/moderation/stories?${sp}`)
-        .then(({ data }) => {
-          if (!data) throw new Error('No answer');
+        .then(({ data, reference }) => {
+          if (!data) throw emptyAnswer(reference);
           return data;
         });
     },
@@ -163,7 +164,10 @@ function Filtered({
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: moderationProblem(err) });
+          setLoaded({
+            status: 'failed',
+            message: moderationProblem(err, 'The stories couldn’t be loaded.'),
+          });
       },
     );
   }, [page]);
@@ -185,7 +189,10 @@ function Filtered({
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ ...before, more: moderationProblem(err) });
+          setLoaded({
+            ...before,
+            more: moderationProblem(err, 'More stories couldn’t be loaded.'),
+          });
       },
     );
   };
