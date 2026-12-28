@@ -46,6 +46,9 @@ describe('a cause as staff may read it', () => {
     [...Buffer.from(s)]
       .map((byte) => `%${byte.toString(16).padStart(2, '0')}`)
       .join('');
+  /** Only the character at `index` as `%XX`. */
+  const percentAt = (s: string, index: number) =>
+    s.slice(0, index) + percent(s[index]) + s.slice(index + 1);
   const json = (s: string) => JSON.stringify(s).slice(1, -1);
   /** Every character as JSON's `\\uXXXX`. */
   const unicode = (s: string) =>
@@ -58,7 +61,7 @@ describe('a cause as staff may read it', () => {
     ['as it is', PASSWORD],
     ['read at start-up', AT_START_UP],
     ['JSON-escaped', json(QUOTED)],
-    ['JSON-escaped, its slashes too', json(QUOTED).replace(/\//g, '\\/')],
+    ['JSON-escaped, its slashes too', json(QUOTED).split('/').join('\\/')],
     ['JSON-escaped as code units', unicode(QUOTED)],
     [
       'JSON-escaped as capital code units',
@@ -67,10 +70,10 @@ describe('a cause as staff may read it', () => {
     ['JSON inside JSON', json(json(QUOTED))],
     ['percent-encoded throughout', percent(PASSWORD)],
     ['percent-encoded throughout in capitals', percent(PASSWORD).toUpperCase()],
-    ['percent-encoded in one letter', AT_START_UP.replace('f', '%66')],
+    ['percent-encoded in one letter', percentAt(AT_START_UP, 8)],
     ['percent-encoded twice', encodeURIComponent(encodeURIComponent(PASSWORD))],
     ['base64 percent-encoded', encodeURIComponent(base64(KEY))],
-    ['base64 JSON-escaped', base64(KEY).replace(/\//g, '\\/')],
+    ['base64 JSON-escaped', base64(KEY).split('/').join('\\/')],
     ['read with a line end', KEY],
     ['URL-encoded', encodeURIComponent(PASSWORD)],
     ['URL-encoded in part', encodeURI(PASSWORD)],
@@ -94,7 +97,7 @@ describe('a cause as staff may read it', () => {
 
   it('has no known secret whatever stands before it (REQ-ERR-052)', () => {
     for (const before of ['%', '\\', '%2', '\\u00', '%25', 'walk by '])
-      expect(clean(`${before}${AT_START_UP.replace('f', '%66')}.`)).toBe(
+      expect(clean(`${before}${percentAt(AT_START_UP, 8)}.`)).toBe(
         `${before}[removed].`,
       );
   });
