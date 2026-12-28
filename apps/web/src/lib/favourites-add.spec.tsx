@@ -35,7 +35,13 @@ const getToken = async () => {
 
 jest.mock('@/lib/api-user', () => {
   const actual = jest.requireActual('@/lib/api-user');
-  const done = { status: 204, data: undefined, etag: null, location: null };
+  const done = {
+    status: 204,
+    data: undefined,
+    etag: null,
+    location: null,
+    reference: '',
+  };
   return {
     ...actual,
     apiUser: (_url: string, token: () => Promise<string | null>) => ({
@@ -44,6 +50,7 @@ jest.mock('@/lib/api-user', () => {
         data: { data: [], nextCursor: null },
         etag: null,
         location: null,
+        reference: '',
       }),
       // As the real client: no token, or a refused one, and nothing is sent.
       command: async (path: string, { method }: { method: string }) => {

@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
-import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
+import {
+  expectAllTargets,
+  expectNoHorizontalOverflow,
+  failWith,
+  withReference,
+} from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/block-list (Joel 2026-11-11): an Admin sees the blocked emails and IP
@@ -145,6 +151,52 @@ test.describe('/admin/block-list', () => {
     await expect(entry(page, 'abuser@example.com')).toHaveCount(0);
     await page.getByRole('button', { name: 'Unblock 2001:db8::1' }).click();
     await expect(entry(page, '2001:db8::1')).toHaveCount(0);
+  });
+
+  test('a change that fails names no email or IP address, and its error stays when the list then can’t be read (REQ-ERR-032, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, admin());
+    const list = '**/v1/admin/block-list';
+    const broken = {
+      title: 'Internal server error',
+      status: 500,
+      cause: 'TypeError: it broke',
+    };
+    const why = 'TypeError: it broke. Internal server error (500)';
+    await failWith(page, `${list}/**`, broken);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/block-list`);
+    const failed = async (what: string) =>
+      expect(status(page, 'error')).toHaveText(withReference(`${what} ${why}`));
+    const ips = page.getByRole('region', { name: 'IP addresses' });
+    await ips.getByLabel('IP address', { exact: true }).fill('203.0.113.7');
+    await ips.getByRole('button', { name: 'Block', exact: true }).click();
+    await failed('The IP address couldn’t be blocked.');
+    const emails = page.getByRole('region', { name: 'Emails' });
+    await emails.getByLabel('Email', { exact: true }).fill('ann@example.com');
+    await emails.getByRole('button', { name: 'Block', exact: true }).click();
+    await failed('The email couldn’t be blocked.');
+    const spammer = entry(page, 'spammer@example.com');
+    await spammer.getByRole('button', { name: 'Edit note' }).click();
+    await spammer.getByRole('button', { name: 'Save' }).click();
+    await failed('The note couldn’t be saved.');
+    await spammer.getByRole('button', { name: 'Cancel' }).click();
+
+    // The list is read again after a change; when that fails too, the change's error stays.
+    const request = page.waitForRequest(
+      (r) =>
+        r.url().includes('/v1/admin/block-list/') && r.method() === 'DELETE',
+    );
+    await failWith(page, list, broken, 'GET');
+    await spammer.getByRole('button', { name: 'Unblock' }).click();
+    const sent = sentReference(await request);
+    await expect(
+      page.getByRole('main').getByText('The block list couldn’t be loaded.'),
+    ).toBeVisible();
+    await expect(status(page, 'error')).toHaveText(
+      withReference(`The email couldn’t be unblocked. ${why}`),
+    );
+    expect(await shownReference(status(page, 'error'))).toBe(sent);
   });
 
   test('is for admins only: a moderator is refused and has no link to it (REQ-ERR-018, REQ-ACC-030)', async ({

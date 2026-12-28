@@ -6,7 +6,10 @@ import {
   expectAllTargets,
   expectChosen,
   expectNoHorizontalOverflow,
+  withReference,
+  failWith,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/staff: an Admin sees the staff list, adds an
@@ -137,6 +140,110 @@ test.describe('/admin/staff', () => {
       'There must always be at least one admin. Make someone else an admin first.',
     );
     await expect(member(page, 'joel@heisreal.today')).toBeVisible();
+  });
+
+  test('a failed load and a failed save each say what failed and why (REQ-ERR-051, REQ-ACC-026)', async ({
+    page,
+  }) => {
+    await useSession(page, admin());
+    const list = '**/v1/admin/staff';
+    const answer = (problem: { status: number; [field: string]: unknown }) => ({
+      status: problem.status,
+      contentType: 'application/problem+json',
+      headers: {
+        'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
+      },
+      body: JSON.stringify({ type: 'about:blank', ...problem }),
+    });
+    await page.route(list, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            answer({
+              title: 'Internal server error',
+              status: 500,
+              cause: 'TypeError: rows is not iterable',
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      withReference(
+        'The staff list couldn’t be loaded. TypeError: rows is not iterable. Internal server error (500)',
+      ),
+    );
+
+    await page.unroute(list);
+    await page.route(`${list}/*`, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill(
+            answer({
+              title: 'Bad gateway',
+              status: 502,
+              code: 'clerk_unavailable',
+              detail: 'The role couldn’t be changed in Clerk.',
+              cause: 'Clerk PATCH answered 503',
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.reload();
+    await page.getByLabel('Email').fill('ann@heisreal.today');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.locator('[data-staff-status="error"]')).toHaveText(
+      withReference(
+        'The role couldn’t be changed in Clerk. Clerk PATCH answered 503. clerk_unavailable (502)',
+      ),
+    );
+  });
+
+  test('a change that fails names no email, and its error stays when the list then can’t be read (REQ-ERR-032, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, admin());
+    const list = '**/v1/admin/staff';
+    const broken = {
+      title: 'Internal server error',
+      status: 500,
+      cause: 'TypeError: it broke',
+    };
+    const why = 'TypeError: it broke. Internal server error (500)';
+    await failWith(page, `${list}/**`, broken);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
+    const error = page.locator('[data-staff-status="error"]');
+    await page.getByLabel('Email').fill('ann@heisreal.today');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(error).toHaveText(
+      withReference(`The person couldn’t be added to the staff. ${why}`),
+    );
+    await chooseOption(
+      page.getByLabel('Role for info@heisreal.today'),
+      'Moderator',
+    );
+    await expect(error).toHaveText(
+      withReference(`The role couldn’t be changed. ${why}`),
+    );
+
+    // The list is read again after a change; when that fails too, the change's error stays.
+    const request = page.waitForRequest(
+      (r) => r.url().includes('/v1/admin/staff/') && r.method() === 'DELETE',
+    );
+    await failWith(page, list, broken, 'GET');
+    await page
+      .getByRole('button', { name: 'Remove info@heisreal.today' })
+      .click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Yes, remove' })
+      .click();
+    const sent = sentReference(await request);
+    await expect(
+      page.getByRole('main').getByText('The staff list couldn’t be loaded.'),
+    ).toBeVisible();
+    await expect(error).toHaveText(
+      withReference(`The person couldn’t be removed from the staff. ${why}`),
+    );
+    expect(await shownReference(error)).toBe(sent);
   });
 
   test('a Moderator sees only Moderation; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({

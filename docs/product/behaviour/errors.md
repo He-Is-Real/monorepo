@@ -2,14 +2,19 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none.
-Next id: REQ-ERR-051
+Next id: REQ-ERR-053
 
 ## When something goes wrong on our side
 
-- **REQ-ERR-001** When something goes wrong on our side (a server error, a technical refusal, a rate limit, an answer that could not be read), the website says only "Something went wrong. Please try again later." on every page, admin pages included. [J-2026-11-09-ERR]
-- **REQ-ERR-002** The website never shows an HTTP status, error code, error type or what the server is doing; the logs keep the full detail. [J-2026-11-09-ERR]
+- **REQ-ERR-001** When something goes wrong on our side (a server error, a technical refusal, a rate limit, an answer that could not be read), every public page says only "Something went wrong. Please try again later.", even to staff. [MDF2]
+  Not: the staff pages, `/moderation` and `/admin` and below (REQ-ERR-051).
+- **REQ-ERR-002** No public page, and no answer to someone who is not signed-in staff, says why something failed on our side; a public page never shows an HTTP status or error code. The logs keep the full detail. [MDF2]
   Not: the database restart, which is named with its countdown (REQ-ERR-020).
-- **REQ-ERR-032** An error message never repeats story text or other personal data. [D30]
+- **REQ-ERR-051** When something fails on a staff page, Moderators and Admins alike read what failed, the cause in the log's words, the code and the HTTP status, with the reference. [MDF2]
+  Example: "The picture couldn't be checked. Not a story's picture. bunny_unavailable (502)"
+  Not: REQ-ERR-005, REQ-ERR-016 and REQ-ERR-018, whose plain words stay.
+- **REQ-ERR-052** Before a staff page shows a cause, every password, key and sign-in token the system can recognise is taken out of it. [SED1]
+- **REQ-ERR-032** An error message on a public page never repeats story text or other personal data. On a staff page, only the cause of an unforeseen error may, rarely, hold some. [MDF2]
 - **REQ-ERR-003** Where it helps, the generic message adds what of the person's is safe, for example "Your story is saved.". [J-2026-11-09-ERR]
 - **REQ-ERR-004** When the page's own JavaScript fails in the browser, it says "This page stopped working. Reloading it usually fixes this.", with "Reload page" and "Go to the home page". [LG-13c]
   Not: a page that fails while the server builds it, which shows the generic message.
@@ -26,7 +31,7 @@ Next id: REQ-ERR-051
 - **REQ-ERR-015** The browser never reports server errors; the servers log them. [LG-1c]
 - **REQ-ERR-048** When the share page's recorder can't start, the browser sends us one small report: the page's path, the browser's error name from a fixed list, and whether a camera and a microphone were listed; never a device's name. [BR26]
 - **REQ-ERR-016** Mistakes people can fix stay visible: a field too long, a file too big, a limit reached, a story changed in another tab. [J-2026-11-09-ERR]
-- **REQ-ERR-017** The website shows an API's own message only for refusals on its list of input refusals; any other refusal gets the generic message. [J-2026-11-09-ERR]
+- **REQ-ERR-017** A public page shows an API's own message only for refusals on the website's list of input refusals; any other refusal gets the generic message. [MDF2]
 - **REQ-ERR-018** Pages that expect "not found" or "not allowed" explain it themselves, for example "This draft no longer exists" or "This page is for admins". [J-2026-11-09-ERR]
 
 ## While the browser is offline
@@ -65,6 +70,6 @@ The database runs on spare capacity that the hosting provider can take back at a
 - **REQ-ERR-022** Without JavaScript, the page shows the server's estimate as it was. [J-2026-11-09-ERR]
 - **REQ-ERR-023** After a save, a submit or an upload, the restart message shows at the bottom of the screen and the page keeps what the person typed. [J-2026-11-09-ERR]
 - **REQ-ERR-024** A submit or an upload in the share flow says the restart message where it was tried, adding "Your story is saved.". [J-2026-11-09-ERR]
-- **REQ-ERR-025** Other places that show their own error after an action (saving a draft, admin pages) show "Something went wrong. Please try again later." there, with the named countdown at the bottom. [J-2026-11-09-ERR]
+- **REQ-ERR-025** Other places that show their own error after an action show it there, with the named countdown at the bottom: saving a draft says the REQ-ERR-001 message, a staff page what REQ-ERR-051 says. [MDF2]
 - **REQ-ERR-026** The estimate is 2 minutes, counted from when our server first saw the database go, never less than 1 minute. [J-2026-11-07-ERR]
 - **REQ-ERR-027** The message at the bottom of the screen goes as soon as the next request the browser sends to our server for signed-in people or for staff succeeds, on the same page or another one. [J-2026-11-07-ERR]

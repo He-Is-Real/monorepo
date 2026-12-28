@@ -13,7 +13,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { clashOn, PLAIN_500 } from './database-clash';
+import { clashOn, CLASH_500 } from './database-clash';
 import {
   STAFF_CLERK,
   type StaffClerk,
@@ -277,7 +277,11 @@ describe('the staff list (api-admin)', () => {
     try {
       const res = await put(gus, 'Admin');
       expect(res.status).toBe(502);
-      expect(res.body.code).toBe('clerk_unavailable');
+      expect(res.body).toMatchObject({
+        code: 'clerk_unavailable',
+        cause:
+          "Clerk couldn't be made to match the staff list: role_kept_changing",
+      });
     } finally {
       fake.beforeSet = null;
     }
@@ -318,7 +322,7 @@ describe('the staff list (api-admin)', () => {
     ]);
   });
 
-  it('a database clash that outlasts its three tries is the plain 500, never "the last Admin", and Clerk is put back', async () => {
+  it('a database clash that outlasts its three tries is a 500 with its cause, never "the last Admin", and Clerk is put back', async () => {
     const hal = 'hal@heisreal.today';
     expect((await put(hal, 'Moderator')).status).toBe(200);
     const before = await table();
@@ -329,7 +333,7 @@ describe('the staff list (api-admin)', () => {
       const clash = clashOn(app.get(SURREAL), part);
       try {
         const res = await change();
-        expect([res.status, res.body], part).toEqual([500, PLAIN_500]);
+        expect([res.status, res.body], part).toEqual([500, CLASH_500]);
         expect(clash.met(), part).toBe(3);
       } finally {
         clash.stop();
@@ -389,18 +393,52 @@ describe('the staff list (api-admin)', () => {
     expect(await table()).toContainEqual({ email: info, role: 'Admin' });
   });
 
-  it('changes nothing when Clerk can’t make the change (REQ-ACC-026)', async () => {
+  it('changes nothing when Clerk can’t make the change, and says why (REQ-ACC-026, REQ-ERR-051)', async () => {
     fake.failing = true;
     try {
       const res = await put('cat@heisreal.today', 'Moderator');
-      expect(res.status).toBe(502);
-      expect(res.body.code).toBe('clerk_unavailable');
+      expect([res.status, res.body]).toEqual([
+        502,
+        {
+          type: 'about:blank',
+          title: 'Bad gateway',
+          status: 502,
+          code: 'clerk_unavailable',
+          detail: 'The role couldn’t be changed in Clerk.',
+          cause: 'Clerk answered 500',
+        },
+      ]);
     } finally {
       fake.failing = false;
     }
     expect((await table()).map((r) => r.email)).not.toContain(
       'cat@heisreal.today',
     );
+  });
+
+  it('Clerk not being reached is never taken for the database restarting (REQ-ACC-026, REQ-ERR-051)', async () => {
+    const db = app.get<Surreal>(SURREAL);
+    // The database's connection drops for a moment while Clerk can't be reached.
+    fake.beforeSet = async () => {
+      Object.defineProperty(db, 'status', {
+        value: 'reconnecting',
+        configurable: true,
+      });
+      throw new TypeError('fetch failed', {
+        cause: Object.assign(new Error(), { code: 'ECONNREFUSED' }),
+      });
+    };
+    try {
+      const res = await put('cat@heisreal.today', 'Moderator');
+      expect([res.status, res.body.code, res.body.cause]).toEqual([
+        502,
+        'clerk_unavailable',
+        'fetch failed',
+      ]);
+    } finally {
+      fake.beforeSet = null;
+      delete (db as { status?: unknown }).status;
+    }
   });
 
   it('refuses to add or change someone with no account (S-7); removing them just takes them off the list (REQ-ACC-022, REQ-ACC-023)', async () => {

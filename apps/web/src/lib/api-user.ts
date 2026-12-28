@@ -50,6 +50,8 @@ export interface Problem {
   title: string;
   status: number;
   detail?: string;
+  /** api-admin only, to signed-in staff: why it failed. Shown on staff pages only. */
+  cause?: string;
   code?: string;
   errors?: { pointer: string; code?: string; message: string }[];
 }
@@ -147,7 +149,8 @@ export class NotSignedIn extends Error {
  * state, a change made meanwhile in another tab, an agreement to give first). Their own message is
  * about the person's input, so web may show it. Every other answer (a technical or protocol 4xx
  * such as `if_match_required` or `idempotency_key_reused`, an unknown or missing code, any 5xx) is
- * shown only as `TRY_AGAIN_LATER` (Joel, 2026-11-09; Codex review of #206).
+ * shown only as `TRY_AGAIN_LATER` (Joel, 2026-11-09; Codex review of #206), except on the staff
+ * pages, which say what failed and why (`staffProblem`, REQ-ERR-051).
  */
 export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   // What they wrote or chose
@@ -242,9 +245,10 @@ export const isInputRefusal = (err: unknown): boolean =>
   INPUT_REFUSALS.has(err.code);
 
 /**
- * Whether people see only `TRY_AGAIN_LATER` for `err`: anything but being signed out or an input
- * refusal (`isInputRefusal`). That covers a 5xx answer, the database restarting, no answer, a
- * technical 4xx and anything else unexpected; never its code, status or detail (Joel, 2026-11-09).
+ * Whether public pages say only `TRY_AGAIN_LATER` for `err` (staff pages say why:
+ * `staffProblem`): anything but being signed out or an input refusal (`isInputRefusal`). That
+ * covers a 5xx answer, the database restarting, no answer, a technical 4xx and anything else
+ * unexpected; on a public page never its code, status or detail (REQ-ERR-002).
  */
 export const isSystemError = (err: unknown): boolean =>
   !(err instanceof NotSignedIn) && !isInputRefusal(err);
@@ -294,6 +298,8 @@ export interface ApiUserResponse<T> {
   data: T | undefined;
   etag: string | null;
   location: string | null;
+  /** The call's reference (its trace id), for an answer that turns out to hold nothing. */
+  reference: string;
 }
 
 export interface CommandOptions {
@@ -423,7 +429,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
       data = text ? (JSON.parse(text) as T) : undefined;
     } catch (err) {
       throw new ApiUserUnavailable(
-        `api-user's answer could not be read: ${err instanceof Error ? err.name : 'error'}`,
+        `The answer could not be read: ${err instanceof Error ? err.name : 'error'}`,
         reference,
       );
     }
@@ -432,6 +438,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
       data,
       etag: res.headers.get('ETag'),
       location: res.headers.get('Location'),
+      reference,
     };
   }
 

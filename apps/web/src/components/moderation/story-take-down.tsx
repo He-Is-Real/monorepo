@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useRef, useEffect, useState } from 'react';
 import { useRole } from '@/components/admin/admin-access';
+import { emptyAnswer } from '@/components/admin/staff-problem';
 import { Button, Card, Heading, Notice } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import { apiUser, type ApiUser } from '@/lib/api-user';
@@ -27,6 +28,7 @@ type State =
  * cacheable); this part appears in the browser once the person's role is known, and renders
  * nothing for anyone else. It opens the review page's own take-down form (a reason is required)
  * and uses the same api-admin route, naming the story as api-admin answers it now (`reviewTag`).
+ * This page is public, so an error says only "try again later", staff included (REQ-ERR-001).
  * Once taken down, the story leaves the site as from the review page.
  */
 export function StoryTakeDown({
@@ -59,10 +61,10 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
   async function open() {
     setState({ step: 'opening' });
     try {
-      const { data } = await client.get<ModerationStory>(
+      const { data, reference } = await client.get<ModerationStory>(
         `/v1/moderation/stories/${encodeURIComponent(storyId)}`,
       );
-      if (!data) throw new Error('No answer');
+      if (!data) throw emptyAnswer(reference);
       setState(
         data.status === 'approved'
           ? { step: 'open', story: data, busy: false }
@@ -72,7 +74,7 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
             },
       );
     } catch (err) {
-      setState({ step: 'problem', message: moderationProblem(err) });
+      setState({ step: 'problem', message: moderationProblem(err, null) });
     }
   }
 
@@ -85,7 +87,7 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
       );
       setState({ step: 'done' });
     } catch (err) {
-      const why = decisionRefusal(err, story, 'hide');
+      const why = decisionRefusal(err, story, 'hide', null);
       setState(
         why.refresh
           ? { step: 'problem', message: why.message }

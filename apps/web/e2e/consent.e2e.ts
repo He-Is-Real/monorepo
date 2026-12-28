@@ -10,8 +10,14 @@ import {
   expectAllTargets,
   expectNoHorizontalOverflow,
   expectNotFoundPage,
+  failWith,
   watchStoriesOpening,
+  withReference,
 } from './helpers';
+import {
+  sentReference as referenceSent,
+  shownReference as referenceShown,
+} from './no-answer';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER, TRY_AGAIN_LATER } from '../src/lib/try-again-later';
 
@@ -738,6 +744,42 @@ test.describe('behaviour', () => {
     await expect(
       page.getByLabel('New text (version 4) · Markdown'),
     ).toHaveValue('Their text.');
+  });
+
+  test('/admin/consent: a save that fails says why, with that call’s reference (REQ-ERR-010, REQ-ERR-051)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {}, 'admin');
+    await failWith(
+      page,
+      '**/v1/admin/legal-documents/*/versions',
+      {
+        title: 'Internal server error',
+        status: 500,
+        cause: 'TypeError: it broke',
+      },
+      'POST',
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/consent`);
+    const text = page.getByLabel('New text (version 3) · Markdown');
+    await text.fill('Mine.');
+    await page.getByRole('button', { name: 'Save as version 3…' }).click();
+    const call = page.waitForRequest(
+      (r) => r.method() === 'POST' && r.url().includes('/legal-documents/'),
+    );
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Save' })
+      .click();
+    const sent = referenceSent(await call);
+    const error = page.locator('[data-publish-status="error"]');
+    await expect(error).toHaveText(
+      withReference(
+        'Version 3 couldn’t be saved. TypeError: it broke. Internal server error (500)',
+      ),
+    );
+    expect(await referenceShown(error)).toBe(sent);
   });
 });
 

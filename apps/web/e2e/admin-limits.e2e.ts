@@ -6,7 +6,10 @@ import {
   expectAllTargets,
   expectFocusedAndUncovered,
   expectNoHorizontalOverflow,
+  failWith,
+  withReference,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/limits: an admin sees the limits in force in plain words with
@@ -388,6 +391,37 @@ test.describe('/admin/limits', () => {
     await expect(
       mine.getByLabel('Unfinished drafts one person can have'),
     ).toHaveValue('4');
+  });
+
+  test('a save that fails says why, with that call’s reference (REQ-ERR-010, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
+    const url = '**/v1/admin/submission-settings';
+    await failWith(
+      page,
+      url,
+      {
+        title: 'Internal server error',
+        status: 500,
+        cause: 'TypeError: it broke',
+      },
+      'PUT',
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
+    await showGroup(page, 'Rate limit');
+    await page.getByLabel('Unfinished drafts one person can have').fill('4');
+    await saveButton(page).click();
+    const request = page.waitForRequest((r) => r.method() === 'PUT');
+    await page.getByRole('button', { name: 'Yes, save' }).click();
+    const sent = sentReference(await request);
+    const error = page.locator('[data-save-status="error"]');
+    await expect(error).toHaveText(
+      withReference(
+        'The limits couldn’t be saved. TypeError: it broke. Internal server error (500)',
+      ),
+    );
+    expect(await shownReference(error)).toBe(sent);
   });
 
   test('only for admins: anyone else is told so and sees no limits', async ({

@@ -20,7 +20,11 @@ info:
     - Rate limits (Joel 2026-11-21): a signed-in Moderator or Admin is never limited. Only
       requests refused for sign-in (`401`, and `403` to someone who isn't staff) count, 10 a minute
       per address; an address over that gets the generic `5XX` (`ServerError`) before sign-in is
-      checked, exactly as for any unexpected failure, by design.
+      checked, exactly as an unexpected failure answers anyone who isn't staff, by design.
+    - **`cause` (`StaffProblem`):** a signed-in Moderator or Admin is told why a request failed, on
+      any problem that isn't about what they sent or chose. Nobody else is: a request with no
+      sign-in, a refused one, one from someone who isn't staff, or one that failed before its role
+      was checked gets the problem without it.
 
     Conventions: `libs/contracts/README.md`.
   contact:
@@ -169,7 +173,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}:
     get:
@@ -213,7 +219,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
     delete:
       tags: [Moderation]
@@ -243,7 +251,9 @@ paths:
         '409':
           $ref: './components.yaml#/components/responses/Conflict'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/approve:
     post:
@@ -298,7 +308,7 @@ paths:
           late, from an earlier send that timed out or another tab), or none was recorded. The web
           says "The picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
-          such video. The web shows its generic "try again" message.
+          such video. `detail` says which file couldn't be checked and `cause` why.
         With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
         deployed service answers `502`.
       x-required-role: Moderator
@@ -329,9 +339,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/reject:
     post:
@@ -377,7 +387,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/request-changes:
     post:
@@ -423,7 +435,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/hide:
     post:
@@ -470,7 +484,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/show:
     post:
@@ -493,7 +509,7 @@ paths:
           api-user recorded when the story was sent, or none was recorded. The web says "The
           picture changed at Bunny. Send it back so the person sends again.";
         - `502` `code: bunny_unavailable`: Bunny didn't answer within 10 seconds, refused, or has no
-          such video. The web shows its generic "try again" message.
+          such video. `detail` says which file couldn't be checked and `cause` why.
         With Bunny Stream or the images zone off (no key), a local run skips its files' check and a
         deployed service answers `502`.
         Every decision names what the moderator reviewed in `If-Match` (`reviewTag`), and is
@@ -530,9 +546,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/stories/{id}/return-to-queue:
     post:
@@ -570,9 +586,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/moderation/flags:
     get:
@@ -610,7 +626,7 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
 
   # ------------------------------------------------------------------ admin
   /v1/admin/users:
@@ -659,7 +675,7 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
 
   /v1/admin/staff:
     get:
@@ -687,9 +703,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/staff/{email}:
     parameters:
@@ -739,9 +755,9 @@ paths:
         '409':
           $ref: './components.yaml#/components/responses/Conflict'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     delete:
       tags: [Staff]
       operationId: removeStaffMember
@@ -764,9 +780,9 @@ paths:
         '409':
           $ref: './components.yaml#/components/responses/Conflict'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/block-list:
     get:
@@ -796,9 +812,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/block-list/emails/{email}:
     parameters:
@@ -850,9 +866,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     patch:
       tags: [BlockList]
       operationId: changeEmailNote
@@ -886,9 +902,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     delete:
       tags: [BlockList]
       operationId: unblockEmail
@@ -905,9 +921,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/block-list/ips/{ip}:
     parameters:
@@ -961,9 +977,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     patch:
       tags: [BlockList]
       operationId: changeIpNote
@@ -997,9 +1013,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     delete:
       tags: [BlockList]
       operationId: unblockIp
@@ -1016,9 +1032,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   # ------------------------------------------------------------------ themes (plan v3)
   /v1/admin/stories:
@@ -1059,7 +1075,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/stories/{id}:
     get:
@@ -1090,7 +1108,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/themes:
     get:
@@ -1115,7 +1135,9 @@ paths:
         '403':
           $ref: './components.yaml#/components/responses/Forbidden'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
     put:
       tags: [Themes]
       operationId: saveThemes
@@ -1149,7 +1171,9 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
+        '5XX':
+          $ref: '#/components/responses/ServerError'
 
   # ------------------------------------------------------------------ legal texts (plan 4e)
   /v1/admin/legal-documents/{document}/versions:
@@ -1191,9 +1215,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     post:
       tags: [LegalDocuments]
       operationId: publishLegalDocument
@@ -1233,9 +1257,9 @@ paths:
         '409':
           $ref: './components.yaml#/components/responses/Conflict'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
   /v1/admin/submission-settings:
     get:
@@ -1269,9 +1293,9 @@ paths:
         '404':
           $ref: './components.yaml#/components/responses/NotFound'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
     put:
       tags: [SubmissionSettings]
       operationId: updateSubmissionSettings
@@ -1308,11 +1332,54 @@ paths:
         '428':
           $ref: './components.yaml#/components/responses/PreconditionRequired'
         '503':
-          $ref: './components.yaml#/components/responses/ServiceRestarting'
+          $ref: '#/components/responses/ServiceRestarting'
         '5XX':
-          $ref: './components.yaml#/components/responses/ServerError'
+          $ref: '#/components/responses/ServerError'
 
 components:
+  responses:
+    ServerError:
+      description: |
+        The service couldn't answer (e.g. a query failed), or another service it needs didn't
+        (`502` with a `code`). `cause` says why, to signed-in staff only. A caller over the
+        sign-in limit gets the same `500` without it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/StaffProblem'
+    ServiceRestarting:
+      description: |
+        `service_restarting`: the database is restarting, as in the other services
+        (`components.yaml`, `ServiceRestarting`), with `cause` for signed-in staff.
+      headers:
+        Retry-After:
+          description: Seconds to wait before trying again, the same as `retryAfterSeconds`.
+          schema:
+            type: integer
+            minimum: 60
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/StaffProblem'
+  schemas:
+    StaffProblem:
+      description: |
+        A problem with why it happened, for signed-in Moderators and Admins only. The other
+        services never send `cause`.
+      allOf:
+        - $ref: './components.yaml#/components/schemas/Problem'
+        - type: object
+          properties:
+            cause:
+              type: string
+              minLength: 1
+              maxLength: 1000
+              description: |
+                Why it failed, in the log's words: plain text, never markup. Passwords, keys and
+                sign-in tokens are taken out first, with anything that looks like one; it is left
+                out when it is too long to clean. An error nobody foresaw may, rarely, name
+                personal data.
+              example: Not a story's picture
   securitySchemes:
     clerkBearer:
       type: http
