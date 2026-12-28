@@ -274,12 +274,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
        FROM story:young_draft`,
     );
     expect(s).toMatchObject({ video: V.youngRef });
-    for (const field of [
-      'title',
-      'body',
-      'bylineName',
-      'slug',
-    ]) {
+    for (const field of ['title', 'body', 'bylineName', 'slug']) {
       expect(s[field]).toBeUndefined();
     }
   });
