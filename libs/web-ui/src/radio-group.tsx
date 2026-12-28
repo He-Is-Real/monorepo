@@ -71,7 +71,8 @@ export function RadioGroup({
       </legend>
       {options.map((o) => (
         <label
-          key={o.value}
+          // Not the value: it may change while the button keeps the focus.
+          key={o.label}
           className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-1 hover:bg-surface has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring"
         >
           <input

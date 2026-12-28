@@ -181,7 +181,7 @@ async function Browse({
           search={<BrowseSearch filters={filters} />}
           panel={
             <>
-              <BrowseSortFormat filters={filters} />
+              <BrowseSortFormat />
               {categories.length > 0 && (
                 <section aria-labelledby="browse-themes">
                   <Heading
@@ -192,11 +192,7 @@ async function Browse({
                   >
                     Themes
                   </Heading>
-                  <ThemeFilter
-                    categories={categories}
-                    filters={filters}
-                    className="mt-0"
-                  />
+                  <ThemeFilter categories={categories} className="mt-0" />
                 </section>
               )}
             </>

@@ -840,6 +840,13 @@ function listStories(mode, url, res) {
           .includes(q)),
   );
   if (sort === 'oldest') list = list.reverse();
+  // Best match: the stories with the words most often first; ties stay newest first.
+  if (sort === 'relevance' && q) {
+    const uses = (s) =>
+      `${s.title} ${s.description} ${s.body ?? ''}`.toLowerCase().split(q)
+        .length;
+    list.sort((a, b) => uses(b) - uses(a));
+  }
   const data = list.slice(offset, offset + limit).map(summaryOf);
   const next = offset + limit < list.length;
   json(res, 200, {

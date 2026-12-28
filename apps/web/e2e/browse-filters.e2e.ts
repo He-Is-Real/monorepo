@@ -651,24 +651,18 @@ test.describe('stacked themes', () => {
       await box.fill('test');
       await box.press('Enter');
       // The search carries the themes as chosen.
-      await expect(page).toHaveURL(
-        /\/stories\?q=test&theme=healing(&sort=latest)?$/,
-      );
+      await expect(page).toHaveURL(/\/stories\?q=test&theme=healing$/);
     } finally {
       release();
     }
-    await expect(page).toHaveURL(
-      /\/stories\?q=test&theme=healing(&sort=latest)?$/,
-    );
+    await expect(page).toHaveURL(/\/stories\?q=test&theme=healing$/);
     const filters = await browseFilters(page);
     await expect(theme(filters, 'Healing')).toHaveAttribute(
       'aria-current',
       'true',
     );
     await theme(filters, 'Hope').click();
-    await expect(page).toHaveURL(
-      /\/stories\?q=test&theme=healing&theme=hope(&sort=latest)?$/,
-    );
+    await expect(page).toHaveURL(/\/stories\?q=test&theme=healing&theme=hope$/);
   });
 
   test('Back while a theme is still loading, to an address with the same filters: no theme stays chosen', async ({
@@ -873,6 +867,161 @@ test.describe('search and filters send each other’s live values', () => {
     } finally {
       release();
     }
+  });
+
+  const sortOf = (filters: Locator, name: string) =>
+    filters
+      .getByRole('group', { name: 'Sort' })
+      .getByRole('radio', { name, exact: true });
+  const chooseSort = (filters: Locator, name: string) =>
+    filters.locator('label').filter({ hasText: name }).click();
+  const send = async (page: Page, words: string) => {
+    const box = page.getByLabel('Search stories');
+    await box.fill(words);
+    await box.press('Enter');
+  };
+
+  test('a search typed and sent starts on Best match, in that order; cleared, the list is Latest first again (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    const titles = page.locator('main article h3');
+    await page.goto('/stories');
+    // The page's code runs, so sending the search is its own navigation.
+    await browseFilters(page);
+    await closeBrowseFilters(page);
+    await send(page, 'placeholder');
+    await expect(page.getByText('Results for “placeholder”')).toBeVisible();
+    await expect(page).toHaveURL(/\/stories\?q=placeholder$/);
+    // The stub's story with the word most often, and not its newest.
+    await expect(titles.first()).toHaveText('Browse test story 05');
+    let filters = await browseFilters(page);
+    await expect(sortOf(filters, 'Best match')).toBeChecked();
+    await closeBrowseFilters(page);
+
+    await send(page, '');
+    await expect(page).toHaveURL(/\/stories$/);
+    filters = await browseFilters(page);
+    await expect(sortOf(filters, 'Latest first')).toBeChecked();
+    await expect(sortOf(filters, 'Best match')).toHaveCount(0);
+  });
+
+  test('Latest first chosen during a search stays for the next search and filter (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    await page.goto('/stories?q=test');
+    let filters = await browseFilters(page);
+    await chooseSort(filters, 'Latest first');
+    await expect(page).toHaveURL(/\/stories\?q=test&sort=latest$/);
+    await closeBrowseFilters(page);
+    await send(page, 'placeholder');
+    await expect(page).toHaveURL(/\/stories\?q=placeholder&sort=latest$/);
+    filters = await browseFilters(page);
+    await filters.getByRole('link', { name: 'Hope', exact: true }).click();
+    await expect(page).toHaveURL(
+      /\/stories\?q=placeholder&theme=hope&sort=latest$/,
+    );
+    await expect(sortOf(filters, 'Latest first')).toBeChecked();
+  });
+
+  test('a search typed but not sent starts on Best match when a theme or the format carries it (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    let filters = await browseFilters(page);
+    await closeBrowseFilters(page);
+    await page.getByLabel('Search stories').fill('test');
+    filters = await browseFilters(page);
+    await filters.getByRole('link', { name: 'Hope', exact: true }).click();
+    await expect(page).toHaveURL(/\/stories\?q=test&theme=hope$/);
+    await expect(sortOf(filters, 'Best match')).toBeChecked();
+
+    await page.goto('/stories');
+    filters = await browseFilters(page);
+    await closeBrowseFilters(page);
+    await page.getByLabel('Search stories').fill('test');
+    filters = await browseFilters(page);
+    await chooseOption(filters.getByLabel('Format', { exact: true }), 'Video');
+    await expect(page).toHaveURL(/\/stories\?q=test&format=video$/);
+    await expect(sortOf(filters, 'Best match')).toBeChecked();
+  });
+
+  test('Latest first chosen by keyboard after typing a search is kept, and so is the focus (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    await page.goto('/stories?sort=oldest');
+    let filters = await browseFilters(page);
+    await closeBrowseFilters(page);
+    await page.getByLabel('Search stories').fill('test');
+    filters = await browseFilters(page);
+    await sortOf(filters, 'Oldest first').focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(page).toHaveURL(/\/stories\?q=test&sort=latest$/);
+    await expect(sortOf(filters, 'Best match')).toBeVisible();
+    await expect(sortOf(filters, 'Latest first')).toBeChecked();
+    await expect(sortOf(filters, 'Latest first')).toBeFocused();
+  });
+
+  test('a theme chosen while a new search is still loading keeps Best match (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    await browseFilters(page);
+    await closeBrowseFilters(page);
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let seen = () => undefined as void;
+    const asked = new Promise<void>((resolve) => (seen = resolve));
+    await page.route(
+      (url) =>
+        url.pathname === '/stories' &&
+        url.searchParams.get('q') === 'test' &&
+        !url.searchParams.has('theme'),
+      async (route) => {
+        seen();
+        await held;
+        await route.continue().catch(() => undefined);
+      },
+    );
+    try {
+      await send(page, 'test');
+      await asked;
+      const filters = await browseFilters(page);
+      await expect(sortOf(filters, 'Best match')).toBeChecked();
+      await filters.getByRole('link', { name: 'Hope', exact: true }).click();
+      await expect(page).toHaveURL(/\/stories\?q=test&theme=hope$/);
+    } finally {
+      release();
+    }
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('a search sent with the form starts on Best match, and a sort the person chose stays (REQ-BRW-091)', async ({
+      page,
+    }) => {
+      const sort = page.getByRole('group', { name: 'Sort' });
+      const search = async (words: string) => {
+        await page.getByLabel('Search stories').fill(words);
+        await page.getByRole('button', { name: 'Search' }).click();
+        await expect(page.getByText(`Results for “${words}”`)).toBeVisible();
+      };
+      await page.goto('/stories');
+      await search('placeholder');
+      await expect(
+        sort.getByRole('radio', { name: 'Best match' }),
+      ).toBeChecked();
+      await expect(page.locator('main article h3').first()).toHaveText(
+        'Browse test story 05',
+      );
+      for (const name of ['Latest first', 'Oldest first']) {
+        await sort.locator('label').filter({ hasText: name }).click();
+        await search('test');
+        await expect(sort.getByRole('radio', { name })).toBeChecked();
+        await search('placeholder');
+        await expect(sort.getByRole('radio', { name })).toBeChecked();
+      }
+    });
   });
 });
 

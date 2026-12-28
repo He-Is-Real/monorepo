@@ -9,12 +9,7 @@ import { THEMES_MAX } from '@heisreal/story-filters';
 import { Chip, ChipTick, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import type { ThemeCategory } from '@/lib/browse';
-import {
-  type BrowseFilters,
-  browseHref,
-  favouritesOn,
-  toggleTheme,
-} from '@/lib/browse-query';
+import { browseHref, favouritesOn, toggleTheme } from '@/lib/browse-query';
 
 /**
  * Browse by theme (themes plan v3, mockup 3, Joel 2026-11-21): the shared picker, each
@@ -25,21 +20,18 @@ import {
  */
 export function ThemeFilter({
   categories,
-  filters,
   className,
 }: {
   categories: ThemeCategory[];
-  filters: BrowseFilters;
   className?: string;
 }) {
   // "Favourites only" stays on: its list is filtered by theme too.
   const favourites = favouritesOn(useSearchParams());
-  const { themes, sort, format, chooseThemes } = useThemeChoices();
-  const view = { ...filters, sort, format, themes };
+  const { view, chooseThemes } = useThemeChoices();
   return (
     <ThemeLinks
       categories={categories}
-      chosen={themes}
+      chosen={view.themes}
       hrefOf={(id) => browseHref(toggleTheme(view, id), { favourites })}
       onChoose={(id) => chooseThemes(toggleTheme(view, id).themes)}
       clearHref={browseHref({ ...view, themes: [] }, { favourites })}

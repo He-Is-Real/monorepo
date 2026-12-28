@@ -42,6 +42,17 @@ const AFTER_MAX_CHARS = 300;
 export const Q_MAX_CHARS = 200;
 const SORTS: readonly BrowseSort[] = ['latest', 'oldest', 'relevance'];
 
+/** The sort nobody chose: Best match with a search, Latest first without. */
+export const defaultSort = (q: string): BrowseSort =>
+  q ? 'relevance' : 'latest';
+
+/** The chosen sort, or the default when none was or it needs a search and there is none. */
+export const sortFor = (
+  chosen: BrowseSort | undefined,
+  q: string,
+): BrowseSort =>
+  chosen && (chosen !== 'relevance' || q) ? chosen : defaultSort(q);
+
 type SearchParams = Record<string, string | string[] | undefined>;
 
 const one = (v: unknown): string | undefined =>
@@ -64,12 +75,7 @@ export function sanitizeFilters(input: {
       theme: input.theme,
       format: input.format,
     }),
-    sort:
-      sort && SORTS.includes(sort) && (sort !== 'relevance' || q)
-        ? sort
-        : q
-          ? 'relevance'
-          : 'latest',
+    sort: sortFor(sort && SORTS.includes(sort) ? sort : undefined, q),
   };
 }
 
@@ -107,8 +113,7 @@ export function browseHref(
   if (filters.q) sp.set('q', filters.q);
   for (const id of filters.themes) sp.append('theme', id);
   if (filters.format) sp.set('format', filters.format);
-  const defaultSort = filters.q ? 'relevance' : 'latest';
-  if (filters.sort !== defaultSort) sp.set('sort', filters.sort);
+  if (filters.sort !== defaultSort(filters.q)) sp.set('sort', filters.sort);
   if (extra.after) sp.set('after', extra.after);
   if (extra.pages && extra.pages > 1) sp.set('pages', String(extra.pages));
   if (extra.favourites) sp.set(FAVOURITES_PARAM, '1');
