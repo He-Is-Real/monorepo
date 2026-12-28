@@ -39,7 +39,7 @@ the real schema on every PR.
 `src/app/dataset/index.ts`. 13 video, 3 audio and 12 written stories; 17 approved, 5 waiting for
 review, 2 sent back with feedback, 1 rejected, 1 taken down by its author to edit, 2 drafts. Edge cases: anonymous
 byline, a 140-character title, 1 and 5 themes, a theme only one story has, a highlighted theme
-with no story, non-Latin text, a long description, written text at
+with no story, non-Latin text, a long text on an audio story, video and audio stories with and without text, written text at
 exactly 200 and 10,000 characters, a short draft, a picture that is pixel art, and a waiting video with stored captions and a clip
 of its own (`seed_v13`), which the behavioural tests approve and take down. `dataset.spec.ts` keeps it covering every story type and moderation state as it
 grows. Every published video and audio story has a transcript and captions, which say what its clip

@@ -45,8 +45,7 @@ export interface StoryFixture {
   id: string;
   slug: string;
   title: string;
-  description: string;
-  /** Written: required (at least 200 characters from submit on). Video/audio: optional text. */
+  /** Written: required (at least 200 characters from submit on). Video/audio: optional. */
   body?: string;
   /** NONE = anonymous */
   bylineName?: string;

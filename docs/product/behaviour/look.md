@@ -69,7 +69,6 @@ Next id: REQ-LOOK-054
 - **REQ-LOOK-027** Small text is 14 px; card paragraphs are normal 16 px text. [TX-5]
 - **REQ-LOOK-028** A link inside a sentence is always underlined; a link on its own is semibold, underlined on hover, and 44 px to press. [TX-6]
 - **REQ-LOOK-029** The pull quotes share one look, a brand bar and 22 px italic. [TX-8]
-- **REQ-LOOK-030** "In their words" is a heading, not a link: the teal eyebrow heading. [TX-6]
 - **REQ-LOOK-031** Italic is for quotes, speech and subtle hints only: the pull quotes, and lines such as Greatest Story's prayer lines and the block list's "No note yet". [TX-8]
   Example: moderation history's quoted note to the person, and the thumbnail crop's spoken line.
 

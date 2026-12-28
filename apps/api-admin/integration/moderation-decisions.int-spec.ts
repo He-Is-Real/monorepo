@@ -1173,8 +1173,9 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await deletesAt(id)).toBeNull();
     const waitingAgain = await open(id);
     expect(back.etag).toBe(waitingAgain.tag);
-    for (const field of ['title', 'description', 'body', 'themes', 'media'])
+    for (const field of ['title', 'body', 'themes', 'media'])
       expect(waitingAgain.story[field], field).toEqual(rejected.story[field]);
+    expect(waitingAgain.story).not.toHaveProperty('description');
     expect(
       waitingAgain.story.statusLog.map(
         (e: { action: string; status: string; comment: string | null }) => [

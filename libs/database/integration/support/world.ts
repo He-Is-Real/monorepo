@@ -24,8 +24,7 @@ export async function draft(
   return rows(
     person,
     `CREATE type::record('story', $id) CONTENT object::extend({
-       submitter: $auth, slug: $id, title: 'Story ' + $id,
-       description: 'How I came to faith', body: $body, primaryFormat: 'written',
+       submitter: $auth, slug: $id, title: 'Story ' + $id, body: $body, primaryFormat: 'written',
        themeRefs: [${COMMON_THEME}]
      }, $fields)`,
     { id, fields, body: storyText(id) },

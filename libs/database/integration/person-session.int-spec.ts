@@ -256,8 +256,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       expect(
         await rows(
           ann,
-          `CREATE story:for_bob CONTENT { submitter: user:bob, slug: 'for_bob', title: 'x',
-             description: 'x', primaryFormat: 'written' }`,
+          `CREATE story:for_bob CONTENT { submitter: user:bob, slug: 'for_bob', title: 'x', primaryFormat: 'written' }`,
         ),
       ).toEqual([]);
       expect(await truth('SELECT * FROM story:for_bob')).toEqual([]);
@@ -631,7 +630,7 @@ describe('person sessions via Clerk JWT (D27)', () => {
       ).toEqual([['editing', 'person']]);
       // The next round gets its own entry; a round that changes nothing gets none.
       await edit(ann, 'ann_words');
-      await words('ann_words', `description = 'How I found hope'`);
+      await words('ann_words', `body = 'More of it. ' + body`);
       await submit(ann, 'ann_words');
       await edit(ann, 'ann_words');
       await words('ann_words', `title = 'New title'`); // the same words: no change

@@ -38,8 +38,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
   const newDraft = (s: Surreal, id: string) =>
     outcome(
       s,
-      `CREATE type::record('story', $id) CONTENT { themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'T',
-         description: '', body: $body, primaryFormat: 'written' }`,
+      `CREATE type::record('story', $id) CONTENT { themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'T', body: $body, primaryFormat: 'written' }`,
       { id, body: `Text${STORY_TEXT_PADDING}` },
     );
   const pend = (s: Surreal, id: string) =>
@@ -243,8 +242,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     const long = 'x'.repeat(300);
     await run(
       gus,
-      `CREATE story:gus_1 CONTENT { submitter: $auth, slug: 'gus-1', title: 'T',
-         description: '', body: $long, primaryFormat: 'written', themeRefs: [theme:common] }`,
+      `CREATE story:gus_1 CONTENT { submitter: $auth, slug: 'gus-1', title: 'T', body: $long, primaryFormat: 'written', themeRefs: [theme:common] }`,
       { long },
     );
     const set = (sql: string, vars?: Record<string, unknown>) =>
@@ -393,8 +391,7 @@ describe('submission limits, their settings and per-person overrides (D94, D112,
     for (const id of ['jay_1', 'jay_2', 'jay_3', 'jay_4']) {
       await run(
         migrator,
-        `CREATE type::record('story', $id) CONTENT { themeRefs: [theme:common], submitter: user:jay, slug: $id, title: 'T',
-           description: '', body: 'Text', primaryFormat: 'written' }`,
+        `CREATE type::record('story', $id) CONTENT { themeRefs: [theme:common], submitter: user:jay, slug: $id, title: 'T', body: 'Text', primaryFormat: 'written' }`,
         { id },
       );
     }

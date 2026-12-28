@@ -41,7 +41,6 @@ export interface StoryMine {
    */
   unusableFile: 'recording' | 'picture' | null;
   title: string;
-  description: string;
   body: string | null;
   bylineName: string | null;
   primaryFormat: string;
@@ -117,7 +116,6 @@ interface RawStory {
   mediaProblem?: string | null;
   unusableFile?: string | null;
   title: string;
-  description: string;
   body?: string | null;
   bylineName?: string | null;
   primaryFormat: string;
@@ -169,7 +167,7 @@ export const OWNER_STATUS_FIELDS = `
  * other fields (SurrealDB 3.2.4).
  */
 const STORY_FIELDS = `version, slug, title,
-  description, body, bylineName, primaryFormat, themeRefs.map(|$t| <string> $t) AS themeRefs,
+  body, bylineName, primaryFormat, themeRefs.map(|$t| <string> $t) AS themeRefs,
   ${OWNER_FILE_FIELDS}, ${OWNER_STATUS_FIELDS},
   createdAt, updatedAt, fn::story::deletes_at(id) AS deletesAt,
   IF socialMediaSharingConsent != NONE { record::id(socialMediaSharingConsent) } AS sharingVersion,
@@ -373,7 +371,6 @@ export class StoryStore {
           ? r.unusableFile
           : null,
       title: r.title,
-      description: r.description,
       body: r.body ?? null,
       bylineName: r.bylineName ?? null,
       primaryFormat: r.primaryFormat,

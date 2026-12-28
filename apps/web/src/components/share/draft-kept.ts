@@ -17,7 +17,7 @@ import { normalise, sameField, type StoryFields } from './share-api';
  */
 
 /** The typed fields the owner named for the panel: the title and the story's text. */
-// risk: RISK-014 (an unsaved first name and description are dropped on purpose)
+// risk: RISK-014 (an unsaved first name is dropped on purpose)
 export type KeptField = 'title' | 'body';
 const TYPED: KeptField[] = ['title', 'body'];
 

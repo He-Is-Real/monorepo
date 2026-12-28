@@ -10,8 +10,9 @@ import type { BrowseFilters } from './browse-query';
 //   exist (or was deleted) filters nothing, as browse (Codex, #223). It exists if browse lists it or a favourite carries
 //   it; while the themes can't be read, every theme is taken to exist. (A real theme browse
 //   doesn't list, used by no published story, then filters nothing where browse finds none.)
-// - **search**: every word of the search appears in the card's title, description or the names
-//   of its themes (browse's search words, less the written text, which cards don't carry). Case
+// - **search**: every word of the search appears in the card's title, its words (the start of
+//   the body) or the names of its themes (browse's search words, less the rest of the body and
+//   the transcript, which cards don't carry). Case
 //   and accents are ignored, and a word matches inside a longer one ("heal" finds "healing"),
 //   standing in for the database's word stems.
 // - **sort**: "Latest first" and "Oldest first" by when the story was published, as browse;

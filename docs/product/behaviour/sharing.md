@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-174
+Next id: REQ-SHR-175
 
 ## Contents
 
@@ -29,7 +29,7 @@ Next id: REQ-SHR-174
 
 ## Story types
 
-- **REQ-SHR-001** A story is one of three types: written (text, with an optional picture), video (one video, with optional text) or audio (one audio file, with optional text). [D53]
+- **REQ-SHR-001** Every story has a title and at most one text, its body. It is one of three types: written (a body, with an optional picture), video (one video, with an optional body) or audio (one audio file, with an optional body). [BWF1]
 - **REQ-SHR-126** A story's video is one uploaded to us; linking a YouTube video is a later feature. [D8]
 - **REQ-SHR-127** A written story needs text that is not blank and has no video or audio; it may have a picture. [D53]
 - **REQ-SHR-128** From the moment it is sent, a video or audio story has exactly one file of its own kind. [D53]
@@ -38,6 +38,7 @@ Next id: REQ-SHR-174
 ## The share page's steps
 
 - **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write or upload the file, details (optional first name, themes), review (with the optional social media box), then "waiting for review". [RQ-82]
+- **REQ-SHR-174** The details step's box for a video or audio story's body is labelled "Your story (optional)", and "Review and submit" names its row "Your story". A written story has no such box. [BWF7]
 - **REQ-SHR-004** The preparation prompts are guidance only and are never stored. [J-2026-10-25-SHR]
 - **REQ-SHR-005** When the person presses an earlier step in the steps at the top of the share page, it opens at once, with nothing lost (drafts save as the person goes). [J-2026-11-10-SHR]
 - **REQ-SHR-006** A later step opens only once every step before it would pass its own Continue; otherwise the page stops at the first step that still needs something and shows that step's usual message. [J-2026-11-10-SHR]
@@ -61,7 +62,7 @@ Next id: REQ-SHR-174
 - **REQ-SHR-022** Each link on "Review and submit" keeps its 44 px tap area and its full name, for example "Change title". [RP-1]
 - **REQ-SHR-142** On "Review and submit", the social media sharing consent starts folded under "Read the sharing consent (version N)", and its box agrees "as set out in the sharing consent"; after a newer version is saved meanwhile it folds again, and opened offers the off-at-first switch showing what changed. [CL2]
 - **REQ-SHR-143** When a newer sharing consent is saved while someone submits, the message ends "Tick the box again if you agree to version N, and submit.", naming the version now shown. [CL5]
-- **REQ-SHR-023** On "Review and submit", an empty description reads "None added (optional)" in grey with an "Add" link, and no themes chosen reads "None chosen" with an "Add" link. [RP-2]
+- **REQ-SHR-023** On "Review and submit", a video or audio story with no body reads "None added (optional)" in grey with an "Add" link, and no themes chosen reads "None chosen" with an "Add" link. [RP-2]
 - **REQ-SHR-024** On "Review and submit", the picture or thumbnail is a small picture, 120 px wide, in its row. There is no story card: the preview button (REQ-SHR-016) is the only way the step shows the result. [RP-1]
 
 ## Drafts and autosave
@@ -89,7 +90,7 @@ Next id: REQ-SHR-174
 - **REQ-SHR-035** An Admin can change each limit on stories and uploads, except REQ-SHR-131's; the numbers given are the values in force. [D112]
 - **REQ-SHR-131** A story's text is never over 50,000 characters and it never has more than 20 themes, whatever the settings. [PR-118]
 - **REQ-SHR-132** When an Admin changes a limit, only the one save already in progress may finish under the old value; every later save uses the new one. [PR-118]
-- **REQ-SHR-036** A written story's text is 200 to 10,000 characters; a video or audio story's text has no minimum and is at most 10,000. [M1-A3]
+- **REQ-SHR-036** A written story's body is 200 to 10,000 characters; a video or audio story's body has no minimum and is at most 10,000. [M1-A3]
 - **REQ-SHR-037** Spaces and invisible characters at the start and end of a written story are removed when it is sent and never count towards its minimum; every character as typed, invisible ones included, counts towards its maximum. [ZW-1]
 - **REQ-SHR-038** A story's title is at most 140 characters. [RQ-12]
 - **REQ-SHR-141** The title field shows a character counter, the same as the story text. [RQ-12]
@@ -170,7 +171,7 @@ Next id: REQ-SHR-174
 - **REQ-SHR-070** When the person chooses a picture, it is added straight away, as a video or audio file uploads once chosen, with no "Add" button; a video's thumbnail is the exception (REQ-SHR-083). [J-2026-11-09-SHR]
 - **REQ-SHR-071** While a picture is added, a line says whether it is being prepared, uploading or added; Continue waits while it uploads, and a failed upload keeps one "Try again" button. [J-2026-11-09-SHR]
 - **REQ-SHR-072** A picture has no description: there is no "describe the picture" box, and none is stored or sent anywhere. [J-2026-11-14-SHRc]
-- **REQ-SHR-073** Readers' pages give every story picture the same neutral alternative text, "A photo shared with this story"; the story's own optional description stays. [J-2026-11-14-SHRc]
+- **REQ-SHR-073** Readers' pages give every story picture the same neutral alternative text, "A photo shared with this story". [J-2026-11-14-SHRc]
 - **REQ-SHR-074** Audio and written stories' pictures are not cropped; they keep their own shape. [TC-5]
 
 ## Checking a picture on send

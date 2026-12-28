@@ -45,9 +45,9 @@ describe('storySearch: published stories’ words, and only theirs', () => {
       migrator,
       `SELECT searchText FROM storySearch:bob_live`,
     );
-    // Its title, description, text and its themes' names (Common).
+    // Its title, its text and its themes' names (Common).
     expect(row.searchText).toBe(
-      `Story bob_live How I came to faith ${storyText('bob_live')} Common`,
+      `Story bob_live ${storyText('bob_live')} Common`,
     );
     // And what the public lists filter and sort on (Joel, 2026-11-06), as the story says.
     expect(
@@ -124,7 +124,7 @@ describe('drafts never move best-match scores', () => {
     rows<{ story: string; score: number }>(
       publicRead,
       `SELECT record::id(story) AS story, search::score(1) AS score FROM storySearch
-       WHERE searchText @1@ 'faith' ORDER BY score DESC, story DESC`,
+       WHERE searchText @1@ 'text' ORDER BY score DESC, story DESC`,
     );
   const counts = async () =>
     [
@@ -142,32 +142,29 @@ describe('drafts never move best-match scores', () => {
     ann = world.ann;
     publicRead = await t.service('api_public_read');
     // A second published story with the word more often, so there's an order to keep.
-    await draft(world.bob, 'bob_faith', {
-      body: `faith faith faith ${storyText('bob_faith')}`,
+    await draft(world.bob, 'bob_text', {
+      body: `text text text ${storyText('bob_text')}`,
     });
-    await submit(world.bob, 'bob_faith');
-    await approve(world.admin, 'bob_faith');
+    await submit(world.bob, 'bob_text');
+    await approve(world.admin, 'bob_text');
   });
   afterAll(() => t?.close());
 
   it('keeps every published score, the order and the count across a draft’s create and delete (REQ-BRW-031)', async () => {
     const before = await scores();
-    expect(before.map((s) => s.story).sort()).toEqual([
-      'bob_faith',
-      'bob_live',
-    ]);
+    expect(before.map((s) => s.story).sort()).toEqual(['bob_live', 'bob_text']);
     expect(await counts()).toEqual([2, 2]);
     for (let i = 0; i < 5; i++) {
-      await draft(ann, `ann_faith_${i}`, {
-        title: 'faith faith faith',
-        body: `faith ${storyText(`ann_faith_${i}`)}`,
+      await draft(ann, `ann_text_${i}`, {
+        title: 'text text text',
+        body: `text ${storyText(`ann_text_${i}`)}`,
       });
     }
     expect(await scores()).toEqual(before);
     expect(await counts()).toEqual([2, 2]);
     for (let i = 0; i < 5; i++)
       await run(ann, `DELETE type::record('story', $id)`, {
-        id: `ann_faith_${i}`,
+        id: `ann_text_${i}`,
       });
     expect(await scores()).toEqual(before);
     expect(

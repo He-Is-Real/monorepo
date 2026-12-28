@@ -639,8 +639,8 @@ components:
           type: string
           maxLength: 241
           description: |
-            The start of the description, or of the text when there is no description, on one
-            line: at most 240 characters, cut at a word, then `…` when cut.
+            The start of the story's body on one line: at most 240 characters, cut at a word, then
+            `…` when cut. Empty when a video or audio story has no body.
         bylineName:
           type: [string, 'null']
           description: '`null` = anonymous.'
@@ -694,7 +694,6 @@ components:
           id,
           slug,
           title,
-          description,
           primaryFormat,
           media,
           transcript,
@@ -708,8 +707,6 @@ components:
         slug:
           type: string
         title:
-          type: string
-        description:
           type: string
         body:
           type: [string, 'null']
@@ -806,8 +803,6 @@ components:
             is sent. With `mediaProblem` `unusable` the person sees "Needs a new file"; with
             `mediaProblem` `null` the new file is in: "Ready to send again".
         title:
-          type: string
-        description:
           type: string
         body:
           type: [string, 'null']
@@ -996,7 +991,6 @@ components:
           version,
           status,
           title,
-          description,
           body,
           bylineName,
           primaryFormat,
@@ -1030,8 +1024,6 @@ components:
             What a decision on this story names in `If-Match`: opaque; it stands for the
             story's current status entry and the files this answer shows, by fingerprint.
         title:
-          type: string
-        description:
           type: string
         body:
           type: [string, 'null']
@@ -1170,9 +1162,6 @@ components:
           type: string
           minLength: 1
           maxLength: 140
-        description:
-          type: string
-          maxLength: 5000
         body:
           type: string
           maxLength: 50000
@@ -1209,9 +1198,6 @@ components:
           type: string
           minLength: 1
           maxLength: 140
-        description:
-          type: string
-          maxLength: 5000
         body:
           type: [string, 'null']
           maxLength: 50000
@@ -1242,7 +1228,7 @@ components:
         storyText:
           type: object
           required: [min, max]
-          description: A written story's text in characters, trimmed (to submit / at most).
+          description: A story's body in characters. `min` is for a written story, trimmed, to submit; `max` is for every type.
           properties:
             min:
               type: integer
@@ -2422,7 +2408,6 @@ components:
                 status,
                 onSiteNow,
                 title,
-                description,
                 body,
                 bylineName,
                 primaryFormat,
@@ -2456,8 +2441,6 @@ components:
               onSiteNow:
                 type: boolean
               title:
-                type: string
-              description:
                 type: string
               body:
                 type: [string, 'null']
@@ -2940,7 +2923,6 @@ components:
           description: One story as stored, with its status log and files. Never public.
           required:
             [
-              description,
               body,
               bylineName,
               themes,
@@ -2950,8 +2932,6 @@ components:
               statusLog,
             ]
           properties:
-            description:
-              type: string
             body:
               type: [string, 'null']
             bylineName:

@@ -131,7 +131,6 @@ export function toExport(
         status: s.status,
         onSiteNow: publishedAt.has(id),
         title: s.title,
-        description: s.description,
         body: or(s.body),
         bylineName: or(s.bylineName),
         primaryFormat: s.primaryFormat,

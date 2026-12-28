@@ -63,7 +63,7 @@ import { SubmitFileChecks } from './submit-file-checks';
  * Images (M2 plan PR 10): a written story's image, an audio story's picture or a
  * video's own thumbnail (Joel, 2026-10-30; shown instead of Bunny's, and set at Bunny when the
  * story is sent: video-picture.ts, Joel 2026-11-17). The
- * browser re-encodes it to WebP without metadata and sends its size, pixel size and description;
+ * browser re-encodes it to WebP without metadata and sends its size, and pixel size;
  * api-user picks its path, `stories/<story id>/<random>.webp`, records its storyFile row (whose
  * event points the draft at it) and signs an S3 presigned PUT binding that path, the type and the
  * exact size. Nothing is made at Bunny before the row, so a refusal leaves nothing behind. A
@@ -263,7 +263,7 @@ export class Uploads {
    * RequestUpload for an image (M2 plan PR 10), once per Idempotency-Key like a video's: its
    * row counts towards the hourly upload limit (never the weekly one: Joel, 2026-10-30), so a
    * retry after a lost answer replays the same path. The path is picked here, never by the browser, and the row's event puts it on
-   * the draft with its size and description. A replay signs the same path again only while it's
+   * the draft with its size. A replay signs the same path again only while it's
    * still the story's image and the story editable; the PUT is one use (`If-None-Match: *`), so
    * a file already there can't be replaced, and the picture still within the largest picture file
    * in force then (imageMaxBytes).

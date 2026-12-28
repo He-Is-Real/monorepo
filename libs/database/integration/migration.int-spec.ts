@@ -1448,8 +1448,7 @@ describe('data/0009 fills in the agreements of the people who exist when it runs
       migrator,
       `CREATE user:gone CONTENT { status: 'deleted' };
        CREATE story:waiting CONTENT { submitter: user:ann, slug: 'waiting', title: 'T',
-         description: 'D', primaryFormat: 'written', body: $body,
-         themeRefs: [theme:common] };
+         primaryFormat: 'written', body: $body, themeRefs: [theme:common] };
        CREATE storyStatusLog CONTENT { story: story:waiting, action: 'sent', actor: 'person' };`,
       { body: 'x'.repeat(250) },
     );

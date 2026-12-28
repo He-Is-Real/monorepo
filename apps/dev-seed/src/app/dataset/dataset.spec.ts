@@ -7,7 +7,7 @@ describe('the D47 dummy dataset', () => {
 
   it('is obviously test content', () => {
     for (const s of DATASET.stories) {
-      const text = `${s.title} ${s.description} ${s.body ?? ''} ${s.bylineName ?? ''}`;
+      const text = `${s.title} ${s.body ?? ''} ${s.bylineName ?? ''}`;
       expect(text).toMatch(/test|dummy|Test|Dummy|Δοκιμαστική/);
     }
   });

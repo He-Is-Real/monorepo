@@ -25,7 +25,7 @@ describe('write scope on story fields (D41)', () => {
     (
       await rows<Record<string, unknown>>(
         migrator,
-        `SELECT slug, title, description, body, bylineName, primaryFormat, themeRefs, mediaFile,
+        `SELECT slug, title, body, bylineName, primaryFormat, themeRefs, mediaFile,
                 image, currentStatus FROM type::record('story', $id)`,
         { id },
       )
@@ -40,7 +40,6 @@ describe('write scope on story fields (D41)', () => {
 
   const CONTENT_WRITES = [
     `title = 'Rewritten title'`,
-    `description = 'Rewritten'`,
     `body = 'Words the person never wrote'`,
     `bylineName = 'Someone else'`,
     `primaryFormat = 'audio'`,

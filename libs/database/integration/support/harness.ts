@@ -692,7 +692,7 @@ export function createDraft(
   return rows(
     person,
     `CREATE story CONTENT object::extend({
-       submitter: $auth, slug: $slug, title: 'A story', description: 'How I came to faith',
+       submitter: $auth, slug: $slug, title: 'A story',
        primaryFormat: 'written', body: 'Text' + $padding, themeRefs: [${COMMON_THEME}]
      }, $fields)`,
     {

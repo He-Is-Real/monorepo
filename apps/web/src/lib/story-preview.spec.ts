@@ -1,4 +1,9 @@
-import { MIN_HIDDEN_CHARS, PREVIEW_CHARS, previewCut } from './story-preview';
+import {
+  MIN_HIDDEN_CHARS,
+  PREVIEW_CHARS,
+  previewCut,
+  storyStart,
+} from './story-preview';
 
 const words = (n: number) => Array(n).fill('word').join(' '); // 5n - 1 characters
 
@@ -52,5 +57,26 @@ describe('previewCut', () => {
       paragraph: 1,
       offset: 0,
     });
+  });
+});
+
+describe('storyStart', () => {
+  it('is a short text whole, on one line', () => {
+    expect(storyStart(' One.\n\nTwo. ')).toBe('One. Two.');
+  });
+
+  it('is empty for a story with no text', () => {
+    expect(storyStart(null)).toBe('');
+    expect(storyStart(' \n ')).toBe('');
+  });
+
+  it('cuts a long text at a word within 240 characters', () => {
+    const start = storyStart(words(200));
+    expect(start).toMatch(/ word…$/);
+    expect([...start].length).toBeLessThanOrEqual(241);
+  });
+
+  it('never splits an emoji', () => {
+    expect(storyStart('🙏'.repeat(300))).toBe(`${'🙏'.repeat(240)}…`);
   });
 });

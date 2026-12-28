@@ -32,8 +32,8 @@ export function useSaveAndExit(draft: Draft, picture?: PictureGate) {
   async function saveAndExit() {
     setProblem(null);
     if (picture?.uploading()) return;
-    const { title, body, description } = draft.fields;
-    if (!draft.current().draftId && !title && !body && !description) {
+    const { title, body } = draft.fields;
+    if (!draft.current().draftId && !title && !body) {
       router.push(MY_SUBMISSIONS);
       return;
     }

@@ -25,7 +25,6 @@ const PUBLIC_FIELDS: Record<string, string[]> = {
     'body',
     'bylineName',
     'currentStatus',
-    'description',
     'image',
     'image.file',
     'mediaFile',

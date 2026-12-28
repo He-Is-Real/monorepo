@@ -12,7 +12,6 @@ export function ownStoryContent(story: MyStory): StoryContent {
   return {
     id: story.id,
     title: story.title,
-    description: story.description,
     body: story.body,
     bylineName: story.bylineName,
     primaryFormat: story.primaryFormat,

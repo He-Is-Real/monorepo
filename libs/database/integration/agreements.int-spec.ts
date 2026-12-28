@@ -245,7 +245,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
     it('stores no story, and no heart, before the latest terms and testimony consent (REQ-CON-017, REQ-SHR-129)', async () => {
       const noTerms = await outcome(
         pat,
-        `CREATE story:p1 CONTENT { submitter: $auth, slug: 'p1', title: 'T', description: 'D', primaryFormat: 'written', body: 'B' }`,
+        `CREATE story:p1 CONTENT { submitter: $auth, slug: 'p1', title: 'T', primaryFormat: 'written', body: 'B' }`,
       );
       expect(!noTerms.ok && noTerms.error).toContain(
         'terms_agreement_required',
@@ -380,8 +380,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
       await run(
         migrator,
         `CREATE user:no_consent CONTENT { clerkUserId: 'user_no_consent' };
-         CREATE story:no_consent CONTENT { submitter: user:no_consent, slug: 'no-consent', title: 'T',
-           description: 'D', primaryFormat: 'written', body: $body,
+         CREATE story:no_consent CONTENT { submitter: user:no_consent, slug: 'no-consent', title: 'T', primaryFormat: 'written', body: $body,
            themeRefs: [theme:common] };
          CREATE storyStatusLog CONTENT { story: story:no_consent, action: 'sent', actor: 'person' };`,
         { body: 'x'.repeat(250) },

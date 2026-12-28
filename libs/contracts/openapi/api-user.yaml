@@ -826,10 +826,10 @@ paths:
         **Images (M2 plan PR 10):** `format: image` on any story: a written story's
         image, an audio story's picture or a video's own thumbnail (Joel, 2026-10-30). api-user picks
         the path, `stories/<story id>/<random>.webp`, and records a file row whose event puts it
-        on the draft with its size and description, in the same write (the story's version steps
+        on the draft with its size, in the same write (the story's version steps
         once); then it returns a presigned `PUT` (`provider: bunny_s3`) binding that path, the type
         and the exact size. The size, pixel bounds and shape are checked by api-user and again by the
-        database (`400`); a description is never required. `expectedImage` must be the story's
+        database (`400`). `expectedImage` must be the story's
         picture now (`409` `image_changed` otherwise, checked again in the file row's write): a picture
         another tab put on or took off is never replaced by a request made for the one before. An
         image counts towards the hourly upload limit only, never the 7-day one (Joel, 2026-10-30).

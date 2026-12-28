@@ -275,8 +275,7 @@ describe('erasure on api_user’s service login', () => {
     expect(
       await outcome(
         migrator,
-        `CREATE story:bob_ghost CONTENT { submitter: user:bob, slug: 'bob-ghost', title: 'Ghost',
-           description: 'x', primaryFormat: 'written' }`,
+        `CREATE story:bob_ghost CONTENT { submitter: user:bob, slug: 'bob-ghost', title: 'Ghost', primaryFormat: 'written' }`,
       ),
     ).toEqual({ ok: false, error: expect.stringContaining('has been erased') });
     expect(await truth('SELECT * FROM story:bob_ghost')).toEqual([]);

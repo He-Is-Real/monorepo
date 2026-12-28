@@ -117,7 +117,7 @@ describe('approval waits for media processing (A2, R12)', () => {
     const result = await outcome(
       pat,
       `CREATE type::record('story', $id) CONTENT {
-         themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'A story', description: 'How I came to faith',
+         themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'A story',
          ${fields}
        } RETURN VALUE id`,
       { id },
@@ -670,7 +670,7 @@ describe('approval waits for media processing (A2, R12)', () => {
       await run(
         hid,
         `CREATE story:hid_v CONTENT { themeRefs: [theme:common], submitter: $auth, slug: 'hid-v',
-           title: 'A story', description: 'd', primaryFormat: 'video' }`,
+           title: 'A story', primaryFormat: 'video' }`,
       );
       await run(
         migrator,

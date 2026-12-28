@@ -64,7 +64,7 @@ describe('housekeeping: media jobs', () => {
     await run(
       pat,
       `CREATE type::record('story', $story) CONTENT { themeRefs: [theme:common],
-         submitter: $auth, slug: $story, title: 'A story', description: 'How I came to faith',
+         submitter: $auth, slug: $story, title: 'A story',
          primaryFormat: 'video' }`,
       { story },
     );

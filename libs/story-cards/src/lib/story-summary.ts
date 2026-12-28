@@ -55,7 +55,7 @@ export interface StorySummary {
 export const EXCERPT_CHARS = 240;
 /** How far back from the limit a word break may be; further than this, cut at a character. */
 const WORD_SLACK = 40;
-/** How much of the description and the text the query fetches (more than an excerpt needs). */
+/** How much of the body the query fetches (more than an excerpt needs). */
 export const FETCH_CHARS = EXCERPT_CHARS + 60;
 
 /**
@@ -76,14 +76,12 @@ export const FILE_FIELDS = `
 
 /**
  * The card fields of a published story, for `SELECT … FROM story` (one story table; its
- * publish date is on its current approved status entry). Only the start of the description and
- * text: a description can be 5,000 characters and a text 10,000. Only the file fields a
- * card uses (FILE_FIELDS).
+ * publish date is on its current approved status entry). Only the start of the
+ * body, which can be 10,000 characters. Only the file fields a card uses (FILE_FIELDS).
  */
 export const SUMMARY_FIELDS = `
   record::id(id) AS id, slug, title, bylineName, primaryFormat,
   ${FILE_FIELDS},
-  string::slice(description, 0, ${FETCH_CHARS}) AS description,
   string::slice(body ?? '', 0, ${FETCH_CHARS}) AS bodyStart,
   string::len(body ?? '') AS textLength,
   currentStatus.publishedAt AS publishedAt, <string> currentStatus.publishedAt AS cursorAt,
@@ -95,7 +93,6 @@ export interface SummaryRow {
   id: string;
   slug: string;
   title: string;
-  description: string;
   bodyStart: string;
   textLength: number;
   bylineName?: string;
@@ -142,7 +139,7 @@ export function toSummary(row: SummaryRow, urls: MediaUrls): StorySummary {
     id: row.id,
     slug: row.slug,
     title: row.title,
-    excerpt: excerpt(row.description.trim() ? row.description : row.bodyStart),
+    excerpt: excerpt(row.bodyStart),
     bylineName: row.bylineName ?? null,
     primaryFormat: row.primaryFormat,
     durationSeconds: row.durationSeconds ?? null,

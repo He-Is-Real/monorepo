@@ -31,7 +31,6 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
        LET $s = (CREATE ONLY story:dev_seed CONTENT {
          submitter: user:dev_seed, slug: '${SLUG}',
          title: 'Test story: the walking skeleton',
-         description: 'Placeholder content for the development site. This is not a real testimony.',
          body: 'This is test text, written to check that a published story travels from the database through api-public-read to the page. Nobody shared this story and nothing in it happened. Real stories arrive with the first submissions.',
          bylineName: 'Test Person', primaryFormat: 'written', themeRefs: [theme:common]
        });
@@ -70,7 +69,6 @@ describe('GET /v1/stories/{slug} on SurrealDB', () => {
     expect(Object.keys(story).sort()).toEqual([
       'body',
       'bylineName',
-      'description',
       'id',
       'image',
       'media',

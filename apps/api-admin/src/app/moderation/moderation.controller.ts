@@ -533,7 +533,6 @@ export class ModerationController {
       version: s.version,
       status: s.status,
       title: s.title,
-      description: s.description,
       body: or(s.body),
       bylineName: or(s.bylineName),
       primaryFormat: s.primaryFormat,
