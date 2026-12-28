@@ -25,9 +25,11 @@ import { FormatSelect } from '@/components/story-filters/format-select';
 import {
   type BrowseFilters as Filters,
   browseHref,
+  defaultSort,
   FAVOURITES_PARAM,
   favouritesOn,
   Q_MAX_CHARS,
+  sortFor,
 } from '@/lib/browse-query';
 import { useLimitedField } from '@/lib/limited-field';
 
@@ -106,17 +108,11 @@ function SearchText({ initial }: { initial: string }) {
   );
 }
 
-/** The sort, format and themes as shown: the address's, or the choices on their way to it. */
-type View = {
-  sort: Filters['sort'];
-  format: StoryFormat | null;
-  themes: string[];
-};
-
 type Choices = {
-  view: View;
+  /** The filters as shown: the address's, or the choices on their way to it. */
+  view: Filters;
   /** Goes to the address for these choices (with the typed search), showing them meanwhile. */
-  navigate: (patch: Partial<View>) => void;
+  navigate: (patch: Partial<Omit<Filters, 'q'>>) => void;
 };
 const ChoicesContext = createContext<Choices | null>(null);
 
@@ -136,7 +132,8 @@ function useChoices(): Choices {
  * (Codex, #254 and #259). The optimistic choices last only as long as their navigation: once it
  * ends, or another takes over (a link, Back, Forward), the page shows the address's filters
  * again (Codex, #259 round 3). Every navigation carries the typed search (the search box and
- * the filters are one form, Codex #254) and keeps "Favourites only".
+ * the filters are one form, Codex #254) and keeps "Favourites only". A sort nobody chose is never
+ * carried: it follows the search (REQ-BRW-091).
  */
 export function BrowseChoices({
   filters,
@@ -147,28 +144,26 @@ export function BrowseChoices({
 }) {
   const router = useRouter();
   const favourites = favouritesOn(useSearchParams());
-  const [view, setView] = useOptimistic<View, Partial<View>>(
-    { sort: filters.sort, format: filters.format, themes: filters.themes },
-    (shown, patch) => ({ ...shown, ...patch }),
-  );
+  const [view, setView] = useOptimistic(filters);
   const choices = useMemo<Choices>(
     () => ({
       view,
       navigate: (patch) => {
-        const next = { ...view, ...patch };
         const box = document.getElementById(BROWSE_FORM);
         const typed =
           box instanceof HTMLFormElement ? new FormData(box).get('q') : null;
-        const q = typeof typed === 'string' ? typed.trim() : filters.q;
+        const q = typeof typed === 'string' ? typed.trim() : view.q;
+        const chosen =
+          patch.sort ??
+          (view.sort === defaultSort(view.q) ? undefined : view.sort);
+        const next = { ...view, ...patch, q, sort: sortFor(chosen, q) };
         startTransition(() => {
-          setView(patch);
-          router.push(browseHref({ q, ...next }, { favourites }), {
-            scroll: false,
-          });
+          setView(next);
+          router.push(browseHref(next, { favourites }), { scroll: false });
         });
       },
     }),
-    [view, setView, router, favourites, filters.q],
+    [view, setView, router, favourites],
   );
   return (
     <ChoicesContext.Provider value={choices}>
@@ -177,13 +172,11 @@ export function BrowseChoices({
   );
 }
 
-/** The themes as shown, and choosing them (ThemeFilter): BrowseChoices'. */
+/** The filters as shown, and choosing themes (ThemeFilter): BrowseChoices'. */
 export function useThemeChoices() {
   const { view, navigate } = useChoices();
   return {
-    themes: view.themes,
-    sort: view.sort,
-    format: view.format,
+    view,
     chooseThemes: (themes: string[]) => navigate({ themes }),
   };
 }
@@ -194,8 +187,11 @@ export function useThemeChoices() {
  * whatever is typed in the search box; without, the "Show stories" button sends them all. Their
  * values are BrowseChoices'.
  */
-export function BrowseSortFormat({ filters }: { filters: Filters }) {
+export function BrowseSortFormat() {
   const { view, navigate } = useChoices();
+  // Without a search, Latest first is the default, not a choice: the form without JavaScript
+  // sends it empty, so the search it sends starts on Best match (REQ-BRW-091).
+  const latest = view.q ? 'latest' : '';
   return (
     <div className="space-y-5">
       {/* Radio buttons, as the moderators' list's sort (Joel, 2026-11-20). */}
@@ -203,11 +199,13 @@ export function BrowseSortFormat({ filters }: { filters: Filters }) {
         legend="Sort"
         name="sort"
         form={BROWSE_FORM}
-        value={view.sort}
-        onValueChange={(sort) => navigate({ sort: sort as Filters['sort'] })}
+        value={view.sort === 'latest' ? latest : view.sort}
+        onValueChange={(sort) =>
+          navigate({ sort: (sort || 'latest') as Filters['sort'] })
+        }
         options={[
-          ...(filters.q ? [{ value: 'relevance', label: 'Best match' }] : []),
-          { value: 'latest', label: 'Latest first' },
+          ...(view.q ? [{ value: 'relevance', label: 'Best match' }] : []),
+          { value: latest, label: 'Latest first' },
           { value: 'oldest', label: 'Oldest first' },
         ]}
       />
