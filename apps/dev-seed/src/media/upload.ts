@@ -3,7 +3,8 @@
  * found again by its title (`dev-seed/<id>-<CLIPS_REVISION>`) and each image by its path (`dev-seed/<id>.webp`),
  * and only what's missing is uploaded, so running it again uploads nothing. It records Bunny's
  * video ids and encode results (size, duration) in src/app/bunny-media.json, which you commit;
- * the dev-seed Job reads only that file and never talks to Bunny.
+ * the dev-seed Job reads that file, and copies the images to the stories' folders on each reset
+ * (src/app/pictures.ts).
  *
  * A developer runs it (it needs the dev `bunny-stream-api-key` and `bunny-storage-password`
  * from Secret Manager, which only developers and tf-bunny can read):
@@ -180,7 +181,7 @@ async function uploadClip(
 
 /**
  * The captions of the published stories' clips, where Bunny lacks them (REQ-TRN-022): the reset
- * never talks to Bunny, so without this the nightly run would put each right and log an error.
+ * doesn't send them, so without this the nightly run would put each right and log an error.
  */
 async function putCaptions(
   captionsApi: BunnyCaptionsApi,

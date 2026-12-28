@@ -144,6 +144,9 @@ FOR $s IN $stories {
   IF $s.image != NONE {
     UPDATE $story SET image = { file: type::record('storyFile', $s.image.key) }
       RETURN NONE;
+    -- The wipe above queued this story's picture folder for deletion, and the reset has just put
+    -- the picture back there (pictures.ts): the nightly housekeeping must not delete it.
+    DELETE type::record('pendingDeletion', fn::erasure::folder_key($story)) RETURN NONE;
   };
   IF $s.media != NONE {
     UPDATE $story SET mediaFile = type::record('storyFile', $s.media.key) RETURN NONE;

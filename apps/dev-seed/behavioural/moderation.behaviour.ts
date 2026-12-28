@@ -1,6 +1,6 @@
 import { expect, test } from '@heisreal/policy-watch';
 import BUNNY_MEDIA from '../src/app/bunny-media.json';
-import { CAPTIONS_STORY, DATASET } from '../src/app/dataset';
+import { CAPTIONS_STORY, DATASET, PICTURE_STORY } from '../src/app/dataset';
 import { captionFile, printTimes, secondsUntil } from './caption-file';
 import { approve, takeDown } from './moderate';
 import { API_URL } from './playwright.config';
@@ -77,6 +77,19 @@ test.describe('as the Moderator', () => {
           console.log(`${CAPTIONS_STORY} may still be published`),
         );
       }
+    }
+  });
+
+  test('a Moderator publishes a story with a picture and takes it down (REQ-MOD-158, REQ-MOD-057)', async ({
+    page,
+  }) => {
+    await signInAsStaff(page, 'Moderator');
+    try {
+      await approve(page, PICTURE_STORY);
+    } finally {
+      await takeDown(page, PICTURE_STORY).catch(() =>
+        console.log(`${PICTURE_STORY} may still be published`),
+      );
     }
   });
 

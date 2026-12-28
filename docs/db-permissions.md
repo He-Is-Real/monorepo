@@ -355,7 +355,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (2 h), so
     never one a story shows. It deletes the file at Bunny or in the images zone first (a 404 counts
     as done, so a placeholder's made-up id is fine) and keeps the row when that fails; a picture
-    outside the stories' folders (dev-seed's fixed pictures, which every reset reuses) is never
+    outside the stories' folders (dev-seed's originals, which every reset copies) is never
     deleted, only its row. Specs: `story-deletion`, `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
 - **`storySearch`** (search option A, Joel 2026-11-06): one row per published story (`story`,
   `searchText`: title, body and its themes' current names; and what public

@@ -12,6 +12,14 @@ describe('the D47 dummy dataset', () => {
     }
   });
 
+  it('says it is on purpose wherever the player has no video to show', () => {
+    const silent = DATASET.stories
+      .filter((s) => s.media?.placeholder && s.media.processing === 'ready')
+      .filter((s) => !/no video on purpose/.test(s.title))
+      .map((s) => s.slug);
+    expect(silent).toEqual([]);
+  });
+
   it('gives every published video and audio story a transcript and captions', () => {
     const silent = published
       .filter((s) => s.format !== 'written')

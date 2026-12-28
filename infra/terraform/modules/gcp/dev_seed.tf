@@ -1,8 +1,10 @@
 # Dev-seed, a Cloud Run Job that resets the dev database to the dummy dataset
 # (apps/dev-seed). Dev only (var.dev_seed refuses any other project). It reaches SurrealDB like
 # the APIs (Direct VPC egress, the cluster's VPC-scope DNS name) and signs in as `dev_seed`, a
-# dev-only system user the cluster root's dev_seed_login creates with this password. It never
-# talks to Bunny: the media it points at were uploaded once (apps/dev-seed, upload-media).
+# dev-only system user the cluster root's dev_seed_login creates with this password. The media it
+# points at were uploaded once (apps/dev-seed, upload-media); each reset copies the dummy stories'
+# pictures into the stories' folders in the images zone (pictures.ts), with the zone's password
+# (the bunny root's storage_password_readers grant; apply that root first).
 #
 # Ci-dev-seeder ("Reset dev data", "Dev behavioural tests") may start this one Job and
 # watch its executions, nothing else: no overrides (jobsExecutor, not jobsExecutorWithOverrides),
@@ -97,6 +99,19 @@ resource "google_cloud_run_v2_job" "dev_seed" {
         env {
           name  = "CLERK_SECRET_KEY_SECRET"
           value = google_secret_manager_secret.clerk_secret_key.secret_id
+        }
+        # The images zone the dummy stories' pictures go to: names only, never the password.
+        dynamic "env" {
+          for_each = var.api_user_image_uploads == null ? {} : {
+            BUNNY_STORAGE_ZONE            = var.api_user_image_uploads.storage_zone
+            BUNNY_STORAGE_S3_HOST         = var.api_user_image_uploads.s3_host
+            BUNNY_STORAGE_S3_REGION       = var.api_user_image_uploads.s3_region
+            BUNNY_STORAGE_PASSWORD_SECRET = var.api_user_image_uploads.password_secret
+          }
+          content {
+            name  = env.key
+            value = env.value
+          }
         }
       }
     }

@@ -150,8 +150,10 @@ module "bunny" {
     "serviceAccount:api-admin@heisreal-dev.iam.gserviceaccount.com",
   ]
   # ...and deletes the images-zone folders of stories that are gone (erasure's pictures and
-  # abandoned drafts') with the zone's password.
+  # abandoned drafts') with the zone's password. The dev-seed Job copies the dummy stories'
+  # pictures into their folders with it on each reset (dev only).
   storage_password_readers = [
+    "serviceAccount:dev-seed@heisreal-dev.iam.gserviceaccount.com",
     "serviceAccount:housekeeping@heisreal-dev.iam.gserviceaccount.com",
     "serviceAccount:api-admin@heisreal-dev.iam.gserviceaccount.com",
   ]

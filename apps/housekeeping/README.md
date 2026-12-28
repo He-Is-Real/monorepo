@@ -65,7 +65,7 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
 9. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
    or removed), once no upload link for it can still be used (2 hours), then its file record, with
    its transcript, captions and media jobs. Already gone counts as done. A file that couldn't be
-   deleted keeps its record for the next night. Of dev-seed's own pictures only the record goes.
+   deleted keeps its record for the next night. Of a picture outside the stories' folders only the record goes.
 10. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file
     of each story waiting for review, or taken off the site by the system (a `hiddenBySystem`
     entry, Joel 2026-11-14; never one a moderator hid), whose newest media job gave

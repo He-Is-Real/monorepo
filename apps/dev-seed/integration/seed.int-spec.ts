@@ -9,7 +9,7 @@ import { captionsWantedForVideo } from '@heisreal/story-cards/captions-store';
 import type { Surreal } from 'surrealdb';
 import { CAPTIONS_STORY, DATASET } from '../src/app/dataset';
 import bunnyMedia from '../src/app/bunny-media.json';
-import type { BunnyMedia } from '../src/app/media';
+import { type BunnyMedia, storyPicturePath } from '../src/app/media';
 import { buildVars, fakeUploads, stepsFor } from '../src/app/plan';
 import { reset, RESET_SQL } from '../src/app/seed';
 import type { StaffAccount } from '../src/app/staff';
@@ -230,7 +230,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
          height: image.file.height } AS image FROM story:seed_w01`,
     );
     expect(w01.image).toEqual({
-      path: 'dev-seed/image-01.webp',
+      path: storyPicturePath('seed_w01', 'image-01'),
       width: 1200,
       height: 1600,
     });

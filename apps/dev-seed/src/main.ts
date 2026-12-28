@@ -12,10 +12,12 @@ import { writeLog } from '@heisreal/logging';
 import { JsonLogger } from '@heisreal/logging/nest';
 import { Logger } from '@nestjs/common';
 import { SecretsService, withTimeout } from '@heisreal/secrets';
+import { loadImagesZone } from '@heisreal/story-cards/images-zone';
 import { Surreal } from 'surrealdb';
 import { seedConfig } from './app/config';
 import { DATASET } from './app/dataset';
 import type { BunnyMedia } from './app/media';
+import { putPictures } from './app/pictures';
 import { buildVars } from './app/plan';
 import { reset } from './app/seed';
 import { ensureStaffAccounts, STAFF_EMAIL_SECRETS } from './app/staff';
@@ -57,6 +59,10 @@ async function main(): Promise<number> {
       Admin: admin,
     });
     const vars = buildVars(DATASET, media, { staff });
+    // The pictures before the data, so a failure at Bunny leaves dev's data as it was.
+    const zone = await loadImagesZone(secrets);
+    if (!zone) throw new Error('BUNNY_STORAGE_PASSWORD_SECRET is not set');
+    await putPictures(zone, DATASET.stories, media);
     await withTimeout(
       db.connect(config.url, {
         namespace: config.namespace,

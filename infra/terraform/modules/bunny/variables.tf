@@ -98,12 +98,12 @@ variable "upload_key_readers" {
 }
 
 variable "storage_password_readers" {
-  description = "Who may read the images zone's password, and no other bunny-* secret beyond stream_key_readers': the nightly housekeeping Job (to delete the folders of stories that are gone: erasure's queued pictures and abandoned drafts') and api-admin (an Admin's Delete removes the story's folder at once: DEL-1, Joel 2026-11-14), as serviceAccount:<name>@<project>.iam.gserviceaccount.com. Empty: no reader."
+  description = "Who may read the images zone's password, and no other bunny-* secret beyond stream_key_readers': the nightly housekeeping Job (to delete the folders of stories that are gone: erasure's queued pictures and abandoned drafts') and api-admin (an Admin's Delete removes the story's folder at once: DEL-1, Joel 2026-11-14), and in dev alone the dev-seed Job (each reset puts the dummy stories' pictures back), as serviceAccount:<name>@<project>.iam.gserviceaccount.com. Empty: no reader."
   type        = set(string)
   default     = []
   validation {
-    condition     = alltrue([for m in var.storage_password_readers : contains(["serviceAccount:housekeeping@${var.project_id}.iam.gserviceaccount.com", "serviceAccount:api-admin@${var.project_id}.iam.gserviceaccount.com"], m)])
-    error_message = "Only this project's housekeeping and api-admin service accounts may read the images zone password on its own (api-user reads it through upload_key_readers)."
+    condition     = alltrue([for m in var.storage_password_readers : var.project_id == "heisreal-dev" && m == "serviceAccount:dev-seed@heisreal-dev.iam.gserviceaccount.com" || contains(["serviceAccount:housekeeping@${var.project_id}.iam.gserviceaccount.com", "serviceAccount:api-admin@${var.project_id}.iam.gserviceaccount.com"], m)])
+    error_message = "Only this project's housekeeping and api-admin service accounts, and dev's dev-seed, may read the images zone password on its own (api-user reads it through upload_key_readers)."
   }
 }
 

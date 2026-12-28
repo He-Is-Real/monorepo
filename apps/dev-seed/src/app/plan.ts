@@ -7,6 +7,7 @@ import {
   IMAGES,
   type ImageId,
   imagePath,
+  storyPicturePath,
 } from './media';
 import type { StaffAccount } from './staff';
 
@@ -294,14 +295,13 @@ function storyUploadProblems(
 
   // A story points only at its own storyFile rows, so each upload belongs to one story;
   // another story with the same clip uses a placeholder of its own, and is never public.
+  // A picture may be shared: each story gets its own copy (pictures.ts).
   const placeholder = s.media?.placeholder;
   found.push(...placeholderProblems(s, placeholder));
   const key = placeholder ?? (s.media && `clip ${s.media.clip}`);
-  for (const k of [key, s.image && `image ${s.image.file}`]) {
-    if (!k) continue;
-    if (files.has(k)) found.push(`${k} is already ${files.get(k)}'s`);
-    else files.set(k, s.id);
-  }
+  if (key && files.has(key))
+    found.push(`${key} is already ${files.get(key)}'s`);
+  else if (key) files.set(key, s.id);
   return found;
 }
 
@@ -377,7 +377,7 @@ export function buildVars(
             )
           : undefined,
         image: s.image
-          ? imageFile(s.image.file, media, s.image.processing)
+          ? imageFile(s.id, s.image.file, media, s.image.processing, now)
           : undefined,
         steps: stepsFor(s, publishedAt ?? now),
         publishedAt,
@@ -389,6 +389,15 @@ export function buildVars(
     }),
   };
 }
+
+/**
+ * A processed file was uploaded a while ago: no one can approve a story while its file's upload
+ * link lasts (REQ-MOD-088), which it would for a file uploaded at the reset.
+ */
+const uploadedAt = (processing: string | undefined, now: Date) =>
+  processing === 'ready'
+    ? new Date(now.getTime() - UPLOADED_BEFORE_MS)
+    : undefined;
 
 /**
  * A clip's storyFile row: what processing would have recorded for it. With a placeholder
@@ -418,12 +427,7 @@ function mediaFile(
       // The dummy files' sizes aren't recorded; nothing reads them for dev-seed's rows.
       sizeBytes: 1,
       storyVersion: 1,
-      // A processed file was uploaded a while ago: no one can approve a story within an hour of its
-      // file's upload link (REQ-MOD-088), which a file uploaded at the reset would be.
-      at:
-        processing === 'ready'
-          ? new Date(now.getTime() - UPLOADED_BEFORE_MS)
-          : undefined,
+      at: uploadedAt(processing, now),
       ...(facts
         ? {
             thumbnailPath:
@@ -443,17 +447,24 @@ function mediaFile(
   };
 }
 
-/** A picture's storyFile row: its path is the key. */
-function imageFile(file: ImageId, media: BunnyMedia, processing?: string) {
+/** A picture's storyFile row: its path, where the reset copies it (pictures.ts), is the key. */
+function imageFile(
+  story: string,
+  file: ImageId,
+  media: BunnyMedia,
+  processing: string | undefined,
+  now: Date,
+) {
   const uploaded = media.images[file];
   if (!uploaded) throw new Error(`${file} hasn't been uploaded`);
   return {
-    key: uploaded.path,
+    key: storyPicturePath(story, file),
     row: compact({
       format: 'image',
       contentType: 'image/webp',
       sizeBytes: 1,
       storyVersion: 1,
+      at: uploadedAt(processing, now),
       width: uploaded.width,
       height: uploaded.height,
       processing,

@@ -412,6 +412,9 @@ importers:
       '@heisreal/contracts':
         specifier: workspace:*
         version: link:../../libs/contracts
+      '@heisreal/dev-seed':
+        specifier: workspace:*
+        version: link:../dev-seed
       '@nestjs/testing':
         specifier: ^12.3.2
         version: 12.7.6(@nestjs/common@12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.7.6)(@nestjs/platform-express@12.7.6)
@@ -595,6 +598,9 @@ importers:
       '@heisreal/secrets':
         specifier: workspace:*
         version: link:../../libs/secrets
+      '@heisreal/story-cards':
+        specifier: workspace:*
+        version: link:../../libs/story-cards
       '@nestjs/common':
         specifier: ^12.3.2
         version: 12.7.6(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
@@ -614,9 +620,6 @@ importers:
       '@heisreal/policy-watch':
         specifier: workspace:*
         version: link:../../libs/policy-watch
-      '@heisreal/story-cards':
-        specifier: workspace:*
-        version: link:../../libs/story-cards
 
   apps/housekeeping:
     dependencies:
