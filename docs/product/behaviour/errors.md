@@ -13,7 +13,7 @@ Next id: REQ-ERR-053
 - **REQ-ERR-051** When something fails on a staff page, Moderators and Admins alike read what failed, the cause in the log's words, the code and the HTTP status, with the reference. [MDF2]
   Example: "The picture couldn't be checked. Not a story's picture. bunny_unavailable (502)"
   Not: REQ-ERR-005, REQ-ERR-016 and REQ-ERR-018, whose plain words stay.
-- **REQ-ERR-052** No error message, on staff pages included, ever shows a password, a key or a sign-in token. [MDF2]
+- **REQ-ERR-052** Before a staff page shows a cause, every password, key and sign-in token the system can recognise is taken out of it. [SED1]
 - **REQ-ERR-032** An error message on a public page never repeats story text or other personal data. On a staff page, only the cause of an unforeseen error may, rarely, hold some. [MDF2]
 - **REQ-ERR-003** Where it helps, the generic message adds what of the person's is safe, for example "Your story is saved.". [J-2026-11-09-ERR]
 - **REQ-ERR-004** When the page's own JavaScript fails in the browser, it says "This page stopped working. Reloading it usually fixes this.", with "Reload page" and "Go to the home page". [LG-13c]
