@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| BWF3 | 2026-12-28 | Smaller windows get a two-row header: account beside the other buttons, links centred; phones keep the Menu button | REQ-LOOK-053 | in force | browse-and-watch-findings.html (Joel: "BFW 3 B, keep menu button for mobile") |
 | BFX7 | 2026-12-28 | New typing, "Try again", a page load and coming back online each start three new tries of a save | REQ-SAV-010 | in force | bug-fix-options.html (Joel: "BFX7 A") |
 | BFX6 | 2026-12-28 | After the last try, "Not saved yet." with "Try again" shows on the story's steps and Share's first step only | REQ-ERR-049 | in force | bug-fix-options.html (Joel: "BFX6 A") |
 | BFX5 | 2026-12-28 | "Share my …" waits 10 seconds at most for old words' save: an empty story opens, or the old words | REQ-SHR-172, REQ-SHR-173 | in force | bug-fix-options.html (Joel: "BFX5 A") |
