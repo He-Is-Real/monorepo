@@ -913,10 +913,12 @@ test.describe('moderation', () => {
       );
       // Other tabs: the same time, "In this state", never coloured.
       now = '2026-11-30T10:00:00.000Z';
+      // A story only this tab has: the list before it also has times without a colour.
       await tab(page, 'Being edited').click();
-      await expect(
-        listItems(page).first().locator('[data-list-waiting]'),
-      ).toHaveAttribute('data-list-waiting', '');
+      await expect(waiting('mod_editing')).toHaveAttribute(
+        'data-list-waiting',
+        '',
+      );
     });
   }
 
