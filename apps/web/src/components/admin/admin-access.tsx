@@ -1,13 +1,13 @@
 'use client';
 
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
 import {
   readAccount,
   useAccountState,
 } from '@/components/auth/account-bootstrap';
+import { SiteLink } from '@/components/nav/site-link';
 import { type Account, type ApiUser, apiUser } from '@/lib/api-user';
 import { usePersonalSession } from '@/lib/personal-session';
 import { Card, Text } from '@heisreal/web-ui';
@@ -97,7 +97,7 @@ export function AdminNav() {
         {ADMIN_PAGES.filter((p) => atLeast(role, p.min)).map((p) => (
           <li key={p.href}>
             {/* eslint-disable @heisreal/web-ui/no-text-look -- the staff pages' menu keeps its own links, as the site's menus do (round 3) */}
-            <Link
+            <SiteLink
               href={p.href}
               aria-current={here === p.href ? 'page' : undefined}
               className="group relative inline-flex min-h-11 min-w-11 items-center text-foreground underline-offset-4 after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:bg-brand after:opacity-0 hover:underline aria-[current=page]:after:opacity-100 aria-[current=page]:hover:no-underline"
@@ -114,7 +114,7 @@ export function AdminNav() {
                   {p.label}
                 </span>
               </span>
-            </Link>
+            </SiteLink>
             {/* eslint-enable @heisreal/web-ui/no-text-look */}
           </li>
         ))}

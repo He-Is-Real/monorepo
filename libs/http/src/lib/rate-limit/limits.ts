@@ -11,8 +11,8 @@
  * The numbers (Joel 2026-11-21: "dont rate limit moderators or admins themselves when
  * authed but do rate limit unauthenticated requests strictly. General user and public rate
  * limits are fine"): the decision document's "recommendation now" column
- * (`project/context/research/rate-limiting.html`): website pages 600 a minute, everything else
- * as first proposed. Its token bucket for public reading (30 at once, then 2 a second) is 120 a
+ * (`project/context/research/rate-limiting.html`): everything as first proposed but the website's
+ * pages (MDF4). Its token bucket for public reading (30 at once, then 2 a second) is 120 a
  * minute here. Signed-in staff aren't limited at all; api-admin counts only the requests it
  * refuses for sign-in (`staffRefused`).
  *
@@ -47,7 +47,7 @@ export const RATE_LIMITS = {
 
   // web (proxy.ts), per visitor address: page loads and server actions; the sitemap separately.
   // Static files (/_next/static, images, the icon) aren't counted.
-  webPages: { limit: 600, windowMs: MINUTE, refusalLog: 'first' },
+  webPages: { limit: 1000, windowMs: MINUTE, refusalLog: 'first' },
   webSitemap: { limit: 2, windowMs: MINUTE, refusalLog: 'first' },
 
   // api-user, per address.

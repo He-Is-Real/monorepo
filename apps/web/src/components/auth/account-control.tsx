@@ -2,7 +2,6 @@
 
 import { SignOutButton, useAuth, useUser } from '@clerk/react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { Popover } from 'radix-ui';
 import {
   cloneElement,
@@ -13,6 +12,7 @@ import {
 } from 'react';
 import { Button, PopoverPanel, Text } from '@heisreal/web-ui';
 import { useAccountBootstrap } from '@/components/auth/account-bootstrap';
+import { SiteLink } from '@/components/nav/site-link';
 import { useKeptWords } from '@/components/share/leave-warning';
 import { apiUser } from '@/lib/api-user';
 import {
@@ -161,7 +161,7 @@ export function SignedInAccount({
             {name}
           </Text>
         </Text>
-        <Link
+        <SiteLink
           href="/account"
           className="mb-2 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -176,7 +176,7 @@ export function SignedInAccount({
             <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
           </svg>
           My profile
-        </Link>
+        </SiteLink>
         {signOut(
           <Button variant="outline" className="w-full">
             Sign out

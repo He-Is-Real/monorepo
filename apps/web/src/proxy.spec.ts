@@ -84,9 +84,9 @@ describe("the website's request event fields", () => {
 // e2e) stands still and is moved by hand, so nothing waits on real time. The proxy's counts last
 // for the whole file: each test has addresses of its own.
 describe("the website's rate-limit log", () => {
-  // The numbers as the rules state them: 600 page loads a minute (REQ-LIM-001), 2 sitemap
+  // The numbers as the rules state them: 1,000 page loads a minute (REQ-LIM-001), 2 sitemap
   // requests a minute (REQ-LIM-024).
-  const PAGES_A_MINUTE = 600;
+  const PAGES_A_MINUTE = 1000;
   const SITEMAP_A_MINUTE = 2;
   const MINUTE = 60_000;
   const start = Date.parse('2026-12-08T12:00:00Z');

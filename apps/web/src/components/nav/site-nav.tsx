@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   type KeyboardEvent,
@@ -11,6 +10,7 @@ import {
   useState,
 } from 'react';
 import { isStaffPath, useStaffNavLinks } from '@/components/admin/admin-access';
+import { SiteLink } from '@/components/nav/site-link';
 import { Button } from '@heisreal/web-ui';
 
 // The site's sections (mockups' nav). The static pages are M1 step 6b-2; Donate shows Stripe's
@@ -57,13 +57,13 @@ export function NavLinks({ className = '' }: { className?: string }) {
       >
         {NAV_LINKS.map((l) => (
           <li key={l.href}>
-            <Link
+            <SiteLink
               href={l.href}
               aria-current={isCurrent(pathname, l.href) ? 'page' : undefined}
               className={DESKTOP_LINK}
             >
               {l.label}
-            </Link>
+            </SiteLink>
           </li>
         ))}
         {staff.map((l) => (
@@ -73,14 +73,14 @@ export function NavLinks({ className = '' }: { className?: string }) {
             key={l.href}
             className="absolute bottom-0 left-full ml-6 whitespace-nowrap @min-[47rem]:ml-9 xl:@min-[78rem]:static xl:@min-[78rem]:ml-0"
           >
-            <Link
+            <SiteLink
               href={l.href}
               data-staff-link=""
               aria-current={isStaffPath(pathname) ? 'page' : undefined}
               className={DESKTOP_LINK}
             >
               {l.label}
-            </Link>
+            </SiteLink>
           </li>
         ))}
       </ul>
@@ -130,14 +130,14 @@ function MenuLinks({
         <ul>
           {NAV_LINKS.map((l) => (
             <li key={l.href} className="border-b border-border">
-              <Link
+              <SiteLink
                 href={l.href}
                 onClick={onLink}
                 aria-current={isCurrent(pathname, l.href) ? 'page' : undefined}
                 className={MENU_LINK}
               >
                 {l.label}
-              </Link>
+              </SiteLink>
             </li>
           ))}
           {staff.map((l, i) => (
@@ -146,22 +146,22 @@ function MenuLinks({
               data-staff-link=""
               className={`border-b border-border${i === 0 ? ' mt-4 border-t' : ''}`}
             >
-              <Link
+              <SiteLink
                 href={l.href}
                 onClick={onLink}
                 aria-current={isStaffPath(pathname) ? 'page' : undefined}
                 className={MENU_LINK}
               >
                 {l.label}
-              </Link>
+              </SiteLink>
             </li>
           ))}
         </ul>
       </nav>
       <Button asChild className="mt-6 w-full">
-        <Link href={SHARE_HREF} onClick={onLink}>
+        <SiteLink href={SHARE_HREF} onClick={onLink}>
           Share your story
-        </Link>
+        </SiteLink>
       </Button>
     </>
   );
