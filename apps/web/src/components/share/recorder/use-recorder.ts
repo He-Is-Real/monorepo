@@ -309,6 +309,8 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       },
       ended: () => {
         if (at !== 'ready') return stop('camera');
+        // Its other track's `ended`, or a stream already replaced: nothing left to let go of.
+        if (stream.current !== live) return;
         // The screen changes now, but the lost stream's tracks stop in a task after the event (a
         // microtask is too soon): Chromium 161 crashes when a closing page stops one track from
         // inside the other's `ended`.
