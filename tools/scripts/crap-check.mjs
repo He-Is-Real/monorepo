@@ -4,7 +4,9 @@
 //
 // 1. No changed file the report scores: done.
 // 2. Each function the branch adds or changes is scored as if no test ran it. One that stays within
-//    its limit even so (complexity 5 or less: 5² + 5 = 30) can't be warned. None left: done.
+//    its limit even so (complexity 5 or less: 5² + 5 = 30) can't be warned. None left: done. This says
+//    nothing about whether it needs a test (AGENTS.md, "Tests"); an edit that adds complexity is
+//    scored again.
 // 3. For the rest, only the projects that depend on their files run, through cached Nx targets
 //    (tools/nx/crap-coverage.mjs): unit tests, then the files' own projects' integration tests, then
 //    the other projects'. It stops as soon as every function is within its limit. A bash function
@@ -204,7 +206,7 @@ async function check(base) {
   let left = over(new Map());
   if (left.length === 0) {
     console.log(
-      `CRAP: ${touched.size} changed function(s), all simple enough without running tests.`,
+      `CRAP: ${touched.size} changed function(s), none can go over the CRAP limit, so no tests were run for scoring. Behaviour that matters still needs its test.`,
     );
     return 0;
   }
@@ -262,7 +264,7 @@ async function check(base) {
   console.log(
     left.length > 0
       ? `CRAP: ${left.length} over the limit. Split each, test it at the right level, or raise its ceiling with a reason in ${EXCEPTIONS}.`
-      : `CRAP: ${touched.size} changed function(s), all within the limit.`,
+      : `CRAP: ${touched.size} changed function(s), all within the limit. Behaviour that matters still needs its test.`,
   );
   if (!passed) {
     console.log('CRAP: some tests failed, so their coverage is missing above.');

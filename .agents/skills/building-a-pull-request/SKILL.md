@@ -33,7 +33,9 @@ decides database, API, behaviour and risk changes". Follow it; this skill does n
    often none. Resolve each warning (over 30, or over the function's own ceiling) by splitting the function,
    a test at the right level ("Tests" in the root `AGENTS.md`: never a unit test just for coverage), or
    raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with a reason. A warning alone
-   never blocks a merge. A bash function's test counts only when it runs the script as `bash <script>` and is
+   never blocks a merge. No warning does not mean no test is needed: a simple function that decides something
+   that matters (who may see or do what, consent, deletion, limits) still needs its behaviour tested, at the
+   level "Tests" gives. A bash function's test counts only when it runs the script as `bash <script>` and is
    listed in `TRACED_TESTS` in `tools/scripts/crap-report.mjs`. Then push. Each commit message ends with the
    `Co-Authored-By:` line of the model that wrote it.
 7. Open the pull request as a draft (`gh pr create --draft`, body below).
