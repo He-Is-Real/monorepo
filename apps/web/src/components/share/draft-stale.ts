@@ -1,6 +1,11 @@
 import { type MutableRefObject, useCallback, useRef } from 'react';
-import { type Commit, forgetSubmitted, type Stored } from './draft-storage';
-import { noteChanged, personActed } from './draft-retry';
+import {
+  type Commit,
+  forgetSubmitted,
+  removeRefusal,
+  type Stored,
+} from './draft-storage';
+import { noteChanged } from './draft-retry';
 import { unchangedSince } from './draft-save';
 import type { DraftToken } from './draft-token';
 import type { MyStory, ShareApi } from './share-api';
@@ -60,8 +65,10 @@ export function useWhenStale(o: StaleContext) {
       if (!conflict.current) stop();
       return Promise.resolve('changed');
     }
-    // Latched before the read, so no other write goes while it's under way, or if it fails.
+    // Latched before the read, so no other write goes while it's under way, or if it fails; kept
+    // with the draft too, for when it isn't open any more.
     conflict.current = true;
+    noteChanged(mine.hold, id);
     again.current = false;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -75,7 +82,6 @@ export function useWhenStale(o: StaleContext) {
         unread.current = true;
         // Still asked to reload, with why the story couldn't be read.
         showRead(err);
-        noteChanged(mine.hold, id);
         setStatus('conflict');
         return 'unreadable';
       }
@@ -97,11 +103,10 @@ export function useWhenStale(o: StaleContext) {
       if (unchangedSince(story, s.saved, s.picture)) {
         // Only something else moved it on (e.g. a video finishing processing): carry on.
         conflict.current = false;
-        personActed(owner, id);
+        removeRefusal(owner, id);
         commit({ ...s, version: story.version }, mine.hold);
         return 'same';
       }
-      noteChanged(mine.hold, id);
       setStatus('conflict');
       return 'changed';
     })();

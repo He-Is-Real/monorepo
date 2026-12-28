@@ -13,7 +13,9 @@ import {
   dirty,
   forgetSubmitted,
   readKnown,
+  readNew,
   readStored,
+  removeNew,
   removeStored,
   type Commit,
   type Stored,
@@ -98,13 +100,11 @@ function keep(hold: ShareHold, s: Stored) {
  * server keeps one only for a story made), unless it is `used`: a duplicate of this tab made its
  * story with it, from other words, so this copy's words are a story of their own.
  */
-const withoutCreate = (s: Stored, used: boolean): Stored => {
-  const createKey = used ? newIdempotencyKey() : s.createKey;
-  if (used && createKey) ownKeys.add(createKey);
-  return { ...s, createKey, createSent: null };
-};
-/** Keys given here in place of a used one: a story made with one is this tab's own. */
-const ownKeys = new Set<string>();
+const withoutCreate = (s: Stored, used: boolean): Stored => ({
+  ...s,
+  createKey: used ? newIdempotencyKey() : s.createKey,
+  createSent: null,
+});
 
 const keyUsed = (err: unknown) =>
   err instanceof ApiUserProblem && err.code === 'idempotency_key_reused';
@@ -118,15 +118,19 @@ export const withCreateKey = (s: Stored): Stored =>
     ? { ...s, createKey: newIdempotencyKey() }
     : s;
 
-/** A new draft created after another draft was opened: kept on this device under its id. */
+/**
+ * A new draft created with `createKey` after another draft was opened: kept on this device under
+ * its id.
+ */
 function keepCreated(
   hold: ShareHold,
   s: Stored,
+  createKey: string,
   created: { id: string; version: number },
   sent: StoryFields,
 ): Stored {
-  const kept = readStored(hold.owner, null) ?? s;
-  removeStored(hold.owner, null);
+  const kept = readNew(hold.owner, createKey) ?? s;
+  removeNew(hold.owner, createKey);
   const next: Stored = {
     ...kept,
     draftId: created.id,
@@ -184,8 +188,8 @@ export async function saveDraft({
   /** A create refused for good (`withoutCreate`), for the open draft or its own copy. */
   const dropCreate = (createKey: string, used: boolean) => {
     if (!moved()) return commit(withoutCreate(state.current, used), hold);
-    const kept = readStored(owner, null);
-    if (kept?.createKey !== createKey) return;
+    const kept = readNew(owner, createKey);
+    if (!kept) return;
     const next = withoutCreate(kept, used);
     writeStored(hold, next);
     // The share page out of sight goes on with the same key when it is shown again.
@@ -206,7 +210,8 @@ export async function saveDraft({
    * share page, while a page's resend made it) are in the copy kept under no id, so they stay to
    * save next, never lost.
    */
-  const newest = () => (readStored(owner, null) ?? state.current).local;
+  const newest = (createKey: string) =>
+    (readNew(owner, createKey) ?? state.current).local;
   /**
    * The share page put out of sight meanwhile (Next keeps a page left in the background, its
    * effects stopped): `alive` is false, but this is still its draft. What a save answers then
@@ -230,8 +235,8 @@ export async function saveDraft({
     sent: StoryFields,
   ): false => {
     // Only while that copy is still this person's (never one forgotten for another person).
-    if (readStored(owner, null)?.createKey !== createKey) return false;
-    const next = keepCreated(hold, state.current, created, sent);
+    if (!readNew(owner, createKey)) return false;
+    const next = keepCreated(hold, state.current, createKey, created, sent);
     if (stillOpen(null)) state.current = next;
     leftBehind(owner);
     return false;
@@ -251,12 +256,12 @@ export async function saveDraft({
     // visit by this person replays the create (same key and body) and recovers the draft.
     if (!alive.current) return handOver(createKey, created, sent);
     if (moved() || state.current.draftId !== null) {
-      keepCreated(hold, s, created, sent);
+      keepCreated(hold, s, createKey, created, sent);
       return false;
     }
     token.id = created.id; // the same draft, now with its id
-    const latest = newest();
-    removeStored(owner, null);
+    const latest = newest(createKey);
+    removeNew(owner, createKey);
     commit(
       {
         draftId: created.id,
@@ -279,17 +284,6 @@ export async function saveDraft({
     if (here()) leftBehind(owner);
     return false;
   };
-  /**
-   * The story just answered as made isn't there: a duplicate of this tab made it with the same key
-   * and words, and it was deleted since. Our server answers a key it knows with what it made.
-   * Asked once: a server that wrongly says "not found" can't have a draft made at every save.
-   */
-  const isGone = async (createKey: string, id: string): Promise<boolean> =>
-    !ownKeys.has(createKey) &&
-    api.story(id).then(
-      () => false,
-      (err: unknown) => err instanceof ApiUserProblem && err.status === 404,
-    );
   /**
    * A new draft: created once it can be, with one key and exactly the body first sent under it.
    * Answers `next` once created (what changed since goes in the next round), else the result.
@@ -320,12 +314,12 @@ export async function saveDraft({
       if (err instanceof ApiUserProblem && err.status < 500) {
         if (keyUsed(err)) return ownKey(createKey);
         dropCreate(createKey, false);
-        if (allSent(s)) noteRefused(hold, null, err);
+        if (allSent(s) && readNew(owner, createKey))
+          noteRefused(hold, null, err);
       }
       // Thrown even when it isn't the page's to show: tried again if it may pass (draft-retry.ts).
       throw err;
     }
-    if (await isGone(createKey, created.id)) return ownKey(createKey);
     return made(s, createKey, created, sent);
   };
   /**
@@ -343,17 +337,11 @@ export async function saveDraft({
     if (err instanceof StaleVersion) {
       // Refused again after the check said nothing changed: ask to reload.
       if (retried) {
-        noteChanged(hold, draftId);
         stop();
         return false;
       }
-      const outcome = await whenStale();
       // `same` only while this draft is open (the check answers `overtaken` otherwise).
-      if (outcome === 'same' && !moved()) return 'again';
-      // Not checked (`overtaken`): its next send makes the check.
-      if (outcome === 'changed' || outcome === 'unreadable')
-        noteChanged(hold, draftId);
-      return false;
+      return (await whenStale()) === 'same' && !moved() ? 'again' : false;
     }
     if (err instanceof ApiUserProblem && err.code === 'story_locked') {
       // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
@@ -430,9 +418,10 @@ export async function saveDraft({
       );
       return saved(s, draftId, version, patch, sent);
     } catch (err) {
-      // A version refused is a refusal only once checked (`refused`).
-      if (!(err instanceof StaleVersion) && allSent(s))
-        noteRefused(hold, draftId, err);
+      // Refused from now on, whatever becomes of the check: only that it finds the same words and
+      // picture lifts it (`whenStale`).
+      if (err instanceof StaleVersion) noteChanged(hold, draftId);
+      else if (allSent(s)) noteRefused(hold, draftId, err);
       // As for a create: another page, or another draft, is open now.
       if (!alive.current || moved()) throw err;
       return refused(err, draftId, retried);
@@ -457,8 +446,7 @@ export async function saveDraft({
     if (now.draftId === null) {
       follow(owner, null, id);
       // Its copy as not created goes (words typed meanwhile put it back), never another story's.
-      const copy = readStored(owner, null);
-      if (copy && copy.createKey === s.createKey) removeStored(owner, null);
+      removeNew(owner, s.createKey);
       token.id = id; // the same draft, now with its id
     }
     if (story.status !== 'editing') {
@@ -494,7 +482,8 @@ export async function saveDraft({
   let retried = false;
   // A create, the save of what changed since, then "saved": the retries rule's three rounds.
   for (let round = 0; round < MAX_TRIES; round++) {
-    if (!alive.current || conflict.current || moved()) return false;
+    // Nothing more is asked for someone signed out meanwhile, even if the page still shows.
+    if (!alive.current || !here() || conflict.current || moved()) return false;
     const s = state.current;
     const step = behind(owner, s)
       ? await goOnFromKnown(s)

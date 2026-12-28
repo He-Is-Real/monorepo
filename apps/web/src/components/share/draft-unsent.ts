@@ -22,7 +22,9 @@ import {
   dirty,
   forgetSubmitted,
   readKnown,
+  readNew,
   readStored,
+  removeRefusal,
   removeStored,
   type Stored,
   writeStored,
@@ -105,9 +107,15 @@ export async function sendKept(
    */
   const commit = (next: Stored, from: ShareHold) => {
     const was = state.current.draftId;
-    const now = (next.draftId === was && readStored(owner, was)) || next;
+    const kept =
+      was === null
+        ? readNew(owner, state.current.createKey)
+        : readStored(owner, was);
+    const now = (next.draftId === was && kept) || next;
     const { draftId, version, saved, createKey, createSent } = next;
     state.current = { ...now, draftId, version, saved, createKey, createSent };
+    // Another story not created yet has taken this one's place in the tab: it stays.
+    if (draftId === null && !kept && readStored(owner, null)) return;
     if (dirty(state.current)) writeStored(from, state.current);
     else removeStored(owner, draftId);
   };
@@ -144,6 +152,7 @@ export async function sendKept(
       }
       const s = state.current;
       if (unchangedSince(story, s.saved, s.picture)) {
+        removeRefusal(owner, id);
         commit({ ...s, version: story.version }, hold);
         return 'same';
       }
@@ -206,10 +215,9 @@ export function useUnsent(
    */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
 
-  /** `run` is draft `id`'s one save under way until it ends; Try again shows busy meanwhile. */
-  const hold = useCallback(
+  /** Try again shows busy until `run`, a save of draft `id`, ends. */
+  const busyWhile = useCallback(
     <T>(id: string, run: Promise<T>): Promise<T> => {
-      track(owner, id, run);
       setBusy((b) => new Set(b).add(id));
       const done = () => {
         setBusy((b) => {
@@ -221,7 +229,7 @@ export function useUnsent(
       run.then(done, done);
       return run;
     },
-    [owner],
+    [],
   );
 
   // A save of a put-away draft that ended elsewhere (a page's resend when back online): the
@@ -382,9 +390,9 @@ export function useUnsent(
       const attempt = async () => {
         const run = flush();
         const sent = await Promise.race([run, limit]);
-        // Still under way at the time limit (e.g. its check after a refusal): it stays that
-        // draft's one save, and what it ends with updates the notice.
-        if (over && id) void hold(id, run).then((ok) => ended(id, ok));
+        // Still under way at the time limit (e.g. its check after a refusal): what it ends with
+        // updates the notice. It is that draft's one save already (`watch`).
+        if (over && id) void busyWhile(id, run).then((ok) => ended(id, ok));
         return sent;
       };
       let sent = false;
@@ -402,8 +410,8 @@ export function useUnsent(
     [
       another,
       conflict,
+      busyWhile,
       ended,
-      hold,
       leftUnsent,
       owner,
       resend,
@@ -422,7 +430,10 @@ export function useUnsent(
       return;
     }
     startAfresh(owner, id);
-    const run = hold(id, sendKept(api, owner, id, alive));
+    const run = busyWhile(
+      id,
+      track(owner, id, sendKept(api, owner, id, alive)),
+    );
     try {
       const sent = await run;
       if (sent.outcome === 'kept') return;
@@ -441,7 +452,7 @@ export function useUnsent(
     } catch (error) {
       setUnsent((u) => (u === was ? { ...was, error } : u));
     }
-  }, [alive, api, hold, owner, unsent]);
+  }, [alive, api, busyWhile, owner, unsent]);
 
   const reload = useCallback(async () => {
     const was = unsent;

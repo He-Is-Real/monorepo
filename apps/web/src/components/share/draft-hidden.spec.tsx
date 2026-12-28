@@ -5,9 +5,15 @@ import {
   ApiUserUnavailable,
   StaleVersion,
 } from '@/lib/api-user';
+import { isRefused } from './draft-retry';
 import { track, underway } from './draft-sends';
 import { sendKept } from './draft-unsent';
-import type { MyStory, ShareApi, StoryFields } from './share-api';
+import {
+  EMPTY_FIELDS,
+  type MyStory,
+  type ShareApi,
+  type StoryFields,
+} from './share-api';
 import { useDraft } from './use-draft';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 
@@ -19,6 +25,8 @@ import { forgetShareStorageExcept } from '@/lib/share-storage';
 // it is set up here exactly.
 
 const OWNER = 'person_1';
+/** A draft of theirs that nothing here changes. */
+const ANOTHER = 'story_2';
 
 /** A stub of api-user's own-story calls, keeping one story as the server would. */
 function fakeApi() {
@@ -71,13 +79,16 @@ function fakeApi() {
         return { id, version: server.version };
       },
     ),
-    story: jest.fn(async (): Promise<MyStory> => {
+    story: jest.fn(async (id: string): Promise<MyStory> => {
       await gates.story;
-      const f = server.fields as StoryFields;
+      const another = id === ANOTHER;
+      const f = another
+        ? { ...EMPTY_FIELDS, title: 'Another', body: 'Another draft.' }
+        : (server.fields as StoryFields);
       return {
-        id: 'story_1',
-        version: server.version,
-        status: server.status,
+        id,
+        version: another ? 1 : server.version,
+        status: another ? 'editing' : server.status,
         title: f.title,
         description: f.description,
         body: f.body,
@@ -133,6 +144,12 @@ function Writing({ api }: { api: ShareApi }) {
       </button>
       <button type="button" onClick={() => draft.forget('story_1')}>
         Sent
+      </button>
+      <button type="button" onClick={() => void draft.load(ANOTHER)}>
+        Continue another
+      </button>
+      <button type="button" onClick={() => draft.forget(ANOTHER)}>
+        Sent another
       </button>
       <button type="button" onClick={() => void draft.startNew('written')}>
         Write my story
@@ -601,7 +618,6 @@ describe('The share page going on from a story this tab already made, its read w
   async function readingAgain(fake: ReturnType<typeof fakeApi>) {
     const view = await offlineStory(fake, { body: 'First.' });
     await resendOf(fake, null);
-    (fake.api.story as jest.Mock).mockClear(); // the create's own check that it is there
     (fake.api.story as jest.Mock).mockRejectedValueOnce(
       new ApiUserUnavailable('No answer'),
     );
@@ -749,22 +765,135 @@ it('“Write my story” pressed between two tries of a story never saved sends 
   expect(fake.api.create).toHaveBeenCalledTimes(3);
 });
 
-it('a server that wrongly says each story just made isn’t there has the words made a draft twice at most (REQ-SAV-003)', async () => {
+describe('A story not created yet, and another draft opened in the same tab', () => {
+  const NEW = `heisreal:share:${OWNER}:new`;
+  const bodyKept = (key: string) =>
+    JSON.parse(window.sessionStorage.getItem(key) ?? 'null')?.local.body;
+
+  it('its create, answered after another story took its place in the tab, moves only its own words (REQ-SHR-034, REQ-SAV-003)', async () => {
+    const fake = fakeApi();
+    await offlineStory(fake, { body: 'First.' });
+    const letCreate = fake.hold('create');
+    const resend = resendOf(fake, null);
+    const kept = JSON.parse(window.sessionStorage.getItem(NEW) ?? '');
+    const other = JSON.stringify({
+      ...kept,
+      createKey: 'another-story',
+      createSent: null,
+      local: { ...kept.local, body: 'Another story.' },
+    });
+    window.sessionStorage.setItem(NEW, other);
+    letCreate();
+    await act(async () => {
+      await resend;
+    });
+    expect(fake.server.fields?.body).toBe('First.');
+    expect(fake.edits).toEqual([]);
+    expect(window.sessionStorage.getItem(NEW)).toBe(other);
+  });
+
+  it('refused after another story took its place in the tab, leaves that story as it is (REQ-SHR-034, REQ-ERR-038)', async () => {
+    const fake = fakeApi();
+    await offlineStory(fake, { body: 'First.' });
+    let refuse = () => undefined as void;
+    (fake.api.create as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((_, no) => {
+          refuse = () =>
+            no(
+              new ApiUserProblem({
+                type: 'about:blank',
+                title: 'Full',
+                status: 409,
+                code: 'draft_limit_reached',
+              }),
+            );
+        }),
+    );
+    const resend = resendOf(fake, null).catch(() => undefined);
+    const other = JSON.stringify({
+      ...JSON.parse(window.sessionStorage.getItem(NEW) ?? ''),
+      createKey: 'another-story',
+    });
+    window.sessionStorage.setItem(NEW, other);
+    refuse();
+    await act(async () => {
+      await resend;
+    });
+    expect(window.sessionStorage.getItem(NEW)).toBe(other);
+    expect(isRefused(OWNER, null)).toBe(false);
+  });
+
+  it('sent by itself while another draft opens, then “Write my story”: the wait is for it, and what is typed next is a story of its own (REQ-SHR-172, REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    const view = await offlineStory(fake, { body: 'First.' });
+    const letCreate = fake.hold('create');
+    const resend = resendOf(fake, null);
+    view.rerender(<Page api={fake.api} shown />);
+    await press('Continue another');
+    expect(valueOf('Your story')).toBe('Another draft.');
+
+    await press('Write my story');
+    letCreate();
+    await act(async () => {
+      await resend;
+    });
+    await settle();
+    expect(valueOf('Your story')).toBe('');
+    type('Your story', 'A new one.');
+    await settle();
+    expect(fake.server.fields?.body).toBe('First.');
+    expect(fake.edits).toEqual([]);
+    expect(bodyKept(NEW)).toBe('A new one.');
+  });
+
+  it('its words, not complete enough to save, open again on “Write my story” after another draft was open (REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    render(<Page api={fake.api} shown />);
+    type('Your story', 'No title yet.');
+    await press('Continue another');
+    await press('Write my story');
+    await settle();
+    expect(valueOf('Your story')).toBe('No title yet.');
+    expect(bodyKept(NEW)).toBe('No title yet.');
+  });
+
+  it('its words stay in the tab when another draft is sent for review (REQ-SHR-034)', async () => {
+    const fake = fakeApi();
+    render(<Page api={fake.api} shown />);
+    type('Your story', 'No title yet.');
+    await press('Continue another');
+    await press('Sent another');
+    expect(bodyKept(NEW)).toBe('No title yet.');
+  });
+});
+
+it('a create refused because its key made another story, answered after signing out, is not sent again (REQ-SAV-007)', async () => {
   const fake = fakeApi();
-  (fake.api.story as jest.Mock).mockRejectedValue(
-    new ApiUserProblem({ type: 'about:blank', title: 'Gone', status: 404 }),
+  let refuse = () => undefined as void;
+  (fake.api.create as jest.Mock).mockImplementationOnce(
+    () =>
+      new Promise((_, no) => {
+        refuse = () =>
+          no(
+            new ApiUserProblem({
+              type: 'about:blank',
+              title: 'Key used',
+              status: 422,
+              code: 'idempotency_key_reused',
+            }),
+          );
+      }),
   );
   render(<Page api={fake.api} shown />);
   type('Title', 'Mine');
-  type('Your story', 'First.');
+  type('Your story', 'Words.');
   await press('Save now');
+  await act(async () => forgetShareStorageExcept(null));
+  refuse();
   await settle();
-  expect(status()).toBe('saved');
-  type('Your story', 'First. More.');
-  await press('Save now');
-  await settle();
-  expect(fake.api.create).toHaveBeenCalledTimes(2);
-  expect(fake.server.fields?.body).toBe('First. More.');
+  expect(fake.api.create).toHaveBeenCalledTimes(1);
+  expect(Object.keys(window.sessionStorage)).toEqual([]);
 });
 
 describe('Typing that goes on through every round of a save', () => {

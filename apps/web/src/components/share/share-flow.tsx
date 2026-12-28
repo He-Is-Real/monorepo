@@ -575,6 +575,10 @@ function SignedInFlow({
           )}
           <div hidden={!!agreeing}>
             {step === 'choose' && <NotSavedNotice owner={owner} />}
+            {/* The other steps say it in their save status (save-and-exit.tsx). */}
+            {(step === 'consent' || step === 'prepare') && (
+              <NotSavedNotice owner={owner} only={draft.openAs} />
+            )}
             {step === after('choose') && <UnsentNotice unsent={draft.unsent} />}
             <AgreeAgain.Provider value={again.agreeAgain}>
               {view()}

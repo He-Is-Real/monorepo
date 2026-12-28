@@ -21,8 +21,9 @@ import { draftsToSend } from './leave-warning';
 import { nextText, NOT_SAVED } from './save-and-exit';
 
 /**
- * On Share's first step, where people look for their story (REQ-ERR-049): words whose last try
- * failed, of any draft kept in this tab, open or put away. It stays until they are saved, also
+ * Words whose last try failed (REQ-ERR-049): of any draft kept in this tab, open or put away, on
+ * Share's first step, where people look for their story; of the open story (`only`) on its own
+ * steps with no save status. It stays until they are saved, also
  * while "Try again" goes through its own tries. Refused words (REQ-ERR-038) and ones not complete
  * enough to save have no such message. Never the story's title or words (REQ-ERR-032).
  */
@@ -39,7 +40,14 @@ const leftOf = (owner: string) =>
     );
   });
 
-export function NotSavedNotice({ owner }: { owner: string }) {
+export function NotSavedNotice({
+  owner,
+  only,
+}: {
+  owner: string;
+  /** The one draft to speak of (null: a story not created yet); left out: every one. */
+  only?: string | null;
+}) {
   const [, render] = useState(0);
   const [busy, setBusy] = useState(false);
   const offline = useOffline();
@@ -53,7 +61,7 @@ export function NotSavedNotice({ owner }: { owner: string }) {
       }),
     [],
   );
-  const left = leftOf(owner);
+  const left = leftOf(owner).filter((id) => only === undefined || id === only);
   if (left.length === 0) return null;
   const waits = left.find((id) => !willTryAgain(owner, id));
   const next = nextText(waits === undefined, offline);

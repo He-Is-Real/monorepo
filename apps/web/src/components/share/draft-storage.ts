@@ -143,6 +143,23 @@ export function readStored(owner: string, id: string | null): Stored | null {
   }
 }
 
+/**
+ * The copy of the story not created yet that `createKey` makes; null when the tab keeps another
+ * story there, or none.
+ */
+export function readNew(
+  owner: string,
+  createKey: string | null,
+): Stored | null {
+  const s = readStored(owner, null);
+  return s?.createKey === createKey ? s : null;
+}
+
+/** Forgets that copy, never another story's. */
+export function removeNew(owner: string, createKey: string | null) {
+  if (readNew(owner, createKey)) removeStored(owner, null);
+}
+
 /** Keeps `s` in this tab for `hold`'s person, unless forgotten since it was taken (signed out). */
 export const writeStored = (hold: ShareHold, s: Stored) =>
   setShareItem(hold, KEY(hold.owner, s.draftId), JSON.stringify(s));
@@ -215,8 +232,7 @@ export function forgetSubmitted(owner: string, draftId: string) {
  */
 export function forgetStory(owner: string, draftId: string) {
   const createKey = readKnown(owner, draftId)?.createKey;
-  if (createKey && readStored(owner, null)?.createKey === createKey)
-    removeStored(owner, null);
+  if (createKey) removeNew(owner, createKey);
   for (const key of shareKeysOf(owner))
     if (key.endsWith(`:${draftId}`)) removeShareItem(key);
 }

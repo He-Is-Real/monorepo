@@ -34,9 +34,9 @@ Next id: REQ-ERR-051
 - **REQ-ERR-046** While the browser reports it is offline, every page shows "You're offline." in one quiet line at the bottom of the screen, with no reference, and it goes when the browser reports it is back online; nothing else on the page changes. [DH2]
   Not: greying out or disabling buttons; a call that gets no answer still says the REQ-ERR-005 message, whatever the browser reports.
 - **REQ-ERR-047** While the browser reports it is offline, a share flow save with no answer is followed, after the REQ-ERR-005 message, by "Not saved yet. It will save when you're back online."; what the person writes is kept. [DH10]
-- **REQ-ERR-049** While the browser is online, a story's steps follow a failed save's message with "Not saved yet. We'll try again shortly." (REQ-SAV-009). After its last try, or a fault on our side, they and Share's first step say "Not saved yet." with "Try again"; other pages show nothing. [BFX6]
-  Not: a refusal for a change elsewhere, consent, terms or a limit; each keeps its own message.
-- **REQ-ERR-050** On Share's first step, the REQ-ERR-049 message stays until the words are saved, also while "Try again" goes through its tries. It never shows beside the REQ-SHR-170 notice for the same words. [BFX6]
+- **REQ-ERR-049** After a failed save's last try (REQ-SAV-009), the story's own steps and Share's first step say "Not saved yet." with "Try again". Other pages show nothing. [BFX6]
+  Not: a refusal (REQ-ERR-038), which keeps its own message.
+- **REQ-ERR-050** While a failed save is to be tried again by itself (REQ-SAV-009), its message is followed by "Not saved yet. We'll try again shortly." [BFX1]
 
 ## Retries
 

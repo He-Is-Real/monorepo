@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type APIRequestContext,
   expect,
+  type Locator,
   type Page,
   type Request,
   type Route,
@@ -369,23 +370,43 @@ async function fromFirstStep(page: Page, created: boolean) {
   await step(page, 'Write your story');
 }
 
-/** The 10 seconds “Share my …” waits for a save go by (REQ-SHR-172), on the page's own clock. */
-async function tenSeconds(page: Page) {
-  const opened = page.getByRole('heading', { name: 'Prepare your story' });
-  await expect
-    .poll(async () => {
-      if (!(await opened.isVisible())) await page.clock.fastForward('00:10');
-      return opened.isVisible();
-    })
-    .toBe(true);
+/** Stops the page's clock (installed already): from here only the test moves it. */
+const stopClock = async (page: Page) =>
+  page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1_000);
+
+/**
+ * The page has dealt with every answer it got, and sent every request it was about to: one it
+ * makes after them is answered.
+ */
+const caughtUp = (page: Page) =>
+  page.evaluate(async () => {
+    await fetch('/robots.txt', { cache: 'no-store' });
+  });
+
+/**
+ * Presses “Share my …” (`press`) while old words' save isn't answered: the page waits for it until
+ * 10 seconds have passed, and opens the words then (REQ-SHR-172, REQ-SHR-173).
+ */
+async function pressAndWait(page: Page, press: Locator) {
+  await stopClock(page);
+  await press.click();
+  await expect(press).toBeDisabled();
+  await page.clock.fastForward(9_999);
+  await caughtUp(page);
+  await expect(press).toBeDisabled();
+  await page.clock.fastForward(1);
+  await step(page, 'Prepare your story');
+  await page.clock.resume();
 }
 
 /** As `backToWriting`, while the story's create gets no answer: its words open after 10 seconds. */
 async function backWhileCreating(page: Page) {
   await headerLink(page, 'Share your story');
   await page.clock.install();
-  await page.getByRole('button', { name: 'Write my story' }).click();
-  await tenSeconds(page);
+  await pressAndWait(
+    page,
+    page.getByRole('button', { name: 'Write my story' }),
+  );
   await page.getByRole('button', { name: 'Start writing' }).click();
   await step(page, 'Write your story');
 }
@@ -1748,16 +1769,33 @@ test.describe('behaviour', () => {
     const tryAgain = (page: Page) =>
       page.getByRole('button', { name: 'Try again', exact: true });
 
+    /** The saves of a `method`: `sent` is the caller's to count, `ended` steps on with each end. */
+    function counted(page: Page, method: 'POST' | 'PATCH') {
+      const saves = { sent: 0, ended: 0 };
+      const end = (request: Request) => {
+        if (
+          request.method() === method &&
+          request.url().startsWith(`${STUB_USER_URL}/v1/stories`)
+        )
+          saves.ended++;
+      };
+      page.on('requestfailed', end);
+      page.on('requestfinished', end);
+      return saves;
+    }
+
     /** Counts the saves sent; each gets `answer`, or reaches the stub once `up` is called. */
     async function savesFail(
       page: Page,
       answer: (route: Route) => Promise<unknown> = (route) =>
         route.abort('connectionrefused'),
     ) {
-      const saves = { sent: 0, down: true, up: () => undefined as void };
-      saves.up = () => {
-        saves.down = false;
-      };
+      const saves = Object.assign(counted(page, 'PATCH'), {
+        down: true,
+        up: () => {
+          saves.down = false;
+        },
+      });
       await page.route(`${STUB_USER_URL}/v1/stories/**`, (route) => {
         if (route.request().method() !== 'PATCH') return route.fallback();
         saves.sent++;
@@ -1766,22 +1804,46 @@ test.describe('behaviour', () => {
       return saves;
     }
 
+    const HALF_A_MINUTE = 30_000;
+    const TWO_MINUTES = 120_000;
     /**
-     * Moves the clock on by `wait` until the page sends its next try. On a page that shows nothing
-     * of the save, that is the only sign its timer was set: a jump made before then moves nothing
-     * on, so it is made again.
+     * On a stopped clock: nothing is sent until `wait` (ms) after the last failed try, and the next
+     * try is then.
      */
-    async function nextTry(page: Page, saves: { sent: number }, wait: string) {
+    async function nextTry(
+      page: Page,
+      saves: { sent: number; ended: number },
+      wait: number,
+    ) {
       const before = saves.sent;
-      await expect
-        .poll(async () => {
-          if (saves.sent === before) await page.clock.fastForward(wait);
-          return saves.sent;
-        })
-        .toBe(before + 1);
+      await expect.poll(() => saves.ended).toBe(before);
+      await caughtUp(page);
+      await page.clock.fastForward(wait - 1);
+      await caughtUp(page);
+      expect(saves.sent).toBe(before);
+      await page.clock.fastForward(1);
+      await expect.poll(() => saves.sent).toBe(before + 1);
     }
 
-    /** “Mine” saved on the writing step, on a clock the test moves. */
+    /** Half an hour goes by, and still only `sent` saves were ever sent. */
+    async function nothingMore(
+      page: Page,
+      saves: { sent: number },
+      sent: number,
+    ) {
+      await caughtUp(page);
+      await page.clock.fastForward('30:00');
+      await caughtUp(page);
+      expect(saves.sent).toBe(sent);
+    }
+
+    /** `text` typed as the story's words, and the pause after typing over, on a stopped clock. */
+    async function write(page: Page, text: string) {
+      await field(page, 'Your story').fill(text);
+      await page.clock.fastForward(1_200);
+    }
+
+    /** “Mine” saved on the writing step, on a clock only the test moves from then. */
     async function mineSaved(page: Page, request: APIRequestContext) {
       const me = await person(page, request, SIGNED_UP);
       await page.clock.install();
@@ -1789,33 +1851,32 @@ test.describe('behaviour', () => {
       await field(page, 'Title').fill('Mine');
       await field(page, 'Your story').fill(TEXT);
       await saved(page);
+      await stopClock(page);
       return me;
     }
     const bodyIs = (me: Awaited<ReturnType<typeof person>>, body: string) =>
       expect.poll(async () => (await me.stories())[0].body).toBe(body);
 
-    test('it is sent again by itself after 30 seconds, and saves once our server answers (REQ-SAV-009, REQ-ERR-049)', async ({
+    test('it is sent again by itself after 30 seconds, and saves once our server answers (REQ-SAV-009, REQ-ERR-050)', async ({
       page,
       request,
     }) => {
       const me = await mineSaved(page, request);
       const saves = await savesFail(page);
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await saysOffline(page);
       await expect(status(page)).toHaveText(`${NO_ANSWER} ${SHORTLY}`);
       await expect(tryAgain(page)).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       saves.up();
-      await page.clock.fastForward('00:20');
-      expect(saves.sent).toBe(1);
-      await page.clock.fastForward('00:11');
+      await nextTry(page, saves, HALF_A_MINUTE);
       await saved(page);
       await bodyIs(me, LATER);
       expect(saves.sent).toBe(2);
       expect(await closeAsks(page)).toBeNull();
     });
 
-    test('it is sent three times in all, then “Not saved yet.” stays with “Try again”, which starts three more; typing does too (REQ-SAV-009, REQ-SAV-010, REQ-ERR-033, REQ-ERR-049)', async ({
+    test('it is sent three times in all, then “Not saved yet.” stays with “Try again”, which starts three more; typing does too (REQ-SAV-009, REQ-SAV-010, REQ-ERR-033, REQ-ERR-049, REQ-ERR-050)', async ({
       page,
       request,
     }) => {
@@ -1825,25 +1886,20 @@ test.describe('behaviour', () => {
       const threeTries = async (before: number) => {
         await expect.poll(() => saves.sent).toBe(before + 1);
         await expect(status(page)).toHaveText(`${NO_ANSWER} ${SHORTLY}`);
-        await page.clock.fastForward('00:31');
-        await expect.poll(() => saves.sent).toBe(before + 2);
+        await nextTry(page, saves, HALF_A_MINUTE);
         await expect(status(page)).toHaveText(`${NO_ANSWER} ${SHORTLY}`);
-        await page.clock.fastForward('01:30');
-        expect(saves.sent).toBe(before + 2);
-        await page.clock.fastForward('00:31');
-        await expect.poll(() => saves.sent).toBe(before + 3);
+        await nextTry(page, saves, TWO_MINUTES);
         await expect(status(page)).toHaveText(`${NO_ANSWER} Not saved yet.`);
         await expect(tryAgain(page)).toBeVisible();
-        await page.clock.fastForward('30:00');
-        expect(saves.sent).toBe(before + 3);
+        await nothingMore(page, saves, before + 3);
       };
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await threeTries(0);
       await expectNoHorizontalOverflow(page);
       await expectTarget(page, tryAgain(page));
       await tryAgain(page).click();
       await threeTries(3);
-      await field(page, 'Your story').fill(`${LATER} More.`);
+      await write(page, `${LATER} More.`);
       await threeTries(6);
 
       saves.up();
@@ -1853,7 +1909,7 @@ test.describe('behaviour', () => {
       expect(saves.sent).toBe(10);
     });
 
-    test('while the database restarts, the save says it is tried again beside the restart message, and saves by itself (REQ-SAV-009, REQ-ERR-020, REQ-ERR-025, REQ-ERR-049)', async ({
+    test('while the database restarts, the save says it is tried again beside the restart message, and saves by itself (REQ-SAV-009, REQ-ERR-020, REQ-ERR-025, REQ-ERR-050)', async ({
       page,
       request,
     }) => {
@@ -1872,7 +1928,7 @@ test.describe('behaviour', () => {
           }),
         }),
       );
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect(status(page)).toHaveText(
         `Something went wrong. Please try again later. ${SHORTLY}`,
       );
@@ -1880,7 +1936,7 @@ test.describe('behaviour', () => {
         page.getByText('Our compute is currently restarting.'),
       ).toBeVisible();
       saves.up();
-      await page.clock.fastForward('00:31');
+      await nextTry(page, saves, HALF_A_MINUTE);
       await saved(page);
       await bodyIs(me, LATER);
       expect(saves.sent).toBe(2);
@@ -1894,14 +1950,13 @@ test.describe('behaviour', () => {
       const [story] = await me.stories();
       await me.editElsewhere(story.id, story.version, { body: 'Theirs.' });
       const saves = await savesFail(page, (route) => route.fallback());
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect(askedToReload(page)).toBeVisible();
-      await page.clock.fastForward('30:00');
+      await nothingMore(page, saves, 1);
       // Nor when the person moves to another page.
       await headerLink(page, 'About');
       await expect(page).toHaveURL(/\/about$/);
-      await page.clock.fastForward('30:00');
-      expect(saves.sent).toBe(1);
+      await nothingMore(page, saves, 1);
       await bodyIs(me, 'Theirs.');
     });
 
@@ -1912,13 +1967,12 @@ test.describe('behaviour', () => {
       const me = await mineSaved(page, request);
       const saves = await savesFail(page, (route) => route.fallback());
       await me.agreements({ terms: 1 });
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=/);
       await expect(
         page.getByRole('heading', { name: 'Our terms of use have changed' }),
       ).toBeVisible();
-      await page.clock.fastForward('30:00');
-      expect(saves.sent).toBe(1);
+      await nothingMore(page, saves, 1);
     });
 
     /** The browser says it is back online. */
@@ -1932,7 +1986,7 @@ test.describe('behaviour', () => {
       const me = await mineSaved(page, request);
       const saves = await savesFail(page, (route) => route.fallback());
       await me.agreements({ terms: 1 });
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect(page).toHaveURL(/\/consent\/terms\?redirect_url=/);
       expect(saves.sent).toBe(1);
       return { me, saves };
@@ -1945,15 +1999,15 @@ test.describe('behaviour', () => {
       const { me, saves } = await termsRefused(page, request);
       const back = page.url();
       page.on('dialog', (d) => void d.accept());
+      await page.clock.resume();
       // A page that may be read before agreeing: nobody is taken off it.
       await page.goto(`${WEB_SIGNED_IN_URL}/privacy`);
       await expect(
         page.getByRole('button', { name: /^Account:/ }),
       ).toBeVisible();
-      await page.clock.fastForward('30:00');
+      await nothingMore(page, saves, 1);
       await online(page);
-      await page.clock.fastForward('30:00');
-      expect(saves.sent).toBe(1);
+      await nothingMore(page, saves, 1);
 
       await page.goto(back);
       await tick(page, /I agree to version 2 of the terms of use/);
@@ -2001,10 +2055,9 @@ test.describe('behaviour', () => {
       await expect(
         page.getByRole('button', { name: /^Account:/ }),
       ).toBeVisible();
-      await page.clock.fastForward('30:00');
+      await nothingMore(page, creates, before);
       await online(page);
-      await page.clock.fastForward('30:00');
-      expect(creates.sent).toBe(before);
+      await nothingMore(page, creates, before);
 
       await page.goto(SHARE);
       await page.getByRole('button', { name: 'Write my story' }).click();
@@ -2039,13 +2092,12 @@ test.describe('behaviour', () => {
       );
       const read = `${STUB_USER_URL}/v1/account/stories/${id}`;
       await page.route(read, (route) => route.abort('connectionrefused'));
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect(status(page)).toHaveAttribute('data-save-state', 'error');
       await expect(status(page)).not.toContainText('try again shortly');
-      await page.clock.fastForward('30:00');
+      await nothingMore(page, saves, 1);
       await online(page);
-      await page.clock.fastForward('30:00');
-      expect(saves.sent).toBe(1);
+      await nothingMore(page, saves, 1);
       await page.unroute(read);
       saves.up();
       await page.getByRole('button', { name: 'Try saving again' }).click();
@@ -2059,7 +2111,7 @@ test.describe('behaviour', () => {
     }) => {
       await mineSaved(page, request);
       const saves = await savesFail(page);
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await saysOffline(page);
       await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
       const alert = page.getByRole('main').getByRole('alert');
@@ -2068,7 +2120,7 @@ test.describe('behaviour', () => {
       );
       await expect(status(page)).toHaveText(`${NO_ANSWER} ${SHORTLY}`);
       saves.up();
-      await page.clock.fastForward('02:01');
+      await nextTry(page, saves, TWO_MINUTES);
       await saved(page);
       await expect(alert).toHaveCount(0);
     });
@@ -2079,7 +2131,7 @@ test.describe('behaviour', () => {
     }) => {
       const me = await mineSaved(page, request);
       const saves = await savesFail(page);
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await saysOffline(page);
       const [story] = await me.stories();
       await me.editElsewhere(story.id, story.version, { body: 'Theirs.' });
@@ -2157,14 +2209,14 @@ test.describe('behaviour', () => {
     }) => {
       const me = await mineSaved(page, request);
       const saves = await savesFail(page);
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await saysOffline(page);
       await headerLink(page, 'About');
       await expect(page).toHaveURL(/\/about$/);
       expect(saves.sent).toBe(1);
-      await nextTry(page, saves, '00:31');
+      await nextTry(page, saves, HALF_A_MINUTE);
       saves.up();
-      await nextTry(page, saves, '02:01');
+      await nextTry(page, saves, TWO_MINUTES);
       await bodyIs(me, LATER);
       await expect.poll(() => unsavedLeft(page)).toBe(false);
       expect(saves.sent).toBe(3);
@@ -2182,17 +2234,14 @@ test.describe('behaviour', () => {
         await failing;
         await route.abort('connectionrefused');
       });
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect.poll(() => saves.sent).toBe(1);
       await headerLink(page, 'About');
       await expect(page).toHaveURL(/\/about$/);
-      const failed = page.waitForEvent('requestfailed', (r) =>
-        r.url().includes('/v1/stories/'),
-      );
       fail();
-      await failed;
+      await expect.poll(() => saves.ended).toBe(1);
       saves.up();
-      await nextTry(page, saves, '00:31');
+      await nextTry(page, saves, HALF_A_MINUTE);
       await bodyIs(me, LATER);
       expect(saves.sent).toBe(2);
     });
@@ -2202,8 +2251,6 @@ test.describe('behaviour', () => {
       request,
     }) => {
       const me = await mineSaved(page, request);
-      const now = await page.evaluate(() => Date.now());
-      await page.clock.pauseAt(now + 1_000);
       await field(page, 'Your story').fill(LATER);
       await headerLink(page, 'About');
       await expect(page).toHaveURL(/\/about$/);
@@ -2219,9 +2266,10 @@ test.describe('behaviour', () => {
       const me = await mineSaved(page, request);
       // The first save never gets an answer.
       const saves = await savesFail(page, () => new Promise(() => undefined));
-      await field(page, 'Your story').fill(LATER);
+      await write(page, LATER);
       await expect.poll(() => saves.sent).toBe(1);
       saves.up();
+      await page.clock.resume();
       // The next page's data can't be fetched, so the browser loads the page itself.
       await page.route(
         (url) => url.pathname === '/about',
@@ -2240,44 +2288,170 @@ test.describe('behaviour', () => {
       expect(saves.sent).toBe(2);
     });
 
-    test('a duplicated tab whose copy made the draft, deleted since: the other copy’s same words are saved as a draft of their own, never lost (REQ-SAV-003, REQ-SHR-034)', async ({
+    test('moving inside the site after the last try sends nothing more: into the draft by Back, then to another page (REQ-SAV-010, REQ-ERR-033)', async ({
       page,
       request,
     }) => {
-      const { me, copy } = await duplicated(page, request);
-      await field(page, 'Title').fill('Mine');
-      await saved(page);
-      const [made] = await me.stories();
-      await me.deleteElsewhere(made);
-      await field(copy, 'Title').fill('Mine');
-      await saved(copy);
-      const now = await me.stories();
-      expect(now).toMatchObject([{ title: 'Mine', body: TEXT }]);
-      expect(now[0].id).not.toBe(made.id);
-      await writeAndSave(copy, LATER);
-      expect((await me.stories()).map((s) => s.body)).toEqual([LATER]);
+      await mineSaved(page, request);
+      const saves = await savesFail(page);
+      await write(page, LATER);
+      await saysOffline(page);
+      await nextTry(page, saves, HALF_A_MINUTE);
+      await nextTry(page, saves, TWO_MINUTES);
+      await expect(tryAgain(page)).toBeVisible();
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/share\?draft=/);
+      await step(page, 'Write your story');
+      await expect(field(page, 'Your story')).toHaveValue(LATER);
+      await expect(status(page)).toHaveText(`${NO_ANSWER} Not saved yet.`);
+      await expect(tryAgain(page)).toBeVisible();
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await nothingMore(page, saves, 3);
     });
+
+    test('“Share my …” that stops the last try at 10 seconds leaves none: moving to another page sends nothing more (REQ-SHR-169, REQ-ERR-033, REQ-SAV-010)', async ({
+      page,
+      request,
+    }) => {
+      await mineSaved(page, request);
+      // The first two get no answer at once; the third waits for one.
+      const saves = await savesFail(page, (route) =>
+        saves.sent < 3
+          ? route.abort('connectionrefused')
+          : new Promise(() => undefined),
+      );
+      await write(page, LATER);
+      await saysOffline(page);
+      await nextTry(page, saves, HALF_A_MINUTE);
+      await expect.poll(() => saves.ended).toBe(2);
+      await page.getByRole('button', { name: 'Back' }).click();
+      await step(page, 'Prepare your story');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await step(page, 'How would you like to share?');
+      await page.getByRole('button', { name: 'Write my story' }).click();
+      await expect.poll(() => saves.sent).toBe(3);
+      await page.clock.fastForward(10_000);
+      await step(page, 'Prepare your story');
+      await expect(page.locator('[data-unsent]')).toBeVisible();
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await nothingMore(page, saves, 3);
+    });
+
+    /** “Mine” changed elsewhere, then typed in here: the save's refusal waits for `answer`. */
+    async function refusedLater(page: Page, request: APIRequestContext) {
+      const me = await mineSaved(page, request);
+      const [{ id, version }] = await me.stories();
+      await me.editElsewhere(id, version, { body: 'Theirs.' });
+      let answer = () => undefined as void;
+      const answered = new Promise<void>((r) => (answer = r));
+      const saves = await savesFail(page, async (route) => {
+        const response = await route.fetch();
+        await answered;
+        await route.fulfill({ response });
+      });
+      await write(page, LATER);
+      await expect.poll(() => saves.sent).toBe(1);
+      return { me, saves, answer, id };
+    }
+    /** Neither being back online, nor a page loaded in full, nor time sends the refused save again. */
+    async function staysRefused(
+      page: Page,
+      { me, saves }: Awaited<ReturnType<typeof refusedLater>>,
+    ) {
+      await nothingMore(page, saves, 1);
+      await online(page);
+      await nothingMore(page, saves, 1);
+      page.on('dialog', (d) => void d.accept());
+      await page.clock.resume();
+      await page.goto(`${WEB_SIGNED_IN_URL}/about`);
+      await expect(
+        page.getByRole('button', { name: /^Account:/ }),
+      ).toBeVisible();
+      await nothingMore(page, saves, 1);
+      await bodyIs(me, 'Theirs.');
+    }
+
+    test('a save refused as changed elsewhere, its answer come after the person left the page, is never sent again by itself (REQ-ERR-038, REQ-SAV-001)', async ({
+      page,
+      request,
+    }) => {
+      const refused = await refusedLater(page, request);
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      refused.answer();
+      await expect.poll(() => refused.saves.ended).toBe(1);
+      await staysRefused(page, refused);
+    });
+
+    for (const check of ['answers', 'fails'] as const)
+      test(`a save refused as changed elsewhere, whose check of what changed ${check} once a new story is open, is never sent again by itself (REQ-ERR-038, REQ-SAV-001)`, async ({
+        page,
+        request,
+      }) => {
+        const refused = await refusedLater(page, request);
+        let read = () => undefined as void;
+        const released = new Promise<void>((r) => (read = r));
+        let reads = 0;
+        let ended = 0;
+        const story = `${STUB_USER_URL}/v1/account/stories/${refused.id}`;
+        const end = (r: Request) => void (r.url() === story && ended++);
+        page.on('requestfailed', end);
+        page.on('requestfinished', end);
+        await page.route(story, async (route) => {
+          reads++;
+          await released;
+          return check === 'fails'
+            ? route.abort('connectionrefused')
+            : route.fallback();
+        });
+        refused.answer();
+        await expect.poll(() => reads).toBe(1);
+        await page.getByRole('button', { name: 'Back' }).click();
+        await step(page, 'Prepare your story');
+        await page.getByRole('button', { name: 'Back' }).click();
+        await step(page, 'How would you like to share?');
+        await page.getByRole('button', { name: 'Write my story' }).click();
+        await page.clock.fastForward(10_000);
+        await step(page, 'Prepare your story');
+        read();
+        await expect.poll(() => ended).toBe(1);
+        await staysRefused(page, refused);
+      });
 
     test('a page loaded in full, then being back online, each start three new tries (REQ-SAV-010, REQ-ERR-033)', async ({
       page,
       request,
     }) => {
       await mineSaved(page, request);
-      const saves = await savesFail(page);
-      await field(page, 'Your story').fill(LATER);
+      let fail = Promise.resolve();
+      const saves = await savesFail(page, async (route) => {
+        await fail;
+        await route.abort('connectionrefused');
+      });
+      await write(page, LATER);
       await saysOffline(page);
-      page.on('dialog', (d) => void d.accept());
-      const threeTries = async (before: number) => {
-        await expect.poll(() => saves.sent).toBe(before + 1);
-        await nextTry(page, saves, '00:31');
-        await nextTry(page, saves, '02:01');
-        await page.clock.fastForward('30:00');
-        expect(saves.sent).toBe(before + 3);
+      const twoMore = async (sent: number) => {
+        await expect.poll(() => saves.sent).toBe(sent);
+        await nextTry(page, saves, HALF_A_MINUTE);
+        await nextTry(page, saves, TWO_MINUTES);
+        await nothingMore(page, saves, sent + 2);
       };
+      page.on('dialog', (d) => void d.accept());
+      // The page's first save fails once its clock has stopped.
+      let failNow = () => undefined as void;
+      fail = new Promise((r) => (failNow = r));
+      await page.clock.resume();
       await page.goto(`${WEB_SIGNED_IN_URL}/about`);
-      await threeTries(1);
+      await expect.poll(() => saves.sent).toBe(2);
+      await stopClock(page);
+      failNow();
+      await twoMore(2);
       await online(page);
-      await threeTries(4);
+      await twoMore(5);
     });
 
     const start = (page: Page, name = 'Write my story') =>
@@ -2400,9 +2574,7 @@ test.describe('behaviour', () => {
       }) => {
         const { me, creates, end } = await sending(page, request);
         await chooseVideo(page);
-        await start(page, 'Share my video').click();
-        await expect(start(page, 'Share my video')).toBeDisabled();
-        await tenSeconds(page);
+        await pressAndWait(page, start(page, 'Share my video'));
         await page.getByRole('button', { name: 'Start writing' }).click();
         await step(page, 'Write your story');
         await expect(field(page, 'Your story')).toHaveValue(TEXT);
@@ -2444,18 +2616,18 @@ test.describe('behaviour', () => {
         await step(page, 'How would you like to share?');
       };
 
-      test('it says “Not saved yet.” with “Try again” until the words are saved; other pages say nothing (REQ-ERR-049, REQ-ERR-050, REQ-SAV-010, REQ-ERR-008)', async ({
+      test('it says “Not saved yet.” with “Try again” until the words are saved; other pages say nothing (REQ-ERR-049, REQ-SAV-010, REQ-ERR-008)', async ({
         page,
         request,
       }) => {
         const me = await mineSaved(page, request);
         const saves = await savesFail(page);
-        await field(page, 'Your story').fill(LATER);
+        await write(page, LATER);
         await saysOffline(page);
         await toFirstStep(page);
-        await nextTry(page, saves, '00:31');
+        await nextTry(page, saves, HALF_A_MINUTE);
         await expect(notice(page)).toHaveCount(0);
-        await nextTry(page, saves, '02:01');
+        await nextTry(page, saves, TWO_MINUTES);
         await expect(notice(page).locator('p').first()).toHaveText(
           `${NO_ANSWER} Not saved yet.`,
         );
@@ -2471,8 +2643,8 @@ test.describe('behaviour', () => {
         );
         await expect(tryAgain(page)).toHaveCount(0);
         expect(saves.sent).toBe(4);
-        await nextTry(page, saves, '00:31');
-        await nextTry(page, saves, '02:01');
+        await nextTry(page, saves, HALF_A_MINUTE);
+        await nextTry(page, saves, TWO_MINUTES);
         await expect(tryAgain(page)).toBeVisible();
 
         await headerLink(page, 'About');
@@ -2498,24 +2670,29 @@ test.describe('behaviour', () => {
         const me = await person(page, request, SIGNED_UP);
         await page.clock.install();
         await toWrite(page);
-        const creates = { sent: 0 };
+        const creates = counted(page, 'POST');
         const create = `${STUB_USER_URL}/v1/stories`;
-        await page.route(create, (route) => {
+        let fail = Promise.resolve();
+        await page.route(create, async (route) => {
           if (route.request().method() !== 'POST') return route.fallback();
           creates.sent++;
+          await fail;
           return route.abort('connectionrefused');
         });
         await field(page, 'Title').fill('Mine');
         await field(page, 'Your story').fill(TEXT);
         await saysOffline(page);
         page.on('dialog', (d) => void d.accept());
+        // The page's first create fails once its clock has stopped.
+        let failNow = () => undefined as void;
+        fail = new Promise((r) => (failNow = r));
         await page.goto(SHARE);
         await expect.poll(() => creates.sent).toBe(2);
         await expect(start(page)).toBeEnabled();
-        await page.clock.fastForward('00:20');
-        expect(creates.sent).toBe(2);
-        await nextTry(page, creates, '00:31');
-        await nextTry(page, creates, '02:01');
+        await stopClock(page);
+        failNow();
+        await nextTry(page, creates, HALF_A_MINUTE);
+        await nextTry(page, creates, TWO_MINUTES);
         await expect(notice(page)).toContainText('Not saved yet.');
         await page.unroute(create);
         await tryAgain(page).click();
@@ -2528,16 +2705,16 @@ test.describe('behaviour', () => {
         ]);
       });
 
-      test('it never shows beside the new story’s notice for the same words (REQ-ERR-050, REQ-SHR-170)', async ({
+      test('it never shows beside the new story’s notice for the same words (REQ-SHR-170)', async ({
         page,
         request,
       }) => {
         const me = await mineSaved(page, request);
         const saves = await savesFail(page);
-        await field(page, 'Your story').fill(LATER);
+        await write(page, LATER);
         await saysOffline(page);
-        await nextTry(page, saves, '00:31');
-        await nextTry(page, saves, '02:01');
+        await nextTry(page, saves, HALF_A_MINUTE);
+        await nextTry(page, saves, TWO_MINUTES);
         await toFirstStep(page);
         await expect(notice(page)).toBeVisible();
         await page.getByRole('button', { name: 'Write my story' }).click();
@@ -2564,11 +2741,37 @@ test.describe('behaviour', () => {
         const me = await mineSaved(page, request);
         const [story] = await me.stories();
         await me.editElsewhere(story.id, story.version, { body: 'Theirs.' });
-        await field(page, 'Your story').fill(LATER);
+        await write(page, LATER);
         await expect(askedToReload(page)).toBeVisible();
         await toFirstStep(page);
         await page.clock.fastForward('30:00');
+        await caughtUp(page);
         await expect(notice(page)).toHaveCount(0);
+      });
+
+      test('“Prepare your story” says it too, with “Try again”, and while the page has tries left it does not (REQ-ERR-049)', async ({
+        page,
+        request,
+      }) => {
+        const me = await mineSaved(page, request);
+        const saves = await savesFail(page);
+        await write(page, LATER);
+        await saysOffline(page);
+        await nextTry(page, saves, HALF_A_MINUTE);
+        await expect.poll(() => saves.ended).toBe(2);
+        await page.getByRole('button', { name: 'Back' }).click();
+        await step(page, 'Prepare your story');
+        await expect(notice(page)).toHaveCount(0);
+        await nextTry(page, saves, TWO_MINUTES);
+        await expect(notice(page).locator('p').first()).toHaveText(
+          `${NO_ANSWER} Not saved yet.`,
+        );
+        await expectNoHorizontalOverflow(page);
+        await expectTarget(page, tryAgain(page));
+        saves.up();
+        await tryAgain(page).click();
+        await expect(notice(page)).toHaveCount(0);
+        await bodyIs(me, LATER);
       });
     });
 

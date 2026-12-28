@@ -73,25 +73,34 @@ export function useSaveByItself({
   return { tryingAgain, tryAgain };
 }
 
-/** A save nobody asked for: words refused wait for the person, saying so (REQ-ERR-038). */
+/**
+ * A save nobody asked for. Words refused wait for the person, saying so (REQ-ERR-038). So do words
+ * whose last try failed, or for their next try's own time (REQ-SAV-009): the failure shows as the
+ * page's own.
+ */
 export function useFlushByItself({
   owner,
   state,
   flush,
   setStatus,
   setError,
+  showFailure,
 }: {
   owner: string;
   state: RefObject<Stored>;
   flush: () => Promise<boolean>;
+  showFailure: (err: unknown) => void;
   setStatus: (status: SaveStatus) => void;
   setError: (message: string) => void;
 }): () => Promise<boolean> {
   return useCallback(() => {
     const id = idOf(owner, state.current);
-    if (!isRefused(owner, id)) return flush();
-    setStatus('error');
-    setError(refusedMessage(lastFailure(owner, id)));
+    const failed = lastFailure(owner, id);
+    if (isRefused(owner, id)) {
+      setStatus('error');
+      setError(refusedMessage(failed));
+    } else if (failed !== undefined) showFailure(failed);
+    else return flush();
     return Promise.resolve(false);
-  }, [flush, owner, setError, setStatus, state]);
+  }, [flush, owner, setError, setStatus, showFailure, state]);
 }

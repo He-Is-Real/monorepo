@@ -303,6 +303,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     flush,
     setStatus,
     setError,
+    showFailure,
   });
 
   /** Saves once typing pauses: each call starts the pause again. */
@@ -464,10 +465,9 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
 
   const forget = useCallback(
     (draftId: string) => {
-      // Sent: its copy, what the tab knew of it and "Your unsaved changes" go.
+      // Sent: its copy, what the tab knew of it and "Your unsaved changes" go. Any story not
+      // created yet that the tab keeps is another one.
       forgetSubmitted(owner, draftId);
-      // A story not created yet is this draft's own copy only while this draft is open.
-      if (state.current.draftId === draftId) removeStored(owner, null);
     },
     [owner],
   );
@@ -504,6 +504,13 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       replaced();
       setSubmittedBefore(false);
       setStatus('idle');
+      // Words of a story never saved, left when that draft was opened: they are what is carried
+      // on, or saved first, as if it had stayed open (REQ-SHR-034, REQ-SHR-172).
+      const left = readStored(owner, null);
+      if (left && dirty(left)) {
+        commit(left, from.hold);
+        return startNew(format);
+      }
       commit({ ...NOTHING_TYPED, format: format ?? 'written' }, from.hold);
       return true;
     },
@@ -539,7 +546,6 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     setStatus,
     load,
     flush: flushByItself,
-    showFailure,
   });
   wait.current = caught.waiting;
   others.current = caught.ended;

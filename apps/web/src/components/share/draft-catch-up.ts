@@ -8,10 +8,15 @@ import {
 import { ApiUserUnavailable } from '@/lib/api-user';
 import { holdOf, type ShareHold } from '@/lib/share-storage';
 import { behind, idOf } from './draft-known';
-import { isRefused, lastFailure } from './draft-retry';
 import { pageSaves, underway } from './draft-sends';
 import { canCreate } from './draft-save';
-import { type Commit, dirty, readStored, type Stored } from './draft-storage';
+import {
+  type Commit,
+  dirty,
+  readNew,
+  readStored,
+  type Stored,
+} from './draft-storage';
 import { mergePatch, normalise } from './share-api';
 import type { SaveStatus } from './draft-types';
 
@@ -35,7 +40,6 @@ export function useCatchUp({
   setStatus,
   load,
   flush,
-  showFailure,
 }: {
   owner: string;
   state: MutableRefObject<Stored>;
@@ -47,9 +51,8 @@ export function useCatchUp({
   commit: Commit;
   setStatus: (status: SaveStatus) => void;
   load: (id: string) => Promise<boolean | null>;
+  /** Saves unless it failed or was refused before (draft-online.ts). */
   flush: () => Promise<boolean>;
-  /** Shows a failed save as the page's own. */
-  showFailure: (err: unknown) => void;
 }) {
   const [catchingUp, setCatchingUp] = useState(false);
   /** Steps on each time the page is shown: a catch-up for an earlier showing stops. */
@@ -81,8 +84,8 @@ export function useCatchUp({
       };
       if (id === null) {
         // Still not created: its own copy on this device, if any (the same create key).
-        const kept = readStored(owner, null);
-        if (kept && kept.createKey === s.createKey) commit(kept, hold);
+        const kept = readNew(owner, s.createKey);
+        if (kept) commit(kept, hold);
         keepTyped();
         const now = state.current;
         setStatus(canCreate(now.local, now.format) ? 'unsaved' : 'idle');
@@ -103,8 +106,8 @@ export function useCatchUp({
   );
 
   // The latest of these, for the work below, which outlives the render that started it.
-  const latest = useRef({ reopen, flush, setStatus, showFailure });
-  latest.current = { reopen, flush, setStatus, showFailure };
+  const latest = useRef({ reopen, flush, setStatus });
+  latest.current = { reopen, flush, setStatus };
 
   /** No edits or saves until `under` has ended and the draft is opened afresh. */
   const catchUp = useCallback(
@@ -127,15 +130,7 @@ export function useCatchUp({
         catching.current = false;
         setCatchingUp(false);
         if (conflict.current) return latest.current.setStatus('conflict');
-        if (!dirty(state.current)) return;
-        // The send waited for failed: it was one of the three tries, and the next has its own time
-        // (REQ-SAV-009). Said here as the page's own.
-        const id = idOf(owner, state.current);
-        const failed = isRefused(owner, id)
-          ? undefined
-          : lastFailure(owner, id);
-        if (failed !== undefined) latest.current.showFailure(failed);
-        else void latest.current.flush();
+        if (dirty(state.current)) void latest.current.flush();
       })();
     },
     [alive, catching, conflict, owner, state],
