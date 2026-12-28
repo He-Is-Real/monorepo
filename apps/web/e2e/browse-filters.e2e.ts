@@ -905,6 +905,22 @@ test.describe('search and filters send each other’s live values', () => {
     await expect(sortOf(filters, 'Best match')).toHaveCount(0);
   });
 
+  test('Oldest first, back to Latest first, then a search: it starts on Best match (REQ-BRW-091)', async ({
+    page,
+  }) => {
+    await page.goto('/stories');
+    let filters = await browseFilters(page);
+    await chooseSort(filters, 'Oldest first');
+    await expect(page).toHaveURL(/\/stories\?sort=oldest$/);
+    await chooseSort(filters, 'Latest first');
+    await expect(page).toHaveURL(/\/stories$/);
+    await closeBrowseFilters(page);
+    await send(page, 'placeholder');
+    await expect(page).toHaveURL(/\/stories\?q=placeholder$/);
+    filters = await browseFilters(page);
+    await expect(sortOf(filters, 'Best match')).toBeChecked();
+  });
+
   test('Latest first chosen during a search stays for the next search and filter (REQ-BRW-091)', async ({
     page,
   }) => {
