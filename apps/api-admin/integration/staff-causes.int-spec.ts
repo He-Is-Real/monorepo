@@ -141,6 +141,14 @@ describe('why a request failed, to staff only (api-admin)', () => {
     });
   });
 
+  it('something thrown that has no words gives the plain answer (REQ-ERR-051)', async () => {
+    const wordless = Object.create(null) as Error;
+    const answer = await failing('FROM story', wordless, () =>
+      ask(token('user_mod', 'Moderator')),
+    );
+    expect(answer).toEqual({ status: 500, body: GENERIC });
+  });
+
   it('the database restarting says what the database answered, beside when to try again (REQ-ERR-051)', async () => {
     const away = new DatabaseUnavailableError('socket closed');
     const answer = await failing('FROM story', away, () =>

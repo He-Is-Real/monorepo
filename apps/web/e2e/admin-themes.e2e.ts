@@ -5,7 +5,10 @@ import {
   chooseOption,
   expectAllTargets,
   expectNoHorizontalOverflow,
+  failWith,
+  withReference,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/themes (themes plan v3): the page, its panels and its dialogs fit every device; the
@@ -446,6 +449,39 @@ test.describe('/admin/themes', () => {
       'Hope',
     ]);
     await expect(namesIn(mine, 'Topics', 'rest')).toHaveText(['Work']);
+  });
+
+  test('a save that fails says why, with that call’s reference (REQ-ERR-010, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await open(page);
+    await failWith(
+      page,
+      '**/v1/admin/themes**',
+      {
+        title: 'Internal server error',
+        status: 500,
+        cause: 'TypeError: it broke',
+      },
+      'PUT',
+    );
+    const dialog = await panel(page, 'Work');
+    await highlighted(dialog, true);
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    const request = page.waitForRequest((r) => r.method() === 'PUT');
+    await page
+      .getByRole('dialog', { name: 'Save 1 change?' })
+      .getByRole('button', { name: 'Save changes' })
+      .click();
+    const sent = sentReference(await request);
+    const error = page.locator('[data-save-status="error"]');
+    await expect(error).toHaveText(
+      withReference(
+        'The themes couldn’t be saved. TypeError: it broke. Internal server error (500)',
+      ),
+    );
+    expect(await shownReference(error)).toBe(sent);
   });
 
   test('only for admins: anyone else is told so and sees no themes', async ({

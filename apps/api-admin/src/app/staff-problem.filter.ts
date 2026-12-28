@@ -34,8 +34,13 @@ export class StaffProblemFilter extends ProblemFilter {
     const request = host.switchToHttp().getRequest<Request>();
     const minimum = admittedTo(request);
     if (!minimum || !hasRole(minimum, 'Moderator')) return undefined;
-    const why = wordsOf(exception);
-    return why ? cleanCause(why, request.headers.authorization) : undefined;
+    try {
+      const why = wordsOf(exception);
+      return why ? cleanCause(why, request.headers.authorization) : undefined;
+    } catch {
+      // Something thrown that can't be put into words: the answer goes without a cause.
+      return undefined;
+    }
   }
 }
 

@@ -14,8 +14,11 @@ keepReadSecrets();
 export const CAUSE_MAX = 1000;
 /** The longest message cleaned, in UTF-16 units: a longer one is never cut to fit, so no secret is split. */
 export const READ_MAX = 20_000;
-/** The most steps one cleaning takes: many times what a message of READ_MAX ordinary words needs. */
-export const WORK_MAX = 10_000_000;
+/**
+ * The most steps one cleaning takes: over twice what READ_MAX characters of ordinary words need. It
+ * holds up every other request meanwhile: about 30 ms at this cap on a developer's PC.
+ */
+export const WORK_MAX = 500_000;
 
 /**
  * A failure's cause as staff may read it: without passwords, keys or sign-in tokens, then cut to

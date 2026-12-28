@@ -60,7 +60,7 @@ const NAMES_THE_ACTION: ReadonlySet<string> = new Set([
 /** What failed, the cause, then the code and status; an error of the page's own has no code. */
 function inFull(err: unknown, what: string): string {
   const problem = err instanceof ApiUserProblem ? err.problem : undefined;
-  const cause = problem ? problem.cause : messageOf(err);
+  const cause = problem ? problem.cause : ownCause(err);
   const { code = '', detail } = problem ?? {};
   const words = [
     ...(detail && NAMES_THE_ACTION.has(code) ? [detail] : [what, detail]).map(
@@ -72,8 +72,17 @@ function inFull(err: unknown, what: string): string {
   return words.filter(Boolean).join(' ');
 }
 
-const messageOf = (err: unknown): string | undefined =>
-  err instanceof Error ? err.message : undefined;
+/**
+ * Why, when no API said: our own words for an answer that couldn't be read. Any other error's kind
+ * only ("TypeError"): its words (Clerk's, when it can't give a token) were never cleaned of
+ * secrets as api-admin's are (REQ-ERR-052).
+ */
+const ownCause = (err: unknown): string | undefined =>
+  err instanceof ApiUserUnavailable
+    ? err.message
+    : err instanceof Error
+      ? err.name
+      : undefined;
 
 /** `text` with a full stop, unless it already ends a sentence (inside a quote or bracket too). */
 function sentence(text: string): string {
