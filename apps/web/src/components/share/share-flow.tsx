@@ -22,7 +22,15 @@ import { MediaStep, useChosenVideo } from './media-step';
 import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
 import { shareApi } from './share-api';
-import { type Loaded, useRefreshedLimits } from './share-loaded';
+import {
+  isLoading,
+  type Loaded,
+  openAt,
+  opened,
+  resumeWith,
+  stepOnceRead,
+  useRefreshedLimits,
+} from './share-loaded';
 import { Limits, type Step } from './share-steps';
 import { stepComplete } from './step-checks';
 import { Actions, secondary, StepHeading } from './step-layout';
@@ -82,13 +90,6 @@ export function ShareFlow({
   );
 }
 
-/**
- * The step a draft opens at, from what `draft.load` answered: its upload or writing step, "Thank
- * you" when it was submitted meanwhile, or none when the load was overtaken (`null`).
- */
-const openAt = (editable: boolean | null): Step | null =>
-  editable === null ? null : editable ? 'write' : 'done';
-
 function SignedInFlow({
   api,
   owner,
@@ -102,7 +103,7 @@ function SignedInFlow({
   const draft = useDraft(calls, owner);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
-  const { step, setStep, go, moved } = nav;
+  const { step, showing, setStep, go, moved } = nav;
   const guard = useLeaveGuard();
   useShareOpen(draft.openAs);
   /** Where to go back to after the consent step, when a save or submission asked for it. */
@@ -194,6 +195,7 @@ function SignedInFlow({
     // Put away first, so the drafts listed have its last edits.
     const fresh = id ? null : newStory();
     setLoaded({ state: 'loading' });
+    resumeAt.current = null;
     setStep('choose');
     setStarted(false);
     setFile('none');
@@ -214,33 +216,29 @@ function SignedInFlow({
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
       noteAgreed(owner, account);
-      setLoaded({
-        state: 'ready',
-        account,
-        limits,
-        themes,
-        drafts,
-        askConsent,
-      });
       // Resuming a draft (?draft=…, kept in the address after it was created).
-      if (id && account.termsOfUse.upToDate) {
-        if (askConsent) setStep('consent');
-        else {
-          try {
-            // Already submitted (a lost answer that went through): say so.
-            setStarted(true);
-            const next = openAt(await draft.load(id));
-            if (visit.current === mine && next) setStep(next);
-          } catch (err) {
-            if (visit.current !== mine) return;
-            // Not theirs, or gone: nothing to retry; offer a new story instead.
-            if (!(err instanceof ApiUserProblem && err.status === 404))
-              throw err;
-            window.history.replaceState(window.history.state, '', '/share');
-            setMissingDraft(true);
-          }
+      const resume = resumeWith(id, account);
+      const opening = resume === 'draft';
+      const read = { account, limits, themes, drafts, askConsent, opening };
+      setLoaded({ state: 'ready', ...read });
+      if (resume === 'consent') setStep('consent');
+      if (id && opening) {
+        try {
+          // Already submitted (a lost answer that went through): say so.
+          setStarted(true);
+          const editable = await draft.load(id, true);
+          if (visit.current !== mine) return;
+          const next = stepOnceRead(editable, resumeAt);
+          if (next) setStep(next);
+        } catch (err) {
+          if (visit.current !== mine) return;
+          // Not theirs, or gone: nothing to retry; offer a new story instead.
+          if (!(err instanceof ApiUserProblem && err.status === 404)) throw err;
+          window.history.replaceState(window.history.state, '', '/share');
+          setMissingDraft(true);
         }
       }
+      setLoaded(opened);
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }
@@ -280,7 +278,7 @@ function SignedInFlow({
   // wrote): the testimony consent's step, then back to where they were; the terms of use on their
   // own page, coming back to this draft. The draft stays in this tab meanwhile.
   const askAgreement = useCallback(
-    async (which: 'testimony-consent' | 'terms-of-use', from: Step) => {
+    async (which: 'testimony-consent' | 'terms-of-use') => {
       if (which === 'terms-of-use') {
         toTermsKeepingWords();
         return;
@@ -290,7 +288,7 @@ function SignedInFlow({
         setLoaded((l) =>
           l.state === 'ready' ? { ...l, account, askConsent: true } : l,
         );
-        resumeAt.current = from;
+        resumeAt.current = showing.current;
         go('consent');
       } catch {
         // Can't tell now: the draft's own message stays, and saving again asks again.
@@ -300,7 +298,7 @@ function SignedInFlow({
   );
   useEffect(() => {
     if (draft.agreementNeeded && step !== 'consent')
-      void askAgreement(draft.agreementNeeded, step);
+      void askAgreement(draft.agreementNeeded);
     // Only when a save says so, not on every step change (`step` is read, not watched).
   }, [draft.agreementNeeded, askAgreement]);
 
@@ -321,9 +319,9 @@ function SignedInFlow({
     window.history.replaceState(window.history.state, '', url);
   }, [draft.draftId]);
 
-  if (loaded.state === 'loading') return <LoadingStory />;
+  if (isLoading(loaded)) return <LoadingStory />;
   if (missingDraft) return <DraftMissing />;
-  if (loaded.state === 'failed') {
+  if (loaded.state !== 'ready') {
     return <LoadFailed onRetry={() => void start()} />;
   }
   const { account, limits, themes, drafts, askConsent } = loaded;
@@ -520,7 +518,7 @@ function SignedInFlow({
             themes={themes}
             sharing={legal.sharing}
             calls={calls}
-            onAgreementNeeded={(which) => void askAgreement(which, 'review')}
+            onAgreementNeeded={(which) => void askAgreement(which)}
             refreshLimits={refreshLimits}
             refreshThemes={reloadThemes}
             onEdit={(s) => go(s)}

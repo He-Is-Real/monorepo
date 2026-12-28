@@ -105,6 +105,9 @@ Category, Review, Links (with that ticket), Status, Raised and Last reviewed. Ev
 private ticket holds those, one `- <Column>: <value>` line each, in this order: What could happen, Who it
 affects, Severity, Probability, Score, Treatment, How addressed or why left, Decided, Warning sign (optional).
 
+The private ticket "Full risk register (generated, don't edit)" in the project repository shows every row with
+those cells filled in. A job writes it from this file and the private tickets: change those, never that ticket.
+
 ## When the owner accepts a bug
 
 1. Add its entry, with Status accepted and its ticket in Links. In that pull request write
