@@ -5,8 +5,9 @@
 # (/usr/lib/bootc/bound-images.d/media-worker.container): an update downloads it before the machine
 # restarts into the new system, and it is kept in bootc's own store, never pulled at start.
 #
-# On the Pi, media-worker.path starts it once the machine is enrolled. A PC's image does not enable
-# that path, so a PC takes no job until a person runs `systemctl start media-worker` (CWA-44).
+# On the Pi, media-worker.path starts it once the machine is enrolled (through
+# media-worker-start.service). A PC's image does not enable that path, so a PC takes no job until a
+# person runs `systemctl start media-worker` (CWA-44).
 # Before each start,
 # media-worker-prepare (as root) checks the clock is set and the certificate is in date, copies
 # the certificate the agent keeps into /run/media-worker/identity for this container to read, and

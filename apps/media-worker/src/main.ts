@@ -117,7 +117,12 @@ async function main() {
     );
   }
 
-  const secrets = new SecretsService(new SecretManagerServiceClient(), project);
+  // Named here, or Google's library asks Cloud Resource Manager for the project's name at start-up:
+  // media-worker may not read that, and the refusal stops the worker (image/start.image-spec.ts).
+  const secrets = new SecretsService(
+    new SecretManagerServiceClient({ projectId: project }),
+    project,
+  );
   // Every line also goes to Axiom when media-worker.sh names the dataset and the token's
   // secret (`axiom-ingest-token`, read as media-worker); without them, one warning.
   await startAxiomLogs({ read: (name) => secrets.get(name) });
@@ -176,10 +181,20 @@ async function main() {
   process.on('SIGTERM', stop);
 }
 
-main().catch((err: unknown) => {
+/**
+ * One line says why the worker stopped, once: its message only, never the whole error. Google's
+ * clients also reject promises nobody can await (their `initialize()`); those end here too.
+ */
+let stopping = false;
+function stopped(err: unknown) {
+  if (stopping) return;
+  stopping = true;
   log({
     step: 'stopped',
     code: err instanceof Error ? err.message : 'error',
   });
   void flushLogSinks(3000).then(() => process.exit(1));
-});
+}
+process.on('unhandledRejection', stopped);
+process.on('uncaughtException', stopped);
+main().catch(stopped);

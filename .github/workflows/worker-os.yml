@@ -184,7 +184,7 @@ jobs:
       - name: Test the worker image's recogniser on a spoken sentence
         if: env.CHANGED == 'true'
         run: apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:build
-      - name: Test the worker image's picture videos
+      - name: Test the worker image's start-up and picture videos
         if: env.CHANGED == 'true'
         env:
           MEDIA_WORKER_IMAGE: localhost/media-worker:build
@@ -262,7 +262,7 @@ jobs:
       # Before the push: a build that fails its tests never reaches the registry.
       - name: Test the recogniser on a spoken sentence
         run: apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:build
-      - name: Test the picture videos
+      - name: Test the start-up and the picture videos
         env:
           MEDIA_WORKER_IMAGE: localhost/media-worker:build
         run: pnpm nx run media-worker:image-test --output-style=static

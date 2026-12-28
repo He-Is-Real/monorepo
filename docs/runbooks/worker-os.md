@@ -359,8 +359,9 @@ How it is put together:
   (`bootc install --bound-images stored`): the copy refuses with "Digest of source image's manifest would not
   match destination reference", or, for a platform's own digest, "would require changing layer
   representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
-- On the Pi, `media-worker.path` starts it once enrolment has written
-  `/var/lib/worker-identity/environment`. A PC's image does not enable that path.
+- On the Pi, `media-worker.path` starts it, through `media-worker-start.service`, once enrolment has
+  written `/var/lib/worker-identity/environment`. A PC's image does not enable that path. The path never
+  names the worker's own unit: systemd would then start a stopped worker again at once.
 - Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
   enrolment, the clock and an in-date certificate, then copies only the worker certificate and its
   key from the certificate agent's folder into `/run/media-worker/identity`, in memory. It reads
@@ -392,7 +393,7 @@ The commands, at the machine's console or through `tools/scripts/worker-shell.sh
 | Turn transcription on and (re)start it | `sudo mkdir -p /run/systemd/system/media-worker.service.d && printf '[Service]\nEnvironment=TRANSCRIBE_ENABLED=true\n' \| sudo tee /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` |
 | Back to the image's default            | `sudo rm /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` (a restart of the machine also does it: `/run` is in memory)                                                              |
 | Restart it                             | `sudo systemctl restart media-worker`                                                                                                                                                                                                                                 |
-| Stop it (both machines)                | `sudo systemctl stop media-worker.path media-worker`. The path first, or on the Pi it starts the worker again. The Pi starts it again at its next restart; a PC stays stopped                                                                                         |
+| Stop it (both machines)                | `sudo systemctl stop media-worker`. The Pi starts it again at its next restart; a PC stays stopped                                                                                                                                                                    |
 
 On the Pi, the same "transcription on" command with `false` turns it off until the next restart.
 While a PC's worker runs with transcription on, it and the Pi share transcribe jobs, first come

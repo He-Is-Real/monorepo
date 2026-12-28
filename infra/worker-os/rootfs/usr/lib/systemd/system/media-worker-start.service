@@ -1,0 +1,13 @@
+# Starts the media worker (media-worker.container) once: media-worker.path starts this when the
+# machine is enrolled, and it stays active (RemainAfterExit), so the path does not start it again.
+# The path never names the worker's own unit: it would then start the worker again the moment it
+# stops, without the wait that unit sets (RestartSec), and after `systemctl stop media-worker` too.
+[Unit]
+Description=Start the media worker (once the machine is enrolled)
+ConditionPathExists=/var/lib/worker-identity/environment
+Wants=media-worker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
