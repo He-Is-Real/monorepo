@@ -1,5 +1,5 @@
 // The tickets in the private project repository, read and written through `gh api`, for the ticket
-// jobs (similar.mjs, review-due.mjs, security-fields.mjs) and the security alert list
+// jobs (similar.mjs, review-due.mjs, security-fields.mjs, full-register.mjs) and the security alert list
 // (vulnerability-alerts.mjs). The project repository's workflows run the
 // ticket jobs with its built-in token in GH_TOKEN; the alert list runs only on a developer's machine,
 // where `gh` uses their own sign-in. CI in this
@@ -104,6 +104,14 @@ export function github(repo, { dryRun = false, log = console.log } = {}) {
         { title, body, labels },
         `open a ticket "${title}"`,
       ),
+    /** Writes a ticket's title, text and state; only for a ticket whose whole text a job writes. */
+    rewrite: (n, { title, body }) =>
+      write(
+        'PATCH',
+        `issues/${n}`,
+        { title, body, state: 'open' },
+        `rewrite #${n}`,
+      ),
     reopen: (n) =>
       write('PATCH', `issues/${n}`, { state: 'open' }, `reopen #${n}`),
     labels: () => readAll('labels?per_page=100').map((l) => l.name),
@@ -140,6 +148,18 @@ export const marker = (kind, id) =>
   `<!-- ticket-jobs:${kind}${id ? ` ${id}` : ''} -->`;
 export const findMarked = (comments, kind, id) =>
   comments.find((c) => c.body?.includes(marker(kind, id)));
+
+/**
+ * The full risk register (full-register.mjs) repeats other tickets' words, so the duplicate finder leaves
+ * it out, by the marker its text starts with or by its title.
+ */
+export const FULL_REGISTER = {
+  kind: 'full-register',
+  title: "Full risk register (generated, don't edit)",
+};
+export const isFullRegister = (ticket) =>
+  ticket.title === FULL_REGISTER.title ||
+  Boolean(ticket.body?.startsWith(marker(FULL_REGISTER.kind)));
 
 /** Runs a job's main(); a failed read or write prints why and exits 1. */
 export async function runJob(name, main) {

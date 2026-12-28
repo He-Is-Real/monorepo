@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { RISKS, checkRisks } from '../docs-check/risks.mjs';
+import { RISKS, checkRisks, isSecurity } from '../docs-check/risks.mjs';
 import { lf, parseRegister } from '../docs-check/text.mjs';
 import { JobError } from './github.mjs';
 
@@ -34,6 +34,18 @@ export function loadDecisionIds(root = HERE) {
   if (!existsSync(path)) throw new JobError(`can't read ${path}`);
   const rows = parseRegister(lf(readFileSync(path, 'utf8')).split('\n'));
   return new Map(rows.map((r) => [r.id, r]));
+}
+
+const TICKET_OF = /^Security risk, details in project#(\d+)$/;
+
+/** The number of the private ticket that a security entry names in its title. */
+export function privateTicketOf(entry) {
+  const number = isSecurity(entry) && entry.title.match(TICKET_OF)?.[1];
+  if (!number)
+    throw new JobError(
+      `${entry.id} is a security entry whose title names no ticket; pnpm docs:check fails on it too`,
+    );
+  return number;
 }
 
 /** The entry's row in the register on GitHub. */

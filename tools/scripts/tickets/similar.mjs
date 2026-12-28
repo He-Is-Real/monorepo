@@ -13,6 +13,7 @@ import {
   ensureLabel,
   findMarked,
   github,
+  isFullRegister,
   marker,
   parseArgs,
   quote,
@@ -26,9 +27,12 @@ export const LABEL = {
 };
 const KIND = 'possible-duplicates';
 
-// An EPIC groups tickets on one subject, so its own tickets share its words without repeating it.
-const notEpics = (tickets) =>
-  tickets.filter((t) => !t.labels?.some((l) => l.name === 'EPIC'));
+// An EPIC groups tickets on one subject, so its own tickets share its words without repeating it. The full
+// risk register repeats the words of every security risk's ticket.
+const comparable = (tickets) =>
+  tickets.filter(
+    (t) => !t.labels?.some((l) => l.name === 'EPIC') && !isFullRegister(t),
+  );
 
 const line = ({ ticket, score }) =>
   `- #${ticket.number} ${quote(ticket.title)} (${ticket.state}, score ${score.toFixed(2)})`;
@@ -49,7 +53,7 @@ function onOpened(client, number) {
   if (!ticket) throw new JobError(`ticket #${number} is not in ${client.repo}`);
   const matches = closest(
     ticketWords(ticket),
-    notEpics(all).filter((t) => t.number !== number),
+    comparable(all).filter((t) => t.number !== number),
   );
   if (!matches.length) return console.log(`#${number}: no close ticket`);
   if (findMarked(client.comments(number), KIND))
@@ -74,7 +78,7 @@ function search(client, text) {
   }
   const bag = new Map();
   for (const w of wordsOf(text)) bag.set(w, (bag.get(w) ?? 0) + 1);
-  const matches = closest(bag, notEpics(all));
+  const matches = closest(bag, comparable(all));
   if (!matches.length)
     return console.log(`No ticket in ${client.repo} is close to those words.`);
   console.log(`Tickets in ${client.repo} close to those words, closest first:`);
