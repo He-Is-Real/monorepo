@@ -9,7 +9,7 @@ refuses unless its settings say dev, and the reset itself refuses unless the dat
 
 First it makes sure dev's two staff test accounts exist in Clerk (`src/app/staff.ts`, "Signing in as
 staff" below). Then it puts the dummy stories'
-pictures in place ("The stories' pictures" below). Then one transaction, all or nothing (`src/app/seed.ts`):
+pictures in place, and checks them again at the end ("The stories' pictures" below). In between, one transaction, all or nothing (`src/app/seed.ts`):
 
 1. Checks `_setting:current`: environment `dev` (and that the terms of use and the testimony
    consent exist, which the migration seeds everywhere).
@@ -109,8 +109,18 @@ gets, so approving a dummy story runs the same checks. Two stories may use one p
 The copy is made again on every reset because deleting a story deletes its folder at Bunny: an
 Admin's Delete at once, the nightly housekeeping after any other delete. The reset deletes every
 story too, so it takes the folders it has just filled off housekeeping's queue. The originals are in
-no story's folder, so nothing deletes them. If Bunny can't be reached, the reset fails and dev's data
-stays as it was.
+no story's folder, so nothing deletes them. If Bunny can't be reached, the reset fails before the
+database changes.
+
+A folder can be deleted while the reset runs: the nightly housekeeping or an Admin's Delete took it from
+the queue before the reset did. So after the database commits, the reset checks every picture and
+copies a missing one again. If that fails, the Job fails and says the database was reset but a picture
+may be missing: reset again.
+
+One gap is left. A delete that reaches Bunny after that check still removes the picture, the reset
+reports success and nothing is queued to put it back. An Admin's Delete can do this for seconds; a nightly run
+(03:30) that read its list before the reset can do it until it finishes the list. Approving
+that story then fails, or its picture doesn't load: reset again.
 
 ### Speech and transcripts
 
@@ -153,7 +163,9 @@ for Bunny's encode and refuses a size or length that doesn't match the spec. Unt
 | Unit / integration tests | `pnpm nx test dev-seed`, `pnpm nx run dev-seed:test-integration` (Docker)              |
 | Dataset in other tests   | `@heisreal/dev-seed/testing`: `devDatabaseWithDataset()` (test-only; a devDependency)  |
 
-Exit status: 0 done, 1 failed (dev's data not changed), 2 refused.
+Exit status: 0 done, 1 failed, 2 refused. After a 1 the log says which part failed: the
+database reset is one transaction, all or nothing, but Clerk's test accounts and some pictures may
+already be done.
 
 The behavioural tests (`behavioural/`) check the API (`api.behaviour.ts`), the pages
 (`web.behaviour.ts`) and media token auth (`media.behaviour.ts`): a published video's player,

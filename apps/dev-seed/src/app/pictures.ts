@@ -15,48 +15,93 @@ const LINK_SECONDS = 60;
  * whatever deletes a story also deletes its folder: an Admin's Delete at once, the nightly
  * housekeeping otherwise. Writes the same bytes to the same path each time.
  */
-export async function putPictures(
+export const putPictures = (
   zone: StorageZone,
   stories: readonly StoryFixture[],
   media: BunnyMedia,
+) => eachPicture(stories, media, (from, to) => copyPicture(zone, from, to));
+
+/**
+ * Copies again each picture that is no longer there: a folder's delete that was already under way
+ * when the reset took the folder off the queue.
+ */
+export const putBackMissingPictures = (
+  zone: StorageZone,
+  stories: readonly StoryFixture[],
+  media: BunnyMedia,
+) =>
+  eachPicture(stories, media, async (from, to) => {
+    if ((await send(zone, 'GET', to)) === null)
+      await copyPicture(zone, from, to);
+  });
+
+async function eachPicture(
+  stories: readonly StoryFixture[],
+  media: BunnyMedia,
+  act: (from: string, to: string) => Promise<void>,
 ): Promise<void> {
   await Promise.all(
     stories.map(async ({ id, image }) => {
       if (!image) return;
       const from = media.images[image.file]?.path;
       if (!from) throw new Error(`${image.file} hasn't been uploaded`);
-      const picture = await send(zone, 'GET', from);
-      await send(
-        zone,
-        'PUT',
-        storyPicturePath(id, image.file),
-        await picture.arrayBuffer(),
-      );
+      await act(from, storyPicturePath(id, image.file));
     }),
   );
 }
 
-/** One signed request to the zone. Its error names the path, never the signed link. */
+async function copyPicture(zone: StorageZone, from: string, to: string) {
+  const picture = await send(zone, 'GET', from);
+  if (!picture) throw new Error(`The images zone has no ${from}`);
+  await send(zone, 'PUT', to, picture);
+}
+
+/**
+ * One signed request to the zone: the answer's bytes, or null when a GET finds no such file. Its
+ * error names the operation, the key and the kind of failure, never the signed link.
+ */
 async function send(
   zone: StorageZone,
   method: 'GET' | 'PUT',
   key: string,
   body?: ArrayBuffer,
-): Promise<Response> {
+): Promise<ArrayBuffer | null> {
   const headers = body && { 'content-type': 'image/webp' };
-  const res = await timedFetch('bunny')(
-    presignStorageUrl(zone, { method, key, expiresIn: LINK_SECONDS, headers }),
-    {
-      method,
-      headers,
-      body,
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    },
-  );
+  let res: Response;
+  let bytes: ArrayBuffer;
+  try {
+    res = await timedFetch('bunny')(
+      presignStorageUrl(zone, {
+        method,
+        key,
+        expiresIn: LINK_SECONDS,
+        headers,
+      }),
+      {
+        method,
+        headers,
+        body,
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      },
+    );
+    bytes = await res.arrayBuffer();
+  } catch (err) {
+    throw new Error(
+      `The images zone didn't answer ${method} ${key}: ${failure(err)}`,
+    );
+  }
+  if (method === 'GET' && res.status === 404) return null;
   if (!res.ok)
     throw new Error(
       `The images zone answered ${res.status} to ${method} ${key}`,
     );
-  return res;
+  return bytes;
+}
+
+/** `TimeoutError`, or fetch's `TypeError` with its cause's code (`ECONNREFUSED`): never a message. */
+function failure(err: unknown): string {
+  const { name, cause } = err as Error;
+  const code = (cause as { code?: unknown } | undefined)?.code;
+  return typeof code === 'string' ? `${name} ${code}` : name;
 }

@@ -1,4 +1,4 @@
-import { expect, test } from '@heisreal/policy-watch';
+import { expect, type Page, test } from '@heisreal/policy-watch';
 import BUNNY_MEDIA from '../src/app/bunny-media.json';
 import { CAPTIONS_STORY, DATASET, PICTURE_STORY } from '../src/app/dataset';
 import { captionFile, printTimes, secondsUntil } from './caption-file';
@@ -14,15 +14,25 @@ import { signInAsStaff } from './staff-session';
 /** Bunny answers within seconds, in its storage and to a viewer: its CDN caches no captions (TC17). */
 const LIMIT_MS = 30_000;
 
+/**
+ * Only after a failure, an approval's unclear one too: takes the story off the site again. The
+ * test's own failure stays the one reported.
+ */
+async function cleanUp(page: Page, storyId: string) {
+  await takeDown(page, storyId).catch(() =>
+    console.log(`${storyId} may still be published`),
+  );
+}
+
 test.describe('as the Moderator', () => {
-  // One after the other: both sign in as the same Clerk user.
-  test.describe.configure({ mode: 'default' });
+  // One after the other: both sign in as the same Clerk user. Time for a step that runs to its
+  // limit and then for taking the story down.
+  test.describe.configure({ mode: 'default', timeout: 5 * 60_000 });
 
   test('a Moderator publishes a story and takes it down: its captions are at Bunny only in between (REQ-TRN-022, REQ-MOD-066, REQ-MOD-057)', async ({
     page,
     request,
   }) => {
-    test.setTimeout(3 * 60_000);
     const clip = DATASET.stories.find((s) => s.id === CAPTIONS_STORY)?.media
       ?.clip as keyof typeof BUNNY_MEDIA.clips;
     // The library's CDN host, from a published story's links.
@@ -71,12 +81,7 @@ test.describe('as the Moderator', () => {
         'captions no longer readable as a viewer fetches them after Take down (TC17)',
       ).not.toBeNull();
     } finally {
-      // Off the site again, whatever failed; the test's own failure stays the one reported.
-      if (maybePublished) {
-        await takeDown(page, CAPTIONS_STORY).catch(() =>
-          console.log(`${CAPTIONS_STORY} may still be published`),
-        );
-      }
+      if (maybePublished) await cleanUp(page, CAPTIONS_STORY);
     }
   });
 
@@ -84,12 +89,13 @@ test.describe('as the Moderator', () => {
     page,
   }) => {
     await signInAsStaff(page, 'Moderator');
+    let maybePublished = true;
     try {
       await approve(page, PICTURE_STORY);
+      await takeDown(page, PICTURE_STORY);
+      maybePublished = false;
     } finally {
-      await takeDown(page, PICTURE_STORY).catch(() =>
-        console.log(`${PICTURE_STORY} may still be published`),
-      );
+      if (maybePublished) await cleanUp(page, PICTURE_STORY);
     }
   });
 

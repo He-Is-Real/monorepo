@@ -36,6 +36,10 @@ const ZONE = {
 /** The images zone in memory, behind the two addresses the code calls: S3 and Edge Storage. */
 class FakeZone {
   readonly files = new Map<string, Buffer>();
+  /** A folder's delete reaches Bunny only once this settles. */
+  held: Promise<void> = Promise.resolve();
+  /** Bunny can't be reached for these requests. */
+  unreachable: (method: string, path: string) => boolean = () => false;
 
   constructor() {
     // What a developer uploaded once (dev-seed's upload-media).
@@ -47,6 +51,13 @@ class FakeZone {
   async answer(url: URL, init: RequestInit = {}): Promise<Response> {
     const path = url.pathname.replace(`/${ZONE.name}/`, '');
     const method = init.method ?? 'GET';
+    if (this.unreachable(method, path))
+      throw new TypeError('fetch failed', {
+        cause: Object.assign(new Error(`connect ${url}`), {
+          code: 'ECONNREFUSED',
+        }),
+      });
+    if (method === 'DELETE') await this.held;
     if (url.host === ZONE.host) {
       if (method === 'PUT') {
         this.files.set(path, Buffer.from(init.body as Uint8Array));
@@ -193,7 +204,34 @@ describe('moderating dev’s dummy stories (api-admin)', () => {
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
   });
+  /** Runs `act` once the next reset has committed, before anything after it. */
+  function afterCommit(act: () => Promise<void>) {
+    const query = seeder.query.bind(seeder) as Surreal['query'];
+    const spy = vi.spyOn(seeder, 'query');
+    spy.mockImplementation(((sql: string, vars?: Record<string, unknown>) => {
+      const sent = query(sql, vars);
+      if (!sql.includes('COMMIT TRANSACTION')) return sent;
+      return {
+        json: () => ({
+          responses: async () => {
+            const responses = await sent.json().responses();
+            await act();
+            return responses;
+          },
+        }),
+      };
+    }) as unknown as Surreal['query']);
+  }
+
+  const picturesOf = (id: string) =>
+    [...zone.files.keys()].filter((p) => p.startsWith(`stories/${id}/`));
+
   beforeEach(() => resetDev(seeder, ZONE));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    zone.held = Promise.resolve();
+    zone.unreachable = () => false;
+  });
   afterAll(async () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -241,14 +279,56 @@ describe('moderating dev’s dummy stories (api-admin)', () => {
     const removed = await call('DELETE', PICTURE_STORY, { role: 'Admin' });
     expect(removed.status).toBe(204);
     await nightlyDeletes();
-    expect(
-      [...zone.files.keys()].filter((p) => p.includes(PICTURE_STORY)),
-    ).toEqual([]);
+    expect(picturesOf(PICTURE_STORY)).toEqual([]);
 
     await resetDev(seeder, ZONE);
     await nightlyDeletes();
     expect(await decide(PICTURE_STORY, 'approve')).toMatchObject({
       status: 200,
     });
+  });
+
+  it('one with a picture can be approved when its folder’s delete, begun before the reset, reaches Bunny after the commit (REQ-DEVS-004)', async () => {
+    // The nightly run has taken the folder from the queue, and its delete is on its way.
+    expect(
+      (await call('DELETE', PICTURE_STORY, { role: 'Admin' })).status,
+    ).toBe(204);
+    let release = () => undefined as void;
+    zone.held = new Promise((resolve) => (release = resolve));
+    const nightly = nightlyDeletes();
+
+    let left: string[] | undefined;
+    afterCommit(async () => {
+      release();
+      await nightly;
+      left = picturesOf(PICTURE_STORY);
+    });
+    await resetDev(seeder, ZONE);
+
+    expect(left, 'the picture, once the delete was through').toEqual([]);
+    expect(await decide(PICTURE_STORY, 'approve')).toMatchObject({
+      status: 200,
+    });
+  });
+
+  it('a reset that can’t reach Bunny says how far it got, never the signed link (REQ-DEVS-004)', async () => {
+    expect((await decide(PICTURE_STORY, 'approve')).status).toBe(200);
+    zone.unreachable = (method) => method === 'PUT';
+    await expect(resetDev(seeder, ZONE)).rejects.toThrow(
+      /^the database reset did not run: The images zone didn't answer PUT stories\/\w+\/[0-9a-f]{32}\.webp: TypeError ECONNREFUSED$/,
+    );
+    // Dev's data is as it was: still published.
+    expect(
+      (await decide(PICTURE_STORY, 'hide', { reason: 'A test.' })).status,
+    ).toBe(200);
+
+    zone.unreachable = (method, path) =>
+      path.startsWith('stories/') && method === 'GET';
+    await expect(resetDev(seeder, ZONE)).rejects.toThrow(
+      /^the database was reset, but a story’s picture may be missing, so reset again: The images zone didn't answer GET stories\/\w+\/[0-9a-f]{32}\.webp: TypeError ECONNREFUSED$/,
+    );
+    // The data is new: waiting again.
+    zone.unreachable = () => false;
+    expect((await decide(PICTURE_STORY, 'approve')).status).toBe(200);
   });
 });

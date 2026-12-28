@@ -3,7 +3,8 @@
  * (modules/gcp/dev_seed.tf), started by the "Reset dev data" Action as ci-dev-seeder or by
  * a developer with `gcloud run jobs execute dev-seed --region europe-west2 --wait`.
  *
- * Exit status: 0 reset done; 1 failed (no data changed: the reset is one transaction);
+ * Exit status: 0 reset done; 1 failed (the log says which part: the database reset is one
+ * transaction, but Clerk's test accounts and some pictures may already be done);
  * 2 refused (not dev, or the dataset has a problem).
  * Prints counts and reasons, never a password or a staff test account's address, in the shared JSON log format (libs/logging).
  */
@@ -17,9 +18,8 @@ import { Surreal } from 'surrealdb';
 import { seedConfig } from './app/config';
 import { DATASET } from './app/dataset';
 import type { BunnyMedia } from './app/media';
-import { putPictures } from './app/pictures';
 import { buildVars } from './app/plan';
-import { reset } from './app/seed';
+import { resetWithPictures } from './app/reset-dev';
 import { ensureStaffAccounts, STAFF_EMAIL_SECRETS } from './app/staff';
 import bunnyMedia from './app/bunny-media.json';
 
@@ -59,10 +59,8 @@ async function main(): Promise<number> {
       Admin: admin,
     });
     const vars = buildVars(DATASET, media, { staff });
-    // The pictures before the data, so a failure at Bunny leaves dev's data as it was.
     const zone = await loadImagesZone(secrets);
     if (!zone) throw new Error('BUNNY_STORAGE_PASSWORD_SECRET is not set');
-    await putPictures(zone, DATASET.stories, media);
     await withTimeout(
       db.connect(config.url, {
         namespace: config.namespace,
@@ -83,14 +81,17 @@ async function main(): Promise<number> {
       `dev-seed: resetting ${config.namespace}/${config.database} as ${config.username} ` +
         `(${vars.stories.length} stories, ${vars.people.length + 1} people, ${vars.themes.length} themes)`,
     );
-    const summary = await reset(db, vars);
+    const summary = await resetWithPictures(
+      db,
+      zone,
+      DATASET.stories,
+      media,
+      vars,
+    );
     writeLog('INFO', 'dev-seed: done', { summary });
     return 0;
   } catch (err) {
-    writeLog(
-      'ERROR',
-      `dev-seed failed, dev's data not changed: ${(err as Error).message}`,
-    );
+    writeLog('ERROR', `dev-seed failed: ${(err as Error).message}`);
     return 1;
   } finally {
     await db.close().catch(() => undefined);

@@ -4,7 +4,7 @@ import type { StorageZone } from '@heisreal/story-cards/upload-signing';
 import type { Surreal } from 'surrealdb';
 import { DATASET } from '../src/app/dataset';
 import { buildVars, fakeUploads } from '../src/app/plan';
-import { putPictures } from '../src/app/pictures';
+import { resetWithPictures } from '../src/app/reset-dev';
 import { reset } from '../src/app/seed';
 
 export { DATASET, PICTURE_STORY } from '../src/app/dataset';
@@ -45,12 +45,17 @@ export async function devDatabaseWithDataset(
   return t;
 }
 
-/** The whole reset, as the Job does it: the pictures at Bunny (`zone`), then the database. */
+/** The whole reset, as the Job does it: the pictures at Bunny (`zone`) and the database. */
 export async function resetDev(
   seeder: Surreal,
   zone: StorageZone,
 ): Promise<void> {
   const uploads = fakeUploads();
-  await putPictures(zone, DATASET.stories, uploads);
-  await reset(seeder, buildVars(DATASET, uploads));
+  await resetWithPictures(
+    seeder,
+    zone,
+    DATASET.stories,
+    uploads,
+    buildVars(DATASET, uploads),
+  );
 }
