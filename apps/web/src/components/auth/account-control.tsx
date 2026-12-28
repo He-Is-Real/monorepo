@@ -193,20 +193,21 @@ export function SignedInAccount({
  */
 export function SignedOutAccount() {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:w-full sm:gap-2 xl:@min-[78rem]:w-auto">
       <SignInLink />
     </div>
   );
 }
 
 /**
- * "Sign in": a link to the sign-in page, which returns the person to this page afterwards.
+ * "Sign in": a link to the sign-in page, which returns the person to this page afterwards. In the
+ * two-row header it fills the account slot (site-header.tsx), so it ends where the row does.
  */
 export function SignInLink() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   return (
-    <Button asChild className="px-4">
+    <Button asChild className="px-4 sm:w-full xl:@min-[78rem]:w-auto">
       <a href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}>
         Sign in
       </a>

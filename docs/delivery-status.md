@@ -22,9 +22,10 @@ On a phone, scroll the table sideways to see it all.
 <table>
 <tr><th align="left">EPIC</th><th align="left">Status</th><th align="left">Tickets done</th><th align="left" width="246">What it gives people</th></tr>
 <tr><td nowrap><b>Foundations</b></td><td nowrap>✅ Done</td><td>100%</td><td>The code base, cloud set-up, database, sign-in, first page</td></tr>
-<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
-<tr><td colspan="4"><details><summary>7 done</summary><table>
+<tr><td nowrap><b>Browse and watch</b></td><td nowrap>🟡 Being built</td><td>87%</td><td>Anyone can read, watch, listen, browse and search stories</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 7 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Home page</td><td nowrap>✅ Done</td></tr>
 <tr><td>Browse and search stories by theme and type</td><td nowrap>✅ Done</td></tr>
 <tr><td>Video, audio and written story pages, with related stories</td><td nowrap>✅ Done</td></tr>
@@ -64,9 +65,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>Staff check every story before it goes public</td></tr>
-<tr><td colspan="4"><details><summary>30 done</summary><table>
+<tr><td nowrap><b>Moderation</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>Staff check every story before it goes public</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 30 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td>Search and scroll the block list</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Plain error messages ("Something went wrong. Please try again later.")</td><td nowrap>✅ Done</td></tr>
 <tr><td>Staff roles: User, Moderator and Admin, with a Staff page for Admins</td><td nowrap>✅ Done</td></tr>
 <tr><td>One "Admin" link in the site's menu, opening an admin page to choose from</td><td nowrap>✅ Done</td></tr>
@@ -195,6 +197,11 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Starter topics for people who don’t know what to share</td><td nowrap>⚪ To do</td></tr>
 <tr><td>Questions that help someone find and shape their story</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A short video on how to share your story</td><td nowrap>⚪ To do</td></tr>
+</table></details></td></tr>
+<tr><td nowrap><b>Detailed errors for staff</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Staff see what went wrong and why when something fails in the admin area</td></tr>
+<tr><td colspan="4"><details><summary>1 to do</summary><table>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td>Staff pages say what went wrong when something fails</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 </table>
 

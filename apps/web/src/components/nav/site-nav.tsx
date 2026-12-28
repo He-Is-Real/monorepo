@@ -37,13 +37,12 @@ const MENU_LINK =
   'flex min-h-12 items-center text-lg text-secondary-text hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground';
 /* eslint-enable @heisreal/web-ui/no-text-look */
 
-/** The main navigation: one row on desktops, a second header row on tablets (plan 1.6). */
+/** The main navigation: one row on desktops, a second header row from 640 px. */
 export function NavLinks({ className = '' }: { className?: string }) {
   const pathname = usePathname() ?? '/';
   // Staff see one "Admin" link after the public links, in the same row and style, once their
-  // role is known (Joel, 2026-11-14; one link in the bar, Joel 2026-11-20). Only where the row
-  // genuinely has no room for it (a 600 px tablet, large text) does it wrap under them, rather
-  // than squeezing every link's words onto two lines.
+  // role is known (Joel, 2026-11-14; one link in the bar, Joel 2026-11-20). In the two-row header
+  // its room is kept free for everyone, so nothing moves when it arrives (REQ-LOOK-053).
   const { links: staff, known } = useStaffNavLinks();
   return (
     <nav
@@ -52,9 +51,9 @@ export function NavLinks({ className = '' }: { className?: string }) {
       data-role-known={known ? '' : undefined}
     >
       <ul
-        // Beside the logo (site-header.tsx), the links line up at its end; they wrap rather than
-        // run over it.
-        className="flex flex-wrap items-center gap-x-5 gap-y-0 lg:gap-x-7 xl:@min-[78rem]:justify-end"
+        // In their own row the public links are the grid's middle column (site-header.tsx). Beside
+        // the logo, the links line up at its end; they wrap rather than run over it.
+        className="relative col-start-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-0 @min-[47rem]:gap-x-9 xl:@min-[78rem]:justify-end xl:@min-[78rem]:gap-x-7"
       >
         {NAV_LINKS.map((l) => (
           <li key={l.href}>
@@ -68,7 +67,12 @@ export function NavLinks({ className = '' }: { className?: string }) {
           </li>
         ))}
         {staff.map((l) => (
-          <li key={l.href} className="whitespace-nowrap">
+          // In the two-row header "Admin" sits in the grid's last column, on the public links' last
+          // line; beside the logo it is one more link in the row.
+          <li
+            key={l.href}
+            className="absolute bottom-0 left-full ml-6 whitespace-nowrap @min-[47rem]:ml-9 xl:@min-[78rem]:static xl:@min-[78rem]:ml-0"
+          >
             <Link
               href={l.href}
               data-staff-link=""
