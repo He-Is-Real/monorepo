@@ -32,6 +32,7 @@ import { FfmpegRenderer } from './render';
 import { workerServer } from './server';
 import { RenderSlot } from './render-job';
 import { SendBacks, sendBacksFile } from './send-backs';
+import { type Stage, StartError, stopReason } from './stop-reason';
 import { SoundTranscriber } from './transcribe';
 import { workerSettings } from './settings';
 import { httpWriter } from './writer';
@@ -87,6 +88,9 @@ function sendBacksPath(): string {
   return join(state, 'heisreal', 'media-worker', 'send-backs.json');
 }
 
+/** What the worker is doing, for its `stopped` line. */
+let stage: Stage = 'settings';
+
 async function main() {
   const {
     project,
@@ -102,6 +106,7 @@ async function main() {
   } = workerSettings();
   const audience = writerUrl.origin;
 
+  stage = 'sign_in';
   // The machine's certificate: the script points Application Default Credentials at
   // it, so every Google call below is made as media-worker; ID tokens come from identity/.
   const identity = await workerIdentity(log);
@@ -112,11 +117,12 @@ async function main() {
   // Refuse to run as anyone else: the worker may do only what media-worker may.
   const email = tokenEmail(await idToken());
   if (email !== account) {
-    throw new Error(
-      `Signed in as ${typeof email === 'string' ? email : 'an unknown account'}, not ${account}`,
+    throw new StartError(
+      'Signed in as another account than MEDIA_WORKER_ACCOUNT',
     );
   }
 
+  stage = 'secrets';
   // Named here, or Google's library asks Cloud Resource Manager for the project's name at start-up:
   // media-worker may not read that, and the refusal stops the worker (image/start.image-spec.ts).
   const secrets = new SecretsService(
@@ -136,6 +142,7 @@ async function main() {
     workDir,
     defaultPicture,
   });
+  stage = 'recogniser';
   // Transcription (TC9): only with a recogniser that can run here (parakeet.ts readyRecogniser).
   const transcriber = recogniserScript
     ? new SoundTranscriber({
@@ -144,6 +151,7 @@ async function main() {
         workDir,
       })
     : null;
+  stage = 'running';
   const server = workerServer(
     {
       check: (video) => checkAnswer(bunny, video),
@@ -182,17 +190,14 @@ async function main() {
 }
 
 /**
- * One line says why the worker stopped, once: its message only, never the whole error. Google's
+ * One line says why the worker stopped, once, and never quotes the error (stop-reason.ts). Google's
  * clients also reject promises nobody can await (their `initialize()`); those end here too.
  */
 let stopping = false;
 function stopped(err: unknown) {
   if (stopping) return;
   stopping = true;
-  log({
-    step: 'stopped',
-    code: err instanceof Error ? err.message : 'error',
-  });
+  log({ step: 'stopped', ...stopReason(err, stage) });
   void flushLogSinks(3000).then(() => process.exit(1));
 }
 process.on('unhandledRejection', stopped);

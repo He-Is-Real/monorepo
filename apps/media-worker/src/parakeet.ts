@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import type { Recogniser, Recognition } from './recogniser';
+import { StartError } from './stop-reason';
 
 /**
  * Speech recognition with Parakeet TDT 0.6B v3 (PTR1), as the owner's Pi test ran it, once per
@@ -119,7 +120,7 @@ export async function readyRecogniser(
 ): Promise<Recogniser> {
   const recogniser = new ParakeetRecogniser(script, run);
   if (!(await recogniser.ready())) {
-    throw new Error(
+    throw new StartError(
       'TRANSCRIBE_ENABLED is true, but recognise.py or its Python packages are missing',
     );
   }

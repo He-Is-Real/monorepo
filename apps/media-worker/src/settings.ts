@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 import { isPicture } from './render';
+import { StartError } from './stop-reason';
 
 const LIBRARY = /^[0-9]{1,12}$/;
 const NAME = /^[A-Za-z0-9_-]{1,255}$/;
@@ -36,11 +37,11 @@ function recogniserScriptSetting(env: NodeJS.ProcessEnv): string | null {
   const value = env['TRANSCRIBE_ENABLED'];
   if (value === undefined || value === '' || value === 'false') return null;
   if (value !== 'true') {
-    throw new Error('TRANSCRIBE_ENABLED must be true or false');
+    throw new StartError('TRANSCRIBE_ENABLED must be true or false');
   }
   const script = env['RECOGNISER_SCRIPT'];
   if (!script || !isAbsolute(script) || !existsSync(script)) {
-    throw new Error(
+    throw new StartError(
       'TRANSCRIBE_ENABLED is true, but RECOGNISER_SCRIPT (the speech recogniser) is not an existing absolute path',
     );
   }
@@ -54,7 +55,7 @@ function setting(
 ): string {
   const value = env[name];
   if (!value || (pattern && !pattern.test(value))) {
-    throw new Error(`${name} is missing or malformed`);
+    throw new StartError(`${name} is missing or malformed`);
   }
   return value;
 }
@@ -67,21 +68,23 @@ export function workerSettings(
   const account = setting(env, 'MEDIA_WORKER_ACCOUNT');
   const writerUrl = new URL(setting(env, 'RESULT_WRITER_URL'));
   if (writerUrl.protocol !== 'https:') {
-    throw new Error('RESULT_WRITER_URL must be https');
+    throw new StartError('RESULT_WRITER_URL must be https');
   }
   const library = setting(env, 'BUNNY_STREAM_LIBRARY_ID', LIBRARY);
   const keySecret = setting(env, 'BUNNY_STREAM_READONLY_KEY_SECRET', NAME);
   const workDir = setting(env, 'MEDIA_WORKER_WORK_DIR');
   const defaultPicture = setting(env, 'MEDIA_WORKER_DEFAULT_PICTURE');
   if (!isAbsolute(workDir) || !existsSync(workDir)) {
-    throw new Error('MEDIA_WORKER_WORK_DIR must be an existing absolute path');
+    throw new StartError(
+      'MEDIA_WORKER_WORK_DIR must be an existing absolute path',
+    );
   }
   if (
     !isAbsolute(defaultPicture) ||
     !existsSync(defaultPicture) ||
     !isPicture(readFileSync(defaultPicture).subarray(0, 12), 'jpeg')
   ) {
-    throw new Error(
+    throw new StartError(
       'MEDIA_WORKER_DEFAULT_PICTURE must be an existing absolute path to a JPEG',
     );
   }

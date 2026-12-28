@@ -409,6 +409,22 @@ describe('the request to the signing service', () => {
     return urls[0];
   };
 
+  it('says what failed in our own words, never quoting an answer', async () => {
+    const answer = 'words-from-an-answer';
+    const asked = (idToken: () => Promise<string>) =>
+      httpRequestCertificate(
+        'https://cert-signer.example',
+        idToken,
+        (async () => new Response(answer)) as typeof fetch,
+      )({ csr: 'csr' } as never);
+    await expect(
+      asked(() => Promise.reject(new Error(answer))),
+    ).rejects.toThrow(/^Google gave no ID token for the signing service$/);
+    await expect(asked(async () => 'id-token')).rejects.toThrow(
+      /^the signing service answered without a certificate$/,
+    );
+  });
+
   it('goes to /v1/certificates whether or not the address ends in slashes', async () => {
     expect(await posted('https://cert-signer.example')).toBe(
       'https://cert-signer.example/v1/certificates',

@@ -152,12 +152,13 @@ describe.skipIf(!image)('the worker image at start-up', () => {
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line) as { address: string; refused: boolean });
-  /** The worker's own lines outside a job (main.ts `log`), by step. */
-  const steps = (out: string) =>
+  /** The worker's own lines outside a job (main.ts `log`) for one step. */
+  const lines = (out: string, step: string) =>
     out
       .split('\n')
       .filter((line) => line.startsWith('{"severity"'))
-      .map((line) => (JSON.parse(line) as { step?: string }).step);
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((line) => line['step'] === step);
 
   it('starts, reads its secrets and waits for jobs, asking Google for nothing the worker’s account may not do (CWA-31)', async () => {
     await start();
@@ -168,19 +169,44 @@ describe.skipIf(!image)('the worker image at start-up', () => {
     expect(
       (await requests()).filter((r) => r.refused).map((r) => r.address),
     ).toEqual([]);
-    expect(steps(await output())).toContain('started');
+    expect(lines(await output(), 'started')).toHaveLength(1);
+    expect((await requests()).map((r) => r.address)).toContain(
+      'secretmanager.googleapis.com/google.cloud.secretmanager.v1.SecretManagerService/AccessSecretVersion',
+    );
     expect(await pulls()).not.toEqual([]);
     expect(await running()).toBe(true);
   });
 
-  it('says in one line of its own why it stopped when Google’s library fails', async () => {
-    await start({ FAKE_GOOGLE_REMOVES_CREDENTIALS: 'true' });
-    while (await running()) await pause();
-    const out = await output();
-    expect(steps(out).filter((step) => step === 'stopped')).toHaveLength(1);
-    // Nor Node's own report beside it.
-    expect(out).not.toContain('Node.js v');
-  });
+  // The first failure ends main() (the first sign-in); the second is a promise of Google's library
+  // that nobody can await (its own set-up, from the sign-in file).
+  it.each([
+    [
+      'the sign-in is refused',
+      'FAKE_GOOGLE_REFUSAL',
+      {
+        code: 'failed_in_sign_in',
+        http: { status_code: 400 },
+        detail: 'sts.mtls.googleapis.com',
+      },
+    ],
+    [
+      'the sign-in file is spoiled',
+      'FAKE_GOOGLE_SPOILS_CREDENTIALS',
+      { code: expect.stringMatching(/^failed_in_/) },
+    ],
+  ])(
+    'says in one line of its own why it stopped, quoting nothing, when %s',
+    async (_what, setting, reason) => {
+      const quoted = 'zq-words';
+      await start({ [setting]: quoted });
+      while (await running()) await pause();
+      const out = await output();
+      expect(lines(out, 'stopped')).toEqual([expect.objectContaining(reason)]);
+      expect(out).not.toContain(quoted);
+      // Nor Node's own report beside it.
+      expect(out).not.toContain('Node.js v');
+    },
+  );
 });
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 250));

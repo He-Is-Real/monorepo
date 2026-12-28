@@ -361,7 +361,8 @@ How it is put together:
   representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
 - On the Pi, `media-worker.path` starts it, through `media-worker-start.service`, once enrolment has
   written `/var/lib/worker-identity/environment`. A PC's image does not enable that path. The path never
-  names the worker's own unit: systemd would then start a stopped worker again at once.
+  names the worker's own unit: systemd would then start a stopped worker again at once. Both units need
+  the clock set: until it is, neither stays started, and the path tries both again.
 - Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
   enrolment, the clock and an in-date certificate, then copies only the worker certificate and its
   key from the certificate agent's folder into `/run/media-worker/identity`, in memory. It reads
@@ -379,8 +380,9 @@ How it is put together:
   empty network namespace) and none of the worker's settings. Job send-back counts are kept in
   `/var/lib/media-worker`. The container may use up to 90% of the machine's memory; it is slowed
   from 80%, and stopped before the agent or the shell in a shortage.
-- Anything that stops it (a failed start included) starts it again a minute later, for as long as
-  it takes.
+- A worker that stops, or fails while starting, starts again a minute later, for as long as it takes.
+  A start that never began because waiting for the clock failed is different: the Pi waits for the clock
+  again at once and starts the worker when it is set; on a PC, start it again by hand.
 
 The commands, at the machine's console or through `tools/scripts/worker-shell.sh <machine> '<command>'`:
 
@@ -409,7 +411,7 @@ first served: to reproduce a bug on the PC with a given job, stop the Pi's worke
 | "media-worker: refusing /var/lib/worker-identity/…: not a regular file owned by worker-identity" | Something other than the agent changed its folder. Do not fix the file by hand: write the disk file again and enrol again (CWA-12).                                                      |
 | "this image has no media worker settings for prod"                                               | Only dev has settings in the image so far.                                                                                                                                               |
 | podman says the image is not known                                                               | bootc did not put the worker image in its store. `sudo podman --storage-opt=additionalimagestore=/usr/lib/bootc/storage images` lists what it holds; the next update downloads it again. |
-| The worker stops during start-up, before its `started` line                                      | Its last log line's `code` says why: a setting, Google's sign-in, or the recogniser missing (`docs/runbooks/media.md`, "Running the media worker").                                      |
+| The worker stops during start-up, before its `started` line                                      | Its `stopped` line says why: `code` names a wrong setting or what the worker was doing; `error`, `http` and `detail` (the Google service) describe a failure that isn't ours.            |
 
 ## Program images are removed when unused
 

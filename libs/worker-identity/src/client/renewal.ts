@@ -259,10 +259,14 @@ export function httpRequestCertificate(
 ): RequestCertificate {
   const url = `${withoutTrailingSlashes(signerUrl)}/v1/certificates`;
   return async (request) => {
+    // startRenewal logs an error's message, so every error here is in our own words.
+    const token = await idToken().catch(() => {
+      throw new Error('Google gave no ID token for the signing service');
+    });
     const res = await fetcher(url, {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${await idToken()}`,
+        Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
@@ -277,8 +281,10 @@ export function httpRequestCertificate(
       );
     }
     if (!res.ok) throw new Error(`the signing service answered ${res.status}`);
-    const body = (await res.json()) as { certificate?: unknown };
-    if (typeof body.certificate !== 'string') {
+    const body = (await res.json().catch(() => null)) as {
+      certificate?: unknown;
+    } | null;
+    if (typeof body?.certificate !== 'string') {
       throw new Error('the signing service answered without a certificate');
     }
     return body.certificate;

@@ -85,9 +85,11 @@ export class SecretsService {
         if (current) this.cache.delete(name);
         throw err;
       }
-      // A refresh that fails keeps the last good value, and is tried again shortly.
+      // A refresh that fails keeps the last good value, and is tried again shortly. The line
+      // has the error's number (gRPC, HTTP), never its message.
+      const { code } = Object(err) as { code?: unknown };
       this.logger.warn(
-        `Refreshing secret ${name} failed; keeping the last value: ${(err as Error).message}`,
+        `Refreshing secret ${name} failed (${typeof code === 'number' ? `code ${code}` : 'no code'}); keeping the last value`,
       );
       if (current) {
         this.cache.set(name, {

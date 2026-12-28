@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   REFRESH_RETRY_MS,
   SecretAccessor,
@@ -67,6 +68,31 @@ describe('SecretsService', () => {
       expect(accessSecretVersion).toHaveBeenCalledTimes(3);
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it('says a refresh failed with the error’s number, never quoting its message', async () => {
+    const answer = 'words-from-an-answer';
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      const accessSecretVersion = vi
+        .fn()
+        .mockResolvedValueOnce([{ payload: { data: 'good' } }])
+        .mockRejectedValue(Object.assign(new Error(answer), { code: 7 }));
+      const secrets = new SecretsService(
+        { accessSecretVersion } as unknown as SecretAccessor,
+        'heisreal-dev',
+      );
+      const get = () => secrets.get('db-pass', 'latest', { maxAgeMs: 0 });
+      await get();
+      expect(await get()).toBe('good');
+      expect(warn.mock.calls).toEqual([
+        [`Refreshing secret ${NAME} failed (code 7); keeping the last value`],
+      ]);
+    } finally {
+      warn.mockRestore();
     }
   });
 

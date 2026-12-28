@@ -16,6 +16,7 @@ import {
   defaultIdentityDir,
   IdentityStore,
 } from '@heisreal/worker-identity/client';
+import { StartError } from '../stop-reason';
 
 /** Default: a new key and certificate every 6 hours (Joel, 2026-11-08). */
 const DEFAULT_RENEW_HOURS = 6;
@@ -47,18 +48,18 @@ export async function workerIdentity(
     };
   }
   if (renewal !== 'worker') {
-    throw new Error('IDENTITY_RENEWAL must be worker or agent');
+    throw new StartError('IDENTITY_RENEWAL must be worker or agent');
   }
   const hours = Number(env['IDENTITY_RENEW_HOURS'] ?? DEFAULT_RENEW_HOURS);
   // Node's timers hold at most about 24.8 days (MAX_TIMER_MS); refuse more at start-up.
   if (!(hours > 0 && hours * 3600_000 <= MAX_TIMER_MS)) {
-    throw new Error(
+    throw new StartError(
       `IDENTITY_RENEW_HOURS must be more than 0 and at most ${Math.floor(MAX_TIMER_MS / 3600_000)}`,
     );
   }
   const signer = new URL(info.signerUrl);
   if (signer.protocol !== 'https:')
-    throw new Error('the signing service must be https');
+    throw new StartError('the signing service must be https');
   const stop = startRenewal({
     store,
     requestCertificate: httpRequestCertificate(info.signerUrl, () =>

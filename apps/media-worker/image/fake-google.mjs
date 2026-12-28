@@ -5,12 +5,16 @@
  * as on a real worker machine. Every request is a line in /w/requests.jsonl. No packages: it runs
  * with the image's Node.
  */
-import { appendFileSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createSecureServer } from 'node:http2';
 
 const account = process.env.MEDIA_WORKER_ACCOUNT;
 const identity = process.env.WORKER_IDENTITY_DIR;
 const inAnHour = () => new Date(Date.now() + 3600_000);
+/** Set: the token service refuses the machine, with this text as its reason. */
+const refusal = process.env.FAKE_GOOGLE_REFUSAL;
+/** Set: this text replaces the machine's sign-in file once the worker has signed in. */
+const spoiled = process.env.FAKE_GOOGLE_SPOILS_CREDENTIALS;
 const base64url = (value) =>
   Buffer.from(JSON.stringify(value)).toString('base64url');
 
@@ -32,9 +36,7 @@ const allowed = [
   [
     /^iamcredentials\.mtls\.googleapis\.com\/.*:generateIdToken$/,
     () => {
-      // The machine's sign-in file goes away once the worker has signed in (start.image-spec.ts).
-      if (process.env.FAKE_GOOGLE_REMOVES_CREDENTIALS)
-        rmSync(`${identity}/credentials.json`);
+      if (spoiled) writeFileSync(`${identity}/credentials.json`, spoiled);
       const exp = Math.floor(inAnHour().getTime() / 1000);
       return { token: `e30.${base64url({ email: account, exp })}.none` };
     },
@@ -94,6 +96,17 @@ server.on('request', (req, res) => {
   }
 
   req.resume().on('end', () => {
+    if (refusal && address.startsWith('sts.')) {
+      record(true);
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          error: 'invalid_grant',
+          error_description: refusal,
+        }),
+      );
+      return;
+    }
     const answer = allowed.find(([pattern]) => pattern.test(address))?.[1];
     record(!answer);
     res.writeHead(answer ? 200 : 403, { 'content-type': 'application/json' });
