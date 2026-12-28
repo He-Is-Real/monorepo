@@ -6,6 +6,7 @@
     "format": "nx format:write",
     "format:check": "nx format:check",
     "logs": "node tools/scripts/logs.mjs",
+    "crap": "node tools/scripts/crap-check.mjs",
     "docs:check": "node tools/scripts/docs-check.mjs",
     "delivery-status": "node tools/scripts/delivery-status.mjs",
     "bugs:similar": "node tools/scripts/tickets/similar.mjs",

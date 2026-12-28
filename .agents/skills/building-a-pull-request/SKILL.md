@@ -29,16 +29,18 @@ decides database, API, behaviour and risk changes". Follow it; this skill does n
 5. Before pushing, run locally what the pipeline runs for the affected projects:
    `pnpm nx affected -t lint typecheck test build`, plus any end-to-end or integration suite the change
    reaches.
-6. Commit and push. Each commit message ends with the `Co-Authored-By:` line of the model that wrote it.
-7. Open the pull request (body below).
+6. Commit, then run `pnpm crap`: it runs only the tests that could change a changed function's CRAP score,
+   often none. Resolve each warning (over 30, or over the function's own ceiling) by splitting the function,
+   a test at the right level ("Tests" in the root `AGENTS.md`: never a unit test just for coverage), or
+   raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with a reason. A warning alone
+   never blocks a merge. A bash function's test counts only when it runs the script as `bash <script>` and is
+   listed in `TRACED_TESTS` in `tools/scripts/crap-report.mjs`. Then push. Each commit message ends with the
+   `Co-Authored-By:` line of the model that wrote it.
+7. Open the pull request as a draft (`gh pr create --draft`, body below).
 8. When the pull request touches keys, sign-in, access roles, Bunny settings or workflows, run
    security-review on your own changes. It reads the pushed branch, so commit and push first.
-9. Wait for the pipeline and fix failures until it is green. Then read the `CRAP report` run's summary:
-   resolve each warning on a function you added or changed (over 30, or over its own ceiling) by
-   splitting it, a test at the right level ("Tests" in the root `AGENTS.md`: never a unit test just
-   for coverage), or raising its ceiling in `tools/crap-exceptions.json` to its score rounded up, with
-   a reason. A warning alone never blocks a merge. A bash function's test counts only when it runs
-   the script as `bash <script>` and is listed in `TRACED_TESTS` in `tools/scripts/crap-report.mjs`.
+9. Wait for the pipeline and fix failures until it is green. Then mark the pull request ready (`gh pr ready`):
+   that starts GitHub's full `CRAP report`, which drafts skip. Resolve anything new in its summary as in step 6.
 10. Remove every temp folder and extra worktree you made, and every container image that only your check added:
     `docker run --rm` removes the container but keeps its image. List `docker images` (or `podman images`) before
     the check, so you know which are yours. Keep an image that was there before, that the repository names or

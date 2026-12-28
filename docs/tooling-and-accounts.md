@@ -17,7 +17,7 @@ From a fresh machine to `pnpm nx run-many -t lint test build typecheck` and a lo
    (ruleset `protect-main`). Use your GitHub noreply address as the repo's `user.email`.
 3. **Clone** `He-Is-Real/monorepo` and install [mise](https://mise.jdx.dev). In the clone run
    `mise trust` once, then `mise install` (Node, OpenTofu, gitleaks, shellcheck, kubeconform and the Clerk, Bunny, Resend and Axiom CLIs from `mise.toml`), then
-   `tools/scripts/install-hooks.sh` (the gitleaks pre-commit hook, once per clone).
+   `tools/scripts/install-hooks.sh` (the gitleaks pre-commit hook and the CRAP pre-push hook, once per clone).
 4. **Node 24 and pnpm 12** (`.nvmrc`, `packageManager` in `package.json`), then `pnpm install`.
 5. **Build and test:** `pnpm nx run-many -t lint test build typecheck`. The integration tests
    (`pnpm nx run database:test-integration` and friends) also need Docker and `python3` on your
