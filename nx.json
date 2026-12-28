@@ -70,7 +70,8 @@
         "testTargetName": "test",
         "testMode": "run"
       }
-    }
+    },
+    "./tools/nx/crap-coverage.mjs"
   ],
   "analytics": false,
   "maxCacheSize": "256MB",

@@ -63,12 +63,14 @@ Read every changed file in full, not only the changed lines, and search for call
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
    problem under "Design concerns".
 6. Open the summary of the pull request's `CRAP report` run (or `crap-report.md` in its `crap-report`
-   artifact) and read "Functions this pull request adds or changes". A warning there (over 30, or over
+   artifact; a draft has no run: `pnpm crap` in its checkout prints its warnings only) and read "Functions this pull request adds or changes". A warning there (over 30, or over
    the function's own ceiling) is resolved by splitting the function, a test at the right level (root
    `AGENTS.md`, "Tests": never a unit test just for coverage), or raising the function's ceiling with
    a reason in `tools/crap-exceptions.json`. Judge both the reason and the ceiling value (the score
    rounded up, never higher); say so as a finding when either is not sensible, or when a warning is
-   left unresolved. A warning alone never blocks a merge. The list includes the worker machines' bash
+   left unresolved. A warning alone never blocks a merge. A low score is no proof of a test: report
+   changed behaviour that matters (who may see or do what, consent, deletion, limits) and has no test, however
+   simple its code. The list includes the worker machines' bash
    scripts ("Bash function …", "Bash script body"): their coverage comes only from the tests listed in
    `TRACED_TESTS` in `tools/scripts/crap-report.mjs`, so a new test of a script counts once it is
    listed there.
