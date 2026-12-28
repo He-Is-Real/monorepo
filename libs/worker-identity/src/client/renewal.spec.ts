@@ -503,6 +503,17 @@ describe('the request to the signing service', () => {
       'no answer from the signing service (no answer in time)',
     ],
     [
+      'the answer stops halfway',
+      async () => 'id-token',
+      async () =>
+        new Response(
+          new ReadableStream({
+            start: (body) => body.error(new DOMException('zq', 'TimeoutError')),
+          }),
+        ),
+      "the signing service's answer broke off (no answer in time)",
+    ],
+    [
       'the answer holds no certificate',
       async () => 'id-token',
       async () => new Response('zq'),

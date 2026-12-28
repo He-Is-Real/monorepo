@@ -310,9 +310,12 @@ export function httpRequestCertificate(
     }
     if (!res.ok)
       throw new IdentityError(`the signing service answered ${res.status}`);
-    const body = (await res.json().catch(() => null)) as {
-      certificate?: unknown;
-    } | null;
+    const body = (await res.json().catch((err: unknown) => {
+      if (err instanceof SyntaxError) return null; // A whole answer that isn't JSON.
+      throw new IdentityError(
+        `the signing service's answer broke off (${requestFailure(err)})`,
+      );
+    })) as { certificate?: unknown } | null;
     if (typeof body?.certificate !== 'string') {
       throw new IdentityError(
         'the signing service answered without a certificate',
