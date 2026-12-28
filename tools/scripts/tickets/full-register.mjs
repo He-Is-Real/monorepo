@@ -2,12 +2,13 @@
 // The full risk register, as one private ticket (the project repository's workflow, once a day and when a
 // security ticket is edited):
 //
-//   node full-register.mjs [--dry-run] [--root <monorepo checkout>] [--repo <owner/name>] [--today YYYY-MM-DD]
+//   node full-register.mjs --issue <n> [--dry-run] [--root <monorepo checkout>] [--repo <owner/name>] [--today YYYY-MM-DD]
 //
 // The public register leaves a security risk's name and details out. This job joins each such row with the
-// fields in its private ticket and writes every risk, highest real score first, as the whole text of one
-// ticket. Nobody edits that ticket: a run puts back a changed text, title or state. A run that can't read a
-// source, or finds a field missing or wrong, fails and leaves the last good text.
+// fields in its private ticket and writes every risk, highest real score first, as the whole text of the
+// ticket --issue. It writes to no other ticket. Nobody edits that one: a run puts back a changed text, title
+// or state. A run that can't read a source, or finds a field missing or wrong, fails and leaves the last
+// good text.
 import {
   COLUMNS,
   checkTicketFields,
@@ -19,7 +20,6 @@ import {
   FULL_REGISTER,
   JobError,
   github,
-  isFullRegister,
   marker,
   parseArgs,
   runJob,
@@ -33,7 +33,7 @@ import {
 } from './register.mjs';
 
 const LIMIT = 65536; // GitHub's longest ticket text, in characters
-const CHANGED = /^Last changed: .*$/m;
+const CHANGED = /^Last changed: \d{4}-\d{2}-\d{2}\./m;
 // How wide each column of long text stays, in characters; GitHub squeezes a wide table otherwise.
 const WIDTHS = {
   ID: 10,
@@ -46,8 +46,9 @@ const WIDTHS = {
   Links: 30,
 };
 
-// Text from a ticket or the register, as plain text in a table cell. "project#9" becomes "#9", which GitHub
-// links inside the project repository.
+// Text from a ticket or the register for a table cell, with its Markdown, HTML and mentions switched off; a
+// bare web address still becomes a link. "project#9" becomes "#9", which GitHub links inside the project
+// repository.
 const plain = (text) =>
   text
     .replace(/`/g, '')
@@ -116,6 +117,9 @@ const undated = (text) =>
 
 await runJob('full-register', () => {
   const opts = parseArgs(process.argv.slice(2));
+  const number = Number(opts.issue);
+  if (!Number.isInteger(number) || number < 1)
+    throw new JobError('--issue takes the number of the full register');
   const client = github(opts.repo, { dryRun: opts.dryRun });
   const entries = fullEntries(client, opts.root);
   const body = textOf(entries, {
@@ -127,22 +131,13 @@ await runJob('full-register', () => {
       `the full register is ${body.length} characters and a ticket holds ${LIMIT}; it needs another home`,
     );
   const { title } = FULL_REGISTER;
-  // The oldest, if a person ever made a second one by hand.
-  const existing = client
-    .tickets()
-    .filter(isFullRegister)
-    .sort((a, b) => a.number - b.number)[0];
-  if (!existing) {
-    console.log(`${entries.length} risks; opening the full register`);
-    client.open({ title, body, labels: ['security'] });
-  } else if (
+  const existing = client.ticket(number);
+  if (
     undated(existing.body) === undated(body) &&
     existing.title === title &&
     existing.state === 'open'
   )
-    console.log(`${entries.length} risks; #${existing.number} is up to date`);
-  else {
-    console.log(`${entries.length} risks; rewriting #${existing.number}`);
-    client.rewrite(existing.number, { title, body });
-  }
+    return console.log(`${entries.length} risks; #${number} is up to date`);
+  console.log(`${entries.length} risks; rewriting #${number}`);
+  client.rewrite(number, { title, body });
 });

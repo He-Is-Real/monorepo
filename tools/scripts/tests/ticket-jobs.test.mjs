@@ -764,18 +764,25 @@ const WORSE = PRIVATE.map((l) =>
 const hole = (lines, title = 'Accepted risk: the door is open') =>
   ticket(9, title, body(lines));
 const build = (w, today = '2026-06-01', ...args) =>
-  w.run('full-register.mjs', '--root', w.root, '--today', today, ...args);
-const fullTicket = (w) =>
-  w.state().issues.filter((i) => i.title === FULL_TITLE);
+  w.run(
+    'full-register.mjs',
+    '--issue',
+    '20',
+    '--root',
+    w.root,
+    '--today',
+    today,
+    ...args,
+  );
+const empty = ticket(20, FULL_TITLE, 'The register goes here.');
+const fullTicket = (w) => w.state().issues.find((i) => i.number === 20);
 const rows = (text) => text.split('\n').filter((l) => /^\| \[RISK-/.test(l));
 
 test("the full register is one ticket holding every risk, a security risk's private fields and name included, by real score", () => {
-  const w = world({ issues: [hole(WORSE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(WORSE), empty], register: TWO_RISKS });
   const r = build(w);
   assert.equal(r.code, 0, r.err);
-  const [t, ...more] = fullTicket(w);
-  assert.deepEqual(more, []);
-  assert.deepEqual(t.labels, ['security']);
+  const t = fullTicket(w);
   const [first, second, ...rest] = rows(t.body);
   assert.deepEqual(rest, []);
   assert.match(first, /RISK-002.*\| The door is open \| 10 \(high\) \| 5 \|/);
@@ -791,7 +798,7 @@ test("the full register is one ticket holding every risk, a security risk's priv
 });
 
 test('the full register is written again only when a risk changed, and keeps its ticket', () => {
-  const w = world({ issues: [hole(PRIVATE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(PRIVATE), empty], register: TWO_RISKS });
   build(w, '2026-06-01');
   assert.equal(build(w, '2026-06-02').code, 0);
   assert.equal(w.state().writes.length, 1, 'a new day alone changes nothing');
@@ -799,21 +806,21 @@ test('the full register is written again only when a risk changed, and keeps its
   const [, generated] = w.state().issues;
   w.setState({ issues: [hole(WORSE), generated] });
   build(w, '2026-06-03');
-  const [t, ...more] = fullTicket(w);
-  assert.deepEqual(more, []);
-  assert.equal(t.number, generated.number);
+  const t = fullTicket(w);
   assert.match(t.body, /Last changed: 2026-06-03/);
   assert.match(rows(t.body)[0], /RISK-002.*10 \(high\)/);
 });
 
 test('a full register that someone edited, renamed or closed is put back', () => {
-  const w = world({ issues: [hole(PRIVATE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(PRIVATE), empty], register: TWO_RISKS });
   build(w);
   const [source, good] = w.state().issues;
   for (const change of [
     { body: 'My own notes.' },
     { title: 'Risks' },
     { state: 'closed' },
+    { title: 'Risks', body: 'My own notes.', state: 'closed' },
+    { body: good.body.replace(/ It is checked against.*/, '') },
   ]) {
     w.setState({ issues: [source, { ...good, ...change }] });
     assert.equal(build(w).code, 0);
@@ -825,8 +832,25 @@ test('a full register that someone edited, renamed or closed is put back', () =>
   }
 });
 
+test('the full register job writes only to the ticket it is given, whatever others are called', () => {
+  const namesake = ticket(3, FULL_TITLE, 'An old idea.', { state: 'closed' });
+  const w = world({
+    issues: [namesake, hole(PRIVATE), empty],
+    register: TWO_RISKS,
+  });
+  assert.equal(build(w).code, 0);
+  assert.deepEqual(w.state().issues[0], namesake);
+  assert.deepEqual(
+    w.state().writes.map((x) => x.route),
+    ['issues/20'],
+  );
+  const r = w.run('full-register.mjs', '--root', w.root);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /--issue takes the number/);
+});
+
 test('the last good full register stays when a private field is missing or a ticket cannot be read', () => {
-  const w = world({ issues: [hole(PRIVATE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(PRIVATE), empty], register: TWO_RISKS });
   build(w);
   const [, good] = w.state().issues;
   const writes = w.state().writes.length;
@@ -835,6 +859,13 @@ test('the last good full register stays when a private field is missing or a tic
   const missing = build(w);
   assert.equal(missing.code, 1);
   assert.match(missing.err, /RISK-002 \(#9\): missing "Score:"/);
+  const noSuchDay = PRIVATE.map((l) =>
+    l.startsWith('- Decided') ? '- Decided: "Yes", 2026-02-31' : l,
+  );
+  w.setState({ issues: [hole(noSuchDay), good] });
+  const badDate = build(w);
+  assert.equal(badDate.code, 1);
+  assert.match(badDate.err, /a real date/);
   w.setState({ issues: [good] });
   const unread = build(w);
   assert.equal(unread.code, 1);
@@ -848,9 +879,9 @@ test("a ticket's words stay plain text in the full register: no broken row, ment
       ? '- Who it affects: @someone | ![c](//example.com/d) <b>all</b> `x`'
       : l,
   );
-  const w = world({ issues: [hole(lines)], register: TWO_RISKS });
+  const w = world({ issues: [hole(lines), empty], register: TWO_RISKS });
   assert.equal(build(w).code, 0);
-  const row = rows(fullTicket(w)[0].body).find((l) => l.includes('RISK-002'));
+  const row = rows(fullTicket(w).body).find((l) => l.includes('RISK-002'));
   assert.ok(
     row.includes(
       '| @\u200bsomeone \\| !\\[c\\](//example.com/d) \\<b\\>all\\</b\\> x |',
@@ -860,15 +891,15 @@ test("a ticket's words stay plain text in the full register: no broken row, ment
 });
 
 test('a dry run of the full register writes nothing and says what it would do', () => {
-  const w = world({ issues: [hole(PRIVATE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(PRIVATE), empty], register: TWO_RISKS });
   const r = build(w, '2026-06-01', '--dry-run');
   assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /dry run: would open a ticket "Full risk register/);
+  assert.match(r.out, /dry run: would rewrite #20/);
   assert.deepEqual(w.state().writes, []);
 });
 
 test('the duplicate finder never offers the full register, which repeats other tickets', () => {
-  const w = world({ issues: [hole(PRIVATE)], register: TWO_RISKS });
+  const w = world({ issues: [hole(PRIVATE), empty], register: TWO_RISKS });
   build(w);
   const r = w.run('similar.mjs', 'someone walks in, leading to lost cards');
   assert.equal(r.code, 0, r.err);

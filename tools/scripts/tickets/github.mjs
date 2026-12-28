@@ -150,8 +150,8 @@ export const findMarked = (comments, kind, id) =>
   comments.find((c) => c.body?.includes(marker(kind, id)));
 
 /**
- * The full risk register (full-register.mjs), found by the marker its text starts with or by its title.
- * It repeats other tickets' words, so the duplicate finder leaves it out.
+ * The full risk register (full-register.mjs) repeats other tickets' words, so the duplicate finder leaves
+ * it out, by the marker its text starts with or by its title.
  */
 export const FULL_REGISTER = {
   kind: 'full-register',

@@ -315,11 +315,11 @@ const checkDecided = (entry, at, fail, registerIds) => {
     );
   else if (
     !/"[^"]+"|“[^”]+”/.test(decided) ||
-    !/\d{4}-\d{2}-\d{2}/.test(decided)
+    !decided.match(/\d{4}-\d{2}-\d{2}/g)?.every(isDate)
   )
     fail(
       where,
-      "Decided must be a decision id from docs/decisions/register.md, or the owner's exact words in quotes with the date (YYYY-MM-DD)",
+      "Decided must be a decision id from docs/decisions/register.md, or the owner's exact words in quotes with the date (a real date, YYYY-MM-DD)",
     );
 };
 
