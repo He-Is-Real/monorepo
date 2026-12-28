@@ -3,7 +3,7 @@
 Every risk that still applies, open or decided, and every bug the owner has accepted: one table, one row each,
 which scrolls sideways. A bug nobody has accepted is only in its private ticket, never here.
 
-Next id: RISK-015 (last added: RISK-014 Reload drops an unsaved first name and description)
+Next id: RISK-016 (last added: RISK-015 Security risk, details in project#289)
 
 ## Contents
 
@@ -35,6 +35,7 @@ Next id: RISK-015 (last added: RISK-014 Reload drops an unsaved first name and d
 | <a id="risk-010"></a>RISK-010 | Security risk, details in project#281 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#281 | |
 | <a id="risk-011"></a>RISK-011 | Security risk, details in project#282 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#282 | |
 | <a id="risk-012"></a>RISK-012 | Security risk, details in project#287 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#287 | |
+| <a id="risk-015"></a>RISK-015 | Security risk, details in project#289 | | | | | | | | accepted | | security | indefinite | 2026-12-27 | 2026-12-27 | project#289 | |
 
 ## Who decides
 

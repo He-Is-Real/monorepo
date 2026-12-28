@@ -113,7 +113,8 @@ How it works:
   (https://www.first.org/epss/) of 10% or more also qualifies, unless we can show that our use is not
   affected. Any other CVE is not enough: many reported CVEs are not exploitable in our use. Use a
   release candidate, beta, nightly or other pre-release only when no stable release fixes such a
-  break or vulnerability; pre-releases change and break without notice.
+  break or vulnerability; pre-releases change and break without notice. Every new version waits seven days
+  after its release; only a security fix we need skips the wait (CONTRIBUTING.md, "Dependency updates").
 
 ## Tests
 

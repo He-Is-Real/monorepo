@@ -18,11 +18,11 @@
   rebaseWhen: 'conflicted',
   pin: { rebaseWhen: 'conflicted' },
 
-  // Every update waits until its release is three days old, so a bad or hijacked release has time
+  // Every update waits until its release is seven days old, so a bad or hijacked release has time
   // to be pulled. Security fixes don't wait (vulnerabilityAlerts' own default, applied over every
   // rule). Releases Renovate can't date (distroless digests on gcr.io) are held, not let through
   // (Renovate's default since 42): they wait under "Pending Status Checks" on the dashboard.
-  minimumReleaseAge: '3 days',
+  minimumReleaseAge: '7 days', // the same as pnpm-workspace.yaml, which also covers indirect npm packages (SFD-7)
 
   // Minor, patch and digest updates merge themselves through GitHub's auto-merge once the required
   // `main` check passes. Majors wait on the Dependency Dashboard until someone ticks them.
@@ -281,7 +281,7 @@
       matchUpdateTypes: ['minor', 'patch', 'pin', 'digest'],
       groupName: 'GitHub Actions',
       groupSlug: 'github-actions',
-      // The three-day wait can't catch a re-pointed tag: a digest is aged by its version's release
+      // The seven-day wait can't catch a re-pointed tag: a digest is aged by its version's release
       // date, and Renovate can't see a tag being force-pushed (docs: "Minimum Release Age"). These
       // actions run in workflows that sign in to Google, so none of their updates merge on their
       // own; a person checks the PR.
