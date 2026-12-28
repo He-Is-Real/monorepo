@@ -80,7 +80,7 @@ test('of the menu, footer and Donate links, only Stories and Share are fetched w
   expect([...preloads].sort()).toEqual(['/share', '/stories']);
 });
 
-test('the staff menu’s links and the Admin link are not fetched when they come into view, only when pointed at (REQ-LIM-032)', async ({
+test('the logo, the staff menu’s links and the Admin link are not fetched when they come into view, only when pointed at (REQ-LIM-032)', async ({
   page,
 }) => {
   await page.addInitScript(
@@ -95,15 +95,16 @@ test('the staff menu’s links and the Admin link are not fetched when they come
   await comeIntoView(
     (await openMenu(page)).getByRole('link', { name: 'Admin' }),
   );
-  const staff = () =>
-    [...preloads].filter((path) => /^\/(admin|moderation)/.test(path));
-  expect(staff()).toEqual([]);
+  await expect(page.locator('header a[href="/"]').first()).toBeInViewport();
+  const others = () =>
+    [...preloads].filter((path) => !['/share', '/stories'].includes(path));
+  expect(others()).toEqual([]);
 
   if (isPhone(page)) await page.keyboard.press('Escape');
   const themes = staffMenu.getByRole('link', { name: 'Themes' });
   if (isPhone(page)) await themes.dispatchEvent('touchstart');
   else await themes.hover();
-  await expect.poll(staff).toEqual(['/admin/themes']);
+  await expect.poll(others).toEqual(['/admin/themes']);
 });
 
 test('pointing at a link, reaching it with the keyboard and starting to tap it each fetch its page (REQ-LIM-032)', async ({

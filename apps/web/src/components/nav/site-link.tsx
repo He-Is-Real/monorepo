@@ -9,7 +9,7 @@ const FETCHED_IN_VIEW = ['/stories', '/share'];
 
 /**
  * A link of the site's menus and footer. Next's Link fetches a page ahead as soon as its link
- * comes into view, and each fetch counts as two requests towards the visitor's page limit
+ * comes into view, and every request of that counts towards the visitor's page limit
  * (proxy.ts), so here only Stories and Share do that. Any other page is fetched once someone
  * points at its link, reaches it with the keyboard or starts to tap it.
  *
