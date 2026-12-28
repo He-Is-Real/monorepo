@@ -6,9 +6,15 @@
 # certificate check and a signed time are only right with the right time.
 [Unit]
 Description=Worker certificate agent: enrol and renew
-Wants=network-online.target
-Requires=time-sync.target worker-identity-prepare.service
+# Wants= for the clock, not Requires=: systemd never starts a unit again when a unit it requires
+# fails, and without this agent the media worker's certificate runs out. ExecStartPre refuses to
+# start without a set clock (as root, `+`: the agent's account may not ask systemd), so Restart=
+# tries the clock again as well.
+Wants=network-online.target time-sync.target
+Requires=worker-identity-prepare.service
 After=network-online.target time-sync.target worker-identity-prepare.service
+# It keeps trying for as long as it takes.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -19,6 +25,7 @@ StateDirectoryMode=0700
 RuntimeDirectory=worker-identity
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
+ExecStartPre=+/bin/sh -c '/usr/bin/systemctl is-active --quiet time-sync.target || { echo "worker-identity: the clock is not set yet"; exit 1; }'
 ExecStart=/usr/bin/node-24 /usr/lib/worker-identity/agent.js run
 Restart=always
 RestartSec=30

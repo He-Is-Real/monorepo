@@ -24,8 +24,9 @@
 #    the unit's own setting when a drop-in sets it, else the image's default (true on the Pi, false
 #    on a PC). Nothing secret is written: the secrets are read from Secret Manager by the worker.
 #
-# It refuses, and the unit tries again a minute later, while the machine is not enrolled, the
-# clock is not set, or the certificate is out of date (a long power cut: the agent enrols again).
+# It refuses, and the unit tries again a minute later, while the machine is not enrolled or the
+# certificate is out of date (a long power cut: the agent enrols again). The unit itself has
+# checked that the clock is set.
 set -euo pipefail
 umask 077
 

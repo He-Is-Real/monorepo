@@ -20,6 +20,7 @@ import {
   makeCaCertificate,
   type Signer,
 } from '../index';
+import { IdentityError } from './failure';
 import {
   httpRequestCertificate,
   MAX_TIMER_MS,
@@ -263,6 +264,58 @@ describe('the worker renews its certificate', () => {
     };
   }
 
+  it('never writes the address of the signing service, or any other outside text, when a request fails', async () => {
+    const marker = 'zq-marker';
+    const failures: [RequestCertificate, string][] = [
+      // The real `fetch`: it refuses an address with a sign-in part before it sends anything, and
+      // quotes it.
+      [
+        httpRequestCertificate(
+          `https://user:${marker}@cert-signer.invalid`,
+          async () => 'id-token',
+        ),
+        'no answer from the signing service (the request failed)',
+      ],
+      // Whatever else may reach the log line.
+      [
+        () =>
+          Promise.reject(
+            Object.assign(new TypeError(`https://user:${marker}@x`), {
+              code: 'ECONNRESET',
+            }),
+          ),
+        'unexpected failure, ECONNRESET',
+      ],
+      [
+        () =>
+          Promise.reject(Object.assign(new Error(marker), { code: marker })),
+        'unexpected failure',
+      ],
+      [
+        async () => marker,
+        'the signing service returned something that is not a certificate',
+      ],
+    ];
+    for (const [requestCertificate, code] of failures) {
+      const { pending, timers } = manualTimers();
+      const logs: Record<string, unknown>[] = [];
+      const stop = startRenewal({
+        store,
+        requestCertificate,
+        intervalMs: 6 * 3600_000,
+        log: (e) => logs.push(e),
+        timers,
+        now: () => Date.now() + 7 * 3600_000,
+      });
+      await vi.waitFor(() => expect(pending.length).toBe(1));
+      pending.shift()?.();
+      await vi.waitFor(() => expect(logs).toHaveLength(1));
+      stop();
+      expect(logs[0]).toMatchObject({ step: 'identity_renewal_failed', code });
+      expect(JSON.stringify(logs)).not.toContain(marker);
+    }
+  });
+
   it('renews before a certificate that is shorter than the interval expires, and retries before it does', async () => {
     // A 4-hour certificate, but renewal every 6 hours: due at the start of its last quarter.
     const short = p256();
@@ -408,6 +461,76 @@ describe('the request to the signing service', () => {
     } as never);
     return urls[0];
   };
+
+  it.each<[string, () => Promise<string>, () => Promise<Response>, string]>([
+    [
+      'Google refuses the ID token',
+      () => Promise.reject(Object.assign(new Error('zq'), { status: 403 })),
+      async () => new Response('zq'),
+      'Google gave no ID token for the signing service (it answered 403)',
+    ],
+    [
+      'Google can’t be reached',
+      () =>
+        Promise.reject(Object.assign(new Error('zq'), { code: 'ENOTFOUND' })),
+      async () => new Response('zq'),
+      'Google gave no ID token for the signing service (the request failed, ENOTFOUND)',
+    ],
+    [
+      'Google doesn’t answer in time',
+      () =>
+        Promise.reject(
+          Object.assign(new Error('zq'), { code: 'TimeoutError' }),
+        ),
+      async () => new Response('zq'),
+      'Google gave no ID token for the signing service (no answer in time)',
+    ],
+    [
+      'the signing service can’t be reached',
+      async () => 'id-token',
+      () =>
+        Promise.reject(
+          new TypeError('zq', {
+            cause: Object.assign(new Error('zq'), { code: 'ECONNREFUSED' }),
+          }),
+        ),
+      'no answer from the signing service (the request failed, ECONNREFUSED)',
+    ],
+    [
+      'the signing service doesn’t answer in time',
+      async () => 'id-token',
+      () => Promise.reject(new DOMException('zq', 'TimeoutError')),
+      'no answer from the signing service (no answer in time)',
+    ],
+    [
+      'the answer stops halfway',
+      async () => 'id-token',
+      async () =>
+        new Response(
+          new ReadableStream({
+            start: (body) => body.error(new DOMException('zq', 'TimeoutError')),
+          }),
+        ),
+      "the signing service's answer broke off (no answer in time)",
+    ],
+    [
+      'the answer holds no certificate',
+      async () => 'id-token',
+      async () => new Response('zq'),
+      'the signing service answered without a certificate',
+    ],
+  ])(
+    'says what failed in our own words, never quoting an answer, when %s',
+    async (_what, idToken, answer, message) => {
+      await expect(
+        httpRequestCertificate(
+          'https://cert-signer.example',
+          idToken,
+          answer as unknown as typeof fetch,
+        )({ csr: 'csr' } as never),
+      ).rejects.toThrow(new IdentityError(message));
+    },
+  );
 
   it('goes to /v1/certificates whether or not the address ends in slashes', async () => {
     expect(await posted('https://cert-signer.example')).toBe(

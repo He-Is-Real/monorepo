@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import {
   REFRESH_RETRY_MS,
   SecretAccessor,
@@ -69,6 +70,54 @@ describe('SecretsService', () => {
       vi.useRealTimers();
     }
   });
+
+  it.each<[string, () => Promise<unknown>, string]>([
+    [
+      'Google refuses',
+      () => Promise.reject(Object.assign(new Error('zq-words'), { code: 7 })),
+      'code 7',
+    ],
+    ['nobody answers', () => new Promise(() => undefined), 'no answer in time'],
+    [
+      'the answer has no value',
+      async () => [{ payload: {} }],
+      'answered without a value',
+    ],
+    [
+      'something else fails',
+      () =>
+        Promise.reject(Object.assign(new Error('zq-words'), { code: 'zq' })),
+      'no code',
+    ],
+  ])(
+    'says in fixed words why a refresh failed, never quoting its message, when %s',
+    async (_what, answer, reason) => {
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      try {
+        const accessSecretVersion = vi
+          .fn()
+          .mockResolvedValueOnce([{ payload: { data: 'good' } }])
+          .mockImplementation(answer);
+        const secrets = new SecretsService(
+          { accessSecretVersion } as unknown as SecretAccessor,
+          'heisreal-dev',
+          20,
+        );
+        const get = () => secrets.get('db-pass', 'latest', { maxAgeMs: 0 });
+        await get();
+        expect(await get()).toBe('good');
+        expect(warn.mock.calls).toEqual([
+          [
+            `Refreshing secret ${NAME} failed (${reason}); keeping the last value`,
+          ],
+        ]);
+      } finally {
+        warn.mockRestore();
+      }
+    },
+  );
 
   it('fails a first read that fails, with nothing cached to fall back on', async () => {
     vi.useFakeTimers();

@@ -30,6 +30,7 @@ import {
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { IdentityError } from './failure';
 
 export function defaultIdentityDir(
   env: NodeJS.ProcessEnv = process.env,
@@ -91,7 +92,8 @@ function pemBlock(pem: string, type: string): string {
   const match = new RegExp(
     `-----BEGIN ${type}-----[A-Za-z0-9+/=\\s]+-----END ${type}-----`,
   ).exec(pem);
-  if (!match) throw new Error(`no ${type.toLowerCase()} in the identity files`);
+  if (!match)
+    throw new IdentityError(`no ${type.toLowerCase()} in the identity files`);
   return `${match[0]}\n`;
 }
 
@@ -193,7 +195,7 @@ export class IdentityStore {
     const certPath = config.cert_configs?.workload?.cert_path;
     const keyPath = config.cert_configs?.workload?.key_path;
     if (!certPath || !keyPath)
-      throw new Error('certificate_config.json is incomplete');
+      throw new IdentityError('certificate_config.json is incomplete');
     const certificate = pemBlock(
       await readFile(certPath, 'utf8'),
       'CERTIFICATE',
