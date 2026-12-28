@@ -859,13 +859,15 @@ test('the last good full register stays when a private field is missing or a tic
   const missing = build(w);
   assert.equal(missing.code, 1);
   assert.match(missing.err, /RISK-002 \(#9\): missing "Score:"/);
-  const noSuchDay = PRIVATE.map((l) =>
-    l.startsWith('- Decided') ? '- Decided: "Yes", 2026-02-31' : l,
-  );
-  w.setState({ issues: [hole(noSuchDay), good] });
-  const badDate = build(w);
-  assert.equal(badDate.code, 1);
-  assert.match(badDate.err, /a real date/);
+  for (const date of ['2026-02-31', '2026-02-289']) {
+    const lines = PRIVATE.map((l) =>
+      l.startsWith('- Decided') ? `- Decided: "Yes", ${date}` : l,
+    );
+    w.setState({ issues: [hole(lines), good] });
+    const badDate = build(w);
+    assert.equal(badDate.code, 1, date);
+    assert.match(badDate.err, /a real date/);
+  }
   w.setState({ issues: [good] });
   const unread = build(w);
   assert.equal(unread.code, 1);

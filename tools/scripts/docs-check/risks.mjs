@@ -315,7 +315,7 @@ const checkDecided = (entry, at, fail, registerIds) => {
     );
   else if (
     !/"[^"]+"|“[^”]+”/.test(decided) ||
-    !decided.match(/\d{4}-\d{2}-\d{2}/g)?.every(isDate)
+    !decided.match(/\d{4,}-\d{2}-\d{2,}/g)?.every(isDate)
   )
     fail(
       where,
