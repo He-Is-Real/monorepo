@@ -130,6 +130,41 @@ test('the camera cut while paused away: Resume keeps what was recorded and goes 
   );
 });
 
+// Chromium 161 crashes when a closing page stops the microphone from inside the camera's `ended`
+// event. Playwright can't see a crash that comes after a test's page closes, so this checks the order.
+test('the camera cut before recording: the microphone is let go only after the camera’s “ended” event (REQ-SHR-157)', async ({
+  page,
+  request,
+}) => {
+  await person(page, request);
+  await imitate(page);
+  await toUpload(page);
+  await page.getByRole('button', { name: 'Record now' }).click();
+  await page.getByRole('button', { name: 'Turn on camera' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Record', exact: true }),
+  ).toBeEnabled();
+  const microphone = () =>
+    page.evaluate(() => {
+      const { __streams } = window as unknown as { __streams: MediaStream[] };
+      return __streams[__streams.length - 1].getAudioTracks()[0].readyState;
+    });
+  const duringEvent = await page.evaluate(async () => {
+    const { __streams } = window as unknown as { __streams: MediaStream[] };
+    const stream = __streams[__streams.length - 1];
+    const [camera] = stream.getVideoTracks();
+    const [microphone] = stream.getAudioTracks();
+    camera.stop();
+    camera.dispatchEvent(new Event('ended'));
+    // Microtasks the event queued run here: they are still too soon.
+    await Promise.resolve();
+    return microphone.readyState;
+  });
+  expect(duringEvent).toBe('live');
+  await expect(page.getByText('Your camera turned off.')).toBeVisible();
+  await expect.poll(microphone).toBe('ended');
+});
+
 test('the camera cut before recording asks for it again (REQ-SHR-157)', async ({
   page,
   request,

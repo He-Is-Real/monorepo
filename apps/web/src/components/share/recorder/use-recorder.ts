@@ -307,10 +307,13 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       away: () => {
         if (at === 'recording') pause(true);
       },
-      ended: () => {
-        if (at === 'ready') drop({ at: 'intro', cameraOff: true });
-        else stop('camera');
-      },
+      // In a task after the event, never in it (a microtask is too soon): Chromium 161 crashes
+      // when a closing page stops one track from inside the other's `ended`.
+      ended: () =>
+        setTimeout(() => {
+          if (at === 'ready') drop({ at: 'intro', cameraOff: true });
+          else stop('camera');
+        }),
     });
   }, [live, at, pause, stop, drop]);
 
