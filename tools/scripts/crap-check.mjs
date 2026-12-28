@@ -150,6 +150,15 @@ async function changedFunctions(files, base) {
   return { all, touched };
 }
 
+/** The Vitest config behind a project's target, or undefined when it has none. */
+const configOf = (project, target) =>
+  ['apps', 'libs']
+    .map(
+      (d) =>
+        `${d}/${project}/vitest${target === UNIT ? '' : '.integration'}.config.mts`,
+    )
+    .find((config) => existsSync(join(repo, config)));
+
 /** Runs one stage → { passed, coverage }, coverage from the projects whose tests passed. */
 function runStage({ target, projects }) {
   const r = spawnSync(
@@ -166,11 +175,8 @@ function runStage({ target, projects }) {
     { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 },
   );
   if (r.status !== 0) console.log(r.stdout + r.stderr);
-  const suffix = target === UNIT ? '' : '.integration';
   const coverage = projects
-    .flatMap((p) => ['apps', 'libs'].map((d) => `${d}/${p}`))
-    .map((d) => `${d}/vitest${suffix}.config.mts`)
-    .filter((config) => existsSync(join(repo, config)))
+    .map((p) => configOf(p, target))
     .map((config) => join(repo, coverageFolder(config), 'coverage-final.json'))
     .filter(existsSync)
     .map((f) => JSON.parse(readFileSync(f, 'utf8')));
@@ -198,7 +204,7 @@ async function check(base) {
   let left = over(new Map());
   if (left.length === 0) {
     console.log(
-      `CRAP: ${touched.size} changed functions, all simple enough without running tests.`,
+      `CRAP: ${touched.size} changed function(s), all simple enough without running tests.`,
     );
     return 0;
   }
@@ -229,10 +235,15 @@ async function check(base) {
       ),
     );
     const runs = [];
-    for (const stage of stages(source, dependents)) {
+    for (const { target, projects } of stages(source, dependents)) {
+      const stage = {
+        target,
+        projects: projects.filter((p) => configOf(p, target)),
+      };
+      if (stage.projects.length === 0) continue;
       if (!left.some((r) => isScoredSource(r.file))) break;
       console.log(
-        `CRAP: ${left.length} complex functions to check; ${stage.target} of ${stage.projects.join(', ')}...`,
+        `CRAP: checking ${left.length} complex function(s); ${stage.target} of ${stage.projects.join(', ')}...`,
       );
       const result = runStage(stage);
       passed &&= result.passed;
@@ -251,7 +262,7 @@ async function check(base) {
   console.log(
     left.length > 0
       ? `CRAP: ${left.length} over the limit. Split each, test it at the right level, or raise its ceiling with a reason in ${EXCEPTIONS}.`
-      : `CRAP: ${touched.size} changed functions, all within the limit.`,
+      : `CRAP: ${touched.size} changed function(s), all within the limit.`,
   );
   if (!passed) {
     console.log('CRAP: some tests failed, so their coverage is missing above.');
