@@ -11,6 +11,7 @@ import { FavouritesList } from '@/components/favourites/favourites-list';
 import {
   type BrowseFilters,
   browseHref,
+  defaultSort,
   FAVOURITES_PARAM,
   favouritesOn,
 } from '@/lib/browse-query';
@@ -131,7 +132,7 @@ export function BrowseView({
     return () => watch.disconnect();
   }, [open]);
 
-  const defaultSort = query.q ? 'relevance' : 'latest';
+  const usualSort = defaultSort(query.q);
   const keep = { favourites: on };
   const chosen: Chosen[] = [
     // One chip per chosen theme, each taking only that theme off.
@@ -152,12 +153,12 @@ export function BrowseView({
           },
         ]
       : []),
-    ...(query.sort !== defaultSort
+    ...(query.sort !== usualSort
       ? [
           {
             key: 'sort',
             label: SORT_LABELS[query.sort],
-            href: browseHref({ ...query, sort: defaultSort }, keep),
+            href: browseHref({ ...query, sort: usualSort }, keep),
           },
         ]
       : []),
@@ -175,7 +176,7 @@ export function BrowseView({
     q: query.q,
     themes: [],
     format: null,
-    sort: defaultSort,
+    sort: usualSort,
   });
 
   const filters = (

@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-091
+Next id: REQ-BRW-092
 
 ## Contents
 
@@ -34,6 +34,7 @@ Next id: REQ-BRW-091
 - **REQ-BRW-011** A chosen theme that does not exist (deleted, or never existed) filters nothing; the other chosen themes still filter. [RQ-96]
 - **REQ-BRW-012** At most 10 themes filter at once, and the API refuses more. With 10 chosen, another stays unchosen and a note near the themes says "You can choose up to 10 themes.", read out by screen readers, until a theme is taken off. [J-2026-11-21-BRW]
 - **REQ-BRW-013** Sort is a set of radio buttons. [J-2026-11-20-BRW]
+- **REQ-BRW-091** When a Visitor or Signed-in person starts a new search, the stories are in "Best match" order, unless they chose another sort. Going back to "Latest first" while there is no search does not count as choosing it. [BWF4]
 - **REQ-BRW-016** What is chosen (each theme, the format, a sort other than the default, "Favourites only") shows under the search box as chips, each removed with one tap, plus "Clear all", which keeps the search. [BS-1]
 
 ## Browse layout
