@@ -66,9 +66,9 @@ export function workerSettings(
 ): WorkerSettings {
   const project = setting(env, 'GCP_PROJECT', NAME);
   const account = setting(env, 'MEDIA_WORKER_ACCOUNT');
-  const writerUrl = new URL(setting(env, 'RESULT_WRITER_URL'));
-  if (writerUrl.protocol !== 'https:') {
-    throw new StartError('RESULT_WRITER_URL must be https');
+  const writerUrl = URL.parse(setting(env, 'RESULT_WRITER_URL'));
+  if (writerUrl?.protocol !== 'https:') {
+    throw new StartError('RESULT_WRITER_URL must be an https address');
   }
   const library = setting(env, 'BUNNY_STREAM_LIBRARY_ID', LIBRARY);
   const keySecret = setting(env, 'BUNNY_STREAM_READONLY_KEY_SECRET', NAME);

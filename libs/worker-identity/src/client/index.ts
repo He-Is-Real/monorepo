@@ -4,6 +4,7 @@
  * certificate agent in the worker image (apps/worker-agent). A subpath of its own, so the signing
  * services don't bundle google-auth-library's client code they never call.
  */
+export * from './failure';
 export * from './google';
 export * from './renewal';
 export * from './store';

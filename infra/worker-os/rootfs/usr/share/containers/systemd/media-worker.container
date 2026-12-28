@@ -9,7 +9,7 @@
 # media-worker-start.service). A PC's image does not enable that path, so a PC takes no job until a
 # person runs `systemctl start media-worker` (CWA-44).
 # Before each start,
-# media-worker-prepare (as root) checks the clock is set and the certificate is in date, copies
+# the clock must be set, and media-worker-prepare (as root) checks the certificate is in date, copies
 # the certificate the agent keeps into /run/media-worker/identity for this container to read, and
 # writes its settings from what the machine learned at enrolment (CWA-24). The worker never
 # renews the certificate: the agent does (IDENTITY_RENEWAL=agent).
@@ -20,8 +20,10 @@
 # Environment=TRANSCRIBE_ENABLED=true (or false); the command is in docs/runbooks/worker-os.md.
 [Unit]
 Description=Media worker (every media job; transcription per TRANSCRIBE_ENABLED)
-Wants=network-online.target
-Requires=time-sync.target
+# Wants= for the clock, not the Requires= other units use: systemd never starts a unit again when a
+# unit it requires fails. The first ExecStartPre below refuses to start without a set clock
+# (CWA-28), so Restart= tries the clock again as well.
+Wants=network-online.target time-sync.target
 After=network-online.target time-sync.target worker-identity.service
 # It keeps trying, once a minute, for as long as it takes (a certificate that ran out, no network).
 StartLimitIntervalSec=0
@@ -52,6 +54,7 @@ Environment=XDG_STATE_HOME=/var/lib/media-worker
 EnvironmentFile=/run/media-worker/worker.env
 
 [Service]
+ExecStartPre=/bin/sh -c '/usr/bin/systemctl is-active --quiet time-sync.target || { echo "media-worker: the clock is not set yet"; exit 1; }'
 ExecStartPre=/usr/libexec/worker-os/media-worker-prepare
 # MEDIA_WORKER_UID and _GID for the container's user, written by media-worker-prepare.
 EnvironmentFile=-/run/media-worker/unit.env

@@ -57,9 +57,11 @@ export async function workerIdentity(
       `IDENTITY_RENEW_HOURS must be more than 0 and at most ${Math.floor(MAX_TIMER_MS / 3600_000)}`,
     );
   }
-  const signer = new URL(info.signerUrl);
-  if (signer.protocol !== 'https:')
-    throw new StartError('the signing service must be https');
+  const signer = URL.parse(info.signerUrl);
+  if (signer?.protocol !== 'https:')
+    throw new StartError(
+      "the signing service's address (signerUrl in identity.json) must be https",
+    );
   const stop = startRenewal({
     store,
     requestCertificate: httpRequestCertificate(info.signerUrl, () =>

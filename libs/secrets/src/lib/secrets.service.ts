@@ -1,6 +1,7 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
-import { accessSecret } from './read-secret';
+import { accessSecret, NoPayloadError } from './read-secret';
+import { TimeoutError } from './timeout';
 
 export const SECRET_MANAGER_CLIENT = Symbol('SECRET_MANAGER_CLIENT');
 export const SECRETS_PROJECT = Symbol('SECRETS_PROJECT');
@@ -28,6 +29,14 @@ export type SecretAccessor = Pick<
   SecretManagerServiceClient,
   'accessSecretVersion'
 >;
+
+/** Why a refresh failed: a fixed word of ours, or the error's number. */
+function refreshFailure(err: unknown): string {
+  if (err instanceof TimeoutError) return 'no answer in time';
+  if (err instanceof NoPayloadError) return 'answered without a value';
+  const { code } = Object(err) as { code?: unknown };
+  return typeof code === 'number' ? `code ${code}` : 'no code';
+}
 
 /**
  * Reads secrets from Google Cloud Secret Manager.
@@ -86,10 +95,9 @@ export class SecretsService {
         throw err;
       }
       // A refresh that fails keeps the last good value, and is tried again shortly. The line
-      // has the error's number (gRPC, HTTP), never its message.
-      const { code } = Object(err) as { code?: unknown };
+      // has our own word for the reason or the error's number (gRPC, HTTP), never its message.
       this.logger.warn(
-        `Refreshing secret ${name} failed (${typeof code === 'number' ? `code ${code}` : 'no code'}); keeping the last value`,
+        `Refreshing secret ${name} failed (${refreshFailure(err)}); keeping the last value`,
       );
       if (current) {
         this.cache.set(name, {

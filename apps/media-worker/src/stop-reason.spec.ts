@@ -55,6 +55,15 @@ describe('why the worker stopped', () => {
       { code: 'failed_in_running', error: { type: 'string' } },
     ],
     [
+      'an address the network cannot find',
+      Object.assign(new Error(MARKER), { code: 'ENOTFOUND' }),
+      'secrets',
+      {
+        code: 'failed_in_secrets',
+        error: { type: 'Error', code: 'ENOTFOUND' },
+      },
+    ],
+    [
       'a system error',
       Object.assign(new Error(MARKER), { code: 'ENOENT' }),
       'sign_in',

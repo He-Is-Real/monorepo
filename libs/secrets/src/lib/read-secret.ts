@@ -11,6 +11,11 @@ export interface SecretVersionReader {
   >;
 }
 
+/** Secret Manager answered, but with no value. */
+export class NoPayloadError extends Error {
+  override readonly name = 'NoPayloadError';
+}
+
 /** The text of one secret version (`projects/…/secrets/…/versions/…`), or an error. */
 export async function accessSecret(
   client: SecretVersionReader,
@@ -24,7 +29,7 @@ export async function accessSecret(
   );
   const data = response.payload?.data;
   if (data === undefined || data === null) {
-    throw new Error(`Secret ${name} has no payload`);
+    throw new NoPayloadError(`Secret ${name} has no payload`);
   }
   return typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
 }

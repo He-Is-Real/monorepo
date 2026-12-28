@@ -47,7 +47,9 @@ A machine runs the image whole and replaces it whole to update (CWA-13). On top 
 - **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
   to the right time. A unit that needs the time says `Requires=time-sync.target` and
   `After=time-sync.target`; that target waits, with no time limit, until the clock is set. If
-  setting it fails (chronyd not running, say), the target fails and those units stay stopped.
+  setting it fails (chronyd not running, say), the target fails and those units stay stopped. The
+  media worker and the certificate agent check the target themselves instead, and try again by
+  themselves (every minute and every 30 seconds).
   While the clock is not set, from 5 minutes after start and then every 30 minutes, the journal
   gets the warning "worker-os: cannot get internet time; updates and jobs wait until the clock is
   set from the internet" (CWA-35); `journalctl -t worker-os` shows it. It means the network blocks
@@ -361,10 +363,10 @@ How it is put together:
   representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
 - On the Pi, `media-worker.path` starts it, through `media-worker-start.service`, once enrolment has
   written `/var/lib/worker-identity/environment`. A PC's image does not enable that path. The path never
-  names the worker's own unit: systemd would then start a stopped worker again at once. Both units need
-  the clock set: until it is, neither stays started, and the path tries both again.
-- Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
-  enrolment, the clock and an in-date certificate, then copies only the worker certificate and its
+  names the worker's own unit: systemd would then start a stopped worker again at once.
+- Before each start, the unit waits for the clock check and refuses to go on when the
+  clock is not set. Then `/usr/libexec/worker-os/media-worker-prepare` (as root) refuses without an
+  enrolment and an in-date certificate, and copies only the worker certificate and its
   key from the certificate agent's folder into `/run/media-worker/identity`, in memory. It reads
   them as the agent's account and never through a symlink, so that account can never make root
   copy a file it could not read itself. It writes the worker's settings from what the machine
@@ -381,8 +383,8 @@ How it is put together:
   `/var/lib/media-worker`. The container may use up to 90% of the machine's memory; it is slowed
   from 80%, and stopped before the agent or the shell in a shortage.
 - A worker that stops, or fails while starting, starts again a minute later, for as long as it takes.
-  A start that never began because waiting for the clock failed is different: the Pi waits for the clock
-  again at once and starts the worker when it is set; on a PC, start it again by hand.
+  A clock that is not set counts as a failed start, on both machines. `systemctl stop media-worker`
+  ends the tries too.
 
 The commands, at the machine's console or through `tools/scripts/worker-shell.sh <machine> '<command>'`:
 
@@ -406,6 +408,7 @@ first served: to reproduce a bug on the PC with a given job, stop the Pi's worke
 | What you see                                                                                     | Means, and what to do                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `systemctl status media-worker` says "inactive (dead)" on a PC                                   | As it should be (CWA-44); start it by hand above.                                                                                                                                        |
+| "media-worker: the clock is not set yet" every minute                                            | The machine cannot set its clock ("What is built", Clock). The worker starts by itself within a minute of the clock being set.                                                           |
 | "media-worker: not enrolled yet" every minute                                                    | Not enrolled ("Enrolment"). It starts by itself within a minute of enrolment.                                                                                                            |
 | "media-worker: the certificate is out of date"                                                   | The machine was off longer than the certificate lasts; the agent enrols again by itself (`journalctl -u worker-identity`), and the worker starts within a minute after.                  |
 | "media-worker: refusing /var/lib/worker-identity/…: not a regular file owned by worker-identity" | Something other than the agent changed its folder. Do not fix the file by hand: write the disk file again and enrol again (CWA-12).                                                      |

@@ -9,6 +9,7 @@
  * sidecar (Go) alike, through GOOGLE_APPLICATION_CREDENTIALS.
  */
 import { ExternalAccountClient } from 'google-auth-library';
+import { IdentityError } from './failure';
 import type { IdentityInfo } from './store';
 
 export function credentialConfig(
@@ -79,7 +80,7 @@ export function idTokens(
       });
     const res = await ask().catch(ask);
     const token = res.data.token;
-    if (!token) throw new Error('IAM Credentials returned no ID token');
+    if (!token) throw new IdentityError('IAM Credentials returned no ID token');
     cache.set(audience, { token, expires: expiry(token) });
     return token;
   };

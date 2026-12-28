@@ -19,6 +19,7 @@ import {
 import { MAX_TRIES } from '@heisreal/logging';
 import { retryLimitFields } from '@heisreal/logging/event';
 import { renewalRequest, type RenewalRequest } from '../index';
+import { errorCode, IdentityError, requestFailure } from './failure';
 import type { IdentityStore } from './store';
 
 /** Sends a renewal to the signing service and returns the new certificate (PEM). */
@@ -69,6 +70,25 @@ async function nextKey(
   return next;
 }
 
+function readCertificate(pem: string): X509Certificate {
+  try {
+    return new X509Certificate(pem);
+  } catch {
+    throw new IdentityError(
+      'the signing service returned something that is not a certificate',
+    );
+  }
+}
+
+/** Why a renewal failed: our own words, or for anyone else's error no more than a known code. */
+function renewalFailure(err: unknown): string {
+  if (err instanceof IdentityError) return err.message;
+  const code = errorCode(err);
+  return code === undefined
+    ? 'unexpected failure'
+    : `unexpected failure, ${code}`;
+}
+
 /** Renews once. Returns the new certificate's expiry. */
 export async function renewOnce(
   store: IdentityStore,
@@ -85,7 +105,7 @@ export async function renewOnce(
     ),
   );
   // Use it only if it is what we asked for: our authority, our name, our new key.
-  const cert = new X509Certificate(pem);
+  const cert = readCertificate(pem);
   const ca = new X509Certificate(await store.ca());
   const sameKey = spki(cert.publicKey).equals(spki(next.publicKey));
   if (
@@ -93,7 +113,7 @@ export async function renewOnce(
     cert.subject !== currentCert.subject ||
     !sameKey
   ) {
-    throw new Error(
+    throw new IdentityError(
       'the signing service returned a certificate we did not ask for',
     );
   }
@@ -139,8 +159,8 @@ const realTimers: Timers = {
 
 /**
  * Renews when due (renewalDue). On failure: one log line, then again after 1, 2, 4 … up to 30
- * minutes, sooner if the certificate would expire first (retryWait). Never logs a key or
- * certificate. Refuses an interval Node's timers can't hold (MAX_TIMER_MS).
+ * minutes, sooner if the certificate would expire first (retryWait). Never logs a key, a
+ * certificate or the text of anyone else's error (renewalFailure). Refuses an interval Node's timers can't hold (MAX_TIMER_MS).
  */
 export function startRenewal(options: {
   store: IdentityStore;
@@ -208,7 +228,7 @@ export function startRenewal(options: {
             })
           : {}),
         step: 'identity_renewal_failed',
-        code: err instanceof Error ? err.message : 'error',
+        code: renewalFailure(err),
         // No readable certificate: say so through expiresAt only.
         expiresAt:
           validTo === undefined ? 'unknown' : new Date(validTo).toISOString(),
@@ -259,9 +279,12 @@ export function httpRequestCertificate(
 ): RequestCertificate {
   const url = `${withoutTrailingSlashes(signerUrl)}/v1/certificates`;
   return async (request) => {
-    // startRenewal logs an error's message, so every error here is in our own words.
-    const token = await idToken().catch(() => {
-      throw new Error('Google gave no ID token for the signing service');
+    const token = await idToken().catch((err: unknown) => {
+      const why =
+        err instanceof IdentityError ? err.message : requestFailure(err);
+      throw new IdentityError(
+        `Google gave no ID token for the signing service (${why})`,
+      );
     });
     const res = await fetcher(url, {
       method: 'POST',
@@ -273,19 +296,27 @@ export function httpRequestCertificate(
       body: JSON.stringify(request),
       redirect: 'error',
       signal: AbortSignal.timeout(30_000),
+    }).catch((err: unknown) => {
+      // `fetch` can quote the address, sign-in part included.
+      throw new IdentityError(
+        `no answer from the signing service (${requestFailure(err)})`,
+      );
     });
     if (res.status === 403) {
       // The service doesn't say why (its log does): expired, cancelled, or not the newest.
-      throw new Error(
+      throw new IdentityError(
         "the signing service refused this machine's certificate (403): if the name wasn't cancelled, another copy of it may have renewed first; cancel the name and enrol a new one (docs/runbooks/media.md, Worker identity)",
       );
     }
-    if (!res.ok) throw new Error(`the signing service answered ${res.status}`);
+    if (!res.ok)
+      throw new IdentityError(`the signing service answered ${res.status}`);
     const body = (await res.json().catch(() => null)) as {
       certificate?: unknown;
     } | null;
     if (typeof body?.certificate !== 'string') {
-      throw new Error('the signing service answered without a certificate');
+      throw new IdentityError(
+        'the signing service answered without a certificate',
+      );
     }
     return body.certificate;
   };

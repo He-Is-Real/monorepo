@@ -5,10 +5,9 @@
 [Unit]
 Description=Start the media worker (once the machine is enrolled)
 ConditionPathExists=/var/lib/worker-identity/environment
-# As the worker's own unit requires it. While the clock can't be set, this unit fails too instead
-# of staying active, so the path starts both again until the clock is right.
-Requires=time-sync.target
-After=time-sync.target
+# Never add a Requires= or a start that can fail: when this unit fails, the path starts it again at
+# once, and after a few rounds systemd stops both for good (start-limit-hit, trigger-limit-hit).
+# Waiting for the clock and trying again belong to the worker's own unit.
 Wants=media-worker.service
 
 [Service]
