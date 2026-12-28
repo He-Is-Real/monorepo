@@ -24,8 +24,10 @@ The open work is the tickets in the private `project` repository:
 - A bug's ticket says how bad it is on the scales in `docs/risks/register.md`, in this form:
   `**Severity:** 5 × probability 1 = 5, Medium`. Score an older ticket that says only High, Medium or Low when
   you work on it.
-- A Critical, High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low
-  bug is a ticket on its own.
+- Every bug joins the "Bugs" EPIC in `project` as a sub-issue, whatever its score. Never put one in a feature
+  EPIC, and never reopen a finished feature EPIC for one: `pnpm delivery-status` leaves it out and asks you to
+  move it. An EPIC holds 100 tickets; when "Bugs" is full, take out closed ones.
+- Fix a bug in a feature that is still being built as part of that work, before its ticket closes.
 - A bug is written only in its ticket, never in the public risk register. When the owner accepts one, it gets
   an entry in `docs/risks/register.md`, and its ticket closes as "not planned" with a link to that entry.
 - A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on

@@ -183,7 +183,54 @@
     // Node majors are chosen by hand, LTS only (24 now), wherever Node is pinned: .nvmrc,
     // package.json engines, mise.toml and the Docker base image. Patches and minors still flow.
     {
-      matchDepNames: ['node', 'nodejs'],
+      matchDepNames: ['node', 'nodejs', 'docker.io/library/node'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // Majors our other tools don't accept yet, so there is nothing to approve. Remove a name when its
+    // blocker goes. `enabled: false`, never `allowedVersions`: a security fix overrides the first and
+    // still arrives, but a version cap would hide it.
+    // - typescript 7: Nx 24 takes 5.9 or 6 (`npm view @nx/js peerDependencies.typescript`) and
+    //   typescript-eslint less than 6.1.
+    // - eslint 10: the latest eslint-plugin-react (7.37), eslint-plugin-import (2.32) and
+    //   eslint-plugin-jsx-a11y (6.10) stop at 9, and the first fails on 10 (its issue 3977).
+    // - webpack-cli 8: @nx/webpack 24 takes 5 to 7.
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['typescript', 'eslint', '@eslint/js', 'webpack-cli'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // pnpm-workspace.yaml's glob override is a security floor for jest's own copy, not a dependency
+    // of ours: a newer major would only move jest further from the glob it was written for.
+    {
+      matchManagers: ['npm'],
+      matchDepNames: ['glob@>=13.0.5 <14.0.6'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // Fedora publishes the next release's tag months before that release is stable, and nothing in
+    // the tag says so. The worker machines' base moves to a new Fedora by hand, once it is released
+    // (infra/worker-os/Containerfile). New digests of the release in use still flow.
+    {
+      matchPackageNames: ['registry.fedoraproject.org/fedora-bootc'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // The stand-in for Dapr's sidecar uses the Google client library daprd itself is built with
+    // (apps/media-worker/compat/go-auth/main.go), so it moves by hand with the daprd image.
+    {
+      matchManagers: ['gomod'],
+      matchFileNames: ['apps/media-worker/compat/go-auth/**'],
+      matchPackageNames: ['cloud.google.com/go/auth'],
+      enabled: false,
+    },
+    // The runners pinned to Ubuntu 24.04 LTS stay there: Prowler's lock file needs its Python 3.12
+    // (cloud-posture.yml), and 26.04's own Skopeo, which would publish the worker machines' images
+    // (worker-os.yml), is a pre-release (1.21.0-dev).
+    {
+      matchManagers: ['github-actions'],
+      matchDepNames: ['ubuntu'],
       matchUpdateTypes: ['major'],
       enabled: false,
     },
@@ -355,6 +402,15 @@
       matchManagers: ['kustomize'],
       dependencyDashboardApproval: true,
       automerge: false,
+    },
+    // google/cloud-sdk's slim image has no python3 from 592 on, and the database's readiness check,
+    // migrations and backup all run it (infra/k8s/surrealdb/base). Remove once they use an image that
+    // has it (He-Is-Real/project#288).
+    {
+      matchManagers: ['kustomize'],
+      matchPackageNames: ['google/cloud-sdk'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
     },
   ],
 }

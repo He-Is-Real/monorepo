@@ -6,6 +6,7 @@
 // - This repository is public. Print only a feature EPIC's title, sentence, status and percentage, and the
 //   titles of its tickets whose one category is feature. Any other ticket is only counted, and an EPIC of
 //   another category never appears.
+// - A ticket labelled bug is left out, so a bug never changes a feature's percentage. Bugs sit in the Bugs EPIC.
 // - A ticket closes when its pull request merges, after this script ran. So the tickets named as arguments,
 //   and those in a "Closes He-Is-Real/project#<number>" line of this branch's commits, count as done already.
 import { execFileSync } from 'node:child_process';
@@ -80,13 +81,17 @@ const sentence = (epic) =>
     .match(/^#+ What it gives people\n+([^\n#].*)$/m)?.[1]
     .trim();
 
+const isBug = (issue) => issue.labels.nodes.some((l) => l.name === 'bug');
+
 const cancelled = (issue) =>
   issue.state === 'CLOSED' &&
   ['NOT_PLANNED', 'DUPLICATE'].includes(issue.stateReason);
 
 /** An EPIC's status, the percentage of its tickets that are done, and its tickets in two lists. */
 function progress(epic, closing) {
-  const tickets = epic.subIssues.nodes.filter((t) => !cancelled(t));
+  const tickets = epic.subIssues.nodes.filter(
+    (t) => !cancelled(t) && !isBug(t),
+  );
   const isLeft = (t) => t.state === 'OPEN' && !closing.has(t.number);
   const left = tickets.filter(isLeft);
   const done = tickets.filter((t) => !isLeft(t));
@@ -193,6 +198,15 @@ const silent = epics.filter((e) => category(e) === 'feature' && !sentence(e));
 if (silent.length)
   stop(
     `each feature EPIC needs a "## What it gives people" heading with one sentence under it:${list(silent)}`,
+  );
+
+const misplaced = epics
+  .filter((epic) => category(epic) === 'feature')
+  .flatMap((epic) => epic.subIssues.nodes.filter(isBug));
+if (misplaced.length)
+  // Numbers only: a bug's title can describe a security hole, and output gets pasted into public places.
+  console.warn(
+    `delivery-status: these bugs are in a feature EPIC and are not counted. Move them to the Bugs EPIC: ${misplaced.map((t) => `#${t.number}`).join(', ')}`,
   );
 
 const closing = new Set([...named, ...branchCloses]);

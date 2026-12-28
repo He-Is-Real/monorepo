@@ -151,7 +151,7 @@ test('a ticket that is not purely a feature is counted, never named', () => {
     epic(
       'Mixed',
       ['feature'],
-      [open(2), open(3, 'security'), open(4, 'feature', 'bug'), open(5, 'x')],
+      [open(2), open(3, 'security'), open(4, 'feature', 'qol'), open(5, 'x')],
     ),
     epic(
       'Upkeep',
@@ -171,6 +171,29 @@ test('a ticket that is not purely a feature is counted, never named', () => {
       '1 behind the scenes | ✅ Done',
     ],
   );
+});
+
+test('a bug in a feature EPIC changes nothing on the page, and the script asks to move it', () => {
+  const built = [open(2), done(3)];
+  const bugs = [open(4, 'bug'), open(5, 'feature', 'bug', 'security')];
+  const clean = run([epic('Half', ['feature'], built)]);
+  const mixed = run([epic('Half', ['feature'], [...built, ...bugs])]);
+  assert.equal(mixed.status, 0, mixed.stderr);
+  assert.match(mixed.page, />50%</);
+  assert.equal(mixed.page, clean.page);
+  assert.match(mixed.stderr, /Bugs EPIC: #4, #5\n/);
+  assert.doesNotMatch(mixed.stderr, /Ticket \d/);
+  assert.equal(clean.stderr, '');
+
+  // An open bug does not hold back a finished EPIC.
+  const shut = run([
+    epic('Shut', ['feature'], [done(3), ...bugs], { state: 'CLOSED' }),
+  ]);
+  assert.equal(shut.status, 0, shut.stderr);
+  assert.match(shut.page, /✅ Done<\/td><td>100%/);
+
+  const right = run([epic('Bugs', ['bug'], bugs)]);
+  assert.equal(right.stderr, '');
 });
 
 test('a name with HTML or Markdown signs shows as written', () => {

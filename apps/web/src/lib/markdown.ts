@@ -1,5 +1,4 @@
-import MarkdownIt from 'markdown-it';
-import type Token from 'markdown-it/lib/token.mjs';
+import Markdown, { type MarkdownIt, type Token } from 'markdown-it';
 import { proseClasses } from '@heisreal/web-ui';
 
 // Joel, 2026-10-30; plan 4e: the one Markdown renderer for the legal texts: the privacy
@@ -185,7 +184,7 @@ function shapeBlocksAndMarks(tokens: Token[]) {
       if (c.type === 'code_inline') c.attrSet('class', CLASS.code);
       if (c.type === 'link_open') {
         c.attrSet('class', CLASS.a);
-        if (/^https:/i.test(c.attrGet('href') ?? ''))
+        if (/^https:/i.test(String(c.attrGet('href') ?? '')))
           c.attrSet('rel', 'noreferrer');
       }
     }
@@ -193,7 +192,7 @@ function shapeBlocksAndMarks(tokens: Token[]) {
 }
 
 function create(): MarkdownIt {
-  const md = new MarkdownIt('default', {
+  const md = new Markdown('default', {
     html: false,
     linkify: false,
     typographer: false,

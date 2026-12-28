@@ -16,7 +16,7 @@ Check.
 A bug you saw is yours until it is fixed or has a ticket number. A pull request's notes, a review and a final
 report are not records: nobody reads them after the merge.
 
-Where bugs are written, which EPIC they join and how their questions are asked is in the root `AGENTS.md`.
+Where bugs are written, the EPIC they join and how their questions are asked is in the root `AGENTS.md`.
 
 ## What counts as a bug
 
@@ -51,7 +51,7 @@ it is a bug, however small, and never an "assumption" or an "accepted limitation
    tend to rate too high. Say who meets it, what they do to meet it, and what it costs them.
 5. **Add the label `before real stories`** when it could do serious harm, even if that is unlikely: words or data
    lost, private words seen by others, people misled about money, a law broken, or the site down for hours. Only
-   the owner takes it off an unfixed bug. The ticket still joins its EPIC.
+   the owner takes it off an unfixed bug. The ticket still joins the "Bugs" EPIC.
 6. **Decide when it is fixed.** The first line that fits:
    - The fix needs the owner's approval (root `AGENTS.md`, "The owner decides database, API, behaviour and risk
      changes"): label it `needs human input`, with options
