@@ -325,7 +325,15 @@ function SignedInFlow({
   if (isLoading(loaded)) return <LoadingStory />;
   if (missingDraft) return <DraftMissing />;
   if (loaded.state !== 'ready') {
-    return <LoadFailed onRetry={() => void start()} />;
+    return (
+      <LoadFailed
+        onRetry={() => {
+          // Its words not saved yet have new tries too (REQ-SAV-010).
+          if (addressed.current) personActed(owner, addressed.current);
+          void start();
+        }}
+      />
+    );
   }
   const { account, limits, themes, drafts, askConsent } = loaded;
   if (!account.termsOfUse.upToDate) return <TermsFirst />;
