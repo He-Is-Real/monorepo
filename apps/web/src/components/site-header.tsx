@@ -32,10 +32,13 @@ import {
  * large text (200%) the actions move under the logo, and onto more lines if they need to, rather
  * than off the screen. Phones get a menu button. From 640 px there are two rows (BWF3): 10 px of
  * space above and below the first, a line across the whole window (the links' row reaches out over
- * the header's side padding to draw it), then the links, centred. From 1280 px it's a three-column
- * grid, the links in the middle column of the first row, while the header is at least 78 rem wide:
- * rem grows with the reader's text size, so with large text (200%) the links keep their own row
- * instead of running over the logo.
+ * the header's side padding to draw it), then the links, centred. That row is a grid whose last
+ * column is never narrower than a staff member's "Admin" link and the gap before it (4.25 rem, or 5
+ * rem with the wider gap), whoever is looking, so nothing moves when the link arrives. Where the
+ * text is too large to centre the links beside that room, they sit left of the centre. From 1280 px
+ * it's a three-column grid, the links in the middle column of the first row, while the header is at
+ * least 78 rem wide: rem grows with the reader's text size, so with large text (200%) the links
+ * keep their own row instead of running over the logo.
  * The header is wider than the page (up to 1440 px, like the mockup's full-width nav), so that
  * row has room.
  */
@@ -57,7 +60,7 @@ export function SiteHeader() {
               </span>
             </Link>
           </Text>
-          <NavLinks className="hidden sm:order-last sm:-mx-10 sm:mt-2.5 sm:block sm:basis-[calc(100%+5rem)] sm:border-t sm:border-border sm:px-10 xl:@min-[78rem]:order-none xl:@min-[78rem]:mx-0 xl:@min-[78rem]:mt-0 xl:@min-[78rem]:px-0 xl:@min-[78rem]:col-span-1 xl:@min-[78rem]:col-start-2 xl:@min-[78rem]:row-start-1 xl:@min-[78rem]:justify-self-end xl:@min-[78rem]:border-0" />
+          <NavLinks className="hidden sm:order-last sm:-mx-10 sm:mt-2.5 sm:grid sm:basis-[calc(100%+5rem)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(4.25rem,1fr)] sm:border-t sm:border-border sm:px-2.5 sm:@min-[47rem]:grid-cols-[minmax(0,1fr)_auto_minmax(5rem,1fr)] xl:@min-[78rem]:block xl:@min-[78rem]:order-none xl:@min-[78rem]:mx-0 xl:@min-[78rem]:mt-0 xl:@min-[78rem]:px-0 xl:@min-[78rem]:col-span-1 xl:@min-[78rem]:col-start-2 xl:@min-[78rem]:row-start-1 xl:@min-[78rem]:justify-self-end xl:@min-[78rem]:border-0" />
           <div
             data-header-actions=""
             className="col-start-3 row-start-1 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2"

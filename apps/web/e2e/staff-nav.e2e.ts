@@ -70,8 +70,7 @@ test('the navigation with the Admin link fits, with 44 px targets (REQ-ADM-007)'
     for (const h of heights)
       expect(h, 'a link wraps onto two lines').toBeLessThanOrEqual(44.5);
     // "Admin" sits in the public links' row, so the header is no taller than a non-staff
-    // person's. Every device in the matrix from 640 px has the room; only larger text than the
-    // matrix's wraps it under them (the row's own wrapping, the fallback).
+    // person's. Every device in the matrix from 640 px has the room.
     const t = await tops(nav.locator('li > a'));
     for (const top of t)
       expect(

@@ -41,9 +41,8 @@ const MENU_LINK =
 export function NavLinks({ className = '' }: { className?: string }) {
   const pathname = usePathname() ?? '/';
   // Staff see one "Admin" link after the public links, in the same row and style, once their
-  // role is known (Joel, 2026-11-14; one link in the bar, Joel 2026-11-20). Only where the row
-  // genuinely has no room for it (large text) does it wrap under them, rather than squeezing
-  // every link's words onto two lines.
+  // role is known (Joel, 2026-11-14; one link in the bar, Joel 2026-11-20). In the two-row header
+  // its room is kept free for everyone, so nothing moves when it arrives (REQ-LOOK-053).
   const { links: staff, known } = useStaffNavLinks();
   return (
     <nav
@@ -52,9 +51,9 @@ export function NavLinks({ className = '' }: { className?: string }) {
       data-role-known={known ? '' : undefined}
     >
       <ul
-        // In their own row the public links are centred. Beside the logo (site-header.tsx), the
-        // links line up at its end; they wrap rather than run over it.
-        className="relative mx-auto flex w-fit flex-wrap items-center justify-center gap-x-6 gap-y-0 @min-[47rem]:gap-x-9 xl:@min-[78rem]:mx-0 xl:@min-[78rem]:w-auto xl:@min-[78rem]:justify-end xl:@min-[78rem]:gap-x-7"
+        // In their own row the public links are the grid's middle column (site-header.tsx). Beside
+        // the logo, the links line up at its end; they wrap rather than run over it.
+        className="relative col-start-2 flex flex-wrap items-center justify-center gap-x-6 gap-y-0 @min-[47rem]:gap-x-9 xl:@min-[78rem]:justify-end xl:@min-[78rem]:gap-x-7"
       >
         {NAV_LINKS.map((l) => (
           <li key={l.href}>
@@ -68,12 +67,11 @@ export function NavLinks({ className = '' }: { className?: string }) {
           </li>
         ))}
         {staff.map((l) => (
-          // In a row of their own with room for all (39 rem: 640 px less a scrollbar), "Admin" hangs
-          // off the end of the centred public links, so they don't move when it arrives. With large
-          // text it wraps with them; beside the logo it is one more link in the row.
+          // In the two-row header "Admin" sits in the grid's last column, on the public links' last
+          // line; beside the logo it is one more link in the row.
           <li
             key={l.href}
-            className="whitespace-nowrap @min-[39rem]:absolute @min-[39rem]:left-full @min-[39rem]:ml-6 @min-[47rem]:ml-9 xl:@min-[78rem]:static xl:@min-[78rem]:ml-0"
+            className="absolute bottom-0 left-full ml-6 whitespace-nowrap @min-[47rem]:ml-9 xl:@min-[78rem]:static xl:@min-[78rem]:ml-0"
           >
             <Link
               href={l.href}

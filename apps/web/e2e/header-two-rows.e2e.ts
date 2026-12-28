@@ -197,8 +197,22 @@ test.describe('two-row header', () => {
   });
 
   // The link comes once api-user has said who this is, after the page is on screen.
-  for (const width of WIDTHS)
-    test(`at ${width} px nothing moves when the Admin link appears (REQ-LOOK-053, REQ-ADM-007)`, async ({
+  // With large text the links are on one line at 1216 px and on several in narrower windows.
+  const ARRIVALS: {
+    width: number;
+    largeText?: boolean;
+    scrollbar?: number;
+    oneLine: boolean;
+  }[] = [
+    ...WIDTHS.map((width) => ({ width, oneLine: true })),
+    { width: 640, scrollbar: 17, oneLine: true },
+    { width: 1216, largeText: true, oneLine: true },
+    { width: 640, largeText: true, oneLine: false },
+    { width: 700, largeText: true, oneLine: false },
+    { width: 1024, largeText: true, oneLine: false },
+  ];
+  for (const { width, largeText, scrollbar = 0, oneLine } of ARRIVALS)
+    test(`at ${width} px${largeText ? ' with 200% text' : ''}${scrollbar ? ` with a ${scrollbar} px scrollbar` : ''} nothing moves when the Admin link appears (REQ-LOOK-053, REQ-ADM-007)`, async ({
       page,
     }) => {
       let release: () => void = () => undefined;
@@ -211,10 +225,20 @@ test.describe('two-row header', () => {
         },
       );
       await useSession(page, 'admin-two-rows-held');
+      if (largeText) await enlargeText(page);
       await page.setViewportSize({ width, height: 800 });
       await page.goto(`${WEB_SIGNED_IN_URL}/`);
       await expect(signedInAs(SIGNED_IN_NAME)(page)).toBeVisible();
       await fontsLoaded(page);
+      // Headless browsers draw no scrollbar, so this takes its room from the page. As with a real
+      // one, the window's width (what `sm:` looks at) stays the same.
+      if (scrollbar)
+        await page.addStyleTag({
+          content: `body { margin-right: ${scrollbar}px !important; }`,
+        });
+      expect((await box(page.getByRole('banner'))).width).toBe(
+        width - scrollbar,
+      );
       const places = async () => ({
         header: await box(page.getByRole('banner')),
         share: await box(share(page)),
@@ -235,6 +259,21 @@ test.describe('two-row header', () => {
         nav(page).getByRole('link', { name: 'Admin' }),
       ).toBeVisible();
       expect(await places()).toEqual(before);
+
+      const links: Box[] = [];
+      for (const link of await nav(page).getByRole('link').all())
+        links.push(await box(link));
+      expect(new Set(links.map((l) => l.y)).size === 1, 'one line').toBe(
+        oneLine,
+      );
+      expect(right(links[6]), "Admin's end").toBeLessThanOrEqual(
+        width - scrollbar,
+      );
+      if (!largeText)
+        expect(
+          (links[0].x + right(links[5])) / 2,
+          'the middle of the public links',
+        ).toBeCloseTo((width - scrollbar) / 2, 0);
     });
 
   test('200% text: the links wrap, with Admin after them and nothing off the screen (REQ-LOOK-053, REQ-LOOK-036)', async ({
