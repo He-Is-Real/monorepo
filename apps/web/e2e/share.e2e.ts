@@ -68,7 +68,7 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
         ).json()
       ).requests as { document: string; version: number }[],
     /** Where the person stands with the agreements, changed while the page is open. */
-    agreements: async (set: { terms?: number }) =>
+    agreements: async (set: { terms?: number; testimony?: number }) =>
       expect(
         (
           await request.post(
@@ -1122,6 +1122,231 @@ test.describe('behaviour', () => {
       .click();
     await step(page, 'Write your story');
     await expect(page.getByLabel('Title')).toHaveValue('Still writing');
+  });
+
+  /** Keeps every heading the page shows from its load on, however briefly, in `window.shown`. */
+  const recordHeadings = (page: Page) =>
+    page.addInitScript(() => {
+      const shown = ((window as unknown as { shown: string[] }).shown = []);
+      new MutationObserver(() => {
+        for (const h of document.querySelectorAll('main h2'))
+          if (h.checkVisibility()) shown.push(h.textContent as never);
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
+
+  for (const how of ['Back', 'a reload', 'Continue in My submissions'] as const)
+    test(`opening a draft by ${how} shows “Loading…” until it is ready, never the first step on the way (REQ-SHR-171)`, async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      await recordHeadings(page);
+      await toWrite(page);
+      await field(page, 'Title').fill('Still writing');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+      if (how === 'Back') {
+        await headerLink(page, 'About');
+        await expect(page).toHaveURL(/\/about$/);
+      } else if (how === 'Continue in My submissions') {
+        await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
+        await expect(
+          page.getByRole('heading', { name: 'My submissions' }),
+        ).toBeVisible();
+      }
+      await page.evaluate(() => {
+        (window as unknown as { shown: string[] }).shown.length = 0;
+      });
+
+      // The draft's own read waits: everything else the page needs has been answered by then.
+      let release = () => undefined as void;
+      const held = new Promise<void>((r) => (release = r));
+      let asked = false;
+      await page.route(
+        `${STUB_USER_URL}/v1/account/stories/*`,
+        async (route) => {
+          asked = true;
+          await held;
+          return route.fallback();
+        },
+      );
+      if (how === 'Back') await page.goBack();
+      else if (how === 'a reload') await page.reload();
+      else await page.getByRole('link', { name: /^Continue/ }).click();
+      await expect.poll(() => asked).toBe(true);
+      await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+      release();
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Write your story' }),
+      ).toBeVisible();
+      await expect(field(page, 'Title')).toHaveValue('Still writing');
+      expect(
+        await page.evaluate(
+          () => (window as unknown as { shown: string[] }).shown,
+        ),
+      ).not.toContain('How would you like to share?');
+    });
+
+  // Codex review of #583: Back while the draft's last save is on its way. The page then reads the
+  // draft twice, and what it reads again meanwhile was dropped.
+  test.describe('going back to a draft whose last save is then refused, before the draft is read (REQ-SHR-171)', () => {
+    /**
+     * Back on the page with the save waiting and everything but the draft read. `refuse` answers
+     * the save; the draft's own reads wait for `open`, and answer as `read` changes them.
+     */
+    async function backWhileSaving(
+      page: Page,
+      read: (story: object) => object = (story) => story,
+    ) {
+      await toWrite(page);
+      await field(page, 'Title').fill('Still writing');
+      await field(page, 'Your story').fill(TEXT);
+      await saved(page);
+
+      let reached = () => undefined as void;
+      const saving = new Promise<void>((r) => (reached = r));
+      let refuse = (_: ReturnType<typeof problem>) => undefined as void;
+      const refusal = new Promise<ReturnType<typeof problem>>(
+        (r) => (refuse = r),
+      );
+      let first = true;
+      await page.route(`${STUB_USER_URL}/v1/stories/*`, async (route) => {
+        if (route.request().method() !== 'PATCH' || !first)
+          return route.fallback();
+        first = false;
+        reached();
+        return route.fulfill(await refusal);
+      });
+      await field(page, 'Title').fill('Still writing it');
+      await saving;
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+
+      let open = () => undefined as void;
+      const opened = new Promise<void>((r) => (open = r));
+      await page.route(
+        `${STUB_USER_URL}/v1/account/stories/*`,
+        async (route) => {
+          await opened;
+          const response = await route.fetch();
+          return route.fulfill({
+            response,
+            json: read((await response.json()) as object),
+          });
+        },
+      );
+      // The page asks for its account, limits, themes and drafts together: once the themes are
+      // asked for and nothing but the draft's own reads is unanswered, it has all of them.
+      const waiting = new Set<unknown>();
+      let asked = false;
+      const own = `${STUB_USER_URL}/v1/account/stories/`;
+      page.on('request', (r) => {
+        if (!r.url().startsWith(STUB_USER_URL) || r.url().startsWith(own))
+          return;
+        if (r.method() !== 'GET') return;
+        waiting.add(r);
+        asked ||= r.url().endsWith('/v1/themes');
+      });
+      page.on('requestfinished', (r) => waiting.delete(r));
+      page.on('requestfailed', (r) => waiting.delete(r));
+      await page.goBack();
+      await expect.poll(() => asked && waiting.size === 0).toBe(true);
+      await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+      return { refuse, open };
+    }
+
+    test('a theme deleted meanwhile is not offered', async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      const { refuse, open } = await backWhileSaving(page);
+      await page.route(`${STUB_USER_URL}/v1/themes`, async (route) => {
+        const response = await route.fetch();
+        const body = await response.text();
+        return route.fulfill({
+          response,
+          body: body.replaceAll('Hope', 'Joy'),
+        });
+      });
+      const again = page.waitForResponse(`${STUB_USER_URL}/v1/themes`);
+      refuse(
+        problem(
+          400,
+          'themes_changed',
+          'Themes have changed, please choose again',
+        ),
+      );
+      await (await again).finished();
+      await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+      open();
+
+      await expect(
+        page.getByRole('heading', { level: 2, name: 'Write your story' }),
+      ).toBeVisible();
+      await expect(field(page, 'Title')).toHaveValue('Still writing it');
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      const themes = page.getByRole('group', {
+        name: 'Which themes fit your story?',
+      });
+      await expect(themes.getByText('Joy', { exact: true })).toBeVisible();
+      await expect(themes.getByText('Hope', { exact: true })).toHaveCount(0);
+    });
+
+    test('a newer testimony consent is asked for first, then the draft opens with its words', async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request, SIGNED_UP);
+      const { refuse, open } = await backWhileSaving(page);
+      await me.agreements({ testimony: 1 });
+      const again = page.waitForResponse(`${STUB_USER_URL}/v1/account`);
+      refuse(problem(403, 'testimony_consent_required', 'Forbidden'));
+      await (await again).finished();
+      open();
+
+      await expect(
+        page.getByRole('heading', {
+          level: 2,
+          name: 'Our testimony consent has changed',
+        }),
+      ).toBeVisible();
+      await tick(page, /I agree to version 3 of the testimony consent/);
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
+      await step(page, 'Write your story');
+      await expect(field(page, 'Title')).toHaveValue('Still writing it');
+      await saved(page);
+      expect((await me.stories())[0].title).toBe('Still writing it');
+    });
+
+    test('sent for review elsewhere meanwhile: “Thank you”, never the editor', async ({
+      page,
+      request,
+    }) => {
+      await person(page, request, SIGNED_UP);
+      await recordHeadings(page);
+      const { refuse, open } = await backWhileSaving(page, (story) => ({
+        ...story,
+        status: 'pending',
+      }));
+      await page.evaluate(() => {
+        (window as unknown as { shown: string[] }).shown.length = 0;
+      });
+      refuse(problem(409, 'story_locked', 'Locked'));
+      await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
+      open();
+      await expect(
+        page.getByRole('heading', { level: 2, name: /^Thank you/ }),
+      ).toBeVisible();
+      const shown = await page.evaluate(
+        () => (window as unknown as { shown: string[] }).shown,
+      );
+      expect([...new Set(shown)]).toEqual(['Thank you for sharing your story']);
+    });
   });
 
   test('a draft changed in another tab: the save is refused, nothing is merged or overwritten, and Reload shows the latest (REQ-SAV-001)', async ({
