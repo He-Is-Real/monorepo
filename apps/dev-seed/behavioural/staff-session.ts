@@ -41,10 +41,10 @@ function staffAddress(role: StaffRole): Promise<string> {
 }
 
 /**
- * Each page opened preloads every link on it, about 25 requests that web counts per visitor address
- * (`webPages`, libs/http/src/lib/rate-limit/limits.ts). All the tests come from one address, and the
- * staff tests run last: with their preloads the run went over the limit, and web refused a page.
- * They follow no link, so nothing they check is lost.
+ * Next preloads the links in view on each page opened (28 requests on a review page), and web
+ * counts them per visitor address (`webPages`, libs/http/src/lib/rate-limit/limits.ts). All the tests
+ * come from one address, and the staff tests run last: with their preloads a run went over the limit,
+ * and web refused a page. They follow no link, so nothing they check is lost.
  */
 async function dropLinkPreloads(page: Page) {
   await page.route(/[?&]_rsc=/, (route) =>
