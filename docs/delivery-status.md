@@ -118,10 +118,11 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Deleting a story also deletes its transcripts and captions</td><td nowrap>✅ Done</td></tr>
 <tr><td>A "Transcript" button on a story page shows its timed words</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>25%</td><td>The 24 existing testimonies brought in</td></tr>
-<tr><td colspan="4"><details><summary>6 to do and 2 done</summary><table>
+<tr><td nowrap><b>Real stories</b></td><td nowrap>🟡 Being built</td><td>22%</td><td>The 24 existing testimonies brought in</td></tr>
+<tr><td colspan="4"><details><summary>7 to do and 2 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>Check and publish the real consent, terms and privacy texts</td><td nowrap>⚪ To do</td></tr>
+<tr><td>A privacy review before any real story goes on the site</td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>5 more behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td><i>2 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
@@ -186,6 +187,14 @@ On a phone, scroll the table sideways to see it all.
 <tr><td colspan="4"><details><summary>1 to do</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>A phone signs in from the computer’s QR code to record or upload</td><td nowrap>⚪ To do</td></tr>
+</table></details></td></tr>
+<tr><td nowrap><b>Help with preparing a story</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>Guidelines, starter topics, questions and a short video that help someone prepare and upload their story</td></tr>
+<tr><td colspan="4"><details><summary>4 to do</summary><table>
+<tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td>Guidelines for preparing and uploading a story</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Starter topics for people who don’t know what to share</td><td nowrap>⚪ To do</td></tr>
+<tr><td>Questions that help someone find and shape their story</td><td nowrap>⚪ To do</td></tr>
+<tr><td>A short video on how to share your story</td><td nowrap>⚪ To do</td></tr>
 </table></details></td></tr>
 </table>
 
