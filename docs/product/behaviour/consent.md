@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Admin, the system.
 Data: `docs/db-permissions.md#legal-texts-and-agreements-schema-05-legal-textssurql-plan-4e`
-Next id: REQ-CON-060
+Next id: REQ-CON-061
 
 ## The four texts
 
@@ -15,6 +15,7 @@ Next id: REQ-CON-060
 - **REQ-CON-004** The testimony consent and the privacy notice say who sees a story before it is public: while it is a draft, the person and a small number of admins (for support and safety); while it is waiting for review, the person and our moderators. [J-2026-11-05-CON]
 - **REQ-CON-005** The terms of use (section 5) say we may permanently block the email and IP addresses of someone who breaks them. [LT-1]
 - **REQ-CON-059** The terms of use end with "Questions:" and an email link to info@heisreal.today. [J-2026-12-28d]
+- **REQ-CON-060** The privacy notice ends with "Questions" and an email link to info@heisreal.today. [ASF4]
 - **REQ-CON-006** The testimony consent says we may use automated tools, including AI, for transcripts, captions and summaries. [G18]
 - **REQ-CON-007** The privacy notice lists the address a story was sent from (30 days) and the block list under what we collect, how long we keep them and our legitimate interest, and AI tools under where it's stored. [LT-1]
 - **REQ-CON-008** The privacy notice lists the email each story is sent with under what we collect, our legitimate interest and how long we keep it (as long as the story). [EM-1]

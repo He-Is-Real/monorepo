@@ -25,7 +25,7 @@
 -- reset block-list-notes); and for recording in the browser (BR12, BR17, Joel 2026-12-10; dev wiped
 -- again, reset browser-recording-privacy); and for upload records and transcription (TC20, Joel
 -- 2026-12-16; dev wiped again, reset privacy-uploads-transcription); and for the contact email in
--- the terms of use (Joel 2026-12-28; dev wiped again, reset terms-contact-email).
+-- the terms of use and the privacy notice (ASF4, Joel 2026-12-28; dev wiped again, reset terms-contact-email).
 -- The old data scripts 0001, 0003, 0005 and 0007 wrote that machinery's rows and could no longer
 -- run on a fresh database, so they left the bundle (as 0002 did, D44): databases that applied
 -- them keep their _migration rows (the runner warns that the scripts are gone).
@@ -298,7 +298,7 @@ We never see your card details, and we keep no record of your donation on this s
 
 ## Questions
 
-Email us at [contact email to be confirmed].
+Email us at [info@heisreal.today](mailto:info@heisreal.today).
 " };
 };
 -- C1: the agreed-at times are the database's (the fields' VALUE clauses), never supplied here.

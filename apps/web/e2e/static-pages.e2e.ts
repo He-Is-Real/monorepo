@@ -306,6 +306,18 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', 'mailto:info@heisreal.today');
   });
 
+  test('the privacy notice ends with an email link for questions (REQ-CON-060)', async ({
+    page,
+  }) => {
+    await page.goto('/privacy');
+    const questions = page
+      .getByRole('main')
+      .getByText('Email us at info@heisreal.today.', { exact: true });
+    await expect(
+      questions.getByRole('link', { name: 'info@heisreal.today' }),
+    ).toHaveAttribute('href', 'mailto:info@heisreal.today');
+  });
+
   test('the footer links the site’s pages', async ({ page }) => {
     await page.goto('/about');
     const nav = page.getByRole('navigation', { name: 'Footer' });
