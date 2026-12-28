@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer } from '@/components/admin/staff-problem';
 import { StoryArticle } from '@/components/stories/story-view';
 import { Button, Card, Heading, Notice, Text } from '@heisreal/web-ui';
 import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
@@ -99,6 +100,9 @@ export function ModerationReview({
   );
 }
 
+/** What failed, when the story can't be shown. */
+const LOAD_FAILED = 'The story couldn’t be loaded.';
+
 function Review({ id, client }: { id: string; client: ApiUser }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [notice, setNotice] = useState<ReviewNotice>(null);
@@ -117,7 +121,10 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           setLoaded(
             data
               ? { status: 'ready', story: data }
-              : { status: 'failed', message: moderationProblem(undefined) },
+              : {
+                  status: 'failed',
+                  message: moderationProblem(emptyAnswer(), LOAD_FAILED),
+                },
           );
         },
         (err: unknown) => {
@@ -125,7 +132,10 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
           setLoaded(
             err instanceof ApiUserProblem && err.status === 404
               ? { status: 'gone' }
-              : { status: 'failed', message: moderationProblem(err) },
+              : {
+                  status: 'failed',
+                  message: moderationProblem(err, LOAD_FAILED),
+                },
           );
         },
       );

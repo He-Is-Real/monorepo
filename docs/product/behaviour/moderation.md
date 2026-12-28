@@ -44,7 +44,7 @@ Next id: REQ-MOD-160
 - **REQ-MOD-019** Every moderation request from anyone below Moderator is refused. [G24]
 - **REQ-MOD-020** Moderators and Admins may decide on their own stories. [J-2026-11-11-MODb]
 - **REQ-MOD-021** Any Moderator or Admin can decide any story waiting for review: there is no pick-up locking, escalation or assignment. [J-2026-11-11-MOD]
-- **REQ-MOD-022** Moderators see the byline the owner chose, never the owner's name, email, account id or join date. [PR-210]
+- **REQ-MOD-022** Moderators see the byline the owner chose, never the owner's name, email, account id or join date. The cause of an unforeseen error may, rarely, show one (REQ-ERR-032). [MDF2]
 
 ## The moderators' list
 
@@ -134,7 +134,7 @@ Next id: REQ-MOD-160
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
-- **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
+- **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown, and the page says which file couldn't be checked and why (REQ-ERR-051). [MDF2]
 - **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
   Why: what the Moderator saw is what gets published.
 - **REQ-MOD-159** When the review page opens while the video host can't name a file it shows, the page still opens, and approving or showing the story again is refused until the page has read it again. [SB43]

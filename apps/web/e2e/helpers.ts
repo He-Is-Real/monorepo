@@ -460,7 +460,7 @@ export async function expectNotFoundPage(page: Page) {
 
 /**
  * A message about our side, as an element's whole text: `message`, then its reference line
- * (every error has one): "Reference: <a UUID v7> Copy". Nothing else (no codes or status).
+ * (every error has one): "Reference: <a UUID v7> Copy". Nothing else.
  */
 export function withReference(message: string): RegExp {
   const escaped = message.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -3,6 +3,7 @@ import {
   Catch,
   type ExceptionFilter,
   HttpException,
+  type HttpExceptionOptions,
   HttpStatus,
   Optional,
 } from '@nestjs/common';
@@ -46,6 +47,8 @@ export class ProblemException extends HttpException {
     title: string,
     detail?: string,
     errors?: FieldError[],
+    /** Why, for api-admin's staff pages ({@link ProblemFilter.causeOf}); other services never send it. */
+    options?: HttpExceptionOptions,
   ) {
     super(
       {
@@ -57,13 +60,15 @@ export class ProblemException extends HttpException {
         ...(errors?.length ? { errors } : {}),
       },
       status,
+      options,
     );
   }
 }
 
 /**
  * Every error as `application/problem+json`. Unknown errors become a bare 500 with no
- * detail: messages are logged, never echoed (they could hold testimony text). The database being
+ * detail: messages are logged, never echoed (they could hold testimony text), unless a service's
+ * own filter overrides `causeOf` (api-admin's, for signed-in staff only). The database being
  * unreachable (it's restarting: SurrealDB runs on Spot) is `503 service_restarting` with
  * `Retry-After` (docs/product/behaviour/errors.md, "When the database restarts").
  */
@@ -83,7 +88,21 @@ export class ProblemFilter implements ExceptionFilter {
     } else {
       problem = unexpectedProblem(exception, event);
     }
-    sendProblem(response, { ...problem });
+    const cause = this.causeOf(exception, problem, host);
+    sendProblem(response, { ...problem, ...(cause ? { cause } : {}) });
+  }
+
+  /**
+   * Why it failed, sent as the problem's `cause`. None here, so a service that uses this filter as
+   * it is can never send one.
+   */
+  protected causeOf(
+    exception: unknown,
+    problem: Readonly<Problem>,
+    host: ArgumentsHost,
+  ): string | undefined {
+    void [exception, problem, host];
+    return undefined;
   }
 }
 

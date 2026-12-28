@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
   Card,
@@ -71,6 +72,9 @@ export function AdminStaff({ apiAdminUrl }: { apiAdminUrl?: string }) {
   );
 }
 
+/** What failed, when the list can't be shown. */
+const LIST_FAILED = 'The staff list couldn’t be loaded.';
+
 function Staff({ client }: { client: ApiUser }) {
   const id = useId();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
@@ -93,12 +97,18 @@ function Staff({ client }: { client: ApiUser }) {
         setLoaded(
           data
             ? { status: 'ready', members: data.data }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(), LIST_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LIST_FAILED),
+          });
       },
     );
   }, [client]);
@@ -110,10 +120,11 @@ function Staff({ client }: { client: ApiUser }) {
     if (note) noteRef.current?.focus();
   }, [note]);
 
-  /** Runs one change, then shows `done` (or why not) and reads the list again. */
+  /** Runs one change, then shows `done` (or `failed` and why) and reads the list again. */
   async function change(
     work: () => Promise<unknown>,
     done: string,
+    failed: string,
   ): Promise<boolean> {
     setBusy(true);
     setNote(null);
@@ -122,7 +133,7 @@ function Staff({ client }: { client: ApiUser }) {
       setNote({ kind: 'done', text: done });
       return true;
     } catch (err) {
-      setNote({ kind: 'error', text: problemText(err) });
+      setNote({ kind: 'error', text: staffProblem(err, failed) });
       return false;
     } finally {
       setBusy(false);
@@ -141,6 +152,7 @@ function Staff({ client }: { client: ApiUser }) {
     void change(
       () => client.command(path(address), { method: 'PUT', body: { role } }),
       `${address} is now ${role === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
+      `${address} couldn’t be added to the staff.`,
     ).then((ok) => ok && setEmail(''));
   }
 
@@ -261,6 +273,7 @@ function Staff({ client }: { client: ApiUser }) {
                             body: { role: next },
                           }),
                         `${m.email} is now ${next === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
+                        `${m.email}’s role couldn’t be changed.`,
                       );
                     }}
                   />
@@ -294,6 +307,7 @@ function Staff({ client }: { client: ApiUser }) {
             void change(
               () => client.command(path(who), { method: 'DELETE' }),
               `${who} is no longer staff.`,
+              `${who} couldn’t be removed from the staff.`,
             );
           }}
           onCancel={() => setRemoving(null)}

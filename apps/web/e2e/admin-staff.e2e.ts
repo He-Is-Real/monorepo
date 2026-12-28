@@ -6,6 +6,7 @@ import {
   expectAllTargets,
   expectChosen,
   expectNoHorizontalOverflow,
+  withReference,
 } from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
@@ -137,6 +138,61 @@ test.describe('/admin/staff', () => {
       'There must always be at least one admin. Make someone else an admin first.',
     );
     await expect(member(page, 'joel@heisreal.today')).toBeVisible();
+  });
+
+  test('a failed load and a failed save each say what failed and why (REQ-ERR-051, REQ-ACC-026)', async ({
+    page,
+  }) => {
+    await useSession(page, admin());
+    const list = '**/v1/admin/staff';
+    const answer = (problem: { status: number; [field: string]: unknown }) => ({
+      status: problem.status,
+      contentType: 'application/problem+json',
+      headers: {
+        'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
+      },
+      body: JSON.stringify({ type: 'about:blank', ...problem }),
+    });
+    await page.route(list, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            answer({
+              title: 'Internal server error',
+              status: 500,
+              cause: 'TypeError: rows is not iterable',
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/staff`);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+      withReference(
+        'The staff list couldn’t be loaded. TypeError: rows is not iterable. Internal server error (500)',
+      ),
+    );
+
+    await page.unroute(list);
+    await page.route(`${list}/*`, (route) =>
+      route.request().method() === 'PUT'
+        ? route.fulfill(
+            answer({
+              title: 'Bad gateway',
+              status: 502,
+              code: 'clerk_unavailable',
+              detail: 'The role couldn’t be changed in Clerk.',
+              cause: 'Clerk PATCH answered 503',
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.reload();
+    await page.getByLabel('Email').fill('ann@heisreal.today');
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.locator('[data-staff-status="error"]')).toHaveText(
+      withReference(
+        'The role couldn’t be changed in Clerk. Clerk PATCH answered 503. clerk_unavailable (502)',
+      ),
+    );
   });
 
   test('a Moderator sees only Moderation; themes, limits, legal texts and staff are for Admins (REQ-ACC-020)', async ({

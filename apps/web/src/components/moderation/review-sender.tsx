@@ -126,7 +126,7 @@ function SenderLine({
       );
       setStep('done');
     } catch (err) {
-      setError(moderationProblem(err));
+      setError(moderationProblem(err, `${value} couldn’t be blocked.`));
       setStep('confirm');
     }
   };

@@ -1,5 +1,8 @@
 import type { Surreal } from 'surrealdb';
 
+const CLASH =
+  'Transaction conflict: Resource busy. This transaction can be retried';
+
 /**
  * Makes the next `times` queries whose SurrealQL contains `part` answer with the database's own
  * retryable conflict, writing nothing; every other query reaches the real database. Several real
@@ -12,9 +15,7 @@ import type { Surreal } from 'surrealdb';
 export function clashOn(db: Surreal, part: string, times = Infinity) {
   let met = 0;
   const real = db.query.bind(db) as (...args: unknown[]) => unknown;
-  const error = new Error(
-    'Transaction conflict: Resource busy. This transaction can be retried',
-  );
+  const error = new Error(CLASH);
   const answer = (...args: unknown[]) => {
     if (!String(args[0]).includes(part) || met >= times) return real(...args);
     met++;
@@ -32,9 +33,10 @@ export function clashOn(db: Surreal, part: string, times = Infinity) {
   };
 }
 
-/** The answer to a clash that outlasts its tries: the contract's bare 5XX (`ServerError`). */
-export const PLAIN_500 = {
+/** What staff are answered to a clash that outlasts its tries: no code, and the database's words. */
+export const CLASH_500 = {
   type: 'about:blank',
   title: 'Internal server error',
   status: 500,
+  cause: `DatabaseQueryError: ${CLASH}`,
 };

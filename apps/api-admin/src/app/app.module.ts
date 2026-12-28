@@ -14,12 +14,7 @@ import {
   DatabaseModule,
 } from '@heisreal/database';
 import { HealthController, HealthModule } from '@heisreal/health';
-import {
-  LogKeysModule,
-  ProblemFilter,
-  RateLimitModule,
-  RateLimits,
-} from '@heisreal/http';
+import { LogKeysModule, RateLimitModule, RateLimits } from '@heisreal/http';
 import { SecretsModule } from '@heisreal/secrets';
 import { MediaUrlsModule } from '@heisreal/story-cards';
 import {
@@ -45,6 +40,7 @@ import {
 } from './submission-settings/submission-settings.controller';
 import { BODY_PARSERS } from './body-parser';
 import { signInRefusal } from './sign-in-refusal';
+import { StaffProblemFilter } from './staff-problem.filter';
 import { ThemesController, ThemesModule } from './themes/themes.controller';
 
 @Module({
@@ -71,10 +67,10 @@ import { ThemesController, ThemesModule } from './themes/themes.controller';
     SubmissionSettingsModule,
     ThemesModule,
   ],
-  // Every error as an RFC 9457 problem; unknown errors never say why.
+  // Every error as an RFC 9457 problem; only signed-in staff are told why (staff-problem.filter.ts).
   // The database restarting (Spot) is `503 service_restarting`, at once, not a hung request.
   providers: [
-    { provide: APP_FILTER, useClass: ProblemFilter },
+    { provide: APP_FILTER, useClass: StaffProblemFilter },
     { provide: APP_INTERCEPTOR, useClass: DatabaseAvailabilityInterceptor },
   ],
 })

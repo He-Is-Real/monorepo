@@ -13,7 +13,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { clashOn, PLAIN_500 } from './database-clash';
+import { clashOn, CLASH_500 } from './database-clash';
 
 /**
  * The four legal texts (plan 4e) through api-admin's real AppModule on its own login and a
@@ -161,7 +161,7 @@ describe('legal texts (api-admin)', () => {
     expect(await refused?.json()).toMatchObject({ code: 'document_changed' });
   });
 
-  it('a database clash is tried again, and one that outlasts its three tries is the plain 500, never "another version was saved"', async () => {
+  it('a database clash is tried again, and one that outlasts its three tries is a 500 with its cause, never "another version was saved"', async () => {
     const path = '/v1/admin/legal-documents/terms-of-use/versions';
     const part = 'the legal text version was not written';
     const before = await (await list(undefined, path)).json();
@@ -172,7 +172,7 @@ describe('legal texts (api-admin)', () => {
     const lasting = clashOn(app.get(SURREAL), part);
     try {
       const res = await save(next, undefined, path);
-      expect([res.status, await res.json()]).toEqual([500, PLAIN_500]);
+      expect([res.status, await res.json()]).toEqual([500, CLASH_500]);
       expect(lasting.met()).toBe(3);
     } finally {
       lasting.stop();

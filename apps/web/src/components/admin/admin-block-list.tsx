@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
   Card,
@@ -152,6 +153,9 @@ export function AdminBlockList({
   );
 }
 
+/** What failed, when the list can't be shown. */
+const LIST_FAILED = 'The block list couldn’t be loaded.';
+
 function Blocks({
   client,
   initialIp,
@@ -173,12 +177,18 @@ function Blocks({
         setLoaded(
           data
             ? { status: 'ready', list: data }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(), LIST_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LIST_FAILED),
+          });
       },
     );
   }, [client]);
@@ -191,12 +201,13 @@ function Blocks({
   }, [note]);
 
   /**
-   * Runs one change, then shows `done` (or why not) and reads the list again. `done` may depend
+   * Runs one change, then shows `done` (or `failed` and why) and reads the list again. `done` may depend
    * on the answer's status.
    */
   async function change(
     work: () => Promise<{ status: number }>,
     done: string | ((status: number) => string),
+    failed: string,
   ): Promise<boolean> {
     setBusy(true);
     setNote(null);
@@ -208,7 +219,7 @@ function Blocks({
       });
       return true;
     } catch (err) {
-      setNote({ kind: 'error', text: problemText(err) });
+      setNote({ kind: 'error', text: staffProblem(err, failed) });
       return false;
     } finally {
       setBusy(false);
@@ -231,6 +242,7 @@ function Blocks({
           : `${value} was already blocked.${
               trimNote(note) ? ' Its note was not changed.' : ''
             }`,
+      `${value} couldn’t be blocked.`,
     );
   /** Any Admin changes the note; blank clears it ("No note yet"). */
   const saveNote = (kind: Kind, value: string, note: string) =>
@@ -242,11 +254,13 @@ function Blocks({
           body: blockNoteBody(note),
         }),
       `The note on ${value} is saved.`,
+      `The note on ${value} couldn’t be saved.`,
     );
   const remove = (kind: Kind, value: string) =>
     void change(
       () => client.command(path(kind, value), { method: 'DELETE' }),
       `${value} is no longer blocked.`,
+      `${value} couldn’t be unblocked.`,
     );
 
   if (loaded.status === 'loading') {

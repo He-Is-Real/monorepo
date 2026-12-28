@@ -1,3 +1,4 @@
+import { staffProblem } from '@/components/admin/staff-problem';
 import { ourSideProblem } from '@/components/errors/problem';
 import type { StatusTone } from '@heisreal/web-ui';
 import type { ReactNode } from 'react';
@@ -275,6 +276,17 @@ export const DONE: Record<DecisionRoute | 'delete', string> = {
   delete: 'Deleted. The story and its files are gone.',
 };
 
+/** What failed, in the review page's words, when a decision or an Admin's Delete didn't go through. */
+export const NOT_DONE: Record<DecisionRoute | 'delete', string> = {
+  approve: 'The story couldn’t be approved.',
+  'request-changes': 'The story couldn’t be sent back.',
+  reject: 'The story couldn’t be rejected.',
+  hide: 'The story couldn’t be taken down.',
+  show: 'The story couldn’t be shown again.',
+  'return-to-queue': 'The story couldn’t be put back in the waiting list.',
+  delete: 'The story couldn’t be deleted.',
+};
+
 const timeOnly = new Intl.DateTimeFormat('en-GB', {
   timeStyle: 'short',
   timeZone: 'Europe/London',
@@ -303,8 +315,7 @@ const fileOf = (story: Pick<ModerationStory, 'primaryFormat'>) =>
       : 'picture';
 
 /**
- * Why a decision didn't go through, in plain words (Joel, 2026-11-09: never codes), and what the
- * page does next: `refresh` when the story moved on (the first decision wins), `anyway` when
+ * Why a decision didn't go through, and what the page does next: `refresh` when the story moved on (the first decision wins), `anyway` when
  * an Admin may approve anyway (only while the media is still being processed or has no
  * transcript).
  */
@@ -314,12 +325,14 @@ export interface Refusal {
   anyway?: boolean;
 }
 
+/** `what` as {@link moderationProblem}'s. */
 export function decisionRefusal(
   err: unknown,
   story: Pick<ModerationStory, 'primaryFormat'>,
   route: DecisionRoute | 'delete',
+  what: string | null,
 ): Refusal {
-  const what = fileOf(story);
+  const file = fileOf(story);
   const verb = route === 'show' ? 'show it again' : 'approve it';
   if (err instanceof StaleVersion) {
     return {
@@ -329,10 +342,10 @@ export function decisionRefusal(
     };
   }
   if (err instanceof ApiUserProblem) {
-    const refusal = problemRefusal(err, what, verb);
+    const refusal = problemRefusal(err, file, verb);
     if (refusal) return refusal;
   }
-  return { message: moderationProblem(err) };
+  return { message: moderationProblem(err, what) };
 }
 
 /** Why the story can't be approved yet, or only by an Admin; null when no wait refused it. */
@@ -419,14 +432,18 @@ function problemRefusal(
 }
 
 /**
- * What to tell a moderator when api-admin refused or couldn't answer; "try again later" with its
- * reference line.
+ * What to tell a moderator when api-admin refused or couldn't answer. On the staff pages `what`
+ * failed, in the page's words, and `staffProblem` adds why. `null` on a public page (a story's
+ * "Take down"): only "try again later", staff included. Each with its reference line.
  */
-export function moderationProblem(err: unknown): ReactNode {
+export function moderationProblem(
+  err: unknown,
+  what: string | null,
+): ReactNode {
   if (err instanceof NotSignedIn) return 'You’re signed out. Sign in again.';
   if (err instanceof ApiUserProblem && err.status === 403)
     return 'This page is for moderators.';
-  return ourSideProblem(err);
+  return what === null ? ourSideProblem(err) : staffProblem(err, what);
 }
 
 const when = new Intl.DateTimeFormat('en-GB', {

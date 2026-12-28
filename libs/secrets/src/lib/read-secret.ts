@@ -1,5 +1,6 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { requireEnv } from './env';
+import { rememberSecret } from './known-secrets';
 import { withTimeout } from './timeout';
 
 /** The subset of the Secret Manager client used to read a secret; tests pass a fake. */
@@ -31,7 +32,10 @@ export async function accessSecret(
   if (data === undefined || data === null) {
     throw new NoPayloadError(`Secret ${name} has no payload`);
   }
-  return typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+  const value =
+    typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+  rememberSecret(value);
+  return value;
 }
 
 /**

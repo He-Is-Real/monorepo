@@ -27,6 +27,7 @@ type State =
  * cacheable); this part appears in the browser once the person's role is known, and renders
  * nothing for anyone else. It opens the review page's own take-down form (a reason is required)
  * and uses the same api-admin route, naming the story as api-admin answers it now (`reviewTag`).
+ * This page is public, so an error says only "try again later", staff included (REQ-ERR-001).
  * Once taken down, the story leaves the site as from the review page.
  */
 export function StoryTakeDown({
@@ -72,7 +73,7 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
             },
       );
     } catch (err) {
-      setState({ step: 'problem', message: moderationProblem(err) });
+      setState({ step: 'problem', message: moderationProblem(err, null) });
     }
   }
 
@@ -85,7 +86,7 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
       );
       setState({ step: 'done' });
     } catch (err) {
-      const why = decisionRefusal(err, story, 'hide');
+      const why = decisionRefusal(err, story, 'hide', null);
       setState(
         why.refresh
           ? { step: 'problem', message: why.message }

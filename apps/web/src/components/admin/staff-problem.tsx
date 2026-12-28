@@ -1,0 +1,67 @@
+import type { ReactNode } from 'react';
+import { ErrorReference } from '@/components/errors/error-reference';
+import { ourSideProblem } from '@/components/errors/problem';
+import {
+  ApiUserProblem,
+  isInputRefusal,
+  isNoAnswer,
+  NotSignedIn,
+} from '@/lib/api-user';
+import { referenceOf } from '@/lib/reference';
+
+/**
+ * What a staff page (`/moderation`, `/admin` and below) says when something failed: every error
+ * there goes through here (REQ-ERR-051). What failed, why, and the code with its status, then the
+ * reference. `what` is this page's own words for the action ("The story couldn’t be approved."),
+ * used when api-admin names nothing itself (`detail`).
+ *
+ * Three keep their plain words: being signed out, a refusal of what they sent
+ * (`isInputRefusal`), and a call that got no answer. Never for a public page, even when staff are
+ * looking at it. The cause is text, never markup: React escapes it.
+ */
+export function staffProblem(err: unknown, what: string): ReactNode {
+  if (err instanceof NotSignedIn) return 'You’re signed out. Sign in again.';
+  const own = isInputRefusal(err) && refusalText(err);
+  if (own) return own;
+  if (isNoAnswer(err)) return ourSideProblem(err);
+  return (
+    <>
+      <span className="[overflow-wrap:anywhere]">{inFull(err, what)}</span>
+      <ErrorReference
+        as="span"
+        reference={referenceOf(err)}
+        className="mt-1 block"
+      />
+    </>
+  );
+}
+
+/** An answer that said it worked and held nothing: the page has nothing to show. */
+export const emptyAnswer = () => new Error('The answer was empty');
+
+/** An input refusal's own words, about what they sent. */
+const refusalText = (err: unknown): string | undefined =>
+  err instanceof ApiUserProblem
+    ? (err.problem.errors?.[0]?.message ?? err.problem.detail)
+    : undefined;
+
+/** What failed, the cause, then the code and status; an error of the page's own has no code. */
+function inFull(err: unknown, what: string): string {
+  const problem = err instanceof ApiUserProblem ? err.problem : undefined;
+  const cause = problem ? problem.cause : messageOf(err);
+  const words = [
+    sentence(problem?.detail || what),
+    cause && sentence(cause),
+    problem && `${problem.code ?? problem.title} (${problem.status})`,
+  ];
+  return words.filter(Boolean).join(' ');
+}
+
+const messageOf = (err: unknown): string | undefined =>
+  err instanceof Error ? err.message : undefined;
+
+/** `text` with a full stop, unless it already ends a sentence (inside a quote or bracket too). */
+function sentence(text: string): string {
+  const trimmed = text.trim();
+  return /[.!?…]["'”’)\]]*$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}

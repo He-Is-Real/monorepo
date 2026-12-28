@@ -9,6 +9,7 @@ import {
   type DecisionRoute,
   DONE,
   type ModerationStory,
+  NOT_DONE,
   type Refusal,
 } from './moderation-api';
 import { NoteForm, type Open } from './note-form';
@@ -71,7 +72,7 @@ export function Decisions({
     }
   }
   function refused(err: unknown, route: DecisionRoute | 'delete') {
-    const why = decisionRefusal(err, story, route);
+    const why = decisionRefusal(err, story, route, NOT_DONE[route]);
     if (why.refresh) {
       onSettled({ text: why.message, tone: 'refreshed' });
     } else {

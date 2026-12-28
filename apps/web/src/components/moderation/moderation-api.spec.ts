@@ -14,6 +14,7 @@ describe('decisionRefusal: approval waits', () => {
       } as never),
       { primaryFormat: 'video' },
       'approve',
+      null,
     ).message;
 
   afterEach(() => jest.useRealTimers());

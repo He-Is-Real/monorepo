@@ -5,7 +5,7 @@ import {
   Injectable,
   InternalServerErrorException,
 } from '@nestjs/common';
-import { hasRole, isRole, resolveRolePolicy } from '@heisreal/roles';
+import { hasRole, isRole, resolveRolePolicy, type Role } from '@heisreal/roles';
 import { currentEvent } from '@heisreal/logging/event';
 import type { Request } from 'express';
 import { PersonSessions } from './person';
@@ -31,6 +31,15 @@ export function describeRolePolicy(route: RegisteredRoute): {
         problem: false,
       };
 }
+
+const admitted = new WeakMap<Request, Role>();
+
+/**
+ * The minimum role of the route this request was let through to, once {@link RoleGuard} has let
+ * it through; undefined before that, when it was refused, and on a route that needs no role.
+ */
+export const admittedTo = (request: Request): Role | undefined =>
+  admitted.get(request);
 
 /**
  * The global role guard, installed by `ClerkAuthModule`:
@@ -71,6 +80,7 @@ export class RoleGuard implements CanActivate {
         requiredRole: policy.minimum,
       });
     }
+    admitted.set(request, policy.minimum);
     return true;
   }
 }

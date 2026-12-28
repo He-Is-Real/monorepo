@@ -1,25 +1,15 @@
 'use client';
 
-import { ourSideMessage } from '@/lib/api-user';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
-import { withReference } from '@/components/errors/problem';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   readAccount,
   useAccountState,
 } from '@/components/auth/account-bootstrap';
-import {
-  type Account,
-  type ApiUser,
-  ApiUserProblem,
-  apiUser,
-  isSystemError,
-  NotSignedIn,
-} from '@/lib/api-user';
+import { type Account, type ApiUser, apiUser } from '@/lib/api-user';
 import { usePersonalSession } from '@/lib/personal-session';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { Card, Text } from '@heisreal/web-ui';
 
 type Role = Account['role'];
@@ -92,24 +82,6 @@ export function useStaffNavLinks(): {
       account.status === 'ready' ||
       account.status === 'failed',
   };
-}
-
-/**
- * What to tell an admin when api-admin refused what they sent (an input refusal's own message,
- * `isInputRefusal`), or `ourSideMessage` for anything else ("We couldn't reach…" when there was no
- * answer; otherwise only `TRY_AGAIN_LATER`, Joel 2026-11-09), with its reference line
- * (every error has one).
- */
-export const problemText = (err: unknown): ReactNode =>
-  withReference(problemWords(err), err);
-
-function problemWords(err: unknown): string {
-  if (err instanceof NotSignedIn) return 'You’re signed out. Sign in again.';
-  if (err instanceof ApiUserProblem && !isSystemError(err)) {
-    const field = err.problem.errors?.[0]?.message;
-    return field ?? err.problem.detail ?? TRY_AGAIN_LATER;
-  }
-  return ourSideMessage(err);
 }
 
 /**

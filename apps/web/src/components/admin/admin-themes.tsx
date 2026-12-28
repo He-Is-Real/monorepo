@@ -15,7 +15,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import { Notice, Text } from '@heisreal/web-ui';
 import { type ApiUser, StaleVersion } from '@/lib/api-user';
 import {
@@ -50,6 +51,9 @@ export function AdminThemes({ apiAdminUrl }: { apiAdminUrl?: string }) {
   );
 }
 
+/** What failed, when the themes can't be shown. */
+const LOAD_FAILED = 'The themes couldn’t be loaded.';
+
 function ThemesLoader({ client }: { client: ApiUser }) {
   const [loaded, setLoaded] = useState<
     | { status: 'loading' }
@@ -67,12 +71,18 @@ function ThemesLoader({ client }: { client: ApiUser }) {
         setLoaded(
           data
             ? { status: 'ready', data, at: mine }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(), LOAD_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LOAD_FAILED),
+          });
       },
     );
   }, [client]);
@@ -267,7 +277,10 @@ function Editor({
       setStatus(
         err instanceof StaleVersion
           ? { kind: 'stale' }
-          : { kind: 'error', message: problemText(err) },
+          : {
+              kind: 'error',
+              message: staffProblem(err, 'The themes couldn’t be saved.'),
+            },
       );
     }
   }

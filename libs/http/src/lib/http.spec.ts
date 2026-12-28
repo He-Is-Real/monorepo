@@ -69,6 +69,17 @@ class Probe {
   boom() {
     throw new Error('secret testimony text');
   }
+  @Get('foreseen')
+  foreseen() {
+    throw new ProblemException(
+      HttpStatus.BAD_GATEWAY,
+      'bunny_unavailable',
+      'Bad gateway',
+      undefined,
+      undefined,
+      { cause: 'secret testimony text' },
+    );
+  }
   @Get('coded')
   coded() {
     throw new ForbiddenException({
@@ -107,6 +118,17 @@ describe('ProblemFilter', () => {
       type: 'about:blank',
       title: 'Internal server error',
       status: 500,
+    });
+  });
+
+  it('never sends the cause an exception carries (REQ-ERR-002)', async () => {
+    const res = await fetch(`${url}/foreseen`);
+    expect(res.status).toBe(502);
+    expect(await res.json()).toEqual({
+      type: 'about:blank',
+      title: 'Bad gateway',
+      status: 502,
+      code: 'bunny_unavailable',
     });
   });
 
