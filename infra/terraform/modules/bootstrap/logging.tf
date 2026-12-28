@@ -20,15 +20,32 @@ locals {
     "externalaudit.googleapis.com/access_transparency",
   ] : "NOT LOG_ID(\"${log_id}\")"])
 
-  # Cloud Run's request log for the search addresses only (RE2, `=~`): web's Stories and
-  # moderation pages, api-public-read's browse and api-admin's moderation list, each with a `q` or
-  # `theme` query parameter. Anchored to those paths so adding `?q=` to any other address can't
-  # hide its request line.
+  # The addresses that carry a search (RE2):
+  # - web's Stories and moderation pages, api-public-read's browse and api-admin's moderation list,
+  #   with a `q` or `theme` query parameter;
+  # - web's Block list page with any query at all: it holds blocked emails and IP addresses;
+  # - web's sign-in and agreement steps whose `redirect_url` returns to Stories, moderation or the
+  #   Block list with any query. Its `/` and `?` are plain or percent-encoded, twice when one step is
+  #   inside another. Only old links return to the Block list with one (apps/web/src/lib/return-path.ts).
+  # Anchored to those paths so adding `?q=` to any other address can't hide its request line.
+  slash = "(/|%(25)*2F)"
+  search_addresses = join("", [
+    "(?i)^https?://[^/]+/+(",
+    join("|", [
+      "(stories|moderation|v1/stories|v1/moderation/stories)/?[?]([^#]*&)?(q|theme)=",
+      "admin/+block-list/*[?]",
+      join("", [
+        "(sign-in|consent/terms|consent/testimony)/?[?]([^#]*&)?redirect_url=[^&]*",
+        "${local.slash}(stories|moderation|admin${local.slash}+block-list)${local.slash}*([?]|%(25)*3F)",
+      ]),
+    ]),
+    ")",
+  ])
   search_request_lines_filter = join(" AND ", [
     "LOG_ID(\"run.googleapis.com/requests\")",
     "resource.type=\"cloud_run_revision\"",
     "resource.labels.service_name=(\"web\" OR \"api-public-read\" OR \"api-admin\")",
-    "httpRequest.requestUrl=~\"(?i)^https?://[^/]+/+(stories|moderation|v1/stories|v1/moderation/stories)/?[?]([^#]*&)?(q|theme)=\"",
+    "httpRequest.requestUrl=~\"${local.search_addresses}\"",
   ])
 }
 
@@ -59,12 +76,12 @@ resource "google_logging_project_sink" "default" {
   # every request's full address next to the visitor's IP, and a search address carries the words
   # (`/stories?q=…`, `/v1/stories?q=…`) or the chosen themes, our tags (`?theme=…`). Our own
   # `event: "search"` keeps the words without who searched (libs/logging). Narrow on purpose: only
-  # Cloud Run's request log, only the four search paths with a `q` or `theme` query parameter;
-  # everything else, our services' own lines included, is stored as before. Excluded entries are
-  # never stored. A new search address needs adding here.
+  # Cloud Run's request log, only the search addresses (`search_addresses` above); everything else,
+  # our services' own lines included, is stored as before. Excluded entries are never stored. A new search address needs adding here. The line of any other request names no
+  # search either: web's pages send only the site's name as the referrer (apps/web/src/proxy.ts).
   exclusions {
     name        = "cloud-run-search-requests"
-    description = "Cloud Run request lines for search addresses (q= or theme=), LG-2g A."
+    description = "Cloud Run request lines for search addresses, LG-2g A."
     filter      = local.search_request_lines_filter
   }
 

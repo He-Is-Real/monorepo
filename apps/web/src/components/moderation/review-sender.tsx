@@ -6,7 +6,7 @@ import {
   BlockNoteField,
   blockNoteBody,
   blockNoteTooLong,
-} from '@/components/admin/admin-block-list';
+} from '@/components/admin/block-note';
 import { staffProblem } from '@/components/admin/staff-problem';
 import { Button, Card, proseClasses, Text } from '@heisreal/web-ui';
 import { type ApiUser } from '@/lib/api-user';

@@ -19,6 +19,7 @@ import {
   personalApiUser,
   usePublishPersonalSession,
 } from '@/lib/personal-session';
+import { keepBlockListSearch } from '@/lib/block-list-search';
 import { signInHref } from '@/lib/return-path';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 
@@ -208,7 +209,10 @@ export function SignInLink() {
   const search = useSearchParams().toString();
   return (
     <Button asChild className="px-4 sm:w-full xl:@min-[78rem]:w-auto">
-      <a href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}>
+      <a
+        href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}
+        onClick={keepBlockListSearch}
+      >
         Sign in
       </a>
     </Button>

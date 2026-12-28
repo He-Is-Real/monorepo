@@ -97,7 +97,8 @@
 // - api-admin's block list: `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
 //   /v1/admin/block-list/{emails|ips}/{value}`, Admins only, kept per session from one blocked
 //   email; values checked and stored like the real one, adding answers 201 when new and 200 when
-//   already listed. An Admin's moderation view of
+//   already listed; a session starting `admin-blocks-<n>-` has n more of each. An Admin's
+//   moderation view of
 //   `mod_video` carries a sender IP address and email (`senderIp`, `senderEmail`), and of
 //   `mod_written` only an email, already blocked; each says whether the session's
 //   block list holds it. Everyone else's are null. A moderator's status entries name the staff
@@ -599,10 +600,25 @@ async function changeStaff(req, res, session, raw) {
 
 // --- api-admin: the block list ---------------------------------------------------------
 const blockState = new Map();
+/** `count` made-up entries, newest first: every third has no note, every tenth a long one. */
+const manyBlocks = (key, count, valueOf) =>
+  Array.from({ length: count }, (_, i) => ({
+    [key]: valueOf(count - i),
+    addedBy: 'e2e-admin@heisreal.today',
+    addedAt: new Date(Date.UTC(2026, 11, 1, 12) - i * 60_000).toISOString(),
+    note:
+      i % 10 === 9
+        ? 'Adverts in several stories. '.repeat(17).trim()
+        : i % 3 === 2
+          ? null
+          : `Advert stories, batch ${count - i}.`,
+  }));
 const blocksFor = (session) => {
-  if (!blockState.has(session))
+  if (!blockState.has(session)) {
+    const many = Number(/^admin-blocks-(\d+)-/.exec(session)?.[1] ?? 0);
     blockState.set(session, {
       emails: [
+        ...manyBlocks('email', many, (n) => `sender-${n}@example.com`),
         {
           email: 'spammer@example.com',
           addedBy: 'joel@heisreal.today',
@@ -610,8 +626,9 @@ const blocksFor = (session) => {
           note: 'Advert stories, 11 Nov.',
         },
       ],
-      ips: [],
+      ips: manyBlocks('ip', many, (n) => `2001:db8::${n.toString(16)}`),
     });
+  }
   return blockState.get(session);
 };
 const BLOCK_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

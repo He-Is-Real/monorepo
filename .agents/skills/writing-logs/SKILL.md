@@ -181,15 +181,15 @@ ip, email, user id anything that links search terms to a specific user. The term
 plain text are essential for us to build the site but we dont need to know who is searching for
 them."
 
-- A search is **its own event**, `event: "search"`, written alongside the route's normal wide
-  event and not joined to it: **no `ref`, no trace field, no `user.session_hash` or
+- A search is **its own event**, `event: "search"` (except the Block list's: it stays in the browser and
+  is not collected), written alongside the route's normal wide event and not joined to it: **no `ref`, no trace field, no `user.session_hash` or
   `user.token_hash`**. It holds the terms, filters, result count, timing and outcome (plain) and who
   searched (hashed, below).
 - The route's normal wide event **never carries the terms**: no `search.q`, `search.tags` or
   `search.filters` on it. An error during a search is recorded there as usual (with its `ref`),
   without the words.
-- Cloud Run's own request lines for search addresses (`q=` or tag filters, which hold the terms next
-  to a plain IP) are dropped from the London bucket by a Cloud Logging exclusion in OpenTofu.
+- Cloud Run's own request lines for search addresses (`q=`, tag filters or any query on the Block list,
+  which hold the terms next to a plain IP) are dropped from the London bucket by a Cloud Logging exclusion in OpenTofu.
 - Every field that ties the search to one person is a keyed hash, under its `_hash` name with the
   plain name left off: `client.ip_hash`, `user.email_hash`, `user.id_hash`. **Never plain, not even
   on error.** `user.role`, `client.user_agent` and `client.browser / os / device` stay plain;

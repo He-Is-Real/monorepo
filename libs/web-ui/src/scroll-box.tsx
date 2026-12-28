@@ -2,7 +2,7 @@ import * as React from 'react';
 import { cn } from './cn';
 
 /**
- * A long text kept to a box of limited height that scrolls inside itself (Joel, 9 December 2026,
+ * A long text or list kept to a box of limited height that scrolls inside itself (Joel, 9 December 2026,
  * CL7: "when the consent text is expanded is the size still limited and scrollable. i dont want
  * to turn the page into a long page"): at most half the screen's height, on the card colour with
  * a fine edge. It is a `<section>` named by `label` ("The terms of use, version 3") that Tab
