@@ -3,22 +3,22 @@ import { type MutableRefObject, useCallback, useRef } from 'react';
 type Answer = Promise<boolean | null>;
 
 /**
- * Reads of a draft to put on the page (`load`, use-draft.ts). One overtaken by a later read of the
- * same draft answers what that one does, once it has: the share page opening on a draft and the
- * page catching up with its last save (draft-catch-up.ts) both read it, and neither may go on
- * before it is on the page. Overtaken by anything else, a read answers null.
+ * Reads of a draft to put on the page (`load`, use-draft.ts). An overtaken read answers null, and
+ * whoever asked leaves the page to the later one. Only the share page opening on a draft asks to
+ * `follow`: the page catching up with its last save (draft-catch-up.ts) reads the same draft, and
+ * the opening then answers what that last read does, once it has.
  */
 export function useLastRead(intent: MutableRefObject<number>) {
   const last = useRef<{ id: string; intent: number; answer: Answer } | null>(
     null,
   );
   return useCallback(
-    (id: string, read: (mine: number) => Answer): Answer => {
+    (id: string, follow: boolean, read: (mine: number) => Answer): Answer => {
       const mine = ++intent.current;
       const answer = read(mine).then((got) => {
         const now = last.current;
         const later = now?.id === id && now.intent > mine;
-        return got === null && later && now.intent === intent.current
+        return follow && got === null && later && now.intent === intent.current
           ? now.answer
           : got;
       });

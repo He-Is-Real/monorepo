@@ -223,7 +223,7 @@ function SignedInFlow({
         try {
           // Already submitted (a lost answer that went through): say so.
           setStarted(true);
-          const editable = await draft.load(id);
+          const editable = await draft.load(id, true);
           if (visit.current !== mine) return;
           const next = stepOnceRead(editable, resumeAt);
           if (next) setStep(next);

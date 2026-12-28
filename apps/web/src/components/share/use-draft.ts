@@ -151,10 +151,10 @@ export interface Draft {
    * Loads a draft from the server (resuming after a reload, or "Continue"). Answers whether it
    * can still be edited: `false` when it has been submitted meanwhile (e.g. a submission whose
    * answer was lost went through), and then nothing is kept for it; `null`, changing nothing,
-   * when another draft or a new story was asked for while it was read. Asked for again meanwhile,
-   * it answers what the last read does (draft-last-read.ts).
+   * when another draft or a new story was asked for while it was read. With `follow`,
+   * a later read of the same draft answers for this one (draft-last-read.ts).
    */
-  load: (id: string) => Promise<boolean | null>;
+  load: (id: string, follow?: boolean) => Promise<boolean | null>;
   /**
    * After a conflict: reads the story again and puts the server's version on the page; this
    * page's unsaved title and text go to `kept` (REQ-SAV-006). If it can't be read, the conflict
@@ -510,8 +510,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
   );
 
   const load = useCallback(
-    (id: string) =>
-      asked(id, async (mine) => {
+    (id: string, follow = false) =>
+      asked(id, follow, async (mine) => {
         if (!api) return false;
         // Asked to reload: only Reload replaces what's on screen (a panel's own re-read waits).
         if (id === state.current.draftId && conflict.current) return true;

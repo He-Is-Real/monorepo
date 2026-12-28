@@ -23,8 +23,8 @@ describe('A read of a draft overtaken by another', () => {
     async (editable) => {
       const { asked } = reads();
       const [one, two] = [held(), held()];
-      const first = asked('a', one.read);
-      const second = asked('a', two.read);
+      const first = asked('a', true, one.read);
+      const second = asked('a', true, two.read);
       let heard: unknown = 'nothing';
       void first.then((got) => (heard = got));
       one.answer(null);
@@ -38,25 +38,32 @@ describe('A read of a draft overtaken by another', () => {
 
   it('fails as the later read of the same draft does', async () => {
     const { asked } = reads();
-    const first = asked('a', async () => null);
-    const second = asked('a', () => Promise.reject(new Error('gone')));
+    const first = asked('a', true, async () => null);
+    const second = asked('a', true, () => Promise.reject(new Error('gone')));
     await expect(first).rejects.toThrow('gone');
     await expect(second).rejects.toThrow('gone');
   });
 
   it('answers null when another draft was asked for, or a new story after them', async () => {
     const { asked, intent } = reads();
-    const other = asked('a', async () => null);
-    void asked('b', async () => true);
+    const other = asked('a', true, async () => null);
+    void asked('b', true, async () => true);
     expect(await other).toBeNull();
 
-    const before = asked('a', async () => null);
-    void asked('a', async () => true);
+    const before = asked('a', true, async () => null);
+    void asked('a', true, async () => true);
     intent.current++;
     expect(await before).toBeNull();
   });
 
+  it('answers null at once when it didn’t ask to follow: an old “Continue” leaves the page alone (REQ-SHR-168)', async () => {
+    const { asked } = reads();
+    const old = asked('a', false, async () => null);
+    void asked('a', true, async () => true);
+    expect(await old).toBeNull();
+  });
+
   it('answers its own null when nothing came after it', async () => {
-    expect(await reads().asked('a', async () => null)).toBeNull();
+    expect(await reads().asked('a', true, async () => null)).toBeNull();
   });
 });

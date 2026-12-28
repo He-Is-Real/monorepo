@@ -1124,24 +1124,27 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Title')).toHaveValue('Still writing');
   });
 
+  /** Keeps every heading the page shows from its load on, however briefly, in `window.shown`. */
+  const recordHeadings = (page: Page) =>
+    page.addInitScript(() => {
+      const shown = ((window as unknown as { shown: string[] }).shown = []);
+      new MutationObserver(() => {
+        for (const h of document.querySelectorAll('main h2'))
+          if (h.checkVisibility()) shown.push(h.textContent as never);
+      }).observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+      });
+    });
+
   for (const how of ['Back', 'a reload', 'Continue in My submissions'] as const)
     test(`opening a draft by ${how} shows “Loading…” until it is ready, never the first step on the way (REQ-SHR-171)`, async ({
       page,
       request,
     }) => {
       await person(page, request, SIGNED_UP);
-      // Every heading the page shows, however briefly.
-      await page.addInitScript(() => {
-        const shown = ((window as unknown as { shown: string[] }).shown = []);
-        new MutationObserver(() => {
-          for (const h of document.querySelectorAll('main h2'))
-            if (h.checkVisibility()) shown.push(h.textContent as never);
-        }).observe(document, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-        });
-      });
+      await recordHeadings(page);
       await toWrite(page);
       await field(page, 'Title').fill('Still writing');
       await field(page, 'Your story').fill(TEXT);
@@ -1236,9 +1239,22 @@ test.describe('behaviour', () => {
           });
         },
       );
-      const themes = page.waitForResponse(`${STUB_USER_URL}/v1/themes`);
+      // The page asks for its account, limits, themes and drafts together: once the themes are
+      // asked for and nothing but the draft's own reads is unanswered, it has all of them.
+      const waiting = new Set<unknown>();
+      let asked = false;
+      const own = `${STUB_USER_URL}/v1/account/stories/`;
+      page.on('request', (r) => {
+        if (!r.url().startsWith(STUB_USER_URL) || r.url().startsWith(own))
+          return;
+        if (r.method() !== 'GET') return;
+        waiting.add(r);
+        asked ||= r.url().endsWith('/v1/themes');
+      });
+      page.on('requestfinished', (r) => waiting.delete(r));
+      page.on('requestfailed', (r) => waiting.delete(r));
       await page.goBack();
-      await (await themes).finished();
+      await expect.poll(() => asked && waiting.size === 0).toBe(true);
       await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
       return { refuse, open };
     }
@@ -1312,17 +1328,24 @@ test.describe('behaviour', () => {
       request,
     }) => {
       await person(page, request, SIGNED_UP);
+      await recordHeadings(page);
       const { refuse, open } = await backWhileSaving(page, (story) => ({
         ...story,
         status: 'pending',
       }));
+      await page.evaluate(() => {
+        (window as unknown as { shown: string[] }).shown.length = 0;
+      });
       refuse(problem(409, 'story_locked', 'Locked'));
       await expect(page.getByRole('main').getByText('Loading…')).toBeVisible();
       open();
       await expect(
         page.getByRole('heading', { level: 2, name: /^Thank you/ }),
       ).toBeVisible();
-      await expect(field(page, 'Title')).toHaveCount(0);
+      const shown = await page.evaluate(
+        () => (window as unknown as { shown: string[] }).shown,
+      );
+      expect([...new Set(shown)]).toEqual(['Thank you for sharing your story']);
     });
   });
 
