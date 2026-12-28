@@ -237,7 +237,12 @@ for (let i = 0; i < 48; i++) {
       i % 5 === 2
         ? `Browse test story ${n}: a much longer title that wraps over more than one line`
         : `Browse test story ${n}`,
-    body: EXCERPTS[i % 3],
+    body:
+      kind.format === 'written'
+        ? `${EXCERPTS[i % 3]}\n\n${'Placeholder text for a generated written story. '
+            .repeat(10 + (i % 5) * 12)
+            .trim()}`
+        : EXCERPTS[i % 3],
     themes: themeIds.map(ref),
     publishedAt: day.toISOString().replace('.000', ''),
     media:
@@ -816,8 +821,7 @@ function listStories(mode, url, res) {
   // Best match: the stories with the words most often first; ties stay newest first.
   if (sort === 'relevance' && q) {
     const uses = (s) =>
-      `${s.title} ${s.description} ${s.body ?? ''}`.toLowerCase().split(q)
-        .length;
+      `${s.title} ${s.body ?? ''}`.toLowerCase().split(q).length;
     list.sort((a, b) => uses(b) - uses(a));
   }
   const data = list.slice(offset, offset + limit).map(summaryOf);
