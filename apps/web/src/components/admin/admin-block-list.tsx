@@ -1,15 +1,29 @@
 'use client';
 
+import { useSearchParams } from 'next/navigation';
 import {
   type ReactNode,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { AdminAccess } from '@/components/admin/admin-access';
 import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
+import {
+  BlockEntries,
+  type Entry,
+  type Kind,
+  SEARCH_MAX,
+} from '@/components/admin/block-entries';
+import {
+  blockNoteBody,
+  BlockNoteField,
+  blockNoteTooLong,
+  trimNote,
+} from '@/components/admin/block-note';
 import {
   Button,
   Card,
@@ -21,9 +35,10 @@ import {
   Heading,
   Notice,
   Text,
-  Textarea,
 } from '@heisreal/web-ui';
-import type { ApiUser } from '@/lib/api-user';
+import { termsUpToDate } from '@/components/auth/account-bootstrap';
+import { ApiUserProblem, type ApiUser, NotSignedIn } from '@/lib/api-user';
+import { restoreBlockListSearch } from '@/lib/block-list-search';
 
 /** The contract's `BlockedEmail` and `BlockedIp`. */
 interface BlockedEmail {
@@ -44,194 +59,144 @@ interface BlockList {
   ips: BlockedIp[];
 }
 
-type Kind = 'emails' | 'ips';
-
 /** What an error calls an entry: never the email or address itself (REQ-ERR-032). */
 const NAMED: Record<Kind, string> = { emails: 'email', ips: 'IP address' };
 
-/** A block note's longest length, in characters (Joel 2026-11-22; api-admin checks it too). */
-export const BLOCK_NOTE_MAX = 500;
-
-/** Trims as api-admin and the database do: Unicode White_Space at either end. */
-const trimNote = (note: string) =>
-  note.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
-
-/** A note's length in characters (code points, as api-admin counts), once trimmed. */
-const noteLength = (note: string) => [...trimNote(note)].length;
-
-/** Whether a note is over the limit: its form says so and doesn't send it. */
-export const blockNoteTooLong = (note: string) =>
-  noteLength(note) > BLOCK_NOTE_MAX;
-
-/** The note a Block command sends: trimmed, and none when blank (a note is optional). */
-export const blockNoteBody = (note: string) => ({
-  note: trimNote(note) || null,
-});
-
-/**
- * The note box for a block (Joel 2026-11-22): "Why is it blocked?", with the
- * grey suggestion and, under it, the hint that stays visible. Optional; at most 500 characters.
- * Used on the Block list page (blocking, and Edit note) and in a story's moderation view.
- */
-export function BlockNoteField({
-  value,
-  onChange,
-  textareaRef,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-  textareaRef?: React.Ref<HTMLTextAreaElement>;
-}) {
-  const id = useId();
-  const length = noteLength(value);
-  // No native maxLength: it counts UTF-16 units, so an emoji would count twice.
-  const over = length > BLOCK_NOTE_MAX;
-  return (
-    <Field
-      id={`${id}-note`}
-      hint
-      error={
-        over
-          ? `Keep the note to ${BLOCK_NOTE_MAX.toLocaleString('en-GB')} characters or fewer.`
-          : null
-      }
-      describedBy={`${id}-count`}
-    >
-      <FieldLabel>Why is it blocked?</FieldLabel>
-      <Textarea
-        ref={textareaRef}
-        className="min-h-24"
-        placeholder="Note the reason, so other Admins know why."
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <FieldHint className="mt-1">
-        Only Admins see this note. Write only what explains the block, as if the
-        person could read it. Don’t copy their story.
-      </FieldHint>
-      <Text id={`${id}-count`} size="small" tone="quiet" className="mt-1">
-        {length.toLocaleString('en-GB')} /{' '}
-        {BLOCK_NOTE_MAX.toLocaleString('en-GB')} characters
-      </Text>
-      <FieldError className="mt-1" />
-    </Field>
-  );
-}
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/London',
-  });
 const path = (kind: Kind, value: string) =>
   `/v1/admin/block-list/${kind}/${encodeURIComponent(value)}`;
+
+/** Each list's search in the page's address. `ip` is not one: it is an address to block. */
+const SEARCH_PARAM = { emails: 'q-emails', ips: 'q-ips' } as const;
+
+/** Puts a list's search in the address, beside what is there; an empty one takes it out. */
+function goToSearch(kind: Kind, search: string) {
+  const sp = new URLSearchParams(window.location.search);
+  if ((sp.get(SEARCH_PARAM[kind]) ?? '') === search) return;
+  if (search) sp.set(SEARCH_PARAM[kind], search);
+  else sp.delete(SEARCH_PARAM[kind]);
+  const query = sp.size ? `?${sp}` : '';
+  // The browser holds the whole list, so nothing is asked of the server.
+  window.history.pushState(null, '', `${window.location.pathname}${query}`);
+}
+
+/** The address to block that the page's address names, from a story's moderation view. */
+const ipToBlock = () =>
+  new URLSearchParams(window.location.search).get('ip')?.slice(0, 45);
 
 type Loaded =
   | { status: 'loading' }
   | { status: 'failed'; message: ReactNode }
-  | { status: 'ready'; list: BlockList };
+  /** `outdated`: why reading the list again failed, so it is shown as last read. */
+  | { status: 'ready'; list: BlockList; outdated?: ReactNode };
 
-type Note = { kind: 'done' | 'error'; text: ReactNode } | null;
+/** The service no longer lets this person read the lists: signed out, or not an Admin any more. */
+const accessRefused = (err: unknown) =>
+  err instanceof NotSignedIn ||
+  (err instanceof ApiUserProblem && [401, 403].includes(err.status));
+
+/** What became of the last change, or that one is on its way (`busy`). */
+type Note = { kind: 'busy' | 'done' | 'error'; text: ReactNode } | null;
+const NOTICE = { busy: 'info', done: 'success', error: 'danger' } as const;
 
 /**
  * The Block list page (Joel 2026-11-11), Admins only (api-admin checks it too): the
  * blocked emails and IP addresses, each with an optional note on why (Joel
  * 2026-11-22), adding one, changing its note and removing one. A blocked email can't create an
- * account or send a story; a blocked IP address can't send a story. `initialIp`: an address to
- * add, from a story's moderation view.
+ * account or send a story; a blocked IP address can't send a story.
  */
-export function AdminBlockList({
-  apiAdminUrl,
-  initialIp,
-}: {
-  apiAdminUrl?: string;
-  initialIp?: string;
-}) {
+export function AdminBlockList({ apiAdminUrl }: { apiAdminUrl?: string }) {
   return (
     <AdminAccess apiAdminUrl={apiAdminUrl}>
-      {(client) => <Blocks client={client} initialIp={initialIp} />}
+      {(client) => <Blocks client={client} />}
     </AdminAccess>
   );
 }
 
-/** What failed, when the list can't be shown. */
+/** What failed, when the list can't be read. */
 const LIST_FAILED = 'The block list couldn’t be loaded.';
 
-function Blocks({
-  client,
-  initialIp,
-}: {
-  client: ApiUser;
-  initialIp?: string;
-}) {
+function Blocks({ client }: { client: ApiUser }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [note, setNote] = useState<Note>(null);
-  const [busy, setBusy] = useState(false);
+  // The email or address a change is on its way for.
+  const [busy, setBusy] = useState<string | null>(null);
   const load = useRef(0);
   const noteRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(() => {
     const mine = ++load.current;
+    // Once the lists are on the page they stay, and so does a note being typed in them, unless
+    // the person may no longer read them (REQ-ACC-030).
+    const failed = (message: ReactNode, refused = false) =>
+      setLoaded((was) =>
+        was.status === 'ready' && !refused
+          ? { ...was, outdated: message }
+          : { status: 'failed', message },
+      );
     client.get<BlockList>('/v1/admin/block-list').then(
       ({ data, reference }) => {
         if (load.current !== mine) return;
-        setLoaded(
-          data
-            ? { status: 'ready', list: data }
-            : {
-                status: 'failed',
-                message: staffProblem(emptyAnswer(reference), LIST_FAILED),
-              },
-        );
+        if (data) setLoaded({ status: 'ready', list: data });
+        else failed(staffProblem(emptyAnswer(reference), LIST_FAILED));
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({
-            status: 'failed',
-            message: staffProblem(err, LIST_FAILED),
-          });
+          failed(staffProblem(err, LIST_FAILED), accessRefused(err));
       },
     );
   }, [client]);
 
+  // The searches kept while signing in or agreeing are back before the lists are drawn. When the
+  // terms step is next, they wait for that.
+  useEffect(() => {
+    if (termsUpToDate()) restoreBlockListSearch();
+  }, []);
   useEffect(() => {
     refresh();
   }, [refresh]);
-  useEffect(() => {
+  // Before the browser paints: the lists are locked while a change is on its way, and a pressed
+  // button in one would lose the focus to nothing.
+  useLayoutEffect(() => {
     if (note) noteRef.current?.focus();
   }, [note]);
 
   /**
-   * Runs one change, then shows `done` (or `failed` and why) and reads the list again. `done` may depend
-   * on the answer's status.
+   * Runs one change to `value`, saying `doing` meanwhile, then shows `done` (or `failed` and why) and reads
+   * the list again. `done` may depend on the answer's status. Kept between draws, as what uses it
+   * is: an entry whose props stay the same isn't drawn again.
    */
-  async function change(
-    work: () => Promise<{ status: number }>,
-    done: string | ((status: number) => string),
-    failed: string,
-  ): Promise<boolean> {
-    setBusy(true);
-    setNote(null);
-    try {
-      const { status } = await work();
-      setNote({
-        kind: 'done',
-        text: typeof done === 'string' ? done : done(status),
-      });
-      return true;
-    } catch (err) {
-      setNote({ kind: 'error', text: staffProblem(err, failed) });
-      return false;
-    } finally {
-      setBusy(false);
-      refresh();
-    }
-  }
+  const change = useCallback(
+    async (
+      value: string,
+      doing: string,
+      work: () => Promise<{ status: number }>,
+      done: string | ((status: number) => string),
+      failed: string,
+    ): Promise<boolean> => {
+      setBusy(value);
+      setNote({ kind: 'busy', text: doing });
+      try {
+        const { status } = await work();
+        setNote({
+          kind: 'done',
+          text: typeof done === 'string' ? done : done(status),
+        });
+        return true;
+      } catch (err) {
+        setNote({ kind: 'error', text: staffProblem(err, failed) });
+        return false;
+      } finally {
+        setBusy(null);
+        refresh();
+      }
+    },
+    [refresh],
+  );
 
   const add = (kind: Kind, value: string, note: string) =>
     change(
+      value,
+      `Blocking ${value}…`,
       () =>
         client.command(path(kind, value), {
           method: 'PUT',
@@ -248,23 +213,33 @@ function Blocks({
       `The ${NAMED[kind]} couldn’t be blocked.`,
     );
   /** Any Admin changes the note; blank clears it ("No note yet"). */
-  const saveNote = (kind: Kind, value: string, note: string) =>
-    change(
-      () =>
-        client.command(path(kind, value), {
-          method: 'PATCH',
-          mergePatch: true,
-          body: blockNoteBody(note),
-        }),
-      `The note on ${value} is saved.`,
-      'The note couldn’t be saved.',
-    );
-  const remove = (kind: Kind, value: string) =>
-    void change(
-      () => client.command(path(kind, value), { method: 'DELETE' }),
-      `${value} is no longer blocked.`,
-      `The ${NAMED[kind]} couldn’t be unblocked.`,
-    );
+  const saveNote = useCallback(
+    (kind: Kind, value: string, note: string) =>
+      change(
+        value,
+        `Saving the note on ${value}…`,
+        () =>
+          client.command(path(kind, value), {
+            method: 'PATCH',
+            mergePatch: true,
+            body: blockNoteBody(note),
+          }),
+        `The note on ${value} is saved.`,
+        'The note couldn’t be saved.',
+      ),
+    [change, client],
+  );
+  const remove = useCallback(
+    (kind: Kind, value: string) =>
+      void change(
+        value,
+        `Unblocking ${value}…`,
+        () => client.command(path(kind, value), { method: 'DELETE' }),
+        `${value} is no longer blocked.`,
+        `The ${NAMED[kind]} couldn’t be unblocked.`,
+      ),
+    [change, client],
+  );
 
   if (loaded.status === 'loading') {
     return <Text tone="quiet">Loading the block list…</Text>;
@@ -272,7 +247,9 @@ function Blocks({
   // What a change did stays beside a list that then can't be read again.
   const outcome = note && (
     <Notice
-      kind={note.kind === 'error' ? 'danger' : 'success'}
+      // A new one each time, so screen readers hear an alert as one.
+      key={note.kind}
+      kind={NOTICE[note.kind]}
       ref={noteRef}
       tabIndex={-1}
       role={note.kind === 'error' ? 'alert' : 'status'}
@@ -296,6 +273,12 @@ function Blocks({
   return (
     <section className="space-y-8">
       {outcome}
+      {loaded.outdated && (
+        <Notice kind="danger" role="alert" data-block-list-outdated="">
+          <p>The lists below may be out of date.</p>
+          {loaded.outdated}
+        </Notice>
+      )}
       <BlockPart
         kind="emails"
         heading="Emails"
@@ -314,7 +297,7 @@ function Blocks({
         label="IP address"
         hint="No story can be sent from this exact address. A story’s moderation view shows the address it was sent from, for 30 days."
         empty="No IP addresses are blocked."
-        initial={initialIp}
+        initial={ipToBlock()}
         entries={loaded.list.ips.map((e) => ({ value: e.ip, ...e }))}
         busy={busy}
         onAdd={add}
@@ -325,122 +308,9 @@ function Blocks({
   );
 }
 
-interface Entry {
-  value: string;
-  addedBy: string | null;
-  addedAt: string;
-  note: string | null;
-}
-
 /**
- * One entry: the value, its note on its own line in full ("No note yet" without one),
- * who blocked it and when, then Edit note and Unblock.
+ * One part of the list (emails or IP addresses): its add form, then its search and entries.
  */
-function BlockEntry({
-  kind,
-  entry: e,
-  busy,
-  onSaveNote,
-  onRemove,
-}: {
-  kind: Kind;
-  entry: Entry;
-  busy: boolean;
-  onSaveNote: (kind: Kind, value: string, note: string) => Promise<boolean>;
-  onRemove: (kind: Kind, value: string) => void;
-}) {
-  const [editing, setEditing] = useState<string | null>(null);
-  const boxRef = useRef<HTMLTextAreaElement>(null);
-  const open = editing !== null;
-  // Opening the box moves to it.
-  useEffect(() => {
-    if (open) boxRef.current?.focus();
-  }, [open]);
-  return (
-    <li className="space-y-3 p-4" data-blocked={e.value}>
-      <div className="min-w-0 space-y-1">
-        <Text weight="bold" className="[overflow-wrap:anywhere]">
-          {e.value}
-        </Text>
-        {editing === null &&
-          (e.note ? (
-            <p
-              className="whitespace-pre-line [overflow-wrap:anywhere]"
-              data-block-note=""
-            >
-              {e.note}
-            </p>
-          ) : (
-            <Text tone="quiet" italic data-block-note-empty="">
-              No note yet
-            </Text>
-          ))}
-        <Text size="small" tone="quiet" className="[overflow-wrap:anywhere]">
-          Blocked {e.addedBy ? `by ${e.addedBy} ` : ''}on {day(e.addedAt)}.
-        </Text>
-      </div>
-      {editing !== null ? (
-        <form
-          className="space-y-3"
-          aria-label={`Edit the note on ${e.value}`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (blockNoteTooLong(editing)) return;
-            void onSaveNote(kind, e.value, editing).then(
-              (ok) => ok && setEditing(null),
-            );
-          }}
-        >
-          <BlockNoteField
-            value={editing}
-            onChange={setEditing}
-            textareaRef={boxRef}
-          />
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" wrap disabled={busy}>
-              Save
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              wrap
-              disabled={busy}
-              onClick={() => setEditing(null)}
-            >
-              Cancel
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button
-            type="button"
-            variant="outline"
-            wrap
-            disabled={busy}
-            // Starts with its visible words (WCAG 2.5.3, label in name).
-            aria-label={`Edit note on ${e.value}`}
-            onClick={() => setEditing(e.note ?? '')}
-          >
-            Edit note
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            wrap
-            disabled={busy}
-            aria-label={`Unblock ${e.value}`}
-            onClick={() => onRemove(kind, e.value)}
-          >
-            Unblock
-          </Button>
-        </div>
-      )}
-    </li>
-  );
-}
-
-/** One part of the list (emails or IP addresses): its add form, then its entries. */
 function BlockPart({
   kind,
   heading,
@@ -461,7 +331,7 @@ function BlockPart({
   empty: string;
   initial?: string;
   entries: Entry[];
-  busy: boolean;
+  busy: string | null;
   onAdd: (kind: Kind, value: string, note: string) => Promise<boolean>;
   onSaveNote: (kind: Kind, value: string, note: string) => Promise<boolean>;
   onRemove: (kind: Kind, value: string) => void;
@@ -470,6 +340,10 @@ function BlockPart({
   const [value, setValue] = useState(initial);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Raised by each block, which also clears the search: it could hide what was just blocked.
+  const [added, setAdded] = useState(0);
+  const asked = useSearchParams().get(SEARCH_PARAM[kind])?.trim() ?? '';
+  const search = [...asked].slice(0, SEARCH_MAX).join('');
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -486,6 +360,8 @@ function BlockPart({
       if (ok) {
         setValue('');
         setNote('');
+        setAdded((n) => n + 1);
+        goToSearch(kind, '');
       }
     });
   }
@@ -516,7 +392,7 @@ function BlockPart({
           <div>
             <BlockNoteField value={note} onChange={setNote} />
           </div>
-          <Button type="submit" wrap disabled={busy}>
+          <Button type="submit" wrap disabled={busy !== null}>
             Block
           </Button>
         </form>
@@ -524,20 +400,16 @@ function BlockPart({
       {entries.length === 0 ? (
         <Text tone="quiet">{empty}</Text>
       ) : (
-        <Card asChild className="divide-y divide-border">
-          <ul>
-            {entries.map((e) => (
-              <BlockEntry
-                key={e.value}
-                kind={kind}
-                entry={e}
-                busy={busy}
-                onSaveNote={onSaveNote}
-                onRemove={onRemove}
-              />
-            ))}
-          </ul>
-        </Card>
+        <BlockEntries
+          kind={kind}
+          entries={entries}
+          search={search}
+          busy={busy}
+          added={added}
+          onSearch={goToSearch}
+          onSaveNote={onSaveNote}
+          onRemove={onRemove}
+        />
       )}
     </section>
   );

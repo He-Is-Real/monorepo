@@ -21,16 +21,11 @@ export function generateMetadata(): Metadata {
  * /admin/block-list (Joel 2026-11-11): the blocked emails and IP addresses, and
  * adding and removing them. For Admins only: the page asks api-admin from the browser with
  * the person's own token, and api-admin refuses anyone else; web's server renders the same
- * shell for everyone and only hands over api-admin's address. `?ip=` fills in an address
- * to block, from a story's moderation view.
+ * shell for everyone and only hands over api-admin's address. The browser reads the page's own:
+ * `?ip=` fills in an address to block, from a story's moderation view; `?q-emails=` and `?q-ips=` are each list's search.
  */
-export default async function AdminBlockListPage({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-}) {
+export default async function AdminBlockListPage() {
   await connection();
-  const { ip } = await searchParams;
   return (
     <AdminPage
       title="Block list"
@@ -47,10 +42,7 @@ export default async function AdminBlockListPage({
         </>
       }
     >
-      <AdminBlockList
-        apiAdminUrl={apiAdminUrl()}
-        initialIp={typeof ip === 'string' ? ip.slice(0, 45) : undefined}
-      />
+      <AdminBlockList apiAdminUrl={apiAdminUrl()} />
     </AdminPage>
   );
 }

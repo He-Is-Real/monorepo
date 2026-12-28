@@ -16,7 +16,7 @@ function expectSecurityHeaders(res: APIResponse, path: string) {
   expect(h['content-security-policy'], where).toBe("frame-ancestors 'none'");
   expect(h['x-frame-options'], where).toBe('DENY');
   expect(h['x-content-type-options'], where).toBe('nosniff');
-  expect(h['referrer-policy'], where).toBe('strict-origin-when-cross-origin');
+  expect(h['referrer-policy'], where).toBe('strict-origin');
   expect(h['cross-origin-opener-policy'], where).toBe(
     'same-origin-allow-popups',
   );

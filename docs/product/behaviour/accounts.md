@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: `docs/db-permissions.md#people-schema-02-peoplesurql`
-Next id: REQ-ACC-068
+Next id: REQ-ACC-070
 
 ## Contents
 
@@ -64,6 +64,8 @@ Next id: REQ-ACC-068
 - **REQ-ACC-031** A blocked email can't create an account or send a story; a blocked IP address can't send a story. Reading the site is never blocked. [G21]
 - **REQ-ACC-032** A block stays until an Admin removes it, even after the person deletes their account. [G21]
 - **REQ-ACC-033** Each block list entry keeps which Admin added it and when. [G21]
+- **REQ-ACC-068** On the Block list page, the blocked emails and the blocked IP addresses each sit in an area of limited height that scrolls inside itself, by keyboard too. [J-2026-12-28c]
+- **REQ-ACC-069** On the Block list page, an Admin can search the blocked emails and the blocked IP addresses; when nothing matches, the page says so. [J-2026-12-28c]
 
 ## Block list notes
 

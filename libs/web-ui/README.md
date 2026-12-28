@@ -158,8 +158,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   page's since Joel, 2026-11-20). Controlled (`value`) or in a form (`name`, `defaultValue`,
   `submitOnChange`).
 - `SearchBox`: the search box (Joel 2026-11-20): the compact `Input` with a magnifier submit
-  button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page and the
-  moderators' list both use it.
+  button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page, the
+  moderators' list and the Block list page use it.
 - `Textarea`: the standard text box, taller (set the height with a `min-h-*` class).
 - `Field`, `FieldLabel`, `FieldHint`, `FieldError`: the label, hint and error of one control. One
   label look everywhere, semibold; outside a `Field`, `FieldLabel` takes `htmlFor`. `Field`
@@ -240,10 +240,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   words with a solid triangle; open, `variant` `short` (default; the content hangs from a grey
   bar: "See all versions", "How to format it") or `long` (words and content in a light panel:
   "Read the terms of use (version 3)"). `summary` is the words to press.
-- `ScrollBox`: a long text kept to a box of limited height (at most half the screen) that
+- `ScrollBox`: a long text or list kept to a box of limited height (at most half the screen) that
   scrolls inside itself, on the card colour with a fine edge (Joel, 9 December 2026, CL7: the
   page stays short). A `<section>` named by `label` that Tab reaches, so the keyboard scrolls it.
-  The opened legal texts and their redline ("Read the terms of use (version 3)").
+  The opened legal texts and their redline ("Read the terms of use (version 3)"), and the Block
+  list page's two lists.
 - `Notice`: something that just happened or needs attention: a tinted box, the whole
   box rounded, a 4 px bar on the left and the kind's plain icon. `kind`: `danger` (it went
   wrong), `warning` (needs a second look), `success` (done), `info` (worth knowing); `title`: a
