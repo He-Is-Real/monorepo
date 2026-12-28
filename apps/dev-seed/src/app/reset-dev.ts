@@ -28,6 +28,7 @@ export async function resetWithPictures(
     'the database reset failed, or its answer was lost',
     () => reset(db, vars),
   );
+  // risk: RISK-016 (a delete that reaches Bunny after this still removes a picture)
   await during(
     'the database was reset, but a story’s picture may be missing, so reset again',
     () => putBackMissingPictures(zone, stories, media),
