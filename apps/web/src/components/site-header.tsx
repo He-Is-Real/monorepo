@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { Button, Text } from '@heisreal/web-ui';
@@ -11,6 +10,7 @@ import { ConsentPrompts } from '@/components/consent/consent-prompts';
 import { PrivacyNoticeBanner } from '@/components/consent/privacy-notice-banner';
 import { Logo } from '@/components/logo';
 import { MobileNav, NavLinks, SHARE_HREF } from '@/components/nav/site-nav';
+import { SiteLink } from '@/components/nav/site-link';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import {
   apiUserUrl,
@@ -48,7 +48,7 @@ export function SiteHeader() {
       <header className="@container relative border-b border-border">
         <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 sm:gap-y-0 sm:px-10 sm:pt-2.5 sm:pb-0 xl:@min-[78rem]:grid xl:@min-[78rem]:py-2 xl:@min-[78rem]:grid-cols-[max-content_minmax(0,1fr)_auto]">
           <Text asChild size="inherit" tone="normal">
-            <Link
+            <SiteLink
               href="/"
               className="col-start-1 row-start-1 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 justify-self-start rounded-md"
               aria-label="He Is Real Today, home"
@@ -58,7 +58,7 @@ export function SiteHeader() {
               <span className="hidden text-sm font-semibold tracking-wide sm:inline">
                 He Is Real Today
               </span>
-            </Link>
+            </SiteLink>
           </Text>
           <NavLinks className="hidden sm:order-last sm:-mx-10 sm:mt-2.5 sm:grid sm:basis-[calc(100%+5rem)] sm:grid-cols-[minmax(0,1fr)_auto_minmax(4.25rem,1fr)] sm:border-t sm:border-border sm:px-2.5 sm:@min-[47rem]:grid-cols-[minmax(0,1fr)_auto_minmax(5rem,1fr)] xl:@min-[78rem]:block xl:@min-[78rem]:order-none xl:@min-[78rem]:mx-0 xl:@min-[78rem]:mt-0 xl:@min-[78rem]:px-0 xl:@min-[78rem]:col-span-1 xl:@min-[78rem]:col-start-2 xl:@min-[78rem]:row-start-1 xl:@min-[78rem]:justify-self-end xl:@min-[78rem]:border-0" />
           <div
@@ -66,7 +66,7 @@ export function SiteHeader() {
             className="col-start-3 row-start-1 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2"
           >
             <Button asChild className="hidden px-4 sm:inline-flex">
-              <Link href={SHARE_HREF}>Share your story</Link>
+              <SiteLink href={SHARE_HREF}>Share your story</SiteLink>
             </Button>
             <ThemeToggle />
             <div

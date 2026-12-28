@@ -1,7 +1,6 @@
-import Link from 'next/link';
-import { Heading, Text } from '@heisreal/web-ui';
+import { Heading, Text, TextLink } from '@heisreal/web-ui';
 import { Logo } from '@/components/logo';
-import { TextLink } from '@/components/page/text-link';
+import { SiteLink } from '@/components/nav/site-link';
 
 const EXPLORE = [
   { href: '/stories', label: 'Browse stories' },
@@ -35,9 +34,9 @@ function LinkGroup({
       <ul>
         {links.map((l) => (
           <li key={l.href}>
-            <Link href={l.href} className={linkClass}>
+            <SiteLink href={l.href} className={linkClass}>
               {l.label}
-            </Link>
+            </SiteLink>
           </li>
         ))}
       </ul>
@@ -84,25 +83,25 @@ export function SiteFooter() {
           <p>&copy; 2026 He Is Real Today.</p>
           <p>
             We only use essential cookies and storage.{' '}
-            <TextLink href="/privacy#cookies" touch>
-              How we use cookies
+            <TextLink asChild touch>
+              <SiteLink href="/privacy#cookies">How we use cookies</SiteLink>
             </TextLink>
           </p>
           <ul className="flex flex-wrap gap-x-6">
             <li>
-              <Link href="/privacy" className={linkClass}>
+              <SiteLink href="/privacy" className={linkClass}>
                 Privacy notice
-              </Link>
+              </SiteLink>
             </li>
             <li>
-              <Link href="/terms" className={linkClass}>
+              <SiteLink href="/terms" className={linkClass}>
                 Terms
-              </Link>
+              </SiteLink>
             </li>
             <li>
-              <Link href="/accessibility" className={linkClass}>
+              <SiteLink href="/accessibility" className={linkClass}>
                 Accessibility
-              </Link>
+              </SiteLink>
             </li>
           </ul>
         </Text>

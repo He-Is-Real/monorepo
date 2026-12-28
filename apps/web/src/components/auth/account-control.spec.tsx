@@ -7,6 +7,7 @@ let mockAuthUserId: string | null = null;
 
 jest.mock('next/navigation', () => ({
   usePathname: () => '/',
+  useRouter: () => ({ prefetch: () => undefined }),
   useSearchParams: () => new URLSearchParams(),
 }));
 

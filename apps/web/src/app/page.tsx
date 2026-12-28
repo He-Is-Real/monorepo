@@ -6,6 +6,7 @@ import { cacheLife } from 'next/cache';
 import { IMPACT_FIGURES, ImpactStrip } from '@/components/home/impact-strip';
 import { Logo } from '@/components/logo';
 import { SHARE_HREF } from '@/components/nav/site-nav';
+import { SiteLink } from '@/components/nav/site-link';
 import { StoryCard } from '@/components/stories/story-card';
 import {
   browseStories,
@@ -297,10 +298,10 @@ async function Home({ keep }: { keep: boolean }) {
           </Text>
           <div className="mt-7 flex flex-wrap justify-center gap-3">
             <Button asChild size="lg" wrap variant="outline">
-              <Link href="/donate">Give once</Link>
+              <SiteLink href="/donate">Give once</SiteLink>
             </Button>
             <Button asChild size="lg" wrap>
-              <Link href="/donate?frequency=monthly">Give monthly</Link>
+              <SiteLink href="/donate?frequency=monthly">Give monthly</SiteLink>
             </Button>
           </div>
         </div>

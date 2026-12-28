@@ -2,13 +2,13 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin, the system.
 Data: none; counts live only in each running copy's memory.
-Next id: REQ-LIM-032
+Next id: REQ-LIM-033
 
 ## The numbers
 
 Each number is per caller and per running copy of the service.
 
-- **REQ-LIM-001** The website allows 600 page loads and actions a minute per Visitor or Signed-in person. [RL-2]
+- **REQ-LIM-001** The website allows each address 1,000 page loads, fetches ahead (REQ-LIM-032) and actions a minute. [MDF4]
 - **REQ-LIM-024** The website allows 2 requests a minute for the sitemap. [RL-2]
 - **REQ-LIM-002** The public API allows a direct caller 120 requests a minute; the website's own calls share 3,000 a minute. [RL-2]
 - **REQ-LIM-003** The API for signed-in people allows each caller 120 reads, 60 changes and 10 deletes a minute, and 20 upload links and 2 "Download my data" an hour. [RL-2]
@@ -30,6 +30,8 @@ Each number is per caller and per running copy of the service.
 - **REQ-LIM-014** One caller is the IP address REQ-ACC-047 describes. [RL-8]
 - **REQ-LIM-029** An IPv6 address counts as its /56 network. [PR-261]
 - **REQ-LIM-015** The website does not count images, scripts and other static files. [RL-8]
+- **REQ-LIM-032** Of the links in the menus, the footer and the home page's Donate buttons, only those to Stories and Share fetch their page when they come into view. The others fetch it when someone points at them, focuses them or starts to tap them. [MDF4]
+  Why: each fetch counts towards REQ-LIM-001, so people sharing one address would use it up.
 - **REQ-LIM-016** The API for signed-in people counts each caller by groups of routes (reads, ordinary changes, upload links, "Download my data", deleting, browser error reports), so a busy account can still delete its story or itself. [RL-8]
 - **REQ-LIM-017** The public API counts each caller, except the website's own server, whose calls share one large allowance. [RL-8]
 - **REQ-LIM-018** The API for signed-in people allows the notices the sign-in service and the video host send us 600 a minute per address, counted apart from other requests, and checks their signatures. Past it, a notice gets the generic error and its sender sends it again later. [WES-6]
