@@ -185,77 +185,63 @@ function runStage({ target, projects }) {
   return { passed: r.status === 0, coverage };
 }
 
-async function check(base) {
-  const files = scoredFiles(base);
-  if (files.length === 0) return 0;
-  const { all, touched } = await changedFunctions(files, base);
+/** The exceptions file's entries; its problems are the full report's to show. */
+function ceilingEntries() {
   const path = join(repo, EXCEPTIONS);
-  const { entries } = existsSync(path)
-    ? readExceptions(readFileSync(path, 'utf8'))
-    : { entries: [] };
-  const wanted = new Set(
-    [...touched].map(
-      (f) => `${f.file}:${f.loc.start.line}:${f.loc.start.column}`,
+  return existsSync(path)
+    ? readExceptions(readFileSync(path, 'utf8')).entries
+    : [];
+}
+
+/** Adds the traced bash tests' coverage; true when they passed. */
+async function coverBash(coverage) {
+  console.log('CRAP: running the traced bash tests...');
+  const traced = await bash(join(repo, 'test-output/crap-check'), false);
+  for (const [file, statements] of traced.coverage) {
+    coverage.set(file, statements);
+  }
+  return traced.runs.every((r) => r.passed);
+}
+
+/**
+ * Adds the coverage of the projects that reach source, stage by stage, until left() (the
+ * TypeScript functions still over their limit) is empty; true when every test run passed.
+ */
+function coverSource(source, coverage, left) {
+  const dependents = JSON.parse(
+    must(
+      'pnpm',
+      '-s',
+      'exec',
+      'nx',
+      'show',
+      'projects',
+      '--affected',
+      `--files=${source.join(',')}`,
+      '--json',
     ),
   );
-  const over = (coverage) =>
-    overLimit(score(all, coverage), entries).filter((r) =>
-      wanted.has(`${r.file}:${r.line}:${r.column}`),
-    );
-
-  let left = over(new Map());
-  if (left.length === 0) {
-    console.log(
-      `CRAP: ${touched.size} changed function(s), none can go over the CRAP limit, so no tests were run for scoring. Behaviour that matters still needs its test.`,
-    );
-    return 0;
-  }
+  const runs = [];
   let passed = true;
-  const coverage = new Map();
-  if (left.some((r) => !isScoredSource(r.file))) {
-    console.log('CRAP: running the traced bash tests...');
-    const traced = await bash(join(repo, 'test-output/crap-check'), false);
-    for (const [file, statements] of traced.coverage) {
+  for (const { target, projects } of stages(source, dependents)) {
+    const having = projects.filter((p) => configOf(p, target));
+    const count = left().length;
+    if (count === 0) break;
+    if (having.length === 0) continue;
+    console.log(
+      `CRAP: checking ${count} complex function(s); ${target} of ${having.join(', ')}...`,
+    );
+    const result = runStage({ target, projects: having });
+    passed &&= result.passed;
+    runs.push(...result.coverage);
+    for (const [file, statements] of mergeCoverage(runs)) {
       coverage.set(file, statements);
     }
-    passed = traced.runs.every((r) => r.passed);
-    left = over(coverage);
   }
-  const source = [...new Set(left.map((r) => r.file).filter(isScoredSource))];
-  if (source.length > 0) {
-    const dependents = JSON.parse(
-      must(
-        'pnpm',
-        '-s',
-        'exec',
-        'nx',
-        'show',
-        'projects',
-        '--affected',
-        `--files=${source.join(',')}`,
-        '--json',
-      ),
-    );
-    const runs = [];
-    for (const { target, projects } of stages(source, dependents)) {
-      const stage = {
-        target,
-        projects: projects.filter((p) => configOf(p, target)),
-      };
-      if (stage.projects.length === 0) continue;
-      if (!left.some((r) => isScoredSource(r.file))) break;
-      console.log(
-        `CRAP: checking ${left.length} complex function(s); ${stage.target} of ${stage.projects.join(', ')}...`,
-      );
-      const result = runStage(stage);
-      passed &&= result.passed;
-      runs.push(...result.coverage);
-      for (const [file, statements] of mergeCoverage(runs)) {
-        coverage.set(file, statements);
-      }
-      left = over(coverage);
-    }
-  }
+  return passed;
+}
+
+function printResult(left, count, passed) {
   for (const r of left) {
     console.log(
       `CRAP ${r.crap} (limit ${r.limit}): ${r.name}, complexity ${r.complexity}, coverage ${Math.round(r.coverage * 100)}%, ${r.file}:${r.line}`,
@@ -264,11 +250,46 @@ async function check(base) {
   console.log(
     left.length > 0
       ? `CRAP: ${left.length} over the limit. Split each, test it at the right level, or raise its ceiling with a reason in ${EXCEPTIONS}.`
-      : `CRAP: ${touched.size} changed function(s), all within the limit. Behaviour that matters still needs its test.`,
+      : `CRAP: ${count} changed function(s), all within the limit. Behaviour that matters still needs its test.`,
   );
   if (!passed) {
     console.log('CRAP: some tests failed, so their coverage is missing above.');
   }
+}
+
+async function check(base) {
+  const files = scoredFiles(base);
+  if (files.length === 0) return 0;
+  const { all, touched } = await changedFunctions(files, base);
+  const entries = ceilingEntries();
+  const wanted = new Set(
+    [...touched].map(
+      (f) => `${f.file}:${f.loc.start.line}:${f.loc.start.column}`,
+    ),
+  );
+  const coverage = new Map();
+  const over = () =>
+    overLimit(score(all, coverage), entries).filter((r) =>
+      wanted.has(`${r.file}:${r.line}:${r.column}`),
+    );
+  const overInSource = () => over().filter((r) => isScoredSource(r.file));
+
+  const untested = over();
+  if (untested.length === 0) {
+    console.log(
+      `CRAP: ${touched.size} changed function(s), none can go over the CRAP limit, so no tests were run for scoring. Behaviour that matters still needs its test.`,
+    );
+    return 0;
+  }
+  let passed = true;
+  if (untested.some((r) => !isScoredSource(r.file))) {
+    passed = await coverBash(coverage);
+  }
+  const source = [...new Set(overInSource().map((r) => r.file))];
+  if (source.length > 0) {
+    passed = coverSource(source, coverage, overInSource) && passed;
+  }
+  printResult(over(), touched.size, passed);
   return passed ? 0 : 1;
 }
 
