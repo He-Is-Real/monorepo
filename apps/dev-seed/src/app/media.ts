@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { LIGHTHOUSE } from './pixel-art';
 
 /**
@@ -219,8 +220,18 @@ export const CLIPS_REVISION = 'r2';
 export type ClipId = keyof typeof CLIPS;
 export type ImageId = keyof typeof IMAGES;
 
-/** Where an image lives in the storage zone (and so behind the pull zone). Fixed: found again by name. */
+/**
+ * Where a developer uploads an image once (upload.ts), found again by name. No story shows it from
+ * here: each reset copies it to {@link storyPicturePath}.
+ */
 export const imagePath = (id: ImageId) => `dev-seed/${id}.webp`;
+
+/**
+ * Where a story's picture is: a path like a real upload's, which the picture check at approval and
+ * the database ask for (`stories/<story id>/<32 hex>.webp`). The same on every reset.
+ */
+export const storyPicturePath = (storyId: string, id: ImageId) =>
+  `stories/${storyId}/${createHash('sha256').update(id).digest('hex').slice(0, 32)}.webp`;
 
 /** What `upload.ts` recorded for a clip: Bunny's video id and its encode results. */
 export interface UploadedClip {

@@ -309,7 +309,8 @@ database to the dummy dataset in one transaction. Dev only: `dev_seed` in the gc
 startup init creates only with `dev_seed_login`; its password is `surreal-dev-seed-password`.
 Starting the Job is an operation, not an infrastructure change: no apply. `ci-dev-seeder` may
 start it from "Reset dev data" and "Dev behavioural tests" on `main`, nothing else. Media were
-uploaded once by a developer (`apps/dev-seed/README.md`); the Job never talks to Bunny.
+uploaded once by a developer (`apps/dev-seed/README.md`). Each reset copies the dummy stories' pictures
+into the stories' folders in the images zone, so the Job reads `bunny-storage-password`.
 
 The Job also makes dev's two staff test accounts in Clerk (`modules/gcp/test_staff.tf`,
 `apps/dev-seed/README.md`, "Signing in as staff"). Their addresses are the secret: OpenTofu makes
@@ -363,7 +364,7 @@ Scheduler starts it at 03:30 London time; both are in `europe-west2`, written ou
 - **Identities.** `housekeeping` runs the Job: it reads `surreal-housekeeping-password` (granted
   here), `bunny-stream-api-key` (granted by the bunny root's `stream_key_readers`, which accepts
   only this account and api-admin's) and `bunny-storage-password` (the bunny root's
-  `storage_password_readers`, the same: to delete the images-zone folders of stories that are gone; it gets the zone from
+  `storage_password_readers`, the same and dev's dev-seed: to delete the images-zone folders of stories that are gone; it gets the zone from
   `api_user_image_uploads`, and without that, picture deletions wait in the queue), and signs in as `service:housekeeping`, whose permissions are
   the table permissions in [libs/database/schema](../../libs/database/schema). `housekeeping-scheduler` is
   Scheduler's: `run.invoker` on this Job only, so it can start it (without overrides) and nothing
@@ -580,7 +581,8 @@ copied into Secret Manager with write-only versions; apps read them through `lib
 `bunny-stream-api-key` and `bunny-storage-password` (uploads) are read by api-user
 (`upload_key_readers`, which accepts nothing but this project's api-user service account) and,
 each on its own grant, by the housekeeping Job and api-admin (`stream_key_readers`,
-`storage_password_readers`: only this project's housekeeping and api-admin accounts). api-admin
+`storage_password_readers`: only this project's housekeeping and api-admin accounts, and for the zone
+password in dev also dev-seed's). api-admin
 reads them for an Admin's Delete, which removes the story's videos and picture folder at once
 (Joel 2026-11-14; the gcp root's `api_admin_story_deletes` names them to it).
 `bunny-stream-token-key` and `bunny-images-token-key` are read by api-public-read,

@@ -944,9 +944,9 @@ replaced picture's row goes once its file is deleted (a queue built from those r
   second delete of the same id moves the final pass to 15 minutes after it and makes the row due
   again, so a recreated story's late upload is still caught.
 
-A story that never had a picture costs one delete answering 404; dev-seed's reset queues one per
-seeded story (their pictures live in `dev-seed/`, not in a story folder, so nothing of theirs is
-deleted).
+A story that never had a picture costs one delete answering 404. dev-seed's reset queues one per
+seeded story, then takes off the queue those of the stories with a picture, which it has just put
+back (`apps/dev-seed/README.md`, "The stories' pictures").
 
 Deleting a folder deletes everything in it (Bunny's Edge Storage API,
 `DELETE https://uk.storage.bunnycdn.com/<zone>/stories/<story id>/` with the zone password as

@@ -99,7 +99,10 @@ their fence (see "Transactions").
   at most a week) and delete rows. A folder row can't be deleted before its `finalPassAt` (15 min
   after the delete, `fn::erasure::final_pass_after`), because a picture PUT link signed just
   before the delete lives 10 minutes. A story can't be created while its folder row is still
-  queued (except by a system user), so an old row never deletes a new story's pictures. Specs:
+  queued, so an old row never deletes a new story's pictures. A system user may: dev-seed's reset
+  recreates its stories, takes the folders of those with a picture off the queue and copies again any
+  picture that is gone; a delete already under way can still remove one after that, until the next
+  reset (`apps/dev-seed/README.md`, "The stories' pictures"). Specs:
   `erasure`, `images`, housekeeping's `housekeeping`.
 - **`staffMember`** (the Staff page's list): id = the
   email, lower-case (`staffMember:⟨ann@heisreal.today⟩`); `email` (the same, `@heisreal.today` only),
@@ -280,8 +283,8 @@ their fence (see "Transactions").
   The owner sees a hidden story as published (api-user's `OWNER_STATUS_FIELDS`). Runbook:
   [runbooks/media.md](runbooks/media.md). Specs: `media-processing`.
 - **`storyFile`: one row per uploaded file.** Id = the Bunny video id or the picture's path
-  (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
-  only for system users).
+  (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's stories too. The database
+  also lets a system user add `dev-seed/<name>.webp`, which no story uses now).
   - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all, except as
     below; everyone else the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and
     `transcript` (TC3), of a file an approved story points at now.
@@ -355,7 +358,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (2 h), so
     never one a story shows. It deletes the file at Bunny or in the images zone first (a 404 counts
     as done, so a placeholder's made-up id is fine) and keeps the row when that fails; a picture
-    outside the stories' folders (dev-seed's fixed pictures, which every reset reuses) is never
+    outside the stories' folders (dev-seed's originals, which every reset copies) is never
     deleted, only its row. Specs: `story-deletion`, `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
 - **`storySearch`** (search option A, Joel 2026-11-06): one row per published story (`story`,
   `searchText`: title, body and its themes' current names; and what public

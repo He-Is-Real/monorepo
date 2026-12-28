@@ -1,11 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { run, TestDatabase } from '@heisreal/database/integration-testing';
+import type { StorageZone } from '@heisreal/story-cards/upload-signing';
 import type { Surreal } from 'surrealdb';
 import { DATASET } from '../src/app/dataset';
 import { buildVars, fakeUploads } from '../src/app/plan';
+import { resetWithPictures } from '../src/app/reset-dev';
 import { reset } from '../src/app/seed';
 
-export { DATASET } from '../src/app/dataset';
+export { DATASET, PICTURE_STORY } from '../src/app/dataset';
 export type { StoryFixture, ThemeFixture } from '../src/app/dataset';
 
 /**
@@ -41,4 +43,19 @@ export async function devDatabaseWithDataset(
   const { t, seeder } = await devDatabase({ environment: 'dev' });
   await reset(seeder, buildVars(dataset, fakeUploads()));
   return t;
+}
+
+/** The whole reset, as the Job does it: the pictures at Bunny (`zone`) and the database. */
+export async function resetDev(
+  seeder: Surreal,
+  zone: StorageZone,
+): Promise<void> {
+  const uploads = fakeUploads();
+  await resetWithPictures(
+    seeder,
+    zone,
+    DATASET.stories,
+    uploads,
+    buildVars(DATASET, uploads),
+  );
 }

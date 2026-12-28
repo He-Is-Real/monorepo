@@ -28,6 +28,9 @@
   ],
   "references": [
     {
+      "path": "../dev-seed/tsconfig.app.json"
+    },
+    {
       "path": "../../libs/story-filters/tsconfig.lib.json"
     },
     {

@@ -8,14 +8,15 @@ refuses unless its settings say dev, and the reset itself refuses unless the dat
 ## What it does
 
 First it makes sure dev's two staff test accounts exist in Clerk (`src/app/staff.ts`, "Signing in as
-staff" below). Then one transaction, all or nothing (`src/app/seed.ts`):
+staff" below). Then it puts the dummy stories'
+pictures in place, and checks them again at the end ("The stories' pictures" below). In between, one transaction, all or nothing (`src/app/seed.ts`):
 
 1. Checks `_setting:current`: environment `dev` (and that the terms of use and the testimony
    consent exist, which the migration seeds everywhere).
 2. Wipes the content: `story` (and with it its `storyStatusLog` and `storyFile` rows), `idempotencyKey`,
    every theme and category but Other, and fixture people (`user:seed_*`) no longer in the dataset.
 3. Loads the dataset (`src/app/dataset`): 8 fixture people with made-up Clerk ids (`fixture_<id>`, so nobody can sign in as them), the theme
-   categories (Topics, Journeys, Feelings) and their themes, and 28 stories. Each story is created as a draft and walked to its final state the way
+   categories (Topics, Journeys, Feelings) and their themes, and 29 stories. Each story is created as a draft and walked to its final state the way
    the services will (send, decide), one status log entry per step, so versions, dates, feedback and
    decisions look real.
 4. Agrees every fixture person to the latest terms of use and testimony consent (plan 4e): the
@@ -36,13 +37,16 @@ the real schema on every PR.
 
 ## The dataset
 
-`src/app/dataset/index.ts`. 13 video, 3 audio and 12 written stories; 17 approved, 5 waiting for
+`src/app/dataset/index.ts`. 13 video, 3 audio and 13 written stories; 17 approved, 6 waiting for
 review, 2 sent back with feedback, 1 rejected, 1 taken down by its author to edit, 2 drafts. Edge cases: anonymous
 byline, a 140-character title, 1 and 5 themes, a theme only one story has, a highlighted theme
 with no story, non-Latin text, a long text on an audio story, video and audio stories with and without text, written text at
 exactly 200 and 10,000 characters, a short draft, a picture that is pixel art, and a waiting video with stored captions and a clip
-of its own (`seed_v13`), which the behavioural tests approve and take down. `dataset.spec.ts` keeps it covering every story type and moderation state as it
-grows. Every published video and audio story has a transcript and captions, which say what its clip
+of its own (`seed_v13`) and a waiting story with a picture (`seed_w13`), which the behavioural tests
+approve and take down. `seed_w02` also waits with a picture, for a person to approve by hand. A
+waiting story that can't be approved says so in its title, as does one whose video was never uploaded,
+because the player shows the video host's 404. `dataset.spec.ts` keeps the dataset covering every
+story type and moderation state as it grows. Every published video and audio story has a transcript and captions, which say what its clip
 says ("Speech and transcripts" below). The walking skeleton's old slug, `test-story-walking-skeleton`, stays published.
 
 ## Media (uploaded once)
@@ -96,6 +100,28 @@ seeded again with it. The image's source is `media/default-audio-thumbnail.svg`;
 default-audio-thumbnail.jpg` (1280x720, about 26 KB). The waveform stays inside rows 260-460, so
 it survives the player's cover crop into a wide audio bar.
 
+### The stories' pictures
+
+`upload-media` puts each picture at `dev-seed/<id>.webp`, once. No story shows it from there: every
+reset copies it to `stories/<story id>/<32 hex>.webp` (`src/app/pictures.ts`), the path a real upload
+gets, so approving a dummy story runs the same checks. Two stories may use one picture.
+
+The copy is made again on every reset because deleting a story deletes its folder at Bunny: an
+Admin's Delete at once, the nightly housekeeping after any other delete. The reset deletes every
+story too, so it takes the folders it has just filled off housekeeping's queue. The originals are in
+no story's folder, so nothing deletes them. If Bunny can't be reached for this
+first copy, the reset fails before the database changes.
+
+A folder can be deleted while the reset runs: the nightly housekeeping or an Admin's Delete took it from
+the queue before the reset did. So after the database commits, the reset checks every picture and
+copies a missing one again. If that fails, the Job fails and says the database was reset but a picture
+may be missing: reset again.
+
+One gap is left. A delete that reaches Bunny after that check still removes the picture, the reset
+reports success and nothing is queued to put it back. An Admin's Delete can do this for seconds; a nightly run
+(03:30) that read its list before the reset can do it until it finishes the list. Approving
+that story then fails, or its picture doesn't load: reset again.
+
 ### Speech and transcripts
 
 Each clip speaks the words in `src/app/media.ts`. They are obviously test words, spoken by espeak-ng
@@ -107,8 +133,8 @@ until it does. `clip-06` and `clip-10` are long enough for a second paragraph (R
 `clip-06`, the story with non-Latin text, speaks English: the recogniser knows Greek but could not
 understand espeak-ng's, and knows no Korean, Japanese or Arabic.
 
-A story that isn't published keeps its transcript and captions in the database only. The reset never
-talks to Bunny, so `upload-media` also puts the published stories' captions there (REQ-TRN-022). When
+A story that isn't published keeps its transcript and captions in the database only. The reset doesn't
+send captions to Bunny, so `upload-media` also puts the published stories' captions there (REQ-TRN-022). When
 staff take one of those stories down on dev, its captions go; after the next reset they are missing
 until the nightly run puts them back, with an error line for each.
 
@@ -137,17 +163,19 @@ for Bunny's encode and refuses a size or length that doesn't match the spec. Unt
 | Unit / integration tests | `pnpm nx test dev-seed`, `pnpm nx run dev-seed:test-integration` (Docker)              |
 | Dataset in other tests   | `@heisreal/dev-seed/testing`: `devDatabaseWithDataset()` (test-only; a devDependency)  |
 
-Exit status: 0 done, 1 failed (dev's data not changed), 2 refused.
+Exit status: 0 done, 1 failed, 2 refused. After a 1 the log says which part failed: the
+database reset is one transaction, all or nothing, but Clerk's test accounts and some pictures may
+already be done.
 
 The behavioural tests (`behavioural/`) check the API (`api.behaviour.ts`), the pages
 (`web.behaviour.ts`) and media token auth (`media.behaviour.ts`): a published video's player,
 thumbnail and HLS, an audio player and a written story's image are signed and load; the same links
 unsigned or with a moved expiry get 403 from Bunny, and so do the images of unpublished stories
-(`image-02`, `image-05`); the story page's player plays (it fetches the HLS playlist); and on a
+(`seed_w02`, `seed_w05`); the story page's player plays (it fetches the HLS playlist); and on a
 320 px phone and a desktop card the real player's controls are at least 44 × 44 px and fit inside it (the web e2e
 stub can't prove this; the CSS is the library's custom head, `modules/bunny/player-head.html`). `moderation.behaviour.ts` acts as staff (below): the Moderator
 approves `seed_v13` and takes it down, and its captions must be at Bunny only in between (it prints how
-long each took); an Admin opens an Admin-only page and the Moderator is refused it. The media
+long each took), and approves `seed_w13` and takes it down; an Admin opens an Admin-only page and the Moderator is refused it. The media
 checks need signing on in dev (`api_public_read_media`, `infra/terraform/README.md`, "Media token
 auth").
 

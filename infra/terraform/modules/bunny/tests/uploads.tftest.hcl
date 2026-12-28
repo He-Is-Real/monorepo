@@ -148,6 +148,42 @@ run "housekeeping_reads_the_zone_password" {
   }
 }
 
+# Dev's resets put the dummy stories' pictures back (apps/dev-seed): dev-seed reads the zone's
+# password in dev, and nowhere else.
+run "dev_seed_reads_the_zone_password_in_dev" {
+  command = plan
+  variables {
+    storage_password_readers = ["serviceAccount:dev-seed@heisreal-dev.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = toset([for g in google_secret_manager_secret_iam_member.storage_password_readers : g.secret_id]) == toset(["bunny-storage-password"])
+    error_message = "dev-seed may read the images zone password through this grant, and nothing else."
+  }
+}
+
+run "dev_seed_refused_the_zone_password_outside_dev" {
+  command = plan
+  variables {
+    project_id               = "heisreal-prod"
+    signing_key_readers      = []
+    upload_key_readers       = []
+    storage_password_readers = ["serviceAccount:dev-seed@heisreal-prod.iam.gserviceaccount.com"]
+  }
+  expect_failures = [var.storage_password_readers]
+}
+
+run "devs_dev_seed_refused_another_projects_zone_password" {
+  command = plan
+  variables {
+    project_id               = "heisreal-prod"
+    signing_key_readers      = []
+    upload_key_readers       = []
+    storage_password_readers = ["serviceAccount:dev-seed@heisreal-dev.iam.gserviceaccount.com"]
+  }
+  expect_failures = [var.storage_password_readers]
+}
+
 run "no_zone_password_reader_by_default" {
   command = plan
 

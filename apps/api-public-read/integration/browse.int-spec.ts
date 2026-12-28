@@ -5,7 +5,7 @@ import {
   type TestDatabase,
 } from '@heisreal/database/integration-testing';
 // The dev dataset and its loader, reused (test-only; never in the image: a devDependency).
-// The one allowed import of an app: this test needs the real dev data set, which lives in
+// An allowed import of an app, as in api-admin's dummy-stories.int-spec.ts: this test needs the real dev data set, which lives in
 // dev-seed. Moving it to a library is a code move, not done here.
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import {
@@ -220,7 +220,7 @@ describe('browse API over the dev dataset', () => {
       });
       expect(w01.thumbnailWidth).toBeNull();
       expect(w01.durationSeconds).toBeNull();
-      expect(JSON.stringify(w01)).not.toContain('image-01.webp');
+      expect(JSON.stringify(w01)).not.toContain('.webp');
       for (const card of data)
         expect(card.textLength).toBeGreaterThanOrEqual(200);
     });
@@ -699,7 +699,7 @@ describe('browse API over the dev dataset', () => {
         expect(v01.thumbnailUrl).toBe(page.media[0].thumbnailUrl);
         const w01 = all.find((c) => c.id === 'seed_w01') as Card;
         expect(w01.image?.url).toMatch(
-          /^https:\/\/images-test\.b-cdn\.net\/dev-seed\/image-01\.webp\?token=HS256-/,
+          /^https:\/\/images-test\.b-cdn\.net\/stories\/seed_w01\/[0-9a-f]{32}\.webp\?token=HS256-/,
         );
         // Audio: the site's default audio thumbnail, a custom upload in the clip's folder.
         expect(all.find((c) => c.id === 'seed_a01')?.thumbnailUrl).toMatch(
@@ -792,7 +792,7 @@ describe('browse API over the dev dataset', () => {
         image: { url: string };
       };
       expect(written.image.url).toMatch(
-        /^https:\/\/images-test\.b-cdn\.net\/dev-seed\/image-01\.webp\?token=HS256-/,
+        /^https:\/\/images-test\.b-cdn\.net\/stories\/seed_w01\/[0-9a-f]{32}\.webp\?token=HS256-/,
       );
     });
 

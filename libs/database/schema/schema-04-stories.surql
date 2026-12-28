@@ -762,9 +762,11 @@ DEFINE EVENT OVERWRITE story_erasure_cascade ON story
 -- An id is never reused while its folder is still queued: the outstanding row would delete the new
 -- story's pictures, and an old final pass could let the row go before a new link expires. Ordinary
 -- stories get fresh ULIDs, so only a system user ($auth = NONE: the migrator, dev's seed, which
--- resets with the same ids) may recreate one. That is safe: dev-seed's pictures live under
--- `dev-seed/`, never `stories/<id>/`, and any real upload to a recreated story makes its next
--- delete refresh the final pass, as above.
+-- resets with the same ids) may recreate one. The seed copies its stories' pictures
+-- first, takes their folders off the queue in its transaction, then copies again any that is gone. A
+-- delete that took the folder from the queue before that and reaches Bunny after the seed's last check
+-- still removes a dummy picture: reset again (apps/dev-seed/README.md). Any real upload to a recreated
+-- story makes its next delete refresh the final pass, as above.
 DEFINE EVENT OVERWRITE story_picture_folder ON story
   WHEN $event IN ['CREATE', 'DELETE']
   THEN {

@@ -29,6 +29,8 @@ const PEOPLE = [
 const MODERATOR = 'seed_moderator';
 /** The story the moderation test approves and takes down on dev. */
 export const CAPTIONS_STORY = 'seed_v13';
+/** The same for a story with a picture. */
+export const PICTURE_STORY = 'seed_w13';
 
 const FEEDBACK_CHANGES =
   'Thank you for sharing this. It is a test story, so this is test feedback: could you say a little more about what happened next? Take your time; we will read it again when you are ready.';
@@ -160,7 +162,8 @@ const STORIES: StoryFixture[] = [
     // Submitted, waiting: workflow hasn't processed the upload yet.
     id: 'seed_v08',
     slug: 'test-video-pending',
-    title: 'Test video: waiting in the queue',
+    title:
+      'Test video: waiting in the queue, never processed, so it can’t be approved',
     body: 'Dummy video story, submitted, media not processed yet.',
     bylineName: 'Grace (test)',
     submitter: 'seed_grace',
@@ -176,7 +179,8 @@ const STORIES: StoryFixture[] = [
     // Waiting for review (moderators decide straight from pending).
     id: 'seed_v09',
     slug: 'test-video-waiting-for-review',
-    title: 'Test video: waiting for review',
+    title:
+      'Test video: waiting for review, no video on purpose, so it can’t be approved',
     body: 'Dummy video story waiting for a moderator.',
     bylineName: 'Daniel (test)',
     submitter: 'seed_daniel',
@@ -188,7 +192,7 @@ const STORIES: StoryFixture[] = [
   {
     id: 'seed_v10',
     slug: 'test-video-changes-requested',
-    title: 'Test video: sent back with feedback',
+    title: 'Test video: sent back with feedback, no video on purpose',
     body: 'Dummy video story returned to its author with pastoral feedback.',
     bylineName: 'Joon (test)',
     submitter: 'seed_joon',
@@ -202,7 +206,7 @@ const STORIES: StoryFixture[] = [
     // Sent, then taken down by its author to edit (Edit).
     id: 'seed_v11',
     slug: 'test-video-being-edited',
-    title: 'Test video: taken down by its author to edit',
+    title: 'Test video: taken down by its author to edit, no video on purpose',
     body: 'Dummy video story its author took down to edit after sending it.',
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
@@ -283,7 +287,7 @@ const STORIES: StoryFixture[] = [
     publishedDaysAgo: 24,
   },
 
-  // ------------------------------------------------------------- written (12)
+  // ------------------------------------------------------------- written (13)
   {
     id: 'seed_w01',
     slug: 'test-written-portrait-image',
@@ -356,7 +360,8 @@ const STORIES: StoryFixture[] = [
     // Submitted; the image hasn't been checked yet.
     id: 'seed_w05',
     slug: 'test-written-pending-image',
-    title: 'Test written story waiting in the queue',
+    title:
+      'Test written story waiting in the queue, never processed, so it can’t be approved',
     body: dummyText(480, 5),
     bylineName: 'Eleni (test)',
     submitter: 'seed_eleni',
@@ -461,6 +466,19 @@ const STORIES: StoryFixture[] = [
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 4,
+  },
+  {
+    // Its own story, so seed_w02 still waits for a person testing by hand.
+    id: PICTURE_STORY,
+    slug: 'test-written-picture-approve-and-take-down',
+    title: 'Test written story: approved and taken down after every deploy',
+    body: dummyText(320, 5),
+    bylineName: 'Ruth (test)',
+    submitter: 'seed_ruth',
+    format: 'written',
+    themes: ['hope'],
+    image: { file: 'image-02', processing: 'ready' },
+    status: 'pending',
   },
 ];
 

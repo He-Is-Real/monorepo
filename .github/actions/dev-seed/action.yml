@@ -29,7 +29,8 @@ runs:
           echo "### Reset dev data"
           echo "dev-seed execution \`${execution:-?}\` (started $started): **$result**."
           if [ "$result" = failed ]; then
-            echo 'Nothing changed: the reset is one transaction. A developer can read the log:'
+            echo 'The database reset is one transaction: all of it or none. The log says if it ran.'
+            echo 'Clerk test accounts and some pictures may already be done. A developer can read the log:'
             echo '`gcloud run jobs executions list --job dev-seed --region europe-west2 --project heisreal-dev`.'
           fi
         } >> "$GITHUB_STEP_SUMMARY"
