@@ -58,6 +58,12 @@ test("unit tests run first, then the files' own integration tests, then the othe
   );
 });
 
+test('a push waits for unit tests only', () => {
+  assert.deepEqual(stages(['libs/auth/src/a.ts'], ['auth', 'api-user'], true), [
+    { target: 'crap-coverage', projects: ['auth', 'api-user'] },
+  ]);
+});
+
 test('only a push of the checked-out commit to a branch counts', () => {
   const line = (sha, ref) => `refs/heads/l ${sha} ${ref} 000\n`;
   assert.equal(pushedBranch(line('abc', 'refs/heads/feat/x'), 'abc'), 'feat/x');
@@ -157,6 +163,8 @@ process.exit(1);
     '-m',
     'x',
   );
+  // As git sets it for a hook in a linked worktree.
+  env.GIT_DIR = join(root, '.git');
   const pushed = run('git', 'push', 'origin', 'work');
   assert.match(pushed.stderr, /check --pre-push undefined refs\/heads\/work/);
 });

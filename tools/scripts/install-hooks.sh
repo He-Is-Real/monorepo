@@ -4,8 +4,8 @@
 # for staged files that hold a "risk: RISK-NNN" marker (never blocks). The hook runs its own copy of
 # risk-hook.mjs, kept beside it, so it is the same on every branch.
 # Also installs a pre-push hook: on a push to a pull request that is not a draft, the branch's CRAP
-# warnings (crap-check.mjs, the checkout's own copy, as it runs the checkout's tests). It never blocks a
-# push; `git push --no-verify` skips it.
+# warnings (crap-check.mjs, the checkout's own copy, as it runs the checkout's tests). It runs unit
+# tests at most, and a warning or failure never stops the push; `git push --no-verify` skips it.
 # Once per clone; worktrees share it. Run it again to update an installed hook.
 #
 #   mise install && tools/scripts/install-hooks.sh

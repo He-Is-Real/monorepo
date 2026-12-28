@@ -63,7 +63,7 @@ Read every changed file in full, not only the changed lines, and search for call
 5. Check comments against the code, and the changed code against the shaping-code skill. Report a shape
    problem under "Design concerns".
 6. Open the summary of the pull request's `CRAP report` run (or `crap-report.md` in its `crap-report`
-   artifact; a draft has no run, so use `pnpm crap` in its checkout) and read "Functions this pull request adds or changes". A warning there (over 30, or over
+   artifact; a draft has no run: `pnpm crap` in its checkout prints its warnings only) and read "Functions this pull request adds or changes". A warning there (over 30, or over
    the function's own ceiling) is resolved by splitting the function, a test at the right level (root
    `AGENTS.md`, "Tests": never a unit test just for coverage), or raising the function's ceiling with
    a reason in `tools/crap-exceptions.json`. Judge both the reason and the ceiling value (the score

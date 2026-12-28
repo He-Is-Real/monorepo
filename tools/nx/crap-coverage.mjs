@@ -38,6 +38,8 @@ export function coverageTarget(workspace, config) {
         'default',
         '^production',
         ...declared.filter((i) => i !== 'default' && i !== '^production'),
+        '{workspaceRoot}/tsconfig.json',
+        '{workspaceRoot}/tsconfig.base.json',
         `{workspaceRoot}/${RUNNER}`,
         { externalDependencies: ['vitest', '@vitest/coverage-v8'] },
       ],

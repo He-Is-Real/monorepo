@@ -15,7 +15,9 @@
 //   pnpm crap [--base REF]       this branch's commits against REF (default origin/main)
 //   crap-check.mjs --pre-push    the git pre-push hook (install-hooks.sh): as above against the pull
 //                                request's base, only when the pushed branch has an open pull
-//                                request that is not a draft
+//                                request that is not a draft. Unit tests only, so a push never waits
+//                                minutes: a function they leave over its limit is named, for
+//                                `pnpm crap` to score with the integration or traced bash tests
 //
 // It reads committed changes, so commit first. Warnings never fail it. It exits 1 when tests failed,
 // and the hook ignores that too. GitHub's report stays the full one: it also sees a function left
@@ -61,15 +63,15 @@ export function overLimit(rows, entries) {
 
 /**
  * The test runs that can cover files, cheapest first, as [{ target, projects }]. dependents: the
- * projects that reach the files, the files' own included.
+ * projects that reach the files, the files' own included. unitOnly: the unit tests alone.
  */
-export function stages(files, dependents) {
+export function stages(files, dependents, unitOnly = false) {
   const own = new Set(files.map((f) => f.split('/')[1]));
   return [
     { target: UNIT, projects: dependents },
     { target: INTEGRATION, projects: dependents.filter((p) => own.has(p)) },
     { target: INTEGRATION, projects: dependents.filter((p) => !own.has(p)) },
-  ].filter((s) => s.projects.length > 0);
+  ].filter((s) => s.projects.length > 0 && !(unitOnly && s.target !== UNIT));
 }
 
 /** The branch a push updates from the checked-out commit (git's pre-push lines), or null. */
@@ -207,7 +209,7 @@ async function coverBash(coverage) {
  * Adds the coverage of the projects that reach source, stage by stage, until left() (the
  * TypeScript functions still over their limit) is empty; true when every test run passed.
  */
-function coverSource(source, coverage, left) {
+function coverSource(source, coverage, left, unitOnly) {
   const dependents = JSON.parse(
     must(
       'pnpm',
@@ -223,7 +225,7 @@ function coverSource(source, coverage, left) {
   );
   const runs = [];
   let passed = true;
-  for (const { target, projects } of stages(source, dependents)) {
+  for (const { target, projects } of stages(source, dependents, unitOnly)) {
     const having = projects.filter((p) => configOf(p, target));
     const count = left().length;
     if (count === 0) break;
@@ -257,9 +259,22 @@ function printResult(left, count, passed) {
   }
 }
 
-async function check(base) {
+/** The hook's result for functions the unit tests alone leave over their limit. */
+function printUnscored(left) {
+  for (const r of left) console.log(`CRAP: ${r.name}, ${r.file}:${r.line}`);
+  console.log(
+    `CRAP: unit tests alone leave the ${left.length} above over the limit. Run \`pnpm crap\` for the full score, unless you just did.`,
+  );
+}
+
+async function check(base, unitOnly = false) {
   const files = scoredFiles(base);
   if (files.length === 0) return 0;
+  if (run('git', ['diff', '--quiet', 'HEAD', '--', ...files]).status !== 0) {
+    console.log(
+      'CRAP: some of these files have uncommitted changes, so the result may be wrong.',
+    );
+  }
   const { all, touched } = await changedFunctions(files, base);
   const entries = ceilingEntries();
   const wanted = new Set(
@@ -282,14 +297,16 @@ async function check(base) {
     return 0;
   }
   let passed = true;
-  if (untested.some((r) => !isScoredSource(r.file))) {
+  if (!unitOnly && untested.some((r) => !isScoredSource(r.file))) {
     passed = await coverBash(coverage);
   }
   const source = [...new Set(overInSource().map((r) => r.file))];
   if (source.length > 0) {
-    passed = coverSource(source, coverage, overInSource) && passed;
+    passed = coverSource(source, coverage, overInSource, unitOnly) && passed;
   }
-  printResult(over(), touched.size, passed);
+  const left = over();
+  if (unitOnly && left.length > 0) printUnscored(left);
+  else printResult(left, touched.size, passed);
   return passed ? 0 : 1;
 }
 
@@ -304,7 +321,7 @@ async function main(argv) {
   );
   if (!branch || scoredFiles('origin/main').length === 0) return 0;
   const base = readyBase(branch);
-  return base ? check(base) : 0;
+  return base ? check(base, true) : 0;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
