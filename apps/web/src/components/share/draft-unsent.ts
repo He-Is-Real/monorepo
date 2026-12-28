@@ -8,7 +8,6 @@ import {
 import { MAX_TRIES } from '@/lib/retries';
 import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
-import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
 import {
   lastFailure,
@@ -467,13 +466,9 @@ export function useUnsent(
 
   const story = useCallback(
     async (from: ShareApi, id: string) => {
-      const hold = holdOf(owner);
       const under = underway(owner, id);
       if (under) await under.catch(() => undefined);
-      const read = await from.story(id);
-      // Put on the page: this tab knows the draft now (draft-known.ts), if they're still here.
-      noteSaved(hold, id, read.version);
-      return read;
+      return from.story(id);
     },
     [owner],
   );

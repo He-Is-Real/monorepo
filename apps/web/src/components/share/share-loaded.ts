@@ -54,6 +54,10 @@ export type Loaded =
       opening: boolean;
     };
 
+/** The draft the address names (?draft=…), if any. */
+export const draftInAddress = () =>
+  new URLSearchParams(window.location.search).get('draft');
+
 /**
  * What a visit with a draft in the address (`id`) starts with: the testimony consent when its latest
  * version isn't agreed, else the draft. Null: no draft, or the terms of use come first.

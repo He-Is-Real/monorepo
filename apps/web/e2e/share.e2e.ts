@@ -2422,6 +2422,76 @@ test.describe('behaviour', () => {
         await staysRefused(page, refused);
       });
 
+    // Codex review of #585, round 3: the page reads the changed draft as it loads, and "Continue"
+    // then let the next page save this tab's older title over the newer one.
+    test('a draft changed elsewhere, loaded again and then opened by “Continue”, is never sent over the newer words when the person moves on (REQ-ERR-038, REQ-SAV-001)', async ({
+      page,
+      request,
+    }) => {
+      const me = await mineSaved(page, request);
+      const [{ id, version }] = await me.stories();
+      await me.editElsewhere(id, version, { title: 'Theirs' });
+      const saves = await savesFail(page, (route) => route.fallback());
+      await write(page, LATER);
+      await expect(askedToReload(page)).toBeVisible();
+      page.on('dialog', (d) => void d.accept());
+      await page.clock.resume();
+      await page.reload();
+      await expect(askedToReload(page)).toBeVisible();
+      await page.getByRole('button', { name: 'Back' }).click();
+      await step(page, 'Prepare your story');
+      await page.getByRole('button', { name: 'Back' }).click();
+      await step(page, 'How would you like to share?');
+      await page.getByRole('button', { name: /^Continue “/ }).click();
+      await step(page, 'Write your story');
+      await expect(askedToReload(page)).toBeVisible();
+      await field(page, 'Your story').fill(`${LATER} More.`);
+      await headerLink(page, 'About');
+      await expect(page).toHaveURL(/\/about$/);
+      await stopClock(page);
+      await online(page);
+      await nothingMore(page, saves, 1);
+      expect((await me.stories())[0]).toMatchObject({
+        title: 'Theirs',
+        body: TEXT,
+      });
+    });
+
+    test('the testimony consent asked for before a draft opens says that draft isn’t saved yet, with “Try again” (REQ-ERR-049)', async ({
+      page,
+      request,
+    }) => {
+      const me = await mineSaved(page, request);
+      let fail = Promise.resolve();
+      const saves = await savesFail(page, async (route) => {
+        await fail;
+        await route.abort('connectionrefused');
+      });
+      await write(page, LATER);
+      await saysOffline(page);
+      await me.agreements({ testimony: 1 });
+      page.on('dialog', (d) => void d.accept());
+      // The page's first save fails once its clock has stopped.
+      let failNow = () => undefined as void;
+      fail = new Promise((r) => (failNow = r));
+      await page.clock.resume();
+      await page.reload();
+      await expect(
+        page.getByRole('heading', {
+          level: 2,
+          name: 'Our testimony consent has changed',
+        }),
+      ).toBeVisible();
+      await expect.poll(() => saves.sent).toBe(2);
+      await stopClock(page);
+      failNow();
+      await nextTry(page, saves, HALF_A_MINUTE);
+      await nextTry(page, saves, TWO_MINUTES);
+      const notice = page.locator('[data-not-saved]');
+      await expect(notice).toContainText('Not saved yet.');
+      await expect(tryAgain(page)).toBeVisible();
+    });
+
     test('a page loaded in full, then being back online, each start three new tries (REQ-SAV-010, REQ-ERR-033)', async ({
       page,
       request,

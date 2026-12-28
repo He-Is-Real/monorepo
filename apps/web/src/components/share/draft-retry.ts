@@ -79,7 +79,10 @@ export function noteRefused(hold: ShareHold, id: string | null, err: unknown) {
   if (isInputRefusal(err)) writeRefusal(hold, id, agreementFor(err) ?? 'other');
 }
 
-/** Draft `id` changed elsewhere (REQ-SAV-001): only the person's Reload or a press goes on. */
+/**
+ * Draft `id` changed elsewhere (REQ-SAV-001): only Reload, or a read that finds the same words and
+ * picture, lifts it; never typing or a press alone, which would send this page's older words.
+ */
 export const noteChanged = (hold: ShareHold, id: string | null) =>
   writeRefusal(hold, id, 'changed');
 
@@ -87,10 +90,13 @@ export const noteChanged = (hold: ShareHold, id: string | null) =>
 export const isRefused = (owner: string, id: string | null): boolean =>
   readRefusal(owner, id) !== null;
 
-/** The person typed, or pressed something that carries that draft on: it may be sent again. */
+/**
+ * The person typed, or pressed something that carries that draft on: it may be sent again, unless
+ * it changed elsewhere (`noteChanged`).
+ */
 export function personActed(owner: string, id: string | null) {
   startAfresh(owner, id);
-  removeRefusal(owner, id);
+  if (readRefusal(owner, id) !== 'changed') removeRefusal(owner, id);
 }
 
 /**

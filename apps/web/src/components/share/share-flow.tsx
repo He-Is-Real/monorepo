@@ -9,7 +9,7 @@ import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
 import { noteAgreed, personActed } from './draft-retry';
-import { NotSavedNotice } from './not-saved-notice';
+import { NotSavedOnStep } from './not-saved-notice';
 import { DetailsStep } from './details-step';
 import { DoneStep } from './done-step';
 import {
@@ -24,6 +24,7 @@ import { PrepareStep } from './prepare-step';
 import { ReviewStep } from './review-step';
 import { shareApi } from './share-api';
 import {
+  draftInAddress,
   isLoading,
   type Loaded,
   openAt,
@@ -191,7 +192,7 @@ function SignedInFlow({
     // Read before anything else runs: the page can come back from an earlier visit with its
     // last story still on it (Next keeps a page's state between visits), and only the address
     // says whether this visit carries on a draft (?draft=…) or starts at Choose.
-    const id = new URLSearchParams(window.location.search).get('draft');
+    const id = draftInAddress();
     addressed.current = id;
     // Put away first, so the drafts listed have its last edits.
     const fresh = id ? null : newStory();
@@ -450,9 +451,7 @@ function SignedInFlow({
                 go(back);
                 return;
               }
-              const id = new URLSearchParams(window.location.search).get(
-                'draft',
-              );
+              const id = draftInAddress();
               if (id && id !== draft.draftId) await openDraft(id);
               else go(after('consent'));
             }}
@@ -582,11 +581,12 @@ function SignedInFlow({
             />
           )}
           <div hidden={!!agreeing}>
-            {step === 'choose' && <NotSavedNotice owner={owner} />}
-            {/* The other steps say it in their save status (save-and-exit.tsx). */}
-            {(step === 'consent' || step === 'prepare') && (
-              <NotSavedNotice owner={owner} only={draft.openAs} />
-            )}
+            <NotSavedOnStep
+              owner={owner}
+              step={step}
+              openAs={draft.openAs}
+              putAway={draft.unsent.shown}
+            />
             {step === after('choose') && <UnsentNotice unsent={draft.unsent} />}
             <AgreeAgain.Provider value={again.agreeAgain}>
               {view()}

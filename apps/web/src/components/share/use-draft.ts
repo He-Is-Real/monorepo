@@ -10,7 +10,7 @@ import {
 import { useWhenStale } from './draft-stale';
 import { useKeptChanges } from './draft-kept';
 import { useCatchUp } from './draft-catch-up';
-import { idOf } from './draft-known';
+import { idOf, noteSaved } from './draft-known';
 import { useLastRead } from './draft-last-read';
 import { useFirstSave, wholeButUnsaved } from './draft-first-save';
 import { useFlushByItself, useSaveByItself } from './draft-online';
@@ -32,6 +32,7 @@ import {
   forgetSubmitted,
   NOTHING_TYPED,
   readRefusal,
+  removeRefusal,
   readStored,
   removeStored,
   type Stored,
@@ -380,6 +381,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
         const format = story.primaryFormat;
         const none = { createKey: null, createSent: null, format };
         commit(asRead({ ...state.current, draftId: id, ...none }, story), hold);
+        noteSaved(hold, id, story.version);
         setStatus('saved');
         return true;
       }
@@ -388,8 +390,14 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       // something else carries on; anything changed asks to reload. With none, show the latest.
       commit({ ...stored, draftId: id, format: story.primaryFormat }, hold);
       if (!catchUp(story, stored, hold)) return true;
+      // On the page now, so this tab knows that version (draft-known.ts). One that changed elsewhere
+      // is never noted: a later save would go on from it with this tab's older words.
+      noteSaved(hold, id, story.version);
       // Checked just now: nothing of it changed elsewhere after all.
-      if (readRefusal(owner, id) === 'changed') personActed(owner, id);
+      if (readRefusal(owner, id) === 'changed') {
+        startAfresh(owner, id);
+        removeRefusal(owner, id);
+      }
       setStatus(dirty(state.current) ? 'saving' : 'saved');
       if (dirty(state.current)) void flushByItself();
       return true;

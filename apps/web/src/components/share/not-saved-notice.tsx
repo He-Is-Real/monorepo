@@ -19,6 +19,8 @@ import { onSendEnded, underway } from './draft-sends';
 import { readStored } from './draft-storage';
 import { draftsToSend } from './leave-warning';
 import { nextText, NOT_SAVED } from './save-and-exit';
+import { draftInAddress } from './share-loaded';
+import type { Step } from './share-steps';
 
 /**
  * Words whose last try failed (REQ-ERR-049): of any draft kept in this tab, open or put away, on
@@ -40,7 +42,7 @@ const leftOf = (owner: string) =>
     );
   });
 
-export function NotSavedNotice({
+function NotSavedNotice({
   owner,
   only,
 }: {
@@ -96,4 +98,28 @@ export function NotSavedNotice({
       />
     </Notice>
   );
+}
+
+/** The notice on each step without a save status (the others have it: save-and-exit.tsx). */
+export function NotSavedOnStep({
+  owner,
+  step,
+  openAs,
+  putAway,
+}: {
+  owner: string;
+  step: Step;
+  /** The draft open on the page (null: a story not created yet). */
+  openAs: string | null;
+  /** The draft "Share my …"'s notice speaks of now (draft-unsent.ts). */
+  putAway: { draftId: string | null } | null;
+}) {
+  if (step === 'choose') return <NotSavedNotice owner={owner} />;
+  if (step === 'prepare') return <NotSavedNotice owner={owner} only={openAs} />;
+  if (step !== 'consent') return null;
+  // The consent can come before the draft it is asked for is on the page: the address names it.
+  const asked = draftInAddress() ?? openAs;
+  // That step can show "Share my …"'s own notice about the same words (REQ-SHR-170).
+  if (putAway && putAway.draftId === asked) return null;
+  return <NotSavedNotice owner={owner} only={asked} />;
 }
