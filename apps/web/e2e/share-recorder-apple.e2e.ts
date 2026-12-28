@@ -132,7 +132,7 @@ test('the camera cut while paused away: Resume keeps what was recorded and goes 
 
 // Chromium 161 crashes when a closing page stops the microphone from inside the camera's `ended`
 // event. Playwright can't see a crash that comes after a test's page closes, so this checks the order.
-test('the camera cut before recording: the microphone is let go only after the camera’s “ended” event (REQ-SHR-157)', async ({
+test('the camera cut before recording: the microphone is let go only after the camera’s “ended” event', async ({
   page,
   request,
 }) => {
