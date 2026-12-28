@@ -5,9 +5,15 @@ import { useEffect, useRef } from 'react';
 import { goToTermsInPage } from '@/components/consent/consent-prompts';
 import type { ApiUser } from '@/lib/api-user';
 import { getShareItem, onlyOnPage, shareKeysOf } from '@/lib/share-storage';
-import { onSendNow, sendNow, startAfresh, tried } from './draft-retry';
+import {
+  isRefused,
+  onSendNow,
+  sendNow,
+  startAfresh,
+  tried,
+} from './draft-retry';
 import { onLeftBehind, track, underway } from './draft-sends';
-import { type Sent, sendKept } from './draft-unsent';
+import { sendKept } from './draft-unsent';
 import { dirty, type Stored } from './draft-storage';
 import { shareApi } from './share-api';
 
@@ -23,7 +29,8 @@ import { shareApi } from './share-api';
  * When the browser is back online, when a failed save's next try is due (draft-retry.ts), and when
  * a page opens with words not tried yet, on any page, each kept draft is sent by itself with the usual
  * save (`sendKept`: its version, never overwriting; a story not created yet is created, once);
- * one changed elsewhere stays kept, and the share page asks to reload when it is carried on. The
+ * one refused stays kept until the person acts (REQ-ERR-038); changed elsewhere, the share page
+ * asks to reload when it is carried on. The
  * draft the share flow has open is its own to send (draft-online.ts), and every save of a draft
  * is the only one under way (draft-sends.ts), so nothing is sent twice.
  */
@@ -126,17 +133,11 @@ async function sendOne(
   if (!alive.current || isOpenInShare(id)) return;
   // Already being saved (an earlier "online", the share page's save, the notice's Try
   // again): this one waits for it. If it then failed while the browser is online again (this
-  // reconnect came during it), this one sends what is still kept; refused as changed
-  // elsewhere, it stays for the share page.
-  const under = underway(owner, id);
-  const ended = under
-    ? await under.then(
-        (r) => r,
-        () => null,
-      )
-    : null;
-  if ((ended as Sent | null)?.outcome === 'changed') return;
+  // reconnect came during it), this one sends what is still kept.
+  await underway(owner, id)?.catch(() => undefined);
   if (!alive.current || !navigator.onLine || underway(owner, id)) return;
+  // Refused, by that save or before: it waits for the person (REQ-ERR-038).
+  if (isRefused(owner, id)) return;
   if (afresh) startAfresh(owner, id);
   // A failure leaves that draft kept, for the next time.
   await track(owner, id, sendKept(shareApi(api), owner, id, alive)).catch(

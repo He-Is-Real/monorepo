@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Text, textVariants } from '@heisreal/web-ui';
 import { problemText } from '@/lib/try-again-later';
@@ -25,6 +25,10 @@ export function useSaveAndExit(draft: Draft, picture?: PictureGate) {
   const router = useRouter();
   const [exiting, setExiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Saved since, by itself or by another press: it no longer holds.
+  useEffect(() => {
+    if (draft.status === 'saved') setProblem(null);
+  }, [draft.status]);
   async function saveAndExit() {
     setProblem(null);
     if (picture?.uploading()) return;
@@ -47,7 +51,7 @@ export function useSaveAndExit(draft: Draft, picture?: PictureGate) {
           ? 'Add a title and some of your story first, so it can be saved as a draft.'
           : 'Add a title first, so your story can be saved as a draft.',
       );
-    } else if (draft.status !== 'conflict') {
+    } else if (!draft.conflicted()) {
       setProblem('Your latest changes aren’t saved yet. Please try again.');
     }
   }

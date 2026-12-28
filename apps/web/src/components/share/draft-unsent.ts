@@ -10,7 +10,13 @@ import { holdOf, type ShareHold, stillHeld } from '@/lib/share-storage';
 import { keepUnsaved } from './draft-kept';
 import { noteSaved } from './draft-known';
 import { readFailure, saveDraft, unchangedSince } from './draft-save';
-import { passesByItself, startAfresh, stopTrying } from './draft-retry';
+import {
+  lastFailure,
+  passesByItself,
+  startAfresh,
+  stopTrying,
+  triesLeft,
+} from './draft-retry';
 import { follow, onSendEnded, pageSaves, track, underway } from './draft-sends';
 import {
   dirty,
@@ -274,11 +280,6 @@ export function useUnsent(
       });
       pageSaves.add(run);
       return track(owner, id, run)
-        .then((ok) => {
-          // Refused as changed elsewhere: only Reload goes on (REQ-SAV-001).
-          if (conflict.current) stopTrying(owner, state.current.draftId);
-          return ok;
-        })
         .catch((err: unknown) => {
           failed.current = err;
           if (id) failedOf.current.set(id, err);
@@ -323,8 +324,8 @@ export function useUnsent(
 
   /**
    * What "Share my …" leaves behind once its quiet tries ended: the notice, only for a save that
-   * failed, ran out of time or was refused as changed elsewhere, not for words kept for another
-   * reason (a cleared title).
+   * failed, ran out of time or tries, or was refused, not for words kept for another reason (a
+   * cleared title).
    */
   const leftUnsent = useCallback(
     (sent: boolean, over: boolean) => {
@@ -344,16 +345,29 @@ export function useUnsent(
     [conflict, state],
   );
 
+  /**
+   * The quiet tries' saves left. A draft's three tries are counted once, whoever sent them
+   * (draft-retry.ts): those made since its words were typed, and a save already under way, count
+   * here too. Answers whether none is left: the last failure stands.
+   */
+  const startTries = useCallback(
+    (id: string | null): boolean => {
+      const most = cancel.current ? MAX_TRIES - 1 : MAX_TRIES;
+      budget.current = Math.min(triesLeft(owner, id), most);
+      failed.current = lastFailure(owner, id) ?? null;
+      return budget.current === 0 && !cancel.current;
+    },
+    [owner],
+  );
+
   const put = useCallback(
     async (flush: () => Promise<boolean>, still: () => boolean) => {
-      failed.current = null;
       const id = state.current.draftId;
       // Deleted or sent since (from another page of this tab): nothing of it is left to save.
       if (id && !readKnown(owner, id)) return;
       // A read that failed while the ask to reload stands (the latch) is still why: kept.
       if (id && !conflict.current) unreadOf.current.delete(id);
-      // A save already under way is the first of the three tries.
-      budget.current = cancel.current ? MAX_TRIES - 1 : MAX_TRIES;
+      const spent = startTries(id);
       // The time limit cancels the save under way: it counts as no answer, with its reference.
       let over = false;
       let timeUp = () => undefined as void;
@@ -383,9 +397,19 @@ export function useUnsent(
       }
       // Those were its three tries (REQ-ERR-033): the notice's Try again starts afresh.
       if (!sent && id) stopTrying(owner, id);
-      if (still()) leftUnsent(sent, over);
+      if (still()) leftUnsent(sent, over || spent);
     },
-    [another, conflict, ended, hold, leftUnsent, owner, resend, state],
+    [
+      another,
+      conflict,
+      ended,
+      hold,
+      leftUnsent,
+      owner,
+      resend,
+      startTries,
+      state,
+    ],
   );
 
   const tryAgain = useCallback(async () => {

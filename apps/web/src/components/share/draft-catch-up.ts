@@ -12,7 +12,7 @@ import { pageSaves, underway } from './draft-sends';
 import { canCreate } from './draft-save';
 import { type Commit, dirty, readStored, type Stored } from './draft-storage';
 import { mergePatch, normalise } from './share-api';
-import type { SaveStatus } from './use-draft';
+import type { SaveStatus } from './draft-types';
 
 /**
  * The share page shown again (REQ-SAV-007, REQ-SAV-001). Next keeps a page the person moved away

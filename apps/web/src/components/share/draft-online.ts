@@ -1,7 +1,16 @@
 import { type RefObject, useCallback, useEffect } from 'react';
 import { idOf } from './draft-known';
-import { onSendNow, startAfresh, willTryAgain } from './draft-retry';
+import {
+  isRefused,
+  lastFailure,
+  onSendNow,
+  personActed,
+  startAfresh,
+  willTryAgain,
+} from './draft-retry';
+import { refusedMessage } from './draft-save';
 import { dirty, type Stored } from './draft-storage';
+import type { SaveStatus } from './draft-types';
 
 /** What the page shows and offers of the open draft's saves by themselves. */
 export interface SavesByItself {
@@ -35,15 +44,20 @@ export function useSaveByItself({
   flush: () => Promise<boolean>;
 }): SavesByItself {
   useEffect(() => {
+    /** Nothing refused goes until the person acts (REQ-ERR-038). */
+    const mayGo = () =>
+      !conflict.current &&
+      dirty(state.current) &&
+      !isRefused(owner, idOf(owner, state.current));
     const back = () => {
-      if (conflict.current || !dirty(state.current)) return;
+      if (!mayGo()) return;
       startAfresh(owner, idOf(owner, state.current));
       resend.current = true;
       void flush();
     };
     const stop = onSendNow((who, id) => {
       if (who !== owner || id !== idOf(owner, state.current)) return;
-      if (!conflict.current && dirty(state.current)) void flush();
+      if (mayGo()) void flush();
     });
     window.addEventListener('online', back);
     return () => {
@@ -52,9 +66,32 @@ export function useSaveByItself({
     };
   }, [conflict, flush, owner, resend, state]);
   const tryAgain = useCallback(() => {
-    startAfresh(owner, idOf(owner, state.current));
+    personActed(owner, idOf(owner, state.current));
     return flush();
   }, [flush, owner, state]);
   const tryingAgain = willTryAgain(owner, idOf(owner, state.current));
   return { tryingAgain, tryAgain };
+}
+
+/** A save nobody asked for: words refused wait for the person, saying so (REQ-ERR-038). */
+export function useFlushByItself({
+  owner,
+  state,
+  flush,
+  setStatus,
+  setError,
+}: {
+  owner: string;
+  state: RefObject<Stored>;
+  flush: () => Promise<boolean>;
+  setStatus: (status: SaveStatus) => void;
+  setError: (message: string) => void;
+}): () => Promise<boolean> {
+  return useCallback(() => {
+    const id = idOf(owner, state.current);
+    if (!isRefused(owner, id)) return flush();
+    setStatus('error');
+    setError(refusedMessage(lastFailure(owner, id)));
+    return Promise.resolve(false);
+  }, [flush, owner, setError, setStatus, state]);
 }

@@ -8,6 +8,7 @@ import {
   type ShareHold,
   shareKeysOf,
 } from '@/lib/share-storage';
+import type { AgreementName } from '@/lib/legal-text';
 import { removeKept } from './draft-kept';
 import {
   mergePatch,
@@ -30,6 +31,10 @@ export interface Stored {
   version: number | null;
   saved: StoryFields;
   local: StoryFields;
+  /**
+   * The key its create is sent with: given with its first words (use-draft.ts), so each copy of a
+   * tab duplicated before the first save sends the same one (REQ-SAV-003).
+   */
   createKey: string | null;
   /**
    * What the create with `createKey` sent, exactly. If its answer is lost, the retry sends the
@@ -67,6 +72,8 @@ const KEY = (owner: string, id: string | null) =>
   `${PREFIX}${owner}:${id ?? 'new'}`;
 const SUBMIT_KEY = (owner: string, draftId: string) =>
   `${PREFIX}${owner}:submit:${draftId}`;
+const REFUSED_KEY = (owner: string, id: string | null) =>
+  `${PREFIX}${owner}:refused:${id ?? 'new'}`;
 const KNOWN_KEY = (owner: string, draftId: string) =>
   `${PREFIX}${owner}:known:${draftId}`;
 
@@ -129,9 +136,50 @@ export function readStored(owner: string, id: string | null): Stored | null {
 export const writeStored = (hold: ShareHold, s: Stored) =>
   setShareItem(hold, KEY(hold.owner, s.draftId), JSON.stringify(s));
 
-/** Forgets the copy kept under `id`. */
-export const removeStored = (owner: string, id: string | null) =>
+/** Forgets the copy kept under `id`, with any refusal of its save. */
+export function removeStored(owner: string, id: string | null) {
   removeShareItem(KEY(owner, id));
+  removeShareItem(REFUSED_KEY(owner, id));
+}
+
+/**
+ * Why our server refused draft `id`'s last save, kept until the person acts (draft-retry.ts): the
+ * agreement it waits for, the story changed elsewhere, or any other refusal of what they wrote. No
+ * words in it.
+ */
+export type Refusal = AgreementName | 'changed' | 'other';
+
+export function readRefusal(owner: string, id: string | null): Refusal | null {
+  try {
+    const raw = getShareItem(REFUSED_KEY(owner, id));
+    return raw ? (JSON.parse(raw) as Refusal) : null;
+  } catch {
+    return null; // garbled: none known
+  }
+}
+
+/** Keeps the refusal in this tab, so a page loaded in full knows it too. */
+export const writeRefusal = (
+  hold: ShareHold,
+  id: string | null,
+  why: Refusal,
+) => setShareItem(hold, REFUSED_KEY(hold.owner, id), JSON.stringify(why));
+
+export const removeRefusal = (owner: string, id: string | null) =>
+  removeShareItem(REFUSED_KEY(owner, id));
+
+/** The drafts whose refused save waits for `agreement` (null: a story not created yet). */
+export function waitingFor(
+  owner: string,
+  agreement: AgreementName,
+): (string | null)[] {
+  const start = REFUSED_KEY(owner, '');
+  return shareKeysOf(owner)
+    .filter((key) => key.startsWith(start))
+    .map((key) => key.slice(start.length))
+    .map((id) => (id === 'new' ? null : id))
+    .filter((id) => readRefusal(owner, id) === agreement);
+}
 
 /** Forget the submission: it succeeded, or was definitely refused. Keep it when unknown. */
 export function settleSubmit(owner: string, draftId: string) {

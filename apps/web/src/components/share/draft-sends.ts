@@ -1,4 +1,4 @@
-import { saveAnswered, saveBegan, saveFailed, stopTrying } from './draft-retry';
+import { saveAnswered, saveBegan, saveFailed } from './draft-retry';
 
 /**
  * One save at a time for each of a person's drafts in this tab, whoever started it: the share
@@ -43,12 +43,7 @@ export function track<T>(
   run.then(
     (result) => {
       const now = mine();
-      if (now !== undefined) {
-        saveAnswered(owner, id, now);
-        // Refused as changed elsewhere (`Sent`, draft-unsent.ts): never tried again.
-        const sent = result as { outcome?: string } | null | undefined;
-        if (sent?.outcome === 'changed') stopTrying(owner, now);
-      }
+      if (now !== undefined) saveAnswered(owner, id, now);
       done(result);
     },
     (err: unknown) => {

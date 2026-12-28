@@ -29,9 +29,10 @@ import {
   type StoryFormat,
 } from './share-api';
 import { behind, idOf, noteCreated, noteSaved } from './draft-known';
+import { agreementFor, noteChanged, noteRefused } from './draft-retry';
 import { follow, leftBehind } from './draft-sends';
 import { isCurrent, type OpenDraft, tokenOf } from './draft-token';
-import type { Draft, SaveStatus, StaleOutcome } from './use-draft';
+import type { Draft, SaveStatus, StaleOutcome } from './draft-types';
 
 /**
  * One save of the draft (use-draft.ts): a create once it has what it needs, then the fields that
@@ -92,24 +93,28 @@ function keep(hold: ShareHold, s: Stored) {
   else removeStored(hold.owner, s.draftId);
 }
 
-const withoutCreate = (s: Stored): Stored => ({
+/**
+ * A create refused for good: the next one sends the words as they are then. Its key stays (our
+ * server keeps one only for a story made), unless it is `used`: a duplicate of this tab made its
+ * story with it, from other words, so this copy's words are a story of their own.
+ */
+const withoutCreate = (s: Stored, used: boolean): Stored => ({
   ...s,
-  createKey: null,
+  createKey: used ? newIdempotencyKey() : s.createKey,
   createSent: null,
 });
 
-/**
- * A create refused for a story no longer open: its own copy (kept under no id, as a story not
- * created yet) forgets the key, so carrying it on makes a new create.
- */
-function forgetCreate(hold: ShareHold, createKey: string) {
-  const kept = readStored(hold.owner, null);
-  if (kept && kept.createKey === createKey)
-    writeStored(hold, withoutCreate(kept));
-}
+const keyUsed = (err: unknown) =>
+  err instanceof ApiUserProblem && err.code === 'idempotency_key_reused';
 
 /** Something typed in a story not created yet. */
 const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
+
+/** A story not created yet gets its one create key with its first words (REQ-SAV-003). */
+export const withCreateKey = (s: Stored): Stored =>
+  !s.draftId && !s.createKey && begun(s.local)
+    ? { ...s, createKey: newIdempotencyKey() }
+    : s;
 
 /** A new draft created after another draft was opened: kept on this device under its id. */
 function keepCreated(
@@ -174,10 +179,25 @@ export async function saveDraft({
   /** The draft this save is for: no id yet for a new story, until its create answers. */
   const token = tokenOf(open);
   const moved = () => !isCurrent(open, token);
-  /** A create refused for good: the next try is a new create, for the open draft or its own copy. */
-  const dropCreate = (createKey: string) => {
-    if (!moved()) commit(withoutCreate(state.current), hold);
-    else forgetCreate(hold, createKey);
+  /** A create refused for good (`withoutCreate`), for the open draft or its own copy. */
+  const dropCreate = (createKey: string, used: boolean) => {
+    if (!moved()) return commit(withoutCreate(state.current, used), hold);
+    const kept = readStored(owner, null);
+    if (kept?.createKey !== createKey) return;
+    const next = withoutCreate(kept, used);
+    writeStored(hold, next);
+    // The share page out of sight goes on with the same key when it is shown again.
+    if (stillOpen(null))
+      state.current = {
+        ...state.current,
+        createKey: next.createKey,
+        createSent: null,
+      };
+  };
+  /** Whether what was sent of `s` is all there is: words typed since weren't refused. */
+  const allSent = (s: Stored) => {
+    const now = moved() ? readStored(owner, s.draftId) : state.current;
+    return !now || !Object.keys(mergePatch(now.local, s.local)).length;
   };
   /**
    * The newest words of a story not created yet: words typed while its create was on its way (the
@@ -275,13 +295,20 @@ export async function saveDraft({
         signal,
       );
     } catch (err) {
-      // Not the page's to show; thrown, so it is tried again if it may pass (draft-retry.ts).
-      if (!alive.current) throw err;
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.
       if (err instanceof ApiUserProblem && err.status < 500) {
-        dropCreate(createKey);
+        const used = keyUsed(err);
+        dropCreate(createKey, used);
+        if (used) {
+          // Nothing of these words was refused: they go under their own key at once.
+          if (!moved()) return 'next';
+          if (here()) leftBehind(owner);
+          return false;
+        }
+        if (allSent(s)) noteRefused(hold, null, err);
       }
+      // Thrown even when it isn't the page's to show: tried again if it may pass (draft-retry.ts).
       throw err;
     }
     return made(s, createKey, created, sent);
@@ -301,24 +328,28 @@ export async function saveDraft({
     if (err instanceof StaleVersion) {
       // Refused again after the check said nothing changed: ask to reload.
       if (retried) {
+        noteChanged(hold, draftId);
         stop();
         return false;
       }
       const outcome = await whenStale();
       // `same` only while this draft is open (the check answers `overtaken` otherwise).
-      return outcome === 'same' && !moved() ? 'again' : false;
+      if (outcome === 'same' && !moved()) return 'again';
+      // Not checked (`overtaken`): its next send makes the check.
+      if (outcome === 'changed' || outcome === 'unreadable')
+        noteChanged(hold, draftId);
+      return false;
     }
     if (err instanceof ApiUserProblem && err.code === 'story_locked') {
       // Locked: it was submitted, e.g. by a submission whose answer was lost. If so,
       // there is nothing left to save here: say so (the flow shows "Thank you").
-      const story = await api.story(draftId);
-      if (!alive.current) return false;
-      if (story.status !== 'editing') {
-        forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
+      // A read that fails says nothing of the save: it stays refused (REQ-ERR-038).
+      const story = await api.story(draftId).catch(() => null);
+      if (story && story.status !== 'editing') {
+        if (here()) forgetSubmitted(owner, draftId); // its own copy, whichever draft is open
         if (!moved()) setStatus('submitted');
         return false;
       }
-      if (moved()) return false;
     }
     throw err;
   };
@@ -384,6 +415,9 @@ export async function saveDraft({
       );
       return saved(s, draftId, version, patch, sent);
     } catch (err) {
+      // A version refused is a refusal only once checked (`refused`).
+      if (!(err instanceof StaleVersion) && allSent(s))
+        noteRefused(hold, draftId, err);
       // As for a create: another page, or another draft, is open now.
       if (!alive.current || moved()) throw err;
       return refused(err, draftId, retried);
@@ -471,6 +505,12 @@ export const readFailure = (err: unknown) => ({
   reference: isSystemError(err) ? (referenceOf(err) ?? newReference()) : null,
 });
 
+const NOT_SAVED = 'Your story couldn’t be saved. Please try again.';
+
+/** What a refused save shows when it isn't sent again (`err`: its error, if this page knows it). */
+export const refusedMessage = (err: unknown): string =>
+  err ? saveFailure(err).message : NOT_SAVED;
+
 /**
  * What a failed save shows: the agreement it waits for (plan 4e), the reference of a failure on
  * our side (the call's, or a fresh one), and its message.
@@ -480,14 +520,7 @@ export function saveFailure(err: unknown): {
   reference: string | null;
   message: string;
 } {
-  const needs =
-    err instanceof ApiUserProblem
-      ? err.code === 'testimony_consent_required'
-        ? 'testimony-consent'
-        : err.code === 'terms_agreement_required'
-          ? 'terms-of-use'
-          : null
-      : null;
+  const needs = agreementFor(err);
   return {
     needs,
     reference:
@@ -496,6 +529,6 @@ export function saveFailure(err: unknown): {
         : null,
     message: needs
       ? 'Please agree to the latest version to save your story.'
-      : plainMessage(err, 'Your story couldn’t be saved. Please try again.'),
+      : plainMessage(err, NOT_SAVED),
   };
 }

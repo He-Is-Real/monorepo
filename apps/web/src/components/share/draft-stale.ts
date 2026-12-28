@@ -1,9 +1,10 @@
 import { type MutableRefObject, useCallback, useRef } from 'react';
 import { type Commit, forgetSubmitted, type Stored } from './draft-storage';
+import { noteChanged, personActed } from './draft-retry';
 import { unchangedSince } from './draft-save';
 import type { DraftToken } from './draft-token';
 import type { MyStory, ShareApi } from './share-api';
-import type { SaveStatus, StaleOutcome } from './use-draft';
+import type { SaveStatus, StaleOutcome } from './draft-types';
 
 /** What the check after a `412` works on: the draft hook's state, latches and setters. */
 export interface StaleContext {
@@ -74,6 +75,7 @@ export function useWhenStale(o: StaleContext) {
         unread.current = true;
         // Still asked to reload, with why the story couldn't be read.
         showRead(err);
+        noteChanged(mine.hold, id);
         setStatus('conflict');
         return 'unreadable';
       }
@@ -95,9 +97,11 @@ export function useWhenStale(o: StaleContext) {
       if (unchangedSince(story, s.saved, s.picture)) {
         // Only something else moved it on (e.g. a video finishing processing): carry on.
         conflict.current = false;
+        personActed(owner, id);
         commit({ ...s, version: story.version }, mine.hold);
         return 'same';
       }
+      noteChanged(mine.hold, id);
       setStatus('conflict');
       return 'changed';
     })();

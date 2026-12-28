@@ -8,6 +8,7 @@ import { type ApiUser, ApiUserProblem } from '@/lib/api-user';
 import type { ShareLegal } from '@/lib/share-legal';
 import { AGREEMENT_KEY, AgreeAgainScreen, useAgreeAgain } from './agree-again';
 import { ChooseStep, type NotOpened } from './choose-step';
+import { noteAgreed, personActed } from './draft-retry';
 import { DetailsStep } from './details-step';
 import { DoneStep } from './done-step';
 import {
@@ -212,6 +213,7 @@ function SignedInFlow({
       if (visit.current !== mine) return;
       // Plan 4e: the testimony consent first, unless they agreed to its latest version.
       const askConsent = !account.testimonyConsent.upToDate;
+      noteAgreed(owner, account);
       setLoaded({
         state: 'ready',
         account,
@@ -242,7 +244,7 @@ function SignedInFlow({
     } catch {
       if (visit.current === mine) setLoaded({ state: 'failed' });
     }
-  }, [calls, newStory, forgetVideo]);
+  }, [calls, newStory, forgetVideo, owner]);
 
   useEffect(() => {
     if (!visit.current || !backWithoutAgreeing()) void start(); // else left as it was
@@ -343,6 +345,7 @@ function SignedInFlow({
    */
   const openDraft = async (id: string) => {
     setNotOpened(null);
+    personActed(owner, id); // carried on: what was refused of it may be sent again
     let editable: boolean | null;
     try {
       editable = await draft.load(id);
