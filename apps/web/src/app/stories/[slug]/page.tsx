@@ -16,6 +16,7 @@ import {
 import { apiAdminUrl } from '@/lib/config';
 import { logStoriesUnavailable } from '@/lib/log';
 import { jsonLdScript, pageMetadata } from '@/lib/seo';
+import { storyStart } from '@/lib/story-preview';
 import { Heading, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 
@@ -37,7 +38,7 @@ function articleJsonLd(story: PublicStory) {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: story.title,
-    description: story.description,
+    description: storyStart(story.body),
     datePublished: story.publishedAt,
     ...(story.bylineName
       ? { author: { '@type': 'Person', name: story.bylineName } }
@@ -124,7 +125,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       // hours, while share previews are cached for much longer.
       return pageMetadata({
         title: story.title,
-        description: story.description,
+        description: storyStart(story.body),
         path: `/stories/${story.slug}`,
         openGraph: {
           type: 'article',

@@ -227,7 +227,6 @@ export interface ModerationStory {
    */
   status: 'editing' | 'pending' | 'approved' | 'hidden' | 'rejected';
   title: string;
-  description: string;
   body: string | null;
   bylineName: string | null;
   primaryFormat: 'video' | 'audio' | 'written';

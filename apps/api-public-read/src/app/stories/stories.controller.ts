@@ -12,7 +12,6 @@ export interface StoryPublic {
   id: string;
   slug: string;
   title: string;
-  description: string;
   body: string | null;
   bylineName: string | null;
   primaryFormat: 'video' | 'audio' | 'written';
@@ -48,7 +47,6 @@ function toPublic(row: StoryRow, urls: MediaUrls): StoryPublic {
     id: row.id,
     slug: row.slug,
     title: row.title,
-    description: row.description,
     body: row.body ?? null,
     bylineName: row.bylineName ?? null,
     primaryFormat: row.primaryFormat,

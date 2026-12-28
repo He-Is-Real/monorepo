@@ -68,10 +68,10 @@ DEFINE FIELD OVERWRITE title         ON story TYPE string
   ASSERT string::len($value) > 0 AND string::len($value) <= 140
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
-DEFINE FIELD OVERWRITE description   ON story TYPE string ASSERT string::len($value) <= 5000
-  PERMISSIONS FOR select WHERE $auth != service:housekeeping,
-    FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
-DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- written stories
+-- Every story has one text, its body (BWF1). The stories that had a description beside it:
+-- data/0011 moves their words. Drop this REMOVE once every database has run it.
+REMOVE FIELD IF EXISTS description ON story;
+DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- a written story needs it (shape_problem)
   -- A hard ceiling; the limit itself is a setting (storyTextMax, story_text_limits).
   ASSERT $value = NONE OR string::len($value) <= 50000
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
@@ -202,7 +202,7 @@ DEFINE FUNCTION OVERWRITE fn::story::step_allowed($actor: string, $action: strin
 -- The content fields as one value, for comparing before/after.
 DEFINE FUNCTION OVERWRITE fn::story::content($s: any) {
   RETURN {
-    slug: $s.slug, title: $s.title, description: $s.description, body: $s.body,
+    slug: $s.slug, title: $s.title, body: $s.body,
     bylineName: $s.bylineName, primaryFormat: $s.primaryFormat, themeRefs: $s.themeRefs,
     mediaFile: $s.mediaFile, image: $s.image
   };
@@ -459,7 +459,7 @@ DEFINE EVENT OVERWRITE story_owner_content_lock ON story
    AND fn::story::content($before) != fn::story::content($after)
   THEN { THROW 'story content is locked after submission' };
 -- The story's history (Story states, Joel 2026-11-11: "Send again with different words or
--- themes"): the first change to the title, description, body or themes of a story that was
+-- themes"): the first change to the title, body or themes of a story that was
 -- sent before, in each round of editing (none yet since the entry that moved it to editing),
 -- adds one history-only wordsChanged entry. Whoever writes but api-admin: its only story writes
 -- are a moderator's theme deletions, which aren't the person's words and which a moderator
@@ -467,8 +467,8 @@ DEFINE EVENT OVERWRITE story_owner_content_lock ON story
 DEFINE EVENT OVERWRITE story_words_changed ON story
   WHEN $event = 'UPDATE' AND $auth != service:api_admin
    AND fn::story::status_of($after) = 'editing'
-   AND ($before.title != $after.title OR $before.description != $after.description
-     OR $before.body != $after.body OR $before.themeRefs != $after.themeRefs)
+   AND ($before.title != $after.title OR $before.body != $after.body
+     OR $before.themeRefs != $after.themeRefs)
   THEN {
     LET $round = $after.currentStatus.at;
     IF $round != NONE
@@ -801,7 +801,7 @@ DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides 
 -- #187 review). It is not a public copy of the story: only the words, which the public already
 -- reads on the story and its themes.
 -- searchText (search-ranking-design.html; Joel, 2026-11-06: "include story themes inside the
--- terms search is ranked on too"): the title, description, written text and the current names of
+-- terms search is ranked on too"): the title, body and the current names of
 -- its themes, as one text, all counting equally (one field, one analyzer). Category names aren't
 -- included. TC8 (owner, 2026-12-12: "TC8 A"; REQ-TRN-016): also the words of the transcript of
 -- the video or audio file the story uses now, its paragraphs' texts joined, no times.
@@ -825,7 +825,7 @@ DEFINE FIELD OVERWRITE themeIds      ON storySearch TYPE array<string>;
 DEFINE FIELD OVERWRITE publishedAt   ON storySearch TYPE datetime;
 DEFINE INDEX OVERWRITE storySearch_fts ON storySearch FIELDS searchText
   FULLTEXT ANALYZER story_en BM25 HIGHLIGHTS;                -- 3.x syntax (was SEARCH ANALYZER)
--- A story's search words: title, description, written text, its themes' current names and the
+-- A story's search words: title, body, its themes' current names and the
 -- words of its media file's transcript (TC8). The file is read on its own, never through
 -- $s.mediaFile.transcript (a link through NONE fails on 3.2.4: "Specify a database to use").
 DEFINE FUNCTION OVERWRITE fn::story::search_text($s: any) {
@@ -834,7 +834,7 @@ DEFINE FUNCTION OVERWRITE fn::story::search_text($s: any) {
   LET $transcript = IF $s.mediaFile != NONE {
     (SELECT VALUE transcript FROM ONLY $s.mediaFile) ?? []
   } ELSE { [] };
-  RETURN array::join(array::concat([$s.title, $s.description, $s.body ?? ''], $themes,
+  RETURN array::join(array::concat([$s.title, $s.body ?? ''], $themes,
     $transcript.map(|$p| $p.text)), ' ');
 };
 -- Puts the story's row in step with it: its words if it is published now, no row otherwise
@@ -864,7 +864,7 @@ DEFINE FUNCTION OVERWRITE fn::story::sync_search($id: record<story>, $fenced: op
 DEFINE EVENT OVERWRITE story_search ON story
   WHEN $event = 'DELETE' OR ($event = 'UPDATE' AND (
     fn::story::status_of($before) != fn::story::status_of($after)
-    OR $before.title != $after.title OR $before.description != $after.description
+    OR $before.title != $after.title
     OR $before.body != $after.body OR $before.themeIds != $after.themeIds
     OR $before.primaryFormat != $after.primaryFormat OR $before.mediaFile != $after.mediaFile))
   THEN {

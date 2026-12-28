@@ -7,7 +7,7 @@ import { ShareMenu } from './share-menu';
 import { StoryMedia } from './story-media';
 import { StoryText } from './story-text';
 import { StoryTranscript, TranscriptButton } from './transcript';
-import { Button, Card, Chip, Heading, Quote, Text } from '@heisreal/web-ui';
+import { Button, Card, Chip, Heading, Text } from '@heisreal/web-ui';
 
 /** The reading column (Joel 2026-10-24): at most 80 characters a line, centred. */
 const COLUMN = 'mx-auto w-full max-w-measure min-w-0';
@@ -80,7 +80,6 @@ export type StoryContent = Pick<
   PublicStory,
   | 'id'
   | 'title'
-  | 'description'
   | 'body'
   | 'bylineName'
   | 'primaryFormat'
@@ -155,10 +154,10 @@ function Player({
 /**
  * A story's article, from the mockups' story pages: the public story page's and, through the
  * same parts, the moderators' review page (M3 plan PR 1), so moderators see what the public
- * will. Video and audio: the player first, then the title, then the person's own text. Written:
- * a centred header, the description as a pull quote, then the text. `dateLine` says when
+ * will. Video and audio: the player first, then the title, then the story's body if it has one.
+ * Written: a centred header, then the body. `dateLine` says when
  * ("Shared …"); `heart` and `share` are the public page's, in the row under the media; `after`
- * follows the text; `speedMenu` turns on the player's playback-speed menu. `transcript`: the
+ * follows the body; `speedMenu` turns on the player's playback-speed menu. `transcript`: the
  * paragraphs of a video or audio story's file, beside or under the player on both pages
  * (REQ-TRN-014, REQ-TRN-024); its button joins that row. A written story never shows one.
  */
@@ -250,25 +249,11 @@ export function StoryArticle({
         )}
       </div>
 
-      <div data-story-text="" className={`${COLUMN} mt-10`}>
-        {written ? (
-          <Quote>{story.description}</Quote>
-        ) : (
-          <Text size="intro" tone="quiet">
-            {story.description}
-          </Text>
-        )}
-        {paragraphs.length > 0 && (
-          <>
-            {!written && (
-              <Heading level={2} size="eyebrow" className="mt-10">
-                In their words
-              </Heading>
-            )}
-            <StoryText id={`story-${story.id}-text`} paragraphs={paragraphs} />
-          </>
-        )}
-      </div>
+      {paragraphs.length > 0 && (
+        <div data-story-text="" className={`${COLUMN} mt-10`}>
+          <StoryText id={`story-${story.id}-text`} paragraphs={paragraphs} />
+        </div>
+      )}
       {after}
     </article>
   );

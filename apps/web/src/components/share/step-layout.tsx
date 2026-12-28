@@ -3,6 +3,7 @@ import {
   cn,
   FieldHint,
   headingVariants,
+  Text,
 } from '@heisreal/web-ui';
 import { TITLE_MAX, titleLength } from './share-api';
 import type { HeadingRef } from './share-steps';
@@ -40,6 +41,19 @@ export function Actions({ children }: { children: React.ReactNode }) {
     <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
       {children}
     </div>
+  );
+}
+
+/** Under a story's body once it is longer than an Admin's lowered limit; nothing until then. */
+export function OverBodyLimit({ body, max }: { body: string; max: number }) {
+  // The maximum counts the whole text, as the database does.
+  if ([...body].length <= max) return null;
+  return (
+    <Text role="alert" size="small" tone="danger" className="mt-1">
+      This is over the current limit of {max.toLocaleString('en-GB')}{' '}
+      characters. Shorten it before you submit; your shorter versions are saved
+      as you go.
+    </Text>
   );
 }
 

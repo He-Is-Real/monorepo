@@ -49,6 +49,19 @@ export function previewCut(
   return null;
 }
 
+/** About how many characters search engines and shared links get, as a card's excerpt. */
+const START_CHARS = 240;
+
+/** The start of a story's body on one line, cut at a word; empty when it has no body. */
+export function storyStart(body: string | null): string {
+  const text = (body ?? '').replace(/\s+/g, ' ').trim();
+  const chars = [...text]; // characters, so an emoji is never split
+  if (chars.length <= START_CHARS) return text;
+  const start = chars.slice(0, START_CHARS + 1).join('');
+  const space = lastSpaceAtOrBefore(start, start.length - 1);
+  return `${space > 0 ? start.slice(0, space) : chars.slice(0, START_CHARS).join('')}…`;
+}
+
 function lastSpaceAtOrBefore(text: string, index: number): number {
   for (let i = Math.min(index, text.length - 1); i > 0; i--) {
     if (/\s/.test(text[i])) return i;

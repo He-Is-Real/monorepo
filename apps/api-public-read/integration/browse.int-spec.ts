@@ -188,7 +188,7 @@ describe('browse API over the dev dataset', () => {
         thumbnailWidth: 360,
         thumbnailHeight: 640,
         image: null,
-        textLength: 640,
+        textLength: 61,
         themes: [
           { id: themeId('faith'), name: 'Faith' },
           { id: themeId('healing'), name: 'Healing' },
@@ -225,7 +225,7 @@ describe('browse API over the dev dataset', () => {
         expect(card.textLength).toBeGreaterThanOrEqual(200);
     });
 
-    it('bounds every excerpt; the 4,800-character description is cut at a word', async () => {
+    it('bounds every excerpt; the 4,800-character text is cut at a word', async () => {
       const { data } = await page('/v1/stories?limit=50');
       for (const card of data)
         expect([...card.excerpt].length).toBeLessThanOrEqual(241);
@@ -352,10 +352,27 @@ describe('browse API over the dev dataset', () => {
     const search = async (q: string, extra = '') =>
       (await walk(`q=${encodeURIComponent(q)}${extra}`)).ids;
 
-    it('finds words in the title, description and text, by stem (REQ-BRW-033)', async () => {
+    it('finds words in the title and text, by stem (REQ-BRW-033)', async () => {
       expect(await search('skeleton')).toContain('seed_w06');
       // "panoramas" stems to "panorama" (snowball, English).
       expect(await search('panoramas')).toContain('seed_w04');
+    });
+
+    it('finds a video story by its text, which its page shows; no answer has a description (REQ-BRW-033, REQ-BRW-038, BWF1)', async () => {
+      const { ids } = await walk('format=video');
+      const video = approved.find((s) => s.id === 'seed_v01') as StoryFixture;
+      expect(ids).toContain(video.id);
+      const word = 'development';
+      expect(video.title.toLowerCase()).not.toContain(word);
+      expect(await search(word)).toContain(video.id);
+      const story = await (await get(`/v1/stories/${video.slug}`)).json();
+      expect(story).toMatchObject({ primaryFormat: 'video', body: video.body });
+      expect(story).not.toHaveProperty('description');
+      const card = (await page('/v1/stories?limit=50')).data.find(
+        (c) => c.id === video.id,
+      );
+      expect(card).not.toHaveProperty('description');
+      expect(video.body).toContain(card?.excerpt.replace('…', '') as string);
     });
 
     it.each([
@@ -409,7 +426,7 @@ describe('browse API over the dev dataset', () => {
           migrator,
           `CREATE type::record('story', $id) CONTENT {
              submitter: type::record('user', $person), slug: $id, title: 'test test test',
-             description: 'A test draft', body: $body, primaryFormat: 'written',
+             body: $body, primaryFormat: 'written',
              themeRefs: [] }`,
           {
             id: `draft-test-${i}`,

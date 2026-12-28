@@ -104,7 +104,7 @@ const createDraft = (
   run(
     person,
     `CREATE type::record('story', $id) CONTENT {
-       themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'Story ' + $id, description: 'How I came to faith',
+       themeRefs: [theme:common], submitter: $auth, slug: $id, title: 'Story ' + $id,
        body: $body, primaryFormat: $format }`,
     {
       id,
@@ -269,14 +269,13 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
   it('lets housekeeping read ids, status, dates and media, never what a person wrote (REQ-ACS-002)', async () => {
     const [s] = await rows(
       housekeeping,
-      `SELECT currentStatus, updatedAt, record::id(mediaFile) AS video, title, description, body,
+      `SELECT currentStatus, updatedAt, record::id(mediaFile) AS video, title, body,
          bylineName, slug
        FROM story:young_draft`,
     );
     expect(s).toMatchObject({ video: V.youngRef });
     for (const field of [
       'title',
-      'description',
       'body',
       'bylineName',
       'slug',
@@ -897,7 +896,7 @@ describe('housekeeping: the IP addresses stories were sent from (block list)', (
       await run(
         ann,
         `CREATE type::record('story', $id) SET submitter = $auth, slug = $id, title = 'Story',
-           description = 'd', body = $body, primaryFormat = 'written', themeRefs = [theme:common]`,
+           body = $body, primaryFormat = 'written', themeRefs = [theme:common]`,
         { id, body: 'x'.repeat(250) },
       );
       await run(

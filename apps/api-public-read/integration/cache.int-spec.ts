@@ -15,7 +15,6 @@ const SECOND = 'test-cache-second';
 const publish = (id: string, slug: string, title: string) => `
   LET $s = (CREATE ONLY type::record('story', '${id}') CONTENT {
     submitter: user:cache_seed, slug: '${slug}', title: '${title}',
-    description: 'Placeholder content for a cache test. This is not a real testimony.',
     body: 'This is test text, written to check that api-public-read answers the same public request from memory for 30 seconds and then asks the database again. Nobody shared this story and nothing in it happened.',
     bylineName: 'Test Person', primaryFormat: 'written', themeRefs: [theme:common]
   });
@@ -91,7 +90,7 @@ describe('the public answer cache (R13)', () => {
       });
       apps.push(started.app);
       const search = async () => {
-        const res = await fetch(`${started.url}/v1/stories?q=placeholder`);
+        const res = await fetch(`${started.url}/v1/stories?q=memory`);
         expect(res.status).toBe(200);
         return ((await res.json()) as { data: { title: string }[] }).data[0]
           ?.title;
@@ -101,16 +100,16 @@ describe('the public answer cache (R13)', () => {
       // Same request within 30 seconds: answered from memory, still a search.
       expect(await search()).toBe('Before');
       // The browser already holds that answer: a 304 with no body is still one search, of one story.
-      const first = await fetch(`${started.url}/v1/stories?q=placeholder`);
+      const first = await fetch(`${started.url}/v1/stories?q=memory`);
       const etag = first.headers.get('ETag') ?? '';
       expect(etag).not.toBe('');
-      const unchanged = await fetch(`${started.url}/v1/stories?q=placeholder`, {
+      const unchanged = await fetch(`${started.url}/v1/stories?q=memory`, {
         headers: { 'If-None-Match': etag },
       });
       expect(unchanged.status).toBe(304);
       // Web's own server searching for a visitor (the website key): web's proxy wrote that
       // search's event with the visitor's address, so none here.
-      const fromWeb = await fetch(`${started.url}/v1/stories?q=placeholder`, {
+      const fromWeb = await fetch(`${started.url}/v1/stories?q=memory`, {
         headers: { 'x-website-key': WEBSITE_KEY_VALUE },
       });
       expect(fromWeb.status).toBe(200);
@@ -119,7 +118,7 @@ describe('the public answer cache (R13)', () => {
         expect(entry).toMatchObject({
           service: { name: 'api-public-read' },
           outcome: 'ok',
-          search: { q: 'placeholder', result_count: 1 },
+          search: { q: 'memory', result_count: 1 },
         });
         expect(entry['ref']).toBeUndefined();
       }

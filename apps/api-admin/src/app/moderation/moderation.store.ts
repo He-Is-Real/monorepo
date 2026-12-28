@@ -147,7 +147,7 @@ function formatCountsSql(state: ListState): string {
 const STORY_SQL = `
   LET $s = type::record('story', $id);
   SELECT record::id(id) AS id, version, fn::story::status_of($this) AS status, title,
-    description, body, bylineName, primaryFormat,
+    body, bylineName, primaryFormat,
     IF currentStatus != NONE { record::id(currentStatus) } AS entry,
     IF mediaFile != NONE { record::id(mediaFile) } AS mediaKey,
     IF image != NONE { record::id(image.file) } AS imageKey,
@@ -196,7 +196,6 @@ export interface StoryRow {
   mediaKey?: Opt<string>;
   imageKey?: Opt<string>;
   title: string;
-  description: string;
   body?: Opt<string>;
   bylineName?: Opt<string>;
   primaryFormat: string;

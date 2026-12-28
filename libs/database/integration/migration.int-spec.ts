@@ -12,8 +12,16 @@ import {
   removeTestContainer,
 } from './support/global-setup';
 import { surrealTestLogin } from './support/login';
-import { step } from './support/world';
 import {
+  edit,
+  grantUpload,
+  loadApproval,
+  processed,
+  step,
+  submit,
+} from './support/world';
+import {
+  agreeAll,
   createPeople,
   LEGAL_TABLES,
   type MigrationRun,
@@ -26,6 +34,7 @@ import {
   type ServiceName,
   sha256,
   TestDatabase,
+  trustSubmitters,
 } from './support/harness';
 
 /**
@@ -53,6 +62,7 @@ const SEEDS = [
   '0006-submission-settings',
   '0009-consent-4e',
   '0010-theme-category-other',
+  '0011-story-one-text',
 ];
 /** The four legal texts' versions, as the migrator sees them. */
 const legalRows = async (db: Surreal) =>
@@ -1132,6 +1142,19 @@ describe('allow-list: the guard matches 3.2.4', () => {
  */
 const PREVIOUS_RELEASE = '049f5de4d29b034343de50130f1a8bbbe5e752dc';
 
+/** A release's bundle and runner, straight from git. */
+async function releasedBundle(commit: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), 'previous-release-'));
+  bundles.push(dir);
+  const archive = execFileSync(
+    'git',
+    ['archive', '--format=tar', commit, 'libs/database/schema'],
+    { cwd: join(__dirname, '../../..'), maxBuffer: 64 * 1024 * 1024 },
+  );
+  execFileSync('tar', ['-x', '-C', dir], { input: archive });
+  return join(dir, 'libs/database/schema');
+}
+
 describe('upgrading a database migrated by the previous release (database review 2)', () => {
   let t: TestDatabase;
   let previous: string;
@@ -1147,16 +1170,8 @@ describe('upgrading a database migrated by the previous release (database review
     'tag',
   ];
   beforeAll(async () => {
-    // That release's bundle and runner, straight from git: the old single-file layout.
-    const dir = await mkdtemp(join(tmpdir(), 'previous-release-'));
-    const repo = join(__dirname, '../../..');
-    const archive = execFileSync(
-      'git',
-      ['archive', '--format=tar', PREVIOUS_RELEASE, 'libs/database/schema'],
-      { cwd: repo, maxBuffer: 64 * 1024 * 1024 },
-    );
-    execFileSync('tar', ['-x', '-C', dir], { input: archive });
-    previous = join(dir, 'libs/database/schema');
+    // The old single-file layout.
+    previous = await releasedBundle(PREVIOUS_RELEASE);
     t = await TestDatabase.create({ migrate: false });
     await t.migrate(t.params({ environment: 'dev' }), {
       bundleDir: previous,
@@ -1178,10 +1193,7 @@ describe('upgrading a database migrated by the previous release (database review
       t.params({ environment: 'dev', dev_database_reset: 'db-review-2-b1' }),
     );
   }, 3 * 60_000);
-  afterAll(async () => {
-    await t?.close();
-    if (previous) await rm(join(previous, '../../..'), { recursive: true });
-  });
+  afterAll(() => t?.close());
 
   it('started from the old tables', () => {
     expect(before).toEqual(expect.arrayContaining(OLD_TABLES));
@@ -1235,6 +1247,143 @@ describe('upgrading a database migrated by the previous release (database review
     expect(
       await rows(await t.migrator(), 'SELECT VALUE record::id(id) FROM user'),
     ).toEqual(['bea']);
+  });
+});
+
+/** The last release whose stories had a description beside their body. A main commit. */
+const TWO_TEXTS_RELEASE = '4f66c6b84b2bfa14bfbe640f0823ed45d624c094';
+
+describe('data/0011 gives the stories that had a description one text (BWF1)', () => {
+  let t: TestDatabase;
+  let migrator: Surreal;
+  const BODY = `The story as written. ${'More of it. '.repeat(25)}`.trim();
+  const texts = async () =>
+    Object.fromEntries(
+      (
+        await rows<{ id: string; body?: string }>(
+          migrator,
+          'SELECT record::id(id) AS id, body FROM story',
+        )
+      ).map(({ id, body }) => [id, body ?? null]),
+    );
+  const searched = async (id: string) =>
+    (
+      await rows<string>(
+        migrator,
+        `SELECT VALUE searchText FROM type::record('storySearch', $id)`,
+        { id },
+      )
+    )[0];
+  let touchedBefore: unknown;
+  const touched = () =>
+    rows(
+      migrator,
+      'SELECT id, updatedAt, currentStatus FROM story ORDER BY id',
+    );
+
+  beforeAll(async () => {
+    const old = await releasedBundle(TWO_TEXTS_RELEASE);
+    t = await TestDatabase.create({ migrate: false });
+    await t.migrate(t.params(), {
+      bundleDir: old,
+      runner: join(old, 'migrate.py'),
+    });
+    await t.createServices();
+    await t.createCommonTheme();
+    migrator = await t.migrator();
+    await createPeople(t, { pat: 'user_pat', moderator: 'user_mod' });
+    await trustSubmitters(t, 'pat');
+    const pat = await t.person('user_pat');
+    await agreeAll(pat);
+    const create = (
+      id: string,
+      format: 'video' | 'written',
+      description: string,
+      body?: string,
+    ) =>
+      rows(
+        pat,
+        `CREATE type::record('story', $id) CONTENT { submitter: $auth, slug: $id,
+           title: 'Story ' + $id, description: $description, body: $body,
+           primaryFormat: $format, themeRefs: [theme:common] }`,
+        { id, format, description, body },
+      );
+    const publish = async (id: string) => {
+      await submit(pat, id);
+      await loadApproval(migrator, id);
+    };
+    await create('written_both', 'written', 'A quote above it', BODY);
+    await publish('written_both');
+    for (const id of ['video_live', 'video_again']) {
+      await create(id, 'video', 'How rivers led me home');
+      const granted = await grantUpload(await t.service('api_user'), {
+        video: `file_${id}`,
+        story: id,
+        person: 'pat',
+        version: 1,
+      });
+      if (!granted.ok) throw new Error(granted.error);
+      await submit(pat, id);
+      await processed(await t.service('workflow'), id, { transcribed: false });
+      await loadApproval(migrator, id);
+    }
+    await edit(pat, 'video_again');
+    await create('video_blank_body', 'video', 'Only a description', ' \n ');
+    await create('video_both', 'video', 'Loses', 'Wins');
+    await create('video_neither', 'video', '');
+    await create('video_spaces', 'video', '  ');
+    touchedBefore = await touched();
+    expect(await t.migrate(t.params())).toMatchObject({
+      applied: ['0011-story-one-text'],
+    });
+  }, 3 * 60_000);
+  afterAll(() => t?.close());
+
+  it('moves a description into an empty body, and a body that has words wins', async () => {
+    expect(await texts()).toEqual({
+      written_both: BODY,
+      video_live: 'How rivers led me home',
+      video_again: 'How rivers led me home',
+      video_blank_body: 'Only a description',
+      video_both: 'Wins',
+      video_neither: null,
+      video_spaces: null,
+    });
+  });
+
+  it('leaves no description stored, on any story', async () => {
+    expect(
+      await rows(
+        migrator,
+        'SELECT VALUE id FROM story WHERE description != NONE',
+      ),
+    ).toEqual([]);
+  });
+
+  it('builds the search words of published stories again, from the one text (REQ-BRW-033)', async () => {
+    expect(await searched('written_both')).toBe(
+      `Story written_both ${BODY} Common`,
+    );
+    expect(await searched('video_live')).toBe(
+      'Story video_live How rivers led me home Common',
+    );
+    expect(await searched('video_both')).toBeUndefined();
+  });
+
+  it('counts as nobody’s edit: same dates, same status, no "words changed" (REQ-MOD-011)', async () => {
+    expect(await touched()).toEqual(touchedBefore);
+    expect(
+      await rows(
+        migrator,
+        `SELECT VALUE id FROM storyStatusLog WHERE action = 'wordsChanged'`,
+      ),
+    ).toEqual([]);
+  });
+
+  it('the person can go on editing a story that had a description', async () => {
+    const pat = await t.person('user_pat');
+    await run(pat, `UPDATE story:video_again SET body = 'New words'`);
+    expect((await texts())['video_again']).toBe('New words');
   });
 });
 
@@ -1447,8 +1596,7 @@ describe('data/0009 fills in the agreements of the people who exist when it runs
     await run(
       migrator,
       `CREATE user:gone CONTENT { status: 'deleted' };
-       CREATE story:waiting CONTENT { submitter: user:ann, slug: 'waiting', title: 'T',
-         description: 'D', primaryFormat: 'written', body: $body,
+       CREATE story:waiting CONTENT { submitter: user:ann, slug: 'waiting', title: 'T', primaryFormat: 'written', body: $body,
          themeRefs: [theme:common] };
        CREATE storyStatusLog CONTENT { story: story:waiting, action: 'sent', actor: 'person' };`,
       { body: 'x'.repeat(250) },
@@ -1726,15 +1874,15 @@ describe('P2: overlapping runners (fencing token from the database)', () => {
 
   it('a rollback to an older bundle is simply a newer run, and succeeds', async () => {
     const newer = await bundleWith({
-      'data/0011-newer.surql': category('newer'),
+      'data/0114-newer.surql': category('newer'),
     });
     expect(await t.migrate(t.params(), { bundleDir: newer })).toMatchObject({
-      applied: ['0011-newer'],
+      applied: ['0114-newer'],
     });
     const rolledBack = await t.runMigration(t.params()); // the older bundle
     expect(rolledBack.exitCode).toBe(0);
     expect(rolledBack.output).toContain(
-      "_migration:0011-newer was applied but its script isn't in the bundle",
+      "_migration:0114-newer was applied but its script isn't in the bundle",
     );
   });
 });

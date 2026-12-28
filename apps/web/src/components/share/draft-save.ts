@@ -43,8 +43,8 @@ import type { Draft, SaveStatus, StaleOutcome } from './draft-types';
  */
 
 /**
- * KC-24: whether the story as read now has exactly what this page last saved (title, text,
- * description, first name and themes, the themes in any order) and the picture it last knew.
+ * KC-24: whether the story as read now has exactly what this page last saved (title, body,
+ * first name and themes, the themes in any order) and the picture it last knew.
  * A yes/no answer for the whole story, never field by field.
  */
 export function unchangedSince(
@@ -110,7 +110,7 @@ const keyUsed = (err: unknown) =>
   err instanceof ApiUserProblem && err.code === 'idempotency_key_reused';
 
 /** Something typed in a story not created yet. */
-const begun = (f: StoryFields) => !!(f.title || f.body || f.description);
+const begun = (f: StoryFields) => !!(f.title || f.body);
 
 /** A story not created yet gets its one create key with its first words (REQ-SAV-003). */
 export const withCreateKey = (s: Stored): Stored =>

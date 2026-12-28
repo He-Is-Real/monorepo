@@ -367,7 +367,7 @@ test('the stub api-user’s submit flow answers fit the contract', async ({
   );
   expect((await call('GET', `/v1/account/stories/${id}`)).status).toBe(200);
   const patched = await call('PATCH', `/v1/stories/${id}`, {
-    data: { description: 'About it' },
+    data: { bylineName: 'Sam' },
     headers: {
       'content-type': 'application/merge-patch+json',
       'if-match': '"1"',

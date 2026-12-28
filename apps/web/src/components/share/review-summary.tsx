@@ -14,7 +14,7 @@ import type {
   StoryPicture,
   ThemeCategory,
 } from './share-api';
-import { NOUN, type Step } from './share-steps';
+import { BODY_LABEL, NOUN, type Step } from './share-steps';
 import { storedPicture } from './story-picture';
 import { mediaName } from './upload-panel';
 import type { Draft } from './use-draft';
@@ -59,17 +59,22 @@ export function ReviewSummary({
       onAction={() => onEdit(edit)}
     />
   );
-  const description = f.description.trim();
+  const body = f.body.trim();
   return (
     <dl className="border-t border-border">
       {row('Title', <span id="review-title">{f.title}</span>, 'write')}
       {row('Name shown', f.bylineName.trim() || 'Anonymous', 'details')}
-      {row(
-        'Description',
-        description || none('None added (optional)'),
-        'details',
-        !description,
-      )}
+      {draft.format !== 'written' &&
+        row(
+          BODY_LABEL,
+          body ? (
+            <span className="whitespace-pre-wrap">{body}</span>
+          ) : (
+            none('None added (optional)')
+          ),
+          'details',
+          !body,
+        )}
       {row(
         'Themes',
         themeNames.length > 0 ? (
@@ -88,11 +93,11 @@ export function ReviewSummary({
       )}
       {draft.format === 'written'
         ? row(
-            'Your story',
+            BODY_LABEL,
             // Scrolls inside itself, so Tab reaches it and the arrow keys scroll it (WCAG 2.1.1).
             // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a named scrolling region, as ScrollBox
             <section
-              aria-label="Your story"
+              aria-label={BODY_LABEL}
               tabIndex={0}
               className="max-h-64 overflow-y-auto whitespace-pre-wrap"
             >
@@ -305,7 +310,7 @@ function Attached({
  * answer and its link on one line on wider screens, label and link above the answer on phones.
  * The link keeps a 44 px tap area that reaches past its line (negative margin), so its word lines
  * up with the label's first line instead of floating in the middle of the tap area. The link is
- * the row's second `dd`, as GOV.UK does, with its full name ("Change title", "Add description").
+ * the row's second `dd`, as GOV.UK does, with its full name ("Change title", "Add your story").
  */
 function SummaryRow({
   label,

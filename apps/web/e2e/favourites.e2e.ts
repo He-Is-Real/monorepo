@@ -951,7 +951,7 @@ async function filtersOverFavourites(page: Page, base: string) {
   await expect(cards).toHaveText(titlesOf(8, 6, 3, 1));
   await closeBrowseFilters(page);
 
-  // Search: every word, in the title, description or theme names, case ignored.
+  // Search: every word, in the title, the card's words or the theme names, case ignored.
   const search = page.getByRole('search', { name: 'Stories' });
   await search.getByLabel('Search stories').fill('WRAPS over');
   await search.getByRole('button', { name: 'Search' }).click();

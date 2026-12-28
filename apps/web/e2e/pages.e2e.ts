@@ -769,6 +769,49 @@ test.describe('story pages and failures the stub can stage', () => {
     ).toHaveCount(0);
   });
 
+  test('a story’s page shows its one text, with no quote above it, and nothing in its place when it has none (REQ-BRW-038)', async ({
+    page,
+  }) => {
+    const main = page.getByRole('main');
+    const text = main.locator('[data-story-text]');
+    for (const [slug, words] of [
+      ['test-story-walking-skeleton', /^This is test text, written to check/],
+      ['video-story', /^Placeholder video story/],
+      ['audio-story', /^Placeholder audio story/],
+    ] as const) {
+      await page.goto(`/stories/${slug}`);
+      await expect(text.getByText(words)).toHaveCount(1);
+      await expect(text.locator('blockquote')).toHaveCount(0);
+      await expect(main.getByText('In their words')).toHaveCount(0);
+    }
+    await page.goto('/stories/aspect-test-landscape'); // a video with no text
+    await expect(main.locator('iframe')).toBeVisible();
+    await expect(text).toHaveCount(0);
+    await expect(main.getByText('In their words')).toHaveCount(0);
+  });
+
+  test('every kind of story ends with “Does this resonate?” and its way to Next steps (REQ-BRW-092)', async ({
+    page,
+  }) => {
+    for (const slug of [
+      'test-story-walking-skeleton',
+      'video-story',
+      'audio-story',
+      'aspect-test-landscape', // no text
+    ]) {
+      await page.goto(`/stories/${slug}`);
+      const resonate = page.getByRole('region', {
+        name: 'Does this resonate?',
+      });
+      await expect(resonate).toContainText(
+        'If this story has touched you, there are ways to keep exploring.',
+      );
+      await expect(
+        resonate.getByRole('link', { name: 'Next steps' }),
+      ).toHaveAttribute('href', '/next-steps');
+    }
+  });
+
   test('a story describes itself for search and share previews; no name shows as Anonymous', async ({
     page,
   }) => {
@@ -792,6 +835,12 @@ test.describe('story pages and failures the stub can stage', () => {
       headline: expect.stringMatching(/^Browse test story 03: /),
     });
     expect(article.author).toBeUndefined();
+    // The start of its one text, as on its card.
+    expect(article.description).toMatch(/\S/);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      article.description,
+    );
     await expect(page.getByRole('main').getByText('Anonymous')).toBeVisible();
   });
 

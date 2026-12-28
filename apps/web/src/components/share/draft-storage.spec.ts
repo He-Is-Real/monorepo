@@ -62,3 +62,32 @@ describe('forgetStory', () => {
     expect(getShareItem(`${PREFIX}new`)).not.toBeNull();
   });
 });
+
+describe('words kept while a story still had a description (BWF1)', () => {
+  const old = (body: string, description: string) => ({
+    title: 'Mine',
+    body,
+    description,
+    bylineName: '',
+    themeIds: ['hope'],
+  });
+
+  it('opens them as one text: a description fills an empty body, and a body with words wins (REQ-SAV-006)', () => {
+    keep('story1', {
+      ...notCreated('key_1'),
+      saved: old('', 'Before.'),
+      local: old('', 'Typed since.'),
+      createSent: old('Mine.', 'Beside it.'),
+    });
+    const stored = readStored(OWNER, 'story1');
+    expect(stored?.saved.body).toBe('Before.');
+    expect(stored?.local).toEqual({
+      ...EMPTY_FIELDS,
+      title: 'Mine',
+      body: 'Typed since.',
+      themeIds: ['hope'],
+    });
+    expect(stored?.createSent?.body).toBe('Mine.');
+    expect(JSON.stringify(stored)).not.toContain('description');
+  });
+});

@@ -22,7 +22,7 @@ import type { StoryPublic } from './stories.controller';
 // fields, never `processing`). The transcript of the file the story uses now (TC3, REQ-TRN-012),
 // on the story page only: cards and browse never carry it.
 const BY_SLUG = `
-  SELECT record::id(id) AS id, slug, title, description, body, bylineName, primaryFormat,
+  SELECT record::id(id) AS id, slug, title, body, bylineName, primaryFormat,
     ${FILE_FIELDS},
     IF mediaFile != NONE { mediaFile.transcript } AS transcript,
     currentStatus.publishedAt AS publishedAt, updatedAt, version,

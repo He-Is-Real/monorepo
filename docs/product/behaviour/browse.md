@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-092
+Next id: REQ-BRW-093
 
 ## Contents
 
@@ -57,7 +57,7 @@ Next id: REQ-BRW-092
 ## Search
 
 - **REQ-BRW-031** Search looks at published stories only. Its "best match" order compares each story only with the other published stories, so drafts and unpublished stories never change a score, the order or where loading more carries on. [J-2026-11-06-BRW]
-- **REQ-BRW-033** A story's search words are its title, description, written text, the current names of its themes and its transcript's words (REQ-TRN-016), all counting equally; category names are not included. [TC8]
+- **REQ-BRW-033** A story's search words are its title, its body, the current names of its themes and its transcript's words (REQ-TRN-016), all counting equally; category names are not included. [TC8]
 - **REQ-BRW-034** When a theme is renamed or deleted, the search words of the stories that carry it change at once. [J-2026-11-06-BRWb]
 
 ## Themes
@@ -69,7 +69,8 @@ Next id: REQ-BRW-092
 
 ## Story pages
 
-- **REQ-BRW-038** A story page shows the player, picture or text, and the story's related stories (REQ-BRW-089). [RQ-34]
+- **REQ-BRW-038** A story page shows the story's player or picture, its body as plain text when it has one, and its related stories (REQ-BRW-089). [BWF1]
+- **REQ-BRW-092** Every public story page ends with "Does this resonate?" and a link to Next Steps: the site's own words, the same for every story and never stored with one. [BWF2]
 - **REQ-BRW-089** A story's related stories are 3: those sharing its themes first, then the newest. [RQ-34]
 - **REQ-BRW-039** A long written story shows about its first 600 characters with "Continue reading", unless that would hide fewer than 100 characters. [M1O-A1]
 - **REQ-BRW-088** A story keeps the date it was first published (its place in newest first) through every later approval or showing again, also after an edit. [R6]

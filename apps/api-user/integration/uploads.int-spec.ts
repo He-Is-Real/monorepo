@@ -494,7 +494,7 @@ describe('video and audio uploads', () => {
     ]);
     // The new version works for the next edit.
     const edited = await call('PATCH', `/v1/stories/${id}`, 'ann', {
-      body: { description: 'Twenty years of searching' },
+      body: { body: 'Twenty years of searching' },
       headers: {
         'if-match': '"2"',
         'content-type': 'application/merge-patch+json',

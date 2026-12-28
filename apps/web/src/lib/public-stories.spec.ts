@@ -7,7 +7,6 @@ const story = {
   id: 'dev_seed',
   slug: 'test-story',
   title: 'Test story',
-  description: 'Placeholder',
   body: null,
   bylineName: null,
   primaryFormat: 'written',

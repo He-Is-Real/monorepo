@@ -174,7 +174,7 @@ FOR $s IN $stories {
   LET $story = type::record('story', $s.id);
   LET $person = type::record('user', $s.person);
   CREATE $story CONTENT {
-    submitter: $person, slug: string::replace($s.id, '_', '-'), title: $s.title, description: $s.description,
+    submitter: $person, slug: string::replace($s.id, '_', '-'), title: $s.title,
     body: $s.body, primaryFormat: $s.primaryFormat,
     themeRefs: $s.themes.map(|$t| type::record('theme', $t))
   } RETURN NONE;

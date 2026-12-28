@@ -32,7 +32,7 @@ Next id: REQ-MOD-160
 - **REQ-MOD-149** When the site itself hides a story, the hide records why. [J-2026-10-23-DB]
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
-- **REQ-MOD-011** When the owner changes a sent story's title, description, text or themes, the system adds one "words changed" entry per round of editing, however many saves, and none if nothing changed. [M3-7]
+- **REQ-MOD-011** When the owner changes a sent story's title, body or themes, the system adds one "words changed" entry per round of editing, however many saves, and none if nothing changed. [M3-7]
 - **REQ-MOD-014** When a Moderator or Admin makes a status entry (approve, send back, reject, take down, show again, put back in the waiting list, approve anyway), the system records their email from their verified sign-in. [EM-1]
   Why: to show which staff member took which action.
 - **REQ-MOD-015** The review page's history shows that email to Moderators and Admins ("Approved by …"); it can't be blocked. [EM-1]

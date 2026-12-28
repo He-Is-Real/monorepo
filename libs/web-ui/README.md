@@ -118,7 +118,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   `section` (level 2's default: 24 px, 28 px wider, normal weight, public and admin pages alike),
   `sub` (levels 3 and 4: 18 px semibold, a heading inside a panel, dialog or list), `small` (the
   grey capitals over filters and list groups) and `eyebrow` (the teal capitals above a title, or
-  naming a section: "In their words"). `as` draws the look on another element (a `p`, a
+  naming a section: Home's "Recently shared"). `as` draws the look on another element (a `p`, a
   `legend`). `headingVariants({ size })` gives the classes.
 - `Text`: `size` `intro` (the paragraph under a title, 18 px), `story` (a story's text and Greatest
   Story's, 18 px with roomy lines), `body` (default, 16 px, card paragraphs too), `small` (14 px:

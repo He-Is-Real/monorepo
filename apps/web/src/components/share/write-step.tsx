@@ -11,9 +11,9 @@ import {
 import { useLimitedField } from '@/lib/limited-field';
 import { ImagePanel } from './image-panel';
 import { type ShareApi, TITLE_MAX } from './share-api';
-import { type HeadingRef, useLimits } from './share-steps';
+import { BODY_LABEL, type HeadingRef, useLimits } from './share-steps';
 import { isEmpty, writeProblems } from './step-checks';
-import { StepHeading, TitleCount } from './step-layout';
+import { OverBodyLimit, StepHeading, TitleCount } from './step-layout';
 import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
 import { type PictureGate, useEarlierPicture } from './story-picture';
 import type { Draft } from './use-draft';
@@ -81,8 +81,6 @@ export function WriteStep({
     // Only when the steps at the top ask (`checks` changes), with the values of that moment.
   }, [checks]);
   const length = [...draft.fields.body.trim()].length;
-  // The maximum counts the whole text, as the database does.
-  const fullLength = [...draft.fields.body].length;
   const exit = useSaveAndExit(draft, picture);
   return (
     <form
@@ -109,7 +107,7 @@ export function WriteStep({
         </Field>
         <Field id="story-body" hint error={problems.body}>
           <div>
-            <FieldLabel>Your story</FieldLabel>
+            <FieldLabel>{BODY_LABEL}</FieldLabel>
             <Textarea
               className="min-h-72"
               readOnly={draft.catchingUp}
@@ -120,14 +118,10 @@ export function WriteStep({
               {limits.storyText.max.toLocaleString('en-GB')} characters. At
               least {limits.storyText.min.toLocaleString('en-GB')} to submit.
             </FieldHint>
-            {fullLength > limits.storyText.max && (
-              <Text role="alert" size="small" tone="danger" className="mt-1">
-                This is over the current limit of{' '}
-                {limits.storyText.max.toLocaleString('en-GB')} characters.
-                Shorten it before you submit; your shorter versions are saved as
-                you go.
-              </Text>
-            )}
+            <OverBodyLimit
+              body={draft.fields.body}
+              max={limits.storyText.max}
+            />
             <FieldError className="mt-1" />
           </div>
         </Field>

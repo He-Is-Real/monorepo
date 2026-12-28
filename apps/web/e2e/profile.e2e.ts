@@ -706,9 +706,9 @@ test.describe('behaviour', () => {
     const story = row(page, 'Busy one');
     await story.getByRole('button', { name: 'Delete' }).click();
     // Another tab edits it meanwhile, so the stub refuses the page's version (412).
-    expect(
-      await me.editElsewhere('c1', { description: 'From the other tab' }),
-    ).toBe(200);
+    expect(await me.editElsewhere('c1', { body: 'From the other tab' })).toBe(
+      200,
+    );
     await story.getByRole('button', { name: 'Delete draft' }).click();
     await expect(story.getByRole('alert')).toContainText(
       'This story changed since the page loaded.',

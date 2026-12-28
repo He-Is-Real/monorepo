@@ -74,7 +74,8 @@ function fakeApi() {
         server.fields = {
           ...was,
           ...patch,
-          bylineName: (patch.bylineName ?? was.bylineName) as string,
+          bylineName:
+            'bylineName' in patch ? (patch.bylineName ?? '') : was.bylineName,
         };
         return { id, version: server.version };
       },
@@ -90,7 +91,6 @@ function fakeApi() {
         version: another ? 1 : server.version,
         status: another ? 'editing' : server.status,
         title: f.title,
-        description: f.description,
         body: f.body,
         bylineName: f.bylineName || null,
         primaryFormat: 'written',
@@ -131,10 +131,10 @@ function Writing({ api }: { api: ShareApi }) {
         onChange={(e) => draft.update({ body: e.target.value })}
       />
       <textarea
-        aria-label="Description"
-        value={draft.fields.description}
+        aria-label="First name"
+        value={draft.fields.bylineName}
         readOnly={draft.catchingUp}
-        onChange={(e) => draft.update({ description: e.target.value })}
+        onChange={(e) => draft.update({ bylineName: e.target.value })}
       />
       <button type="button" onClick={() => void draft.flush()}>
         Save now
@@ -194,7 +194,7 @@ const keptKeys = () =>
 /** A story typed while its create got no answer, then the page put out of sight. */
 async function offlineStory(
   fake: ReturnType<typeof fakeApi>,
-  fields: { body: string; description?: string },
+  fields: { body: string; bylineName?: string },
 ) {
   (fake.api.create as jest.Mock).mockRejectedValueOnce(
     new ApiUserUnavailable('No answer'),
@@ -202,7 +202,7 @@ async function offlineStory(
   const view = render(<Page api={fake.api} shown />);
   type('Title', 'Written offline');
   type('Your story', fields.body);
-  if (fields.description) type('Description', fields.description);
+  if (fields.bylineName) type('First name', fields.bylineName);
   await press('Save now');
   expect(status()).toBe('offline');
   view.rerender(<Page api={fake.api} shown={false} />);
@@ -286,16 +286,16 @@ describe('The share page shown again while a page’s resend sends its draft', (
     const fake = fakeApi();
     const view = await offlineStory(fake, {
       body: 'First.',
-      description: 'Remove me',
+      bylineName: 'Remove me',
     });
     await resendOf(fake, null);
-    expect(fake.server.fields?.description).toBe('Remove me');
+    expect(fake.server.fields?.bylineName).toBe('Remove me');
     view.rerender(<Page api={fake.api} shown />);
     await settle();
 
-    type('Description', '');
+    type('First name', '');
     await press('Save now');
-    expect(fake.server.fields?.description).toBe('');
+    expect(fake.server.fields?.bylineName).toBe('');
     expect(status()).toBe('saved');
   });
 
@@ -305,7 +305,6 @@ describe('The share page shown again while a page’s resend sends its draft', (
     fake.server.fields = {
       title: 'Written before',
       body: 'First.',
-      description: '',
       bylineName: '',
       themeIds: [],
     };
@@ -381,7 +380,6 @@ describe('The share page shown again after a save of its own answered out of sig
     fake.server.fields = {
       title: 'Written before',
       body: 'First.',
-      description: '',
       bylineName: '',
       themeIds: [],
     };
@@ -545,7 +543,6 @@ describe('Signed out while the share page is still on screen', () => {
     fake.server.fields = {
       title: 'Written before',
       body: 'First.',
-      description: '',
       bylineName: '',
       themeIds: [],
     };

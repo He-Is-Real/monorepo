@@ -3,10 +3,11 @@
 import { useId, useState } from 'react';
 import { Button, Card, Heading, ScrollBox, Text } from '@heisreal/web-ui';
 import type { KeptChanges, KeptField } from './draft-kept';
+import { BODY_LABEL } from './share-steps';
 
 const LABEL: Record<KeptField, string> = {
   title: 'Title',
-  body: 'Your story',
+  body: BODY_LABEL,
 };
 
 /**

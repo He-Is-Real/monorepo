@@ -32,4 +32,4 @@ Next id: REQ-FAV-025
 - **REQ-FAV-018** A theme in the address applies only if browse lists that theme, one of the favourites carries it, or the theme list couldn't be read; otherwise it filters nothing, as browse does for a missing or deleted theme. [J-2026-11-14-FAV]
 - **REQ-FAV-020** A real theme that isn't highlighted and that no published story uses filters nothing on favourites, while browse shows no stories for it. [J-2026-11-14-FAV]
 - **REQ-FAV-021** "Latest first" and "Oldest first" sort favourites by when the story was published, not when it was hearted; "Best match" puts stories where the words appear most often first. [J-2026-11-14-FAV]
-- **REQ-FAV-022** Search finds favourites with every word of the search in the title, description or theme names, ignoring case and accents and matching inside longer words; it doesn't search a written story's full text. [J-2026-11-14-FAV]
+- **REQ-FAV-022** Search finds favourites with every word of the search in the title, the card's words or theme names, ignoring case and accents and matching inside longer words; it doesn't search a story's whole body. [J-2026-11-14-FAV]

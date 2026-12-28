@@ -96,7 +96,7 @@ brackets).
 - **There is one `story` table** (database review 2, Joel 2026-11-04/05). The public reads
   the same table as everyone else, and the database's rules decide what it sees: an approved
   story (its current status entry says `approved`), and only its published fields (slug,
-  title, description and text, byline, themes, playback fields, the publish date on its current
+  title, body, byline, themes, playback fields, the publish date on its current
   approved status entry). Never the submitter, consent, raw
   transcript, moderation data or quality signal, which only the owner and the services that need
   them can read ([db-permissions.md](db-permissions.md)).

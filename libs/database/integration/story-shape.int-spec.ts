@@ -28,7 +28,7 @@ import {
  * or 3:1, on its row (storyFile_shape); the rows accept only the defined fields, so the removed
  * `aspectRatio` (or any free text) can't be stored. The picture is the person's content:
  * api-admin and workflow writes to it are dropped; its file comes only through an upload
- * (images.int-spec.ts), and the person may change its description or remove it.
+ * (images.int-spec.ts), and the person may only remove it.
  */
 describe('story types and shapes (D53, REQ-SHR-001)', () => {
   let t: TestDatabase;
@@ -83,7 +83,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
            : ''
        }
        CREATE type::record('story', $id) CONTENT {
-         themeRefs: [theme:common], submitter: $submitter ?? $auth, slug: $id, title: 'A story', description: 'How I came to faith',
+         themeRefs: [theme:common], submitter: $submitter ?? $auth, slug: $id, title: 'A story',
          ${files.media !== undefined ? `mediaFile: type::record('storyFile', $id + '-media'),` : ''}
          ${files.image !== undefined ? `image: { file: type::record('storyFile', $pic) },` : ''}
          ${fields}
@@ -389,7 +389,7 @@ describe('story types and shapes (D53, REQ-SHR-001)', () => {
     it('refuses a system user’s short written story from submit on, too', async () => {
       await run(
         migrator,
-        `CREATE story:mig_short CONTENT { themeRefs: [theme:common], submitter: user:pat, slug: 'mig-short', title: 't', description: 'd',
+        `CREATE story:mig_short CONTENT { themeRefs: [theme:common], submitter: user:pat, slug: 'mig-short', title: 't',
            primaryFormat: 'written', body: 'Too short' }`,
       );
       expect(

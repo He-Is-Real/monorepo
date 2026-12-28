@@ -20,8 +20,8 @@ import {
  * Images (M2 plan PR 10): a written story's image or an audio story's picture
  * is server-assigned like a video. api-user names the file `stories/<story>/<random>.webp` and
  * records its storyFile row (path = id, size) on its own login; the row's event points the draft
- * at it, with the description. Nothing else puts a picture on a story: the person's session may
- * only change the description (never required) or take it off.
+ * at it. Nothing else puts a picture on a story: the person's session may
+ * only take it off.
  */
 describe('images: server-assigned, in the story’s own folder, only through a grant (D65, D80)', () => {
   let t: TestDatabase;
@@ -654,7 +654,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
     await run(
       apiUser,
       `CREATE story:lea_w CONTENT { themeRefs: [theme:common], submitter: user:lea, slug: 'lea_w2',
-         title: 'Story lea_w', description: 'How I came to faith',
+         title: 'Story lea_w',
          primaryFormat: 'written' }`,
     ).catch(() => undefined);
     expect(await rows(migrator, `SELECT VALUE id FROM story:lea_w`)).toEqual(
@@ -684,7 +684,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
     await run(
       migrator,
       `CREATE story:max_w CONTENT { themeRefs: [theme:common], submitter: user:max, slug: 'max_w',
-         title: 'Story max_w', description: 'How I came to faith',
+         title: 'Story max_w',
          body: $body, primaryFormat: 'written' }`,
       { body: storyText('max_w') },
     );

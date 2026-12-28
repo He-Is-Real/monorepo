@@ -866,8 +866,10 @@ const MODERATION = [
     ...story,
     version: s.revised ? 4 : 2,
     status: 'pending',
-    description: `How ${s.title.toLowerCase()} came about`,
-    body: s.primaryFormat === 'written' ? MOD_TEXT : null,
+    body:
+      s.primaryFormat === 'written'
+        ? MOD_TEXT
+        : `How ${s.title.toLowerCase()} came about`,
     transcript: s.transcript ?? null,
     submittedAt: sent,
     statusLog,
@@ -977,8 +979,7 @@ const MOD_EXTRA = [
   version: 3,
   status: s.status,
   title: s.title,
-  description: `How ${s.title.toLowerCase()} came about`,
-  body: s.primaryFormat ? null : MOD_TEXT,
+  body: s.primaryFormat ? `How ${s.title.toLowerCase()} came about` : MOD_TEXT,
   bylineName: 'Robin',
   primaryFormat: s.primaryFormat ?? 'written',
   media: [],
@@ -1539,7 +1540,6 @@ function newSession(id, seed = {}) {
     s.stories.set(story.id, {
       version: 1,
       status: 'editing',
-      description: '',
       bylineName: null,
       themeIds: [],
       submittedAt: null,
@@ -1634,7 +1634,6 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     // once it is sent again.
     unusableFile: st.unusableFile ?? null,
     title: st.title,
-    description: st.description,
     body: st.body ?? null,
     bylineName: st.bylineName,
     primaryFormat: st.primaryFormat ?? 'written',
@@ -1896,14 +1895,6 @@ function fieldErrors(b, allowed, s, current) {
   )
     errors.push({ pointer: '/title', message: '1–140 characters' });
   if (
-    'description' in b &&
-    (typeof b.description !== 'string' || chars(b.description) > 5000)
-  )
-    errors.push({
-      pointer: '/description',
-      message: 'at most 5000 characters',
-    });
-  if (
     'body' in b &&
     b.body !== null &&
     (typeof b.body !== 'string' ||
@@ -2011,14 +2002,7 @@ async function handleShare(req, res, path, url, s) {
     const b = await readJson(req);
     const errors = fieldErrors(
       b,
-      [
-        'title',
-        'description',
-        'body',
-        'bylineName',
-        'primaryFormat',
-        'themeIds',
-      ],
+      ['title', 'body', 'bylineName', 'primaryFormat', 'themeIds'],
       s,
     );
     if (b && !('title' in b))
@@ -2056,7 +2040,6 @@ async function handleShare(req, res, path, url, s) {
         version: 1,
         status: 'editing',
         title: b.title.trim(),
-        description: (b.description ?? '').trim(),
         body: b.body ?? null,
         bylineName: b.bylineName?.trim() || null,
         primaryFormat: b.primaryFormat,
@@ -2131,14 +2114,19 @@ async function handleShare(req, res, path, url, s) {
     const b = await readJson(req);
     const errors = fieldErrors(
       b,
-      ['title', 'description', 'body', 'bylineName', 'themeIds', 'image'],
+      ['title', 'body', 'bylineName', 'themeIds', 'image'],
       s,
       st,
     );
     if (b && 'image' in b && b.image !== null) {
       errors.push({ pointer: '/image', message: 'null (removes the picture)' });
     }
-    if (b && 'body' in b && !trimmed(b.body))
+    if (
+      b &&
+      'body' in b &&
+      (st.primaryFormat ?? 'written') === 'written' &&
+      !trimmed(b.body)
+    )
       errors.push({
         pointer: '/body',
         message: 'a written story needs its text',
@@ -2149,7 +2137,6 @@ async function handleShare(req, res, path, url, s) {
       });
     if (gone(s, b)) return themesGone(res);
     if ('title' in b) st.title = b.title.trim();
-    if ('description' in b) st.description = b.description.trim();
     if ('body' in b) st.body = b.body;
     if ('bylineName' in b) st.bylineName = b.bylineName?.trim() || null;
     if ('themeIds' in b) st.themeIds = b.themeIds;

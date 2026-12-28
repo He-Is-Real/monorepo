@@ -120,7 +120,6 @@ export class AllStoriesController {
     res.setHeader('Cache-Control', 'private, no-store');
     return {
       ...toSummary(s),
-      description: s.description,
       body: or(s.body),
       bylineName: or(s.bylineName),
       themes: s.themes.flatMap((t) =>

@@ -57,7 +57,7 @@ const EDITABLE = ['editing'];
 const CAN_START_EDITING = ['pending', 'approved', 'hidden'];
 
 /** The fields EditStory writes as they are (null removes the field). */
-const PLAIN_FIELDS = ['title', 'description', 'body', 'bylineName'] as const;
+const PLAIN_FIELDS = ['title', 'body', 'bylineName'] as const;
 
 /**
  * The person's commands on their own stories (CreateDraftStory, EditStory, SubmitStory, Edit,
@@ -110,7 +110,7 @@ export class StoryCommands {
           return {
             status: 201,
             statements: `LET $story = (CREATE ONLY type::record('story', rand::ulid()) CONTENT {
-                submitter: $auth, slug: $slug, title: $title, description: $description,
+                submitter: $auth, slug: $slug, title: $title,
                 body: $body, bylineName: $bylineName, primaryFormat: $format,
                 themeRefs: $themes.map(|$t| type::record('theme', $t))
               } RETURN id, version);
@@ -119,7 +119,6 @@ export class StoryCommands {
             vars: {
               slug: slugFor(input.title, randomBytes(4).toString('hex')),
               title: input.title,
-              description: input.description ?? '',
               body: input.body ?? undefined,
               bylineName: input.bylineName ?? undefined,
               format: input.primaryFormat,

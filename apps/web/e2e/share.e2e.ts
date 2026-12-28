@@ -134,7 +134,6 @@ async function person(page: Page, request: APIRequestContext, seed: Seed) {
         version: number;
         status: string;
         title: string;
-        description: string;
         body: string;
         bylineName: string | null;
         themes: { id: string }[];
@@ -610,7 +609,7 @@ test.describe('behaviour', () => {
 
   // Joel, 2026-11-22: aligned answer rows, each link lined up with its label
   // (not floating in its 44 px tap area), and an empty optional answer said in words with "Add".
-  test('Review and submit lists the answers in aligned rows; an empty description says so and offers Add (REQ-SHR-021, REQ-SHR-022, REQ-SHR-023)', async ({
+  test('Review and submit lists the answers in aligned rows; a written story has one text, asked for once (REQ-SHR-021, REQ-SHR-022, REQ-SHR-001)', async ({
     page,
     request,
   }) => {
@@ -620,18 +619,13 @@ test.describe('behaviour', () => {
     await page.getByLabel('Your story').fill(TEXT);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Add some details');
+    // Its text was written on the step before: Details asks for no second one.
+    await expect(page.getByRole('main').locator('textarea')).toHaveCount(0);
     await page.getByText('Healing', { exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Review and submit');
-
-    const answer = (label: string) =>
-      page.locator('dt', { hasText: label }).locator('xpath=..');
-    await expect(answer('Description').locator('dd').first()).toHaveText(
-      'None added (optional)',
-    );
-    const add = page.getByRole('button', { name: 'Add description' });
-    await expect(add).toHaveText('Add');
-    await expectTarget(page, add);
+    await expect(page.locator('dt', { hasText: 'Your story' })).toHaveCount(1);
+    await expect(page.getByText('None added (optional)')).toHaveCount(0);
 
     // Each link's word sits on its label's line.
     const change = page.getByRole('button', { name: 'Change title' });
@@ -644,8 +638,8 @@ test.describe('behaviour', () => {
     expect(Math.abs(middle(label) - middle(link))).toBeLessThanOrEqual(2);
     await expectTarget(page, change);
 
-    await add.click();
-    await step(page, 'Add some details');
+    await change.click();
+    await step(page, 'Write your story');
   });
 
   test('the story is saved as it’s written, with the first name chosen (REQ-SHR-002, REQ-SHR-004, REQ-SHR-032)', async ({
@@ -4961,7 +4955,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Back' }).click();
     await step(page, 'Add some details');
     // The save is refused (the story was submitted): the page says so.
-    await page.getByLabel(/Brief description/).fill('One more thought');
+    await page.getByLabel(/Your first name/).fill('Sam');
     await expect(
       page.getByRole('heading', {
         level: 2,

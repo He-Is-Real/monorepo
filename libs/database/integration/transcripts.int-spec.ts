@@ -517,7 +517,7 @@ describe('a story file’s transcript', () => {
       ]);
       expect(await found('lighthouse')).toEqual([story]);
       // The story's text is still found too, and no time is among the words.
-      expect(await found('faith')).toContain(story);
+      expect(await found('story')).toContain(story);
       const [text] = await rows<string>(
         migrator,
         `SELECT VALUE searchText FROM ONLY type::record('storySearch', $story)`,
@@ -545,7 +545,7 @@ describe('a story file’s transcript', () => {
       await submit(pat, story);
       await processed(workflow, story);
       await loadApproval(migrator, story);
-      expect(await found('faith')).toContain(story);
+      expect(await found('story')).toContain(story);
       expect(await found('lighthouse')).toEqual([]);
     });
 

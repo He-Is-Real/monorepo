@@ -175,7 +175,6 @@ describe('the submit flow for written stories', () => {
 
     // Autosave: a merge patch at the version read.
     const saved = await patch('ann', id, 1, {
-      description: 'Hope after a hard year',
       bylineName: '  ',
       themeIds: ['healing', 'doubt'],
     });
@@ -191,7 +190,6 @@ describe('the submit flow for written stories', () => {
       version: 2,
       status: 'editing',
       title: 'How I found hope',
-      description: 'Hope after a hard year',
       body: TEXT,
       bylineName: null,
       primaryFormat: 'written',
@@ -226,6 +224,20 @@ describe('the submit flow for written stories', () => {
     const locked = await patch('ann', id, 3, { title: 'Changed' });
     expect(locked.status).toBe(409);
     expect(locked.body.code).toBe('story_locked');
+  });
+
+  it('takes one text for a story: a description is refused on create and on save, and never given back (REQ-SHR-002, BWF1)', async () => {
+    await person('onetext');
+    const refused = await create('onetext', { description: 'Hope' });
+    expect(refused.status).toBe(400);
+    expect(refused.body.errors).toMatchObject([{ pointer: '/description' }]);
+    const { id } = (await create('onetext')).body;
+    const saved = await patch('onetext', id, 1, { description: 'Hope' });
+    expect(saved.status).toBe(400);
+    expect(saved.body.errors).toMatchObject([{ pointer: '/description' }]);
+    const mine = await call('GET', `/v1/account/stories/${id}`, 'onetext');
+    expect(mine.body).toMatchObject({ body: TEXT, version: 1 });
+    expect(mine.body).not.toHaveProperty('description');
   });
 
   it('answers 412 to a stale version and 428 without one, changing nothing (REQ-SAV-001)', async () => {

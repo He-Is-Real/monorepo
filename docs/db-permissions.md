@@ -142,13 +142,13 @@ their fence (see "Transactions").
     published fields. Private fields (`submitter`, the sharing consent and its date, `createdAt`)
     are the owner's and those services' only; api-user reads `submitter` only once the owner is
     erased (erasure's delete needs it). Housekeeping never reads the words (`slug`, `title`,
-    `description`, `body`, `bylineName`).
+    `body`, `bylineName`).
   - **Create:** the person's own draft, live, after agreeing to the latest terms of use and
     testimony consent (`story_agreements`). `version` and `createdAt` are the server's.
   - **Write scope, dropped silently outside it:** content fields only by the person, and
     only while `editing` (`story_owner_content_lock`); never api-admin or
     workflow. File pointers only through a new `storyFile` row (`storyFile_attach`, api-user's
-    login), except that the person may take their picture off or change its description, and
+    login), except that the person may take their picture off, and
     that workflow may move `mediaFile` from an audio file to that file's own picture video
     (`mediaFile` permissions: only to a row whose `renderOf` is the current file, never off;
     `story_files` refuses anything else as `media_not_granted`). That move keeps the story's
@@ -358,7 +358,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     outside the stories' folders (dev-seed's fixed pictures, which every reset reuses) is never
     deleted, only its row. Specs: `story-deletion`, `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
 - **`storySearch`** (search option A, Joel 2026-11-06): one row per published story (`story`,
-  `searchText`: title, description, written text and its themes' current names; and what public
+  `searchText`: title, body and its themes' current names; and what public
   lists filter and sort on, Joel 2026-11-06: `primaryFormat`, `themeIds`, `publishedAt` of the
   current approved entry), full-text index `storySearch_fts`. Search filters, scores, sorts and
   pages inside it, then builds cards for one page. Everyone reads a row only while its story's

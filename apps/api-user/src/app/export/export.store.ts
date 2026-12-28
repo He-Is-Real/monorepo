@@ -13,7 +13,7 @@ import { OWNER_STATUS_FIELDS } from '../stories/stories.store';
  * (OWNER_STATUS_FIELDS), and the file has the whole log ("Download my data includes the log").
  */
 const HELD_SQL = `
-LET $stories = SELECT id, slug, title, description, body, bylineName, primaryFormat,
+LET $stories = SELECT id, slug, title, body, bylineName, primaryFormat,
     themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes, ${OWNER_FILE_FIELDS},
     ${OWNER_STATUS_FIELDS},
     createdAt, updatedAt, fn::story::deletes_at(id) AS deletesAt,
@@ -78,7 +78,6 @@ export interface Held {
     slug: string;
     status: string;
     title: string;
-    description: string;
     body?: Opt<string>;
     bylineName?: Opt<string>;
     primaryFormat: string;

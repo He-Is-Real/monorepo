@@ -69,8 +69,8 @@ paths:
       summary: Browse and search published stories
       description: |
         Story cards for browse and home, newest first by default. Approved stories only (the
-        `story` table, published stories only). Full-text search is `q` (BM25 on title, description and
-        text; English stemming, any script). Keyset pages: `nextCursor` gives the next page and
+        `story` table, published stories only). Full-text search is `q` (BM25 on title, body,
+        theme names and transcript; English stemming, any script). Keyset pages: `nextCursor` gives the next page and
         works only with the same `q`, `theme`, `format` and `sort` (any `limit`); a cursor used with
         others is `400 invalid_cursor`, and so is any changed cursor (every field is checked). Ties
         in the sort are broken by ID, so pages never overlap.

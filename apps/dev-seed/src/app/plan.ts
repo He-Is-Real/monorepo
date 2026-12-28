@@ -13,7 +13,6 @@ import type { StaffAccount } from './staff';
 /** The schema's limits (libs/database/schema/schema-0*.surql), checked before anything is written. */
 export const LIMITS = {
   titleMax: 140,
-  descriptionMax: 5000,
   bodyMax: 10_000, // a story's text, written or not
   bodyMinSubmitted: 200, // once sent (pending, approved)
   themesMax: 5, // the default themesMax: every seeded story can be submitted
@@ -186,7 +185,7 @@ function taxonomyProblems(data: Dataset): string[] {
   return problems;
 }
 
-/** A story's submitter, title, description and themes against the schema's limits. */
+/** A story's submitter, title and themes against the schema's limits. */
 function storyFieldProblems(
   s: StoryFixture,
   people: Set<string>,
@@ -196,8 +195,6 @@ function storyFieldProblems(
   if (!people.has(s.submitter)) found.push(`unknown submitter ${s.submitter}`);
   if (s.title.length === 0 || s.title.length > LIMITS.titleMax)
     found.push('title length');
-  if (s.description.length > LIMITS.descriptionMax)
-    found.push('description too long');
   if (s.themes.length > LIMITS.themesMax) found.push('more than 5 themes');
   if (s.status !== 'draft' && s.themes.length === 0)
     found.push('a submitted story needs a theme (themesMin)');
@@ -361,7 +358,6 @@ export function buildVars(
         draft: compact({
           slug: s.slug,
           title: s.title,
-          description: s.description,
           body: s.body,
           bylineName: s.bylineName,
           primaryFormat: s.format,

@@ -36,7 +36,6 @@ export interface PublicStory {
   id: string;
   slug: string;
   title: string;
-  description: string;
   body: string | null;
   bylineName: string | null;
   primaryFormat: 'video' | 'audio' | 'written';
@@ -109,7 +108,6 @@ function isPublicStory(value: unknown): value is PublicStory {
     !!s &&
     typeof s.slug === 'string' &&
     typeof s.title === 'string' &&
-    typeof s.description === 'string' &&
     Array.isArray(s.themes) &&
     (s.media === undefined || Array.isArray(s.media)) &&
     isImage(s.image) &&
