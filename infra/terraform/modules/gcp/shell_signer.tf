@@ -153,12 +153,13 @@ resource "google_cloud_run_v2_service" "shell_signer" {
         }
       }
 
+      # Every second: a developer waits for it (worker-shell.sh). The services only machines call look every 5 s.
       startup_probe {
         tcp_socket {
           port = 8080
         }
-        period_seconds    = 5
-        failure_threshold = 6
+        period_seconds    = 1
+        failure_threshold = 30
       }
     }
   }
