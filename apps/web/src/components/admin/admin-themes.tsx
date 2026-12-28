@@ -66,14 +66,14 @@ function ThemesLoader({ client }: { client: ApiUser }) {
   const refresh = useCallback(() => {
     const mine = ++load.current;
     client.get<Loaded>('/v1/admin/themes').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', data, at: mine }
             : {
                 status: 'failed',
-                message: staffProblem(emptyAnswer(), LOAD_FAILED),
+                message: staffProblem(emptyAnswer(reference), LOAD_FAILED),
               },
         );
       },

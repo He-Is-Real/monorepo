@@ -3,6 +3,7 @@ import { ErrorReference } from '@/components/errors/error-reference';
 import { ourSideProblem } from '@/components/errors/problem';
 import {
   ApiUserProblem,
+  ApiUserUnavailable,
   isInputRefusal,
   isNoAnswer,
   NotSignedIn,
@@ -13,7 +14,8 @@ import { referenceOf } from '@/lib/reference';
  * What a staff page (`/moderation`, `/admin` and below) says when something failed: every error
  * there goes through here (REQ-ERR-051). What failed, why, and the code with its status, then the
  * reference. `what` is this page's own words for the action ("The story couldn’t be approved."),
- * used when api-admin names nothing itself (`detail`).
+ * and comes first unless api-admin's `detail` names it more closely ({@link NAMES_THE_ACTION}).
+ * `what` never holds personal data: no email or IP address (REQ-ERR-032).
  *
  * Three keep their plain words: being signed out, a refusal of what they sent
  * (`isInputRefusal`), and a call that got no answer. Never for a public page, even when staff are
@@ -36,8 +38,9 @@ export function staffProblem(err: unknown, what: string): ReactNode {
   );
 }
 
-/** An answer that said it worked and held nothing: the page has nothing to show. */
-export const emptyAnswer = () => new Error('The answer was empty');
+/** An answer that said it worked and held nothing: the page has nothing to show for that call. */
+export const emptyAnswer = (reference: string) =>
+  new ApiUserUnavailable('The answer was empty', reference);
 
 /** An input refusal's own words, about what they sent. */
 const refusalText = (err: unknown): string | undefined =>
@@ -45,12 +48,24 @@ const refusalText = (err: unknown): string | undefined =>
     ? (err.problem.errors?.[0]?.message ?? err.problem.detail)
     : undefined;
 
+/**
+ * The codes whose `detail` says what failed ("The picture couldn’t be checked."). Any other's says
+ * why ("Our compute is currently restarting."), so it follows the action.
+ */
+const NAMES_THE_ACTION: ReadonlySet<string> = new Set([
+  'bunny_unavailable',
+  'clerk_unavailable',
+]);
+
 /** What failed, the cause, then the code and status; an error of the page's own has no code. */
 function inFull(err: unknown, what: string): string {
   const problem = err instanceof ApiUserProblem ? err.problem : undefined;
   const cause = problem ? problem.cause : messageOf(err);
+  const { code = '', detail } = problem ?? {};
   const words = [
-    sentence(problem?.detail || what),
+    ...(detail && NAMES_THE_ACTION.has(code) ? [detail] : [what, detail]).map(
+      (text) => text && sentence(text),
+    ),
     cause && sentence(cause),
     problem && `${problem.code ?? problem.title} (${problem.status})`,
   ];

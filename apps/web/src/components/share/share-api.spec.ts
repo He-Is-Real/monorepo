@@ -32,6 +32,7 @@ function pagedApi(
         data: { data: page.data, nextCursor: page.next } as T,
         etag: null,
         location: null,
+        reference: '',
       };
     },
     command: () => Promise.reject(new Error('not used')),
@@ -69,6 +70,7 @@ const answering = (data: unknown): ApiUser => ({
     data: data as T,
     etag: null,
     location: null,
+    reference: '',
   }),
   command: () => Promise.reject(new Error('not used')),
 });
@@ -140,6 +142,7 @@ describe('Saving and submitting a story', () => {
       data: data as T,
       etag: null,
       location: null,
+      reference: '',
     }),
   });
   const save = (data: unknown) =>

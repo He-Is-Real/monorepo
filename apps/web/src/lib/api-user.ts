@@ -298,6 +298,8 @@ export interface ApiUserResponse<T> {
   data: T | undefined;
   etag: string | null;
   location: string | null;
+  /** The call's reference (its trace id), for an answer that turns out to hold nothing. */
+  reference: string;
 }
 
 export interface CommandOptions {
@@ -436,6 +438,7 @@ export function apiUser(baseUrl: string, getToken: GetToken): ApiUser {
       data,
       etag: res.headers.get('ETag'),
       location: res.headers.get('Location'),
+      reference,
     };
   }
 

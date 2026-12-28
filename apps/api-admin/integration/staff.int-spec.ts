@@ -416,6 +416,31 @@ describe('the staff list (api-admin)', () => {
     );
   });
 
+  it('Clerk not being reached is never taken for the database restarting (REQ-ACC-026, REQ-ERR-051)', async () => {
+    const db = app.get<Surreal>(SURREAL);
+    // The database's connection drops for a moment while Clerk can't be reached.
+    fake.beforeSet = async () => {
+      Object.defineProperty(db, 'status', {
+        value: 'reconnecting',
+        configurable: true,
+      });
+      throw new TypeError('fetch failed', {
+        cause: Object.assign(new Error(), { code: 'ECONNREFUSED' }),
+      });
+    };
+    try {
+      const res = await put('cat@heisreal.today', 'Moderator');
+      expect([res.status, res.body.code, res.body.cause]).toEqual([
+        502,
+        'clerk_unavailable',
+        'fetch failed',
+      ]);
+    } finally {
+      fake.beforeSet = null;
+      delete (db as { status?: unknown }).status;
+    }
+  });
+
   it('refuses to add or change someone with no account (S-7); removing them just takes them off the list (REQ-ACC-022, REQ-ACC-023)', async () => {
     const kim = 'kim@heisreal.today';
     fake.noAccount.add(kim);

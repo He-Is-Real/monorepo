@@ -92,14 +92,14 @@ function Staff({ client }: { client: ApiUser }) {
   const refresh = useCallback(() => {
     const mine = ++load.current;
     client.get<{ data: StaffMember[] }>('/v1/admin/staff').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', members: data.data }
             : {
                 status: 'failed',
-                message: staffProblem(emptyAnswer(), LIST_FAILED),
+                message: staffProblem(emptyAnswer(reference), LIST_FAILED),
               },
         );
       },
@@ -152,35 +152,40 @@ function Staff({ client }: { client: ApiUser }) {
     void change(
       () => client.command(path(address), { method: 'PUT', body: { role } }),
       `${address} is now ${role === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
-      `${address} couldn’t be added to the staff.`,
+      'The person couldn’t be added to the staff.',
     ).then((ok) => ok && setEmail(''));
   }
 
   if (loaded.status === 'loading') {
     return <Text tone="quiet">Loading the staff list…</Text>;
   }
+  // What a change did stays beside a list that then can't be read again.
+  const outcome = note && (
+    <Notice
+      kind={note.kind === 'error' ? 'danger' : 'success'}
+      ref={noteRef}
+      tabIndex={-1}
+      role={note.kind === 'error' ? 'alert' : 'status'}
+      className="outline-none"
+      data-staff-status={note.kind}
+    >
+      {note.text}
+    </Notice>
+  );
   if (loaded.status === 'failed') {
     return (
-      <Notice kind="danger" as="p" role="alert">
-        {loaded.message}
-      </Notice>
+      <section className="space-y-8">
+        {outcome}
+        <Notice kind="danger" as="p" role="alert">
+          {loaded.message}
+        </Notice>
+      </section>
     );
   }
 
   return (
     <section className="space-y-8">
-      {note && (
-        <Notice
-          kind={note.kind === 'error' ? 'danger' : 'success'}
-          ref={noteRef}
-          tabIndex={-1}
-          role={note.kind === 'error' ? 'alert' : 'status'}
-          className="outline-none"
-          data-staff-status={note.kind}
-        >
-          {note.text}
-        </Notice>
-      )}
+      {outcome}
 
       <Card asChild className="space-y-4 p-4 sm:p-6">
         <form
@@ -273,7 +278,7 @@ function Staff({ client }: { client: ApiUser }) {
                             body: { role: next },
                           }),
                         `${m.email} is now ${next === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
-                        `${m.email}’s role couldn’t be changed.`,
+                        'The role couldn’t be changed.',
                       );
                     }}
                   />
@@ -307,7 +312,7 @@ function Staff({ client }: { client: ApiUser }) {
             void change(
               () => client.command(path(who), { method: 'DELETE' }),
               `${who} is no longer staff.`,
-              `${who} couldn’t be removed from the staff.`,
+              'The person couldn’t be removed from the staff.',
             );
           }}
           onCancel={() => setRemoving(null)}

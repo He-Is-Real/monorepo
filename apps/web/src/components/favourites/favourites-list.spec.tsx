@@ -35,7 +35,13 @@ jest.mock('@/lib/api-user', () => {
             token,
             path,
             answer: (data) =>
-              resolve({ status: 200, data, etag: null, location: null }),
+              resolve({
+                status: 200,
+                data,
+                etag: null,
+                location: null,
+                reference: '',
+              }),
           }),
         );
       },
@@ -44,6 +50,7 @@ jest.mock('@/lib/api-user', () => {
         data: undefined,
         etag: null,
         location: null,
+        reference: '',
       }),
     }),
   };

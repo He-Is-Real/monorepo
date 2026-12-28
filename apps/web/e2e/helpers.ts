@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { SCREENSHOT_DEVICES } from './devices';
+import { WEB_SIGNED_IN_URL } from './servers';
 
 // Shared by the e2e suites: screenshots, the no-sideways-scroll check and 44 px targets.
 
@@ -483,3 +484,24 @@ export function referenceOfTrace(traceparent: string | undefined): string {
     '$1-$2-$3-$4-$5',
   );
 }
+
+/** Answers `url` with an API's problem, for the methods in `only` (every one without it). */
+export const failWith = (
+  page: Page,
+  url: string,
+  problem: Record<string, unknown> & { status: number },
+  only?: string,
+) =>
+  page.route(url, (route) => {
+    const method = route.request().method();
+    return method === 'OPTIONS' || (only !== undefined && method !== only)
+      ? route.fallback()
+      : route.fulfill({
+          status: problem.status,
+          contentType: 'application/problem+json',
+          headers: {
+            'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
+          },
+          body: JSON.stringify({ type: 'about:blank', ...problem }),
+        });
+  });

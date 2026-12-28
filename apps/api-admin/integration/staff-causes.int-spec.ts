@@ -166,6 +166,42 @@ describe('why a request failed, to staff only (api-admin)', () => {
     });
   });
 
+  it('a sign-in the database refuses after the role was checked is told nothing more (REQ-ERR-002, REQ-ERR-051)', async () => {
+    const boss = token('user_boss', 'Admin');
+    const { body } = await ask(boss, '/v1/admin/submission-settings');
+    const { version, settings } = body;
+    const real = db.newSession.bind(db);
+    let refused = 0;
+    const value = async () => {
+      const session = await real();
+      session.authenticate = async () => {
+        refused++;
+        throw new Error('why the database refused it');
+      };
+      return session;
+    };
+    Object.defineProperty(db, 'newSession', { value, configurable: true });
+    try {
+      const res = await fetch(`${url}/v1/admin/submission-settings`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${boss}`,
+          'content-type': 'application/json',
+          'if-match': `"${version}"`,
+        },
+        body: JSON.stringify(settings),
+      });
+      expect(await contract.check('PUT', res)).toEqual([]);
+      expect([res.status, await res.json()]).toEqual([
+        401,
+        { type: 'about:blank', title: 'Unauthorized', status: 401 },
+      ]);
+      expect(refused).toBe(1);
+    } finally {
+      delete (db as Partial<Surreal>).newSession;
+    }
+  });
+
   it('a refusal of what someone sent has no cause (REQ-ERR-016)', async () => {
     const { status, body } = await ask(
       token('user_mod', 'Moderator'),

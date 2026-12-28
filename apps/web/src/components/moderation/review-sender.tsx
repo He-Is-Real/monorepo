@@ -7,9 +7,10 @@ import {
   blockNoteBody,
   blockNoteTooLong,
 } from '@/components/admin/admin-block-list';
+import { staffProblem } from '@/components/admin/staff-problem';
 import { Button, Card, proseClasses, Text } from '@heisreal/web-ui';
 import { type ApiUser } from '@/lib/api-user';
-import { type ModerationStory, moderationProblem } from './moderation-api';
+import type { ModerationStory } from './moderation-api';
 
 /**
  * Block list (Joel 2026-11-17): the email and the IP address the story
@@ -126,7 +127,7 @@ function SenderLine({
       );
       setStep('done');
     } catch (err) {
-      setError(moderationProblem(err, `${value} couldn’t be blocked.`));
+      setError(staffProblem(err, 'The sender couldn’t be blocked.'));
       setStep('confirm');
     }
   };

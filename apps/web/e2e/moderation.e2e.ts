@@ -9,7 +9,9 @@ import {
   expectNoHorizontalOverflow,
   optionLabels,
   withReference,
+  failWith,
 } from './helpers';
+import { sentReference, shownReference } from './no-answer';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 const DAY = 24 * 3600 * 1000;
@@ -1134,24 +1136,11 @@ test.describe('moderation', () => {
     );
   });
 
-  /** Answers `url` with an api-admin problem. */
-  const failWith = (
-    page: Page,
-    url: string,
-    problem: Record<string, unknown> & { status: number },
-  ) =>
-    page.route(url, (route) =>
-      route.request().method() === 'OPTIONS'
-        ? route.fallback()
-        : route.fulfill({
-            status: problem.status,
-            contentType: 'application/problem+json',
-            headers: {
-              'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
-            },
-            body: JSON.stringify({ type: 'about:blank', ...problem }),
-          }),
-    );
+  const UNFORESEEN = {
+    title: 'Internal server error',
+    status: 500,
+    cause: 'TypeError: it broke',
+  };
   const PICTURE_CHECK = {
     title: 'Bad gateway',
     status: 502,
@@ -1237,7 +1226,7 @@ test.describe('moderation', () => {
     );
   });
 
-  test('while the database restarts, the place where it was tried says why and the countdown stays at the bottom (REQ-ERR-025)', async ({
+  test('while the database restarts, the place where it was tried says what failed and why, and the countdown stays at the bottom (REQ-ERR-025, REQ-ERR-051)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-restarting'));
@@ -1254,12 +1243,81 @@ test.describe('moderation', () => {
     await page.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(page.locator('[data-decision-refused]')).toHaveText(
       withReference(
-        'Our compute is currently restarting. Please try again in a few minutes. DatabaseUnavailableError: The database is unavailable. service_restarting (503)',
+        'The story couldn’t be approved. Our compute is currently restarting. Please try again in a few minutes. DatabaseUnavailableError: The database is unavailable. service_restarting (503)',
       ),
     );
     await expect(page.locator('[data-restarting-notice]')).toContainText(
       'Please try again in about',
     );
+  });
+
+  test('an answer that worked but held nothing shows the reference that request sent (REQ-ERR-010, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, 'moderator-empty');
+    await page.route('**/v1/moderation/stories?*', (route) =>
+      route.request().method() === 'OPTIONS'
+        ? route.fallback()
+        : route.fulfill({
+            status: 200,
+            headers: {
+              'access-control-allow-origin': new URL(WEB_SIGNED_IN_URL).origin,
+            },
+          }),
+    );
+    // The page may ask again: what it shows belongs to the last request.
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (
+        request.url().includes('/v1/moderation/stories?') &&
+        request.method() === 'GET'
+      )
+        sent.push(sentReference(request));
+    });
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+    const problem = page.locator('[data-moderation-error]');
+    await expect(problem).toHaveText(
+      withReference('The stories couldn’t be loaded. The answer was empty.'),
+    );
+    expect(await shownReference(problem)).toBe(sent.at(-1));
+  });
+
+  test('a decision refused because the role was taken away says what wasn’t done (REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-demoted'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_written`);
+    await failWith(page, '**/v1/moderation/stories/*/approve', {
+      title: 'Forbidden',
+      status: 403,
+      code: 'role_required',
+      detail: 'This needs the Moderator role or higher',
+      requiredRole: 'Moderator',
+    });
+    await page.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(page.locator('[data-decision-refused]')).toHaveText(
+      withReference(
+        'The story couldn’t be approved. This needs the Moderator role or higher. role_required (403)',
+      ),
+    );
+  });
+
+  test('a block that fails never repeats the sender’s email or IP address (REQ-ERR-032, REQ-ERR-051)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('admin-block-fails'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
+    await failWith(page, '**/v1/admin/block-list/**', UNFORESEEN);
+    for (const line of ['[data-sender-email]', '[data-sender-ip]']) {
+      const sender = page.locator(line);
+      await sender.getByRole('button', { name: 'Block' }).click();
+      await sender.getByRole('button', { name: 'Block' }).click();
+      await expect(sender.getByRole('alert')).toHaveText(
+        withReference(
+          'The sender couldn’t be blocked. TypeError: it broke. Internal server error (500)',
+        ),
+      );
+    }
   });
 
   test('a take-down that fails on the public story page never says why, even to a moderator (REQ-ERR-001, REQ-ERR-002)', async ({

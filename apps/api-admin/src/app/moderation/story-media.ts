@@ -345,7 +345,7 @@ const checkUnavailable = (
       'Bad gateway',
       `The ${what} couldn’t be checked.`,
       undefined,
-      { cause: message },
+      message,
     ),
     { upload, error: { type: 'PictureCheckUnavailable', message } },
   );

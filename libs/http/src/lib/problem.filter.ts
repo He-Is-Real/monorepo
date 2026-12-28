@@ -3,7 +3,6 @@ import {
   Catch,
   type ExceptionFilter,
   HttpException,
-  type HttpExceptionOptions,
   HttpStatus,
   Optional,
 } from '@nestjs/common';
@@ -47,8 +46,12 @@ export class ProblemException extends HttpException {
     title: string,
     detail?: string,
     errors?: FieldError[],
-    /** Why, for api-admin's staff pages ({@link ProblemFilter.causeOf}); other services never send it. */
-    options?: HttpExceptionOptions,
+    /**
+     * Why, for api-admin's staff pages ({@link ProblemFilter.causeOf}); other services never send
+     * it. Words only: an error here would be read as the database's own when it names a lost
+     * connection (`isDatabaseUnavailable` follows causes).
+     */
+    why?: string,
   ) {
     super(
       {
@@ -60,7 +63,7 @@ export class ProblemException extends HttpException {
         ...(errors?.length ? { errors } : {}),
       },
       status,
-      options,
+      why === undefined ? undefined : { cause: why },
     );
   }
 }

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useMemo, useRef, useEffect, useState } from 'react';
 import { useRole } from '@/components/admin/admin-access';
+import { emptyAnswer } from '@/components/admin/staff-problem';
 import { Button, Card, Heading, Notice } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import { apiUser, type ApiUser } from '@/lib/api-user';
@@ -60,10 +61,10 @@ function TakeDown({ storyId, client }: { storyId: string; client: ApiUser }) {
   async function open() {
     setState({ step: 'opening' });
     try {
-      const { data } = await client.get<ModerationStory>(
+      const { data, reference } = await client.get<ModerationStory>(
         `/v1/moderation/stories/${encodeURIComponent(storyId)}`,
       );
-      if (!data) throw new Error('No answer');
+      if (!data) throw emptyAnswer(reference);
       setState(
         data.status === 'approved'
           ? { step: 'open', story: data, busy: false }

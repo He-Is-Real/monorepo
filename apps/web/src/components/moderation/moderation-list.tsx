@@ -140,8 +140,8 @@ function Filtered({
       if (cursor) sp.set('cursor', cursor);
       return client
         .get<ListPage>(`/v1/moderation/stories?${sp}`)
-        .then(({ data }) => {
-          if (!data) throw emptyAnswer();
+        .then(({ data, reference }) => {
+          if (!data) throw emptyAnswer(reference);
           return data;
         });
     },

@@ -71,14 +71,14 @@ function Limits({ client }: { client: ApiUser }) {
     const mine = ++load.current;
     setLoaded({ status: 'loading' });
     client.get<Settings>('/v1/admin/submission-settings').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', settings: data }
             : {
                 status: 'failed',
-                message: staffProblem(emptyAnswer(), LOAD_FAILED),
+                message: staffProblem(emptyAnswer(reference), LOAD_FAILED),
               },
         );
       },

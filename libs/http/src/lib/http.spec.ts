@@ -77,7 +77,7 @@ class Probe {
       'Bad gateway',
       undefined,
       undefined,
-      { cause: 'secret testimony text' },
+      'secret testimony text',
     );
   }
   @Get('coded')

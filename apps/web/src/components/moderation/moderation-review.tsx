@@ -116,14 +116,17 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
     client
       .get<ModerationStory>(`/v1/moderation/stories/${encodeURIComponent(id)}`)
       .then(
-        ({ data }) => {
+        ({ data, reference }) => {
           if (load.current !== mine) return;
           setLoaded(
             data
               ? { status: 'ready', story: data }
               : {
                   status: 'failed',
-                  message: moderationProblem(emptyAnswer(), LOAD_FAILED),
+                  message: moderationProblem(
+                    emptyAnswer(reference),
+                    LOAD_FAILED,
+                  ),
                 },
           );
         },

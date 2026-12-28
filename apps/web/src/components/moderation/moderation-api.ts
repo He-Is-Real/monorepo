@@ -325,7 +325,7 @@ export interface Refusal {
   anyway?: boolean;
 }
 
-/** `what` as {@link moderationProblem}'s. */
+/** `what` as {@link moderationProblem}'s: `null` on a public page. */
 export function decisionRefusal(
   err: unknown,
   story: Pick<ModerationStory, 'primaryFormat'>,
@@ -345,7 +345,11 @@ export function decisionRefusal(
     const refusal = problemRefusal(err, file, verb);
     if (refusal) return refusal;
   }
-  return { message: moderationProblem(err, what) };
+  // A role taken away meanwhile says what wasn't done, not whom the page is for.
+  return {
+    message:
+      what === null ? moderationProblem(err, what) : staffProblem(err, what),
+  };
 }
 
 /** Why the story can't be approved yet, or only by an Admin; null when no wait refused it. */

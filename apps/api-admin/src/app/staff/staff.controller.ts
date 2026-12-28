@@ -86,16 +86,16 @@ const lastAdmin = () =>
 
 /**
  * 502: Clerk, which holds the roles, couldn't make the change, or couldn't be confirmed to agree
- * with the list afterwards. Saving the person again puts the two in step. `cause`: why.
+ * with the list afterwards. Saving the person again puts the two in step. `why` is said to staff.
  */
-const clerkUnavailable = (cause: unknown) =>
+const clerkUnavailable = (why: string) =>
   new ProblemException(
     HttpStatus.BAD_GATEWAY,
     'clerk_unavailable',
     'Bad gateway',
     'The role couldn’t be changed in Clerk.',
     undefined,
-    { cause },
+    why,
   );
 
 /** The path's email, lower-case, if it is a staff email. */
@@ -266,7 +266,7 @@ export class Staff {
       return await this.clerk.setRole(email, role);
     } catch (err) {
       // Clerk's answer (its status, or a timeout) is on the event: external.clerk.
-      throw clerkUnavailable(err);
+      throw clerkUnavailable(err instanceof Error ? err.message : 'error');
     }
   }
 }

@@ -159,7 +159,7 @@ function ConsentTexts({ client }: { client: ApiUser }) {
       client
         .get<VersionList>(`/v1/admin/legal-documents/${which}/versions`)
         .then(
-          ({ data }) => {
+          ({ data, reference }) => {
             if (data?.latest) setCurrent(which, data.latest);
             if (load.current !== mine) return;
             setLoaded(
@@ -167,7 +167,7 @@ function ConsentTexts({ client }: { client: ApiUser }) {
                 ? { status: 'ready', list: data }
                 : {
                     status: 'failed',
-                    message: staffProblem(emptyAnswer(), LOAD_FAILED),
+                    message: staffProblem(emptyAnswer(reference), LOAD_FAILED),
                   },
             );
           },

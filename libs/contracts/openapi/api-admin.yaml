@@ -1376,7 +1376,8 @@ components:
               maxLength: 1000
               description: |
                 Why it failed, in the log's words: plain text, never markup. Passwords, keys and
-                sign-in tokens are taken out first. An error nobody foresaw may, rarely, name
+                sign-in tokens are taken out first, with anything that looks like one; it is left
+                out when it is too long to clean. An error nobody foresaw may, rarely, name
                 personal data.
               example: Not a story's picture
   securitySchemes:
