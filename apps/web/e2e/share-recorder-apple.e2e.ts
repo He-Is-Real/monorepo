@@ -138,12 +138,27 @@ test('the camera cut before recording: the microphone is let go only after the c
 }) => {
   await person(page, request);
   await imitate(page);
+  // The recorder starts listening just after its screen shows: the test waits for that.
+  await page.addInitScript(() => {
+    const add = EventTarget.prototype.addEventListener;
+    MediaStreamTrack.prototype.addEventListener = function (
+      this: MediaStreamTrack,
+      ...args: Parameters<typeof add>
+    ) {
+      add.apply(this, args);
+      if (args[0] === 'ended' && this.kind === 'video')
+        (window as unknown as { __watched: boolean }).__watched = true;
+    };
+  });
   await toUpload(page);
   await page.getByRole('button', { name: 'Record now' }).click();
   await page.getByRole('button', { name: 'Turn on camera' }).click();
   await expect(
     page.getByRole('button', { name: 'Record', exact: true }),
   ).toBeEnabled();
+  await page.waitForFunction(
+    () => (window as unknown as { __watched?: boolean }).__watched,
+  );
   const microphone = () =>
     page.evaluate(() => {
       const { __streams } = window as unknown as { __streams: MediaStream[] };

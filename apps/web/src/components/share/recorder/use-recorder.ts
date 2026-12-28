@@ -307,13 +307,15 @@ export function useRecorder(kind: UploadFormat, maxSeconds: number) {
       away: () => {
         if (at === 'recording') pause(true);
       },
-      // In a task after the event, never in it (a microtask is too soon): Chromium 161 crashes
-      // when a closing page stops one track from inside the other's `ended`.
-      ended: () =>
-        setTimeout(() => {
-          if (at === 'ready') drop({ at: 'intro', cameraOff: true });
-          else stop('camera');
-        }),
+      ended: () => {
+        if (at !== 'ready') return stop('camera');
+        // The screen changes now, but the lost stream's tracks stop in a task after the event (a
+        // microtask is too soon): Chromium 161 crashes when a closing page stops one track from
+        // inside the other's `ended`.
+        stream.current = null;
+        setTimeout(() => stopCapture(live));
+        drop({ at: 'intro', cameraOff: true });
+      },
     });
   }, [live, at, pause, stop, drop]);
 
