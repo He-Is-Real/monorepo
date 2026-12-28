@@ -36,6 +36,7 @@ export { Confirm, type ConfirmProps } from './confirm';
 export { DangerZone } from './danger-zone';
 export { Notice, type NoticeKind } from './notice';
 export { Quiet } from './quiet';
+export { Skeleton } from './skeleton';
 export { Switch, type SwitchProps } from './switch';
 export { StatusBadge, Tag, type StatusTone } from './tag';
 export { Tabs, tabId, type TabItem } from './tabs';

@@ -239,6 +239,17 @@
      share their edges. 32rem keeps every line at most 80 characters (AGENTS.md), small print
      included; in rem, so it grows with a reader's text size (apps/web e2e/open-states.e2e.ts). */
   --container-measure: 32rem;
+
+  /* The light band passing over a shape that stands in for something loading (`Skeleton`) */
+  --animate-shine: shine 1.6s linear infinite;
+  @keyframes shine {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
 }
 
 @layer base {

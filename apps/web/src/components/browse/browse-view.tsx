@@ -65,10 +65,10 @@ type Chosen = { key: string; label: string } & (
  * "Favourites only" shows the person's hearted stories in place of browse's list: signed in, the
  * account's; signed out, the hearts kept in this browser (Joel 2026-11-14). The switch
  * shows from the first moment for everyone and works at once (Joel 2026-11-21); turned on
- * before the browser knows who is looking, the favourites wait (FavouritesList's loading space).
+ * before the browser knows who is looking, the favourites wait (FavouritesList's loading shapes).
  * Without JavaScript there is no switch. It is kept in the URL (`?favourites=1`), so Back from a
  * story and reloads keep it. Nothing personal is on the server: its page has the switch and
- * the empty loading space, never anyone's favourites. The search, sort, format and theme filters stay and filter the
+ * the loading shapes, never anyone's favourites. The search, sort, format and theme filters stay and filter the
  * favourites too, in the browser (Joel 2026-11-14; lib/favourites-filter.ts); every
  * browse address the browser builds keeps the switch (browseHref).
  */

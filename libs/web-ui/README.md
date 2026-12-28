@@ -260,6 +260,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   words, not the space.
 - `Quiet`: quiet context that isn't news: a plain grey box (Share's weekly limit line,
   an empty My submissions).
+- `Skeleton`: one grey shape standing in for something still loading, with a light band passing over
+  it; with reduced motion the shape stays and there is no band. Pass its size, its place and any
+  other corners (`rounded-full` for a tag, `rounded-none` for a picture). Always `aria-hidden`: the
+  page says in words what is loading (`role="status"`). The story-shaped cards while "Favourites
+  only" loads (`apps/web`'s `StoriesSkeleton`).
 - `fieldVariants`: the field look, for a control the library doesn't have yet.
 - `CameraFrame` and `cameraButtonVariants`: the share page's recorder (Joel, 10 December 2026,
   BR3): the camera's picture on the media black, the timer over its top edge, a note and the

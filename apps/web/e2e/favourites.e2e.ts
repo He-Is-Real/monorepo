@@ -1020,6 +1020,94 @@ test('the filters column stays put from the first paint, and Favourites only wor
   expect(new Set(ys).size, 'the first theme never moved').toBe(1);
 });
 
+/** The grey story shapes on screen while the favourites load. */
+const loadingShapes = (page: Page) =>
+  page
+    .locator('[data-favourites-loading] [data-story-skeleton]')
+    .filter({ visible: true });
+
+/** Holds the account's favourites list (not the hearts' lookups) until `release()`. */
+async function holdFavourites(page: Page) {
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(
+    (url) =>
+      url.href.startsWith(`${STUB_USER_URL}${FAVOURITES}?`) &&
+      url.searchParams.has('limit'),
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  return () => release();
+}
+
+/** The light bands moving over the loading shapes now. */
+const movingBands = (page: Page) =>
+  page
+    .locator('[data-favourites-loading]')
+    .evaluate(
+      (el) =>
+        el
+          .getAnimations({ subtree: true })
+          .filter((a) => a.playState === 'running').length,
+    );
+
+test.describe('while the favourites load', () => {
+  // eslint-disable-next-line no-empty-pattern
+  test.beforeEach(({}, info) => {
+    test.skip(
+      !BEHAVIOUR_DEVICES.includes(info.project.name),
+      'behaviour: one phone, one desktop',
+    );
+  });
+
+  const EMPTY = 'You haven’t hearted any stories yet.';
+
+  test('grey story shapes with a moving band show, screen readers hear only that it is loading, and the empty message waits for the answer (REQ-FAV-025, REQ-FAV-014)', async ({
+    page,
+  }, info) => {
+    await useSession(page, sessionFor(info, 'loading'));
+    const release = await holdFavourites(page);
+    await page.goto(FAVOURITES_ONLY);
+    await expect(loadingShapes(page).first()).toBeVisible();
+    expect(await movingBands(page)).toBeGreaterThan(0);
+
+    const loading = page.locator('[data-favourites-loading]');
+    // All a screen reader finds there: the one line, nothing from the shapes.
+    expect(await loading.ariaSnapshot()).toBe(
+      '- status: Loading your favourites…',
+    );
+    await expect(
+      loading.locator('a, button, input, select, textarea, [tabindex]'),
+    ).toHaveCount(0);
+    await expect(page.getByText(EMPTY, { exact: false })).toHaveCount(0);
+
+    release();
+    await expect(page.getByText(EMPTY, { exact: false })).toBeVisible();
+    await expect(loading).toHaveCount(0);
+  });
+
+  test('with reduced motion the shapes stay and no band shows (REQ-FAV-025)', async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await useSession(page, sessionFor(info, 'loading-still'));
+    const release = await holdFavourites(page);
+    await page.goto(FAVOURITES_ONLY);
+    await expect(loadingShapes(page).first()).toBeVisible();
+    expect(await movingBands(page)).toBe(0);
+    const bands = await loadingShapes(page)
+      .first()
+      .locator('[data-slot="skeleton"]')
+      .evaluateAll((shapes) =>
+        shapes.map((s) => getComputedStyle(s, '::after').content),
+      );
+    expect(new Set(bands)).toEqual(new Set(['none']));
+    release();
+  });
+});
+
 // "Favourites only" pressed while the page doesn't yet know who is looking (Clerk still
 // loading; the e2e fixtures hold the session unknown with window.e2eHoldSession,
 // account-control.tsx). The switch acts at once: the address has it and the favourites' loading
@@ -1061,7 +1149,7 @@ test.describe('Favourites only pressed before the session is known (REQ-FAV-014)
     await expect(only).toBeChecked();
     await expect(page).toHaveURL(url);
     await closeBrowseFilters(page);
-    await expect(page.locator('[data-favourites-loading]')).toBeVisible();
+    await expect(loadingShapes(page).first()).toBeVisible();
     await expect(page.locator('main article')).toHaveCount(0);
   }
 
@@ -1214,6 +1302,61 @@ for (const scheme of ['light', 'dark'] as const) {
       });
       await expectTarget(page, storyHeart);
       await expectNoHorizontalOverflow(page);
+    });
+
+    test('the loading shapes fit the screen, in the columns and card box the stories then take (REQ-FAV-025, REQ-ACC-009)', async ({
+      page,
+      request,
+    }, info) => {
+      const project = info.project.name;
+      const session = sessionFor(info, `loading-${scheme}`);
+      await useSession(page, session);
+      await heartAtStub(request, session, [
+        'browse_01',
+        'browse_02',
+        'browse_03',
+      ]);
+      const release = await holdFavourites(page);
+      await page.goto(FAVOURITES_ONLY);
+      const shapes = loadingShapes(page);
+      const columns = storiesColumns(page.viewportSize()?.width ?? 0);
+      await expect(shapes).toHaveCount(columns === 1 ? 1 : 3);
+      if (SCREENSHOT_DEVICES.includes(project))
+        await page.screenshot({
+          path: `test-output/e2e/screenshots/${project}/${scheme}-favourites-loading.jpg`,
+          fullPage: true,
+          type: 'jpeg',
+          scale: 'css',
+          quality: 50,
+        });
+      await expectNoHorizontalOverflow(page);
+      // The space kept, so the footer doesn't jump (24rem).
+      const space = await page
+        .locator('[data-favourites-loading]')
+        .boundingBox();
+      expect(space?.height).toBeGreaterThanOrEqual(384);
+
+      /** Each card's left edge and width, and its corners, edge and colour. */
+      const boxes = (cards: Locator) =>
+        cards.evaluateAll((all) =>
+          all.map((c) => {
+            const { x, width } = c.getBoundingClientRect();
+            const { borderRadius, boxShadow, backgroundColor } =
+              getComputedStyle(c);
+            return { x, width, borderRadius, boxShadow, backgroundColor };
+          }),
+        );
+      const byColumn = (all: Awaited<ReturnType<typeof boxes>>) =>
+        [...new Map(all.map((b) => [b.x, b])).values()].sort(
+          (a, b) => a.x - b.x,
+        );
+      const loading = byColumn(await boxes(shapes));
+      expect(loading).toHaveLength(columns);
+
+      release();
+      const stories = page.locator('[data-favourites] article');
+      await expect(stories).toHaveCount(3);
+      expect(byColumn(await boxes(stories))).toEqual(loading);
     });
 
     test('signed in: the prompt to add the device’s hearts fits the screen, with 44 px targets', async ({

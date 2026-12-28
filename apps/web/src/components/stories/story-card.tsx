@@ -64,8 +64,12 @@ export function NewBadge() {
   );
 }
 
+/** The card's box: its corners, edge and colour, and the class its sizes (CARD_CSS) are set on. */
+export const CARD_FRAME =
+  'story-card relative flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border';
+
 /** The card's sizes (CARD_CSS): React puts them in the page's head, once. */
-const CardMetrics = () => (
+export const CardMetrics = () => (
   <style href="story-card" precedence="default">
     {CARD_CSS + CARD_TOP_CSS}
   </style>
@@ -127,7 +131,9 @@ export function StoryCard({
   const top = <CardTop story={story} hasMedia={!!media} />;
 
   return (
-    <article className="story-card group relative flex h-full flex-col overflow-hidden rounded-2xl bg-card ring-1 ring-border transition-[box-shadow,background-color] [overflow-wrap:anywhere] [text-rendering:geometricPrecision] hover:ring-border-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring">
+    <article
+      className={`${CARD_FRAME} group transition-[box-shadow,background-color] [overflow-wrap:anywhere] [text-rendering:geometricPrecision] hover:ring-border-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring`}
+    >
       <CardMetrics />
       {media && (
         <CardMediaBox

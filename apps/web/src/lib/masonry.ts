@@ -405,10 +405,19 @@ export function layoutFor(
   start?: Partial<ColumnHeights>,
 ): { cards: CardLayout[]; heights: ColumnHeights } {
   const shapes = cards.map(cardShape);
-  const spans = BANDS.map((band) =>
-    shapes.map((s) => spanFor(predictHeight(s, band.widest, band.narrowest))),
+  return layoutHeights(
+    (band) => shapes.map((s) => predictHeight(s, band.widest, band.narrowest)),
+    start,
   );
-  const out: CardLayout[] = cards.map((_, i) => ({
+}
+
+/** `layoutFor` for cards whose heights in px in each band are already known. */
+export function layoutHeights(
+  heightsIn: (band: Band) => number[],
+  start?: Partial<ColumnHeights>,
+): { cards: CardLayout[]; heights: ColumnHeights } {
+  const spans = BANDS.map((band) => heightsIn(band).map(spanFor));
+  const out: CardLayout[] = spans[0].map((_, i) => ({
     col: { 2: 0, 3: 0 },
     span: spans.map((band) => band[i]),
   }));
