@@ -372,7 +372,7 @@ describe('browse API over the dev dataset', () => {
         (c) => c.id === video.id,
       );
       expect(card).not.toHaveProperty('description');
-      expect(video.body).toContain(card?.excerpt.replace('…', '') as string);
+      expect(card?.excerpt).toBe(video.body);
     });
 
     it.each([

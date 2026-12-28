@@ -836,11 +836,14 @@ test.describe('story pages and failures the stub can stage', () => {
     });
     expect(article.author).toBeUndefined();
     // The start of its one text, as on its card.
-    expect(article.description).toMatch(/\S/);
-    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
-      'content',
-      article.description,
+    expect(article.description).toMatch(
+      /^This excerpt is long on purpose\. It is placeholder text /,
     );
+    for (const meta of ['name="description"', 'property="og:description"'])
+      await expect(page.locator(`meta[${meta}]`)).toHaveAttribute(
+        'content',
+        article.description,
+      );
     await expect(page.getByRole('main').getByText('Anonymous')).toBeVisible();
   });
 
