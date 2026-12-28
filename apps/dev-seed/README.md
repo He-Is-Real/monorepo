@@ -109,8 +109,8 @@ gets, so approving a dummy story runs the same checks. Two stories may use one p
 The copy is made again on every reset because deleting a story deletes its folder at Bunny: an
 Admin's Delete at once, the nightly housekeeping after any other delete. The reset deletes every
 story too, so it takes the folders it has just filled off housekeeping's queue. The originals are in
-no story's folder, so nothing deletes them. If Bunny can't be reached, the reset fails before the
-database changes.
+no story's folder, so nothing deletes them. If Bunny can't be reached for this
+first copy, the reset fails before the database changes.
 
 A folder can be deleted while the reset runs: the nightly housekeeping or an Admin's Delete took it from
 the queue before the reset did. So after the database commits, the reset checks every picture and

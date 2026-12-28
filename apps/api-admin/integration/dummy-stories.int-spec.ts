@@ -38,6 +38,8 @@ class FakeZone {
   readonly files = new Map<string, Buffer>();
   /** A folder's delete reaches Bunny only once this settles. */
   held: Promise<void> = Promise.resolve();
+  /** Told when a delete reaches the zone, before it is held. */
+  onDelete: () => void = () => undefined;
   /** Bunny can't be reached for these requests. */
   unreachable: (method: string, path: string) => boolean = () => false;
 
@@ -57,7 +59,10 @@ class FakeZone {
           code: 'ECONNREFUSED',
         }),
       });
-    if (method === 'DELETE') await this.held;
+    if (method === 'DELETE') {
+      this.onDelete();
+      await this.held;
+    }
     if (url.host === ZONE.host) {
       if (method === 'PUT') {
         this.files.set(path, Buffer.from(init.body as Uint8Array));
@@ -295,7 +300,9 @@ describe('moderating dev’s dummy stories (api-admin)', () => {
     ).toBe(204);
     let release = () => undefined as void;
     zone.held = new Promise((resolve) => (release = resolve));
+    const reached = new Promise<void>((resolve) => (zone.onDelete = resolve));
     const nightly = nightlyDeletes();
+    await reached;
 
     let left: string[] | undefined;
     afterCommit(async () => {
