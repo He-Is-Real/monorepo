@@ -23,7 +23,7 @@ export function generateMetadata() {
 const GAPS = [
   {
     title: 'Captions and transcripts',
-    text: 'Video and audio stories have captions and a written transcript. We make them automatically, so they can contain mistakes, such as a misheard word or name. A few stories have neither, for example when nobody speaks in the recording. Our own videos on the About and Next steps pages have no written transcript, and the Next steps video has no captions yet.',
+    text: 'Video and audio stories have captions and a written transcript. We make them automatically, so they can contain mistakes, such as a misheard word or name. A few stories have neither, for example when nobody speaks in the recording. Our own videos on the About and Next steps pages have captions but no written transcript.',
   },
   {
     title: 'Descriptions of pictures',
