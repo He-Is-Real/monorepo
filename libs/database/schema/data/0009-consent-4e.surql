@@ -24,7 +24,8 @@
 -- sender-staff-emails); and for the block list's notes (BN-6 A, Joel 2026-11-22; dev wiped again,
 -- reset block-list-notes); and for recording in the browser (BR12, BR17, Joel 2026-12-10; dev wiped
 -- again, reset browser-recording-privacy); and for upload records and transcription (TC20, Joel
--- 2026-12-16; dev wiped again, reset privacy-uploads-transcription).
+-- 2026-12-16; dev wiped again, reset privacy-uploads-transcription); and for the contact email in
+-- the terms of use (Joel 2026-12-28; dev wiped again, reset terms-contact-email).
 -- The old data scripts 0001, 0003, 0005 and 0007 wrote that machinery's rows and could no longer
 -- run on a fresh database, so they left the bundle (as 0002 did, D44): databases that applied
 -- them keep their _migration rows (the runner warns that the scripts are gone).
@@ -90,7 +91,7 @@ account again.
 These terms are governed by the law of England and Wales, and its courts deal with any dispute.
 If you live in Scotland or Northern Ireland, you can also go to your local courts.
 
-Questions: [contact email to be confirmed].
+Questions: [info@heisreal.today](mailto:info@heisreal.today).
 " };
 };
 IF !record::exists(testimonyConsent:0) {

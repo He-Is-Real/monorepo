@@ -294,6 +294,18 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', 'mailto:info@heisreal.today');
   });
 
+  test('the terms of use end with an email link for questions (REQ-CON-059)', async ({
+    page,
+  }) => {
+    await page.goto('/terms');
+    const questions = page
+      .getByRole('main')
+      .getByText('Questions: info@heisreal.today.', { exact: true });
+    await expect(
+      questions.getByRole('link', { name: 'info@heisreal.today' }),
+    ).toHaveAttribute('href', 'mailto:info@heisreal.today');
+  });
+
   test('the footer links the site’s pages', async ({ page }) => {
     await page.goto('/about');
     const nav = page.getByRole('navigation', { name: 'Footer' });
