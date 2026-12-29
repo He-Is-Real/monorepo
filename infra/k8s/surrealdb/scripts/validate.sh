@@ -20,19 +20,21 @@ check() {
   for overlay in base overlays/local overlays/gke overlays/gke-dev; do
     left=$((limit - SECONDS))
     if [ "$left" -lt 1 ]; then return 124; fi
-    kubectl kustomize "$overlay" | timeout "$((left < 60 ? left : 60))" kubeconform -strict -summary \
+    left=$((left < 60 ? left : 60))
+    timeout "$left" kubectl kustomize "$overlay" | timeout "$left" kubeconform -strict -summary \
       -schema-location default \
       -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' ||
       return
   done
 }
 
-# Whether the check that ended with $1 failed only for want of a schema: over its time (124), or
-# kubeconform's own words for a failed download with no fault found in a manifest beside it.
+# Whether the check that ended with $1 may be tried again: only when every resource it reports (a
+# "stdin - " line) is a failed download, in kubeconform's own words. 124: over its time.
 only_download() {
-  if grep -qE 'Invalid: [1-9]|could not find schema' "$log"; then return 1; fi
-  [ "$1" = 124 ] ||
-    grep -qE 'failed downloading schema|error while downloading schema|failed parsing schema' "$log"
+  awk -v timed_out="$(($1 == 124))" '
+    /failed downloading schema|error while downloading schema|failed parsing schema/ { download = 1; next }
+    /^stdin - / { other = 1 }
+    END { exit other || !(download || timed_out) }' "$log"
 }
 
 for wait in 10 20 40 80 100 last; do
