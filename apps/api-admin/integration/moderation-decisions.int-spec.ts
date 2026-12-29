@@ -47,7 +47,7 @@ class FakeBunny implements BunnyStream {
   stalled = false;
   readonly videos: string[] = [];
   readonly folders: string[] = [];
-  /** The thumbnail file Bunny names for each video it has (the approval's check of the picture recorded at send). */
+  /** The thumbnail file Bunny names for each video it has (the approval's check of the recorded picture). */
   readonly pictures = new Map<string, string>();
   readonly looked: string[] = [];
   /** A video's status and fingerprint, where a test changes them from a finished first upload. */
@@ -569,7 +569,7 @@ describe('moderation, the decisions (api-admin)', () => {
     const { id, video } = await sentVideo('thumbnail_1a2b3c4d.jpg', '5m');
     await processed(await t.service('workflow'), id);
     const { tag } = await open(id);
-    // Bunny shows another picture than the one recorded at send.
+    // Bunny shows another picture than the recorded one.
     bunny.pictures.set(video, 'thumbnail_99999999.jpg');
     const refused = await decide(
       id,
@@ -590,8 +590,8 @@ describe('moderation, the decisions (api-admin)', () => {
   });
 
   /**
-   * Ann's video story, sent, its file uploaded a day ago, with the thumbnail file api-user
-   * recorded at send and Bunny showing that file. Answers the story and video ids.
+   * Ann's video story, sent, its file uploaded a day ago, with the thumbnail file
+   * recorded and Bunny showing that file. Answers the story and video ids.
    */
   const sentVideo = async (
     recorded: string | null = 'thumbnail_1a2b3c4d.jpg',
@@ -694,8 +694,8 @@ describe('moderation, the decisions (api-admin)', () => {
   );
 
   // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
-  // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
-  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
+  // tab), so approval compares Bunny's thumbnail file with the recorded one.
+  it('a video story is approved only while Bunny shows the recorded picture; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
     const PICTURE_CHANGED = {
       code: 'picture_changed_at_bunny',
       detail:
@@ -732,7 +732,7 @@ describe('moderation, the decisions (api-admin)', () => {
       ).status,
     ).toBe(200);
 
-    // Nothing recorded at send: refused the same way.
+    // Nothing recorded: refused the same way.
     const none = await sentVideo(null);
     await processed(await t.service('workflow'), none.id);
     bunny.pictures.set(none.video, 'thumbnail.jpg');
@@ -786,7 +786,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: Show again puts a story back on the site, so it gets approval's
   // picture check at Bunny too.
-  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
+  it('Show again shows a hidden video story only while Bunny shows the recorded picture (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(

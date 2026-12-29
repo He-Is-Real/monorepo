@@ -794,7 +794,7 @@ describe('housekeeping: media jobs', () => {
       const j = await openJob();
       await run(
         migrator,
-        `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+        `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
            height = 1080, lengthSeconds = 60`,
         { video: j.video },
       );
@@ -965,7 +965,7 @@ describe('housekeeping: media jobs', () => {
       const j = await openJob();
       await run(
         migrator,
-        `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+        `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
            height = 1080, lengthSeconds = 60`,
         { video: j.video },
       );
@@ -1071,7 +1071,7 @@ describe('housekeeping: media jobs', () => {
     // As the result writer marks it ready (only a system user may), so it can be approved.
     await run(
       migrator,
-      `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+      `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
          height = 1080, lengthSeconds = 60`,
       { video },
     );
