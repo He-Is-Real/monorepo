@@ -9,7 +9,7 @@
  *   - params.json: clerk_jwt_public_key = the PEM file given, or null; environment = 'local'.
  *     No identity_hash: locally, restart SurrealDB yourself after changing the init Secret (the
  *     identity-check sidecar still gates readiness on the credentials). The legal texts come
- *     from the database itself (plan 4e: data/0009 seeds version 0 of each).
+ *     from the database itself (plan 4e: data/0002 seeds version 0 of each).
  *
  * It then deletes a finished surrealdb-migrate Job so that re-applying the overlay runs it again:
  *

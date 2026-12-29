@@ -1,5 +1,5 @@
 // The four legal texts' versions both stubs serve (plan 4e): version 0 of each is the database's
-// own seed (libs/database/schema/data/0009-consent-4e.surql, read here so the words stay the
+// own seed (libs/database/schema/data/0002-legal-texts.surql, read here so the words stay the
 // same), and a few later versions change some words, so the redlines (re-agreeing, admin) and the
 // "Previous versions" lists have something to show. The latest is the highest number.
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 const SEED = readFileSync(
   resolve(
     import.meta.dirname,
-    '../../../libs/database/schema/data/0009-consent-4e.surql',
+    '../../../libs/database/schema/data/0002-legal-texts.surql',
   ),
   'utf8',
 );

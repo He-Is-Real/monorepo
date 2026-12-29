@@ -1,7 +1,7 @@
-# SurrealDB's identity config (the cutover to one login per service; modules/db-identity): the init template
+# SurrealDB's identity config (one login per service; modules/db-identity): the init template
 # ConfigMap and its ExternalSecret are applied as copies named after the identity hash, and the
 # StatefulSet (patched in surrealdb.tf) mounts that Secret and carries the hash, so a change
-# restarts SurrealDB with the new startup init: old system users are removed before the server
+# restarts SurrealDB with the new startup init: the logins are set before the server
 # answers anything, and every session opened before ends with the old process. The pod can't
 # start until ESO has rendered the new Secret, so it never runs a stale script. Rendered
 # passwords stay in the cluster: Terraform only sees the template and secret names.

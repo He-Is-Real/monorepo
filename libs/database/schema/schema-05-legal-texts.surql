@@ -16,10 +16,10 @@
 -- shown; release_date = when it was saved, set by the database; publishedBy = the admin who
 -- published it (Joel 2026-11-04/05: in place of an audit row), set by api-admin from the
 -- admin's own user record, never by the browser, and readable by api-admin only (the public
--- never learns who saved a version). NONE only for a system user's version (data/0009's
+-- never learns who saved a version). NONE only for a system user's version (data/0002's
 -- version 0). A saved version is in force at
 -- once (no "takes effect on" date): the latest is the highest id. Only api-admin's login (an
--- an Admin publishing at /admin/consent) and the migrator (data/0009 seeds version
+-- an Admin publishing at /admin/consent) and the migrator (data/0002 seeds version
 -- 0 of each) create versions, each the next number. Nobody changes or deletes one, system
 -- users included: a mistake is fixed by saving another version.
 

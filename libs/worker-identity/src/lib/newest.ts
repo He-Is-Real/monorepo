@@ -30,10 +30,10 @@ export interface NewestCertificate {
   notAfter: string;
   /**
    * SHA-256 (lower-case hex) of the public key (SPKI DER) the certificate was issued for, and the
-   * certificate itself (PEM). Absent in a record written before replays were kept: no replay then.
+   * certificate itself (PEM).
    */
-  keySha256?: string;
-  certificate?: string;
+  keySha256: string;
+  certificate: string;
   /** The serial of the certificate this one replaced by renewal; absent after an enrol. */
   previousSerial?: string;
   /**
@@ -50,7 +50,7 @@ export interface NewestRecord extends NewestCertificate {
 }
 
 export interface NewestRecords {
-  /** The machine's record, or null if it has none (never enrolled, or enrolled before the newest-only rule). */
+  /** The machine's record, or null if it has none (never enrolled). */
   read(machine: string): Promise<NewestRecord | null>;
   /**
    * Writes the machine's record. With `ifGeneration`, only if the record is still that
@@ -117,7 +117,7 @@ export function replayFor(
   publicKey: KeyObject,
 ): { certificate: string; notAfter: Date } | null {
   if (
-    !record?.certificate ||
+    !record ||
     record.previousSerial !== serialOf(current) ||
     record.keySha256 !== keySha256(publicKey)
   ) {
@@ -146,22 +146,30 @@ function recordOf(
   body: Record<string, unknown>,
   generation: string,
 ): NewestRecord | null {
-  const { serial, notAfter } = body;
+  const { serial, notAfter, keySha256, certificate } = body;
   if (
     !/^[0-9]+$/.test(generation) ||
     typeof serial !== 'string' ||
     !SERIAL.test(serial) ||
-    typeof notAfter !== 'string'
+    typeof notAfter !== 'string' ||
+    typeof keySha256 !== 'string' ||
+    !SHA256.test(keySha256) ||
+    typeof certificate !== 'string' ||
+    !PEM_CERTIFICATE.test(certificate)
   ) {
     return null;
   }
   const optional: [keyof NewestCertificate, RegExp][] = [
-    ['keySha256', SHA256],
-    ['certificate', PEM_CERTIFICATE],
     ['previousSerial', SERIAL],
     ['enrolledAt', TIME],
   ];
-  const record: NewestRecord = { serial, notAfter, generation };
+  const record: NewestRecord = {
+    serial,
+    notAfter,
+    keySha256,
+    certificate,
+    generation,
+  };
   for (const [field, pattern] of optional) {
     const value = body[field];
     if (value === undefined) continue;

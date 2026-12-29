@@ -20,8 +20,8 @@ export class SubmissionSettingsStore {
   constructor(@Inject(SURREAL) private readonly db: Surreal) {}
 
   /**
-   * The record (null when missing) and the values in force, from fn::settings::submission, so a
-   * field the record predates (a setting added later) reads as its default, as everywhere else.
+   * The record and the values in force, from fn::settings::submission, as everywhere else. Both
+   * are null when the record is missing: check `row` before using `values`.
    */
   async read(): Promise<{
     row: SettingsRecord | null;

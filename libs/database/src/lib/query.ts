@@ -207,7 +207,7 @@ export const STORY_CEILINGS = {
   themes: 20,
 } as const;
 
-/** The submission settings in force, with their defaults: `fn::settings::submission`. */
+/** The submission settings in force: `fn::settings::submission`. */
 export interface SubmissionSettings {
   storyTextMin: number;
   storyTextMax: number;

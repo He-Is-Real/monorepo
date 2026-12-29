@@ -46,7 +46,7 @@ IF $setting.environment != 'dev' {
 LET $terms = fn::legal::latest('termsOfUseAgreement');
 LET $testimony = fn::legal::latest('testimonyConsent');
 IF $terms = NONE OR $testimony = NONE {
-  THROW 'dev-seed: this database has no terms of use or testimony consent (data/0009), so nothing was changed';
+  THROW 'dev-seed: this database has no terms of use or testimony consent (data/0002), so nothing was changed';
 };
 
 DELETE story RETURN NONE;

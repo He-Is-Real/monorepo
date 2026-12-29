@@ -26,6 +26,8 @@ const notCreated = (createKey: string): Stored => ({
   local: { ...EMPTY_FIELDS, title: 'Mine' },
   createKey,
   createSent: EMPTY_FIELDS,
+  format: 'written',
+  picture: null,
 });
 const keep = (key: string, value: unknown) =>
   setShareItem(holdOf(OWNER), PREFIX + key, JSON.stringify(value));

@@ -103,7 +103,7 @@ async function enrol(machine: string): Promise<void> {
     key.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
     certificate,
   );
-  // Files from an older layout or an interrupted write.
+  // Files from an interrupted write.
   await store.remove(await store.unused());
   console.error(
     `worker-identity: ${machine} enrolled in ${store.dir}; certificate valid until ${notAfter.toISOString()}`,

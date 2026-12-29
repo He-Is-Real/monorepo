@@ -82,7 +82,7 @@ run "template_changed" {
   command = plan
   variables {
     base_hash = run.base.hash
-    template  = "REMOVE USER IF EXISTS api_admin ON DATABASE;\n"
+    template  = "DEFINE NAMESPACE IF NOT EXISTS other;\n"
   }
   assert {
     condition     = output.hash != var.base_hash

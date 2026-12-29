@@ -421,7 +421,7 @@ describe('dev-seed reset on SurrealDB (dev, the real agreement rules)', () => {
 
   it('remakes dev’s newcomer test accounts, new and agreed to nothing, so housekeeping never erases them (plan 4e, RQ-58)', async () => {
     const migrator = await t.migrator();
-    // Agreed already, as data/0009's fill-in left every person who existed then, and made long
+    // Agreed already (an earlier test run went through the terms step), and made long
     // ago; the second was erased for real ("Delete my account": its tombstone written and its
     // Clerk deletion still queued, Clerk not reached yet).
     await run(

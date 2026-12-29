@@ -43,13 +43,12 @@ export interface Stored {
    * what changed since then goes in a PATCH afterwards. Cleared once it's answered.
    */
   createSent: StoryFields | null;
-  /** The story's format (video and audio, M2 plan PR 7); missing = written (older tabs). */
-  format?: StoryFormat;
+  /** The story's format (video and audio, M2 plan PR 7). */
+  format: StoryFormat;
   /**
-   * The path of the picture this page last knew the story to have (null: none; missing: not
-   * known, as in older tabs). Part of the check after a refused write (REQ-SAV-001, KC-24).
+   * The path of the picture this page last knew the story to have (null: none). Part of the check after a refused write (REQ-SAV-001, KC-24).
    */
-  picture?: string | null;
+  picture: string | null;
 }
 
 /** A new story, before its first words. */
@@ -60,6 +59,8 @@ export const NOTHING_TYPED: Stored = {
   local: EMPTY_FIELDS,
   createKey: null,
   createSent: null,
+  format: 'written',
+  picture: null,
 };
 
 /**

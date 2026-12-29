@@ -8,7 +8,7 @@
 -- Scoped by the internal user record, not the Clerk id (review round 3): erasure clears the Clerk
 -- id, so a key must not carry it. A person-scoped key needs a live user and bumps their fence;
 -- erasure deletes their keys. Moderators and admins act through their own user record too (they
--- already need one for moderationReview.moderator).
+-- already need one for storyStatusLog.by).
 -- A person's own commands run in their session, so they commit their key in the SAME
 -- transaction as the command (PR #41 review round 1: a key saved separately could be lost after
 -- the command committed, and a retry then re-applied it). A person may create and read only
@@ -47,8 +47,8 @@ DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- ho
 
 -- ---------------------------------------------------------------- submissionSettings
 -- The limits an admin adjusts (Joel, 2026-10-28: "adjustable from the admin account view"), one
--- record, submissionSettings:current, created by data/0006 with today's values (the defaults
--- here, so a missing field reads as them too):
+-- record, submissionSettings:current, created by data/0001 with the defaults
+-- here:
 --   storyTextMin / storyTextMax: a written story's text, trimmed, to submit / at most;
 --   themesMin / themesMax: how many themes a story needs when it is submitted (only then);
 --   openDraftsMax, submissionsPer7Days: the weekly and open-draft limits per person (overridable per person);
@@ -141,32 +141,20 @@ DEFINE EVENT OVERWRITE submissionSettings_check ON submissionSettings
     IF $after.storyTextMin > $after.storyTextMax { THROW 'storyTextMin is more than storyTextMax' };
     IF $after.themesMin > $after.themesMax { THROW 'themesMin is more than themesMax' };
     -- The slowest picture upload the images zone accepts is 200 bytes a second.
-    LET $imageSeconds = $after.imageMaxUploadSeconds ?? 16200;
-    IF $after.imageMaxBytes > $imageSeconds * 200 {
+    IF $after.imageMaxBytes > $after.imageMaxUploadSeconds * 200 {
       THROW 'image_upload_too_short: a picture of imageMaxBytes (' + <string> $after.imageMaxBytes
         + ' bytes) needs imageMaxUploadSeconds of at least '
         + <string> <int> math::ceil($after.imageMaxBytes * 0.005) + ' (200 bytes a second)';
     };
     IF $after.changedBy = NONE AND $auth != NONE { THROW 'a settings change names the admin who made it (changedBy)' };
   };
--- The settings in force, with the defaults for anything missing (also before data/0006 ran).
+-- The settings in force: the one record's limits, without who changed it and when.
 DEFINE FUNCTION OVERWRITE fn::settings::submission() {
-  LET $s = (SELECT * FROM ONLY submissionSettings:current);
-  RETURN {
-    storyTextMin: $s.storyTextMin ?? 200, storyTextMax: $s.storyTextMax ?? 10000,
-    themesMin: $s.themesMin ?? 1, themesMax: $s.themesMax ?? 5,
-    openDraftsMax: $s.openDraftsMax ?? 3, submissionsPer7Days: $s.submissionsPer7Days ?? 1,
-    uploadRequestsPerHour: $s.uploadRequestsPerHour ?? 10,
-    uploadsPer7Days: $s.uploadsPer7Days ?? 5,
-    videoMaxBytes: $s.videoMaxBytes ?? 4294967296, audioMaxBytes: $s.audioMaxBytes ?? 524288000,
-    mediaMaxSeconds: $s.mediaMaxSeconds ?? 900,
-    imageMaxBytes: $s.imageMaxBytes ?? 3145728,
-    imageMaxUploadSeconds: $s.imageMaxUploadSeconds ?? 16200,
-    audioMaxUploadSeconds: $s.audioMaxUploadSeconds ?? 7200,
-    videoMaxUploadSeconds: $s.videoMaxUploadSeconds ?? 35400,
-    rejectedRetentionDays: $s.rejectedRetentionDays ?? 90,
-    editingRetentionDays: $s.editingRetentionDays ?? 186
-  };
+  RETURN SELECT storyTextMin, storyTextMax, themesMin, themesMax, openDraftsMax,
+      submissionsPer7Days, uploadRequestsPerHour, uploadsPer7Days, videoMaxBytes, audioMaxBytes,
+      mediaMaxSeconds, imageMaxBytes, imageMaxUploadSeconds, audioMaxUploadSeconds,
+      videoMaxUploadSeconds, rejectedRetentionDays, editingRetentionDays
+    FROM ONLY submissionSettings:current;
 };
 -- The most any setting may allow for one upload, and what a trusted submitter gets: 10 GiB of
 -- video, 2 GiB of audio, 3 hours (a cost ceiling, not a product rule).

@@ -109,7 +109,7 @@ describe('service identities (D13)', () => {
       for (const table of LEGAL_TABLES) {
         expect(
           await rows(db, `SELECT VALUE id FROM type::table($table)`, { table }),
-        ).toEqual([`${table}:0`]); // version 0, seeded by the migration (data/0009)
+        ).toEqual([`${table}:0`]); // version 0, seeded by the migration (data/0002)
       }
     });
 

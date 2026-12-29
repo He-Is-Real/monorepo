@@ -30,7 +30,7 @@ run "repo_bundle" {
     schema_dir = "../../../../libs/database/schema"
   }
   assert {
-    condition = alltrue([for f in ["schema-01-system.surql", "schema-02-people.surql", "access-clerk.surql", "0006-submission-settings.surql", "migrate.py", "params.json"] :
+    condition = alltrue([for f in ["schema-01-system.surql", "schema-02-people.surql", "access-clerk.surql", "0001-submission-settings.surql", "migrate.py", "params.json"] :
     contains(keys(output.config_map.data), f)])
     error_message = "The bundle must hold the schema, the clerk access, the data scripts, the runner and params.json."
   }

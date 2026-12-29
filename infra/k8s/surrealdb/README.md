@@ -28,7 +28,7 @@ scripts/local-migration.mjs creates a local cluster's migration bundle (ConfigMa
 
 ## Database users
 
-Since the move to one login per service, services sign in as `service` records through `DEFINE ACCESS svc`, and the schema's
+Services sign in as `service` records through `DEFINE ACCESS svc`, and the schema's
 table and field permissions limit each one ([libs/database/schema](../../../libs/database/schema)).
 Only the in-cluster Jobs are system users. Each identity has its own Secret Manager secret:
 
@@ -45,9 +45,7 @@ Only the in-cluster Jobs are system users. Each identity has its own Secret Mana
 | `root`                    | root OWNER         | `surreal-root-password`            | people only (restore drill, rotation) |
 
 **The init runs inside SurrealDB, at every start** (`surreal start --import-file`, from the
-`surrealdb-init-<hash>` Secret). It defines `migrator` and `backup`, **removes** the old
-per-service system users (`api_read`, `api_write`, `api_admin`, `workflow`: an EDITOR could
-`REMOVE EVENT`), and writes each service's argon2 hash with `crypto::argon2::generate`, so only
+`surrealdb-init-<hash>` Secret). It defines `migrator` and `backup`, and writes each service's argon2 hash with `crypto::argon2::generate`, so only
 the hash is stored. The plaintext stays in that Secret (rendered in-cluster by ESO): never in
 OpenTofu state, the repo, the migration bundle or logs.
 
@@ -150,8 +148,7 @@ What a run does, in order (validate first, then change):
 3. **Checks, read-only:** every file follows the grammar (below); no step was left unfinished
    (`_migrationPending`); no applied data script has changed (sha256 in `_migration`); no pending
    script needs a parameter OpenTofu passed as null. An applied script that left the bundle
-   (0002; 0001, 0003, 0005 and 0007 with plan 4e; 0004 and 0008 with database review 2) only
-   logs a warning. (Dev only: the dev database reset runs between the pending-row check and the
+   only logs a warning. (Dev only: the dev database reset runs between the pending-row check and the
    script checks; see below.)
 4. **Schema:** the schema files, the Clerk access and the settings row (`_setting:current`: the
    environment's name), one step.
@@ -292,26 +289,9 @@ gcp and migrate.
 
 **Legal texts** (plan 4e, Joel 2026-10-31 and 2026-11-01): the terms of use, the testimony
 consent, the social media sharing consent and the privacy notice live only in the database, one
-table each, numbered versions from 0. Data script 0009 seeds version 0 of each (placeholders) in
-every environment; Admins save the next version at `/admin/consent` (api-admin). Nothing is
-synced from files any more, and 0003's walking-skeleton story is gone: the dev-seed Job
+table each, numbered versions from 0. Data script 0002 seeds version 0 of each (placeholders) in
+every environment; Admins save the next version at `/admin/consent` (api-admin). The dev-seed Job
 (`apps/dev-seed`) loads dev's dummy data, with its people agreed to the latest versions.
-
-**First apply of this (one-time switch to service logins).** The services' new secrets must
-exist before SurrealDB's new init Secret can be rendered (until then the restarted pod waits, so
-SurrealDB is down), and the deployed api-public-read signs in as the old `api_read` user until
-it's redeployed:
-
-1. Wait for "Release Images" to build `main` (libs/database now signs in through `svc`).
-2. `gcp`: `tools/scripts/tf.sh gcp apply -target='module.gcp.google_secret_manager_secret_version.surreal' -target='module.gcp.google_secret_manager_secret_iam_member.surrealdb_secrets'`
-   creates `surreal-api-public-read-password` and `surreal-api-user-password` and gives ESO
-   access.
-3. `cluster`: apply. It deletes the old init Job, applies `surrealdb-init-<hash>`, restarts
-   SurrealDB (the cutover: old users removed, their sessions ended) and runs
-   the migrate Job, which waits for the sidecar's verification; check both as above. Dev's
-   api-public-read can't sign in from here until step 4.
-4. `gcp`: a full apply deploys api-public-read with its service login and deletes the two old
-   secrets.
 
 ## Backups and restore
 

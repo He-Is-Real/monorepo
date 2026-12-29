@@ -1520,7 +1520,6 @@ DEFINE INDEX OVERWRITE storyFile_detached ON storyFile FIELDS detachedAt;
 -- fn::upload::link_ends's answer, never a length of its own.
 -- How long a person has to start an upload once its link is given out: a picture's PUT link
 -- lasts this long; a video's or audio file's TUS upload must begin within it too.
-REMOVE FUNCTION IF EXISTS fn::upload::link_lifetime;
 DEFINE FUNCTION OVERWRITE fn::upload::start_window() {
   RETURN 10m;
 };

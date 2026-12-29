@@ -16,7 +16,7 @@ Notes that name 2.0.8 were measured on that version.
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | `libs/database/schema/schema-0N-*.surql`  | Declarative schema, one file per area, applied in name order as one step     |
 | `libs/database/schema/access-clerk.surql` | `DEFINE ACCESS clerk`, only when `$clerk_jwt_public_key` is set              |
-| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0006 settings, 0009 legal texts v0, 0010 theme Other) |
+| `libs/database/schema/data/000N-*.surql`  | Run-once data scripts (0001 settings, 0002 legal texts v0, 0003 theme Other) |
 | `libs/database/schema/migrate.py`         | The migration runner: the migrate Job and the tests both use it              |
 | `libs/database/integration/*.int-spec.ts` | Integration tests against a real SurrealDB                                   |
 
@@ -307,8 +307,7 @@ their fence (see "Transactions").
     shorten a wait already running. Nobody writes it (a write is dropped). Its own select rule: the
     person and the four services. `fn::upload::link_ends` gives api-user the end to sign each link
     with: `reviewableFrom` for a video or audio file, the start plus 10 minutes for a picture.
-    Rows from before it were filled in by data/0011 (the old waits). Specs: `approval-wait`,
-    api-user's `uploads`.
+    Specs: `approval-wait`, api-user's `uploads`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
     `storyFile_render`: of an audio file of the same story and person, itself `audio`), which
     `storyFile_attach` doesn't handle and which doesn't count towards any upload limit. For
@@ -446,8 +445,8 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   admin; api-admin and system users read it). Everyone reads them, the public included. Only
   api-admin's login creates them, only the next number (`legal_version_number`), and with
   `publishedBy` (`legal_published_by`; system users may omit it). Nobody changes or deletes one,
-  the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0009 seeds
-  version 0 where none exists.
+  the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0002 seeds
+  version 0.
 - **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `story.socialMediaSharingConsent`, each
   with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
   session moves one (`agreement_not_own`), only to the latest version
@@ -464,7 +463,7 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   `changedBy`, `changedByRole`); nobody deletes; min ≤ max checked (`submissionSettings_check`).
   It also holds housekeeping's two deletion times, `rejectedRetentionDays` and
   `editingRetentionDays` (7 to 3,650 days).
-  `fn::settings::submission()` fills defaults; `fn::settings::upload_ceilings()` caps uploads
+  `fn::settings::submission()` reads the limits; `fn::settings::upload_ceilings()` caps uploads
   (10 GiB video, 2 GiB audio, 3 h), which is also what trusted people get.
   `imageMaxBytes` (200 KiB to 7,080,000 bytes, 3 MiB by default; Joel 2026-11-20, MA4 D) is the
   largest picture file for everyone, trusted too: `fn::upload::image_limits()` reads it for
@@ -616,7 +615,7 @@ ones are relied on by the schema and caught only by review.
 - In a person's session, a projection aliased `id` (`<string> id AS id`) changed what `id` meant to
   the other fields of a query with subqueries and ORDER BY: api-user's story reads alias it
   `storyRef`. ORDER BY needs the ordered field selected under its own name.
-- `REMOVE USER` doesn't end that user's open sessions: the cutover is a restart
+- `REMOVE USER` doesn't end that user's open sessions: a restart does
   (`infra/k8s/surrealdb/README.md`). (`migration`)
 
 **Fields and values**
