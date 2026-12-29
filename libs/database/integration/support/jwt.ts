@@ -50,7 +50,11 @@ export function signHs256WithPublicKey(
 export interface ClerkTokenOptions {
   namespace: string;
   database: string;
-  /** Seconds from now; negative for an expired token. Clerk session tokens live 60 s. */
+  /**
+   * Seconds from now; negative for an expired token. Clerk session tokens live 60 s. The default,
+   * 300, and the earlier `iat` and `nbf` outlast a developer machine's clock jumping about two
+   * minutes ahead and back, between signing a token and checking it.
+   */
   expiresIn?: number;
   /** Extra or overriding claims. */
   claims?: Record<string, unknown>;
@@ -69,12 +73,12 @@ export function clerkClaims(
     // Clerk's default (v2) session-token claims, so SurrealDB is shown to tolerate all of them.
     // https://clerk.com/docs/guides/sessions/session-tokens (values are illustrative)
     azp: 'http://localhost:3000',
-    exp: now + (options.expiresIn ?? 60),
+    exp: now + (options.expiresIn ?? 300),
     fva: [0, -1],
-    iat: now,
+    iat: now - 180,
     iss: 'https://example.clerk.accounts.dev',
     jti: randomUUID().replace(/-/g, '').slice(0, 20),
-    nbf: now - 5,
+    nbf: now - 185,
     sid: `sess_${randomUUID()}`,
     sts: 'active',
     sub: clerkUserId,

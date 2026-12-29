@@ -140,14 +140,13 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
   const gone = { iat: issued, nbf: issued - 5, exp: issued + 60 };
   const key = () => `fresh-pass-key-${++keySeq}-${'x'.repeat(16)}`;
 
-  /** A pass for a live Clerk session of `who`, just issued (Clerk's last 60 s). */
-  function pass(who: string) {
+  /** A pass for a live Clerk session of `who`, with time left. */
+  function pass(who: string, claims: Record<string, unknown> = {}) {
     const sessionId = `sess_${who}${randomUUID().replace(/-/g, '')}`;
     clerkApi.sessions.set(sessionId, `user_${who}`);
-    const exp = Math.floor(Date.now() / 1000) + 60;
     return {
       sessionId,
-      token: clerk.token(`user_${who}`, { sid: sessionId, exp }),
+      token: clerk.token(`user_${who}`, { sid: sessionId, ...claims }),
     };
   }
 
@@ -328,7 +327,6 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
     const { sessionId } = pass('blkd');
     const token = clerk.token('user_blkd', {
       sid: sessionId,
-      exp: Math.floor(Date.now() / 1000) + 60,
       email: 'blkd@example.com',
       email_verified: true,
     });
@@ -376,7 +374,13 @@ describe('a person’s request outlives their own pass (decision T, option B)', 
 
   it('quick requests on a pass with time left never call Clerk; slow ones always take one fresh pass', async () => {
     const id = await readyVideo('dan');
-    const account = await call('GET', '/v1/account', pass('dan').token);
+    // Just issued: Clerk's last 60 s.
+    const issuedNow = { exp: Math.floor(Date.now() / 1000) + 60 };
+    const account = await call(
+      'GET',
+      '/v1/account',
+      pass('dan', issuedNow).token,
+    );
     expect(account.status).toBe(200);
     expect(clerkApi.asked).toEqual([]);
 

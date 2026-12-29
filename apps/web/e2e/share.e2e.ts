@@ -384,12 +384,18 @@ const caughtUp = (page: Page) =>
 
 /**
  * Presses “Share my …” (`press`) while old words' save isn't answered: the page waits for it until
- * 10 seconds have passed, and opens the words then (REQ-SHR-172, REQ-SHR-173).
+ * 10 seconds have passed, and goes on then (REQ-SHR-169, REQ-SHR-172, REQ-SHR-173). `meanwhile` runs
+ * while it waits.
  */
-async function pressAndWait(page: Page, press: Locator) {
+async function pressAndWait(
+  page: Page,
+  press: Locator,
+  meanwhile?: () => Promise<unknown>,
+) {
   await stopClock(page);
   await press.click();
   await expect(press).toBeDisabled();
+  await meanwhile?.();
   await page.clock.fastForward(9_999);
   await caughtUp(page);
   await expect(press).toBeDisabled();
@@ -5230,6 +5236,7 @@ test.describe('behaviour', () => {
         },
       ],
     });
+    await page.clock.install();
     await page.goto(SHARE);
     await page
       .getByRole('button', { name: 'Continue “Words on the way”' })
@@ -5256,16 +5263,12 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await step(page, 'How would you like to share?');
 
-    const pressed = Date.now();
-    await page.getByRole('button', { name: 'Write my story' }).click();
     // Back online while that try waits (REQ-SAV-007): it is still the draft's one save.
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
-    await expect(
-      page.getByRole('heading', { name: 'Prepare your story' }),
-    ).toBeVisible({ timeout: 14_000 });
-    const waited = Date.now() - pressed;
-    expect(waited).toBeGreaterThanOrEqual(9_000);
-    expect(waited).toBeLessThan(14_000);
+    await pressAndWait(
+      page,
+      page.getByRole('button', { name: 'Write my story' }),
+      () => page.evaluate(() => window.dispatchEvent(new Event('online'))),
+    );
     const notice = page.locator('[data-unsent]');
     await expect(notice).toContainText(
       'Your last changes to your draft haven’t been saved yet.',

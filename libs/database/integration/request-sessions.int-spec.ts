@@ -111,10 +111,11 @@ describe('per-request person sessions on one connection (surrealdb.js)', () => {
         });
         expect(await rows(s, 'RETURN $auth')).toEqual(['user:ann']);
       });
-      // The token lasts 60 s: surrealdb.js sets a timer to renew it before then
-      // (#handleAuthChanged), the only timer of tens of seconds it sets.
+      // The token lasts five minutes: surrealdb.js sets a timer to renew it a minute before then
+      // (#handleAuthChanged), the only timer of minutes it sets. Less when this machine's clock
+      // jumps ahead (support/jwt.ts).
       renewals = setTimer.mock.calls.flatMap(([, ms], i) =>
-        typeof ms === 'number' && ms >= 30_000 && ms <= 60_000
+        typeof ms === 'number' && ms >= 90_000 && ms <= 240_000
           ? [setTimer.mock.results[i]?.value]
           : [],
       );
