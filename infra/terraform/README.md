@@ -843,7 +843,7 @@ drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 **Going live (not now).** A production environment gets its own root with `live = true` in the
 module (it then refuses a sandbox key), a restricted **live** key in its own project's
 `stripe-api-key`, buttons made in live mode and a `pk_live_` key in its `web_donations` (dev's
-`web_donations` refuses `pk_live_`). Before that: Gift Aid (below),
+`web_donations` refuses `pk_live_`). Before that:
 the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input; and
 **a provider release that reads back the portal's `products`** (above), with `products` restored:
 a new live portal would otherwise probably not let donors change the amount, which /donate's
