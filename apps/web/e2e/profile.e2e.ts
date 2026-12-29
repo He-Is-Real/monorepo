@@ -1120,6 +1120,31 @@ test('signed out: My submissions, My profile and a preview ask to sign in and co
   }
 });
 
+test('My profile shows nothing of “Your data” until it knows who is looking (REQ-ACC-009)', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      e2eHoldSession?: Promise<void>;
+      e2eRelease?: () => void;
+    };
+    w.e2eHoldSession = new Promise((done) => {
+      w.e2eRelease = done;
+    });
+  });
+  await page.goto('/account');
+  const yourData = page.locator('section[aria-labelledby="your-data"]');
+  await expect(yourData).toHaveCount(1);
+  await expect(yourData).toBeHidden();
+  await page.evaluate(() =>
+    (window as unknown as { e2eRelease: () => void }).e2eRelease(),
+  );
+  await expect(
+    page.getByRole('main').getByText(/to see your profile/),
+  ).toBeVisible();
+  await expect(yourData).toHaveCount(0);
+});
+
 test('200% text on the smallest phone: My submissions and My profile still fit', async ({
   page,
   request,

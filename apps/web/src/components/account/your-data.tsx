@@ -7,6 +7,7 @@ import { type ReactNode, useId, useRef, useState } from 'react';
 import {
   Button,
   Card,
+  cn,
   DangerZone,
   FieldLabel,
   Heading,
@@ -97,7 +98,11 @@ export function YourData({ afterDeletion }: { afterDeletion: AfterDeletion }) {
       </Text>
     );
   return (
-    <section aria-labelledby="your-data" className="mb-12">
+    // Until we know who is looking, only its space: a signed-out visitor never sees it vanish.
+    <section
+      aria-labelledby="your-data"
+      className={cn('mb-12', session.status === 'unknown' && 'invisible')}
+    >
       <Heading level={2} id="your-data" className="mb-5">
         Your data
       </Heading>

@@ -9,7 +9,7 @@ Next id: REQ-PRO-048
 - **REQ-PRO-044** My submissions is its own page, at `/my-submissions`. It is never cached or indexed, and a signed-out visitor is asked to sign in and comes back to it. [J-2026-12-29n]
 - **REQ-PRO-045** My profile holds the person's account and "Your data", and lists no stories. "Your data" links to My submissions. [J-2026-12-29n]
 - **REQ-PRO-046** The account menu has "My submissions" and then "My profile", each with an icon. The links back from a story's preview lead to My submissions. [J-2026-12-29n]
-- **REQ-PRO-047** An old link to the stories on My profile (`/account#my-submissions`) opens My submissions. [J-2026-12-29n]
+- **REQ-PRO-047** An old link to the stories on My profile (`/account#my-submissions`) goes on to My submissions as My profile opens. [J-2026-12-29n]
 
 ## My submissions
 
