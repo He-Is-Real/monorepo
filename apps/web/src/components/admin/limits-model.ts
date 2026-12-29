@@ -139,7 +139,7 @@ export const GROUPS: (Titled | { title: string; sections: Titled[] })[] = [
       },
       {
         title: 'Uploads',
-        note: 'How long someone has to send the file once the upload starts, not how long it plays. Moderators can approve a story only once, for each of its files, 10 minutes plus that time have passed since the file’s last upload link was given out.',
+        note: 'How long someone has to send the file once the upload starts, not how long it plays. Moderators can approve a story only once, for each file the person uploaded, 10 minutes plus that time have passed since the file’s last upload link was given out.',
         fields: [
           {
             field: 'videoMaxUploadSeconds',
