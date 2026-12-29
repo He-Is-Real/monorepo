@@ -5,7 +5,8 @@ description: >
   plain HTML decision doc in the project repository. Use whenever a decision at the database, API or
   behaviour level is needed, a product, service or system is being chosen, several questions are open
   at once, or the owner asked questions that need written answers. Also use when the owner answers on a decision doc and the page needs updating,
-  and before ending a turn while a question in the thread still waits on the owner.
+  and before ending a turn while a question in the thread still waits on the owner. Also use whenever the owner
+  asks for a diagram of the database, on a page or on its own.
 ---
 
 # Writing a decision doc
@@ -52,7 +53,7 @@ The agent whose thread the owner reads does both steps. A sub-agent that writes 
 - It shows the current proposal only: options in a table (what it means, good, less good), or a comparison table when the options are products or systems. No history, no struck-out or withdrawn text.
 - Each option gives its cost (rough size, extra rules and tests) next to its benefit.
 - It ends with a recommendation that weighs cost against benefit: the cheaper option unless the benefit is concrete.
-- A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words. A question about structure has an architecture diagram.
+- A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words ("Database diagrams" below). A question about structure has an architecture diagram.
 
 ## Comparison tables
 
@@ -77,6 +78,18 @@ A mockup on the page draws the site as it will look, so the owner judges the rea
 - Use the theme's colours, font (DM Sans) and corner radii from `libs/web-ui/src/styles/theme.css` in the monorepo, copied into the page's CSS.
 - Draw every icon and control with the line icons in `libs/web-ui/src/icon.tsx`: copy the SVG paths into the `<svg>` its header shows.
 - Never use an emoji or a text symbol (▶, ⏸, ★, ✓, ←) for an icon or a control: the owner finds it unprofessional (look rule REQ-LOOK-050). If no icon fits, add one to the icon set in the pull request that builds the screen.
+
+## Database diagrams
+
+Every diagram of our tables and fields uses one format, on a decision page and when the owner asks to see the database.
+
+- To show the whole database, run `python3 context/research/tools/db-full-diagram.py` in the project repository. It draws `context/research/db-full-diagram.html` from the schema on the monorepo's `origin/main`. Commit, push and open that page.
+- The tool stops when a new table has no place or a new link has no route. Add them in the tool, not in the page it writes.
+- For part of the database, or for a change not built yet, copy the SVG and its CSS from that page and keep only the tables the question needs.
+- Tables are plain boxes in columns: the name, then one row for each field, with the field on the left and its type on the right. `?` after a type means the field can be empty.
+- Lines are square, run in the gaps between columns and never cross a table. Links to the same table share one line and one colour. Move a table when two lines would look joined.
+- A table has no description, and nothing is marked as new or removed. On a decision page, only what the question would change is marked, in green.
+- Look at the finished diagram once at 1600 px wide before showing it.
 
 ## Order and compactness
 
