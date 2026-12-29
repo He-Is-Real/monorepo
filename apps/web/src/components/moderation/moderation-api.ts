@@ -17,10 +17,11 @@ import { timeByServer } from '@/lib/server-clock';
 
 /**
  * The moderators' list's states (Joel 2026-11-14): every story that isn't public, one at a
- * time; `draft` (never sent) is for Admins only. The list opens on `pending`.
+ * time; `processing` is waiting too, but can't be approved yet; `draft` (never sent) is for Admins only. The list opens on `pending`.
  */
 export const LIST_STATES = [
   { state: 'pending', label: 'Waiting for review', admin: false },
+  { state: 'processing', label: 'Processing / cooldown', admin: false },
   { state: 'editing', label: 'Being edited', admin: false },
   { state: 'hidden', label: 'Taken down', admin: false },
   { state: 'rejected', label: 'Rejected', admin: false },
@@ -50,6 +51,15 @@ export interface ListItem {
    * `transcript_unavailable` when it waits for review and its file's transcript couldn't be made.
    */
   mediaProblem?: 'ours' | 'transcript_unavailable' | null;
+  /** On a `processing` story: why it can't be approved yet, and from when, if that is known. */
+  approvalWait: {
+    code:
+      | 'media_recently_uploaded'
+      | 'media_not_ready'
+      | 'media_still_processing'
+      | 'transcript_not_ready';
+    availableAt: string | null;
+  } | null;
 }
 
 /**
@@ -168,6 +178,8 @@ export function stateLabel(state: string, action: string | null): string {
   switch (state) {
     case 'pending':
       return 'Waiting for review';
+    case 'processing':
+      return 'Processing / cooldown';
     case 'approved':
       return 'Published';
     case 'rejected':
@@ -315,6 +327,18 @@ const fileOf = (story: Pick<ModerationStory, 'primaryFormat'>) =>
     : story.primaryFormat === 'audio'
       ? 'audio file'
       : 'picture';
+
+/** What a story on "Processing / cooldown" waits for, as its line says it. */
+export function waitLine(
+  story: Pick<ListItem, 'primaryFormat'>,
+  wait: NonNullable<ListItem['approvalWait']>,
+): string {
+  if (wait.availableAt)
+    return `Can be approved from ${fromTime(wait.availableAt)}`;
+  if (wait.code === 'transcript_not_ready') return 'Transcript being made';
+  const file = fileOf(story);
+  return `${file[0].toUpperCase()}${file.slice(1)} being processed`;
+}
 
 /**
  * Why a decision didn't go through, and what the page does next: `refresh` when the story moved on (the first decision wins), `anyway` when

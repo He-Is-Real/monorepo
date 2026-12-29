@@ -111,6 +111,7 @@ describe('moderation, the read side (api-admin)', () => {
     );
     await processed(workflow, 'ann_video', { transcribed: false });
     await submit(ann, 'ann_video');
+    await answered(workflow, 'ann_video');
 
     // Bob's is sent back with a note and sent again: it goes to the back of the queue.
     await step(admin, 'bob_pending', 'changesRequested', { comment: NOTE });
@@ -399,11 +400,12 @@ describe('moderation, the read side (api-admin)', () => {
         (await get(`/v1/moderation/stories?${query}`, { role })).body.counts;
       const everyState = {
         pending: (await list('state=pending')).length,
+        processing: (await list('state=processing')).length,
         editing: (await list('state=editing')).length,
         hidden: (await list('state=hidden')).length,
         rejected: (await list('state=rejected')).length,
       };
-      expect(everyState.pending).toBe(5);
+      expect([everyState.pending, everyState.processing]).toEqual([5, 0]);
       // A Moderator never gets the drafts' count; an Admin does.
       expect(await counted('')).toEqual({
         states: everyState,
@@ -781,15 +783,8 @@ describe('moderation, the read side (api-admin)', () => {
         .map(([id, p]) => [id, p]);
     expect(Object.keys(await problem())).toContain('ann_video');
     expect(await ours()).toEqual([]);
-    // The first give-up (the check its sending opened) and the housekeeping's three nights.
-    await run(
-      migrator,
-      `UPDATE mediaJob SET outcome = 'gave_up', doneAt = time::now(), errorType = 'bunny_unavailable'
-         WHERE file = type::record('storyFile', $video) AND doneAt = NONE`,
-      { video: VIDEO },
-    );
-    expect(await ours()).toEqual([]);
-    for (let n = 2; n <= 3; n++) {
+    // The first give-up and the housekeeping's three nights.
+    for (let n = 1; n <= 3; n++) {
       await giveUp();
       expect(await ours()).toEqual([]);
     }
@@ -812,10 +807,10 @@ describe('moderation, the read side (api-admin)', () => {
   // list says so, with the approval's own test (fn::story::transcript_wait).
   it('the list marks a waiting story whose transcript couldn’t be made: our side gave up or there was no speech, never while it is being made, gone once it is made, never on a written story, and "a problem on our side" wins (REQ-MOD-160)', async () => {
     const workflow = await t.service('workflow');
-    const problem = async () =>
+    const problem = async (state = 'pending') =>
       Object.fromEntries(
         (
-          await get('/v1/moderation/stories?state=pending&limit=50')
+          await get(`/v1/moderation/stories?state=${state}&limit=50`)
         ).body.data.map((s: { id: string; mediaProblem: string | null }) => [
           s.id,
           s.mediaProblem,
@@ -860,12 +855,12 @@ describe('moderation, the read side (api-admin)', () => {
     await waiting('ann_tr_failed', FAILED);
     await waiting('ann_tr_silent', SILENT);
 
-    // Still being made: nothing; a written story never.
-    expect(await problem()).toMatchObject({
+    // Still being made: on "Processing / cooldown", with no problem; a written story never.
+    expect(await problem('processing')).toEqual({
       ann_tr_failed: null,
       ann_tr_silent: null,
-      ann_pending: null,
     });
+    expect((await problem()).ann_pending).toBeNull();
 
     // Our side gave up; there was no speech.
     await gaveUp(FAILED, 'worker_error');

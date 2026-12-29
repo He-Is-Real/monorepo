@@ -149,6 +149,24 @@ function availableAtOf(message: string): string | undefined {
     : undefined;
 }
 
+/** The refusals a story in the `processing` list can wait on (HELD_LET, moderation.store.ts). */
+const WAITS = [
+  { code: 'media_recently_uploaded' },
+  { code: 'media_not_ready' },
+  { code: 'media_still_processing' },
+  { code: 'transcript_not_ready' },
+] as const;
+
+/**
+ * Why a waiting story can't be approved yet, from the database's refusal (`<code>: <words>`): the
+ * same code and time its approval would answer (decisionProblem).
+ */
+export function waitOf(message: string) {
+  const wait = WAITS.find((w) => message.startsWith(`${w.code}:`));
+  if (!wait) throw new Error(`Not a wait the list knows: ${message}`);
+  return { ...wait, availableAt: availableAtOf(message) ?? null };
+}
+
 /**
  * The database's refusals as problems (409 unless said), each with a stable code the web turns
  * into plain words. Anything else is thrown as it is.

@@ -192,7 +192,8 @@ their fence (see "Transactions").
     `storyFile`; `media_recently_uploaded:`, with the time it can be approved) or a check or render job for those files is open
     (`media_still_processing:`), or its video or audio file has no transcript
     (`fn::story::transcript_wait`, TC21: `transcript_not_ready:` while its transcribe job may still be
-    answered, else `transcript_unavailable:`). An
+    answered, else `transcript_unavailable:`; both from `fn::story::transcript_state`, which the
+    moderators' list reads too). An
     Admin may approve anyway, the upload cooldown included (MA4 D, 2026-12-29): api-admin sets
     `skippedMediaWait` (roles live in Clerk), which the database accepts only on a moderator's
     approval that the wait would refuse, and the entry records it. The system's

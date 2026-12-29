@@ -1184,7 +1184,12 @@ test.describe('the phone’s full-screen recorder', () => {
     context,
     page,
     request,
+    browserName,
   }) => {
+    test.skip(
+      browserName !== 'chromium',
+      'Firefox has no clipboard permission to grant',
+    );
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await person(page, request);
     await imitate(page);

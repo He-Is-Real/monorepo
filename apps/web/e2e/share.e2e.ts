@@ -14,6 +14,7 @@ import {
   expectAllTargets,
   expectTarget,
   expectNoHorizontalOverflow,
+  expectWholeWords,
   referenceOfTrace,
   shots,
   withReference,
@@ -496,6 +497,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Review and submit');
       await fits('review');
+      await expectWholeWords(page, 'the share review');
 
       // The last step, for a story already sent (submitting is in the behaviour tests), in
       // a page of its own so that only this person's session is set in it.

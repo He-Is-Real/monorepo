@@ -53,6 +53,24 @@ describe('SurrealDB gotchas the schema relies on', () => {
       expect(inClosure).not.toContain('gotcha_item_names');
     });
 
+    it('reads the whole table, even with the index named, when the value compared is a path', async () => {
+      await run(
+        migrator,
+        `DEFINE TABLE gotcha_job SCHEMALESS;
+         DEFINE INDEX gotcha_job_file ON gotcha_job FIELDS file, kind;
+         CREATE gotcha_job:1 SET file = gotcha_tag:a, kind = 'check';`,
+      );
+      const query = (value: string) =>
+        `SELECT VALUE id FROM gotcha_job WITH INDEX gotcha_job_file WHERE file = ${value} EXPLAIN`;
+      const story = 'LET $s = { file: gotcha_tag:a };';
+      expect(await plan(`${story} ${query('$s.file')};`)).not.toContain(
+        'IndexScan',
+      );
+      expect(
+        await plan(`${story} LET $file = $s.file; ${query('$file')};`),
+      ).toContain('IndexScan');
+    });
+
     it('scans an index from the top when the cursor condition has an OR', async () => {
       await run(
         migrator,

@@ -91,6 +91,52 @@ export async function expectNoHorizontalOverflow(page: Page) {
   );
 }
 
+/**
+ * No word in a tag, a status badge or a table heading is split across lines, measured from each
+ * word's own line boxes. A word may break only when it is wider than its room: an equal share of its
+ * table's width, or else its list, paragraph or card. (A narrow column is no excuse: the column is
+ * what goes wrong.) A hyphen or slash is a fair place to break.
+ */
+export async function expectWholeWords(page: Page, where: string) {
+  await fontsLoaded(page);
+  const { words, split } = await page.evaluate(() => {
+    const split: string[] = [];
+    let words = 0;
+    const labels = document.querySelectorAll(
+      'main [data-slot=tag], main [data-slot=status-badge], main th',
+    );
+    for (const label of Array.from(labels)) {
+      if (label.getClientRects().length === 0) continue; // not displayed
+      const table = label.closest('table');
+      const inTable = label.closest('th, td');
+      const room =
+        table && inTable && getComputedStyle(inTable).display === 'table-cell'
+          ? table.clientWidth / (inTable.parentElement?.children.length ?? 1)
+          : (label.parentElement?.closest('ul, p, dd, td, article')
+              ?.clientWidth ?? 0);
+      const texts = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        for (const m of (text.nodeValue ?? '').matchAll(
+          /[^\s/\u2010-\u2014-]+/g,
+        )) {
+          const range = document.createRange();
+          range.setStart(text, m.index);
+          range.setEnd(text, m.index + m[0].length);
+          const boxes = Array.from(range.getClientRects());
+          words += 1;
+          const lines = new Set(boxes.map((b) => Math.round(b.top))).size;
+          const width = boxes.reduce((sum, b) => sum + b.width, 0);
+          if (lines > 1 && width <= room)
+            split.push(`“${m[0]}” on ${lines} lines`);
+        }
+      }
+    }
+    return { words, split };
+  });
+  expect(words, `there are labels to check: ${where}`).toBeGreaterThan(0);
+  expect(split, `words split across lines: ${where}`).toEqual([]);
+}
+
 export async function expectTarget(page: Page, locator: Locator) {
   await locator.scrollIntoViewIfNeeded();
   await expect(locator).toBeVisible();

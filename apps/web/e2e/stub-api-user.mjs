@@ -739,6 +739,18 @@ const modHour = (n) => new Date(Date.UTC(2026, 10, 1, 9 + n, 5)).toISOString();
  * StoryModeration.
  */
 const LIST_PROBLEM = new Set(['mod_processing', 'mod_hidden_by_site']);
+/**
+ * The waiting stories that can't be approved yet (`state=processing`), with why: approving one
+ * is refused with the same code and time.
+ */
+const LIST_WAIT = {
+  mod_cooldown: {
+    code: 'media_recently_uploaded',
+    availableAt: '2026-11-01T14:05:59.000Z',
+  },
+  mod_encoding: { code: 'media_still_processing', availableAt: null },
+  mod_transcribing: { code: 'transcript_not_ready', availableAt: null },
+};
 /** The waiting stories, oldest sent first, as api-admin's StoryModeration. */
 const MODERATION = [
   {
@@ -1003,6 +1015,35 @@ const MOD_EXTRA = [
     title: 'Just uploaded',
     status: 'pending',
     primaryFormat: 'video',
+    // Processed: it plays while its upload link's wait runs.
+    media: MODERATION[0].media,
+    log: [['sent', 'pending', 'person', null]],
+    late: true,
+  },
+  {
+    id: 'mod_encoding',
+    title: 'Still arriving',
+    status: 'pending',
+    primaryFormat: 'video',
+    themes: [{ id: 'healing', name: 'Healing' }],
+    media: [
+      {
+        ...MODERATION[0].media[0],
+        playbackUrl: null,
+        width: null,
+        height: null,
+        durationSeconds: null,
+        processing: 'processing',
+      },
+    ],
+    log: [['sent', 'pending', 'person', null]],
+    late: true,
+  },
+  {
+    id: 'mod_transcribing',
+    title: 'Nearly there',
+    status: 'pending',
+    primaryFormat: 'audio',
     log: [['sent', 'pending', 'person', null]],
     late: true,
   },
@@ -1014,7 +1055,7 @@ const MOD_EXTRA = [
   body: s.primaryFormat ? `How ${s.title.toLowerCase()} came about` : MOD_TEXT,
   bylineName: 'Robin',
   primaryFormat: s.primaryFormat ?? 'written',
-  media: [],
+  media: s.media ?? [],
   image: null,
   transcript: null,
   themes: s.themes ?? [],
@@ -1150,7 +1191,7 @@ async function decideStory(req, res, token, id, route) {
   if (!d.from.includes(story.status))
     return problem(res, 409, 'Conflict', 'wrong_status');
   if (d.to === 'approved') {
-    if (id === 'mod_cooldown' && !anyway) {
+    if (LIST_WAIT[id] && !anyway) {
       res.writeHead(409, {
         'content-type': 'application/problem+json',
         'cache-control': 'no-store',
@@ -1160,8 +1201,10 @@ async function decideStory(req, res, token, id, route) {
           type: 'about:blank',
           title: 'Conflict',
           status: 409,
-          code: 'media_recently_uploaded',
-          availableAt: '2026-11-01T14:05:59.000Z',
+          code: LIST_WAIT[id].code,
+          ...(LIST_WAIT[id].availableAt && {
+            availableAt: LIST_WAIT[id].availableAt,
+          }),
         }),
       );
     }
@@ -1201,7 +1244,14 @@ function deleteModerated(res, token, id) {
   return res.end();
 }
 
-const LIST_STATES = ['pending', 'editing', 'hidden', 'rejected', 'draft'];
+const LIST_STATES = [
+  'pending',
+  'processing',
+  'editing',
+  'hidden',
+  'rejected',
+  'draft',
+];
 const DRAFT_STARTED = modHour(-60);
 
 /**
@@ -1251,7 +1301,11 @@ function sendList(req, res, url, token) {
   const inState = (s, st) =>
     st === 'draft'
       ? s.statusLog.length === 0
-      : s.statusLog.length > 0 && s.status === st;
+      : st === 'processing'
+        ? s.status === 'pending' && s.id in LIST_WAIT
+        : s.statusLog.length > 0 &&
+          s.status === st &&
+          !(st === 'pending' && s.id in LIST_WAIT);
   const searched = stories
     .filter((s) => inState(s, state))
     .filter((s) => themes.every((id) => s.themes.some((x) => x.id === id)))
@@ -1277,6 +1331,7 @@ function sendList(req, res, url, token) {
           : /no-transcript/.test(token) && s.id === 'mod_video'
             ? 'transcript_unavailable'
             : null,
+        approvalWait: state === 'processing' ? LIST_WAIT[s.id] : null,
       };
     })
     .sort((a, b) => {
@@ -1310,6 +1365,7 @@ function sendList(req, res, url, token) {
     counts: {
       states: {
         pending: count('pending'),
+        processing: count('processing'),
         editing: count('editing'),
         hidden: count('hidden'),
         rejected: count('rejected'),

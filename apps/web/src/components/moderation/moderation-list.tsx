@@ -46,6 +46,7 @@ import {
   stateTone,
   waitingAlert,
   waitingFor,
+  waitLine,
 } from './moderation-api';
 import { cleared, SidePanel, StateTabs } from './list-filters';
 
@@ -309,7 +310,11 @@ function List({
     );
   }
   const waiting = filters.state === 'pending' ? 'Waiting' : 'In this state';
-  const head = cn('px-2.5 py-2', headingVariants({ size: 'small' }));
+  // break-word: a column is never narrower than its heading's longest word (web-ui's Tag).
+  const head = cn(
+    'px-2.5 py-2 [overflow-wrap:break-word]',
+    headingVariants({ size: 'small' }),
+  );
   // From 1280 px a table, one line per story; below, each row is a small card (title, themes and
   // the waiting time), so nothing scrolls sideways.
   const cell = 'xl:table-cell xl:px-2.5 xl:py-3 xl:align-middle';
@@ -372,8 +377,9 @@ function List({
                   </span>
                 </td>
                 <td
-                  // On a card, only a media problem shows here (the tab names the state).
-                  className={`${s.mediaProblem ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  // On a card, only a media problem or what it waits for shows here (the tab names
+                  // the state).
+                  className={`${s.mediaProblem || s.approvalWait ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
@@ -382,6 +388,18 @@ function List({
                   >
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>
+                  {s.approvalWait && (
+                    <Text
+                      as="span"
+                      size="small"
+                      tone="quiet"
+                      weight="bold"
+                      className="block xl:mt-1"
+                      data-list-wait={s.approvalWait.code}
+                    >
+                      {waitLine(s, s.approvalWait)}
+                    </Text>
+                  )}
                   {s.mediaProblem === 'transcript_unavailable' && (
                     // TC22 B: an Admin can still approve it (REQ-MOD-160).
                     <Text
@@ -416,7 +434,8 @@ function List({
                     <ul className="flex flex-wrap gap-1" aria-label="Themes">
                       {s.themes.map((t) => (
                         <li key={t.id} className="max-w-full">
-                          <Tag>{t.name}</Tag>
+                          {/* The widest a word may make the column; a longer one breaks. */}
+                          <Tag className="xl:max-w-48">{t.name}</Tag>
                         </li>
                       ))}
                     </ul>

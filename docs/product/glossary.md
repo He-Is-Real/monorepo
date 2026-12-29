@@ -10,7 +10,7 @@ Words with one meaning on the site and in the code. Actors are in `actors.md`.
 - **Moderator**: the staff role that reviews stories. Code: role `Moderator`. Not: Admin, the old name for this role.
 - **Nightly clean-up**: the job that runs at 03:30 London time and deletes old drafts, old rejected stories, leftover files and expired records. Code: `apps/housekeeping` ("housekeeping" in the code).
 - **Payment provider**: the outside service that takes donations. Code: Stripe (`web_donations`). Not: Stripe, in rules.
-- **Pending**: the state of a story sent and waiting for review, shown as "Waiting for review". Code: `pending`.
+- **Pending**: the state of a story sent and waiting for review, shown as "Waiting for review" (on the moderators' list, "Processing / cooldown" until it can be approved). Code: `pending`.
 - **Published**: the state of an approved story on the site, shown as "Published". Code: `approved`.
 - **Sign-in service**: the outside service that holds each person's email, name, password and sessions. Code: Clerk (`libs/auth`). Not: Clerk, in rules.
 - **Signed-in person**: someone with an account. Code: role `User`. Not: User, in rules.

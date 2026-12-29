@@ -86,7 +86,12 @@ paths:
         Joel, 2026-11-14: one list for Moderators and Admins, replacing the old
         queue, of every story that is not on the site, one state at a time (`state`, default
         `pending`). Each row opens `GET /v1/moderation/stories/{id}`.
-        - `pending`: waiting for review.
+        - `pending`: waiting for review: a Moderator can approve it, or a person must act on it
+          (`mediaProblem`).
+        - `processing`: waiting for review, but a Moderator can't approve it yet, by the approval's
+          own rules: its files are being processed, its transcript is being made, or an upload link
+          for it still works (`approvalWait` says which). It moves to `pending` by itself
+          (Joel, 2026-12-29).
         - `editing`: being edited after it was sent (sent back by a moderator or by the system, or
           its owner pressed Edit; `action` says which).
         - `hidden`: taken down (`action`: `hiddenByModerator`, or `hiddenBySystem` while its video
@@ -100,8 +105,8 @@ paths:
         a story must carry every one; Joel 2026-11-21), taken and applied exactly as the
         public browse list takes them (`browseStories`); together they narrow it further (a story
         must pass each). `sort` orders it: `oldest` (the default) by when the
-        story entered its state, oldest first (for `pending`: when it was sent, the old queue's
-        order); `newest` the same, newest first; `changed` by when the story last changed, newest
+        story entered its state, oldest first (for `pending` and `processing`: when it was sent, or, if a
+        moderator put it back in the queue since (`returnedToQueue`), when they did); `newest` the same, newest first; `changed` by when the story last changed, newest
         first. Each breaks ties by the row's id, and a cursor pages only the sort it came from.
         Every page carries `counts`: how many stories each state holds whatever the filters (a
         Moderator never gets the drafts' count), and how many of this state's stories are in each
@@ -117,7 +122,7 @@ paths:
           description: Which stories (default `pending`). `draft` is Admin only.
           schema:
             type: string
-            enum: [pending, editing, hidden, rejected, draft]
+            enum: [pending, processing, editing, hidden, rejected, draft]
             default: pending
         - name: q
           in: query

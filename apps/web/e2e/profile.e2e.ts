@@ -13,6 +13,7 @@ import {
   enlargeText,
   expectAllTargets,
   expectNoHorizontalOverflow,
+  expectWholeWords,
   fetchesTakenIn,
   shots,
   withReference,
@@ -179,6 +180,7 @@ test.describe('behaviour', () => {
     await page.getByRole('link', { name: 'My profile' }).click();
     await expect(page).toHaveURL(PROFILE);
     await expect(page.locator('[data-submission]')).toHaveCount(8);
+    await expectWholeWords(page, 'My submissions');
 
     const offers = async (title: string) => {
       const r = row(page, title);
