@@ -136,6 +136,34 @@ describe('SurrealDB gotchas the schema relies on', () => {
       expect([results[0], results[2]]).toEqual([1, 2]);
     });
 
+    it('shows an event and a field VALUE the query’s parameters, but not a function they call', async () => {
+      await run(
+        migrator,
+        `DEFINE FUNCTION fn::gotcha::read_q() { RETURN $gotcha_q };
+         DEFINE TABLE gotcha_q SCHEMAFULL;
+         DEFINE FIELD direct ON gotcha_q VALUE $gotcha_q = true;
+         DEFINE FIELD called ON gotcha_q VALUE fn::gotcha::read_q() = true;
+         DEFINE TABLE gotcha_q_seen SCHEMALESS;
+         DEFINE EVENT gotcha_q ON gotcha_q WHEN true THEN {
+           CREATE gotcha_q_seen:1 SET direct = $gotcha_q = true,
+             called = fn::gotcha::read_q() = true };`,
+      );
+      const vars = { gotcha_q: true };
+      expect(await rows(migrator, 'RETURN fn::gotcha::read_q()', vars)).toEqual(
+        [true],
+      );
+      expect(
+        await rows(
+          migrator,
+          'CREATE gotcha_q RETURN VALUE { direct: direct, called: called }',
+          vars,
+        ),
+      ).toEqual([{ direct: true, called: false }]);
+      expect(
+        await rows(migrator, 'SELECT direct, called FROM gotcha_q_seen'),
+      ).toEqual([{ direct: true, called: false }]);
+    });
+
     it('takes a client value for DEFAULT, never for VALUE; REMOVE FIELD keeps stored values', async () => {
       await run(
         migrator,

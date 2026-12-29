@@ -1604,6 +1604,8 @@ function newSession(id, seed = {}) {
     sharingLatest: seed.sharingLatest ?? LATEST['social-media-sharing-consent'],
     agreeRequests: [],
     trusted: seed.trusted ?? false,
+    // An Admin: no hourly or weekly upload limit.
+    admin: seed.admin ?? false,
     settings: { ...SETTINGS, ...(seed.settings ?? {}) },
     deletedThemes: new Set(),
     stories: new Map(),
@@ -1920,7 +1922,8 @@ function limitsOf(s) {
 }
 
 /**
- * The upload half of the limits: trusted has no weekly limit and the ceilings. Every grant
+ * The upload half of the limits: trusted has no weekly limit and the ceilings, an Admin
+ * neither the hourly nor the weekly one. Every grant
  * counts per hour; only video and audio files per 7 days, so a picture checks the hour only.
  */
 function uploadLimitsOf(s, format = 'video') {
@@ -1930,10 +1933,12 @@ function uploadLimitsOf(s, format = 'video') {
     .sort((a, b) => a.at - b.at);
   const hour = recent.filter((t) => t.at + 3600_000 > now).map((t) => t.at);
   const week = recent.filter((t) => !t.image).map((t) => t.at);
-  const perHour = s.settings.uploadRequestsPerHour;
-  const per7Days = s.trusted ? null : s.settings.uploadsPer7Days;
+  const perHour = s.admin ? null : s.settings.uploadRequestsPerHour;
+  const per7Days = s.trusted || s.admin ? null : s.settings.uploadsPer7Days;
   const byHour =
-    hour.length >= perHour ? hour[hour.length - perHour] + 3600_000 : null;
+    perHour !== null && hour.length >= perHour
+      ? hour[hour.length - perHour] + 3600_000
+      : null;
   const byWeek =
     format !== 'image' && per7Days !== null && week.length >= per7Days
       ? week[week.length - per7Days] + WEEK_MS

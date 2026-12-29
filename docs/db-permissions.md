@@ -478,7 +478,12 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
 - **`submitterLimits:<user id>`**: `trusted` and optional overrides. The person reads their
   own; api-user and api-admin read; only api-admin writes (naming the admin; a reset is an update,
   so it says who); only api-user deletes (erasure). `devSeed` rows are refused outside dev.
-  `fn::limits::effective($user)` is the one definition of what applies.
+  `fn::limits::effective($user, $uploaderIsAdmin)` is the one definition of what applies. An Admin
+  has no hourly or weekly upload limit. The database holds no roles, so api-user passes
+  `$uploaderIsAdmin` from the verified sign-in: with an upload, as a query parameter, which
+  `storyFile_attach` hands on. When it reads the limits it leaves those two out for an Admin itself.
+  The parameter counts only from api-user's login and only when exactly `true`;
+  otherwise the limits apply, so a person's session can't lift its own.
 - **`submissionLog`**: one row per first submission, written and pruned to 7 days by
   `story_limits` only, no story link (deleting a story doesn't free the week). The person reads
   their own; api-user deletes at erasure; housekeeping reads and deletes only entries over 7 days
@@ -638,6 +643,9 @@ ones are relied on by the schema and caught only by review.
   stored values: check keys explicitly, clean up with a data script. (`engine-gotchas`)
 - Inside a function a caller's bound variable shadows a `DEFINE PARAM`: nothing a caller mustn't
   control lives in a param (`_setting:current` is a row). (`engine-gotchas`)
+- An event and a field `VALUE` see the query's own parameters, but a function they call does not:
+  pass the parameter on as an argument (`storyFile_attach`'s `$uploaderIsAdmin`). A function the
+  query calls itself does see them. (`engine-gotchas`)
 - `string::trim` keeps U+FEFF (JavaScript's `trim()` strips it) and strips U+0085 (JavaScript
   keeps it): `fn::text::trimmed_length` and `trimmedTextLength` agree on both, and
   `fn::text::trimmed` (a regex: its `\s` is Unicode White_Space) strips the same set. (`story-shape`)

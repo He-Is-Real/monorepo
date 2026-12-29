@@ -46,6 +46,8 @@ export function grantUpload(
     format?: 'video' | 'audio';
     sizeBytes?: number;
     durationSeconds?: number;
+    /** What api-user passes for a person whose verified role is Admin. */
+    uploaderIsAdmin?: unknown;
   },
 ) {
   return outcome(
@@ -84,6 +86,8 @@ export function grantImage(
     width?: number;
     height?: number;
     expectedImage?: string | null;
+    /** As grantUpload's. */
+    uploaderIsAdmin?: unknown;
   },
 ) {
   const path = g.path ?? `stories/${g.story}/${g.name ?? 'a'.repeat(32)}.webp`;
@@ -105,6 +109,7 @@ export function grantImage(
       width: g.width ?? 900,
       height: g.height ?? 1200,
       expected: g.expectedImage ?? undefined,
+      uploaderIsAdmin: g.uploaderIsAdmin,
     },
   );
 }

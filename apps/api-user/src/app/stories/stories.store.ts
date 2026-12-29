@@ -18,6 +18,7 @@ import {
   type ThemeRow,
 } from '@heisreal/story-cards';
 import { type Agreement, agreementOf } from '../account/agreements';
+import { withoutAdmins } from './upload-limits.store';
 
 /** The contract's `StoryMine` (components.yaml). */
 export interface StoryMine {
@@ -108,7 +109,8 @@ export interface SubmissionLimits {
     maxDurationSeconds: number;
     /** One picture's file (the setting; the same for everyone, trusted too). */
     imageMaxBytes: number;
-    perHour: number;
+    /** null: no hourly limit (an Admin). */
+    perHour: number | null;
     per7Days: number | null;
     usedIn7Days: number;
     nextAvailableAt: string | null;
@@ -307,8 +309,11 @@ export class StoryStore {
     return set;
   }
 
-  /** What the submit page shows: the settings' text and theme limits, and the person's own. */
-  async limits(): Promise<SubmissionLimits> {
+  /**
+   * What the submit page shows: the settings' text and theme limits, and the person's own.
+   * `isAdmin`: by their verified sign-in.
+   */
+  async limits(isAdmin: boolean): Promise<SubmissionLimits> {
     // The weekly uploads count video and audio only: pictures never count (Joel, 2026-10-30).
     const results = (await runQuery(
       this.person,
@@ -325,7 +330,7 @@ export class StoryStore {
       {
         openDraftsMax?: number | null;
         submissionsPer7Days?: number | null;
-        uploadRequestsPerHour: number;
+        uploadRequestsPerHour?: number | null;
         uploadsPer7Days?: number | null;
         videoMaxBytes: number;
         audioMaxBytes: number;
@@ -337,7 +342,9 @@ export class StoryStore {
       number,
       number,
     ];
-    const [set, mine, open, next, nextUpload, submitted, uploaded] = results;
+    const [set, everyones, open, next, nextUpload, submitted, uploaded] =
+      results;
+    const mine = withoutAdmins(everyones, isAdmin);
     return {
       storyText: { min: set.storyTextMin, max: set.storyTextMax },
       themes: { min: set.themesMin, max: set.themesMax },
@@ -352,10 +359,11 @@ export class StoryStore {
         audioMaxBytes: mine.audioMaxBytes,
         maxDurationSeconds: mine.mediaMaxSeconds,
         imageMaxBytes: set.imageMaxBytes,
-        perHour: mine.uploadRequestsPerHour,
+        perHour: mine.uploadRequestsPerHour ?? null,
         per7Days: mine.uploadsPer7Days ?? null,
         usedIn7Days: uploaded,
-        nextAvailableAt: nextUpload ? new Date(nextUpload).toISOString() : null,
+        nextAvailableAt:
+          nextUpload && !isAdmin ? new Date(nextUpload).toISOString() : null,
       },
     };
   }

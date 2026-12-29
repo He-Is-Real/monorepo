@@ -21,6 +21,7 @@ import {
   BUNNY_STREAM,
   type BunnyStream,
 } from '@heisreal/story-cards/bunny-stream';
+import { isAdmin } from '../stories/upload-limits.store';
 import { readHeld } from './export.store';
 import { heldVideoIds, LINK_SECONDS, toExport } from './my-data';
 import { currentEvent } from '@heisreal/logging/event';
@@ -83,7 +84,7 @@ export class ExportController {
     // Everything the person has, in one session: a fresh pass.
     const held = await this.people.run(
       req,
-      ({ session }) => readHeld(session),
+      ({ session }) => readHeld(session, isAdmin(role)),
       'slow',
     );
     const signIn = await this.signInDetails(clerkUserId);
