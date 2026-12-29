@@ -1,0 +1,204 @@
+name: Security scan
+
+# Scans for security mistakes outside our code (SCN-2, Joel 2026-12-26: "SCN-2 A"): Trivy on the
+# operating-system packages of the images we ship and on the OpenTofu, Kubernetes and Docker
+# files; zizmor on the workflows and local actions. Its own workflow, shaped like codeql.yml:
+# never a job in ci.yml, so neither CI's required `main` check nor the deploy (which waits only for
+# ci.yml and images.yml) ever waits for it. Results go to Security > Code scanning as SARIF,
+# through GitHub's own upload action; nothing is written to the log, which is public.
+#
+# Findings never fail a run. A scanner that crashes, or ends without a usable result, does: a
+# broken scan must not look like a clean one. Accepted findings live in .trivyignore.yaml and
+# .github/zizmor.yml, each with its reason.
+#
+# Trivy and zizmor are installed by version and checksum, as ci.yml installs gitleaks, never
+# through Trivy's own action (its tags were pointed at malicious code in March 2026). Renovate
+# moves the versions; the checksums move by hand (.github/renovate.json5).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - tools/docker/**
+      - '**/Containerfile'
+      - '**/*.Containerfile'
+      - '**/*.Dockerfile'
+      - infra/**
+      - .github/workflows/**
+      - .github/actions/**
+      - .github/zizmor.yml
+      - .trivyignore.yaml
+      - tools/trivy/**
+  schedule:
+    - cron: '41 5 * * 4' # Thursday 05:41 UTC: new advisories against an unchanged main
+
+# Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
+permissions: {}
+
+concurrency:
+  group: security-scan-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Renovate bumps the versions; the checksums by hand, from the release's
+  # trivy_<version>_checksums.txt (its Linux-64bit.tar.gz line) and the sha256 digest GitHub shows
+  # for zizmor's zizmor-x86_64-unknown-linux-gnu.tar.gz asset (it publishes no checksum file).
+  TRIVY_VERSION: 0.77.0
+  TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+  ZIZMOR_VERSION: 1.33.1
+  ZIZMOR_SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+
+jobs:
+  # Which images to scan, one matrix entry each (each needs its own SARIF category).
+  # - The services in Artifact Registry (tools/scripts/image-services.txt) are each built from a
+  #   tools/docker file whose final stage only copies our build output onto its base image and
+  #   installs nothing (tools/scripts/tests/workflows.test.mjs), so that base, by digest, holds
+  #   every operating-system package they ship. Scanning it needs no Google sign-in and no build; the
+  #   Node packages on top are Dependabot's, from the lock file. Read from the checkout, so a pull
+  #   request that moves a base image scans its new one.
+  # - The media worker image installs its own packages, so it is scanned as published (public, on
+  #   GitHub's container registry, `dev` = newest from main), on main and weekly only: a pull
+  #   request doesn't change it.
+  # - Not the worker operating system images: Trivy can't read Fedora and would report nothing.
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          bases=$(for f in tools/docker/*.Dockerfile; do
+            awk 'toupper($1) == "FROM" { image = $2 } END { print image }' "$f"
+          done | sort -u)
+          [ -n "$bases" ] || { echo "::error::no base image found in tools/docker"; exit 1; }
+          published=""
+          if [ "$EVENT" != pull_request ]; then
+            published="ghcr.io/he-is-real/media-worker:dev"
+          fi
+          # name: the image without registry, tag or digest, for the SARIF category.
+          matrix=$(printf '%s\n' $bases $published | jq -Rnc '[inputs | select(length > 0)
+            | {image: ., name: (split("@")[0] | split("/")[-1] | split(":")[0])}]')
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          jq -r '"Images to scan:", (.[] | "- `\(.image)`")' <<<"$matrix" >> "$GITHUB_STEP_SUMMARY"
+
+  # Operating-system packages of one image.
+  image:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload the SARIF results
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.images.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # Into a file, never the log. It must have read an operating system: Trivy reports nothing,
+      # not an error, for one it can't read. Only findings someone can act on are uploaded: those
+      # with a fixed package, and those CISA lists as attacked whether fixed or not
+      # (tools/scripts/trivy-keep.sh). Most others are Debian's unfixed reports with no action open.
+      - name: Scan
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          trivy image --quiet --image-src remote --platform linux/amd64 --scanners vuln \
+            --ignorefile .trivyignore.yaml --format json --output "$RUNNER_TEMP/scan.json" "$IMAGE"
+          jq -e '.Metadata.OS.Family and ([.Results[]? | select(.Class == "os-pkgs")] | length > 0)' \
+            "$RUNNER_TEMP/scan.json" > /dev/null || { echo "::error::no operating system read from $IMAGE"; exit 1; }
+          curl -fsSLo "$RUNNER_TEMP/kev.json" https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+          tools/scripts/trivy-keep.sh "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/kev.json" > "$RUNNER_TEMP/kept.json"
+          trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/kept.json"
+          tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy.sarif
+          category: trivy-image-${{ matrix.name }}
+
+  # OpenTofu, Kubernetes and Docker files in the checkout.
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # upload the SARIF results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Trivy
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "$TRIVY_SHA256  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/bin" trivy
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # Into a file, never the log. Kubernetes as applied: the gke-dev overlay rendered (namespace,
+      # images by digest from our Artifact Registry), not its unrendered parts; tools/trivy names
+      # that registry as trusted. Trivy skips a file it can't parse and still exits 0, so its log
+      # (into a file too) and its report must show every OpenTofu, Kubernetes and Docker file read
+      # (tools/scripts/trivy-read-check.sh). kubectl is on GitHub's runner.
+      - name: Scan
+        run: |
+          mkdir rendered
+          kubectl kustomize infra/k8s/surrealdb/overlays/gke-dev > rendered/surrealdb-gke-dev.yaml
+          trivy config --skip-dirs infra/k8s --config-data tools/trivy --ignorefile .trivyignore.yaml --format json --output "$RUNNER_TEMP/scan.json" . 2> "$RUNNER_TEMP/trivy.log"
+          # shellcheck disable=SC2046 # one file name per word: no tracked name has a space
+          tools/scripts/trivy-read-check.sh "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/trivy.log" rendered/surrealdb-gke-dev.yaml \
+            $(git ls-files ':(glob)**/Containerfile' ':(glob)**/*.Containerfile' ':(glob)**/*.Dockerfile' ':(glob)**/Dockerfile') \
+            $(git grep -l '^kind:' -- '*.yaml' '*.yml' ':!infra/k8s') >> "$GITHUB_STEP_SUMMARY"
+          trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/scan.json"
+          tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/trivy.sarif
+          category: trivy-config
+
+  # The workflows and local actions. Its online audits (pinned commits that no tag holds, actions
+  # with known advisories) read public GitHub data with the run's read-only token.
+  workflows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write # upload the SARIF results
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install zizmor
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/zizmor.tgz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ZIZMOR_SHA256  $RUNNER_TEMP/zizmor.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf "$RUNNER_TEMP/zizmor.tgz" -C "$RUNNER_TEMP/bin" zizmor
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # SARIF on stdout, into a file; findings never set the exit code, errors do.
+      - name: Scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zizmor --no-progress --no-exit-codes --format sarif . > "$RUNNER_TEMP/zizmor.sarif"
+          tools/scripts/sarif-check.sh "$RUNNER_TEMP/zizmor.sarif" zizmor >> "$GITHUB_STEP_SUMMARY"
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/zizmor.sarif
+          category: zizmor

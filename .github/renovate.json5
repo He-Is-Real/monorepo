@@ -4,7 +4,6 @@
 {
   $schema: 'https://docs.renovatebot.com/renovate-schema.json',
   extends: ['config:recommended', 'helpers:pinGitHubActionDigests'],
-  dependencyDashboard: true,
   labels: ['dependencies'],
 
   // One window a week. Security fixes ignore it (vulnerabilityAlerts below).
@@ -13,11 +12,17 @@
   prConcurrentLimit: 5,
   prHourlyLimit: 2,
 
-  // Every update waits until its release is three days old, so a bad or hijacked release has time
+  // When main moves, rebase a PR only if it now conflicts. The default ('auto') rebases every open
+  // auto-merging PR that is behind main, and each rebase is a full CI run. main doesn't require PRs to
+  // be up to date. Pin updates have a default of their own, so they are set too.
+  rebaseWhen: 'conflicted',
+  pin: { rebaseWhen: 'conflicted' },
+
+  // Every update waits until its release is seven days old, so a bad or hijacked release has time
   // to be pulled. Security fixes don't wait (vulnerabilityAlerts' own default, applied over every
   // rule). Releases Renovate can't date (distroless digests on gcr.io) are held, not let through
   // (Renovate's default since 42): they wait under "Pending Status Checks" on the dashboard.
-  minimumReleaseAge: '3 days',
+  minimumReleaseAge: '7 days', // the same as pnpm-workspace.yaml, which also covers indirect npm packages (SFD-7)
 
   // Minor, patch and digest updates merge themselves through GitHub's auto-merge once the required
   // `main` check passes. Majors wait on the Dependency Dashboard until someone ticks them.
@@ -33,7 +38,7 @@
   },
 
   // CLIs pinned in more than one place, all moving in one PR with mise.toml (tf.sh refuses any
-  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck and kubeconform by version + checksum).
+  // OpenTofu but the mise.toml pin; CI installs gitleaks, shellcheck, kubeconform, Trivy and zizmor by version + checksum).
   customManagers: [
     {
       customType: 'regex',
@@ -58,6 +63,26 @@
       matchStrings: ['GITLEAKS_VERSION: (?<currentValue>\\d[^\\s]*)'],
       depNameTemplate: 'gitleaks',
       packageNameTemplate: 'gitleaks/gitleaks',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'Trivy in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['TRIVY_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'trivy',
+      packageNameTemplate: 'aquasecurity/trivy',
+      datasourceTemplate: 'github-releases',
+      extractVersionTemplate: '^v(?<version>.+)$',
+    },
+    {
+      customType: 'regex',
+      description: 'zizmor in the workflows (checksum beside it)',
+      managerFilePatterns: ['/^\\.github/workflows/[^/]+\\.ya?ml$/'],
+      matchStrings: ['ZIZMOR_VERSION: (?<currentValue>\\d[^\\s]*)'],
+      depNameTemplate: 'zizmor',
+      packageNameTemplate: 'zizmorcore/zizmor',
       datasourceTemplate: 'github-releases',
       extractVersionTemplate: '^v(?<version>.+)$',
     },
@@ -100,6 +125,13 @@
       datasourceTemplate: 'npm',
     },
   ],
+
+  // Prowler, the weekly check of our Google Cloud settings (tools/prowler): requirements.in names
+  // it, and Renovate regenerates the hashed lock files with the `uv pip compile` command in their
+  // headers. The plain requirements manager would bump single lines of the lock without its hashes.
+  'pip-compile': {
+    managerFilePatterns: ['/^tools/prowler/(build-)?requirements\\.txt$/'],
+  },
 
   packageRules: [
     // Everything non-major merges itself after CI unless a later rule says otherwise.
@@ -151,9 +183,66 @@
     // Node majors are chosen by hand, LTS only (24 now), wherever Node is pinned: .nvmrc,
     // package.json engines, mise.toml and the Docker base image. Patches and minors still flow.
     {
-      matchDepNames: ['node', 'nodejs'],
+      matchDepNames: ['node', 'nodejs', 'docker.io/library/node'],
       matchUpdateTypes: ['major'],
       enabled: false,
+    },
+    // Majors our other tools don't accept yet, so there is nothing to approve. Remove a name when its
+    // blocker goes. `enabled: false`, never `allowedVersions`: a security fix overrides the first and
+    // still arrives, but a version cap would hide it.
+    // - typescript 7: Nx 24 takes 5.9 or 6 (`npm view @nx/js peerDependencies.typescript`) and
+    //   typescript-eslint less than 6.1.
+    // - eslint 10: the latest eslint-plugin-react (7.37), eslint-plugin-import (2.32) and
+    //   eslint-plugin-jsx-a11y (6.10) stop at 9, and the first fails on 10 (its issue 3977).
+    // - webpack-cli 8: @nx/webpack 24 takes 5 to 7.
+    {
+      matchManagers: ['npm'],
+      matchPackageNames: ['typescript', 'eslint', '@eslint/js', 'webpack-cli'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // pnpm-workspace.yaml's glob override is a security floor for jest's own copy, not a dependency
+    // of ours: a newer major would only move jest further from the glob it was written for.
+    {
+      matchManagers: ['npm'],
+      matchDepNames: ['glob@>=13.0.5 <14.0.6'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // Fedora publishes the next release's tag months before that release is stable, and nothing in
+    // the tag says so. The worker machines' base moves to a new Fedora by hand, once it is released
+    // (infra/worker-os/Containerfile). New digests of the release in use still flow.
+    {
+      matchPackageNames: ['registry.fedoraproject.org/fedora-bootc'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // The stand-in for Dapr's sidecar uses the Google client library daprd itself is built with
+    // (apps/media-worker/compat/go-auth/main.go), so it moves by hand with the daprd image.
+    {
+      matchManagers: ['gomod'],
+      matchFileNames: ['apps/media-worker/compat/go-auth/**'],
+      matchPackageNames: ['cloud.google.com/go/auth'],
+      enabled: false,
+    },
+    // The runners pinned to Ubuntu 24.04 LTS stay there: Prowler's lock file needs its Python 3.12
+    // (cloud-posture.yml), and 26.04's own Skopeo, which would publish the worker machines' images
+    // (worker-os.yml), is a pre-release (1.21.0-dev).
+    {
+      matchManagers: ['github-actions'],
+      matchDepNames: ['ubuntu'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
+    },
+    // The media worker image stays on Python 3.12: the recogniser's pinned packages
+    // (apps/media-worker/recogniser/requirements.txt) have checked wheels for 3.12 only. Moving to
+    // a newer line is done by hand, together with those pins. 3.12 patches and digests still flow.
+    // A pattern, not '<3.13': Renovate reads the tag's "-slim-trixie" as a pre-release, so that
+    // range would refuse the 3.12 patches too.
+    {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['docker.io/library/python'],
+      allowedVersions: '/^3\\.12\\./',
     },
 
     // OpenTofu providers in every root and module: one PR, from the OpenTofu registry (the lock
@@ -192,7 +281,7 @@
       matchUpdateTypes: ['minor', 'patch', 'pin', 'digest'],
       groupName: 'GitHub Actions',
       groupSlug: 'github-actions',
-      // The three-day wait can't catch a re-pointed tag: a digest is aged by its version's release
+      // The seven-day wait can't catch a re-pointed tag: a digest is aged by its version's release
       // date, and Renovate can't see a tag being force-pushed (docs: "Minimum Release Age"). These
       // actions run in workflows that sign in to Google, so none of their updates merge on their
       // own; a person checks the PR.
@@ -251,6 +340,24 @@
         "**Before merging:** set `SHFMT_SHA256` in `.github/workflows/ci.yml` and `.github/workflows/crap-report.yml` to the sha256 digest GitHub shows for the release's `shfmt_v<version>_linux_amd64` asset and push to this branch. Renovate can't update checksums, so CI fails until then.",
       ],
     },
+    {
+      matchDepNames: ['trivy'],
+      groupName: 'Trivy',
+      groupSlug: 'trivy',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `TRIVY_SHA256` in `.github/workflows/security-scan.yml` to the `Linux-64bit.tar.gz` line of the release's `trivy_<version>_checksums.txt` and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
+      ],
+    },
+    {
+      matchDepNames: ['zizmor'],
+      groupName: 'zizmor',
+      groupSlug: 'zizmor',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** set `ZIZMOR_SHA256` in `.github/workflows/security-scan.yml` to the sha256 digest GitHub shows for the release's `zizmor-x86_64-unknown-linux-gnu.tar.gz` asset (the release publishes no checksum file) and push to this branch. Renovate can't update checksums, so the security scan fails until then.",
+      ],
+    },
     // mise looks kubeconform up by git tag; the workflows' regex managers use GitHub releases.
     // Use releases everywhere, so a tag pushed before its release can't move mise.toml alone.
     // (OpenTofu and gitleaks already use releases in both.)
@@ -269,12 +376,41 @@
       ],
     },
 
+    // Prowler and its dependencies, one PR, never automatic: the scan signs in to Google, so a
+    // person checks the PR (as for GitHub Actions above). The PR's `install` job in
+    // cloud-posture.yml installs it from the new hashes and checks the mute file still names
+    // real checks.
+    {
+      matchFileNames: ['tools/prowler/**'],
+      matchManagers: ['pip_requirements'],
+      enabled: false,
+    },
+    {
+      matchManagers: ['pip-compile'],
+      matchFileNames: ['tools/prowler/**'],
+      groupName: 'Prowler',
+      groupSlug: 'prowler',
+      automerge: false,
+      prBodyNotes: [
+        "**Before merging:** read Prowler's release notes for renamed or new Google Cloud checks, and check the `install` job of `cloud-posture.yml` passed. After merging, run Cloud posture by hand once.",
+      ],
+    },
+
     // SurrealDB and its sidecar images: upgrades are deliberate (read the release notes, back up,
     // dev first: infra/k8s/surrealdb/README.md), so even patches wait for dashboard approval.
     {
       matchManagers: ['kustomize'],
       dependencyDashboardApproval: true,
       automerge: false,
+    },
+    // google/cloud-sdk's slim image has no python3 from 592 on, and the database's readiness check,
+    // migrations and backup all run it (infra/k8s/surrealdb/base). Remove once they use an image that
+    // has it (He-Is-Real/project#288).
+    {
+      matchManagers: ['kustomize'],
+      matchPackageNames: ['google/cloud-sdk'],
+      matchUpdateTypes: ['major'],
+      enabled: false,
     },
   ],
 }

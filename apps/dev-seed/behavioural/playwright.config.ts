@@ -60,6 +60,8 @@ export default defineConfig({
         screenshot: 'off',
         video: 'off',
         actionTimeout: 30_000,
+        // A page that never loads fails its step, with time left to take the story down again.
+        navigationTimeout: 30_000,
       },
     },
   ],

@@ -1,4 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { CLERK_CONFIG, parseClerkConfig } from '@heisreal/auth';
@@ -15,6 +18,7 @@ import {
   rows,
   run,
   submit,
+  surrealTestLogin,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
 import { API_OPTIONS, wideEvents } from '@heisreal/http';
@@ -71,6 +75,12 @@ class FakeImages extends BunnyImageStore {
     this.deleted.push(folder);
   }
 }
+
+/** Step 7 of the restore runbook: erasing again the people erased since the backup. */
+const replayStep = () =>
+  readFileSync(join(__dirname, '../../../docs/runbooks/restore.md'), 'utf8')
+    .split('### 7. ')[1]
+    .split('### 8. ')[0];
 
 const WEBHOOK_KEY = Buffer.alloc(24, 7);
 
@@ -515,6 +525,98 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     spy.mockRestore();
     expect(await left('jo')).toMatchObject({ queued: [] });
     expect(clerkApi.deleted).toContain('user_jo');
+    await run(migrator, `DELETE pendingDeletion`);
+  });
+
+  it('logs each erasure the way the restore runbook searches for it, so a restore can replay it', async () => {
+    const [, filter, printed] =
+      replayStep().match(
+        /gcloud logging read '([^']+)'[^`]*--format='value\(([^)]+)\)'/,
+      ) ?? [];
+    // Every clause has to hold, so an exact one names the action we log.
+    expect(filter.split(/\s+AND\s+/)).toEqual([
+      'resource.labels.service_name="api-user"',
+      'jsonPayload.action="account.erase"',
+      expect.stringMatching(/^timestamp>="/),
+    ]);
+    expect(printed.split(',')).toEqual([
+      'timestamp',
+      'jsonPayload.erasure.user_record',
+      'jsonPayload.erasure.reason',
+      'jsonPayload.user.id',
+      'jsonPayload.ref',
+    ]);
+    await personWithStories('7ned');
+    expect(
+      (await call('DELETE', '/v1/account', '7ned', traced(5))).status,
+    ).toBe(202);
+    expect(await requestEvent(5)).toMatchObject({
+      ref: ref(5),
+      service: { name: 'api-user' },
+      action: 'account.erase',
+      user: { id: 'user_7ned' },
+      erasure: { user_record: 'user:7ned', reason: 'account_deleted' },
+    });
+  });
+
+  it('erases people again with the restore runbook’s own replay, and says so when it can’t', async () => {
+    const commands = replayStep()
+      .match(/^TOKEN=[\s\S]*?^replay\(\) \{[\s\S]*?^\}$/m)?.[0]
+      .replace('unset AP', '');
+    const replay = (who: string, before = '') =>
+      spawnSync('bash', ['-s'], {
+        encoding: 'utf8',
+        input: `
+          DB_URL=${surrealTestLogin().url.replace(/^ws/, 'http')}
+          DB_NS=${t.namespace}
+          DB_NAME=${t.database}
+          AP=${t.servicePasswords.get('api_user')}
+          ${commands}
+          ${before}
+          replay ${who}`,
+      });
+
+    await personWithStories('oli');
+    // A lookup or an erasure that fails is never taken for "nothing to erase": a refused login, a
+    // lookup the database can't run, and an erasure it refuses.
+    for (const [who, before] of [
+      ['user:oli account_deleted user_oli', 'TOKEN=refused'],
+      ['"user:oli.nonsense()" account_deleted user_oli', ''],
+      [`user:oli "x'); THROW ('no" user_oli`, ''],
+    ]) {
+      const r = replay(who, before);
+      expect([r.status, r.stdout, r.stderr]).toEqual([
+        1,
+        '',
+        expect.stringMatching(/^user:oli.*: FAILED/m),
+      ]);
+    }
+    expect((await left('oli')).rowsForClerkId).toHaveLength(1);
+
+    const done = replay('user:oli account_deleted');
+    expect([done.status, done.stdout, done.stderr]).toEqual([
+      0,
+      'user:oli: erased\n',
+      '',
+    ]);
+    expect(await left('oli')).toMatchObject({
+      stories: [],
+      user: [undefined, true],
+    });
+    // Someone who joined after the backup: not in the copy, but still kept from signing in again.
+    expect(replay('user:nobody account_deleted user_zed').stdout).toBe(
+      'user:nobody: erased\n',
+    );
+    expect((await call('GET', '/v1/account', 'zed')).status).toBe(401);
+    expect(replay('user:nobody clerk_user_deleted').stdout).toContain(
+      'nothing in the copy to erase',
+    );
+    // An account the nightly clean-up erased because it never agreed: its log has only the id.
+    await run(migrator, `CREATE user:una SET clerkUserId = 'user_una'`);
+    expect(replay('user:una terms_never_agreed').stdout).toBe(
+      'user:una: erased\n',
+    );
+    expect((await call('GET', '/v1/account', 'una')).status).toBe(401);
     await run(migrator, `DELETE pendingDeletion`);
   });
 

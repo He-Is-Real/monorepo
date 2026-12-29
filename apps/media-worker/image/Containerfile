@@ -5,7 +5,8 @@
 #   - the media worker (Node 24 LTS, the pruned webpack build from apps/media-worker/dist);
 #   - ffmpeg 6 or later with libx264, WebP and JPEG, for audio stories' picture videos;
 #   - the speech recogniser (PTR1): Python 3.12, recognise.py, the pinned onnx-asr and onnxruntime
-#     wheels, and the Parakeet and Silero model files, as in ../recogniser/;
+#     wheels, and the Parakeet and Silero model files (../recogniser/), as the owner's Pi test ran
+#     them;
 #   - Dapr's sidecar, daprd, copied from Dapr's own image, pinned by digest.
 #
 # start.sh starts the worker and daprd together, as tools/scripts/media-worker.sh does on a PC.
@@ -22,12 +23,12 @@
 
 # The worker's production packages (the pruned lockfile), installed as for the Cloud Run services
 # (tools/docker/nest-service.Dockerfile), and Node itself, copied into the runtime below.
-FROM docker.io/library/node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d AS node
+FROM docker.io/library/node:24.24.0-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
 WORKDIR /app
 COPY dist/package.json dist/pnpm-lock.yaml dist/pnpm-workspace.yaml ./
 COPY dist/workspace_modules ./workspace_modules
 RUN corepack enable \
- && corepack prepare pnpm@11.3.0 --activate \
+ && corepack prepare pnpm@12.30.1 --activate \
  && pnpm install --prod --frozen-lockfile --ignore-scripts --config.node-linker=hoisted
 
 # Dapr's sidecar, at the 1.19 line tools/scripts/media-worker.sh names; one static binary.
@@ -35,9 +36,9 @@ RUN corepack enable \
 # certificate's renewal without a restart (compat/go-auth, docs/runbooks/media.md).
 FROM docker.io/daprio/daprd:1.19.3@sha256:fdc1337c9e237cb5ff5a4fe394221b79d7456cee96de6440b35d7845f636a997 AS dapr
 
-# The runtime: the recogniser's own base (Python 3.12 on Debian 13), so its wheels are the ones
-# the recogniser image and the owner's Pi test use. Keep it the same as ../recogniser/Containerfile.
-FROM docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+# The runtime: Python 3.12 on Debian 13, the only line the recogniser's pinned wheels
+# (../recogniser/requirements.txt) are checked for, and the one the owner's Pi test used.
+FROM docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
 LABEL org.opencontainers.image.source=https://github.com/He-Is-Real/monorepo \
       org.opencontainers.image.description="He Is Real Today media worker: every media job, speech recognition (Parakeet TDT 0.6B v3 int8) and Dapr's sidecar" \
@@ -59,7 +60,7 @@ RUN set -eux; \
     rm /tmp/encoders /tmp/decoders
 
 # The recogniser: its pinned wheels (version and sha256) and its model files (Hugging Face
-# commit and sha256), the same files as the recogniser image. Only what runs stays (REQ-DIR-036):
+# commit and sha256). Only what runs stays (REQ-DIR-036):
 # no pip, no pip cache, no requirements file; pnpm and the build stay in the first stage, and
 # only the built .js files are copied, without source maps or tests.
 COPY recogniser/requirements.txt /opt/recogniser/requirements.txt
@@ -68,7 +69,8 @@ RUN set -eux; \
       -r /opt/recogniser/requirements.txt; \
     ORT_DISABLE_TELEMETRY=1 python3 -I -c "import onnx_asr, onnxruntime, py3langid"; \
     rm /opt/recogniser/requirements.txt; \
-    python3 -m pip uninstall -q -y --root-user-action=ignore pip
+    python3 -m pip uninstall -q -y --root-user-action=ignore pip; \
+    rm -r /usr/local/lib/python3.12/ensurepip
 COPY recogniser/fetch-models.sh /tmp/fetch-models.sh
 RUN sh /tmp/fetch-models.sh && rm /tmp/fetch-models.sh
 COPY recogniser/recognise.py /opt/recogniser/recognise.py

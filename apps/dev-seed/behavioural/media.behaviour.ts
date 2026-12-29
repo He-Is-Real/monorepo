@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATASET } from '../src/app/dataset';
-import { imagePath } from '../src/app/media';
+import { storyPicturePath } from '../src/app/media';
 import { API_URL, WEB_URL } from './playwright.config';
 
 // Signed media links on dev: published stories carry signed, expiring Bunny links, and Bunny refuses the same
@@ -32,7 +32,7 @@ const WRITTEN = story('seed_w01'); // approved, image-01
 const UNPUBLISHED_IMAGES = ['seed_w02', 'seed_w05'].map((id) => {
   const s = story(id);
   expect(s.status).not.toBe('approved');
-  return imagePath(s.image!.file);
+  return storyPicturePath(s.id, s.image!.file);
 });
 
 // Bunny's Stream zone refuses requests without a referrer (direct_url_file_access_blocked).
@@ -172,7 +172,9 @@ test('a published image link is signed; unsigned, tampered and unpublished image
 }) => {
   const body = await publicStory(request, WRITTEN.slug);
   const image = new URL(body.image.url);
-  expect(image.pathname).toBe(`/${imagePath(WRITTEN.image!.file)}`);
+  expect(image.pathname).toBe(
+    `/${storyPicturePath(WRITTEN.id, WRITTEN.image!.file)}`,
+  );
   expect(image.searchParams.get('token')).toMatch(/^HS256-/);
   expectFreshExpiry(image);
   await expectStatus(request, image.toString(), 200);

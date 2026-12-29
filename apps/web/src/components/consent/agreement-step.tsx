@@ -4,6 +4,7 @@ import { ourSideProblem } from '@/components/errors/problem';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { confirmAgreement } from '@/components/auth/account-bootstrap';
+import { agreedTo } from '@/components/share/draft-retry';
 import { FoldedText } from '@/components/legal/folded-text';
 import { PrivacyNoticeLink } from '@/components/legal/privacy-notice-link';
 import {
@@ -176,6 +177,7 @@ export function AgreementStep({
         throw new ApiUserUnavailable('api-user answered without the agreement');
       }
       confirmAgreement(userId, KEY[document], data);
+      agreedTo(userId, document); // words of theirs refused for it may be sent again
       onAgreed(data);
     } catch (err) {
       setSaving(false);

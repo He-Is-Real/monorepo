@@ -1,6 +1,4 @@
 import {
-  isImageName,
-  LocalParakeetRecogniser,
   ParakeetRecogniser,
   parseRecognition,
   readyRecogniser,
@@ -10,11 +8,11 @@ import {
 } from './parakeet';
 
 /**
- * The worker's side of the Parakeet recogniser image (PTR1, TC9): how it starts the container,
- * what it believes of its answer, and when the recogniser itself, not the file, is at fault. The
- * image itself is tested on spoken words by recogniser/smoke-test.sh, in CI on both platforms.
+ * The worker's side of the Parakeet recogniser (PTR1, TC9): how it starts recognise.py, what it
+ * believes of its answer, and when the recogniser itself, not the file, is at fault. recognise.py
+ * and the models are tested on spoken words by recogniser/smoke-test.sh, in CI on both platforms.
  */
-const IMAGE = 'ghcr.io/he-is-real/media-recogniser:dev';
+const SCRIPT = '/opt/recogniser/recognise.py';
 const LINE = JSON.stringify({
   language: 'en',
   segments: [
@@ -23,117 +21,14 @@ const LINE = JSON.stringify({
   ],
 });
 
-const fake = (result: RunResult) => {
-  const calls: { command: string; args: readonly string[] }[] = [];
-  const recogniser = new ParakeetRecogniser(IMAGE, async (command, args) => {
-    calls.push({ command, args });
-    return result;
-  });
-  return { calls, recogniser };
-};
-
 describe('the Parakeet recogniser', () => {
-  it('runs the image with no network, no container log of its output (the transcript), a read-only root and only the job’s folder, read-only, and reads its segments and language (REQ-TRN-010)', async () => {
-    const { calls, recogniser } = fake({ code: 0, stdout: LINE });
-    await expect(
-      recogniser.recognise('/run/user/1000/work/transcribe-abc/sound.mp4'),
-    ).resolves.toEqual({
-      language: 'en',
-      segments: [
-        { start: 0.034, end: 0.574, text: 'Hello.' },
-        { start: 1.042, end: 2.366, text: 'This is a test.' },
-      ],
-    });
-    expect(calls).toHaveLength(1);
-    const { command, args } = calls[0];
-    expect(command).toBe('podman');
-    expect(args).toEqual(
-      expect.arrayContaining([
-        'run',
-        '--rm',
-        '--log-driver=none',
-        '--pull=never',
-        '--network=none',
-        '--read-only',
-        '--cap-drop=all',
-        '--security-opt=no-new-privileges',
-        '/run/user/1000/work/transcribe-abc:/in:ro,Z',
-      ]),
-    );
-    expect(args.slice(-2)).toEqual([IMAGE, '/in/sound.mp4']);
-  });
-
-  it('gives no language when the recogniser heard no words (REQ-TRN-002)', async () => {
-    const { recogniser } = fake({
-      code: 0,
-      stdout: JSON.stringify({ language: null, segments: [] }),
-    });
-    await expect(recogniser.recognise('/w/j/sound.mp4')).resolves.toEqual({
-      language: undefined,
-      segments: [],
-    });
-  });
-
-  it.each([
-    [
-      'Podman not installed',
-      { code: null, stdout: '', startError: 'ENOENT' },
-      'ENOENT',
-    ],
-    [
-      'the image missing (Podman’s own failure)',
-      { code: 125, stdout: '' },
-      'podman_125',
-    ],
-    ['the command not runnable', { code: 126, stdout: '' }, 'podman_126'],
-  ])(
-    'tells %s apart from a failed recognition, so the job’s tries aren’t used up (REQ-TRN-018)',
-    async (_, result, code) => {
-      const { recogniser } = fake(result);
-      const err = await recogniser.recognise('/w/j/sound.mp4').catch((e) => e);
-      expect(err).toBeInstanceOf(RecogniserUnavailable);
-      expect(err.code).toBe(code);
-    },
-  );
-
-  it.each([
-    ['it fails on the file', { code: 1, stdout: '' }],
-    ['it times out', { code: null, stdout: '' }],
-    ['its answer isn’t JSON', { code: 0, stdout: 'Hello' }],
-  ])('throws a plain error when %s (REQ-TRN-010)', async (_, result) => {
-    const { recogniser } = fake(result);
-    const err = await recogniser.recognise('/w/j/sound.mp4').catch((e) => e);
-    expect(err).toBeInstanceOf(Error);
-    expect(err).not.toBeInstanceOf(RecogniserUnavailable);
-  });
-
-  it('is ready only when the image is on this machine (REQ-TRN-018)', async () => {
-    const there = fake({ code: 0, stdout: '' });
-    await expect(there.recogniser.ready()).resolves.toBe(true);
-    expect(there.calls[0].args).toEqual(['image', 'exists', IMAGE]);
-    await expect(
-      fake({ code: 1, stdout: '' }).recogniser.ready(),
-    ).resolves.toBe(false);
-  });
-
-  it('refuses an image name that isn’t one', () => {
-    expect(isImageName(IMAGE)).toBe(true);
-    expect(isImageName('localhost/media-recogniser:test')).toBe(true);
-    expect(isImageName('media-recogniser')).toBe(false);
-    expect(isImageName('ghcr.io/x/y:dev --privileged')).toBe(false);
-    expect(() => new ParakeetRecogniser('--privileged')).toThrow();
-  });
-});
-
-describe('the recogniser inside the worker image', () => {
-  const SCRIPT = '/opt/recogniser/recognise.py';
-  const local = (result: RunResult) => {
+  const recognising = (result: RunResult) => {
     const calls: {
       command: string;
       args: readonly string[];
       env?: NodeJS.ProcessEnv;
     }[] = [];
-    const recogniser = new LocalParakeetRecogniser(
+    const recogniser = new ParakeetRecogniser(
       SCRIPT,
       async (command, args, limits) => {
         calls.push({ command, args, env: limits.env });
@@ -149,7 +44,7 @@ describe('the recogniser inside the worker image', () => {
     process.env['GOOGLE_APPLICATION_CREDENTIALS'] = '/run/identity/creds.json';
     process.env['TMPDIR'] = '/work';
     try {
-      const { calls, recogniser } = local({ code: 0, stdout: LINE });
+      const { calls, recogniser } = recognising({ code: 0, stdout: LINE });
       await expect(
         recogniser.recognise('/work/transcribe-abc/sound.mp4'),
       ).resolves.toMatchObject({ language: 'en' });
@@ -174,21 +69,43 @@ describe('the recogniser inside the worker image', () => {
     }
   });
 
+  it('gives no language when the recogniser heard no words (REQ-TRN-002)', async () => {
+    const { recogniser } = recognising({
+      code: 0,
+      stdout: JSON.stringify({ language: null, segments: [] }),
+    });
+    await expect(recogniser.recognise('/w/j/sound.mp4')).resolves.toEqual({
+      language: undefined,
+      segments: [],
+    });
+  });
+
+  it.each([
+    ['it fails on the file', { code: 1, stdout: '' }],
+    ['it times out', { code: null, stdout: '' }],
+    ['its answer isn’t JSON', { code: 0, stdout: 'Hello' }],
+  ])('throws a plain error when %s (REQ-TRN-010)', async (_, result) => {
+    const { recogniser } = recognising(result);
+    const err = await recogniser.recognise('/w/j/sound.mp4').catch((e) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(RecogniserUnavailable);
+  });
+
   it('tells the recogniser missing apart from a failed recognition, so the job’s tries aren’t used up (REQ-TRN-018)', async () => {
-    const missing = local({ code: null, stdout: '', startError: 'ENOENT' });
+    const missing = recognising({
+      code: null,
+      stdout: '',
+      startError: 'ENOENT',
+    });
     const err = await missing.recogniser
       .recognise('/w/j/sound.mp4')
       .catch((e) => e);
     expect(err).toBeInstanceOf(RecogniserUnavailable);
-    const failed = local({ code: 1, stdout: '' });
-    const err2 = await failed.recogniser
-      .recognise('/w/j/sound.mp4')
-      .catch((e) => e);
-    expect(err2).not.toBeInstanceOf(RecogniserUnavailable);
+    expect(err.code).toBe('ENOENT');
   });
 
   it('is ready only when it can run without network, Python imports the recogniser’s packages and the script is there (REQ-TRN-018)', async () => {
-    const there = local({ code: 0, stdout: '' });
+    const there = recognising({ code: 0, stdout: '' });
     await expect(there.recogniser.ready()).resolves.toBe(true);
     expect(there.calls[0].command).toBe('unshare');
     expect(there.calls[0].args.slice(0, 6)).toEqual([
@@ -201,46 +118,19 @@ describe('the recogniser inside the worker image', () => {
     ]);
     expect(there.calls[0].args.at(-1)).toBe(SCRIPT);
     await expect(
-      local({ code: 1, stdout: '' }).recogniser.ready(),
+      recognising({ code: 1, stdout: '' }).recogniser.ready(),
     ).resolves.toBe(false);
   });
 
   it('refuses a relative script path', () => {
-    expect(() => new LocalParakeetRecogniser('recognise.py')).toThrow();
+    expect(() => new ParakeetRecogniser('recognise.py')).toThrow();
   });
 });
 
-describe('choosing the recogniser at start-up', () => {
-  const runs = (code: number) => {
-    const commands: string[] = [];
-    const run = async (command: string) => {
-      commands.push(command);
-      return { code, stdout: '' };
-    };
-    return { commands, run };
-  };
-
-  it('uses the script inside the worker image when RECOGNISER_SCRIPT names it, and the Podman image otherwise (REQ-TRN-018)', async () => {
-    const script = runs(0);
-    await expect(
-      readyRecogniser({ script: '/opt/recogniser/recognise.py' }, script.run),
-    ).resolves.toBeInstanceOf(LocalParakeetRecogniser);
-    expect(script.commands).toEqual(['unshare']);
-    const image = runs(0);
-    await expect(
-      readyRecogniser({ image: IMAGE }, image.run),
-    ).resolves.toBeInstanceOf(ParakeetRecogniser);
-    expect(image.commands).toEqual(['podman']);
-  });
-
-  it('stops the start-up, saying what is missing, when the recogniser cannot run here (REQ-TRN-018)', async () => {
-    await expect(
-      readyRecogniser({ script: '/opt/recogniser/recognise.py' }, runs(1).run),
-    ).rejects.toThrow('recognise.py or its Python packages are missing');
-    await expect(
-      readyRecogniser({ image: IMAGE }, runs(1).run),
-    ).rejects.toThrow('the recogniser image is not on this machine');
-  });
+it('stops the start-up, saying what is missing, when the recogniser cannot run here (REQ-TRN-018)', async () => {
+  await expect(
+    readyRecogniser(SCRIPT, async () => ({ code: 1, stdout: '' })),
+  ).rejects.toThrow('recognise.py or its Python packages are missing');
 });
 
 describe('the recogniser’s answer', () => {
@@ -314,7 +204,7 @@ describe('running a command', () => {
   });
 
   it('says when the command isn’t installed', async () => {
-    const r = await runCommand('/nonexistent/podman', [], {
+    const r = await runCommand('/nonexistent/unshare', [], {
       timeoutMs: 10_000,
       maxStdout: 100,
     });

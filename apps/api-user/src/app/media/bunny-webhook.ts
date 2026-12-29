@@ -53,7 +53,7 @@ import {
  * and duplicates are harmless: each message means "look at Bunny now", and the writer applies an
  * answer only if no newer one is in.
  *
- * A finished upload (status 7) is acted on too (REQ-TRN-026): when the file has an older upload's
+ * A finished upload (status 7) is acted on too (REQ-TRN-027): when the file has an older upload's
  * transcript, it goes and a transcribe job opens ({@link newUpload}).
  */
 export class BunnyWebhookVerificationError extends Error {

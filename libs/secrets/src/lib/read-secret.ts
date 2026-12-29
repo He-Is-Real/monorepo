@@ -1,5 +1,6 @@
 import { SecretManagerServiceClient } from '@google-cloud/secret-manager';
 import { requireEnv } from './env';
+import { rememberSecret } from './known-secrets';
 import { withTimeout } from './timeout';
 
 /** The subset of the Secret Manager client used to read a secret; tests pass a fake. */
@@ -9,6 +10,11 @@ export interface SecretVersionReader {
   }): Promise<
     [{ payload?: { data?: Uint8Array | string | null } | null }, ...unknown[]]
   >;
+}
+
+/** Secret Manager answered, but with no value. */
+export class NoPayloadError extends Error {
+  override readonly name = 'NoPayloadError';
 }
 
 /** The text of one secret version (`projects/…/secrets/…/versions/…`), or an error. */
@@ -24,9 +30,12 @@ export async function accessSecret(
   );
   const data = response.payload?.data;
   if (data === undefined || data === null) {
-    throw new Error(`Secret ${name} has no payload`);
+    throw new NoPayloadError(`Secret ${name} has no payload`);
   }
-  return typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+  const value =
+    typeof data === 'string' ? data : Buffer.from(data).toString('utf8');
+  rememberSecret(value);
+  return value;
 }
 
 /**

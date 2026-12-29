@@ -2,6 +2,7 @@
 
 import {
   type CSSProperties,
+  type ReactNode,
   type RefObject,
   useLayoutEffect,
   useRef,
@@ -140,6 +141,25 @@ export function StoryMasonry({
   }, [shown, list]);
 
   return (
+    <MasonryBox>
+      <ul ref={list} className="masonry">
+        {shown.map((story, i) => (
+          <li key={story.id} style={layoutStyle(placed[i]) as CSSProperties}>
+            <StoryCard
+              story={story}
+              headingLevel={headingLevel}
+              eager={i < 3}
+            />
+          </li>
+        ))}
+      </ul>
+    </MasonryBox>
+  );
+}
+
+/** The masonry's stylesheet and the box its column rules measure, round a `ul.masonry`. */
+export function MasonryBox({ children }: { children: ReactNode }) {
+  return (
     <>
       {/* React puts it in the page's head, once however many lists render it. */}
       <style href="story-masonry" precedence="default">
@@ -150,19 +170,7 @@ export function StoryMasonry({
       <noscript>
         <style>{'.masonry-box{container-type:normal}'}</style>
       </noscript>
-      <div className="masonry-box">
-        <ul ref={list} className="masonry">
-          {shown.map((story, i) => (
-            <li key={story.id} style={layoutStyle(placed[i]) as CSSProperties}>
-              <StoryCard
-                story={story}
-                headingLevel={headingLevel}
-                eager={i < 3}
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
+      <div className="masonry-box">{children}</div>
     </>
   );
 }

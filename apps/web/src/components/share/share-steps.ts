@@ -34,6 +34,9 @@ export const NOUN: Record<StoryFormat, string> = {
   audio: 'audio file',
 };
 
+/** What Share calls a story's body, whatever the story's type (BWF7). */
+export const BODY_LABEL = 'Your story';
+
 export type HeadingRef = React.RefObject<HTMLHeadingElement | null>;
 
 /**

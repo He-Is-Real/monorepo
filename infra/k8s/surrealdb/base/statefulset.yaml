@@ -6,6 +6,7 @@ metadata:
   name: surrealdb
 spec:
   serviceName: surrealdb
+  # risk: RISK-001 (one node, in production too: a node failure takes the site down)
   replicas: 1 # RocksDB is single-writer: never scale this above 1.
   selector:
     matchLabels:
@@ -75,7 +76,9 @@ spec:
             requests:
               cpu: 250m
               memory: 512Mi
+            # RocksDB sizes its background threads from the CPU limit, so a low one slows more than queries.
             limits:
+              cpu: '2'
               memory: 1Gi
           securityContext:
             allowPrivilegeEscalation: false
@@ -125,6 +128,7 @@ spec:
               cpu: 20m
               memory: 48Mi
             limits:
+              cpu: '1'
               memory: 128Mi
           securityContext:
             allowPrivilegeEscalation: false

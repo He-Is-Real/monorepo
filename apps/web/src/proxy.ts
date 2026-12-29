@@ -184,8 +184,9 @@ const isStaticFile = (pathname: string) =>
  * in a frame (REQ-LOOK-049): `frame-ancestors` for current browsers, X-Frame-Options for old
  * ones. The enforced policy carries that one directive only; the full page policy (HDR-3) is
  * report-only for now and added in `responseHeaders` (lib/content-security-policy.ts).
- * Links to other sites carry only our site name (Bunny's allowed-site lists need it, so not
- * `no-referrer`). A pop-up a page opens (a Stripe or Clerk window) keeps its link back to it.
+ * Every request, to our own site too, carries only our site name as its referrer (Bunny's
+ * allowed-site lists need it, so not `no-referrer`): Cloud Run's request lines keep the referrer
+ * beside the visitor's IP, and a whole address can hold search words. A pop-up a page opens (a Stripe or Clerk window) keeps its link back to it.
  * The Permissions-Policy switches off device features no page uses. Full screen, picture in
  * picture, encrypted media and autoplay are left out on purpose: their default lets the Bunny
  * player frames have them through their `allow` attribute, and clipboard writes (Copy link) are
@@ -199,7 +200,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': "frame-ancestors 'none'",
   'X-Frame-Options': 'DENY',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Referrer-Policy': 'strict-origin',
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
   'Permissions-Policy': [
     ...[

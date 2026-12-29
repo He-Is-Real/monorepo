@@ -51,8 +51,6 @@ const stories = {
     id: 'dev_seed',
     slug: 'test-story-walking-skeleton',
     title: 'Test story: the walking skeleton',
-    description:
-      'Placeholder content for the development site. This is not a real testimony.',
     body: 'This is test text, written to check that a published story travels from the database through api-public-read to the page. Nobody shared this story and nothing in it happened. Real stories arrive with the first submissions.',
   },
   'long-words': {
@@ -61,9 +59,7 @@ const stories = {
     slug: 'long-words',
     title:
       'Supercalifragilisticexpialidociouslyunbreakablelongtitleword and more',
-    description:
-      'A description with averyveryverylongunbrokenwordthatmustwrapnicelyonsmallphones.',
-    body: 'Paragraph one.\n\nhttps://example.com/a/very/long/unbroken/url/that/must/not/push/the/page/sideways/on/a/small/phone',
+    body: 'A paragraph with averyveryverylongunbrokenwordthatmustwrapnicelyonsmallphones.\n\nhttps://example.com/a/very/long/unbroken/url/that/must/not/push/the/page/sideways/on/a/small/phone',
     themes: [
       { id: 'doubt', name: 'Doubt' },
       { id: 'healing', name: 'Healing' },
@@ -87,8 +83,6 @@ stories['long-story'] = {
   id: 'long_story',
   slug: 'long-story',
   title: 'Test story: a long written story',
-  description:
-    'Placeholder text to check the preview and the Continue reading button.',
   body: LONG_PARAGRAPHS.join('\n\n'),
 };
 
@@ -111,8 +105,7 @@ stories['video-story'] = {
   slug: 'video-story',
   primaryFormat: 'video',
   title: 'Test story: a tall video',
-  description: 'Placeholder video story (9:16).',
-  body: null,
+  body: 'Placeholder video story (9:16).',
   media: [
     mediaItem({
       playbackUrl: playback('b8a77258-abfd-469d-ba63-9b89b62fcce6'),
@@ -127,8 +120,7 @@ stories['audio-story'] = {
   slug: 'audio-story',
   primaryFormat: 'audio',
   title: 'Test story: audio',
-  description: 'Placeholder audio story.',
-  body: null,
+  body: 'Placeholder audio story.',
   media: [
     // The person's own picture as its thumbnail: its size is the story's (Joel, 2026-10-24).
     mediaItem({
@@ -145,7 +137,6 @@ stories['image-story'] = {
   id: 'image_story',
   slug: 'image-story',
   title: 'Test story: a wide image',
-  description: 'Placeholder written story with a 2.5:1 image.',
   body: 'A short placeholder text under the image.',
   image: {
     url: `${stub}/images/wide.svg?token=HS256-stub&expires=4102444800`,
@@ -246,15 +237,12 @@ for (let i = 0; i < 48; i++) {
       i % 5 === 2
         ? `Browse test story ${n}: a much longer title that wraps over more than one line`
         : `Browse test story ${n}`,
-    description: EXCERPTS[i % 3],
     body:
       kind.format === 'written'
-        ? 'Placeholder text for a generated written story. '
+        ? `${EXCERPTS[i % 3]}\n\n${'Placeholder text for a generated written story. '
             .repeat(10 + (i % 5) * 12)
-            .trim()
-        : i % 2
-          ? 'Placeholder words under a generated clip.'
-          : null,
+            .trim()}`
+        : EXCERPTS[i % 3],
     themes: themeIds.map(ref),
     publishedAt: day.toISOString().replace('.000', ''),
     media:
@@ -305,8 +293,7 @@ const hideStory = (slug) => {
     id: slug.replaceAll('-', '_'),
     slug,
     title: `Hide test story ${slug}`,
-    description: 'Dummy story for the hide test.',
-    body: 'Placeholder text.',
+    body: 'Dummy story for the hide test.',
     themes: [{ id: HIDE_TEST, name: 'Hide test' }],
     publishedAt: '2026-10-22T20:00:00Z',
   };
@@ -321,8 +308,7 @@ const playStory = (slug, over) => {
     ...base,
     id: slug.replaceAll('-', '_'),
     slug,
-    description: 'Placeholder story for the card playback tests.',
-    body: null,
+    body: 'Placeholder story for the card playback tests.',
     themes: [playTheme],
     publishedAt: '2026-10-22T19:00:00Z',
     ...over,
@@ -442,11 +428,11 @@ for (const [slug, title, format, publishedAt] of [
   playStory(slug, {
     primaryFormat: format,
     title,
-    description: 'Placeholder story for the NEW badge tests.',
+    body: 'Placeholder story for the NEW badge tests.',
     themes: [{ id: NEW_TEST, name: 'New test' }],
     publishedAt,
     ...(format === 'written'
-      ? { body: 'Placeholder text for the NEW badge tests.' }
+      ? {}
       : {
           media: clip(
             format,
@@ -480,8 +466,7 @@ for (const name of ['phone-320', 'desktop-1280']) {
     id: slug.replaceAll('-', '_'),
     slug,
     title: `Heart test story (${name})`,
-    description: 'Dummy story for the hearts test.',
-    body: 'Placeholder text.',
+    body: 'Dummy story for the hearts test.',
     themes: [{ id: HEART_TEST, name: 'Heart test' }],
     publishedAt: '2026-10-22T20:00:00Z',
   };
@@ -497,8 +482,7 @@ const aspectStory = (slug, over) => {
     ...base,
     id: slug.replaceAll('-', '_'),
     slug,
-    description: 'Placeholder story for the related previews test.',
-    body: null,
+    body: 'Placeholder story for the related previews test.',
     themes: [aspectTheme],
     ...over,
   };
@@ -527,6 +511,7 @@ aspectStory('aspect-test-vertical', {
 aspectStory('aspect-test-landscape', {
   primaryFormat: 'video',
   title: 'Aspect test: a 16:9 video',
+  body: null, // a video needs no text (REQ-SHR-001)
   media: clip('video', '66666666-6666-4666-8666-666666666666', 1920, 1080),
   publishedAt: '2026-10-22T15:00:00Z',
 });
@@ -536,7 +521,7 @@ aspectStory('aspect-test-landscape', {
 // right-to-left text, em spaces and soft hyphens, with cards below each of them. Listed only
 // under `theme=masonry_test`.
 const masonryTheme = { id: 'masonry_test', name: 'Masonry test' };
-for (const [i, [title, description, format]] of [
+for (const [i, [title, body, format]] of [
   [
     'My testimony',
     'Test testimony of transformation Test testimony of transformation',
@@ -568,8 +553,7 @@ for (const [i, [title, description, format]] of [
     slug,
     primaryFormat: format ?? 'written',
     title,
-    description,
-    body: 'Placeholder text for the masonry test.',
+    body,
     media: format
       ? clip(format, `77777777-7777-4777-8777-00000000000${i + 1}`)
       : [],
@@ -589,8 +573,7 @@ for (let i = 1; i <= 170; i++) {
     id: slug.replaceAll('-', '_'),
     slug,
     title: `Many stories test ${i}`,
-    description: 'Dummy story, one of many.',
-    body: 'Placeholder text.',
+    body: 'Dummy story, one of many.',
     themes: [manyTheme],
     // Newest first: story 1 is the newest.
     publishedAt: new Date(Date.UTC(2026, 9, 20) - i * 60_000)
@@ -664,8 +647,7 @@ stories[RELATED_DOWN] = {
   id: 'related_down',
   slug: RELATED_DOWN,
   title: 'Test story: related stories can’t load',
-  description: 'Dummy story whose related list fails.',
-  body: 'Placeholder text.',
+  body: 'Dummy story whose related list fails.',
 };
 const unlisted = (s) => testThemeOf(s) !== null || s.slug === RELATED_DOWN;
 
@@ -678,7 +660,6 @@ stories[WITHDRAWN] = {
   id: 'withdrawal_test',
   slug: WITHDRAWN,
   title: 'Withdrawal test story',
-  description: 'Dummy story that its teller withdraws during the test.',
   body: 'Withdrawal test testimony text: this sentence must vanish once the story is withdrawn.',
   publishedAt: '2026-10-23T20:00:00Z',
 };
@@ -690,7 +671,7 @@ function summaryOf(s) {
     id: s.id,
     slug: s.slug,
     title: s.title,
-    excerpt: (s.description || s.body || '').slice(0, 240),
+    excerpt: (s.body ?? '').slice(0, 240),
     bylineName: s.bylineName,
     primaryFormat: s.primaryFormat,
     durationSeconds: media?.durationSeconds ?? null,
@@ -834,12 +815,15 @@ function listStories(mode, url, res) {
       (testThemeOf(s) === null || themes.includes(testThemeOf(s))) &&
       themes.every((id) => s.themes.some((x) => x.id === id)) &&
       (!format || s.primaryFormat === format) &&
-      (!q ||
-        `${s.title} ${s.description} ${s.body ?? ''}`
-          .toLowerCase()
-          .includes(q)),
+      (!q || `${s.title} ${s.body ?? ''}`.toLowerCase().includes(q)),
   );
   if (sort === 'oldest') list = list.reverse();
+  // Best match: the stories with the words most often first; ties stay newest first.
+  if (sort === 'relevance' && q) {
+    const uses = (s) =>
+      `${s.title} ${s.body ?? ''}`.toLowerCase().split(q).length;
+    list.sort((a, b) => uses(b) - uses(a));
+  }
   const data = list.slice(offset, offset + limit).map(summaryOf);
   const next = offset + limit < list.length;
   json(res, 200, {
@@ -1049,8 +1033,7 @@ const handler = (mode) => (req, res) => {
       id: slug.replaceAll('-', '_'),
       slug,
       title: `Heart temp story ${slug}`,
-      description: 'Dummy story a hearts test made for itself.',
-      body: 'Placeholder text.',
+      body: 'Dummy story a hearts test made for itself.',
       themes: [{ id: HEART_TMP, name: 'Heart temp' }],
       publishedAt: '2026-10-22T21:00:00Z',
     };

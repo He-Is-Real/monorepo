@@ -187,8 +187,7 @@ describe('service identities (D13)', () => {
       expect(
         await rows(
           db,
-          `CREATE story:forged CONTENT { submitter: user:ann, slug: 'forged', title: 'x',
-             description: 'x', primaryFormat: 'written' }`,
+          `CREATE story:forged CONTENT { submitter: user:ann, slug: 'forged', title: 'x', primaryFormat: 'written' }`,
         ),
       ).toEqual([]);
       expect(await truth('SELECT * FROM story:forged')).toEqual([]);
@@ -206,8 +205,7 @@ describe('service identities (D13)', () => {
     it('can delete a story (erasure) without being able to read it', async () => {
       await run(
         migrator,
-        `CREATE story:throwaway CONTENT { submitter: user:ann, slug: 'throwaway', title: 'x',
-           description: 'x', primaryFormat: 'written', body: 'x' }`,
+        `CREATE story:throwaway CONTENT { submitter: user:ann, slug: 'throwaway', title: 'x', primaryFormat: 'written', body: 'x' }`,
       );
       await run(svc.apiUser, 'DELETE story:throwaway');
       expect(await truth('SELECT * FROM story:throwaway')).toEqual([]);
@@ -423,8 +421,7 @@ describe('service identities (D13)', () => {
       expect(
         await rows(
           db,
-          `CREATE story:wf CONTENT { submitter: user:ann, slug: 'wf', title: 'x',
-             description: 'x', primaryFormat: 'written' }`,
+          `CREATE story:wf CONTENT { submitter: user:ann, slug: 'wf', title: 'x', primaryFormat: 'written' }`,
         ),
       ).toEqual([]);
       expect(await rows(db, 'DELETE story:bob_draft RETURN BEFORE')).toEqual(

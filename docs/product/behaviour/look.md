@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, Moderator, Admin.
 Data: none.
-Next id: REQ-LOOK-053
+Next id: REQ-LOOK-054
 
 ## Every page
 
@@ -10,6 +10,7 @@ Next id: REQ-LOOK-053
 - **REQ-LOOK-037** Body text sits in a reading column of at most about 80 characters a line. [R1]
 - **REQ-LOOK-038** A page laid out in columns may be wider than the site's 1200 px content width, as long as no single column is wider than 1200 px. [J-2026-11-17-BRW]
 - **REQ-LOOK-039** In the header at 1280 px and wider with large text, the main links wrap onto more lines instead of running over the logo. [PR-257]
+- **REQ-LOOK-053** From 640 px wide until the header is one row, its first row has the logo, then "Share your story", the theme button and the account together at the end. Below a line across the window, the public links are centred. [BWF3]
 - **REQ-LOOK-047** Every date and time the site shows is in UK time, whoever is looking and wherever they are. [DT-3]
 - **REQ-LOOK-048** Every choice that changes what a list shows (search, sort, filter, tab) is kept in the page's address, so a link, Back and a reload show the same list. [KC-2]
   Not: which group of limits is open on the Limits page; that is a section of a form, not a list.
@@ -68,7 +69,6 @@ Next id: REQ-LOOK-053
 - **REQ-LOOK-027** Small text is 14 px; card paragraphs are normal 16 px text. [TX-5]
 - **REQ-LOOK-028** A link inside a sentence is always underlined; a link on its own is semibold, underlined on hover, and 44 px to press. [TX-6]
 - **REQ-LOOK-029** The pull quotes share one look, a brand bar and 22 px italic. [TX-8]
-- **REQ-LOOK-030** "In their words" is a heading, not a link: the teal eyebrow heading. [TX-6]
 - **REQ-LOOK-031** Italic is for quotes, speech and subtle hints only: the pull quotes, and lines such as Greatest Story's prayer lines and the block list's "No note yet". [TX-8]
   Example: moderation history's quoted note to the person, and the thumbnail crop's spoken line.
 

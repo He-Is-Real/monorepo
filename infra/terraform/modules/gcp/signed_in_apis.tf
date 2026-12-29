@@ -221,8 +221,8 @@ resource "google_cloud_run_v2_service" "signed_in_api" {
         tcp_socket {
           port = 8080
         }
-        period_seconds    = 5
-        failure_threshold = 6
+        period_seconds    = 1
+        failure_threshold = 30
       }
     }
   }

@@ -24,7 +24,7 @@ const SECTIONS = {
   signIn:
     'What Clerk, the company that runs our sign-in, holds about you: your names, email addresses, phone numbers, any accounts you sign in with (such as Google), your picture if you gave one, and when you made the account and last signed in. We read it from Clerk when you asked for this file; we don’t keep a copy. You can change it under Manage account.',
   stories:
-    'Every story you have started or shared, whatever its status, newest first: its words, themes and name on the story, and whether it is on the site now. "pageUrl" is the link to the story’s page on our site while it is on the site, and empty (null) while it is not. "statusHistory" is everything that happened to it, oldest first: what happened ("action": sent for review, taken down to edit, sent back for changes, approved, not accepted, hidden or shown again, or a new file or picture added while editing), who did it ("person" is you, "moderator" one of our moderators, but never which one, and "system" the site itself, which hides a story while its video or audio can’t play and shows it again once it can), the status it was left in (editing, pending, approved, hidden or rejected), any feedback a moderator gave you, which edit of the story it was about ("storyVersion"), and when. When you sent it, "senderIp" is the internet (IP) address you sent it from: we keep it for 30 days, so we can block the address of someone who breaks our terms, then delete it, so older entries have none. "senderEmail" is the email address you sent it with: we keep it as long as the story, so we can stop abuse. A video or audio story has its id at Bunny, the company that stores and plays our videos, a link to watch or listen to it, and a link to download it as an MP4 file ("mp4Url": the largest size Bunny made, up to 1080p; empty for a file Bunny made no MP4 of, which is any file it finished before we turned MP4 copies on in November 2026, or one it hasn’t finished yet); a story’s picture has a link to the picture. These links work for 7 days, until the time in "linksExpireAt"; ask for a new file to get new ones. "deletesAt" is when we will delete the story: a draft, or a story you were changing after sending it, once nobody has touched it for a while, or a story we didn’t accept, a while after we decided. "socialMediaSharingConsent" is the version of our social media sharing consent you ticked for that story at the end of its upload, and when (null if you didn’t tick it). We only ever share a story while it is on the site.',
+    'Every story you have started or shared, whatever its status, newest first: its words, themes and name on the story, and whether it is on the site now. "pageUrl" is the link to the story’s page on our site while it is on the site, and empty (null) while it is not. "statusHistory" is everything that happened to it, oldest first: what happened ("action": sent for review, taken down to edit, sent back for changes, approved, not accepted, hidden or shown again, or a new file or picture added while editing), who did it ("person" is you, "moderator" one of our moderators, but never which one, and "system" the site itself, which hides a story while its video or audio can’t play and shows it again once it can), the status it was left in (editing, pending, approved, hidden or rejected), any feedback a moderator gave you, which edit of the story it was about ("storyVersion"), and when. When you sent it, "senderIp" is the internet (IP) address you sent it from: we keep it for 30 days, so we can block the address of someone who breaks our terms, then delete it, so older entries have none. "senderEmail" is the email address you sent it with: we keep it as long as the story, so we can stop abuse. A video or audio story has its id at Bunny, the company that stores and plays our videos, and a link to download it as an MP4 file ("mp4Url": the largest size Bunny made, up to 1080p; empty for a file Bunny made no MP4 of, which is any file it finished before we turned MP4 copies on in November 2026, or one it hasn’t finished yet); a story’s picture has a link to the picture. These links work for 7 days, until the time in "linksExpireAt"; ask for a new file to get new ones. "deletesAt" is when we will delete the story: a draft, or a story you were changing after sending it, once nobody has touched it for a while, or a story we didn’t accept, a while after we decided. "socialMediaSharingConsent" is the version of our social media sharing consent you ticked for that story at the end of its upload, and when (null if you didn’t tick it). We only ever share a story while it is on the site.',
   agreements:
     'The versions of our terms of use and our testimony consent you agreed to, and when (null if you haven’t). The words of every version are on our site. Deleting your account withdraws them, and we keep no record of them afterwards.',
   favourites:
@@ -36,13 +36,13 @@ const SECTIONS = {
   recentUploads:
     'When you started uploading a video, audio file or picture in the last seven days, and which of these it was, but not which story it was for. We keep these for seven days to apply the upload limits, even if you delete the story, then delete them.',
   uploads:
-    'Each video, audio file or picture you uploaded for the stories you have here: which story, the kind of file, its size and length, and when. When you delete a story, we delete these with it. A video or audio file has a link to watch or listen to it at Bunny ("playbackUrl"), which works for 7 days like the file’s other media links. A file you replaced or removed stays in this list until we delete it, and may no longer play. A video or audio file we transcribed has its transcript ("transcript"): each paragraph’s start, in milliseconds from the start of the file ("startMs"), and its words ("text"); empty (null) for a picture or a file not transcribed (yet).',
+    'Each video, audio file or picture you uploaded for the stories you have here: which story, the kind of file, its size and length, and when. When you delete a story, we delete these with it. The link to download a story’s video or audio is with the story, under "stories" ("mp4Url"). A file you replaced or removed stays in this list until we delete it. A video or audio file we transcribed has its transcript ("transcript"): each paragraph’s start, in milliseconds from the start of the file ("startMs"), and its words ("text"); empty (null) for a picture or a file not transcribed (yet).',
   requestKeys:
     'Codes your browser sent with your recent changes, so that pressing a button twice does a change only once. Each is deleted after 24 hours.',
 } as const;
 
 const NOT_INCLUDED = [
-  'Your video and audio files exactly as you uploaded them. We don’t keep an upload once Bunny has made it ready to play: use each item’s "mp4Url" to download the MP4 file Bunny made from it, or its link to watch or listen to it. Our servers never carry your media. Ask us for help if an item has no MP4 link.',
+  'Your video and audio files exactly as you uploaded them. Bunny keeps the original file of each video until the video is deleted, but it isn’t part of this download: use each item’s "mp4Url", under "stories", to download the MP4 file Bunny made from it. Our servers never carry your media. Ask us for help if an item has no MP4 link.',
   'Who moderated your stories. You get every decision and the feedback to you, not the moderator’s name or id.',
   'Your sign-in sessions and devices, which Clerk keeps. You can see and end them under Manage account.',
   'Anyone else’s data, including the words of the stories you hearted.',
@@ -131,7 +131,6 @@ export function toExport(
         status: s.status,
         onSiteNow: publishedAt.has(id),
         title: s.title,
-        description: s.description,
         body: or(s.body),
         bylineName: or(s.bylineName),
         primaryFormat: s.primaryFormat,
@@ -141,8 +140,8 @@ export function toExport(
         media: (s.media ?? []).map((m) => ({
           format: m.format,
           bunnyVideoId: or(m.bunnyVideoId),
-          playbackUrl: urls.playbackUrl(m.bunnyVideoId),
           thumbnailUrl: urls.thumbnailUrl(m.bunnyVideoId, m.thumbnailPath),
+          // No player link: Bunny's player refuses a link opened outside a web page.
           // C1: the video as a file, where Bunny made an MP4 copy (never the upload itself).
           mp4Url: m.bunnyVideoId
             ? urls.mp4Url(
@@ -214,9 +213,6 @@ export function toExport(
     // A file's id is the Bunny video's id, or a picture's path in the images zone.
     uploads: held.uploads.map((u) => ({
       bunnyVideoId: u.format === 'image' ? null : u.id,
-      // The player link for every Bunny video id, signed like the stories' media. A
-      // replaced or removed video's link may not play; nothing filters those out.
-      playbackUrl: u.format === 'image' ? null : urls.playbackUrl(u.id),
       imagePath: u.format === 'image' ? u.id : null,
       storyId: u.story,
       format: u.format,

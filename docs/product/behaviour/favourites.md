@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-FAV-025
+Next id: REQ-FAV-026
 
 ## Hearts
 
@@ -22,6 +22,7 @@ Next id: REQ-FAV-025
 - **REQ-FAV-011** With the switch on, a Signed-in person sees the account's hearts and a Visitor sees the hearts kept in this browser. [J-2026-11-14-FAV]
 - **REQ-FAV-013** The switch shows from the moment the page appears, for everyone, and works at once, so the filters never move once shown. [BS-9]
 - **REQ-FAV-014** When the switch is turned on before the page knows who is looking, the list waits, then shows the account's or this browser's hearts; none gives the usual empty list. [BS-9]
+- **REQ-FAV-025** While the "Favourites only" list loads, grey story shapes with a light band passing over them stand in its place, and screen readers hear "Loading your favourites…". With reduced motion the shapes stay and the band doesn't show. [ASF3]
 - **REQ-FAV-015** Without JavaScript there is no switch. [BS-9]
 
 ## Filters on favourites
@@ -32,4 +33,4 @@ Next id: REQ-FAV-025
 - **REQ-FAV-018** A theme in the address applies only if browse lists that theme, one of the favourites carries it, or the theme list couldn't be read; otherwise it filters nothing, as browse does for a missing or deleted theme. [J-2026-11-14-FAV]
 - **REQ-FAV-020** A real theme that isn't highlighted and that no published story uses filters nothing on favourites, while browse shows no stories for it. [J-2026-11-14-FAV]
 - **REQ-FAV-021** "Latest first" and "Oldest first" sort favourites by when the story was published, not when it was hearted; "Best match" puts stories where the words appear most often first. [J-2026-11-14-FAV]
-- **REQ-FAV-022** Search finds favourites with every word of the search in the title, description or theme names, ignoring case and accents and matching inside longer words; it doesn't search a written story's full text. [J-2026-11-14-FAV]
+- **REQ-FAV-022** Search finds favourites with every word of the search in the title, the card's words or theme names, ignoring case and accents and matching inside longer words; it doesn't search a story's whole body. [J-2026-11-14-FAV]

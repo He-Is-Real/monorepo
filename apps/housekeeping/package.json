@@ -106,7 +106,7 @@
   },
   "dependencies": {
     "@google-cloud/pubsub": "^6.3.2",
-    "@google-cloud/secret-manager": "^7.2.0",
+    "@google-cloud/secret-manager": "^8.1.1",
     "@heisreal/database": "workspace:*",
     "@heisreal/logging": "workspace:*",
     "@heisreal/secrets": "workspace:*",

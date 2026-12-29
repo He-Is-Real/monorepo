@@ -11,6 +11,9 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  # By hand on a branch, a draft pull request's included.
+  workflow_dispatch:
 
 # Nothing by default; the job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
@@ -27,6 +30,8 @@ concurrency:
 
 jobs:
   crap-report:
+    # Not on a draft: it runs when the pull request is marked ready.
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -37,11 +42,12 @@ jobs:
       # base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           filter: tree:0
           fetch-depth: 0
       # Uses the pnpm version from package.json "packageManager".
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -56,11 +62,11 @@ jobs:
           echo "$SHFMT_SHA256  $RUNNER_TEMP/bin/shfmt" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/bin/shfmt"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # On a pull request, BASE_REF is the target branch and the report starts with the functions
+      # On a pull request, BASE_REF is the target branch (main when run by hand) and the report starts with the functions
       # the pull request adds or changes; on a push it is empty.
       - run: node tools/scripts/crap-report.mjs --out "$RUNNER_TEMP/crap-report" ${BASE_REF:+--base "origin/$BASE_REF"}
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_REF: ${{ github.base_ref || (github.event_name == 'workflow_dispatch' && 'main') || '' }}
       # Kept even when a test run failed: the report is still written.
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

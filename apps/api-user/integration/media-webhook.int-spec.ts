@@ -392,7 +392,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       return s;
     };
 
-    it('takes a published story’s old words off its page, search and Bunny, and opens one transcribe job, sent once the new file is checked (REQ-TRN-026)', async () => {
+    it('takes a published story’s old words off its page, search and Bunny, and opens one transcribe job, sent once the new file is checked (REQ-TRN-027)', async () => {
       const { story, video } = await withWords();
       await loadApproval(migrator, story);
       captions.has.set(video, ['en']);
@@ -413,7 +413,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       expect(queue.sent).toEqual([]);
     });
 
-    it('the same notice again, or an earlier one arriving late, never takes the new words away (REQ-TRN-027)', async () => {
+    it('the same notice again, or an earlier one arriving late, never takes the new words away (REQ-TRN-028)', async () => {
       const { video } = await withWords();
       const second = now();
       await uploaded(video, second);
@@ -435,20 +435,24 @@ describe('Bunny webhook: the job is written, then sent', () => {
       expect(queue.sent).toEqual([]);
     });
 
-    it('a repeat of the notice that opened the job changes nothing when Bunny’s clock is 2 seconds ahead of ours (REQ-TRN-027)', async () => {
+    it('an upload seconds after another whose notice came late gets its own words (REQ-TRN-027)', async () => {
       const { video } = await withWords();
-      const ahead = ago(-2000);
-      await uploaded(video, ahead);
+      await uploaded(video, ago(4000));
+      const first = (await transcribeJobs(video)).at(-1);
       await transcribed(video, NEW_WORDS);
 
-      await uploaded(video, ahead);
+      await uploaded(video, now());
 
-      expect((await file(video))?.['words']).toEqual([
-        'The harbour was bright.',
-      ]);
+      expect(await file(video)).toEqual({ words: undefined, vtt: undefined });
+      const jobs = await transcribeJobs(video);
+      expect(jobs.at(-1)).toMatchObject({
+        reasons: ['bunny_uploaded'],
+        outcome: null,
+      });
+      expect(jobs.at(-1)?.['id']).not.toBe(first?.['id']);
     });
 
-    it('the first upload’s own notice opens nothing, on time or late (REQ-TRN-027)', async () => {
+    it('the first upload’s own notice opens nothing, on time or late (REQ-TRN-028)', async () => {
       const drafted = await videoDraft();
       expect(await uploaded(drafted.video, now())).toBe(200);
       expect(await transcribeJobs(drafted.video)).toEqual([]);
@@ -463,7 +467,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       expect(queue.sent).toEqual([]);
     });
 
-    it('a first upload still being transcribed: its job ends and one for the new upload opens (REQ-TRN-026)', async () => {
+    it('a first upload still being transcribed: its job ends and one for the new upload opens (REQ-TRN-027)', async () => {
       const { video } = await waiting();
       const first = (await transcribeJobs(video)).at(-1);
       expect(first).toMatchObject({ outcome: null });
@@ -479,7 +483,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       ]);
     });
 
-    it('the "finished" notice handled first: the job is sent at once; when the queue fails, the old captions still go and the retry sends it (REQ-TRN-026, REQ-TRN-022)', async () => {
+    it('the "finished" notice handled first: the job is sent at once; when the queue fails, the old captions still go and the retry sends it (REQ-TRN-027, REQ-TRN-022)', async () => {
       const { story, video } = await withWords();
       await loadApproval(migrator, story);
       captions.has.set(video, ['en']);
@@ -510,7 +514,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
     });
 
     it.each(['editing', 'hidden', 'pending'])(
-      'a story that is %s: the old words go and a transcribe job is open, so it is never left without one (REQ-TRN-026)',
+      'a story that is %s: the old words go and a transcribe job is open, so it is never left without one (REQ-TRN-027)',
       async (status) => {
         const { story, video } = await withWords();
         if (status === 'editing') await edit(await t.person('user_pat'), story);
@@ -530,7 +534,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       },
     );
 
-    it('a file its story no longer uses, and a notice with no time, change nothing (REQ-TRN-027)', async () => {
+    it('a file its story no longer uses, and a notice with no time, change nothing (REQ-TRN-028)', async () => {
       const { story, video } = await withWords();
       expect(await notice(video, UPLOADED, undefined, 'yesterday')).toBe(200);
       expect((await file(video))?.['words']).toEqual([
@@ -558,7 +562,7 @@ describe('Bunny webhook: the job is written, then sent', () => {
       expect(await transcribeJobs(video)).toEqual(before);
     });
 
-    it('an audio story: a new upload for the recording, once its picture video is made, leaves the words of what the story plays (REQ-TRN-026)', async () => {
+    it('an audio story: a new upload for the recording, once its picture video is made, leaves the words of what the story plays (REQ-TRN-027)', async () => {
       const story = `wh_${++n}`;
       const audio = randomUUID();
       const made = randomUUID();

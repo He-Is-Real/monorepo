@@ -41,19 +41,20 @@ These hold across `api-public-read`, `api-user` and `api-admin`; each operation'
 - Paged lists use cursors (`?limit=&cursor=` → `{ data, nextCursor }`); some short lists (public themes, staff,
   the block list) are not paged. Public lists carry no totals.
 - Errors are RFC 9457 `application/problem+json` (`type`, `title`, `status`), with our `code` where the caller
-  can act on it (a generic failure has none), and never echo testimony text or other personal data. `/health`
+  can act on it (a generic failure has none), and never echo testimony text or other personal data. The one exception is `cause`,
+  which api-admin adds for signed-in staff (`StaffProblem` in `api-admin.yaml`). `/health`
   answers with its own response. Each operation lists its own statuses (not every one lists `5XX`), and a status
   means the same everywhere:
 
-| Status | Means                                                                                                                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400    | Malformed or invalid request (also a missing `Idempotency-Key`)                                                                                                                    |
-| 401    | Missing or invalid Clerk token (on the Bunny webhook, a bad signature)                                                                                                             |
-| 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`)                                                          |
-| 404    | Not found, or not visible to the caller                                                                                                                                            |
-| 409    | The resource's state doesn't allow it                                                                                                                                              |
-| 412    | `If-Match` doesn't match the current version                                                                                                                                       |
-| 422    | `Idempotency-Key` reused with a different body                                                                                                                                     |
-| 428    | `If-Match` missing                                                                                                                                                                 |
-| 5XX    | The service couldn't answer: a generic problem (`type`, `title`, `status`, no `code`), never the cause (a rate limit answers exactly this too)                                     |
-| 503    | `service_restarting` (the database is restarting; `Retry-After` and `retryAfterSeconds` say when to try again), or `sign_in_unavailable` / `uploads_unavailable` (no retry fields) |
+| Status | Means                                                                                                                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Malformed or invalid request (also a missing `Idempotency-Key`)                                                                                                                                             |
+| 401    | Missing or invalid Clerk token (on the Bunny webhook, a bad signature)                                                                                                                                      |
+| 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`)                                                                                   |
+| 404    | Not found, or not visible to the caller                                                                                                                                                                     |
+| 409    | The resource's state doesn't allow it                                                                                                                                                                       |
+| 412    | `If-Match` doesn't match the current version                                                                                                                                                                |
+| 422    | `Idempotency-Key` reused with a different body                                                                                                                                                              |
+| 428    | `If-Match` missing                                                                                                                                                                                          |
+| 5XX    | The service couldn't answer: a generic problem (`type`, `title`, `status`, no `code`), never the cause, except api-admin's `cause` for signed-in staff (a rate limit answers exactly this too, without one) |
+| 503    | `service_restarting` (the database is restarting; `Retry-After` and `retryAfterSeconds` say when to try again), or `sign_in_unavailable` / `uploads_unavailable` (no retry fields)                          |

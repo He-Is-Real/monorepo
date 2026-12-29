@@ -12,6 +12,7 @@ import {
   useState,
 } from 'react';
 import { AdminAccess, useRole } from '@/components/admin/admin-access';
+import { emptyAnswer } from '@/components/admin/staff-problem';
 import { type StoryFormat as Format } from '@heisreal/story-filters';
 import {
   Button,
@@ -139,8 +140,8 @@ function Filtered({
       if (cursor) sp.set('cursor', cursor);
       return client
         .get<ListPage>(`/v1/moderation/stories?${sp}`)
-        .then(({ data }) => {
-          if (!data) throw new Error('No answer');
+        .then(({ data, reference }) => {
+          if (!data) throw emptyAnswer(reference);
           return data;
         });
     },
@@ -163,7 +164,10 @@ function Filtered({
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: moderationProblem(err) });
+          setLoaded({
+            status: 'failed',
+            message: moderationProblem(err, 'The stories couldn’t be loaded.'),
+          });
       },
     );
   }, [page]);
@@ -185,7 +189,10 @@ function Filtered({
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ ...before, more: moderationProblem(err) });
+          setLoaded({
+            ...before,
+            more: moderationProblem(err, 'More stories couldn’t be loaded.'),
+          });
       },
     );
   };
@@ -365,8 +372,8 @@ function List({
                   </span>
                 </td>
                 <td
-                  // On a card, only "a problem on our side" shows here (the tab names the state).
-                  className={`${s.mediaProblem === 'ours' ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
+                  // On a card, only a media problem shows here (the tab names the state).
+                  className={`${s.mediaProblem ? '' : 'hidden'} col-span-2 ${cell} xl:w-44 2xl:w-52`}
                   data-list-state=""
                 >
                   <StatusBadge
@@ -375,6 +382,19 @@ function List({
                   >
                     {stateLabel(s.state, s.action)}
                   </StatusBadge>
+                  {s.mediaProblem === 'transcript_unavailable' && (
+                    // TC22 B: an Admin can still approve it (REQ-MOD-160).
+                    <Text
+                      as="span"
+                      size="small"
+                      tone="quiet"
+                      weight="bold"
+                      className="block xl:mt-1"
+                      data-list-problem="transcript_unavailable"
+                    >
+                      The transcript couldn’t be made: only an Admin can approve
+                    </Text>
+                  )}
                   {s.mediaProblem === 'ours' && (
                     // Part 1a: our own give-ups, never the person's file.
                     <Text

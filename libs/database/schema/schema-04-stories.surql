@@ -68,10 +68,8 @@ DEFINE FIELD OVERWRITE title         ON story TYPE string
   ASSERT string::len($value) > 0 AND string::len($value) <= 140
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
     FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
-DEFINE FIELD OVERWRITE description   ON story TYPE string ASSERT string::len($value) <= 5000
-  PERMISSIONS FOR select WHERE $auth != service:housekeeping,
-    FOR update WHERE $auth NOT IN [service:api_admin, service:workflow];
-DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- written stories
+-- Every story has one text, its body (BWF1).
+DEFINE FIELD OVERWRITE body          ON story TYPE option<string>   -- a written story needs it (shape_problem)
   -- A hard ceiling; the limit itself is a setting (storyTextMax, story_text_limits).
   ASSERT $value = NONE OR string::len($value) <= 50000
   PERMISSIONS FOR select WHERE $auth != service:housekeeping,
@@ -202,7 +200,7 @@ DEFINE FUNCTION OVERWRITE fn::story::step_allowed($actor: string, $action: strin
 -- The content fields as one value, for comparing before/after.
 DEFINE FUNCTION OVERWRITE fn::story::content($s: any) {
   RETURN {
-    slug: $s.slug, title: $s.title, description: $s.description, body: $s.body,
+    slug: $s.slug, title: $s.title, body: $s.body,
     bylineName: $s.bylineName, primaryFormat: $s.primaryFormat, themeRefs: $s.themeRefs,
     mediaFile: $s.mediaFile, image: $s.image
   };
@@ -369,7 +367,9 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
 -- while its transcribe job is open and the worker may still answer it; `transcript_unavailable`
 -- when no transcript is coming (the job gave up, e.g. no speech, or was never answered, or there is
 -- none), so only an Admin's approval gets past it. NONE while fn::story::approval_problem refuses
--- the files: no one can approve those, so its reason is the one to give.
+-- the files: no one can approve those, so its reason is the one to give. The moderators' list
+-- marks a waiting story with `transcript_unavailable` by this same test (TC22 B, api-admin
+-- moderation.store.ts), so the two never disagree.
 DEFINE FUNCTION OVERWRITE fn::story::transcript_wait($s: any) {
   IF $s.mediaFile = NONE OR (SELECT VALUE transcript FROM ONLY $s.mediaFile) != NONE
     OR fn::story::approval_problem($s) != NONE { RETURN NONE };
@@ -459,7 +459,7 @@ DEFINE EVENT OVERWRITE story_owner_content_lock ON story
    AND fn::story::content($before) != fn::story::content($after)
   THEN { THROW 'story content is locked after submission' };
 -- The story's history (Story states, Joel 2026-11-11: "Send again with different words or
--- themes"): the first change to the title, description, body or themes of a story that was
+-- themes"): the first change to the title, body or themes of a story that was
 -- sent before, in each round of editing (none yet since the entry that moved it to editing),
 -- adds one history-only wordsChanged entry. Whoever writes but api-admin: its only story writes
 -- are a moderator's theme deletions, which aren't the person's words and which a moderator
@@ -467,8 +467,8 @@ DEFINE EVENT OVERWRITE story_owner_content_lock ON story
 DEFINE EVENT OVERWRITE story_words_changed ON story
   WHEN $event = 'UPDATE' AND $auth != service:api_admin
    AND fn::story::status_of($after) = 'editing'
-   AND ($before.title != $after.title OR $before.description != $after.description
-     OR $before.body != $after.body OR $before.themeRefs != $after.themeRefs)
+   AND ($before.title != $after.title OR $before.body != $after.body
+     OR $before.themeRefs != $after.themeRefs)
   THEN {
     LET $round = $after.currentStatus.at;
     IF $round != NONE
@@ -764,9 +764,11 @@ DEFINE EVENT OVERWRITE story_erasure_cascade ON story
 -- An id is never reused while its folder is still queued: the outstanding row would delete the new
 -- story's pictures, and an old final pass could let the row go before a new link expires. Ordinary
 -- stories get fresh ULIDs, so only a system user ($auth = NONE: the migrator, dev's seed, which
--- resets with the same ids) may recreate one. That is safe: dev-seed's pictures live under
--- `dev-seed/`, never `stories/<id>/`, and any real upload to a recreated story makes its next
--- delete refresh the final pass, as above.
+-- resets with the same ids) may recreate one. The seed copies its stories' pictures
+-- first, takes their folders off the queue in its transaction, then copies again any that is gone. A
+-- delete that took the folder from the queue before that and reaches Bunny after the seed's last check
+-- still removes a dummy picture: reset again (apps/dev-seed/README.md). Any real upload to a recreated
+-- story makes its next delete refresh the final pass, as above.
 DEFINE EVENT OVERWRITE story_picture_folder ON story
   WHEN $event IN ['CREATE', 'DELETE']
   THEN {
@@ -801,7 +803,7 @@ DEFINE INDEX OVERWRITE story_theme_ids ON story FIELDS themeIds.*;     -- hides 
 -- #187 review). It is not a public copy of the story: only the words, which the public already
 -- reads on the story and its themes.
 -- searchText (search-ranking-design.html; Joel, 2026-11-06: "include story themes inside the
--- terms search is ranked on too"): the title, description, written text and the current names of
+-- terms search is ranked on too"): the title, body and the current names of
 -- its themes, as one text, all counting equally (one field, one analyzer). Category names aren't
 -- included. TC8 (owner, 2026-12-12: "TC8 A"; REQ-TRN-016): also the words of the transcript of
 -- the video or audio file the story uses now, its paragraphs' texts joined, no times.
@@ -825,7 +827,7 @@ DEFINE FIELD OVERWRITE themeIds      ON storySearch TYPE array<string>;
 DEFINE FIELD OVERWRITE publishedAt   ON storySearch TYPE datetime;
 DEFINE INDEX OVERWRITE storySearch_fts ON storySearch FIELDS searchText
   FULLTEXT ANALYZER story_en BM25 HIGHLIGHTS;                -- 3.x syntax (was SEARCH ANALYZER)
--- A story's search words: title, description, written text, its themes' current names and the
+-- A story's search words: title, body, its themes' current names and the
 -- words of its media file's transcript (TC8). The file is read on its own, never through
 -- $s.mediaFile.transcript (a link through NONE fails on 3.2.4: "Specify a database to use").
 DEFINE FUNCTION OVERWRITE fn::story::search_text($s: any) {
@@ -834,7 +836,7 @@ DEFINE FUNCTION OVERWRITE fn::story::search_text($s: any) {
   LET $transcript = IF $s.mediaFile != NONE {
     (SELECT VALUE transcript FROM ONLY $s.mediaFile) ?? []
   } ELSE { [] };
-  RETURN array::join(array::concat([$s.title, $s.description, $s.body ?? ''], $themes,
+  RETURN array::join(array::concat([$s.title, $s.body ?? ''], $themes,
     $transcript.map(|$p| $p.text)), ' ');
 };
 -- Puts the story's row in step with it: its words if it is published now, no row otherwise
@@ -864,7 +866,7 @@ DEFINE FUNCTION OVERWRITE fn::story::sync_search($id: record<story>, $fenced: op
 DEFINE EVENT OVERWRITE story_search ON story
   WHEN $event = 'DELETE' OR ($event = 'UPDATE' AND (
     fn::story::status_of($before) != fn::story::status_of($after)
-    OR $before.title != $after.title OR $before.description != $after.description
+    OR $before.title != $after.title
     OR $before.body != $after.body OR $before.themeIds != $after.themeIds
     OR $before.primaryFormat != $after.primaryFormat OR $before.mediaFile != $after.mediaFile))
   THEN {
@@ -1431,13 +1433,20 @@ DEFINE FIELD OVERWRITE detachedAt      ON storyFile TYPE option<datetime>
 -- (libs/contracts transcript.ts) before it reaches us. NONE until the file is transcribed. Only
 -- the result writer writes it (the worker's answer to a transcribe job); nobody edits it, and
 -- only transcribing the file again replaces it. A new upload for the same file takes it and the
--- captions off (mediaJob_rules, REQ-TRN-026). Public with the file (TC3), so it is on
--- story-field-visibility.int-spec.ts's public list. The item fields are defined so 3.2.4 keeps
+-- captions off (mediaJob_rules, REQ-TRN-027). Public with the file (TC3), so it is on
+-- story-field-visibility.int-spec.ts's public list. Its own select rule (RR17): the owner,
+-- api-admin, workflow and housekeeping always; everyone else, api-user's login included, only
+-- what the table's public rule gives (a file an approved story points at now). A write by a
+-- login that can't read it keeps its value. The item fields are defined so 3.2.4 keeps
 -- their keys (a SCHEMAFULL table refuses an undefined key inside array<object>) and types them;
+-- they need no select rule: whoever can't read the transcript can't read them either.
 -- fn::transcript::valid still checks each item has exactly those two keys.
 DEFINE FIELD OVERWRITE transcript      ON storyFile TYPE option<array<object>>
   ASSERT $value = NONE OR fn::transcript::valid($value)
-  PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
+  PERMISSIONS FOR select WHERE person = $auth
+      OR $auth IN [service:api_admin, service:workflow, service:housekeeping]
+      OR (story.currentStatus.status = 'approved' AND (story.mediaFile = id OR story.image.file = id)),
+    FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE transcript.*.startMs ON storyFile TYPE int
   PERMISSIONS FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE transcript.*.text    ON storyFile TYPE string
@@ -1468,20 +1477,21 @@ DEFINE FUNCTION OVERWRITE fn::transcript::valid($t: array<object>) {
 -- be read by anyone with the video id (Bunny's player can't sign caption requests, tried on dev),
 -- so it is put there only while the story is published, from this field (TC14 A: by the API
 -- that publishes, in the same request). One language only (TC16: "for now one is enough").
--- NOT public, unlike the transcript: only our services read it (its own select rule, so
--- story-field-visibility.int-spec.ts keeps it off the public list). Only the result writer
--- writes it, with the transcript; nobody edits it.
+-- NOT public, unlike the transcript: only api-admin, workflow and housekeeping read it (its own
+-- select rule, so story-field-visibility.int-spec.ts keeps it off the public list); api-user's
+-- login never does (RR17): Edit takes captions off Bunny reading as the person, who gets none.
+-- Only the result writer writes it, with the transcript; nobody edits it.
 DEFINE FIELD OVERWRITE captions        ON storyFile TYPE option<object>
   ASSERT $value = NONE OR fn::captions::valid($value)
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE captions.language ON storyFile TYPE string
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 DEFINE FIELD OVERWRITE captions.vtt      ON storyFile TYPE string
-  PERMISSIONS FOR select WHERE $auth IN [service:api_user, service:api_admin, service:workflow,
+  PERMISSIONS FOR select WHERE $auth IN [service:api_admin, service:workflow,
       service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:workflow;
 -- Captions the database keeps (TC16): exactly `language` (lower-case ISO 639, two or three
@@ -1882,10 +1892,16 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     IF ($after.errorType != NONE) != ($after.outcome = 'gave_up') {
       THROW 'a media job has an errorType when, and only when, it gave up';
     };
-    -- REQ-TRN-026: the transcribe job of a new upload (fn::media::new_upload) takes the place of
-    -- the file's open one, which ends here, so the older upload's words are never saved.
+    -- REQ-TRN-027: the transcribe job of a new upload (fn::media::new_upload) takes the place of
+    -- the file's open one, which ends here, so the older upload's words are never saved. With
+    -- neither words nor an open job of an older upload it is the first, so its job is taken away at
+    -- once. Judged here, elevated: api-user can't read the words of a file that isn't public (RR17).
     LET $newUpload = $event = 'CREATE' AND $after.kind = 'transcribe'
       AND 'bunny_uploaded' IN $after.reasons;
+    LET $firstUpload = $newUpload
+      AND (SELECT VALUE transcript FROM ONLY $after.file) = NONE
+      AND (SELECT VALUE id FROM mediaJob WHERE file = $after.file AND kind = 'transcribe'
+        AND doneAt = NONE AND id != $after.id) = [];
     IF $newUpload {
       UPDATE mediaJob SET doneAt = time::now(), outcome = 'stale' WHERE file = $after.file
         AND kind = 'transcribe' AND doneAt = NONE AND id != $after.id RETURN NONE;
@@ -1901,8 +1917,9 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     -- used (fn::media::retries_used) is taken away at once, so fn::media::queue_job answers NONE
     -- and nothing is sent; "a problem on our side" stays. A new upload never meets the cap: its
     -- transcribe job is not a retry, and it has just ended the older upload's job, so taking it
-    -- away would leave the file with neither words nor a job (REQ-TRN-026).
-    IF $event = 'CREATE' AND !$newUpload AND fn::media::retries_used($after.file, $after.id) {
+    -- away would leave the file with neither words nor a job (REQ-TRN-027).
+    IF $firstUpload OR ($event = 'CREATE' AND !$newUpload
+      AND fn::media::retries_used($after.file, $after.id)) {
       DELETE $after.id RETURN NONE;
     } ELSE IF $newUpload {
       -- The older upload's words go only in the write that opens the job for the new ones.
@@ -1931,31 +1948,28 @@ DEFINE FUNCTION OVERWRITE fn::media::queue_job($file: record<storyFile>, $kind: 
   RETURN { job: <string> record::id($job), story: <string> record::id($f.story),
     video: <string> record::id($file) };
 };
--- A new upload arrived for `$file` at `$at` (Bunny's notice; REQ-TRN-026, REQ-TRN-027), on
+-- A new upload arrived for `$file` at `$at` (Bunny's notice; REQ-TRN-027, REQ-TRN-028), on
 -- api-user's login. When the file has a transcript, or a transcribe job still open, of an older
 -- upload: opens a transcribe job for the new one, and mediaJob_rules takes the old words and job away
--- in the same write. Whatever the story's status: a transcript never goes without a job for the
+-- in the same write (or, for a first upload, the new job). Whatever the story's status: a transcript never goes without a job for the
 -- next one. Nothing for a file its story stopped using, or one with neither (its first upload).
 -- A transcribe job queued after `$at` reads that upload or a later one (the worker refuses a video
 -- Bunny hasn't finished), so once there is one the notice is late or repeated and changes nothing.
--- A job opened here is queued moments after its notice's time, by our clock not Bunny's: 5 seconds
--- allow for the difference. An upload inside them is safe: the job is still waiting for Bunny.
+-- This compares Bunny's clock with ours: both are kept in step (MA5). Were Bunny's ahead by more than
+-- a notice takes to arrive, a repeat would only transcribe the same upload again.
 -- Answers whether it replaced a transcript's job (`redone`), and the job to send now (`job`):
 -- only when a check made after `$at` found the file ready. Otherwise the job waits, unsent, for
 -- that check's answer, which sends it (apps/workflow ANSWER_SQL), or for the 18:00 resend.
 DEFINE FUNCTION OVERWRITE fn::media::new_upload($file: record<storyFile>, $at: datetime) {
-  LET $f = (SELECT id, story, detachedAt, processing, checkedAt, transcript != NONE AS hasTranscript
-    FROM ONLY $file);
+  LET $f = (SELECT id, story, detachedAt, processing, checkedAt FROM ONLY $file);
   IF $f = NONE OR $f.detachedAt != NONE { RETURN { redone: false } };
-  LET $jobs = (SELECT queuedAt, doneAt, reasons FROM mediaJob
-    WHERE file = $file AND kind = 'transcribe');
-  LET $handled = $jobs.any(|$j| $j.queuedAt > $at
-    OR ('bunny_uploaded' IN $j.reasons AND $j.queuedAt > $at - 5s));
-  LET $redo = !$handled AND ($f.hasTranscript OR $jobs.any(|$j| $j.doneAt = NONE));
-  IF $redo {
-    CREATE type::record('mediaJob', rand::ulid())
-      CONTENT { file: $file, kind: 'transcribe', reasons: ['bunny_uploaded'] } RETURN NONE;
+  LET $handled = (SELECT VALUE id FROM mediaJob
+    WHERE file = $file AND kind = 'transcribe' AND queuedAt > $at) != [];
+  LET $new = IF !$handled {
+    (CREATE ONLY type::record('mediaJob', rand::ulid())
+      CONTENT { file: $file, kind: 'transcribe', reasons: ['bunny_uploaded'] } RETURN VALUE id)
   };
+  LET $redo = $new != NONE AND record::exists($new);
   LET $unsent = IF $f.processing = 'ready' AND $f.checkedAt > $at {
     (SELECT VALUE id FROM mediaJob WHERE file = $file AND kind = 'transcribe' AND doneAt = NONE
       AND sentAt = NONE)[0]
@@ -2002,7 +2016,7 @@ DEFINE FUNCTION OVERWRITE fn::media::nightly_retries() {
 -- and the retries never start again. With the caller's permissions: housekeeping and api-admin
 -- read the jobs. `$opening`: a job being opened now, left out (mediaJob_rules judges the file as
 -- it was before it). Transcribe jobs don't count: the nightly retry opens checks only, and a
--- Moderator reads about a missing transcript when they approve (fn::story::transcript_wait).
+-- missing transcript shows on the list and at approval through fn::story::transcript_wait (TC22 B).
 -- The retries rule (Joel, 2026-11-27, the 18:00 resend stops after three evenings): a job
 -- still open after its first send and three evenings' resends (sends >= 4, or written over 84
 -- hours ago, when the evenings are over whatever was sent), the last over 12 hours ago, is

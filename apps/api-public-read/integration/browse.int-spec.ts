@@ -5,7 +5,7 @@ import {
   type TestDatabase,
 } from '@heisreal/database/integration-testing';
 // The dev dataset and its loader, reused (test-only; never in the image: a devDependency).
-// The one allowed import of an app: this test needs the real dev data set, which lives in
+// An allowed import of an app, as in api-admin's dummy-stories.int-spec.ts: this test needs the real dev data set, which lives in
 // dev-seed. Moving it to a library is a code move, not done here.
 // eslint-disable-next-line @nx/enforce-module-boundaries
 import {
@@ -188,7 +188,7 @@ describe('browse API over the dev dataset', () => {
         thumbnailWidth: 360,
         thumbnailHeight: 640,
         image: null,
-        textLength: 640,
+        textLength: 61,
         themes: [
           { id: themeId('faith'), name: 'Faith' },
           { id: themeId('healing'), name: 'Healing' },
@@ -220,12 +220,12 @@ describe('browse API over the dev dataset', () => {
       });
       expect(w01.thumbnailWidth).toBeNull();
       expect(w01.durationSeconds).toBeNull();
-      expect(JSON.stringify(w01)).not.toContain('image-01.webp');
+      expect(JSON.stringify(w01)).not.toContain('.webp');
       for (const card of data)
         expect(card.textLength).toBeGreaterThanOrEqual(200);
     });
 
-    it('bounds every excerpt; the 4,800-character description is cut at a word', async () => {
+    it('bounds every excerpt; the 4,800-character text is cut at a word', async () => {
       const { data } = await page('/v1/stories?limit=50');
       for (const card of data)
         expect([...card.excerpt].length).toBeLessThanOrEqual(241);
@@ -352,10 +352,27 @@ describe('browse API over the dev dataset', () => {
     const search = async (q: string, extra = '') =>
       (await walk(`q=${encodeURIComponent(q)}${extra}`)).ids;
 
-    it('finds words in the title, description and text, by stem (REQ-BRW-033)', async () => {
+    it('finds words in the title and text, by stem (REQ-BRW-033)', async () => {
       expect(await search('skeleton')).toContain('seed_w06');
       // "panoramas" stems to "panorama" (snowball, English).
       expect(await search('panoramas')).toContain('seed_w04');
+    });
+
+    it('finds a video story by its text, which its page shows; no answer has a description (REQ-BRW-033, REQ-BRW-038, BWF1)', async () => {
+      const { ids } = await walk('format=video');
+      const video = approved.find((s) => s.id === 'seed_v01') as StoryFixture;
+      expect(ids).toContain(video.id);
+      const word = 'development';
+      expect(video.title.toLowerCase()).not.toContain(word);
+      expect(await search(word)).toContain(video.id);
+      const story = await (await get(`/v1/stories/${video.slug}`)).json();
+      expect(story).toMatchObject({ primaryFormat: 'video', body: video.body });
+      expect(story).not.toHaveProperty('description');
+      const card = (await page('/v1/stories?limit=50')).data.find(
+        (c) => c.id === video.id,
+      );
+      expect(card).not.toHaveProperty('description');
+      expect(card?.excerpt).toBe(video.body);
     });
 
     it.each([
@@ -409,7 +426,7 @@ describe('browse API over the dev dataset', () => {
           migrator,
           `CREATE type::record('story', $id) CONTENT {
              submitter: type::record('user', $person), slug: $id, title: 'test test test',
-             description: 'A test draft', body: $body, primaryFormat: 'written',
+             body: $body, primaryFormat: 'written',
              themeRefs: [] }`,
           {
             id: `draft-test-${i}`,
@@ -682,7 +699,7 @@ describe('browse API over the dev dataset', () => {
         expect(v01.thumbnailUrl).toBe(page.media[0].thumbnailUrl);
         const w01 = all.find((c) => c.id === 'seed_w01') as Card;
         expect(w01.image?.url).toMatch(
-          /^https:\/\/images-test\.b-cdn\.net\/dev-seed\/image-01\.webp\?token=HS256-/,
+          /^https:\/\/images-test\.b-cdn\.net\/stories\/seed_w01\/[0-9a-f]{32}\.webp\?token=HS256-/,
         );
         // Audio: the site's default audio thumbnail, a custom upload in the clip's folder.
         expect(all.find((c) => c.id === 'seed_a01')?.thumbnailUrl).toMatch(
@@ -775,7 +792,7 @@ describe('browse API over the dev dataset', () => {
         image: { url: string };
       };
       expect(written.image.url).toMatch(
-        /^https:\/\/images-test\.b-cdn\.net\/dev-seed\/image-01\.webp\?token=HS256-/,
+        /^https:\/\/images-test\.b-cdn\.net\/stories\/seed_w01\/[0-9a-f]{32}\.webp\?token=HS256-/,
       );
     });
 

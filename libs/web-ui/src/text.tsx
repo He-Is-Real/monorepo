@@ -25,7 +25,7 @@ const headingVariants = cva('', {
       /** The grey capitals over filters and list groups. */
       small:
         'text-xs font-semibold tracking-wide text-secondary-text uppercase',
-      /** The teal capitals above a page title or naming a section ("In their words"). */
+      /** The teal capitals above a page title or naming a section (Home's "Recently shared"). */
       eyebrow: 'text-sm font-semibold tracking-[0.2em] text-link uppercase',
     },
   },

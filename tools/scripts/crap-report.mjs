@@ -115,7 +115,7 @@
 // and names), bash-functions.mjs and bash-coverage.mjs (the same for bash), changes.mjs (the
 // pull-request section's diff and base), exceptions.mjs (the ceilings) and report.mjs
 // (annotations and markdown). This file runs the tests and joins them.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import {
   appendFileSync,
   chmodSync,
@@ -151,6 +151,10 @@ import {
 import { complexities, complexityLinter } from './crap-report/functions.mjs';
 import { ensureImage, IMAGE } from './crap-report/worker-machine-image.mjs';
 import { logLines, markdown } from './crap-report/report.mjs';
+import {
+  isServiceConfig,
+  runWithCoverage,
+} from './crap-report/vitest-coverage.mjs';
 
 export {
   at,
@@ -194,31 +198,6 @@ export {
 } from './crap-report/report.mjs';
 
 const repo = fileURLToPath(new URL('../..', import.meta.url));
-const NOT_SERVICES = ['apps/web/', 'libs/web-ui/'];
-const isService = (path) => !NOT_SERVICES.some((p) => path.startsWith(p));
-
-/** Runs one Vitest config with V8 coverage into dir; true when its tests passed. */
-function runWithCoverage(config, dir) {
-  const result = spawnSync(
-    'pnpm',
-    [
-      'exec',
-      'vitest',
-      'run',
-      '--config',
-      basename(config),
-      '--coverage.enabled',
-      '--coverage.provider=v8',
-      '--coverage.reporter=json',
-      `--coverage.reportsDirectory=${dir}`,
-      // Libraries sit outside the app's root; the report keeps only service source.
-      '--coverage.allowExternal',
-    ],
-    { cwd: join(repo, dirname(config)), stdio: 'inherit' },
-  );
-  return result.status === 0;
-}
-
 // The tests that run the bash in scope, run again with bash's trace on.
 const TRACED_TESTS = [
   'tools/scripts/tests/worker-os-image-cleanup.test.mjs',
@@ -227,6 +206,8 @@ const TRACED_TESTS = [
   'tools/scripts/tests/worker-shell-ca.test.mjs',
   'tools/scripts/tests/worker-shell-session.test.mjs',
   'tools/scripts/tests/media-worker-start.test.mjs',
+  'tools/scripts/tests/cloud-posture.test.mjs',
+  'tools/scripts/tests/worker-os-changed.test.mjs',
 ];
 const PREPARE_CHECK = 'infra/worker-os/checks/media-worker-prepare.sh';
 
@@ -342,7 +323,7 @@ async function withTraceFolder(dir, traced) {
  * dir/bash-coverage.json, which --skip-tests reuses. Without shfmt there are no bash rows, and a
  * failed run says so.
  */
-async function bash(coverageDir, skipTests) {
+export async function bash(coverageDir, skipTests) {
   if (!hasShfmt()) {
     return {
       functions: [],
@@ -400,7 +381,7 @@ async function main(argv) {
   const configs = globSync('{apps,libs}/*/vitest{,.integration}.config.mts', {
     cwd: repo,
   })
-    .filter(isService)
+    .filter(isServiceConfig)
     .sort();
   const runs = configs.map((config) => ({
     config,

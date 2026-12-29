@@ -9,6 +9,7 @@ import {
   newIdempotencyKey,
 } from '@/lib/api-user';
 import type { ThemeCategory, ThemeRef } from '@/lib/browse';
+import type { PublicStory } from '@/lib/public-stories';
 
 /**
  * The submit flow's calls to api-user (api-user.yaml), through web's one api-user client
@@ -18,8 +19,8 @@ import type { ThemeCategory, ThemeRef } from '@/lib/browse';
 /** The editable fields of a draft, as the flow holds them (strings, never null). */
 export interface StoryFields {
   title: string;
+  /** The story's one text: optional for a video or audio story. */
   body: string;
-  description: string;
   /** The optional first name; empty = "Anonymous". */
   bylineName: string;
   /** The chosen themes' ids. */
@@ -29,7 +30,6 @@ export interface StoryFields {
 export const EMPTY_FIELDS: StoryFields = {
   title: '',
   body: '',
-  description: '',
   bylineName: '',
   themeIds: [],
 };
@@ -44,7 +44,6 @@ export interface MyStory {
   version: number;
   status: string;
   title: string;
-  description: string;
   body: string | null;
   bylineName: string | null;
   primaryFormat: StoryFormat;
@@ -56,6 +55,8 @@ export interface MyStory {
   media: OwnMedia[];
   /** A written story's image or an audio story's picture (M2 plan PR 10), signed for its owner. */
   image: StoryPicture | null;
+  /** Its file's transcript, on GetStory only (REQ-TRN-026); null when it has none. */
+  transcript?: PublicStory['transcript'];
   themes: ThemeRef[];
   submittedAt: string | null;
   approvedAt?: string | null;
@@ -179,12 +180,11 @@ export interface CommandResult {
   version: number;
 }
 
-/** The fields as the server stores them: trimmed, blank first name = none. */
+/** The fields as the server stores them: title and first name trimmed, a blank body = none. */
 export function normalise(f: StoryFields): StoryFields {
   return {
     title: f.title.trim(),
-    body: f.body,
-    description: f.description.trim(),
+    body: f.body.trim() ? f.body : '',
     bylineName: f.bylineName.trim(),
     themeIds: [...f.themeIds],
   };
@@ -194,7 +194,6 @@ export function fieldsOf(story: MyStory): StoryFields {
   return normalise({
     title: story.title,
     body: story.body ?? '',
-    description: story.description,
     bylineName: story.bylineName ?? '',
     themeIds: story.themes.map((t) => t.id),
   });
@@ -217,7 +216,7 @@ export function mergePatch(
   const patch: Record<string, unknown> = {};
   for (const k of Object.keys(n) as (keyof StoryFields)[]) {
     if (sameField(n, saved, k)) continue;
-    patch[k] = k === 'bylineName' ? n.bylineName || null : n[k];
+    patch[k] = k === 'bylineName' || k === 'body' ? n[k] || null : n[k];
   }
   return patch;
 }
@@ -244,7 +243,6 @@ function isMyStory(data: unknown, id: string): data is MyStory {
     STATUSES.includes(s.status as string) &&
     FORMATS.includes(s.primaryFormat as StoryFormat) &&
     isText(s.title) &&
-    isText(s.description) &&
     isTextOrNull(s.body) &&
     isTextOrNull(s.bylineName) &&
     Array.isArray(s.themes) &&
@@ -420,9 +418,8 @@ export function shareApi(api: ApiUser) {
           body: {
             title: n.title,
             primaryFormat: format,
-            // A video or audio story's text is optional: none until it has some.
-            body: format === 'written' || n.body.trim() ? n.body : null,
-            description: n.description,
+            // A video or audio story's body is optional: left out until it has some.
+            body: n.body || undefined,
             bylineName: n.bylineName || null,
             themeIds: n.themeIds,
           },

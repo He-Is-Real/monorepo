@@ -12,7 +12,7 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // The share page's text limits count characters as api-user and the database do (code points:
 // an emoji is one), not UTF-16 units as a field's maxLength does. Only what is typed or pasted
 // is cut to the room left, never the text around it, and a word being composed (an
-// other-language keyboard) only once it is chosen. The first name, the description and the story
+// other-language keyboard) only once it is chosen. The first name and the story
 // text; the title's are in share.e2e.ts.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
@@ -46,7 +46,6 @@ async function person(
           })
         ).json()
       ).data as {
-        description: string;
         body: string;
         bylineName: string | null;
       }[],
@@ -107,7 +106,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('an emoji counts as one character in the first name, the description and the story text, as the server counts it (REQ-SHR-002, REQ-SHR-036, REQ-SHR-037)', async ({
+  test('an emoji counts as one character in the first name and the story text, as the server counts it (REQ-SHR-002, REQ-SHR-036, REQ-SHR-037)', async ({
     page,
     request,
   }) => {
@@ -123,15 +122,11 @@ test.describe('behaviour', () => {
     await step(page, 'Add some details');
     await firstName(page).fill(EMOJI.repeat(81));
     await expect(firstName(page)).toHaveValue(EMOJI.repeat(80));
-    const description = page.getByLabel(/Brief description/);
-    await description.fill(EMOJI.repeat(5001));
-    await expect(description).toHaveValue(EMOJI.repeat(5000));
     await saved(page);
     expect(await me.stories()).toMatchObject([
       {
         body: EMOJI.repeat(10_000),
         bylineName: EMOJI.repeat(80),
-        description: EMOJI.repeat(5000),
       },
     ]);
   });

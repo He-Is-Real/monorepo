@@ -8,6 +8,7 @@ variables {
   allowed_locations    = ["in:gb-locations"]
   log_storage_location = "europe-west2"
   admins               = ["user:joel@heisreal.today"]
+  notice_emails        = ["info@heisreal.today"]
 }
 
 run "uk_only" {

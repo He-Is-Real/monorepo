@@ -1,0 +1,14 @@
+# zizmor's accepted findings (.github/workflows/security-scan.yml). Each one only with evidence
+# that it does not affect us, by file and line; when the line moves, the finding comes back and
+# is checked again.
+rules:
+  dangerous-triggers:
+    ignore:
+      # workflow_run follows only "Release Images" on main: images.yml runs on pushes to main and
+      # nothing else, so no pull request's code or artifacts ever start the deploy.
+      - tofu-apply.yml:73
+  template-injection:
+    ignore:
+      # matrix.shard and strategy.job-total are the fixed list [1..6] in ci.yml itself, not input
+      # from outside.
+      - ci.yml:325

@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
   Card,
@@ -58,6 +59,9 @@ export function AdminLimits({ apiAdminUrl }: { apiAdminUrl?: string }) {
   );
 }
 
+/** What failed, when the limits can't be shown. */
+const LOAD_FAILED = 'The limits couldn’t be loaded.';
+
 function Limits({ client }: { client: ApiUser }) {
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [saved, setSaved] = useState(false);
@@ -67,17 +71,23 @@ function Limits({ client }: { client: ApiUser }) {
     const mine = ++load.current;
     setLoaded({ status: 'loading' });
     client.get<Settings>('/v1/admin/submission-settings').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', settings: data }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(reference), LOAD_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LOAD_FAILED),
+          });
       },
     );
   }, [client]);
@@ -206,7 +216,10 @@ function LimitsForm({
       setStatus(
         err instanceof StaleVersion
           ? { kind: 'stale' }
-          : { kind: 'error', message: problemText(err) },
+          : {
+              kind: 'error',
+              message: staffProblem(err, 'The limits couldn’t be saved.'),
+            },
       );
     }
   }

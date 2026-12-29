@@ -148,7 +148,7 @@ function availableAtOf(message: string): string | undefined {
 
 /**
  * The database's refusals as problems (409 unless said), each with a stable code the web turns
- * into plain words (Joel, 2026-11-09: never codes to people). Anything else is thrown as it is.
+ * into plain words. Anything else is thrown as it is.
  */
 export function decisionProblem(err: unknown): unknown {
   if (err instanceof HttpException) return err;

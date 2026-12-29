@@ -22,7 +22,7 @@ images:
     newName: ghcr.io/he-is-real/surrealdb
     newTag: v3.2.4-jwt11@sha256:72921e733c0598223df14b8329a2c842ec54e2adf828639954d959307c7e7ed7
   - name: google/cloud-sdk
-    newTag: 586.0.0-slim@sha256:cfca8415b7ce1abccf4c7a1a9c78b4da2c3718ac668806480a4471cb052e1ca9
+    newTag: 591.0.0-slim@sha256:b38f2881552c3054d140c8eeb4ad88bdc0eb4deeeb38507c5dac1403adc3ee64
 configMapGenerator:
   # The identity-check sidecar's script (statefulset.yaml). Hash suffix kept: a new script
   # renames it, which changes the pod template and restarts the pod.

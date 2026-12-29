@@ -1,9 +1,9 @@
 # Worker machines: the operating system
 
-The worker machines are always-on computers at the church that run background jobs. This page
-covers their operating system: what it is, where its parts run, how a disk file for a Raspberry Pi or
-a PC is made and written, how a machine updates itself, how it enrols itself and keeps a worker
-certificate, how a developer or an agent opens a shell on one, and the media worker they carry: the
+The worker machines are always-on Raspberry Pis at the church that run background jobs. A PC image
+follows the Pi's, for tests on a developer's own PC only (SFD-9). This page covers their operating
+system: what it is, where its parts run, how a disk file for a Raspberry Pi or a PC is made and
+written, how a machine updates itself, how it enrols itself and keeps a worker certificate, how a developer or an agent opens a shell on one, and the media worker they carry: the
 Pi runs it from power-on with transcription on; a PC carries it but runs it only when a person
 starts it (CWA-44).
 
@@ -37,14 +37,19 @@ One build file, `infra/worker-os/Containerfile`, makes two bootc images (CWA-29,
 | `ghcr.io/he-is-real/worker-os-pc` | 64-bit Intel and AMD PCs (`linux/amd64`)   |
 | `ghcr.io/he-is-real/worker-os-pi` | the Raspberry Pi 4 Model B (`linux/arm64`) |
 
-Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). A
-machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
+Both start from Fedora's standard bootc base as shipped, pinned by digest (CWA-1, CWB-1, CWB-3). The
+PC image follows the Pi's: the same build file, base and worker image digest. It is only for tests on
+a developer's own PC and never goes on a church machine (SFD-9).
+
+A machine runs the image whole and replaces it whole to update (CWA-13). On top of the base, from
 `infra/worker-os/rootfs/`:
 
 - **Clock** (CWA-28): chronyd sets the clock from the internet at every start, stepping it straight
   to the right time. A unit that needs the time says `Requires=time-sync.target` and
   `After=time-sync.target`; that target waits, with no time limit, until the clock is set. If
-  setting it fails (chronyd not running, say), the target fails and those units stay stopped.
+  setting it fails (chronyd not running, say), the target fails and those units stay stopped. The
+  media worker and the certificate agent check the target themselves instead, and try again by
+  themselves (every minute and every 30 seconds).
   While the clock is not set, from 5 minutes after start and then every 30 minutes, the journal
   gets the warning "worker-os: cannot get internet time; updates and jobs wait until the clock is
   set from the internet" (CWA-35); `journalctl -t worker-os` shows it. It means the network blocks
@@ -102,9 +107,17 @@ machine runs the image whole and replaces it whole to update (CWA-13). On top of
   disk's first partition.
 
 The workflow `.github/workflows/worker-os.yml` builds, in order, the worker image (only when its
-inputs changed: `apps/media-worker/`, the libraries it imports, the lockfile), then both system
-images, then both disk files, on each pull request that touches them, and keeps the files as that
-run's artifacts for 7 days. Each platform builds on a runner of its own processor, and the worker
+files changed), then both system images, then both disk files, on each pull request that changes
+them, and keeps the files as that run's artifacts for 7 days. Such a pull request can't merge until
+those builds and tests pass: its last job, `worker-os`, is a check the ruleset `protect-main`
+requires. It starts on every pull request and passes at once when nothing the images build changed,
+so other pull requests don't wait for a build; a failed, cancelled or skipped build fails it. By itself, a change to the lockfile, a
+shared library or the workspace's settings builds nothing unless it changes a file the images copy:
+the workflow's first job makes those files before and after the change and compares them
+(`tools/scripts/worker-os-changed.sh`). When it can't tell, everything is built. On main it compares
+with the run before; if that one didn't succeed, everything is built. An old run that
+builds images stops before it moves a `dev` tag when a newer run has finished, so re-run only the
+newest. Each platform builds on a runner of its own processor, and the worker
 image is tested there before anything uses it (its recogniser on a spoken sentence, its ffmpeg on
 a picture video). A pull request's system images name the published `dev` worker by digest, not
 the worker it built, so its disk files are made exactly as a merge makes them; first,
@@ -202,12 +215,14 @@ flowchart TB
     script[Linux only: tools/scripts/worker-disk.sh]
     vm[The PC image as a virtual machine]
   end
+  subgraph devpc[A developer's own PC, tests only]
+    pc[PC: worker-os-pc, worker stopped]
+  end
   subgraph google[Google Cloud, London]
     enrolsvc[Cloud Run: worker-enrol]
     signersvc[Cloud Run: cert-signer]
   end
   subgraph church[Church]
-    pc[PC: worker-os-pc, worker stopped]
     pi[Raspberry Pi 4: worker-os-pi on a card or USB SSD, worker running]
   end
   worker_amd -- one index for both --> registry
@@ -349,10 +364,12 @@ How it is put together:
   (`bootc install --bound-images stored`): the copy refuses with "Digest of source image's manifest would not
   match destination reference", or, for a platform's own digest, "would require changing layer
   representation". That is why the disk script pulls (`tools/scripts/worker-bound-images.sh`).
-- On the Pi, `media-worker.path` starts it once enrolment has written
-  `/var/lib/worker-identity/environment`. A PC's image does not enable that path.
-- Before each start, `/usr/libexec/worker-os/media-worker-prepare` (as root) waits for the
-  enrolment, the clock and an in-date certificate, then copies only the worker certificate and its
+- On the Pi, `media-worker.path` starts it, through `media-worker-start.service`, once enrolment has
+  written `/var/lib/worker-identity/environment`. A PC's image does not enable that path. The path never
+  names the worker's own unit: systemd would then start a stopped worker again at once.
+- Before each start, the unit waits for the clock check and refuses to go on when the
+  clock is not set. Then `/usr/libexec/worker-os/media-worker-prepare` (as root) refuses without an
+  enrolment and an in-date certificate, and copies only the worker certificate and its
   key from the certificate agent's folder into `/run/media-worker/identity`, in memory. It reads
   them as the agent's account and never through a symlink, so that account can never make root
   copy a file it could not read itself. It writes the worker's settings from what the machine
@@ -368,8 +385,9 @@ How it is put together:
   empty network namespace) and none of the worker's settings. Job send-back counts are kept in
   `/var/lib/media-worker`. The container may use up to 90% of the machine's memory; it is slowed
   from 80%, and stopped before the agent or the shell in a shortage.
-- Anything that stops it (a failed start included) starts it again a minute later, for as long as
-  it takes.
+- A worker that stops, or fails while starting, starts again a minute later, for as long as it takes.
+  A clock that is not set counts as a failed start, on both machines. `systemctl stop media-worker`
+  ends the tries too.
 
 The commands, at the machine's console or through `tools/scripts/worker-shell.sh <machine> '<command>'`:
 
@@ -382,7 +400,7 @@ The commands, at the machine's console or through `tools/scripts/worker-shell.sh
 | Turn transcription on and (re)start it | `sudo mkdir -p /run/systemd/system/media-worker.service.d && printf '[Service]\nEnvironment=TRANSCRIBE_ENABLED=true\n' \| sudo tee /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` |
 | Back to the image's default            | `sudo rm /run/systemd/system/media-worker.service.d/transcribe.conf && sudo systemctl daemon-reload && sudo systemctl restart media-worker` (a restart of the machine also does it: `/run` is in memory)                                                              |
 | Restart it                             | `sudo systemctl restart media-worker`                                                                                                                                                                                                                                 |
-| Stop it (both machines)                | `sudo systemctl stop media-worker.path media-worker`. The path first, or on the Pi it starts the worker again. The Pi starts it again at its next restart; a PC stays stopped                                                                                         |
+| Stop it (both machines)                | `sudo systemctl stop media-worker`. The Pi starts it again at its next restart; a PC stays stopped                                                                                                                                                                    |
 
 On the Pi, the same "transcription on" command with `false` turns it off until the next restart.
 While a PC's worker runs with transcription on, it and the Pi share transcribe jobs, first come
@@ -393,12 +411,13 @@ first served: to reproduce a bug on the PC with a given job, stop the Pi's worke
 | What you see                                                                                     | Means, and what to do                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `systemctl status media-worker` says "inactive (dead)" on a PC                                   | As it should be (CWA-44); start it by hand above.                                                                                                                                        |
+| "media-worker: the clock is not set yet" every minute                                            | The machine cannot set its clock ("What is built", Clock). The worker starts by itself within a minute of the clock being set.                                                           |
 | "media-worker: not enrolled yet" every minute                                                    | Not enrolled ("Enrolment"). It starts by itself within a minute of enrolment.                                                                                                            |
 | "media-worker: the certificate is out of date"                                                   | The machine was off longer than the certificate lasts; the agent enrols again by itself (`journalctl -u worker-identity`), and the worker starts within a minute after.                  |
 | "media-worker: refusing /var/lib/worker-identity/…: not a regular file owned by worker-identity" | Something other than the agent changed its folder. Do not fix the file by hand: write the disk file again and enrol again (CWA-12).                                                      |
 | "this image has no media worker settings for prod"                                               | Only dev has settings in the image so far.                                                                                                                                               |
 | podman says the image is not known                                                               | bootc did not put the worker image in its store. `sudo podman --storage-opt=additionalimagestore=/usr/lib/bootc/storage images` lists what it holds; the next update downloads it again. |
-| The worker stops during start-up, before its `started` line                                      | Its last log line's `code` says why: a setting, Google's sign-in, or the recogniser missing (`docs/runbooks/media.md`, "Running the media worker").                                      |
+| The worker stops during start-up, before its `started` line                                      | Its `stopped` line says why: `code` names a wrong setting or what the worker was doing; `error`, `http` and `detail` (the Google service) describe a failure that isn't ours.            |
 
 ## Program images are removed when unused
 
@@ -449,7 +468,7 @@ instead. For a local worker, the disk script has `bootc install` copy it from ro
 ```bash
 pnpm nx run media-worker:prune
 podman build -f apps/media-worker/image/Containerfile -t localhost/media-worker:test apps/media-worker
-apps/media-worker/recogniser/smoke-test.sh --worker localhost/media-worker:test
+apps/media-worker/recogniser/smoke-test.sh localhost/media-worker:test
 MEDIA_WORKER_IMAGE=localhost/media-worker:test pnpm nx run media-worker:image-test
 podman save localhost/media-worker:test | sudo podman load
 sudo podman build --platform linux/amd64 --build-arg MEDIA_WORKER_IMAGE=localhost/media-worker:test \
@@ -526,7 +545,7 @@ Each image published from main has a public pre-release on the repository's rele
 
 | File                  | For                                                |
 | --------------------- | -------------------------------------------------- |
-| `worker-os-pc.img.xz` | a 64-bit Intel or AMD PC's disk or USB stick       |
+| `worker-os-pc.img.xz` | a developer's own 64-bit Intel or AMD PC (SFD-9)   |
 | `worker-os-pi.img.xz` | a Raspberry Pi 4 Model B's microSD card or USB SSD |
 
 Take the newest. Its notes name the image digests it was built from. No sign-in is needed; on the
@@ -980,7 +999,6 @@ Axiom, 30 days, like every service ([logs.md](logs.md)): the request event with
 - Refusing an image that CI did not sign.
 - The heartbeat.
 - The alert when a machine's renewal is refused because another copy of its key enrolled.
-- The installer stick for PCs.
 - Health checks that put back the previous image by themselves after a bad update. Until then a bad
   image is put back by choosing the older entry in GRUB's menu, or by writing the disk file again.
 - Media worker settings for production: the image has dev's only

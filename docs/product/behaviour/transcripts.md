@@ -2,7 +2,7 @@
 
 Who: the system (the transcript step on the worker machine), Visitor, Signed-in person, Moderator.
 Data: a story file's transcript (`storyFile.transcript`) and captions (`storyFile.captions`); the transcript step is `apps/media-worker/src/transcript-rules.ts`.
-Next id: REQ-TRN-028
+Next id: REQ-TRN-029
 
 The transcript step turns the speech recognition's timed segments into the transcript. Its rules are the lines under "The transcript step", and `apps/media-worker/src/transcript-rules.spec.ts` fails when they and the code differ: each rule's exact words, the fillers, the languages, every number and the set of rule ids. Change both in one pull request.
 
@@ -27,8 +27,8 @@ These rules are revisited when more stories come through.
 ## Where the transcript and captions go
 
 - **REQ-TRN-010** When a person sends a video or audio story for review, the system transcribes its file once the video host has processed it. [TC4]
-- **REQ-TRN-026** When a new upload arrives for a story's video or audio file that has a transcript or is being transcribed, the system deletes its transcript and captions and transcribes the new upload, whatever the story's state. Words of the older upload that come later are not stored. [MA3]
-- **REQ-TRN-027** When the video host processes the same upload again, or its notice of an upload comes late or more than once, the file keeps its transcript and captions. [MA3]
+- **REQ-TRN-027** When a new upload arrives for a story's video or audio file that has a transcript or is being transcribed, the system deletes its transcript and captions and transcribes the new upload, whatever the story's state. Words of the older upload that come later are not stored. [MA3]
+- **REQ-TRN-028** When the video host processes the same upload again, or its notice of an upload comes late or more than once, the file keeps its transcript and captions. [MA3]
 - **REQ-TRN-011** Nobody edits a transcript, neither the person nor a Moderator; only transcribing the file again changes it. [TC5]
 - **REQ-TRN-012** While a published story uses a video or audio file, everyone can read that file's transcript on the story page, as one of the parts REQ-ACS-012 lets everyone see. [TC3]
 - **REQ-TRN-013** When the system transcribes a file, it stores captions keeping every word, as WebVTT in the one language detected, with the file's transcript; the video host's own transcription stays off. [TC16]
@@ -39,6 +39,8 @@ These rules are revisited when more stories come through.
 - **REQ-TRN-014** A story page with a transcript shows a "Transcript" button beside Share, closed at first; on wide screens it opens beside the player and on phones under it. Each paragraph's time plays the story from there, and the paragraph playing now is shaded. [TC1]
 - **REQ-TRN-020** A story page's transcript starts with the line "Made automatically from the video. It may contain mistakes.", saying "from the recording" instead of "from the video" for an audio story. [TC10]
 - **REQ-TRN-024** When a story's video or audio file has a transcript and can be played, its review page shows the same "Transcript" button and panel as the story page (REQ-TRN-014, REQ-TRN-020). With no transcript there is no button. [MA3]
+- **REQ-TRN-026** When a story's video or audio file has a transcript and can be played, its owner's preview page shows the same "Transcript" button and panel as the story page (REQ-TRN-014, REQ-TRN-020). With no transcript there is no button, and the person can still preview and send the story. [ASF1]
+  Example: a preview opened before the transcript is ready shows the button after a reload.
 - **REQ-TRN-015** While the video or audio file a story uses has no transcript, a Moderator can't approve the story and reads "The transcript is still being made. Try again in a few minutes."; an Admin may Approve anyway (REQ-MOD-091). [TC21]
   Not: a written story, which has no transcript to wait for, or a published one, which stays published.
 - **REQ-TRN-025** When a file's transcript can't be made (for example it has no speech), a Moderator who tries to approve its story reads "The transcript couldn't be made, so only an Admin can approve it." [TC21]

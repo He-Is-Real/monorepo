@@ -61,9 +61,8 @@ const videoDraft = (ready: boolean, over: Record<string, unknown> = {}) => ({
       id: 'v1',
       title: 'My video',
       primaryFormat: 'video',
-      body: null,
+      body: 'How I found hope',
       bylineName: 'Ann',
-      description: 'How I found hope',
       themeIds: ['healing'],
       videoId: VIDEO_ID,
       uploaded: true,
@@ -72,6 +71,22 @@ const videoDraft = (ready: boolean, over: Record<string, unknown> = {}) => ({
     },
   ],
 });
+
+/** A video story sent for review, processed and transcribed. */
+const transcribed = (over: Record<string, unknown> = {}) =>
+  videoDraft(true, {
+    status: 'pending',
+    submittedAt: '2026-06-01T10:00:00.000Z',
+    transcript: [
+      { startMs: 0, text: 'The first paragraph of a made-up transcript.' },
+      { startMs: 5200, text: 'The second paragraph, said by nobody.' },
+    ],
+    ...over,
+  });
+const PREVIEW = `${WEB_SIGNED_IN_URL}/account/stories/v1/preview`;
+const transcriptButton = (page: Page) =>
+  page.getByRole('button', { name: 'Transcript', exact: true });
+const transcriptPanel = (page: Page) => page.locator('[data-transcript]');
 
 const step = (page: Page, name: string) =>
   expect(
@@ -136,6 +151,35 @@ test.describe('the preview page fits every screen', () => {
       );
     });
   }
+
+  test('with a transcript, its button opens the panel beside the player on wide screens and under it on phones (REQ-TRN-026)', async ({
+    page,
+    request,
+  }, info) => {
+    await person(page, request, transcribed());
+    await page.goto(PREVIEW);
+    const button = transcriptButton(page);
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(transcriptPanel(page)).toBeHidden();
+    await expectNoHorizontalOverflow(page);
+
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(transcriptPanel(page)).toBeVisible();
+    const player = await page.locator('[data-player]').boundingBox();
+    const opened = await transcriptPanel(page).boundingBox();
+    if (!player || !opened) throw new Error('not shown');
+    if ((page.viewportSize()?.width ?? 0) >= 1024) {
+      expect(opened.x).toBeGreaterThanOrEqual(player.x + player.width);
+    } else {
+      expect(opened.y).toBeGreaterThanOrEqual(player.y + player.height);
+    }
+    await expectNoHorizontalOverflow(page);
+    await expectAllTargets(page);
+    await shots(page, info.project.name, 'light', 'own-preview-transcript', {
+      signedIn: true,
+    });
+  });
 });
 
 test.describe('behaviour', () => {
@@ -326,6 +370,63 @@ test.describe('behaviour', () => {
     await expect(page.locator('[data-preview-gone]')).toContainText(
       'This story isn’t available.',
     );
+  });
+
+  test('the preview’s transcript says it was made automatically, and a paragraph’s time plays the story from there (REQ-TRN-026)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, transcribed());
+    await page.goto(PREVIEW);
+    await transcriptButton(page).click();
+    await expect(transcriptPanel(page)).toContainText(
+      'Made automatically from the video. It may contain mistakes.',
+    );
+    await expect(transcriptPanel(page)).toContainText(
+      'The second paragraph, said by nobody.',
+    );
+    await page.getByRole('button', { name: 'Play from 0:05' }).click();
+    // Shaded once the player has started there.
+    await expect(
+      transcriptPanel(page).locator('li[aria-current="true"]'),
+    ).toContainText('The second paragraph');
+  });
+
+  test('with no transcript the preview has no button and shows the story as before; one that arrives later shows on a reload (REQ-TRN-026)', async ({
+    page,
+    request,
+  }) => {
+    let arrived = false;
+    await page.route('**/v1/account/stories/v1', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      const json = await response.json();
+      return route.fulfill({
+        response,
+        json: arrived ? json : { ...json, transcript: null },
+      });
+    });
+    await person(page, request, transcribed());
+    await page.goto(PREVIEW);
+    await expect(page.locator('iframe[title="Video: My video"]')).toBeVisible();
+    await expect(page.locator('article')).toContainText('Sent for review');
+    await expect(transcriptButton(page)).toHaveCount(0);
+    await expect(transcriptPanel(page)).toHaveCount(0);
+
+    arrived = true;
+    await page.reload();
+    await expect(transcriptButton(page)).toBeVisible();
+  });
+
+  test('a transcript whose video can’t be played yet shows no button (REQ-TRN-026)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, transcribed({ processing: 'processing' }));
+    await page.goto(PREVIEW);
+    await expect(page.locator('[data-preview-later]')).toBeVisible();
+    await expect(transcriptButton(page)).toHaveCount(0);
+    await expect(transcriptPanel(page)).toHaveCount(0);
   });
 
   test('the steps at the top go back at once, and forward only as far as the steps are complete (REQ-SHR-005, REQ-SHR-006, REQ-SHR-007)', async ({

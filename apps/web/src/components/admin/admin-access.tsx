@@ -1,25 +1,15 @@
 'use client';
 
-import { ourSideMessage } from '@/lib/api-user';
 import { TryAgainLaterNotice } from '@/components/errors/try-again-later';
-import { withReference } from '@/components/errors/problem';
-import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import {
   readAccount,
   useAccountState,
 } from '@/components/auth/account-bootstrap';
-import {
-  type Account,
-  type ApiUser,
-  ApiUserProblem,
-  apiUser,
-  isSystemError,
-  NotSignedIn,
-} from '@/lib/api-user';
+import { SiteLink } from '@/components/nav/site-link';
+import { type Account, type ApiUser, apiUser } from '@/lib/api-user';
 import { usePersonalSession } from '@/lib/personal-session';
-import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
 import { Card, Text } from '@heisreal/web-ui';
 
 type Role = Account['role'];
@@ -95,24 +85,6 @@ export function useStaffNavLinks(): {
 }
 
 /**
- * What to tell an admin when api-admin refused what they sent (an input refusal's own message,
- * `isInputRefusal`), or `ourSideMessage` for anything else ("We couldn't reach…" when there was no
- * answer; otherwise only `TRY_AGAIN_LATER`, Joel 2026-11-09), with its reference line
- * (every error has one).
- */
-export const problemText = (err: unknown): ReactNode =>
-  withReference(problemWords(err), err);
-
-function problemWords(err: unknown): string {
-  if (err instanceof NotSignedIn) return 'You’re signed out. Sign in again.';
-  if (err instanceof ApiUserProblem && !isSystemError(err)) {
-    const field = err.problem.errors?.[0]?.message;
-    return field ?? err.problem.detail ?? TRY_AGAIN_LATER;
-  }
-  return ourSideMessage(err);
-}
-
-/**
  * Links to the staff pages the person's role may use (none until their role is known), centred
  * (Joel 2026-11-20). The row keeps its height meanwhile, so the page doesn't jump when the links appear.
  */
@@ -125,7 +97,7 @@ export function AdminNav() {
         {ADMIN_PAGES.filter((p) => atLeast(role, p.min)).map((p) => (
           <li key={p.href}>
             {/* eslint-disable @heisreal/web-ui/no-text-look -- the staff pages' menu keeps its own links, as the site's menus do (round 3) */}
-            <Link
+            <SiteLink
               href={p.href}
               aria-current={here === p.href ? 'page' : undefined}
               className="group relative inline-flex min-h-11 min-w-11 items-center text-foreground underline-offset-4 after:absolute after:inset-x-0 after:bottom-1 after:h-0.5 after:bg-brand after:opacity-0 hover:underline aria-[current=page]:after:opacity-100 aria-[current=page]:hover:no-underline"
@@ -142,7 +114,7 @@ export function AdminNav() {
                   {p.label}
                 </span>
               </span>
-            </Link>
+            </SiteLink>
             {/* eslint-enable @heisreal/web-ui/no-text-look */}
           </li>
         ))}

@@ -1,6 +1,6 @@
 # OpenTofu
 
-**Every cloud change goes through OpenTofu, including proofs of concept** (OpenTofu 1.13.2,
+**Every cloud change goes through OpenTofu, including proofs of concept** (OpenTofu 1.13.13,
 never Terraform; the directory keeps its name). No console clicks or ad-hoc `gcloud … create`.
 Anything created by hand gets adopted with an `import` block. Read-only `gcloud`/`kubectl`
 commands are fine. Exceptions: the Clerk instance's settings (`infra/clerk`) and
@@ -14,7 +14,7 @@ Background and decisions (project docs, `context/research/`): `terraform-state-o
 
 ```
 modules/
-  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses
+  bootstrap/   project, APIs, state bucket, KMS keys, CI identities (keyless), budget, Bunny account key secret, log bucket (London) and its filter for search addresses, the audit log of reads, the posture scan's identity and results bucket
   org/         organisation-wide UK settings and the roles to set them (live/org only; its README)
   gcp/         network, Artifact Registry, GKE Autopilot, secrets, backups, Cloud Run, dev-seed Job (dev), media ready's Pub/Sub
   cluster/     inside GKE: External Secrets Operator, SurrealDB (Kustomize overlay), migrations
@@ -114,6 +114,7 @@ are immutable. `apps-scratch` keeps the 15 newest builds per service and deletes
 | `snapshot-images.yml`       | **manual** Run workflow, any branch                        | `ci-snapshot-pusher`: only that workflow                                                                                     | Pushes to `apps-scratch`                       |
 | `reset-dev-data.yml`        | **manual** Run workflow, `main`                            | `ci-dev-seeder`: only this and `dev-behavioural-tests.yml`, dispatched on `main`                                             | Starts the dev-seed Job (dummy data, no apply) |
 | `dev-behavioural-tests.yml` | **manual** Run workflow, `main`                            | `ci-dev-seeder` for the reset job; `ci-dev-tester` for the test job: only this workflow, dispatched on `main`                | Resets dev data, then tests the dev URLs       |
+| `cloud-posture.yml`         | weekly (Monday 05:43 UTC) and Run workflow, `main`         | `ci-posture-scan`: only this workflow, on `main` ([Posture scan](#posture-scan))                                             | No: adds results to `heisreal-dev-posture`     |
 
 All keyless (Workload Identity Federation, limited to this repository's ID; forks get nothing).
 The repository is public, so **Actions logs, summaries and artifacts are world-readable**
@@ -159,10 +160,10 @@ required reviewer; `tofu-drift.yml` still plans unattended.
   job waits for it beside the plans, so the wait mostly overlaps them; every
   apply job and wave 1's stages need it (`tools/scripts/tests/tf-apply-order.test.mjs`). If CI
   failed (say a flaky test), nothing applies and the run is red: re-run CI's failed jobs, and once
-  it's green dispatch "OpenTofu apply". If CI was cancelled because `main` moved on, the newer
-  run deploys.
+  it's green dispatch "OpenTofu apply". If `main` moved on
+  meanwhile, the run applies nothing and the newer run deploys.
 - **Two waves.** Wave 1: gcp, bunny, stripe and axiom plan in parallel; if any changes, `go-1`
-  checks the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
+  checks, once CI has finished, that the run is still `main`'s newest, then each applies their saved plans, **bunny first**: gcp applies
   once bunny applied or had no changes (bunny grants gcp's services access to keys they read at
   start-up, e.g. api-user's link-signing keys; a failed bunny plan or apply holds gcp back, and
   wave 2 with it, until a dispatched run; `tools/scripts/tests/tf-apply-order.test.mjs`). Wave 2: cluster, cloudflare (and images)
@@ -259,6 +260,7 @@ kubectl -n database get secrets --as "$P"                                       
 | `ci-snapshot-pusher`          | `snapshot-images.yml` (manual, any branch)                               | push to `apps-scratch`                                                                                                                                                                                                                                                                        |
 | `ci-dev-seeder`               | `reset-dev-data.yml`, `dev-behavioural-tests.yml` (dispatched on `main`) | run and watch the `dev-seed` Cloud Run Job only (granted on that Job by the gcp root): no overrides, no secrets, no logs                                                                                                                                                                      |
 | `ci-dev-tester`               | `dev-behavioural-tests.yml` (dispatched on `main`)                       | read the two staff test accounts' addresses, `test-moderator-email` and `test-admin-email` (granted on those secrets only by the gcp root)                                                                                                                                                    |
+| `ci-posture-scan`             | `cloud-posture.yml` (scheduled or dispatched on `main`); developers      | the project's settings and IAM policies (`postureReader`, `modules/bootstrap/posture.tf`): no secret values, objects, logs, state, table rows or cluster contents; add (never read or replace) objects in `heisreal-dev-posture`                                                              |
 
 The gates are CEL expressions over GitHub's OIDC claims (`modules/bootstrap/*.cel.tftpl`, tested
 with claim fixtures in `modules/bootstrap/tests/`): ref, workflow file and event. In dev,
@@ -277,6 +279,27 @@ the `production` environment (its manual approval).
   acting for their own services; its state is encrypted with `tofu-bunny`, which only developers
   and `tf-bunny` can use. Object names stay listable for the other CI identities, contents don't.
 
+## Posture scan
+
+Prowler checks the project's settings every Monday (`.github/workflows/cloud-posture.yml`,
+`tools/scripts/cloud-posture.sh`, `tools/prowler/`). Findings never fail the run. A scan that broke,
+checked nothing or left a setting unread does: a warning or error `tools/prowler/expected-errors.txt`
+doesn't name, or a MANUAL result for a check `tools/prowler/judgement-checks.txt` doesn't name. Results go
+only to `gs://heisreal-dev-posture` (London; one archive per run, kept a year): the logs and
+artifacts are public, so neither shows a finding. Only developers can read the bucket; tf-deployer's
+bucket role excludes it, as it does the state bucket.
+
+| Task                             | How                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Read the latest results          | `gcloud storage ls gs://heisreal-dev-posture/`, then `gcloud storage cp` the newest and open `posture.html` |
+| Run it now                       | Actions → "Cloud posture" → Run workflow on `main`                                                          |
+| Run it locally, as CI's identity | install with `cloud-posture.sh install`, then `prowler gcp --impersonate-service-account ci-posture-scan@…` |
+| Mute a false finding             | `tools/prowler/mutelist.yaml`, by exact resource, with reason and evidence; never a real one (PRIN-17)      |
+
+`ci-posture-scan`'s role lists exactly the calls Prowler makes. When an update needs another, the
+run fails on its permission error; add the permission to `posture.tf` if it reads settings only
+(`tests/posture_access.tftest.hcl` refuses the rest) and apply bootstrap.
+
 ## Dev data
 
 The `dev-seed` Cloud Run Job (`modules/gcp/dev_seed.tf`, app `apps/dev-seed`) resets the dev
@@ -286,11 +309,39 @@ database to the dummy dataset in one transaction. Dev only: `dev_seed` in the gc
 startup init creates only with `dev_seed_login`; its password is `surreal-dev-seed-password`.
 Starting the Job is an operation, not an infrastructure change: no apply. `ci-dev-seeder` may
 start it from "Reset dev data" and "Dev behavioural tests" on `main`, nothing else. Media were
-uploaded once by a developer (`apps/dev-seed/README.md`); the Job never talks to Bunny.
+uploaded once by a developer (`apps/dev-seed/README.md`). Each reset copies the dummy stories' pictures
+into the stories' folders in the images zone, so the Job reads `bunny-storage-password`.
 
 The Job also makes dev's two staff test accounts in Clerk (`modules/gcp/test_staff.tf`,
 `apps/dev-seed/README.md`, "Signing in as staff"). Their addresses are the secret: OpenTofu makes
 them, write-only. To change both, bump `test_staff_rotation`, apply, then run "Reset dev data".
+
+## Project defaults
+
+`modules/bootstrap/project_defaults.tf` turns on OS Login for the project and disables Google's two
+default service accounts: the Compute Engine one and the App Engine one. Nothing runs as them, so name
+an account on anything new that would otherwise use one, such as a Cloud Build build
+(`--service-account`). To undo it, set the account to `false` in `default_service_accounts_disabled` in
+`live/<env>/bootstrap/main.tf` and apply bootstrap locally. Removing its line leaves the account
+disabled: OpenTofu only forgets it.
+
+OpenTofu adopts the accounts and never makes or deletes one. If one is missing in Google Cloud, the plan
+fails and says what to do. A new environment lists an account only once Google has made it.
+
+## Who read what
+
+`modules/bootstrap/audit.tf` makes Google record each read of a secret's value or a stored file, and each
+use of a KMS key, with the identity that did it. Two reads of files name less: a signed link names the
+account that signed it, not who opened it, and Google hides the identity of a browser download made with a
+Google sign-in outside its console. To read the entries (needs `roles/logging.privateLogViewer` or owner):
+
+```sh
+gcloud logging read 'LOG_ID("cloudaudit.googleapis.com/data_access")
+  protoPayload.serviceName="secretmanager.googleapis.com"' --project heisreal-dev --freshness 1d \
+  --format 'table(timestamp, protoPayload.authenticationInfo.principalEmail, protoPayload.methodName, protoPayload.resourceName)'
+```
+
+Use `storage.googleapis.com` for files and `cloudkms.googleapis.com` for keys.
 
 ## Database on Spot
 
@@ -313,7 +364,7 @@ Scheduler starts it at 03:30 London time; both are in `europe-west2`, written ou
 - **Identities.** `housekeeping` runs the Job: it reads `surreal-housekeeping-password` (granted
   here), `bunny-stream-api-key` (granted by the bunny root's `stream_key_readers`, which accepts
   only this account and api-admin's) and `bunny-storage-password` (the bunny root's
-  `storage_password_readers`, the same: to delete the images-zone folders of stories that are gone; it gets the zone from
+  `storage_password_readers`, the same and dev's dev-seed: to delete the images-zone folders of stories that are gone; it gets the zone from
   `api_user_image_uploads`, and without that, picture deletions wait in the queue), and signs in as `service:housekeeping`, whose permissions are
   the table permissions in [libs/database/schema](../../libs/database/schema). `housekeeping-scheduler` is
   Scheduler's: `run.invoker` on this Job only, so it can start it (without overrides) and nothing
@@ -530,7 +581,8 @@ copied into Secret Manager with write-only versions; apps read them through `lib
 `bunny-stream-api-key` and `bunny-storage-password` (uploads) are read by api-user
 (`upload_key_readers`, which accepts nothing but this project's api-user service account) and,
 each on its own grant, by the housekeeping Job and api-admin (`stream_key_readers`,
-`storage_password_readers`: only this project's housekeeping and api-admin accounts). api-admin
+`storage_password_readers`: only this project's housekeeping and api-admin accounts, and for the zone
+password in dev also dev-seed's). api-admin
 reads them for an Admin's Delete, which removes the story's videos and picture folder at once
 (Joel 2026-11-14; the gcp root's `api_admin_story_deletes` names them to it).
 `bunny-stream-token-key` and `bunny-images-token-key` are read by api-public-read,
@@ -632,7 +684,7 @@ images key is the `images` zone's. api-public-read signs links for published sto
 hours (`apps/api-public-read/src/app/media`). Each switch is in `token_auth` (live root), so one
 can be turned off on its own if Bunny's player ever stops signing its HLS requests. In M2, api-user
 signs the person's own links with the same keys: short-lived ones for their drafts, and 7-day ones
-in "Download my data" (watch, MP4 copy, pictures).
+in "Download my data" (MP4 copy, pictures).
 
 Rollout, in order (a revision that can't read its keys doesn't start):
 
@@ -720,7 +772,7 @@ Today sandbox"): no real money.
 Stripe can't let donors type a monthly amount: "customer chooses price" works for one-off
 payments only, hence the £1 unit. Receipts are Stripe's own emails; card, Google Pay, Apple Pay
 (through Stripe) and Link come from the account's payment method settings. Gift Aid isn't
-collected yet (charity registration is pending); see "Later" below.
+collected yet; see "Later" below.
 
 **The key.** The provider runs with a restricted key read from Secret Manager (`stripe-api-key`,
 container from the bootstrap root, readable by tf-deployer only) through an `ephemeral` read, so
@@ -791,13 +843,13 @@ drift: OpenTofu pins `active = true`, so the next plan turns it back on.
 **Going live (not now).** A production environment gets its own root with `live = true` in the
 module (it then refuses a sandbox key), a restricted **live** key in its own project's
 `stripe-api-key`, buttons made in live mode and a `pk_live_` key in its `web_donations` (dev's
-`web_donations` refuses `pk_live_`). Before that: the charity registration, Gift Aid (below),
+`web_donations` refuses `pk_live_`). Before that: Gift Aid (below),
 the privacy text, and Stripe's live-mode payment method and receipt settings, all needing human input; and
 **a provider release that reads back the portal's `products`** (above), with `products` restored:
 a new live portal would otherwise probably not let donors change the amount, which /donate's
 "change or stop it at any time" and `apps/web/src/lib/config.ts`'s donor portal promise.
 
-**Later: Gift Aid.** Once He Is Real Today is a registered charity: either collect the Gift Aid
+**Later: Gift Aid.** Either collect the Gift Aid
 declaration in Stripe (a Payment Link custom field "I am a UK taxpayer…" plus
 `billing_address_collection = "required"` for the home address HMRC needs, and claim from the
 exported payments), or a service such as Swiftaid that collects and claims it. Not built.
@@ -951,6 +1003,7 @@ exactly what was checked.
 | Cloud Run services and jobs, Artifact Registry images   | London                                    | `gcp`                                    |
 | Secrets (Secret Manager)                                | London only (user-managed replication)    | `gcp`, `bootstrap`, `bunny`              |
 | Our services' logs (`_Default` sink, 30 days)           | London (`default-europe-west2`)           | `modules/bootstrap/logging.tf`           |
+| Who read secrets, stored files or used keys (30 days)   | London (`default-europe-west2`)           | `modules/bootstrap/audit.tf`             |
 | Google's audit logs (`_Required`, 400 days)             | `global` in dev (can't move); new: London | `modules/org` (`live/org`)               |
 | Images (Bunny storage)                                  | London                                    | `bunny`                                  |
 | Story videos and audio (Bunny Stream)                   | Frankfurt (Bunny's only choice)           | `bunny`                                  |
@@ -984,6 +1037,10 @@ project in `heisreal.today` (so no other root may call it, and a prod bootstrap 
   `europe-west2` and its zones; Google adds new UK locations to it): creating a location-bound
   resource elsewhere fails. It checks new resources, including the VMs GKE creates when it scales,
   and some services check updates too. Existing resources keep running.
+- **Who gets Google's notices** (`notice_emails`): security, suspension, technical, billing and legal
+  notices about any project.
+  Bootstrap turns on the Essential Contacts API these need, so apply `bootstrap` before `org`. To check that
+  an inbox receives them, send it a test email from the console's Essential Contacts page.
 
 **What it would refuse in dev today: nothing** (checked 2026-11-08, read-only, against the live
 project and every module): the state and backup buckets, the KMS key ring, Artifact Registry

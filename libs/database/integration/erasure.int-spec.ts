@@ -134,9 +134,9 @@ describe('erasure on api_user’s service login', () => {
   });
 
   it('leaves a fingerprint of the Clerk id, and nothing else, that no one can remove (D82) (REQ-DAT-040)', async () => {
-    expect(await truth('SELECT * FROM erasedIdentity')).toEqual([
-      { id: `erasedIdentity:${fingerprint('user_ann')}` },
-    ]);
+    expect(
+      await truth('SELECT *, record::id(id) AS id FROM erasedIdentity'),
+    ).toEqual([{ id: fingerprint('user_ann') }]);
     expect(await outcome(apiUser, `CREATE erasedIdentity:user_plain`)).toEqual({
       ok: false,
       error: expect.stringContaining('sha256 fingerprint only'),
@@ -275,8 +275,7 @@ describe('erasure on api_user’s service login', () => {
     expect(
       await outcome(
         migrator,
-        `CREATE story:bob_ghost CONTENT { submitter: user:bob, slug: 'bob-ghost', title: 'Ghost',
-           description: 'x', primaryFormat: 'written' }`,
+        `CREATE story:bob_ghost CONTENT { submitter: user:bob, slug: 'bob-ghost', title: 'Ghost', primaryFormat: 'written' }`,
       ),
     ).toEqual({ ok: false, error: expect.stringContaining('has been erased') });
     expect(await truth('SELECT * FROM story:bob_ghost')).toEqual([]);

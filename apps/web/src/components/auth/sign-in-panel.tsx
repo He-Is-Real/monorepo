@@ -1,6 +1,7 @@
 'use client';
 
 import { SignIn } from '@clerk/react';
+import { useEffect } from 'react';
 import {
   TERMS_AGREEMENT_PATH,
   withReturn,
@@ -17,16 +18,36 @@ import { Card, Text } from '@heisreal/web-ui';
  * is the site's one ClerkProvider (app/layout.tsx).
  */
 export function SignInPanel({ returnTo }: { returnTo: string }) {
+  useSafeAddress(returnTo);
   return (
     <SignIn
       routing="hash"
       withSignUp
-      forceRedirectUrl={returnTo}
-      // A new account goes straight to the terms of use (plan 4e), then on to returnTo.
-      signUpForceRedirectUrl={withReturn(TERMS_AGREEMENT_PATH, returnTo)}
+      {...clerkReturns(returnTo)}
       appearance={APPEARANCE}
     />
   );
+}
+
+/** The addresses Clerk is given, and sends to Google's sign-in. */
+const clerkReturns = (returnTo: string) => ({
+  forceRedirectUrl: returnTo,
+  // A new account goes straight to the terms of use (plan 4e), then on to returnTo.
+  signUpForceRedirectUrl: withReturn(TERMS_AGREEMENT_PATH, returnTo),
+});
+
+/**
+ * Puts the safe `returnTo` in this page's own address too: Clerk sends that address when Google is
+ * pressed, and an old link's can hold a blocked person's email or IP address (return-path.ts).
+ */
+function useSafeAddress(returnTo: string) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const raw = url.searchParams.get('redirect_url');
+    if (raw === null || raw === returnTo) return;
+    url.searchParams.set('redirect_url', returnTo);
+    window.history.replaceState(null, '', url);
+  }, [returnTo]);
 }
 
 const TOUCH_TARGET = '2.75rem';
@@ -101,13 +122,16 @@ const APPEARANCE = {
 /**
  * e2e only (E2E_FIXTURES): the page without Clerk, which loads from Clerk's servers (the suite
  * runs without the network; the real one is checked on dev). A box the size of Clerk's
- * card, saying where sign-in would return to.
+ * card, saying where sign-in and sign-up would return to.
  */
 export function FixtureSignInPanel({ returnTo }: { returnTo: string }) {
+  useSafeAddress(returnTo);
+  const returns = clerkReturns(returnTo);
   return (
     <Card
       data-sign-in-fixture=""
-      data-return-to={returnTo}
+      data-return-to={returns.forceRedirectUrl}
+      data-sign-up-return-to={returns.signUpForceRedirectUrl}
       className="flex min-h-[28rem] w-full items-center justify-center p-8 text-center"
     >
       <Text as="span" size="inherit" tone="quiet">

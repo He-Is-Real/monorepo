@@ -29,6 +29,8 @@ const PEOPLE = [
 const MODERATOR = 'seed_moderator';
 /** The story the moderation test approves and takes down on dev. */
 export const CAPTIONS_STORY = 'seed_v13';
+/** The same for a story with a picture. */
+export const PICTURE_STORY = 'seed_w13';
 
 const FEEDBACK_CHANGES =
   'Thank you for sharing this. It is a test story, so this is test feedback: could you say a little more about what happened next? Take your time; we will read it again when you are ready.';
@@ -38,9 +40,6 @@ const FEEDBACK_REJECT =
 // A title at the 140-character limit.
 const TITLE_140 =
   'Test story with the longest title the site allows, written to check that one hundred and forty characters wrap well, on cards and on a page.';
-
-// The description limit is 5,000 characters; this one is long on purpose (an edge case).
-const LONG_DESCRIPTION = dummyText(4800, 3);
 
 /** A processed clip with what is said in it. */
 const spoken = (clip: ClipId) => ({
@@ -60,9 +59,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v01',
     slug: 'test-video-vertical-phone',
     title: 'Test video: a vertical phone clip',
-    description:
-      'Dummy video story (9:16) with text, for the development site.',
-    body: dummyText(640, 0),
+    body: 'Dummy video story (9:16) with text, for the development site.',
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
     format: 'video',
@@ -76,7 +73,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v02',
     slug: 'test-video-tall-phone',
     title: 'Test video: a taller phone clip (9:19.5)',
-    description: 'Dummy video story taller than the 9:16 clamp, without text.',
     bylineName: 'Daniel (test)',
     submitter: 'seed_daniel',
     format: 'video',
@@ -91,9 +87,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v03',
     slug: 'test-video-landscape-five-themes',
     title: 'Test video: landscape, with the maximum of five themes',
-    description:
-      'Dummy 16:9 video story with text and five themes. It was sent back once.',
-    body: dummyText(1200, 1),
+    body: 'Dummy 16:9 video story with text and five themes. It was sent back once.',
     bylineName: 'Amara (test)',
     submitter: 'seed_amara',
     format: 'video',
@@ -110,7 +104,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v04',
     slug: 'test-video-wide-cinema',
     title: 'Test video: a wide 2.4:1 clip',
-    description: 'Dummy video story wider than the 2:1 clamp, without text.',
     bylineName: 'Joon (test)',
     submitter: 'seed_joon',
     format: 'video',
@@ -125,8 +118,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v05',
     slug: 'test-video-square-anonymous',
     title: 'Test video: square, shared anonymously',
-    description: 'Dummy 1:1 video story with text and no name.',
-    body: dummyText(420, 2),
+    body: 'Dummy 1:1 video story with text and no name.',
     submitter: 'seed_eleni',
     format: 'video',
     themes: ['addiction', 'forgiveness'],
@@ -141,8 +133,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v06',
     slug: 'test-video-non-latin',
     title: 'Δοκιμαστική ιστορία · 테스트 이야기 · テスト用の物語',
-    description:
-      'هذه قصة تجريبية لأغراض التطوير فقط. Dummy video story with a non-Latin title.',
+    body: 'هذه قصة تجريبية لأغراض التطوير فقط. Dummy video story with a non-Latin title.',
     bylineName: 'Ελένη (test)',
     submitter: 'seed_eleni',
     format: 'video',
@@ -157,8 +148,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v07',
     slug: 'test-video-a-theme-of-its-own',
     title: 'Test video: a theme no other story has',
-    description: 'Dummy 16:9 video story with text and a theme of its own.',
-    body: dummyText(300, 4),
+    body: 'Dummy 16:9 video story with text and a theme of its own.',
     bylineName: 'Tomasz (test)',
     submitter: 'seed_tomasz',
     format: 'video',
@@ -172,9 +162,9 @@ const STORIES: StoryFixture[] = [
     // Submitted, waiting: workflow hasn't processed the upload yet.
     id: 'seed_v08',
     slug: 'test-video-pending',
-    title: 'Test video: waiting in the queue',
-    description: 'Dummy video story, submitted, media not processed yet.',
-    body: dummyText(260, 5),
+    title:
+      'Test video: waiting in the queue, never processed, so it can’t be approved',
+    body: 'Dummy video story, submitted, media not processed yet.',
     bylineName: 'Grace (test)',
     submitter: 'seed_grace',
     format: 'video',
@@ -189,8 +179,9 @@ const STORIES: StoryFixture[] = [
     // Waiting for review (moderators decide straight from pending).
     id: 'seed_v09',
     slug: 'test-video-waiting-for-review',
-    title: 'Test video: waiting for review',
-    description: 'Dummy video story waiting for a moderator.',
+    title:
+      'Test video: waiting for review, no video on purpose, so it can’t be approved',
+    body: 'Dummy video story waiting for a moderator.',
     bylineName: 'Daniel (test)',
     submitter: 'seed_daniel',
     format: 'video',
@@ -201,10 +192,8 @@ const STORIES: StoryFixture[] = [
   {
     id: 'seed_v10',
     slug: 'test-video-changes-requested',
-    title: 'Test video: sent back with feedback',
-    description:
-      'Dummy video story returned to its author with pastoral feedback.',
-    body: dummyText(350, 6),
+    title: 'Test video: sent back with feedback, no video on purpose',
+    body: 'Dummy video story returned to its author with pastoral feedback.',
     bylineName: 'Joon (test)',
     submitter: 'seed_joon',
     format: 'video',
@@ -217,9 +206,8 @@ const STORIES: StoryFixture[] = [
     // Sent, then taken down by its author to edit (Edit).
     id: 'seed_v11',
     slug: 'test-video-being-edited',
-    title: 'Test video: taken down by its author to edit',
-    description:
-      'Dummy video story its author took down to edit after sending it.',
+    title: 'Test video: taken down by its author to edit, no video on purpose',
+    body: 'Dummy video story its author took down to edit after sending it.',
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
     format: 'video',
@@ -232,7 +220,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_v12',
     slug: 'test-video-draft-no-upload',
     title: 'Test video: draft, nothing uploaded yet',
-    description: 'Dummy video draft created before its upload.',
+    body: 'Dummy video draft created before its upload.',
     bylineName: 'Amara (test)',
     submitter: 'seed_amara',
     format: 'video',
@@ -246,8 +234,7 @@ const STORIES: StoryFixture[] = [
     id: CAPTIONS_STORY,
     slug: 'test-video-captions-approve-and-take-down',
     title: 'Test video: approved and taken down after every deploy',
-    description:
-      'Dummy video story with captions, for the automated moderation test.',
+    body: 'Dummy video story with captions, for the automated moderation test.',
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
     format: 'video',
@@ -261,8 +248,7 @@ const STORIES: StoryFixture[] = [
     id: 'seed_a01',
     slug: 'test-audio-with-text',
     title: 'Test audio: a short recording with text',
-    description: 'Dummy audio story with text.',
-    body: dummyText(520, 7),
+    body: 'Dummy audio story with text.',
     bylineName: 'Tomasz (test)',
     submitter: 'seed_tomasz',
     format: 'audio',
@@ -276,7 +262,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_a02',
     slug: 'test-audio-without-text',
     title: 'Test audio: a recording without text',
-    description: 'Dummy audio story without text.',
     bylineName: 'Grace (test)',
     submitter: 'seed_grace',
     format: 'audio',
@@ -287,12 +272,11 @@ const STORIES: StoryFixture[] = [
     publishedDaysAgo: 9,
   },
   {
-    // The long one, with a long description (an edge case).
+    // The long one, with a long text (an edge case).
     id: 'seed_a03',
     slug: 'test-audio-long',
     title: 'Test audio: the long recording',
-    description: LONG_DESCRIPTION,
-    body: dummyText(900, 0),
+    body: dummyText(4800, 3),
     bylineName: 'Eleni (test)',
     submitter: 'seed_eleni',
     format: 'audio',
@@ -303,12 +287,11 @@ const STORIES: StoryFixture[] = [
     publishedDaysAgo: 24,
   },
 
-  // ------------------------------------------------------------- written (12)
+  // ------------------------------------------------------------- written (13)
   {
     id: 'seed_w01',
     slug: 'test-written-portrait-image',
     title: 'Test written story with a portrait picture',
-    description: 'Dummy written story, medium length, with a 3:4 image.',
     body: dummyText(1800, 1),
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
@@ -327,7 +310,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w02',
     slug: 'test-written-landscape-image',
     title: 'Test written story with a landscape picture',
-    description: 'Dummy written story, short, with a 3:2 image.',
     body: dummyText(230, 2),
     bylineName: 'Daniel (test)',
     submitter: 'seed_daniel',
@@ -341,8 +323,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w03',
     slug: 'test-written-longest-title',
     title: TITLE_140,
-    description:
-      'Dummy written story with a square image and the longest title allowed.',
     body: dummyText(700, 3),
     bylineName: 'Amara (test)',
     submitter: 'seed_amara',
@@ -361,8 +341,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w04',
     slug: 'test-written-panorama',
     title: 'Test written story with a panorama',
-    description:
-      'Dummy written story with a 2.5:1 image, wider than cards show.',
     body:
       'Δοκιμαστικό κείμενο για την ιστοσελίδα ανάπτυξης. 개발 사이트를 위한 테스트 텍스트입니다.\n\n' +
       dummyText(900, 4),
@@ -382,8 +360,8 @@ const STORIES: StoryFixture[] = [
     // Submitted; the image hasn't been checked yet.
     id: 'seed_w05',
     slug: 'test-written-pending-image',
-    title: 'Test written story waiting in the queue',
-    description: 'Dummy written story with a 4:5 image not processed yet.',
+    title:
+      'Test written story waiting in the queue, never processed, so it can’t be approved',
     body: dummyText(480, 5),
     bylineName: 'Eleni (test)',
     submitter: 'seed_eleni',
@@ -398,8 +376,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w06',
     slug: 'test-story-walking-skeleton',
     title: 'Test story: the walking skeleton',
-    description:
-      'Placeholder content for the development site. This is not a real testimony.',
     body: dummyText(1100, 6),
     bylineName: 'Test Person',
     submitter: 'seed_tomasz',
@@ -414,7 +390,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w07',
     slug: 'test-written-maximum-length',
     title: 'Test written story at the maximum length',
-    description: 'Dummy written story of exactly 10,000 characters.',
     body: dummyText(10_000, 7),
     bylineName: 'Grace (test)',
     submitter: 'seed_grace',
@@ -429,7 +404,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w08',
     slug: 'test-written-minimum-length',
     title: 'Test written story at the minimum length',
-    description: 'Dummy written story of exactly 200 characters.',
     body: dummyText(200, 0),
     bylineName: 'Daniel (test)',
     submitter: 'seed_daniel',
@@ -443,7 +417,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w09',
     slug: 'test-written-rejected',
     title: 'Test written story that was not published',
-    description: 'Dummy written story rejected with pastoral feedback.',
     body: dummyText(600, 1),
     bylineName: 'Ruth (test)',
     submitter: 'seed_ruth',
@@ -456,8 +429,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w10',
     slug: 'test-written-changes-requested',
     title: 'Test written story sent back with feedback',
-    description:
-      'Dummy written story returned to its author with pastoral feedback.',
     body: dummyText(380, 2),
     bylineName: 'Amara (test)',
     submitter: 'seed_amara',
@@ -471,7 +442,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w11',
     slug: 'test-written-short-draft',
     title: 'Test written draft, still short',
-    description: 'Dummy written draft under the 200-character minimum.',
     body: dummyText(90, 3),
     bylineName: 'Joon (test)',
     submitter: 'seed_joon',
@@ -484,7 +454,6 @@ const STORIES: StoryFixture[] = [
     id: 'seed_w12',
     slug: 'test-written-pixel-art',
     title: 'Test written story with pixel art',
-    description: 'Dummy written story with a small drawing made of pixels.',
     body: dummyText(560, 4),
     bylineName: 'Grace (test)',
     submitter: 'seed_grace',
@@ -497,6 +466,19 @@ const STORIES: StoryFixture[] = [
     status: 'approved',
     reviews: [{ decision: 'approve' }],
     publishedDaysAgo: 4,
+  },
+  {
+    // Its own story, so seed_w02 still waits for a person testing by hand.
+    id: PICTURE_STORY,
+    slug: 'test-written-picture-approve-and-take-down',
+    title: 'Test written story: approved and taken down after every deploy',
+    body: dummyText(320, 5),
+    bylineName: 'Ruth (test)',
+    submitter: 'seed_ruth',
+    format: 'written',
+    themes: ['hope'],
+    image: { file: 'image-02', processing: 'ready' },
+    status: 'pending',
   },
 ];
 

@@ -1,32 +1,22 @@
 #!/usr/bin/env bash
-# The recogniser image on a spoken sentence (REQ-TRN-010, REQ-TRN-013): CI runs it on both
-# platforms (.github/workflows/media-recogniser.yml), and anyone can run it on a local build.
+# The worker image's recogniser on a spoken sentence (REQ-TRN-010, REQ-TRN-013): CI runs it on both
+# platforms (.github/workflows/worker-os.yml), and anyone can run it on a local build.
 #
-#   apps/media-worker/recogniser/smoke-test.sh <image>    # e.g. localhost/media-recogniser:test
-#   apps/media-worker/recogniser/smoke-test.sh --worker <image>   # the worker image (../image/)
+#   apps/media-worker/recogniser/smoke-test.sh <image>    # e.g. localhost/media-worker:test
 #
-# With --worker, recognise.py runs inside the worker image (CWA-31) as the worker runs it there
-# (src/parakeet.ts LocalParakeetRecogniser): in a network namespace of its own made by unshare,
-# python3 -I, a read-only root.
+# recognise.py runs inside the worker image (../image/, CWA-31) as the worker runs it there
+# (src/parakeet.ts): in a network namespace of its own made by unshare, python3 -I, a read-only
+# root.
 #
-# The sentence is spoken by espeak-ng, in a throwaway container of the recogniser's own base
-# (nothing is committed, nothing of a story is used), made into an MP4 as Bunny serves a story's
-# copy, and given to the image exactly as the worker runs it (src/parakeet.ts): no network, a
-# read-only root, the file read-only. The check: one JSON line with the language `en`, segments in
-# time order inside the sound's length, and the words heard. Needs podman.
+# The sentence is spoken by espeak-ng, in a throwaway container of the image's own base (nothing is
+# committed, nothing of a story is used), and made into an MP4 as Bunny serves a story's copy. The
+# check: one JSON line with the language `en`, segments in time order inside the sound's length, and
+# the words heard. Needs Podman.
 set -euo pipefail
-command=()
-if [ "${1:-}" = --worker ]; then
-  shift
-  command=(--entrypoint unshare)
-fi
-image="${1:?usage: smoke-test.sh [--worker] <image>}"
-args=(/in/sound.mp4)
-[ ${#command[@]} -eq 0 ] || args=(--user --net -- python3 -I /opt/recogniser/recognise.py /in/sound.mp4)
-base=docker.io/library/python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+image="${1:?usage: smoke-test.sh <image>}"
+base=docker.io/library/python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-chmod 755 "$work"
 
 sentence="Hello. This is a test of the speech recogniser. It runs on the Raspberry Pi."
 podman run --rm -v "$work:/out:Z" "$base" sh -c "
@@ -36,12 +26,14 @@ podman run --rm -v "$work:/out:Z" "$base" sh -c "
   espeak-ng -v en-gb -s 140 -w /tmp/speech.wav '$sentence'
   ffmpeg -nostdin -loglevel error -f lavfi -i color=c=black:s=240x426 -i /tmp/speech.wav \
     -shortest -c:v libx264 -c:a aac -pix_fmt yuv420p /out/sound.mp4
-  chmod 644 /out/sound.mp4
 "
+# The image's own user is not this one, so the file is open to all.
+chmod a+rX "$work" "$work/sound.mp4"
 
 podman run --rm --log-driver=none --pull=never --network=none --read-only --tmpfs /tmp \
-  --cap-drop=all --security-opt=no-new-privileges "${command[@]}" \
-  -v "$work:/in:ro,Z" "$image" "${args[@]}" >"$work/out.json"
+  --cap-drop=all --security-opt=no-new-privileges --entrypoint unshare \
+  -v "$work:/in:ro,Z" "$image" \
+  --user --net -- python3 -I /opt/recogniser/recognise.py /in/sound.mp4 >"$work/out.json"
 
 python3 - "$work/out.json" <<'EOF'
 import json, sys

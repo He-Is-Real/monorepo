@@ -41,7 +41,7 @@
 //   from submit's optional body, in the same idempotent command; never withdrawn). A seeded video
 //   or audio story has its `videoId`, `uploaded: true` if its file arrived, and `processing:
 //   'ready'` once Bunny has processed it: then `GET` of that one story signs the owner's preview
-//   (M3 plan PR 2). Erasure (PR 11):
+//   (M3 plan PR 2), with its seeded `transcript`, if any. Erasure (PR 11):
 //   `DELETE /v1/account` erases the session: its token gets 401 afterwards.
 //   The database's "agree first" (plan 4e) applies to story writes, uploads and hearts: 403
 //   `terms_agreement_required` / `testimony_consent_required`.
@@ -83,7 +83,9 @@
 //   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
 //   processed (409 `media_still_processing` unless an Admin approves anyway). In a session named
 //   `…transcript-wait…` or `…no-transcript…` every approval and Show again is refused for the
-//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway.
+//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway;
+//   in a `…no-transcript…` session the list's `mod_video` row also says
+//   `mediaProblem: transcript_unavailable` (TC22 B).
 //   Besides the queue,
 //   `mod_published` is on the site and `mod_taken_down` was hidden by a moderator. Two rows say
 //   "a problem on our side" (Part 1a, `mediaProblem: ours`): the waiting `mod_processing` and
@@ -97,7 +99,8 @@
 // - api-admin's block list: `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
 //   /v1/admin/block-list/{emails|ips}/{value}`, Admins only, kept per session from one blocked
 //   email; values checked and stored like the real one, adding answers 201 when new and 200 when
-//   already listed. An Admin's moderation view of
+//   already listed; a session starting `admin-<n>-blocks-` has n more of each. An Admin's
+//   moderation view of
 //   `mod_video` carries a sender IP address and email (`senderIp`, `senderEmail`), and of
 //   `mod_written` only an email, already blocked; each says whether the session's
 //   block list holds it. Everyone else's are null. A moderator's status entries name the staff
@@ -599,10 +602,27 @@ async function changeStaff(req, res, session, raw) {
 
 // --- api-admin: the block list ---------------------------------------------------------
 const blockState = new Map();
+/** `count` made-up entries, newest first: every third has no note, every tenth a long one. */
+const manyBlocks = (key, count, valueOf) =>
+  Array.from({ length: count }, (_, i) => ({
+    [key]: valueOf(count - i),
+    addedBy: 'e2e-admin@heisreal.today',
+    addedAt: new Date(Date.UTC(2026, 11, 1, 12) - i * 60_000).toISOString(),
+    note:
+      i % 10 === 9
+        ? 'Adverts in several stories. '.repeat(17).trim()
+        : i % 3 === 2
+          ? null
+          : `Advert stories, batch ${count - i}.`,
+  }));
 const blocksFor = (session) => {
-  if (!blockState.has(session))
+  if (!blockState.has(session)) {
+    // The number comes before a word: after one, a random id's digits would count as it
+    // (`admin-blocks-72329341-dc51-…` once asked for 72 million entries and ran out of memory).
+    const many = Number(/^admin-(\d+)-blocks-/.exec(session)?.[1] ?? 0);
     blockState.set(session, {
       emails: [
+        ...manyBlocks('email', many, (n) => `sender-${n}@example.com`),
         {
           email: 'spammer@example.com',
           addedBy: 'joel@heisreal.today',
@@ -610,8 +630,9 @@ const blocksFor = (session) => {
           note: 'Advert stories, 11 Nov.',
         },
       ],
-      ips: [],
+      ips: manyBlocks('ip', many, (n) => `2001:db8::${n.toString(16)}`),
     });
+  }
   return blockState.get(session);
 };
 const BLOCK_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -866,8 +887,10 @@ const MODERATION = [
     ...story,
     version: s.revised ? 4 : 2,
     status: 'pending',
-    description: `How ${s.title.toLowerCase()} came about`,
-    body: s.primaryFormat === 'written' ? MOD_TEXT : null,
+    body:
+      s.primaryFormat === 'written'
+        ? MOD_TEXT
+        : `How ${s.title.toLowerCase()} came about`,
     transcript: s.transcript ?? null,
     submittedAt: sent,
     statusLog,
@@ -977,8 +1000,7 @@ const MOD_EXTRA = [
   version: 3,
   status: s.status,
   title: s.title,
-  description: `How ${s.title.toLowerCase()} came about`,
-  body: s.primaryFormat ? null : MOD_TEXT,
+  body: s.primaryFormat ? `How ${s.title.toLowerCase()} came about` : MOD_TEXT,
   bylineName: 'Robin',
   primaryFormat: s.primaryFormat ?? 'written',
   media: [],
@@ -1239,7 +1261,11 @@ function sendList(req, res, url, token) {
         since,
         sentAt: sent?.at ?? null,
         updatedAt: CHANGED[s.id] ?? since,
-        mediaProblem: LIST_PROBLEM.has(s.id) ? 'ours' : null,
+        mediaProblem: LIST_PROBLEM.has(s.id)
+          ? 'ours'
+          : /no-transcript/.test(token) && s.id === 'mod_video'
+            ? 'transcript_unavailable'
+            : null,
       };
     })
     .sort((a, b) => {
@@ -1539,7 +1565,6 @@ function newSession(id, seed = {}) {
     s.stories.set(story.id, {
       version: 1,
       status: 'editing',
-      description: '',
       bylineName: null,
       themeIds: [],
       submittedAt: null,
@@ -1634,7 +1659,6 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     // once it is sent again.
     unusableFile: st.unusableFile ?? null,
     title: st.title,
-    description: st.description,
     body: st.body ?? null,
     bylineName: st.bylineName,
     primaryFormat: st.primaryFormat ?? 'written',
@@ -1674,6 +1698,8 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     // stub doesn't renew uploads), or for a rejected story its decision (`decidedAt`, seeded).
     deletesAt: deletesAt(st),
     socialMediaSharingConsent: st.socialMediaSharingConsent ?? null,
+    // GetStory only (REQ-TRN-026): a seeded story's `transcript`.
+    ...(own ? { transcript: st.transcript ?? null } : {}),
   };
 }
 
@@ -1735,10 +1761,10 @@ function myDataOf(s, token, mine, clerkUserId) {
             ? `http://localhost/stories/${rest.slug}`
             : null,
         onSiteNow: st.status === 'approved',
-        media: media.map((m) => ({
+        // The export has no player link (`playbackUrl`), only the MP4 one.
+        media: media.map(({ playbackUrl: _l, ...m }) => ({
           ...m,
           bunnyVideoId: st.videoId,
-          playbackUrl: `https://player.mediadelivery.net/embed/1/${st.videoId}?token=stub&expires=1`,
           mp4Url: `https://vz-stub.b-cdn.net/${st.videoId}/play_720p.mp4?token=HS256-stub&expires=1`,
         })),
         // The story's status history; a story sent back has its moderator's entry.
@@ -1896,14 +1922,6 @@ function fieldErrors(b, allowed, s, current) {
   )
     errors.push({ pointer: '/title', message: '1–140 characters' });
   if (
-    'description' in b &&
-    (typeof b.description !== 'string' || chars(b.description) > 5000)
-  )
-    errors.push({
-      pointer: '/description',
-      message: 'at most 5000 characters',
-    });
-  if (
     'body' in b &&
     b.body !== null &&
     (typeof b.body !== 'string' ||
@@ -2011,14 +2029,7 @@ async function handleShare(req, res, path, url, s) {
     const b = await readJson(req);
     const errors = fieldErrors(
       b,
-      [
-        'title',
-        'description',
-        'body',
-        'bylineName',
-        'primaryFormat',
-        'themeIds',
-      ],
+      ['title', 'body', 'bylineName', 'primaryFormat', 'themeIds'],
       s,
     );
     if (b && !('title' in b))
@@ -2056,7 +2067,6 @@ async function handleShare(req, res, path, url, s) {
         version: 1,
         status: 'editing',
         title: b.title.trim(),
-        description: (b.description ?? '').trim(),
         body: b.body ?? null,
         bylineName: b.bylineName?.trim() || null,
         primaryFormat: b.primaryFormat,
@@ -2131,14 +2141,19 @@ async function handleShare(req, res, path, url, s) {
     const b = await readJson(req);
     const errors = fieldErrors(
       b,
-      ['title', 'description', 'body', 'bylineName', 'themeIds', 'image'],
+      ['title', 'body', 'bylineName', 'themeIds', 'image'],
       s,
       st,
     );
     if (b && 'image' in b && b.image !== null) {
       errors.push({ pointer: '/image', message: 'null (removes the picture)' });
     }
-    if (b && 'body' in b && !trimmed(b.body))
+    if (
+      b &&
+      'body' in b &&
+      (st.primaryFormat ?? 'written') === 'written' &&
+      !trimmed(b.body)
+    )
       errors.push({
         pointer: '/body',
         message: 'a written story needs its text',
@@ -2149,7 +2164,6 @@ async function handleShare(req, res, path, url, s) {
       });
     if (gone(s, b)) return themesGone(res);
     if ('title' in b) st.title = b.title.trim();
-    if ('description' in b) st.description = b.description.trim();
     if ('body' in b) st.body = b.body;
     if ('bylineName' in b) st.bylineName = b.bylineName?.trim() || null;
     if ('themeIds' in b) st.themeIds = b.themeIds;

@@ -13,7 +13,6 @@ export type Format = (typeof FORMATS)[number];
 /** The editable fields, as the database names them. `null` = clear it (NONE). */
 export interface StoryFields {
   title?: string;
-  description?: string;
   body?: string | null;
   bylineName?: string | null;
   /** Theme ids (`theme:<id>`), in the person's order. */
@@ -37,7 +36,6 @@ interface FieldError {
 
 const LIMITS = {
   title: 140,
-  description: 5000,
   bylineName: 80,
 } as const;
 const THEME_ID = /^[0-9A-Za-z_]{1,40}$/;
@@ -76,13 +74,6 @@ const FIELD_READERS: FieldReaders = {
         ? t.trim()
         : INVALID,
     message: `1–${LIMITS.title} characters`,
-  },
-  description: {
-    read: (d) =>
-      typeof d === 'string' && length(d) <= LIMITS.description
-        ? d.trim()
-        : INVALID,
-    message: `at most ${LIMITS.description} characters`,
   },
   body: {
     read: (t) => {
@@ -140,7 +131,7 @@ export function parseCreate(body: unknown): CreateInput {
   const errors: FieldError[] = [];
   const f = fields(
     b,
-    ['title', 'description', 'body', 'bylineName', 'primaryFormat', 'themeIds'],
+    ['title', 'body', 'bylineName', 'primaryFormat', 'themeIds'],
     errors,
   );
   const format = b['primaryFormat'];
@@ -164,7 +155,7 @@ export function parsePatch(body: unknown): StoryFields {
   const errors: FieldError[] = [];
   const f = fields(
     b,
-    ['title', 'description', 'body', 'bylineName', 'themeIds', 'image'],
+    ['title', 'body', 'bylineName', 'themeIds', 'image'],
     errors,
   );
   if ('image' in b) {

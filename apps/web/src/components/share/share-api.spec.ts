@@ -6,7 +6,6 @@ const story = (id: string, submittedAt: string | null): MyStory => ({
   version: 1,
   status: 'editing',
   title: id,
-  description: '',
   body: null,
   bylineName: null,
   primaryFormat: 'written',
@@ -32,6 +31,7 @@ function pagedApi(
         data: { data: page.data, nextCursor: page.next } as T,
         etag: null,
         location: null,
+        reference: '',
       };
     },
     command: () => Promise.reject(new Error('not used')),
@@ -69,6 +69,7 @@ const answering = (data: unknown): ApiUser => ({
     data: data as T,
     etag: null,
     location: null,
+    reference: '',
   }),
   command: () => Promise.reject(new Error('not used')),
 });
@@ -97,7 +98,6 @@ describe('Reading one story', () => {
     ['no title', without('title')],
     ['no text', without('body')],
     ['text that isn’t text', { ...good, body: 5 }],
-    ['no description', without('description')],
     ['no first name', without('bylineName')],
     ['no format', without('primaryFormat')],
     ['no themes', without('themes')],
@@ -140,6 +140,7 @@ describe('Saving and submitting a story', () => {
       data: data as T,
       etag: null,
       location: null,
+      reference: '',
     }),
   });
   const save = (data: unknown) =>

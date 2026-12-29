@@ -60,18 +60,39 @@ resource "kustomization_resource" "p0" {
   depends_on = [helm_release.external_secrets] # ExternalSecret/SecretStore CRDs
 }
 
+locals {
+  quota_ids = toset([
+    for id in data.kustomization_overlay.surrealdb.ids_prio[1] : id
+    if jsondecode(data.kustomization_overlay.surrealdb.manifests[id]).kind == "ResourceQuota"
+  ])
+}
+
 resource "kustomization_resource" "p1" {
-  # Everything but the templates applied as hashed copies: the migrate Job (migration.tf), and
-  # the init template and its ExternalSecret (identity.tf).
+  # Everything but the quota (below) and the templates applied as hashed copies: the migrate Job
+  # (migration.tf), and the init template and its ExternalSecret (identity.tf).
   for_each = setsubtract(
     data.kustomization_overlay.surrealdb.ids_prio[1],
-    [local.migrate_template_id, local.init_template_id, local.init_secret_id],
+    setunion(local.quota_ids, [local.migrate_template_id, local.init_template_id, local.init_secret_id]),
   )
   manifest = data.kustomization_overlay.surrealdb.manifests[each.value]
 
   wait = false
 
   depends_on = [kustomization_resource.p0]
+}
+
+# After the workloads: the quota refuses new pods without the limits it names, so if a workload's
+# update failed after the quota's, SurrealDB could not start again after its next Spot restart.
+resource "kustomization_resource" "quota" {
+  for_each = local.quota_ids
+  manifest = data.kustomization_overlay.surrealdb.manifests[each.value]
+
+  depends_on = [kustomization_resource.p1]
+}
+
+moved {
+  from = kustomization_resource.p1["_/ResourceQuota/database/database-cap"]
+  to   = kustomization_resource.quota["_/ResourceQuota/database/database-cap"]
 }
 
 resource "kustomization_resource" "p2" {

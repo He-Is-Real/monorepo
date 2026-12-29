@@ -8,7 +8,8 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AdminAccess, problemText } from '@/components/admin/admin-access';
+import { AdminAccess } from '@/components/admin/admin-access';
+import { emptyAnswer, staffProblem } from '@/components/admin/staff-problem';
 import {
   Button,
   Card,
@@ -71,6 +72,9 @@ export function AdminStaff({ apiAdminUrl }: { apiAdminUrl?: string }) {
   );
 }
 
+/** What failed, when the list can't be shown. */
+const LIST_FAILED = 'The staff list couldn’t be loaded.';
+
 function Staff({ client }: { client: ApiUser }) {
   const id = useId();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
@@ -88,17 +92,23 @@ function Staff({ client }: { client: ApiUser }) {
   const refresh = useCallback(() => {
     const mine = ++load.current;
     client.get<{ data: StaffMember[] }>('/v1/admin/staff').then(
-      ({ data }) => {
+      ({ data, reference }) => {
         if (load.current !== mine) return;
         setLoaded(
           data
             ? { status: 'ready', members: data.data }
-            : { status: 'failed', message: 'No answer.' },
+            : {
+                status: 'failed',
+                message: staffProblem(emptyAnswer(reference), LIST_FAILED),
+              },
         );
       },
       (err: unknown) => {
         if (load.current === mine)
-          setLoaded({ status: 'failed', message: problemText(err) });
+          setLoaded({
+            status: 'failed',
+            message: staffProblem(err, LIST_FAILED),
+          });
       },
     );
   }, [client]);
@@ -110,10 +120,11 @@ function Staff({ client }: { client: ApiUser }) {
     if (note) noteRef.current?.focus();
   }, [note]);
 
-  /** Runs one change, then shows `done` (or why not) and reads the list again. */
+  /** Runs one change, then shows `done` (or `failed` and why) and reads the list again. */
   async function change(
     work: () => Promise<unknown>,
     done: string,
+    failed: string,
   ): Promise<boolean> {
     setBusy(true);
     setNote(null);
@@ -122,7 +133,7 @@ function Staff({ client }: { client: ApiUser }) {
       setNote({ kind: 'done', text: done });
       return true;
     } catch (err) {
-      setNote({ kind: 'error', text: problemText(err) });
+      setNote({ kind: 'error', text: staffProblem(err, failed) });
       return false;
     } finally {
       setBusy(false);
@@ -141,34 +152,40 @@ function Staff({ client }: { client: ApiUser }) {
     void change(
       () => client.command(path(address), { method: 'PUT', body: { role } }),
       `${address} is now ${role === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
+      'The person couldn’t be added to the staff.',
     ).then((ok) => ok && setEmail(''));
   }
 
   if (loaded.status === 'loading') {
     return <Text tone="quiet">Loading the staff list…</Text>;
   }
+  // What a change did stays beside a list that then can't be read again.
+  const outcome = note && (
+    <Notice
+      kind={note.kind === 'error' ? 'danger' : 'success'}
+      ref={noteRef}
+      tabIndex={-1}
+      role={note.kind === 'error' ? 'alert' : 'status'}
+      className="outline-none"
+      data-staff-status={note.kind}
+    >
+      {note.text}
+    </Notice>
+  );
   if (loaded.status === 'failed') {
     return (
-      <Notice kind="danger" as="p" role="alert">
-        {loaded.message}
-      </Notice>
+      <section className="space-y-8">
+        {outcome}
+        <Notice kind="danger" as="p" role="alert">
+          {loaded.message}
+        </Notice>
+      </section>
     );
   }
 
   return (
     <section className="space-y-8">
-      {note && (
-        <Notice
-          kind={note.kind === 'error' ? 'danger' : 'success'}
-          ref={noteRef}
-          tabIndex={-1}
-          role={note.kind === 'error' ? 'alert' : 'status'}
-          className="outline-none"
-          data-staff-status={note.kind}
-        >
-          {note.text}
-        </Notice>
-      )}
+      {outcome}
 
       <Card asChild className="space-y-4 p-4 sm:p-6">
         <form
@@ -261,6 +278,7 @@ function Staff({ client }: { client: ApiUser }) {
                             body: { role: next },
                           }),
                         `${m.email} is now ${next === 'Admin' ? 'an Admin' : 'a Moderator'}.`,
+                        'The role couldn’t be changed.',
                       );
                     }}
                   />
@@ -294,6 +312,7 @@ function Staff({ client }: { client: ApiUser }) {
             void change(
               () => client.command(path(who), { method: 'DELETE' }),
               `${who} is no longer staff.`,
+              'The person couldn’t be removed from the staff.',
             );
           }}
           onCancel={() => setRemoving(null)}

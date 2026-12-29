@@ -149,7 +149,11 @@ module "cluster" {
   # privacy-uploads-transcription: version 0 of the privacy notice edited in place for upload
   # records and transcription (Joel 2026-12-16, TC20); data/0009 changed, so wiped again, no
   # migration.
-  dev_database_reset = "privacy-uploads-transcription"
+  # one-story-text: a story has one text, its body, and the description field is gone (Joel
+  # 2026-12-28, BWF1); schema changed, wiped again, no migration.
+  # terms-contact-email: version 0 of the terms of use and the privacy notice edited in place for the contact email (Joel
+  # 2026-12-28); data/0009 changed, so wiped again, no migration.
+  dev_database_reset = "terms-contact-email"
   # The automatic cluster plan's identity (modules/bootstrap), dry-run RBAC in `database`.
   cluster_planner_email = "tf-cluster-planner@heisreal-dev.iam.gserviceaccount.com"
 

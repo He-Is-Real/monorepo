@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Text, textVariants } from '@heisreal/web-ui';
 import { problemText } from '@/lib/try-again-later';
+import { useOffline } from '@/components/offline/offline-line';
 import { ErrorReference } from '@/components/errors/error-reference';
 import { DraftConflict } from './draft-conflict';
 import { Actions, primary, secondary } from './step-layout';
@@ -24,11 +25,15 @@ export function useSaveAndExit(draft: Draft, picture?: PictureGate) {
   const router = useRouter();
   const [exiting, setExiting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Saved since, by itself or by another press: it no longer holds.
+  useEffect(() => {
+    if (draft.status === 'saved') setProblem(null);
+  }, [draft.status]);
   async function saveAndExit() {
     setProblem(null);
     if (picture?.uploading()) return;
-    const { title, body, description } = draft.fields;
-    if (!draft.current().draftId && !title && !body && !description) {
+    const { title, body } = draft.fields;
+    if (!draft.current().draftId && !title && !body) {
       router.push(MY_SUBMISSIONS);
       return;
     }
@@ -46,7 +51,7 @@ export function useSaveAndExit(draft: Draft, picture?: PictureGate) {
           ? 'Add a title and some of your story first, so it can be saved as a draft.'
           : 'Add a title first, so your story can be saved as a draft.',
       );
-    } else if (draft.status !== 'conflict') {
+    } else if (!draft.conflicted()) {
       setProblem('Your latest changes aren’t saved yet. Please try again.');
     }
   }
@@ -113,8 +118,19 @@ export function StepActions({
   );
 }
 
+/** After the last try, or a refusal on our side: the person's "Try again" sends it. */
+export const NOT_SAVED = 'Not saved yet.';
+
+/** What happens next to words a failed save left unsaved (REQ-ERR-047, REQ-ERR-049). */
+export const nextText = (tryingAgain: boolean, offline: boolean): string =>
+  offline
+    ? 'Not saved yet. It will save when you’re back online.'
+    : tryingAgain
+      ? 'Not saved yet. We’ll try again shortly.'
+      : NOT_SAVED;
+
 /** What autosave is doing, in words, for each of the draft's states. */
-function saveText(draft: Draft): string {
+function saveText(draft: Draft, next: string): string {
   const text: Record<string, string> = {
     idle: '',
     unsaved:
@@ -123,12 +139,12 @@ function saveText(draft: Draft): string {
         : 'Not saved yet. It will save once it has a title.',
     saving: 'Saving…',
     saved: 'Draft saved',
-    offline: problemText(
-      draft.noAnswer,
-      'Not saved yet. It will save when you’re back online.',
-    ),
+    offline: problemText(draft.noAnswer, next),
     conflict: '',
-    error: draft.error ?? '',
+    // With a reference, it failed on our side; a refusal of the person's input says it all.
+    error: draft.errorReference
+      ? problemText(false, next)
+      : (draft.error ?? ''),
     submitted: '',
   };
   return text[draft.status];
@@ -147,9 +163,11 @@ export function SaveState({
   draft: Draft;
   exit: SaveAndExit;
 }) {
-  const text = saveText(draft);
+  const next = nextText(draft.tryingAgain, useOffline());
+  const text = saveText(draft, next);
   const quiet = draft.status === 'saving' || draft.status === 'saved' || !text;
   const failed = draft.status === 'offline' || draft.status === 'error';
+  const left = next === NOT_SAVED && text.endsWith(next);
   return (
     <div className={quiet && !exit.problem ? '' : 'mt-3'}>
       <p
@@ -178,9 +196,9 @@ export function SaveState({
         <button
           type="button"
           className={`${secondary} mt-2`}
-          onClick={() => void draft.flush()}
+          onClick={() => void draft.tryAgain()}
         >
-          Try saving again
+          {left ? 'Try again' : 'Try saving again'}
         </button>
       )}
       {draft.status === 'conflict' && <DraftConflict draft={draft} />}

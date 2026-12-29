@@ -20,7 +20,10 @@ runs off Google and sends its own lines there as the `media-worker` account (log
 `media-worker`). Every service and the media worker also send each line, unchanged, to **Axiom**
 (free plan): dataset `heisreal-dev`, edge deployment EU Central 1 (Frankfurt), kept 30 days. Cloud Run
 also writes its own line per request (status, latency, IP, browser), only in Google, except for
-search addresses, which a log filter drops.
+addresses that can carry a search, which a log filter drops: Stories and Moderation with `q` or `theme`;
+Block list with any query, so also a plain `?ip=` link and Next's own `?_rsc=` page loads; and a sign-in
+or agreement step that returns to one of those three pages with any query, a sort alone included (for
+Block list, only old links do).
 
 **Read in Axiom first.** Open Axiom → Query, dataset `heisreal-dev`, and filter in APL:
 

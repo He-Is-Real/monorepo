@@ -118,7 +118,7 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   `section` (level 2's default: 24 px, 28 px wider, normal weight, public and admin pages alike),
   `sub` (levels 3 and 4: 18 px semibold, a heading inside a panel, dialog or list), `small` (the
   grey capitals over filters and list groups) and `eyebrow` (the teal capitals above a title, or
-  naming a section: "In their words"). `as` draws the look on another element (a `p`, a
+  naming a section: Home's "Recently shared"). `as` draws the look on another element (a `p`, a
   `legend`). `headingVariants({ size })` gives the classes.
 - `Text`: `size` `intro` (the paragraph under a title, 18 px), `story` (a story's text and Greatest
   Story's, 18 px with roomy lines), `body` (default, 16 px, card paragraphs too), `small` (14 px:
@@ -158,8 +158,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   page's since Joel, 2026-11-20). Controlled (`value`) or in a form (`name`, `defaultValue`,
   `submitOnChange`).
 - `SearchBox`: the search box (Joel 2026-11-20): the compact `Input` with a magnifier submit
-  button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page and the
-  moderators' list both use it.
+  button inside it, named "Search" (`buttonLabel`). Enter searches too. The Stories page, the
+  moderators' list and the Block list page use it.
 - `Textarea`: the standard text box, taller (set the height with a `min-h-*` class).
 - `Field`, `FieldLabel`, `FieldHint`, `FieldError`: the label, hint and error of one control. One
   label look everywhere, semibold; outside a `Field`, `FieldLabel` takes `htmlFor`. `Field`
@@ -240,10 +240,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   words with a solid triangle; open, `variant` `short` (default; the content hangs from a grey
   bar: "See all versions", "How to format it") or `long` (words and content in a light panel:
   "Read the terms of use (version 3)"). `summary` is the words to press.
-- `ScrollBox`: a long text kept to a box of limited height (at most half the screen) that
+- `ScrollBox`: a long text or list kept to a box of limited height (at most half the screen) that
   scrolls inside itself, on the card colour with a fine edge (Joel, 9 December 2026, CL7: the
   page stays short). A `<section>` named by `label` that Tab reaches, so the keyboard scrolls it.
-  The opened legal texts and their redline ("Read the terms of use (version 3)").
+  The opened legal texts and their redline ("Read the terms of use (version 3)"), and the Block
+  list page's two lists.
 - `Notice`: something that just happened or needs attention: a tinted box, the whole
   box rounded, a 4 px bar on the left and the kind's plain icon. `kind`: `danger` (it went
   wrong), `warning` (needs a second look), `success` (done), `info` (worth knowing); `title`: a
@@ -259,6 +260,11 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   words, not the space.
 - `Quiet`: quiet context that isn't news: a plain grey box (Share's weekly limit line,
   an empty My submissions).
+- `Skeleton`: one grey shape standing in for something still loading, with a light band passing over
+  it; with reduced motion the shape stays and there is no band. Pass its size, its place and any
+  other corners (`rounded-full` for a tag, `rounded-none` for a picture). Always `aria-hidden`: the
+  page says in words what is loading (`role="status"`). The story-shaped cards while "Favourites
+  only" loads (`apps/web`'s `StoriesSkeleton`).
 - `fieldVariants`: the field look, for a control the library doesn't have yet.
 - `CameraFrame` and `cameraButtonVariants`: the share page's recorder (Joel, 10 December 2026,
   BR3): the camera's picture on the media black, the timer over its top edge, a note and the

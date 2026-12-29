@@ -42,7 +42,7 @@ import {
 const work = workFolder('media-worker-start');
 const stubs = join(work, 'stubs');
 const SETTINGS =
-  'TRANSCRIBE_ENABLED|RECOGNISER_SCRIPT|RECOGNISER_IMAGE|GOOGLE_APPLICATION_CREDENTIALS|WORKER_IDENTITY_DIR|MEDIA_WORKER_DEFAULT_PICTURE|APP_PORT|APP_API_TOKEN|DAPR_API_TOKEN';
+  'TRANSCRIBE_ENABLED|RECOGNISER_SCRIPT|GOOGLE_APPLICATION_CREDENTIALS|WORKER_IDENTITY_DIR|MEDIA_WORKER_DEFAULT_PICTURE|APP_PORT|APP_API_TOKEN|DAPR_API_TOKEN';
 // The worker: --check passes only for the build the script must check, and only when it is there.
 // Run, it opens its port only after the script's first wait (/report/waited), and ends by itself
 // when /report/stop-worker appears; on SIGTERM or when ending it records /report/worker-ended.
@@ -109,8 +109,6 @@ const MACHINE = {
   GCP_PROJECT: 'heisreal-test1',
   WORKER_IDENTITY_DIR: '/run/media-worker/identity',
   MEDIA_WORKER_WORK_DIR: '/var/lib/media-worker',
-  // An old setting the script must not pass on to the worker.
-  RECOGNISER_IMAGE: 'ghcr.io/example/recogniser',
 };
 
 // After the run: the work folder's mode, then every file left on the machine that holds either
@@ -224,7 +222,6 @@ test(
     assert.equal(r.node.split('\n')[0], 'args /opt/media-worker/main.js');
     assert.equal(r.worker.TRANSCRIBE_ENABLED, 'false');
     assert.equal(r.worker.RECOGNISER_SCRIPT, undefined);
-    assert.equal(r.worker.RECOGNISER_IMAGE, undefined);
     assert.equal(
       r.worker.GOOGLE_APPLICATION_CREDENTIALS,
       '/run/media-worker/identity/credentials.json',

@@ -50,7 +50,7 @@ export interface NewUpload {
 }
 
 /**
- * A new upload arrived for this video at `uploadedAt` (REQ-TRN-026, REQ-TRN-027): an older
+ * A new upload arrived for this video at `uploadedAt` (REQ-TRN-027, REQ-TRN-028): an older
  * upload's transcript and captions go and a transcribe job opens, in one write. A late or repeated
  * notice, a first upload, and a video no file row names change nothing.
  */

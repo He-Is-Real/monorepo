@@ -1,0 +1,3 @@
+# What pip needs to build the few dependencies that ship only as source (see requirements.in).
+setuptools==84.2.1
+wheel==0.48.0

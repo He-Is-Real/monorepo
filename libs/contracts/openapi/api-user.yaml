@@ -155,7 +155,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: './components.yaml#/components/schemas/StoryMine'
+                $ref: './components.yaml#/components/schemas/StoryMineRead'
         '304':
           $ref: './components.yaml#/components/responses/NotModified'
         '401':
@@ -322,8 +322,9 @@ paths:
         - Their sign-in details (names, email addresses, phone numbers, connected accounts) come from
           Clerk's Backend API at the time of the request (the data download is one of the
           three server jobs that may use Clerk's secret key); nothing from Clerk is stored.
-        - **Media never passes through our servers.** Each video or audio item carries its Bunny
-          Stream id, a signed player link and a signed link to download Bunny's MP4 copy of it
+        - **Media never passes through our servers.** A story's video or audio item carries its Bunny
+          Stream id and a signed link to download Bunny's MP4 copy of it, and no player link: Bunny's
+          player refuses a link opened outside a web page
           (`mp4Url`; Joel 2026-11-06: the library makes MP4 copies from then on, so files finished
           earlier have none, and api-user asks Bunny's API which copies each video has, one call per
           video). Each picture has a signed link. Every link works for 7 days (B, Joel 2026-11-06;
@@ -826,10 +827,10 @@ paths:
         **Images (M2 plan PR 10):** `format: image` on any story: a written story's
         image, an audio story's picture or a video's own thumbnail (Joel, 2026-10-30). api-user picks
         the path, `stories/<story id>/<random>.webp`, and records a file row whose event puts it
-        on the draft with its size and description, in the same write (the story's version steps
+        on the draft with its size, in the same write (the story's version steps
         once); then it returns a presigned `PUT` (`provider: bunny_s3`) binding that path, the type
         and the exact size. The size, pixel bounds and shape are checked by api-user and again by the
-        database (`400`); a description is never required. `expectedImage` must be the story's
+        database (`400`). `expectedImage` must be the story's
         picture now (`409` `image_changed` otherwise, checked again in the file row's write): a picture
         another tab put on or took off is never replaced by a request made for the one before. An
         image counts towards the hourly upload limit only, never the 7-day one (Joel, 2026-10-30).
@@ -1148,7 +1149,7 @@ paths:
         `media-jobs` queue (`MediaJob` in `worker.yaml`, with the job's id; ordering key: the story's
         id), then records the send, and answers `200`. A video no story file names is acknowledged and
         dropped. `Status` 7 (an upload finished) for a file with an older upload's transcript deletes
-        that transcript and its captions and opens a transcribe job (REQ-TRN-026); a first upload's,
+        that transcript and its captions and opens a transcribe job (REQ-TRN-027); a first upload's,
         a late or a repeated one changes nothing. Every other event is acknowledged with `200` and ignored. `503` while the read-only
         key isn't set or the job can't be written or sent (Bunny retries for about 4 hours; a job
         already written stays in the table either way). Redeliveries are harmless (each message means

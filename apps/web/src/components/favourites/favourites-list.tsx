@@ -5,6 +5,7 @@ import { referenceOf } from '@/lib/reference';
 import type { Unanswered } from '@/lib/load-answered';
 import { loadHeartCards } from '@/lib/load-heart-cards';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { StoriesSkeleton } from '@/components/stories/stories-skeleton';
 import { StoryMasonry } from '@/components/stories/story-masonry';
 import { Button, Text } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
@@ -70,7 +71,7 @@ const ownerOf = (s: PersonalSession) =>
  * The whole list is loaded, then filtered and sorted in the browser with browse's filters
  * (Joel: "I dont expect people to have more than 100… we will do optimization later";
  * lib/favourites-filter.ts). A heart taken off here stays on screen, empty, until the next visit,
- * so a slip can be undone. Space is kept while it loads, so the footer doesn't jump.
+ * so a slip can be undone. Grey story shapes keep the space while it loads, so the footer doesn't jump.
  *
  * Only ever the person's own list (Codex, #117): every answer is tied to whose list it was asked
  * for, and one that arrives after someone else signed in (or out) is dropped before it reaches
@@ -205,6 +206,7 @@ export function FavouritesList({
         <p className="sr-only" role="status">
           Loading your favourites…
         </p>
+        <StoriesSkeleton />
       </div>
     );
 

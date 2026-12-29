@@ -1,6 +1,6 @@
 // The CRAP sums (see ../crap-report.mjs): the formula, Istanbul coverage merged across runs, and
 // each function's own statements scored.
-import { relative } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
@@ -15,12 +15,12 @@ const before = (a, b) =>
 export const within = (inner, outer) =>
   before(outer.start, inner.start) && before(inner.end, outer.end);
 
-/** Istanbul coverage objects (one per run) → file → statement key → { loc, covered }. */
+/** Istanbul coverage objects (one per run, by absolute or repository path) → file → statement key → { loc, covered }. */
 export function mergeCoverage(runs) {
   const files = new Map();
   for (const run of runs) {
     for (const [path, data] of Object.entries(run)) {
-      const file = relative(repo, path);
+      const file = relative(repo, resolve(repo, path));
       const statements = files.get(file) ?? new Map();
       files.set(file, statements);
       for (const [id, loc] of Object.entries(data.statementMap)) {

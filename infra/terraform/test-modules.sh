@@ -23,9 +23,14 @@
 #     The staff test accounts' addresses exist in dev only, read by dev-seed and ci-dev-tester alone.
 #     The worker shell: only shell-signer may sign with the London shell-ca key, and only the
 #     listed callers may call shell-signer.
-#   bootstrap: the _Default sink writes to the London log bucket with Google's filter.
+#   bootstrap: the _Default sink writes to the London log bucket with Google's filter; the
+#     posture scan reads settings only, and only it may add to its private results bucket.
+#     OS Login is on without replacing the project's other metadata; only Google's own two
+#     default service accounts can be disabled or enabled, and a missing one is never made.
+#     Reads of secrets and stored files and uses of KMS keys are recorded, for every identity.
 #   org: only London locations are allowed, new projects' logs start in London,
-#     and its admins get only the log settings permissions they need.
+#     its admins get only the log settings permissions they need, and Google's notices
+#     go to the listed heisreal.today inboxes.
 #   stripe: what donors can give and that dev refuses a live key; then, with the real
 #     provider planning offline against a written state (stripe/tests/link-lifecycle.sh), that
 #     a new price replaces its Payment Link, that anything deactivated in the Dashboard is drift,

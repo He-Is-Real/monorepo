@@ -11,7 +11,7 @@ import type { Surreal } from 'surrealdb';
 /** One story, everything an admin reads of it, and its status log, oldest first. */
 const ONE_SQL = `
   LET $s = type::record('story', $id);
-  SELECT ${ALL_STORIES_SUMMARY}, description, body, bylineName,
+  SELECT ${ALL_STORIES_SUMMARY}, body, bylineName,
     themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes, ${OWNER_FILE_FIELDS},
     IF socialMediaSharingConsent != NONE { record::id(socialMediaSharingConsent) } AS sharingVersion,
     socialMediaSharingConsentAgreedAt AS sharingAt
@@ -35,7 +35,6 @@ export interface SummaryRow {
 }
 
 export interface DetailRow extends SummaryRow {
-  description: string;
   body?: Opt<string>;
   bylineName?: Opt<string>;
   themes: { id: string; name?: Opt<string> }[];

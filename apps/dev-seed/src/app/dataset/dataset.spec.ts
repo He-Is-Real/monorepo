@@ -7,9 +7,17 @@ describe('the D47 dummy dataset', () => {
 
   it('is obviously test content', () => {
     for (const s of DATASET.stories) {
-      const text = `${s.title} ${s.description} ${s.body ?? ''} ${s.bylineName ?? ''}`;
+      const text = `${s.title} ${s.body ?? ''} ${s.bylineName ?? ''}`;
       expect(text).toMatch(/test|dummy|Test|Dummy|Δοκιμαστική/);
     }
+  });
+
+  it('says it is on purpose wherever the player has no video to show', () => {
+    const silent = DATASET.stories
+      .filter((s) => s.media?.placeholder && s.media.processing === 'ready')
+      .filter((s) => !/no video on purpose/.test(s.title))
+      .map((s) => s.slug);
+    expect(silent).toEqual([]);
   });
 
   it('gives every published video and audio story a transcript and captions', () => {

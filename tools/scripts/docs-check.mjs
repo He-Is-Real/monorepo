@@ -15,12 +15,14 @@
 // "Next id:" is never lower than on the merge base, an id added since then is at or above the
 // merge base's "Next id:" for its prefix, and no register row on the merge base is deleted.
 //
-// Then runs test-links.mjs with the same arguments (tests and the behaviours they prove;
-// --untested <AREA> lists one area's behaviours with no test).
+// Also the risk register and its code markers (docs-check/risks.mjs, risk-markers.mjs). Then runs
+// test-links.mjs with the same arguments (tests and the behaviours they prove; --untested <AREA>
+// lists one area's behaviours with no test).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkRiskRegister } from './docs-check/risk-markers.mjs';
 import { checkSinceBase } from './docs-check/since-base.mjs';
 import {
   REGISTER,
@@ -434,6 +436,8 @@ for (const r of register) {
     }
   }
 }
+
+checkRiskRegister({ root, fail, ruleIds: ids, registerIds });
 
 if (base)
   checkSinceBase({

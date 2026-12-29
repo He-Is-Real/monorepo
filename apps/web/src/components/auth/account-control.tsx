@@ -2,7 +2,6 @@
 
 import { SignOutButton, useAuth, useUser } from '@clerk/react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import Link from 'next/link';
 import { Popover } from 'radix-ui';
 import {
   cloneElement,
@@ -13,12 +12,14 @@ import {
 } from 'react';
 import { Button, PopoverPanel, Text } from '@heisreal/web-ui';
 import { useAccountBootstrap } from '@/components/auth/account-bootstrap';
+import { SiteLink } from '@/components/nav/site-link';
 import { useKeptWords } from '@/components/share/leave-warning';
 import { apiUser } from '@/lib/api-user';
 import {
   personalApiUser,
   usePublishPersonalSession,
 } from '@/lib/personal-session';
+import { keepBlockListSearch } from '@/lib/block-list-search';
 import { signInHref } from '@/lib/return-path';
 import { forgetShareStorageExcept } from '@/lib/share-storage';
 
@@ -160,7 +161,7 @@ export function SignedInAccount({
             {name}
           </Text>
         </Text>
-        <Link
+        <SiteLink
           href="/account"
           className="mb-2 flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
@@ -175,7 +176,7 @@ export function SignedInAccount({
             <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
           </svg>
           My profile
-        </Link>
+        </SiteLink>
         {signOut(
           <Button variant="outline" className="w-full">
             Sign out
@@ -193,21 +194,25 @@ export function SignedInAccount({
  */
 export function SignedOutAccount() {
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
+    <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:w-full sm:gap-2 xl:@min-[78rem]:w-auto">
       <SignInLink />
     </div>
   );
 }
 
 /**
- * "Sign in": a link to the sign-in page, which returns the person to this page afterwards.
+ * "Sign in": a link to the sign-in page, which returns the person to this page afterwards. In the
+ * two-row header it fills the account slot (site-header.tsx), so it ends where the row does.
  */
 export function SignInLink() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   return (
-    <Button asChild className="px-4">
-      <a href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}>
+    <Button asChild className="px-4 sm:w-full xl:@min-[78rem]:w-auto">
+      <a
+        href={signInHref(`${pathname}${search ? `?${search}` : ''}`)}
+        onClick={keepBlockListSearch}
+      >
         Sign in
       </a>
     </Button>
@@ -324,6 +329,7 @@ function useFixtureKeptWords(
     () => (owner && apiUserUrl ? apiUser(apiUserUrl, e2eFixtureToken) : null),
     [owner, apiUserUrl],
   );
+  useForgetOthersShareStorage(owner !== undefined, owner);
   useKeptWords(owner, api);
 }
 

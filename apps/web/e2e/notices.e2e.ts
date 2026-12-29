@@ -24,7 +24,7 @@ async function useSession(page: Page, session: string) {
   );
 }
 
-test('Submission limits: "Saved" is a status, and a page that can’t load is an alert (REQ-LOOK-046)', async ({
+test('Submission limits: "Saved" is a status, and a page that can’t load is an alert (REQ-LOOK-046, REQ-ERR-051)', async ({
   page,
 }) => {
   await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
@@ -56,9 +56,9 @@ test('Submission limits: "Saved" is a status, and a page that can’t load is an
   );
   await page.reload();
   await expect(
-    page
-      .getByRole('alert')
-      .filter({ hasText: 'Something went wrong. Please try again later.' }),
+    page.getByRole('alert').filter({
+      hasText: 'The limits couldn’t be loaded. something_internal (500)',
+    }),
   ).toBeVisible();
 });
 

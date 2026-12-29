@@ -15,7 +15,6 @@ const story = (version: number, body: string, status = 'editing'): MyStory => ({
   version,
   status,
   title: 'A title',
-  description: '',
   body,
   bylineName: null,
   primaryFormat: 'written',
@@ -262,7 +261,6 @@ describe('A draft whose version only a background write moved on', () => {
   const saved = {
     title: 'A title',
     body: 'First.',
-    description: '',
     bylineName: '',
     themeIds: ['hope', 'loss'],
   };

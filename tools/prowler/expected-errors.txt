@@ -1,0 +1,26 @@
+# Warnings and errors Prowler logs on every scan of heisreal-dev that don't mean the scan broke or
+# left a setting we have unread (tools/scripts/cloud-posture.sh): one extended regular expression
+# per line, matched against each line of Prowler's log, each with its reason. Match the exact
+# operation and the exact reason, never just an error code: anything else fails the run, so a
+# permission the scan's identity lacks, or a read that failed, shows up as a red run.
+
+# Services we don't use, whose APIs are off: Prowler has nothing to check there (the API check in
+# prowler/providers/gcp/lib/service/service.py).
+"level": "ERROR", "module": "service", "message": "(sqladmin|notebooks|dataproc|cloudfunctions|appengine|apikeys|accessapproval) API has not been used in project heisreal-dev before or it is disabled\.
+# Organisation-level, which the scan's identity can't read: the organisation's log sinks (refused
+# for lack of logging.sinks.list, not for any other reason) and its name.
+"level": "ERROR", "module": "logging_service", "message": "HttpError\[[0-9]+\]: <HttpError 403 when requesting https://logging\.googleapis\.com/v2/organizations/[0-9]+/sinks\?alt=json returned "Permission 'logging\.sinks\.list' denied on resource '//logging\.googleapis\.com/organizations/[0-9]+'
+"level": "ERROR", "module": "gcp_provider", "message": "HttpError\[[0-9]+\]: The caller does not have permission to get Organizations display name\."
+# Listing GKE clusters in me-central2 and its zones. Prowler lists clusters in every location GKE
+# offers; Google opens that region only to customers it approves ("Access to the region is
+# unavailable"), so it is refused. We use London only. A refusal anywhere else, in London above
+# all, or from any other API, fails the run.
+"level": "ERROR", "module": "gke_service", "message": "global -- HttpError\[[0-9]+\]: <HttpError 403 when requesting https://container\.googleapis\.com/v1beta1/projects/heisreal-dev/locations/me-central2(-[a-c])?/clusters\?alt=json returned "Permission denied on 'locations/me-central2(-[a-c])?' \(or it may not exist\)\.".*'reason': 'LOCATION_POLICY_VIOLATED'
+# GKE's own workload identity pool, which has no providers to list.
+"level": "ERROR", "module": "iam_service", "message": "global -- HttpError\[[0-9]+\]: <HttpError 400 when requesting https://iam\.googleapis\.com/v1/projects/[0-9]+/locations/global/workloadIdentityPools/heisreal-dev\.svc\.id\.goog/providers\?alt=json returned "RPC Method ListWorkloadIdentityPoolProviders is not supported on resource
+# Google's client library (googleapiclient/http.py) warns before Prowler handles a refused or
+# retried call. Prowler's own line for the same call follows, and is the one judged above: every
+# Google Cloud read in Prowler 5.55 that fails logs its own warning or error. A retry that
+# succeeded lost nothing; one that ran out logs Prowler's error.
+"level": "WARNING", "module": "http", "message": "Encountered 403 Forbidden with reason "PERMISSION_DENIED""
+"level": "WARNING", "module": "http", "message": "Sleeping [0-9.]+ seconds before retry [0-9]+ of [0-9]+ for

@@ -14,7 +14,7 @@ import {
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { clashOn, PLAIN_500 } from './database-clash';
+import { clashOn, CLASH_500 } from './database-clash';
 
 interface Picture {
   categories: {
@@ -220,15 +220,14 @@ describe('themes (api-admin)', () => {
     expect((await save(second, null)).status).toBe(428);
   });
 
-  it('a database clash that outlasts its three tries is the plain 500, never "someone else changed themes", writing nothing', async () => {
+  it('a database clash that outlasts its three tries is a 500 with its cause, never "someone else changed themes", writing nothing', async () => {
     const p = await picture();
     const sent = asSent(p);
     sent.categories[0].name = 'Clashing';
     const clash = clashOn(app.get(SURREAL), 'themes_cmd:stale_version');
     try {
-      // `send`: the contract of this route doesn't list the 5XX every route can answer.
-      const res = await send(sent, p.version);
-      expect([res.status, await res.json()]).toEqual([500, PLAIN_500]);
+      const res = await save(sent, p.version);
+      expect([res.status, await res.json()]).toEqual([500, CLASH_500]);
       expect(clash.met()).toBe(3);
     } finally {
       clash.stop();

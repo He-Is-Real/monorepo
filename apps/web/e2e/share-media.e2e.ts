@@ -118,7 +118,7 @@ async function person(
         version: number;
         status: string;
         title: string;
-        description: string;
+        body: string | null;
         primaryFormat: string;
         media: unknown[];
       }[],
@@ -388,6 +388,50 @@ test.describe('behaviour', () => {
     expect(videos).toMatchObject([
       { story: story.id, length: 256 * 1024, received: 256 * 1024, done: true },
     ]);
+  });
+
+  test('a video’s optional text is its “Your story”: Review and submit offers to add it, and it is the story’s one text (REQ-SHR-001, REQ-SHR-023, REQ-SHR-174)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toUpload(page);
+    await page.getByLabel('Title').fill('Twenty years of searching');
+    await page
+      .getByLabel('Choose a file')
+      .setInputFiles(clip(info.outputPath('clip.mp4')));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByText('Hope', { exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    const row = page
+      .locator('dt', { hasText: /^Your story$/ })
+      .locator('xpath=..');
+    await expect(row.locator('dd').first()).toHaveText('None added (optional)');
+    const add = page.getByRole('button', { name: 'Add your story' });
+    await expect(add).toHaveText('Add');
+    await expectAllTargets(page);
+    await add.click();
+    await step(page, 'Add some details');
+
+    const box = page.getByLabel('Your story (optional)', { exact: true });
+    await expect(page.getByRole('main').locator('textarea')).toHaveCount(1);
+    await box.fill('How a stranger’s kindness led me home.');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    await expect(row.locator('dd').first()).toHaveText(
+      'How a stranger’s kindness led me home.',
+    );
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    await step(page, 'Thank you for sharing your story');
+    const [story] = await me.stories();
+    expect(story).toMatchObject({
+      status: 'pending',
+      body: 'How a stranger’s kindness led me home.',
+    });
+    expect(story).not.toHaveProperty('description');
   });
 
   test('a phone video’s location and make never leave the device (M2, REQ-SHR-117)', async ({
@@ -1169,13 +1213,13 @@ test.describe('behaviour', () => {
     // And the draft carries on at the version that request made: the next edit saves.
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await step(page, 'Add some details');
-    await page.locator('#story-description').fill('Saved after the replay');
+    await page.getByLabel(/Your story/).fill('Saved after the replay');
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
       'saved',
     );
     expect(await me.stories()).toMatchObject([
-      { description: 'Saved after the replay', media: [{}] },
+      { body: 'Saved after the replay', media: [{}] },
     ]);
   });
 
@@ -1467,7 +1511,7 @@ test.describe('behaviour', () => {
     );
     const [story] = await me.stories();
     await me.editElsewhere(story.id, story.version, {
-      description: 'From the other tab',
+      body: 'From the other tab',
     });
     await page
       .getByLabel('Choose a file')

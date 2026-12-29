@@ -9,8 +9,8 @@ import { STORY_IMAGE_PATH } from '@heisreal/story-cards/upload-signing';
 import type { Task, TaskContext, TaskResult } from './tasks';
 
 /**
- * Not a person's file: a picture outside the stories' folders (dev-seed's fixed pictures, which
- * every reset reuses).
+ * Not a person's file: a picture outside the stories' folders (dev-seed's originals, which
+ * every reset copies).
  */
 const keep = (f: DetachedFile) =>
   f.format === 'image' && !STORY_IMAGE_PATH.test(f.key);

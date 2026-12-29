@@ -289,7 +289,7 @@ components:
       type: object
       description: |
         RFC 9457 problem details, served as `application/problem+json`. Never echoes testimony
-        text or other personal data.
+        text or other personal data. api-admin's `StaffProblem` adds `cause`, for staff only.
       required: [type, title, status]
       properties:
         type:
@@ -639,8 +639,8 @@ components:
           type: string
           maxLength: 241
           description: |
-            The start of the description, or of the text when there is no description, on one
-            line: at most 240 characters, cut at a word, then `…` when cut.
+            The start of the story's body on one line: at most 240 characters, cut at a word, then
+            `…` when cut. Empty when a video or audio story has no body.
         bylineName:
           type: [string, 'null']
           description: '`null` = anonymous.'
@@ -694,7 +694,6 @@ components:
           id,
           slug,
           title,
-          description,
           primaryFormat,
           media,
           transcript,
@@ -708,8 +707,6 @@ components:
         slug:
           type: string
         title:
-          type: string
-        description:
           type: string
         body:
           type: [string, 'null']
@@ -807,8 +804,6 @@ components:
             `mediaProblem` `null` the new file is in: "Ready to send again".
         title:
           type: string
-        description:
-          type: string
         body:
           type: [string, 'null']
         bylineName:
@@ -882,6 +877,24 @@ components:
             - $ref: '#/components/schemas/Agreement'
             - type: 'null'
 
+    StoryMineRead:
+      description: |
+        `GET /v1/account/stories/{id}`: the person's own story with its transcript, for their
+        preview (ASF1; REQ-TRN-026). The list of their stories never carries it.
+      allOf:
+        - $ref: '#/components/schemas/StoryMine'
+        - type: object
+          required: [transcript]
+          properties:
+            transcript:
+              type: [array, 'null']
+              description: |
+                The transcript of the video or audio file the story uses now, as
+                `StoryPublic.transcript`, in any status. `null` for a written story, or while the
+                file has no transcript (yet).
+              items:
+                $ref: '#/components/schemas/TranscriptParagraph'
+
     ModerationListItem:
       type: object
       description: |
@@ -941,15 +954,20 @@ components:
           description: When the story last changed.
         mediaProblem:
           type: [string, 'null']
-          enum: [ours, null]
+          enum: [ours, transcript_unavailable, null]
           description: |
             Part 1a (Joel, 2026-11-10, 2026-11-14): `ours` when the story is waiting
             for review, or the site took it off itself, and its video or audio file's check gave
             up on our side (Bunny unavailable, our worker failed, anything else; never the file's
             fault) after the nightly housekeeping already opened a new check on 3 nights
             (`fn::media::our_problem`). The list shows "A problem on our side"; the person keeps
-            seeing "Waiting for review" or "We're fixing your video". `null` otherwise (always for
-            a draft).
+            seeing "Waiting for review" or "We're fixing your video".
+            TC22 B (Joel, 2026-12-29): otherwise `transcript_unavailable` when the story is waiting
+            for review and its video or audio file's transcript couldn't be made (our side gave up,
+            or there was no speech), by the approval's own test (`fn::story::transcript_wait`):
+            never while the transcript is being made, and no longer once there is one. The list
+            shows "The transcript couldn't be made: only an Admin can approve". `null` otherwise
+            (always for a draft or a written story).
 
     ModerationListCounts:
       type: object
@@ -996,7 +1014,6 @@ components:
           version,
           status,
           title,
-          description,
           body,
           bylineName,
           primaryFormat,
@@ -1030,8 +1047,6 @@ components:
             What a decision on this story names in `If-Match`: opaque; it stands for the
             story's current status entry and the files this answer shows, by fingerprint.
         title:
-          type: string
-        description:
           type: string
         body:
           type: [string, 'null']
@@ -1170,9 +1185,6 @@ components:
           type: string
           minLength: 1
           maxLength: 140
-        description:
-          type: string
-          maxLength: 5000
         body:
           type: string
           maxLength: 50000
@@ -1209,9 +1221,6 @@ components:
           type: string
           minLength: 1
           maxLength: 140
-        description:
-          type: string
-          maxLength: 5000
         body:
           type: [string, 'null']
           maxLength: 50000
@@ -1242,7 +1251,7 @@ components:
         storyText:
           type: object
           required: [min, max]
-          description: A written story's text in characters, trimmed (to submit / at most).
+          description: A story's body in characters. `min` is for a written story, trimmed, to submit; `max` is for every type.
           properties:
             min:
               type: integer
@@ -2422,7 +2431,6 @@ components:
                 status,
                 onSiteNow,
                 title,
-                description,
                 body,
                 bylineName,
                 primaryFormat,
@@ -2457,8 +2465,6 @@ components:
                 type: boolean
               title:
                 type: string
-              description:
-                type: string
               body:
                 type: [string, 'null']
               bylineName:
@@ -2485,7 +2491,6 @@ components:
                     [
                       format,
                       bunnyVideoId,
-                      playbackUrl,
                       thumbnailUrl,
                       mp4Url,
                       width,
@@ -2499,9 +2504,6 @@ components:
                       enum: [video, audio]
                     bunnyVideoId:
                       type: [string, 'null']
-                    playbackUrl:
-                      type: [string, 'null']
-                      format: uri
                     thumbnailUrl:
                       type: [string, 'null']
                       format: uri
@@ -2754,14 +2756,14 @@ components:
             Each file uploaded for the person's stories, oldest first: a video or audio file
             (`bunnyVideoId`) or a picture (M2 plan PR 10; `imagePath`, its file in the images
             storage zone). The other one is `null`. A deleted story's files go with it; a replaced or
-            removed file is here until its file is deleted.
+            removed file is here until its file is deleted. No links: a story's video or audio is
+            downloaded with `stories[].media[].mp4Url`.
           items:
             type: object
             additionalProperties: false
             required:
               [
                 bunnyVideoId,
-                playbackUrl,
                 imagePath,
                 storyId,
                 format,
@@ -2775,13 +2777,6 @@ components:
             properties:
               bunnyVideoId:
                 type: [string, 'null']
-              playbackUrl:
-                type: [string, 'null']
-                format: uri
-                description: |
-                  Bunny's player for `bunnyVideoId`, signed like `media[*].playbackUrl` until
-                  `about.linksExpireAt`. A replaced or deleted video's link may not play. `null` for a
-                  picture, or while signing is off.
               imagePath:
                 type: [string, 'null']
               storyId:
@@ -2940,7 +2935,6 @@ components:
           description: One story as stored, with its status log and files. Never public.
           required:
             [
-              description,
               body,
               bylineName,
               themes,
@@ -2950,8 +2944,6 @@ components:
               statusLog,
             ]
           properties:
-            description:
-              type: string
             body:
               type: [string, 'null']
             bylineName:

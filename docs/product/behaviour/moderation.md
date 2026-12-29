@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-160
+Next id: REQ-MOD-161
 
 ## Contents
 
@@ -32,7 +32,7 @@ Next id: REQ-MOD-160
 - **REQ-MOD-149** When the site itself hides a story, the hide records why. [J-2026-10-23-DB]
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
-- **REQ-MOD-011** When the owner changes a sent story's title, description, text or themes, the system adds one "words changed" entry per round of editing, however many saves, and none if nothing changed. [M3-7]
+- **REQ-MOD-011** When the owner changes a sent story's title, body or themes, the system adds one "words changed" entry per round of editing, however many saves, and none if nothing changed. [M3-7]
 - **REQ-MOD-014** When a Moderator or Admin makes a status entry (approve, send back, reject, take down, show again, put back in the waiting list, approve anyway), the system records their email from their verified sign-in. [EM-1]
   Why: to show which staff member took which action.
 - **REQ-MOD-015** The review page's history shows that email to Moderators and Admins ("Approved by …"); it can't be blocked. [EM-1]
@@ -44,7 +44,7 @@ Next id: REQ-MOD-160
 - **REQ-MOD-019** Every moderation request from anyone below Moderator is refused. [G24]
 - **REQ-MOD-020** Moderators and Admins may decide on their own stories. [J-2026-11-11-MODb]
 - **REQ-MOD-021** Any Moderator or Admin can decide any story waiting for review: there is no pick-up locking, escalation or assignment. [J-2026-11-11-MOD]
-- **REQ-MOD-022** Moderators see the byline the owner chose, never the owner's name, email, account id or join date. [PR-210]
+- **REQ-MOD-022** Moderators see the byline the owner chose, never the owner's name, email, account id or join date. The cause of an unforeseen error may, rarely, show one (REQ-ERR-032). [MDF2]
 
 ## The moderators' list
 
@@ -72,6 +72,8 @@ Next id: REQ-MOD-160
 - **REQ-MOD-042** On screens 1280 px and wider, the page's content is up to 1480 px wide (the side panel and a list column of at most 1200 px), centred like Consent & legal; no column is wider than 1200 px. [OQ-4]
 - **REQ-MOD-043** Theme names wrap inside their cell. [MQ-1]
 - **REQ-MOD-044** Below 1280 px the tabs scroll sideways, the side panel folds into a "Filters and sort (N)" button (N = the filters on), and each story is a small card: title with format icon, themes and time. [MQ-1]
+- **REQ-MOD-160** When a waiting story's transcript couldn't be made (our side gave up, or there was no speech), the list shows "The transcript couldn't be made: only an Admin can approve" on it; never while it is being made, and "a problem on our side" instead when both apply. [TC22]
+  Why: the site doesn't try again by itself, so an Admin sees which stories need them.
 
 ## The review page
 
@@ -134,7 +136,7 @@ Next id: REQ-MOD-160
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
 - **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
-- **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown ("Something went wrong. Please try again later."). [RE-2]
+- **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown, and the page says which file couldn't be checked and why (REQ-ERR-051). [MDF2]
 - **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
   Why: what the Moderator saw is what gets published.
 - **REQ-MOD-159** When the review page opens while the video host can't name a file it shows, the page still opens, and approving or showing the story again is refused until the page has read it again. [SB43]

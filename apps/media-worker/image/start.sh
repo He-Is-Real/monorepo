@@ -55,7 +55,6 @@ case "$transcribe" in
   *) die "TRANSCRIBE_ENABLED must be true or false" ;;
 esac
 export TRANSCRIBE_ENABLED="$transcribe"
-unset RECOGNISER_IMAGE
 
 project="${GCP_PROJECT:-}"
 [[ "$project" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || die "GCP_PROJECT is missing or malformed"

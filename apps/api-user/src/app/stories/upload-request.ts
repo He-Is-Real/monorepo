@@ -235,8 +235,7 @@ export function checkMediaFile(input: UploadRequest, limits: UploadLimits) {
 /**
  * An image's checks before anything is written (the database checks them again): a written
  * story's image, an audio story's picture or a video's own thumbnail (Joel, 2026-10-30), within
- * the admin's size limit (`maxBytes`) and the fixed pixel bounds, 1:3..3:1. Its description is
- * never required (Joel, 2026-10-30).
+ * the admin's size limit (`maxBytes`) and the fixed pixel bounds, 1:3..3:1.
  */
 export function checkImage(input: UploadRequest, maxBytes: number) {
   const errors: FieldError[] = [];

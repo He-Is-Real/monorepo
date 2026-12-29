@@ -266,7 +266,7 @@ A video or audio story's transcript and captions (TC1 to TC8; rules in
    and ends the job `applied`, in one transaction. A story already published (an Admin
    approved it anyway) gets its captions at Bunny at once; any other gets none there.
 
-**A new upload for the same file** (REQ-TRN-026, REQ-TRN-027). Bunny sends status 7 when an upload
+**A new upload for the same file** (REQ-TRN-027, REQ-TRN-028). Bunny sends status 7 when an upload
 finishes: for every upload to a video, the first and any later one, and not when it encodes a video
 again (tried on dev, 17 December 2026). If the file has a transcript, or an open transcribe job, of
 an older upload, api-user calls `fn::media::new_upload`: one write ends the open job (`stale`), takes
@@ -346,20 +346,16 @@ internal api endpoint to trigger this on the server." In Axiom, `captions.durati
 is that signal: report it to the owner. A slow change is a WARNING only where it is its own line
 (outside a request); inside a request it is the `slow` field on the request's event.
 
-**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1). On a worker machine it is part of the
-worker image (`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`), with the same
-Python packages and model files, and the worker runs `recognise.py` as a child process in a network
-namespace of its own with nothing in it (`RECOGNISER_SCRIPT`, `src/parakeet.ts`
-`LocalParakeetRecogniser`). On a developer's PC it runs as its own image,
-`ghcr.io/he-is-real/media-recogniser` (`apps/media-worker/recogniser/`: Python 3.12, onnx-asr
-0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, the model files
-pinned by Hugging Face revision and checksum). The worker starts it with Podman once per job
-(`src/parakeet.ts`): no network, no container log (its output is the transcript), a read-only root, no capabilities, only the job's folder,
-read-only. It prints the timed segments, cut to caption size as in the Pi test, and the language,
-guessed from the words among Parakeet's 25 languages (Parakeet reports none). CI builds it for PCs
-and the Pi, tests each on a spoken sentence (`recogniser/smoke-test.sh`) and, on a merge to main,
-moves its `dev` tag (`.github/workflows/media-recogniser.yml`); it tests the worker image's copy
-the same way (`smoke-test.sh --worker`, `.github/workflows/worker-os.yml`). The model is NVIDIA's, under the Creative Commons Attribution 4.0 licence.
+**The recogniser.** Parakeet TDT 0.6B v3, int8 (PTR1), part of the worker image
+(`ghcr.io/he-is-real/media-worker`, CWA-31; `apps/media-worker/image/`): Python 3.12, onnx-asr
+0.13.0 and onnxruntime 1.32.0 as in the Pi test, the Silero voice detector, and the model files
+pinned by Hugging Face revision and checksum (`apps/media-worker/recogniser/`). The worker runs
+`recognise.py` once per job as a child process in a network namespace of its own with nothing in it
+(`RECOGNISER_SCRIPT`, `src/parakeet.ts` `ParakeetRecogniser`). It prints the timed segments, cut to
+caption size as in the Pi test, and the language, guessed from the words among Parakeet's 25
+languages (Parakeet reports none). CI builds the worker image for PCs and the Pi and tests each on a
+spoken sentence (`recogniser/smoke-test.sh`, `.github/workflows/worker-os.yml`). The model is
+NVIDIA's, under the Creative Commons Attribution 4.0 licence.
 
 Until a worker with transcription on runs, transcribe jobs wait on `transcribe-jobs` (31 days) and
 in the table. The 18:00 resend sends them on three evenings, and after that only the hand-run
@@ -377,28 +373,22 @@ TC9: transcribe jobs name no machine. Any media worker with `TRANSCRIBE_ENABLED=
 
 - **The Pi** (the always-on worker in dev): its worker starts at power-on, once the machine is
   enrolled, with transcription on (`docs/runbooks/worker-os.md`, "The media worker", which also
-  says how to turn it off). There the recogniser runs inside the worker image, as a child process
-  with no network, instead of as its own image.
-- **A worker machine's PC** (`worker-os-pc`, also as a virtual machine): its worker takes no jobs
+  says how to turn it off).
+- **The PC image** (`worker-os-pc`, on a developer's own PC or as a virtual machine): its worker takes no jobs
   at all until a person starts it, and then has transcription off unless they turn it on (CWA-44;
   the commands are in "The media worker").
-- **A developer's PC** (`tools/scripts/media-worker.sh`): off by default. Dapr then has no `transcribe-jobs`
+- **A developer's PC** (`tools/scripts/media-worker.sh`): always off. Dapr has no `transcribe-jobs`
   component (`apps/media-worker/dapr/transcribe/`) and the worker asks for `media-jobs` only, so it
   never pulls a transcribe job.
-- **Turn it on by hand on a PC** (a fallback while the Pi is down, a test, or to reproduce a bug):
-  `TRANSCRIBE_ENABLED=true tools/scripts/media-worker.sh`. It needs Podman (your system's
-  package), and pulls the recogniser image at each start (about 1.4 GB the first time;
-  `RECOGNISER_IMAGE` names another, such as a local build `localhost/media-recogniser:test` from
-  `podman build -t localhost/media-recogniser:test apps/media-worker/recogniser`). The worker's
-  `started` line has `code: transcription_on`. It lasts for that run only; Ctrl+C and start again without it to turn it
-  off. While both the Pi and the PC have it on they share the jobs, first come first served: to
-  reproduce a bug on the PC with a given job, stop the Pi's worker first or the Pi may take it.
-- Any value but `true` or `false` stops the start-up. A worker with it on but no recogniser image
-  refuses to start too, so it never takes jobs only to fail them. If the recogniser can't run
-  later (Podman gone, the image removed), a job is not failed: it goes back to the queue for any
-  worker with transcription on (job event `job.step` `recogniser_unavailable`, outcome `error`,
-  three times at most from one worker, then left open for the resends). Restart the worker after
-  fixing it.
+- **Turn it on by hand on a PC** (only to test or to reproduce a bug [SFD-9]):
+  run the PC image on your own PC or as a virtual machine, and turn transcription on there
+  (`docs/runbooks/worker-os.md`, "Run the PC image as a virtual machine" and "The media worker").
+  While both the Pi and the PC have it on they share the jobs, first come first served.
+- Any value but `true` or `false` stops the start-up. A worker with it on whose recogniser can't
+  run refuses to start too, so it never takes jobs only to fail them. If the recogniser can't be
+  started later, a job is not failed: it goes back to the queue for any worker with transcription on
+  (job event `job.step` `recogniser_unavailable`, outcome `error`, three times at most from one
+  worker, then left open for the resends). Restart the worker after fixing it.
 - How many wait: `subscription/num_undelivered_messages` of `media-worker-transcribe-jobs` in
   Cloud Monitoring.
 
@@ -490,7 +480,8 @@ lifetimes are the safety net.
   the very moment of the swap can pair the old certificate with the new key and fail once; the
   worker's own sign-in tries again at once, and Dapr's Pub/Sub connection reconnects on its own.
   A certificate shorter-lived than the interval is renewed in the last quarter of its life
-  instead. A failure logs one `identity_renewal_failed` line and tries again after 1, 2, 4 … up
+  instead. A failure logs one `identity_renewal_failed` line, whose `code` says whether Google, the
+  signing service or the network failed, and tries again after 1, 2, 4 … up
   to 30 minutes, sooner if the certificate would expire first, for as long as it takes; from the
   third failure in a row the line also carries the shared `retry_limit` fields
   (`what: worker_certificate_renewal`, `then: keeps_trying`). `IDENTITY_RENEW_HOURS` above 596
@@ -582,10 +573,10 @@ A story's video stays "not processed yet" (no `processing`) or `processing`.
    FROM mediaJob WHERE file = storyFile:`<video id>` ORDER BY queuedAt;
    ```
 
-   - **No job:** Bunny's notice didn't arrive or was refused. api-user logs `Refused a Bunny
-webhook` (bad signature: check the secret `bunny-stream-readonly-key` has the library's current
-     read-only key, which the bunny root writes):
-     `gcloud logging read 'resource.labels.service_name="api-user" AND jsonPayload.message:"Bunny"' --limit 20`.
+   - **No job:** Bunny's notice didn't arrive or was refused. A refused one is a request event in
+     api-user's log with `error.type: WebhookRefused` (bad signature: check the secret
+     `bunny-stream-readonly-key` has the library's current read-only key, which the bunny root writes):
+     `gcloud logging read 'jsonPayload.http.route="/v1/webhooks/bunny" AND jsonPayload.error.type="WebhookRefused"' --project heisreal-dev --limit 20`.
    - **Open, `sentAt` empty:** the send failed. In api-user's log: the webhook's request line
      answers 503 with `error.type: MediaQueueUnavailable` (`error.code` says why: `TimeoutError`
      means Pub/Sub never answered within 10 seconds), or, after a submit or a picture change,
@@ -967,9 +958,9 @@ replaced picture's row goes once its file is deleted (a queue built from those r
   second delete of the same id moves the final pass to 15 minutes after it and makes the row due
   again, so a recreated story's late upload is still caught.
 
-A story that never had a picture costs one delete answering 404; dev-seed's reset queues one per
-seeded story (their pictures live in `dev-seed/`, not in a story folder, so nothing of theirs is
-deleted).
+A story that never had a picture costs one delete answering 404. dev-seed's reset queues one per
+seeded story, then takes off the queue those of the stories with a picture, which it has just put
+back (`apps/dev-seed/README.md`, "The stories' pictures").
 
 Deleting a folder deletes everything in it (Bunny's Edge Storage API,
 `DELETE https://uk.storage.bunnycdn.com/<zone>/stories/<story id>/` with the zone password as

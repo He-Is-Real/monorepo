@@ -45,6 +45,16 @@ output "ci_dev_tester_email" {
   value       = google_service_account.ci_dev_tester.email
 }
 
+output "ci_posture_scan_email" {
+  description = "Runs the weekly Prowler check (cloud-posture.yml; posture.tf)."
+  value       = google_service_account.ci_posture_scan.email
+}
+
+output "posture_bucket" {
+  description = "The Prowler check's results: developers only."
+  value       = google_storage_bucket.posture.name
+}
+
 output "bunny_account_api_key_secret" {
   description = "Secret Manager secret holding the Bunny.net account API key (value added by a developer; read by live/<env>/bunny)."
   value       = google_secret_manager_secret.bunny_account_api_key.secret_id
@@ -62,4 +72,12 @@ output "kms_state_key" {
 output "kms_bunny_key" {
   description = "KMS key for the bunny root's state and plans."
   value       = google_kms_crypto_key.bunny.id
+}
+
+output "default_service_accounts" {
+  description = "Import ids of the default service accounts this environment manages, for the live root's import block."
+  value = {
+    for name in keys(var.default_service_accounts_disabled) :
+    name => "projects/${var.project_id}/serviceAccounts/${local.default_service_account_emails[name]}"
+  }
 }

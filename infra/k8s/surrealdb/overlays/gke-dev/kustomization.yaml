@@ -54,6 +54,7 @@ patches:
             cpu: 100m
             memory: 256Mi
           limits:
+            cpu: '2' # every CPU of the e2-standard-2 node it runs on
             memory: 512Mi
       - op: replace
         path: /spec/volumeClaimTemplates/0/spec/storageClassName

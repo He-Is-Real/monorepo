@@ -11,6 +11,7 @@ import { FavouritesList } from '@/components/favourites/favourites-list';
 import {
   type BrowseFilters,
   browseHref,
+  defaultSort,
   FAVOURITES_PARAM,
   favouritesOn,
 } from '@/lib/browse-query';
@@ -64,10 +65,10 @@ type Chosen = { key: string; label: string } & (
  * "Favourites only" shows the person's hearted stories in place of browse's list: signed in, the
  * account's; signed out, the hearts kept in this browser (Joel 2026-11-14). The switch
  * shows from the first moment for everyone and works at once (Joel 2026-11-21); turned on
- * before the browser knows who is looking, the favourites wait (FavouritesList's loading space).
+ * before the browser knows who is looking, the favourites wait (FavouritesList's loading shapes).
  * Without JavaScript there is no switch. It is kept in the URL (`?favourites=1`), so Back from a
  * story and reloads keep it. Nothing personal is on the server: its page has the switch and
- * the empty loading space, never anyone's favourites. The search, sort, format and theme filters stay and filter the
+ * the loading shapes, never anyone's favourites. The search, sort, format and theme filters stay and filter the
  * favourites too, in the browser (Joel 2026-11-14; lib/favourites-filter.ts); every
  * browse address the browser builds keeps the switch (browseHref).
  */
@@ -131,7 +132,7 @@ export function BrowseView({
     return () => watch.disconnect();
   }, [open]);
 
-  const defaultSort = query.q ? 'relevance' : 'latest';
+  const usualSort = defaultSort(query.q);
   const keep = { favourites: on };
   const chosen: Chosen[] = [
     // One chip per chosen theme, each taking only that theme off.
@@ -152,12 +153,12 @@ export function BrowseView({
           },
         ]
       : []),
-    ...(query.sort !== defaultSort
+    ...(query.sort !== usualSort
       ? [
           {
             key: 'sort',
             label: SORT_LABELS[query.sort],
-            href: browseHref({ ...query, sort: defaultSort }, keep),
+            href: browseHref({ ...query, sort: usualSort }, keep),
           },
         ]
       : []),
@@ -175,7 +176,7 @@ export function BrowseView({
     q: query.q,
     themes: [],
     format: null,
-    sort: defaultSort,
+    sort: usualSort,
   });
 
   const filters = (

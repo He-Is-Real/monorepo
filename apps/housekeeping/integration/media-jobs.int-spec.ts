@@ -64,7 +64,7 @@ describe('housekeeping: media jobs', () => {
     await run(
       pat,
       `CREATE type::record('story', $story) CONTENT { themeRefs: [theme:common],
-         submitter: $auth, slug: $story, title: 'A story', description: 'How I came to faith',
+         submitter: $auth, slug: $story, title: 'A story',
          primaryFormat: 'video' }`,
       { story },
     );
@@ -254,7 +254,7 @@ describe('housekeeping: media jobs', () => {
       }
     });
 
-    it('sends the transcribe job of a new upload whose "finished" notice never came (REQ-TRN-026)', async () => {
+    it('sends the transcribe job of a new upload whose "finished" notice never came (REQ-TRN-027)', async () => {
       const { job: checkJob, story, video } = await openJob();
       await ended(checkJob, 'applied');
       await run(

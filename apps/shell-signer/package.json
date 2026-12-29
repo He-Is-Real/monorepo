@@ -97,7 +97,6 @@
     "tslib": "^2.3.0"
   },
   "devDependencies": {
-    "@nestjs/testing": "^12.3.2",
-    "@types/express": "^5.0.6"
+    "@nestjs/testing": "^12.3.2"
   }
 }

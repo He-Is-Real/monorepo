@@ -96,7 +96,7 @@ brackets).
 - **There is one `story` table** (database review 2, Joel 2026-11-04/05). The public reads
   the same table as everyone else, and the database's rules decide what it sees: an approved
   story (its current status entry says `approved`), and only its published fields (slug,
-  title, description and text, byline, themes, playback fields, the publish date on its current
+  title, body, byline, themes, playback fields, the publish date on its current
   approved status entry). Never the submitter, consent, raw
   transcript, moderation data or quality signal, which only the owner and the services that need
   them can read ([db-permissions.md](db-permissions.md)).
@@ -188,19 +188,23 @@ short-lived upload credentials.
 - **Errors:** RFC 9457 `application/problem+json`: `type`, `title`, `status`, `detail`, plus our
   `code` and `errors[]` (`pointer`, `message`) for field errors. **Never echo testimony text or other
   personal data in an error.**
+  The one exception is api-admin's `cause`: why a request failed, in the log's words, sent only when the
+  role guard has already let the request through to a route for Moderators or higher
+  (`apps/api-admin/src/app/staff-problem.filter.ts`). `clean-cause.ts` takes secrets out of it, and an
+  unforeseen error's may, rarely, name personal data. The shared `ProblemFilter` sends none.
 
-  | Status | When                                                                                                                                       |
-  | ------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-  | 400    | Malformed or invalid request; missing `Idempotency-Key`                                                                                    |
-  | 401    | Missing or invalid Clerk token                                                                                                             |
-  | 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`)                  |
-  | 404    | Not found, or not visible to the caller                                                                                                    |
-  | 409    | The resource's state doesn't allow it (not a draft, locked, in use; `agreement_version_changed`, `document_changed`)                       |
-  | 412    | `If-Match` doesn't match the current version                                                                                               |
-  | 422    | `Idempotency-Key` reused with a different body                                                                                             |
-  | 428    | `If-Match` missing                                                                                                                         |
-  | 5XX    | The service couldn't answer (e.g. the database is down): a bare `title` and `status`, never the cause (`ServerError`)                      |
-  | 503    | `service_restarting`: the database is restarting (Spot). `Retry-After` and `retryAfterSeconds` say when to try again (`ServiceRestarting`) |
+  | Status | When                                                                                                                                           |
+  | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+  | 400    | Malformed or invalid request; missing `Idempotency-Key`                                                                                        |
+  | 401    | Missing or invalid Clerk token                                                                                                                 |
+  | 403    | Role or ownership check failed, or the person must agree first (`terms_agreement_required`, `testimony_consent_required`)                      |
+  | 404    | Not found, or not visible to the caller                                                                                                        |
+  | 409    | The resource's state doesn't allow it (not a draft, locked, in use; `agreement_version_changed`, `document_changed`)                           |
+  | 412    | `If-Match` doesn't match the current version                                                                                                   |
+  | 422    | `Idempotency-Key` reused with a different body                                                                                                 |
+  | 428    | `If-Match` missing                                                                                                                             |
+  | 5XX    | The service couldn't answer (e.g. the database is down): a bare `title` and `status`, never the cause (`ServerError`), except to staff (below) |
+  | 503    | `service_restarting`: the database is restarting (Spot). `Retry-After` and `retryAfterSeconds` say when to try again (`ServiceRestarting`)     |
 
   Contracts list every status an operation can answer, `5XX` included: api-public-read's
   integration tests and web's e2e stub are checked against the contract (`@heisreal/contracts/testing`).
@@ -210,7 +214,7 @@ short-lived upload credentials.
   numbers in `limits.ts`) and attached to each API's controllers in its app module. **A limited
   caller gets exactly the generic `5XX` (`ServerError`): `500`, the same body
   (`{"type":"about:blank","title":"Internal server error","status":500}`), the same headers
-  (`no-store`), deliberately indistinguishable from any unexpected failure**: no `429`, no
+  (`no-store`), deliberately indistinguishable from any unexpected failure of a caller who isn't signed-in staff**: no `429`, no
   `RateLimit-*`, `X-RateLimit-*` or `Retry-After` header, no code or wording of its own. The
   caller is its address (Express trusts exactly one proxy hop, Google's front end; IPv6 by /56).
   web's server sends api-public-read the website key in `X-Website-Key` (a private header, not

@@ -41,7 +41,7 @@ export function StoryText({
         size="story"
         tone="quiet"
         id={id}
-        className="mt-6 space-y-5"
+        className="space-y-5"
         data-collapsed={collapsed ? '' : undefined}
       >
         {paragraphs.map((p, i) => {

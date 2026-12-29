@@ -16,6 +16,7 @@ import { audioSize, cardAspect } from './shape';
 // media is predicted at its widest card and the text at its narrowest, so a prediction errs tall
 // by a few pixels. Before the bands, one guess covered 640 to 1023 px and cards jumped up by 100
 // px or more once measured (Joel, 2026-10-31, option B: guess better).
+// risk: RISK-013 (cards still move a little once measured)
 //
 // Cards never overlap, whatever the guess: each card's list item fills the rows it spans and
 // clips what doesn't fit (MASONRY_CSS). A guess too short (text in a fallback font while DM Sans
@@ -404,10 +405,19 @@ export function layoutFor(
   start?: Partial<ColumnHeights>,
 ): { cards: CardLayout[]; heights: ColumnHeights } {
   const shapes = cards.map(cardShape);
-  const spans = BANDS.map((band) =>
-    shapes.map((s) => spanFor(predictHeight(s, band.widest, band.narrowest))),
+  return layoutHeights(
+    (band) => shapes.map((s) => predictHeight(s, band.widest, band.narrowest)),
+    start,
   );
-  const out: CardLayout[] = cards.map((_, i) => ({
+}
+
+/** `layoutFor` for cards whose heights in px in each band are already known. */
+export function layoutHeights(
+  heightsIn: (band: Band) => number[],
+  start?: Partial<ColumnHeights>,
+): { cards: CardLayout[]; heights: ColumnHeights } {
+  const spans = BANDS.map((band) => heightsIn(band).map(spanFor));
+  const out: CardLayout[] = spans[0].map((_, i) => ({
     col: { 2: 0, 3: 0 },
     span: spans.map((band) => band[i]),
   }));

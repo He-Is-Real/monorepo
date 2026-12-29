@@ -587,7 +587,9 @@ test.describe('behaviour', () => {
     await expect(written.locator('button:not([data-heart])')).toHaveCount(0);
     await clickCardAt(
       written,
-      written.getByText('Placeholder story for the card playback tests.'),
+      written.getByText(
+        'Placeholder text for a written story in the playback tests.',
+      ),
     );
     await expect(page).toHaveURL(/\/stories\/play-test-written$/);
   });

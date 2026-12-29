@@ -6,7 +6,7 @@ import helmet from 'helmet';
  * 404, 500, rate limits) and /health too, because it runs before every route and filter. Call it
  * in main.ts straight after `NestFactory.create`; the integration tests call it the same way.
  *
- * Helmet 8's defaults, one by one:
+ * Helmet 9's defaults, one by one:
  * - kept: `Content-Security-Policy` (replaced by `default-src 'none'; frame-ancestors 'none'`: an
  *   answer is JSON, never a page, and no site may frame it), `Cross-Origin-Resource-Policy:
  *   same-origin` (checked only on loads without CORS, such as `<img>`; the website's calls are

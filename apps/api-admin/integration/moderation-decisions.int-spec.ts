@@ -658,7 +658,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: a picture can reach Bunny late (a send that timed out, another
   // tab), so approval compares Bunny's thumbnail file with the one recorded at send.
-  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096)', async () => {
+  it('a video story is approved only while Bunny shows the picture recorded at send; approve anyway too (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
     const PICTURE_CHANGED = {
       code: 'picture_changed_at_bunny',
       detail:
@@ -710,7 +710,12 @@ describe('moderation, the decisions (api-admin)', () => {
     ]);
     expect(await statusOf(migrator, none.id)).toBe('pending');
 
-    // Bunny down, stalled or without the video: never approved unchecked; the generic answer.
+    // Bunny down, stalled or without the video: never approved unchecked; staff are told why.
+    const WHY = {
+      down: 'Bunny Stream get answered 503',
+      stalled: 'no answer within 300 ms',
+      gone: 'Bunny has no such video',
+    };
     const ok = await sentVideo();
     await processed(await t.service('workflow'), ok.id);
     const { tag } = await open(ok.id);
@@ -719,9 +724,16 @@ describe('moderation, the decisions (api-admin)', () => {
       bunny.stalled = how === 'stalled';
       if (how === 'gone') bunny.pictures.delete(ok.video);
       const failed = await decide(ok.id, 'approve', tag);
-      expect([failed.status, failed.body.code], how).toEqual([
+      expect([failed.status, failed.body], how).toEqual([
         502,
-        'bunny_unavailable',
+        {
+          type: 'about:blank',
+          title: 'Bad gateway',
+          status: 502,
+          code: 'bunny_unavailable',
+          detail: 'The video couldn’t be checked.',
+          cause: WHY[how],
+        },
       ]);
       expect(await statusOf(migrator, ok.id), how).toBe('pending');
     }
@@ -737,7 +749,7 @@ describe('moderation, the decisions (api-admin)', () => {
 
   // Joel, 2026-11-17: Show again puts a story back on the site, so it gets approval's
   // picture check at Bunny too.
-  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096)', async () => {
+  it('Show again shows a hidden video story only while Bunny shows the picture recorded at send (REQ-SAV-005, REQ-MOD-094, REQ-MOD-096, REQ-MOD-097, REQ-ERR-051)', async () => {
     const { id, video } = await sentVideo();
     await processed(await t.service('workflow'), id);
     expect((await decide(id, 'approve', (await open(id)).tag)).status).toBe(
@@ -1161,8 +1173,9 @@ describe('moderation, the decisions (api-admin)', () => {
     expect(await deletesAt(id)).toBeNull();
     const waitingAgain = await open(id);
     expect(back.etag).toBe(waitingAgain.tag);
-    for (const field of ['title', 'description', 'body', 'themes', 'media'])
+    for (const field of ['title', 'body', 'themes', 'media'])
       expect(waitingAgain.story[field], field).toEqual(rejected.story[field]);
+    expect(waitingAgain.story).not.toHaveProperty('description');
     expect(
       waitingAgain.story.statusLog.map(
         (e: { action: string; status: string; comment: string | null }) => [

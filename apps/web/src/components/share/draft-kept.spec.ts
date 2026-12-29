@@ -30,8 +30,8 @@ describe('unsavedOf', () => {
     ).toEqual([]);
   });
 
-  it('leaves out a field this tab emptied, and the brief description and first name (REQ-SAV-006)', () => {
-    const local = { ...f(' ', 'Old.'), description: 'New', bylineName: 'Ann' };
+  it('leaves out a field this tab emptied, and the first name (REQ-SAV-006)', () => {
+    const local = { ...f(' ', 'Old.'), bylineName: 'Ann' };
     expect(unsavedOf(local, f('Old', 'Old.'), f('Old', 'Old.'))).toEqual([]);
   });
 });

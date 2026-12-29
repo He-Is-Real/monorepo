@@ -12,17 +12,21 @@ import {
 import { ThemePicker } from '@/components/themes/theme-picker';
 import { useLimitedField } from '@/lib/limited-field';
 import type { ThemeCategory } from './share-api';
-import { type HeadingRef, themeRule, useLimits } from './share-steps';
+import {
+  type HeadingRef,
+  BODY_LABEL,
+  themeRule,
+  useLimits,
+} from './share-steps';
 import { detailsProblem } from './step-checks';
-import { StepHeading } from './step-layout';
+import { OverBodyLimit, StepHeading } from './step-layout';
 import { SaveState, StepActions, useSaveAndExit } from './save-and-exit';
 import type { Draft } from './use-draft';
 
-/** The most characters of each: the contract's `maxLength`, which api-user enforces too. */
+/** The most characters: the contract's `maxLength`, which api-user enforces too. */
 const NAME_MAX = 80;
-const DESCRIPTION_MAX = 5000;
 
-/** The optional first name and description, and the story's themes. */
+/** The optional first name, a video or audio story's optional body, and the story's themes. */
 export function DetailsStep({
   heading,
   draft,
@@ -59,10 +63,10 @@ export function DetailsStep({
     NAME_MAX,
     (bylineName) => draft.update({ bylineName }),
   );
-  const descriptionField = useLimitedField<HTMLTextAreaElement>(
-    draft.fields.description,
-    DESCRIPTION_MAX,
-    (description) => draft.update({ description }),
+  const bodyField = useLimitedField<HTMLTextAreaElement>(
+    draft.fields.body,
+    limits.storyText.max,
+    (body) => draft.update({ body }),
   );
   return (
     <form
@@ -98,24 +102,30 @@ export function DetailsStep({
             </FieldHint>
           </div>
         </Field>
-        <Field id="story-description" hint>
-          <div>
-            <FieldLabel>
-              Brief description{' '}
-              <Text as="span" size="inherit" tone="quiet" weight="regular">
-                (optional)
-              </Text>
-            </FieldLabel>
-            <Textarea
-              className="min-h-24"
-              readOnly={draft.catchingUp}
-              {...descriptionField}
-            />
-            <FieldHint className="mt-1">
-              In a sentence or two, what is your story about?
-            </FieldHint>
-          </div>
-        </Field>
+        {draft.format !== 'written' && (
+          <Field id="story-body" hint>
+            <div>
+              <FieldLabel>
+                {BODY_LABEL}{' '}
+                <Text as="span" size="inherit" tone="quiet" weight="regular">
+                  (optional)
+                </Text>
+              </FieldLabel>
+              <Textarea
+                className="min-h-24"
+                readOnly={draft.catchingUp}
+                {...bodyField}
+              />
+              <FieldHint className="mt-1">
+                In a sentence or two, what is your story about?
+              </FieldHint>
+              <OverBodyLimit
+                body={draft.fields.body}
+                max={limits.storyText.max}
+              />
+            </div>
+          </Field>
+        )}
         <fieldset aria-describedby="story-themes-hint">
           <Text as="legend" weight="bold" className="mb-1.5">
             Which themes fit your story?

@@ -19,8 +19,19 @@ The open work is the tickets in the private `project` repository:
 - A ticket labelled `needs human input` waits for a human engineer's or the owner's review or input: its text
   says whose, and for what. Don't start it before that. Write "needs human input", never a person's name.
 - A new ticket goes on the private board: `gh issue create -R He-Is-Real/project --project "Ticket Board"`.
-- A High or Medium bug joins the EPIC it belongs to as a sub-issue, and reopens a finished one. A Low bug is a
-  ticket on its own.
+  First run `pnpm bugs:similar "<a few words of the title>"`, and add to a close ticket instead of filing a
+  repeat.
+- A bug's ticket says how bad it is on the scales in `docs/risks/register.md`, in this form:
+  `**Severity:** 5 × probability 1 = 5, Medium`. Score an older ticket that says only High, Medium or Low when
+  you work on it.
+- Every bug joins the "Bugs" EPIC in `project` as a sub-issue, whatever its score. Never put one in a feature
+  EPIC, and never reopen a finished feature EPIC for one: `pnpm delivery-status` leaves it out and asks you to
+  move it. An EPIC holds 100 tickets; when "Bugs" is full, take out closed ones.
+- Fix a bug in a feature that is still being built as part of that work, before its ticket closes.
+- A bug is written only in its ticket, never in the public risk register. When the owner accepts one, it gets
+  an entry in `docs/risks/register.md`, and its ticket closes as "not planned" with a link to that entry.
+- A bug that needs an answer is a ticket labelled `needs human input`, with its options in the ticket. They go on
+  a decision page only when it needs a diagram or settles several tickets (`writing-a-decision-doc` skill).
 - Planned work, anything visitors or staff would notice, and every security fix need a ticket. Every PR body
   has one of these on a line of its own, and CI fails without it: `Closes He-Is-Real/project#<number>`,
   `Part of He-Is-Real/project#<number>` when more PRs follow, or `No ticket: <reason>`.
@@ -29,7 +40,7 @@ The open work is the tickets in the private `project` repository:
   commit: someone else may have written them. Run it again after every rebase. Without access to `project`,
   skip that step and say so in the PR.
 
-## The owner decides database, API and behaviour changes
+## The owner decides database, API, behaviour and risk changes
 
 No agent (coding, reviewing or coordinating) decides these on its own:
 
@@ -39,21 +50,26 @@ No agent (coding, reviewing or coordinating) decides these on its own:
 - API: OpenAPI contracts, routes, request and response payloads, status and error codes.
 - Behaviour: what users, moderators and admins see and can do, including legal texts, limits and what is
   public.
+- Risks: what goes in the risk register and how each risk is handled (PRIN-17).
 
 How it works:
 
-- Build only changes the owner has approved (a decision doc or a direct answer). The PR body names that
-  approval for each such change, and the same PR records the new or changed rule in the reference.
+- Build only changes the owner has approved (a decision doc or a direct answer). When an agent
+  writes the PR, its body names that approval for each such change. The same PR records the new or changed
+  rule in the reference.
 - If you need a change the owner has not approved (a new field, a changed route or payload, different
   user-visible behaviour), stop and report it as a question with a recommendation. Do not build it.
 - Reviewer agents may block a merge or deployment and make suggestions, but a finding that would change
   any of these levels is labelled "Needs human input" and goes to the owner, not to the coding agent as an
   instruction. An unapproved change at these levels is a blocking finding.
 - Exempt: bug fixes that restore approved behaviour, tests, docs, and infrastructure that does not affect
-  these levels. Say so in the PR.
+  these levels. The PR needs no line about it.
 
 ## Rules everywhere
 
+- A change by someone outside the `@He-Is-Real/developers` team always needs a person's review (WORK-032).
+  Until a person on the team has reviewed its latest commit, never merge it or copy it into another pull
+  request. Never turn on auto-merge for it. Never approve any pull request on GitHub: you use a person's account.
 - Services never call each other. Each API connects to SurrealDB as its own least-privilege user
   (api-public-read is read-only). Do not merge services or share DB users.
 - Secrets come only from GCP Secret Manager: through `libs/secrets` (SDK, ADC) in our code, and through
@@ -90,11 +106,15 @@ How it works:
   LTS release line where the project publishes one. Minor and patch updates within the line in use
   are taken as they come. Moving to a newer LTS line is fine without a further reason. Leave the LTS
   line for a non-LTS release only when something we use is broken and no LTS release fixes it, or
-  to fix a vulnerability in CISA's Known Exploited Vulnerabilities catalogue
-  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog) that no LTS release fixes. A CVE
-  outside that catalogue is not enough: many reported CVEs are not exploitable in our use. Use a
+  to fix a qualifying vulnerability that no LTS release fixes. A vulnerability qualifies when it is in
+  CISA's Known Exploited Vulnerabilities catalogue
+  (https://www.cisa.gov/known-exploited-vulnerabilities-catalog). A vulnerability in VulnCheck's
+  known-exploited list (https://www.vulncheck.com/kev) or at an EPSS score
+  (https://www.first.org/epss/) of 10% or more also qualifies, unless we can show that our use is not
+  affected. Any other CVE is not enough: many reported CVEs are not exploitable in our use. Use a
   release candidate, beta, nightly or other pre-release only when no stable release fixes such a
-  break or vulnerability; pre-releases change and break without notice.
+  break or vulnerability; pre-releases change and break without notice. Every new version waits seven days
+  after its release; only a security fix we need skips the wait (CONTRIBUTING.md, "Dependency updates").
 
 ## Tests
 
@@ -143,7 +163,9 @@ Nx generators (`pnpm nx g ...`).
 | Direction (technical choices for all code) | `docs/system/direction.md`                                                                                   |
 | Opinions; how we work                      | `docs/product/principles.md`; `docs/process/working-agreements.md`                                           |
 | Building, reviewing or coordinating PRs    | the `building-a-pull-request`, `reviewing-a-pull-request` or `coordinating-work` skill                       |
+| A bug you saw or were told about           | the `triaging-bugs` skill                                                                                    |
 | Behaviour decisions (every decision id)    | `docs/decisions/register.md`                                                                                 |
+| Risks and accepted bugs (every risk id)    | `docs/risks/register.md`                                                                                     |
 | Any rule, opinion or term under `docs/`    | the `writing-the-reference` skill; then `pnpm docs:check`                                                    |
 | Any text an agent reads                    | the `writing-for-agents` skill (AGENTS.md, skills, briefs, code comments, PR bodies, reports)                |
 | Questions for the owner, answers to theirs | the `writing-a-decision-doc` skill                                                                           |
@@ -156,6 +178,7 @@ Nx generators (`pnpm nx g ...`).
 | CLIs, accounts, local set-up               | `docs/tooling-and-accounts.md`                                                                               |
 | Reading logs                               | `docs/runbooks/logs.md`                                                                                      |
 | Dashboards, charts, stats pages            | the `building-dashboards` skill                                                                              |
+| Security alerts, vulnerabilities, CVEs     | the `triaging-vulnerabilities` skill                                                                         |
 | Code shape: files, modules, queries        | the `shaping-code` skill                                                                                     |
 | Media worker, Bunny, media ready           | `docs/runbooks/media.md`                                                                                     |
 | Transcripts: rules, fillers, paragraphs    | `docs/product/behaviour/transcripts.md`; a media-worker test fails when it and the code differ               |

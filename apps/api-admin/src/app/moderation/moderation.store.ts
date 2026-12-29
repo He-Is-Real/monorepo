@@ -72,9 +72,13 @@ function paging(sort: Sort, t: string) {
  * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
  * entry of a story that has moved on is skipped. Bind `$state`, the filters, `$after` = [time,
  * entry id] or NONE, `$take`.
- * `ours` (Part 1a): a story waiting for review or taken off the site by the system
- * whose file's check gave up on our side and the nightly retries are used up, or whose job went
- * unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
+ * `mediaProblem`, the first that applies:
+ * - `ours` (Part 1a): a story waiting for review or taken off the site by the system whose
+ *   file's check gave up on our side and the nightly retries are used up, or whose job went
+ *   unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
+ * - `transcript_unavailable` (TC22 B): a story waiting for review whose video or audio file's
+ *   transcript couldn't be made, by the approval's own test (fn::story::transcript_wait), so the
+ *   list and the approval agree on it.
  */
 function listLoggedSql(sort: Sort): string {
   const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');
@@ -88,8 +92,12 @@ function listLoggedSql(sort: Sort): string {
       AS sentAt,
     IF fn::story::keeps_media_jobs(story) {
       LET $p = fn::media::our_problem(story.mediaFile);
-      $p.ours OR $p.unanswered
-    } AS ours
+      IF $p.ours OR $p.unanswered { 'ours' }
+      ELSE IF status = 'pending' AND string::starts_with(
+        fn::story::transcript_wait(story) ?? '', 'transcript_unavailable:') {
+        'transcript_unavailable'
+      }
+    } AS mediaProblem
   FROM storyStatusLog WITH INDEX storyStatusLog_queue
   WHERE ${LOGGED_WHERE} ${FILTERS('story.')}
     ${p.after}
@@ -147,7 +155,7 @@ function formatCountsSql(state: ListState): string {
 const STORY_SQL = `
   LET $s = type::record('story', $id);
   SELECT record::id(id) AS id, version, fn::story::status_of($this) AS status, title,
-    description, body, bylineName, primaryFormat,
+    body, bylineName, primaryFormat,
     IF currentStatus != NONE { record::id(currentStatus) } AS entry,
     IF mediaFile != NONE { record::id(mediaFile) } AS mediaKey,
     IF image != NONE { record::id(image.file) } AS imageKey,
@@ -185,7 +193,7 @@ export interface ListRow {
   title: string;
   primaryFormat: string;
   themes: { id: string; name?: Opt<string> }[];
-  ours?: boolean | null;
+  mediaProblem?: Opt<string>;
 }
 
 export interface StoryRow {
@@ -196,7 +204,6 @@ export interface StoryRow {
   mediaKey?: Opt<string>;
   imageKey?: Opt<string>;
   title: string;
-  description: string;
   body?: Opt<string>;
   bylineName?: Opt<string>;
   primaryFormat: string;

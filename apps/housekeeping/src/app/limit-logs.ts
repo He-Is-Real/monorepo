@@ -39,11 +39,11 @@ async function deleteEntries(
     runQuery(
       ctx.db,
       `LET $ids = $keys.map(|$k| <record> $k);
-       DELETE $ids WHERE ${OLD} RETURN BEFORE`,
+       DELETE $ids WHERE ${OLD} RETURN VALUE <string> $before.id`,
       { keys },
     ),
   );
-  return ((results.at(-1) as { id: string }[]) ?? []).map((r) => String(r.id));
+  return (results.at(-1) as string[] | undefined) ?? [];
 }
 
 export const oldLimitLogsTask: Task = {

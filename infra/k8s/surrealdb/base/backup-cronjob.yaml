@@ -1,6 +1,7 @@
 # Nightly logical backup: `surreal export` (as the read-only `backup` user)
-# then upload to Cloud Storage. Retention (30 days) is a bucket lifecycle rule
-# managed by Terraform. Backups contain Article 9 data: UK (europe-west2) bucket, encrypted,
+# risk: RISK-004 (the backup login reads everything)
+# then upload to Cloud Storage. Retention (23 days, then 7 days of soft delete) is set on
+# the bucket in infra/terraform/modules/gcp/backups.tf. Backups contain Article 9 data: UK (europe-west2) bucket, encrypted,
 # included in the GDPR erasure/retention map.
 # 02:30 London time, so it always finishes an hour before the 03:30 London housekeeping (the
 # housekeeping schedule in infra/terraform); in UTC it met the housekeeping in summer.
@@ -52,6 +53,7 @@ spec:
                   cpu: 100m
                   memory: 128Mi
                 limits:
+                  cpu: '2'
                   memory: 512Mi
               securityContext:
                 allowPrivilegeEscalation: false
@@ -104,6 +106,7 @@ spec:
                   cpu: 100m
                   memory: 256Mi
                 limits:
+                  cpu: '1'
                   memory: 512Mi
               securityContext:
                 allowPrivilegeEscalation: false

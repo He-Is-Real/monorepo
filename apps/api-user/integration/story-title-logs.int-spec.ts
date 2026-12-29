@@ -38,7 +38,6 @@ describe('api-user logs a story’s title in plain (LGG-3)', () => {
 
   const TITLE = 'How I found hope';
   const RENAMED = 'Hope, found again';
-  const DESCRIPTION = 'Hope after a hard year';
   const TEXT = `My story${STORY_TEXT_PADDING}`;
   const key = () => `title-key-${++keySeq}-${'x'.repeat(16)}`;
 
@@ -130,7 +129,6 @@ describe('api-user logs a story’s title in plain (LGG-3)', () => {
     const created = await call('POST', '/v1/stories', {
       body: {
         title: TITLE,
-        description: DESCRIPTION,
         primaryFormat: 'written',
         body: TEXT,
         themeIds: ['healing', 'doubt'],
@@ -151,12 +149,11 @@ describe('api-user logs a story’s title in plain (LGG-3)', () => {
     });
     const saved = JSON.stringify(save);
     expect(saved).not.toContain(TEXT);
-    expect(saved).not.toContain(DESCRIPTION);
     expect(saved).not.toMatch(/title_hash/);
 
     // An autosave without the title logs the one the story already has; with it, the new one.
     const kept = await call('PATCH', `/v1/stories/${id}`, {
-      body: { description: 'A hard year' },
+      body: { body: `${TEXT} A hard year.` },
       contentType: 'application/merge-patch+json',
       headers: { 'if-match': '"1"' },
     });

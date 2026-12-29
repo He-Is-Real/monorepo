@@ -379,7 +379,7 @@ describe('result writer: transcripts and captions', () => {
     const newWords = (video: string) =>
       answer(video, { paragraphs: NEW_PARAGRAPHS, captions: NEW_CAPTIONS });
 
-    it('words of the first upload that arrive after it are never saved; the new file is transcribed once (REQ-TRN-026)', async () => {
+    it('words of the first upload that arrive after it are never saved; the new file is transcribed once (REQ-TRN-027)', async () => {
       const { story, video, job } = await sentAndReady();
       published.length = 0;
       await newUpload(video);
@@ -415,7 +415,7 @@ describe('result writer: transcripts and captions', () => {
       });
     });
 
-    it('a published story’s file is transcribed again too, and its new captions go to Bunny (REQ-TRN-026, REQ-TRN-022)', async () => {
+    it('a published story’s file is transcribed again too, and its new captions go to Bunny (REQ-TRN-027, REQ-TRN-022)', async () => {
       const { story, video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       await loadApproval(migrator, story);
@@ -435,7 +435,7 @@ describe('result writer: transcripts and captions', () => {
       ]);
     });
 
-    it('the same file checked again with no upload keeps its words (REQ-TRN-026)', async () => {
+    it('the same file checked again with no upload keeps its words (REQ-TRN-027)', async () => {
       const { story, video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       published.length = 0;
@@ -445,7 +445,7 @@ describe('result writer: transcripts and captions', () => {
       expect(published).toEqual([]);
     });
 
-    it('an answer found while Bunny still encodes the new upload leaves the job waiting, and the next "finished" sends it (REQ-TRN-026)', async () => {
+    it('an answer found while Bunny still encodes the new upload leaves the job waiting, and the next "finished" sends it (REQ-TRN-027)', async () => {
       const { story, video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       published.length = 0;
@@ -468,26 +468,28 @@ describe('result writer: transcripts and captions', () => {
       ]);
     });
 
-    it('a second new upload moments after the first leaves the one open job, whose words are the only ones saved (REQ-TRN-026, REQ-TRN-027)', async () => {
+    it('a second new upload moments after the first takes its job’s place, and only its words are saved (REQ-TRN-027)', async () => {
       const { video, job } = await sentAndReady();
       await post(`/v1/media-jobs/${job}/transcript`, answer(video));
       expect(await newUpload(video)).toMatchObject({ redone: true });
+      const first = await openJobs(video);
+      expect(first).toHaveLength(1);
+
+      expect(await newUpload(video)).toMatchObject({ redone: true });
+
       const open = await openJobs(video);
       expect(open).toHaveLength(1);
-
-      // Inside the 5 seconds the job still waits for the video host, so it reads the second one.
-      expect(await newUpload(video)).toMatchObject({ redone: false });
-
+      expect(open).not.toEqual(first);
+      await post(`/v1/media-jobs/${first[0]}/transcript`, answer(video));
       expect(await transcriptOf(video)).toBeUndefined();
       expect(await captionsOf(video)).toBeUndefined();
-      expect(await openJobs(video)).toEqual(open);
       expect(
         await post(`/v1/media-jobs/${open[0]}/transcript`, newWords(video)),
       ).toEqual({ status: 200, body: { outcome: 'applied' } });
       expect(await openJobs(video)).toEqual([]);
     });
 
-    it('a story whose file gave up on our side past the retries still gets one open transcribe job for a new upload (REQ-TRN-026)', async () => {
+    it('a story whose file gave up on our side past the retries still gets one open transcribe job for a new upload (REQ-TRN-027)', async () => {
       const housekeeping = await t.service('housekeeping');
       const { video, job } = await sentAndReady();
       const giveUpChecks = async () => {

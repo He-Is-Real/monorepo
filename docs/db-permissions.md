@@ -99,7 +99,10 @@ their fence (see "Transactions").
   at most a week) and delete rows. A folder row can't be deleted before its `finalPassAt` (15 min
   after the delete, `fn::erasure::final_pass_after`), because a picture PUT link signed just
   before the delete lives 10 minutes. A story can't be created while its folder row is still
-  queued (except by a system user), so an old row never deletes a new story's pictures. Specs:
+  queued, so an old row never deletes a new story's pictures. A system user may: dev-seed's reset
+  recreates its stories, takes the folders of those with a picture off the queue and copies again any
+  picture that is gone; a delete already under way can still remove one after that, until the next
+  reset (`apps/dev-seed/README.md`, "The stories' pictures"). Specs:
   `erasure`, `images`, housekeeping's `housekeeping`.
 - **`staffMember`** (the Staff page's list): id = the
   email, lower-case (`staffMember:⟨ann@heisreal.today⟩`); `email` (the same, `@heisreal.today` only),
@@ -142,13 +145,13 @@ their fence (see "Transactions").
     published fields. Private fields (`submitter`, the sharing consent and its date, `createdAt`)
     are the owner's and those services' only; api-user reads `submitter` only once the owner is
     erased (erasure's delete needs it). Housekeeping never reads the words (`slug`, `title`,
-    `description`, `body`, `bylineName`).
+    `body`, `bylineName`).
   - **Create:** the person's own draft, live, after agreeing to the latest terms of use and
     testimony consent (`story_agreements`). `version` and `createdAt` are the server's.
   - **Write scope, dropped silently outside it:** content fields only by the person, and
     only while `editing` (`story_owner_content_lock`); never api-admin or
     workflow. File pointers only through a new `storyFile` row (`storyFile_attach`, api-user's
-    login), except that the person may take their picture off or change its description, and
+    login), except that the person may take their picture off, and
     that workflow may move `mediaFile` from an audio file to that file's own picture video
     (`mediaFile` permissions: only to a row whose `renderOf` is the current file, never off;
     `story_files` refuses anything else as `media_not_granted`). That move keeps the story's
@@ -280,14 +283,19 @@ their fence (see "Transactions").
   The owner sees a hidden story as published (api-user's `OWNER_STATUS_FIELDS`). Runbook:
   [runbooks/media.md](runbooks/media.md). Specs: `media-processing`.
 - **`storyFile`: one row per uploaded file.** Id = the Bunny video id or the picture's path
-  (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's `dev-seed/<name>.webp`
-  only for system users).
-  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all; everyone else
-    the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and `transcript` (TC3), of
-    a file an approved story points at now.
-  - **`captions` (TC13, TC16):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
-    language (`fn::captions::valid`). Its own select rule: api-user, api-admin, workflow and
-    housekeeping only, never the person or the public read, even while the story is published.
+  (`stories/<story id>/<32 hex>.webp`, `fn::media::own_image`; dev-seed's stories too. The database
+  also lets a system user add `dev-seed/<name>.webp`, which no story uses now).
+  - **Read:** the person their own; api-user, api-admin, workflow, housekeeping all, except as
+    below; everyone else the id, `format`, `width`, `height`, `lengthSeconds`, `thumbnailPath` and
+    `transcript` (TC3), of a file an approved story points at now.
+  - **`transcript` read (RR17):** its own select rule. The person, api-admin, workflow and
+    housekeeping always; everyone else, api-user's login included, only a file an approved story
+    points at now (the table's public rule). api-user reads a person's transcript in their own
+    session (their own story, "Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
+    picture fields) leaves the transcript as it was.
+  - **`captions` (TC13, TC16, RR17):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
+    language (`fn::captions::valid`). Its own select rule: api-admin, workflow and housekeeping
+    only, never api-user's login, the person or the public read, even while the story is published.
     Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
     with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
@@ -350,10 +358,10 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (2 h), so
     never one a story shows. It deletes the file at Bunny or in the images zone first (a 404 counts
     as done, so a placeholder's made-up id is fine) and keeps the row when that fails; a picture
-    outside the stories' folders (dev-seed's fixed pictures, which every reset reuses) is never
+    outside the stories' folders (dev-seed's originals, which every reset copies) is never
     deleted, only its row. Specs: `story-deletion`, `uploads`, `images`, api-user's `uploads`, housekeeping's suite.
 - **`storySearch`** (search option A, Joel 2026-11-06): one row per published story (`story`,
-  `searchText`: title, description, written text and its themes' current names; and what public
+  `searchText`: title, body and its themes' current names; and what public
   lists filter and sort on, Joel 2026-11-06: `primaryFormat`, `themeIds`, `publishedAt` of the
   current approved entry), full-text index `storySearch_fts`. Search filters, scores, sorts and
   pages inside it, then builds cards for one page. Everyone reads a row only while its story's
@@ -381,7 +389,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   when its file's story is waiting for review or off the site because the site took it off, and
   the file has used its 3 nightly retries (Part 1a, `fn::media::retries_used`);
   `queue_job` then answers NONE, whoever called it. A new upload for a file with a transcript
-  (api-user, `fn::media::new_upload`, REQ-TRN-026) creates its `transcribe` job with the reason
+  (api-user, `fn::media::new_upload`, REQ-TRN-027) creates its `transcribe` job with the reason
   `bunny_uploaded`: the same event then ends the file's open transcribe job as `stale` and takes
   the file's transcript and captions off, in that write (api-user itself may write neither).
   **Update:** api-user (new
@@ -529,14 +537,14 @@ After the commit api-user drains the queue (Bunny, picture folders, Clerk last, 
 sessions); a failure waits with backoff for the nightly housekeeping, and the answer is still `202`.
 What remains: the stub (id, `createdAt`, `status`) and the tombstone. There is no audit log
 (database review 2): who changed something last is on that row (`changedBy`, `publishedBy`). Each
-erasure logs internal ids only, which the restore runbook replays; backups age out after
-`backup_retention_days`.
+erasure logs internal ids only, which the restore runbook replays; backups age out as
+REQ-DAT-052 says.
 
 - **Race-safe for the linked tables only:** a write for an erased person is refused, even from a
   session opened before; a write overlapping erasure fails at commit; erasure losing that race is
   retried. Bunny and Clerk are application ordering.
-- **Accepted risk:** a compromised api-user login can erase anyone (destructive, not a
-  disclosure); the backup restores it and the erasure log keeps erased people erased.
+- **Accepted risk:** a stolen api-user login (REQ-DIR-026). After a restore, the erasure log keeps erased
+  people erased.
 
 Specs: `erasure`, `person-linked`, `concurrency`, api-user's `erasure`, `libs/auth`'s
 `clerk-session`.

@@ -71,7 +71,7 @@ import {
   parseSubmit,
 } from './story-input';
 import {
-  type StoryMine,
+  type StoryMineRead,
   StoryStore,
   type SubmissionLimits,
 } from './stories.store';
@@ -302,7 +302,7 @@ export class StoriesController {
     res
       .status(HttpStatus.OK)
       .type('json')
-      .end(JSON.stringify(story satisfies StoryMine));
+      .end(JSON.stringify(story satisfies StoryMineRead));
   }
 
   @Post('v1/stories')

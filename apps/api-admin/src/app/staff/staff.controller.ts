@@ -86,13 +86,16 @@ const lastAdmin = () =>
 
 /**
  * 502: Clerk, which holds the roles, couldn't make the change, or couldn't be confirmed to agree
- * with the list afterwards. Saving the person again puts the two in step.
+ * with the list afterwards. Saving the person again puts the two in step. `why` is said to staff.
  */
-const clerkUnavailable = () =>
+const clerkUnavailable = (why: string) =>
   new ProblemException(
     HttpStatus.BAD_GATEWAY,
     'clerk_unavailable',
     'Bad gateway',
+    'The role couldn’t be changed in Clerk.',
+    undefined,
+    why,
   );
 
 /** The path's email, lower-case, if it is a staff email. */
@@ -137,6 +140,9 @@ function changeOf(
   if (before === null) return 'added';
   return role === null ? 'removed' : 'changed';
 }
+
+/** What the log says when Clerk and the staff list disagree. */
+const CLERK_MISMATCH = "Clerk couldn't be made to match the staff list";
 
 const isLastAdmin = (err: unknown) =>
   err instanceof DatabaseQueryError && err.message.includes('staff:last_admin');
@@ -252,15 +258,15 @@ export class Staff {
       role = now;
     }
     clerkMismatch('role_kept_changing');
-    throw clerkUnavailable();
+    throw clerkUnavailable(`${CLERK_MISMATCH}: role_kept_changing`);
   }
 
   private async toClerk(email: string, role: StaffRole | null) {
     try {
       return await this.clerk.setRole(email, role);
-    } catch {
+    } catch (err) {
       // Clerk's answer (its status, or a timeout) is on the event: external.clerk.
-      throw clerkUnavailable();
+      throw clerkUnavailable(err instanceof Error ? err.message : 'error');
     }
   }
 }
@@ -435,7 +441,7 @@ function clerkMismatch(code: string): void {
     { error: { type: 'ClerkStaffMismatch', code } },
     {
       severity: 'ERROR',
-      message: "Clerk couldn't be made to match the staff list",
+      message: CLERK_MISMATCH,
     },
   );
 }

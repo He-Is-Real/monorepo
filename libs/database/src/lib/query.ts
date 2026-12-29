@@ -92,6 +92,15 @@ export function isTransactionConflict(err: unknown): boolean {
 }
 
 /**
+ * A record id as text for the logs, the way the database writes it (`user:7abc`). The `surrealdb`
+ * package from 2.2 puts a plain id that starts with a digit in ⟨⟩; the logs keep one form, so one
+ * person's lines match before and after that update. An id of digits alone always has them.
+ */
+export function recordText(id: unknown): string {
+  return String(id).replace(/⟨(?!\d+⟩)(\w+)⟩/g, '$1');
+}
+
+/**
  * What a conflict retry says about itself in the logs (the retries rule, Joel, 2026-11-27):
  * `record`, the record the saves fought over when the caller knows it (a person's `user` record,
  * whose fence both bumped), else the name of the query that conflicted: only where one statement

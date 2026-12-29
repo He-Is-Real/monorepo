@@ -8,5 +8,23 @@
       "mcp__claude_ai_Google_Drive__trash_file",
       "mcp__claude_ai_Google_Drive__update_file"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Read|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/tools/scripts/risk-hook.mjs",
+              "file"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
   }
 }

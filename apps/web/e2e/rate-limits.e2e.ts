@@ -21,15 +21,34 @@ test.beforeEach(({}, info) => {
   );
 });
 
-// The numbers as the rules state them (never read from the code's own table): 600 page loads
+// The numbers as the rules state them (never read from the code's own table): 1,000 page loads
 // and actions a minute (REQ-LIM-001), 2 sitemap requests a minute (REQ-LIM-024).
-const PAGES_A_MINUTE = 600;
+const PAGES_A_MINUTE = 1000;
 const SITEMAP_A_MINUTE = 2;
 
 /** A visitor address of this test's own (the server only reads the last forwarded entry). */
 function address(project: string, n: number): string {
   const device = BEHAVIOUR_DEVICES.indexOf(project) + 1;
   return `203.0.${device * 10 + n}.1`;
+}
+
+/**
+ * Uses up all but `left` of a visitor's page allowance, on a counted address that is quick to
+ * answer (robots.txt; REQ-LIM-015 leaves out static files only), ten at a time.
+ */
+async function useAllowance(
+  request: APIRequestContext,
+  as: { headers: Record<string, string> },
+  left: number,
+): Promise<void> {
+  let toSend = PAGES_A_MINUTE - left;
+  const send = async () => {
+    while (toSend-- > 0)
+      expect(
+        (await request.get(`${WEB_LIMITED_URL}/robots.txt`, as)).status(),
+      ).toBe(200);
+  };
+  await Promise.all(Array.from({ length: 10 }, send));
 }
 
 /** A real crash: the page that fails to render, on a server with limits off (WEB_URL). */
@@ -62,16 +81,16 @@ const SAME_HEADERS = [
   'x-robots-tag',
 ];
 
-test('a visitor over the page limit gets exactly what a crash gives (REQ-LIM-020, REQ-ERR-001, REQ-ERR-002)', async ({
+test('a visitor over the page limit gets exactly what a crash gives (REQ-LIM-001, REQ-LIM-020, REQ-ERR-001, REQ-ERR-002)', async ({
   page,
   request,
 }, info) => {
   const visitor = address(info.project.name, 1);
   const as = (ip: string) => ({ headers: { 'x-forwarded-for': ip } });
-  for (let i = 0; i < PAGES_A_MINUTE; i++) {
-    const res = await request.get(`${WEB_LIMITED_URL}/about`, as(visitor));
-    expect(res.status()).toBe(200);
-  }
+  await useAllowance(request, as(visitor), 1);
+  const last = await request.get(`${WEB_LIMITED_URL}/about`, as(visitor));
+  expect(last.status()).toBe(200);
+  expect(await last.text()).not.toContain('id="__next_error__"');
   const limited = await request.get(`${WEB_LIMITED_URL}/about`, as(visitor));
   await expectCrash(limited, request);
   const crash = await request.get(CRASH_URL);
@@ -127,11 +146,7 @@ test('a visitor who goes over the limit while on a page sees the crash page on t
 }, info) => {
   const visitor = address(info.project.name, 5);
   const as = { headers: { 'x-forwarded-for': visitor } };
-  for (let i = 0; i < PAGES_A_MINUTE - 1; i++) {
-    expect((await request.get(`${WEB_LIMITED_URL}/about`, as)).status()).toBe(
-      200,
-    );
-  }
+  await useAllowance(request, as, 1);
   // The last page load allowed; the page's own requests from here on (prefetches, the click's
   // navigation) are over the limit.
   await page.setExtraHTTPHeaders(as.headers);
@@ -172,15 +187,14 @@ test('the sitemap has its own small allowance (REQ-LIM-024)', async ({
   );
 });
 
-test('a page path ending like a picture is still counted', async ({
+test('a page path ending like a picture is still counted (REQ-LIM-015)', async ({
   request,
 }, info) => {
   const as = { headers: { 'x-forwarded-for': address(info.project.name, 4) } };
-  for (let i = 0; i < PAGES_A_MINUTE; i++) {
-    expect(
-      (await request.get(`${WEB_LIMITED_URL}/no-such-page.png`, as)).status(),
-    ).toBe(404);
-  }
+  await useAllowance(request, as, 1);
+  expect(
+    (await request.get(`${WEB_LIMITED_URL}/no-such-page.png`, as)).status(),
+  ).toBe(404);
   await expectCrash(
     await request.get(`${WEB_LIMITED_URL}/no-such-page.png`, as),
     request,

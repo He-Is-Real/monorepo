@@ -5,7 +5,8 @@ description: >
   plain HTML decision doc in the project repository. Use whenever a decision at the database, API or
   behaviour level is needed, a product, service or system is being chosen, several questions are open
   at once, or the owner asked questions that need written answers. Also use when the owner answers on a decision doc and the page needs updating,
-  and before ending a turn while a question in the thread still waits on the owner.
+  and before ending a turn while a question in the thread still waits on the owner. Also use whenever the owner
+  asks for a diagram of the database, on a page or on its own.
 ---
 
 # Writing a decision doc
@@ -17,9 +18,20 @@ The wording follows the `writing-for-agents` skill (`.agents/skills/writing-for-
 - A decision doc is one plain HTML page in the project repository's `context/research/` folder.
 - It copies the CSS of an existing page there and loads no outside assets.
 - Questions for the owner never go in a chat list and never in a hosted doc (a Claude Doc or a chat artifact).
-- Every question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
+- A question about one bug goes in the bug's ticket in the private project repository, not on a page:
+  1. Give the ticket the label `needs human input`, the options as a table and a line `**Recommendation:** <letter>`. It needs no id prefix and no pills.
+  2. In the project repository, run `node tools/needs-human-input.mjs`, then commit and push the page it writes, `context/needs-human-input.html`. Show that page as below, naming the ticket numbers in place of question ids. The owner reads it there and answers in chat, for example "188 A".
+  3. After the answer, write the owner's exact words and the date on the ticket, take the label off, and do step 2's run, commit and push again.
+- A bug question that needs a diagram, or that settles several tickets, goes on a decision page. Each ticket keeps the label and links to the page without repeating the options.
+- Every other question waiting on the owner goes on a page with options and a recommendation, and so do the answers to the owner's questions and the choices that follow from them. Chat only points to the page. One quick yes/no may be asked in chat.
 - A secret to hand over or a job for the owner to do is not a question: it goes in a card titled "not a decision, to do".
 - After every change to the page: commit and push. An unpushed page can be lost with the machine.
+
+## Before you ask
+
+1. Search for an earlier answer by the thing's name (`tf-bunny`), not your question's words: the monorepo, the project repository's `context/`, and its tickets, closed ones included.
+2. If an answer covers this case, follow and cite it instead of asking. Ask again only when a fact behind it has changed or it left this case open, and start the question with that answer and what changed.
+3. Check in the code that the option you recommend closes every route to the problem, not only the reported one.
 
 ## Showing the page to the owner
 
@@ -41,7 +53,7 @@ The agent whose thread the owner reads does both steps. A sub-agent that writes 
 - It shows the current proposal only: options in a table (what it means, good, less good), or a comparison table when the options are products or systems. No history, no struck-out or withdrawn text.
 - Each option gives its cost (rough size, extra rules and tests) next to its benefit.
 - It ends with a recommendation that weighs cost against benefit: the cheaper option unless the benefit is concrete.
-- A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words. A question about structure has an architecture diagram.
+- A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words ("Database diagrams" below). A question about structure has an architecture diagram.
 
 ## Comparison tables
 
@@ -66,6 +78,18 @@ A mockup on the page draws the site as it will look, so the owner judges the rea
 - Use the theme's colours, font (DM Sans) and corner radii from `libs/web-ui/src/styles/theme.css` in the monorepo, copied into the page's CSS.
 - Draw every icon and control with the line icons in `libs/web-ui/src/icon.tsx`: copy the SVG paths into the `<svg>` its header shows.
 - Never use an emoji or a text symbol (▶, ⏸, ★, ✓, ←) for an icon or a control: the owner finds it unprofessional (look rule REQ-LOOK-050). If no icon fits, add one to the icon set in the pull request that builds the screen.
+
+## Database diagrams
+
+Every diagram of our tables and fields uses one format, on a decision page and when the owner asks to see the database.
+
+- To show the whole database, run `python3 context/research/tools/db-full-diagram.py` in the project repository. It draws `context/research/db-full-diagram.html` from the schema on the monorepo's `origin/main`. Commit, push and open that page.
+- The tool stops when a new table has no place or a new link has no route. Add them in the tool, not in the page it writes.
+- For part of the database, or for a change not built yet, copy the SVG and its CSS from that page and keep only the tables the question needs.
+- Tables are plain boxes in columns: the name, then one row for each field, with the field on the left and its type on the right. `?` after a type means the field can be empty.
+- Lines are square, run in the gaps between columns and never cross a table. Links to the same table share one line and one colour. Move a table when two lines would look joined.
+- A table has no description, and nothing is marked as new or removed. On a decision page, only what the question would change is marked, in green.
+- Look at the finished diagram once at 1600 px wide before showing it.
 
 ## Order and compactness
 
@@ -92,5 +116,5 @@ A mockup on the page draws the site as it will look, so the owner judges the rea
 
 ## Afterwards
 
-- A decided answer is what the Behaviour decisions row and the pull request's "Approved:" line cite (its rows: the `writing-the-reference` skill).
+- A decided answer is what the Behaviour decisions row and an agent's pull request cite (its rows: the `writing-the-reference` skill).
 - The behaviour and direction lines that follow from a decision are written as the `writing-the-reference` skill says.

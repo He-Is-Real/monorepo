@@ -9,7 +9,16 @@ import {
   useAccountState,
 } from '@/components/auth/account-bootstrap';
 import { Button, Notice, Text } from '@heisreal/web-ui';
-import { SIGN_IN_PATH, stepReturnPath } from '@/lib/return-path';
+import {
+  forgetBlockListSearch,
+  keepBlockListSearch,
+} from '@/lib/block-list-search';
+import {
+  isBlockList,
+  SIGN_IN_PATH,
+  stepReturnPath,
+  withReturnTo,
+} from '@/lib/return-path';
 
 /** The terms of use on the person's account: at sign-up, and after the terms change (plan 4e). */
 export const TERMS_AGREEMENT_PATH = '/consent/terms';
@@ -36,10 +45,7 @@ const LEGAL_DOCUMENT_VERSION =
  * already, to the page that step returns to (return-path.ts), so it is never nested.
  */
 export function withReturn(path: string, here: string): string {
-  const back = stepReturnPath(here);
-  return back === '/'
-    ? path
-    : `${path}?redirect_url=${encodeURIComponent(back)}`;
+  return withReturnTo(path, stepReturnPath(here));
 }
 
 /**
@@ -51,6 +57,7 @@ export function withReturn(path: string, here: string): string {
 export function goToTermsAgreement(): void {
   const { pathname, search } = window.location;
   if (pathname === TERMS_AGREEMENT_PATH) return;
+  keepBlockListSearch();
   window.location.assign(
     withReturn(TERMS_AGREEMENT_PATH, `${pathname}${search}`),
   );
@@ -135,14 +142,26 @@ export function ConsentPrompts() {
     if (account.status === 'idle') sentFrom = null;
   }, [account.status]);
 
+  const openBeforeTerms =
+    OPEN_BEFORE_TERMS.includes(pathname) ||
+    LEGAL_DOCUMENT_VERSION.test(pathname);
+  // Anywhere but the Block list and the steps back to it, its kept searches are no longer wanted.
+  const onTheWayBack =
+    openBeforeTerms ||
+    pathname === TESTIMONY_CONSENT_PATH ||
+    isBlockList(pathname);
+  useEffect(() => {
+    if (!onTheWayBack) forgetBlockListSearch();
+  }, [onTheWayBack]);
+
   const needsTerms =
     account.status === 'ready' &&
     !account.account.termsOfUse.upToDate &&
-    !OPEN_BEFORE_TERMS.includes(pathname) &&
-    !LEGAL_DOCUMENT_VERSION.test(pathname);
+    !openBeforeTerms;
   useEffect(() => {
-    if (needsTerms && !backWithoutAgreeing())
-      router.replace(withReturn(TERMS_AGREEMENT_PATH, here));
+    if (!needsTerms || backWithoutAgreeing()) return;
+    keepBlockListSearch();
+    router.replace(withReturn(TERMS_AGREEMENT_PATH, here));
   }, [needsTerms, here, router]);
 
   const showBanner =
@@ -175,7 +194,10 @@ export function ConsentPrompts() {
           </div>
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">
             <Button asChild wrap>
-              <Link href={withReturn(TESTIMONY_CONSENT_PATH, here)}>
+              <Link
+                href={withReturn(TESTIMONY_CONSENT_PATH, here)}
+                onClick={keepBlockListSearch}
+              >
                 Read what’s changed
               </Link>
             </Button>
