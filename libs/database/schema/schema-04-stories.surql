@@ -343,7 +343,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
 -- The time after "approved after" is a UTC timestamp that api-admin reads back out of the text
 -- (decisions.ts availableAtOf; approval-wait.int-spec.ts pins the wording): keep it the last word.
--- Runs elevated from the event (only the services read mediaJob).
+-- Runs elevated from the event (only the services read mediaJob). The jobs' index is named: left to
+-- itself the planner reads every open job there is, for every story on the moderators' list.
 DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   LET $files = [$s.mediaFile, $s.image.file].filter(|$f| $f != NONE);
   LET $until = array::max($files.map(|$f| (SELECT VALUE reviewableFrom FROM ONLY $f))
@@ -352,7 +353,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
     RETURN 'media_recently_uploaded: the story’s file was uploaded recently; it can be approved after '
       + <string> time::ceil($until, 1s);
   };
-  IF $files != [] AND (SELECT VALUE id FROM mediaJob WHERE file IN $files AND doneAt = NONE
+  IF $files != [] AND (SELECT VALUE id FROM mediaJob WITH INDEX mediaJob_file
+      WHERE file IN $files AND doneAt = NONE
       AND kind != 'transcribe' LIMIT 1) != [] {
     RETURN 'media_still_processing: the story’s media is still being processed';
   };
@@ -369,7 +371,7 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
 DEFINE FUNCTION OVERWRITE fn::story::transcript_wait($s: any) {
   IF $s.mediaFile = NONE OR (SELECT VALUE transcript FROM ONLY $s.mediaFile) != NONE
     OR fn::story::approval_problem($s) != NONE { RETURN NONE };
-  LET $coming = (SELECT doneAt, sends, sentAt, queuedAt FROM mediaJob
+  LET $coming = (SELECT doneAt, sends, sentAt, queuedAt FROM mediaJob WITH INDEX mediaJob_file
     WHERE file = $s.mediaFile AND kind = 'transcribe' AND doneAt = NONE)
     .any(|$j| !fn::media::unanswered($j));
   RETURN IF $coming {

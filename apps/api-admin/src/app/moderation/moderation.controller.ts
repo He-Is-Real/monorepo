@@ -40,6 +40,7 @@ import {
   requireAdminForAnyway,
   reviewTag,
   storyChanged,
+  waitOf,
 } from './decisions';
 import {
   LIST_STATES,
@@ -446,6 +447,7 @@ export class ModerationController {
             r.mediaProblem === 'transcript_unavailable'
               ? r.mediaProblem
               : null,
+          approvalWait: r.wait ? waitOf(r.wait) : null,
         })),
         nextCursor:
           rows.length > take && last ? encodeCursor(sort, last) : null,

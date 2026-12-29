@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-169
+Next id: REQ-MOD-174
 
 ## Contents
 
@@ -48,11 +48,11 @@ Next id: REQ-MOD-169
 
 ## The moderators' list
 
-- **REQ-MOD-023** At `/moderation`, Moderators and Admins see one list of every story that is not on the site, one state at a time: waiting for review, being edited, taken down and rejected. [MD-4]
+- **REQ-MOD-023** At `/moderation`, Moderators and Admins see one list of every story that is not on the site, one state at a time: waiting for review, processing or on cooldown (REQ-MOD-170), being edited, taken down and rejected. [J-2026-12-29f]
 - **REQ-MOD-024** "Being edited" holds stories a Moderator sent back or whose owner pressed Edit; "Taken down" holds stories a Moderator took down or the site took off while their video or audio can't play. [MD-3]
 - **REQ-MOD-025** Admins also see drafts never sent; Moderators never see them, on the list or by a story's address. [MD-3]
   Why: lets Admins see people who might be preparing spam or other harmful activity.
-- **REQ-MOD-026** The states are tabs across the top, in this order: Waiting for review, Being edited, Taken down, Rejected, and (Admins only) Drafts never sent. [MQ-1]
+- **REQ-MOD-026** The states are tabs across the top, in this order: Waiting for review, Processing / cooldown, Being edited, Taken down, Rejected, and (Admins only) Drafts never sent. [J-2026-12-29f]
 - **REQ-MOD-027** Each tab shows how many stories its state holds, whatever the filters; a Moderator is never told how many drafts there are. [MQ-1]
 - **REQ-MOD-028** The list opens on the "Waiting for review" tab. [MD-4]
 - **REQ-MOD-029** The side panel holds a title search (ignoring capitals), the sort, the format and the themes; the search, format and themes together narrow the list. [MQ-1]
@@ -70,10 +70,15 @@ Next id: REQ-MOD-169
 - **REQ-MOD-136** On "Waiting for review" only, the time turns red after 7 days. [OQ-2]
 - **REQ-MOD-041** The counts and times are as of when the list loaded (opening the page, a tab or a filter); nothing updates live. [OQ-2]
 - **REQ-MOD-042** On screens 1280 px and wider, the page's content is up to 1480 px wide (the side panel and a list column of at most 1200 px), centred like Consent & legal; no column is wider than 1200 px. [OQ-4]
-- **REQ-MOD-043** Theme names wrap inside their cell. [MQ-1]
+- **REQ-MOD-043** A theme tag, state badge or column heading wraps between its words, never inside a word that fits in the room there is; a longer word breaks, so nothing overflows. [J-2026-12-29g]
 - **REQ-MOD-044** Below 1280 px the tabs scroll sideways, the side panel folds into a "Filters and sort (N)" button (N = the filters on), and each story is a small card: title with format icon, themes and time. [MQ-1]
 - **REQ-MOD-160** When a waiting story's transcript couldn't be made (our side gave up, or there was no speech), the list shows "The transcript couldn't be made: only an Admin can approve" on it; never while it is being made, and "a problem on our side" instead when both apply. [TC22]
   Why: the site doesn't try again by itself, so an Admin sees which stories need them.
+- **REQ-MOD-170** While a waiting story can't be approved yet (REQ-MOD-086, REQ-MOD-088, REQ-MOD-090, REQ-MOD-152, REQ-MOD-155, REQ-TRN-015), it is under "Processing / cooldown", not "Waiting for review". It moves by itself on the next load after its last wait ends. [J-2026-12-29f]
+- **REQ-MOD-171** A waiting story with "a problem on our side", or whose transcript couldn't be made, stays under "Waiting for review", whatever else it waits for. [J-2026-12-29f]
+  Why: a person has to act on it.
+- **REQ-MOD-172** Each line under "Processing / cooldown" says what the story waits for: "Can be approved from 14:20" while its upload link's wait runs, else "Video being processed", else "Transcript being made". [J-2026-12-29f]
+- **REQ-MOD-173** A Moderator opens a story under "Processing / cooldown" as any waiting one, and can send it back or reject it; Approve is refused until its waits end. [J-2026-12-29f]
 
 ## The review page
 

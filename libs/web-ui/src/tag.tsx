@@ -6,13 +6,18 @@ import { cn } from './cn';
  * A grey label that only says something (Joel, 20 November 2026): a story card's themes,
  * "Coming soon" on Get ready, a story's themes in the moderators' list. Not pressable; a chip
  * (`Chip`) is. Pass layout classes only; a story card passes its own sizes.
+ *
+ * `break-word`, on it and on `StatusBadge`: the body's `overflow-wrap: anywhere` lets a table column
+ * shrink until a word stands one letter a line; with this the column is as wide as the label's
+ * longest word. `inline-block`, so that a word wider than the tag's room still breaks (as a flex
+ * box's text it would push out of the tag).
  */
 function Tag({ className, ...props }: React.ComponentProps<'span'>) {
   return (
     <span
       data-slot="tag"
       className={cn(
-        'inline-flex max-w-full items-center rounded-full bg-surface px-3 py-0.5 text-xs font-medium text-secondary-text',
+        'inline-block max-w-full rounded-full bg-surface px-3 py-0.5 text-xs font-medium [overflow-wrap:break-word] text-secondary-text',
         className,
       )}
       {...props}
@@ -27,7 +32,7 @@ function Tag({ className, ...props }: React.ComponentProps<'span'>) {
  * colour is 4.5:1 or more on its tint over the card, light and dark.
  */
 const statusBadgeVariants = cva(
-  'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold before:size-[7px] before:shrink-0 before:rounded-full before:bg-current',
+  'inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-sm font-semibold [overflow-wrap:break-word] before:size-[7px] before:shrink-0 before:rounded-full before:bg-current',
   {
     variants: {
       tone: {

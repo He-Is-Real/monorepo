@@ -10,6 +10,7 @@ import {
   optionLabels,
   withReference,
   failWith,
+  expectWholeWords,
 } from './helpers';
 import { sentReference, shownReference } from './no-answer';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
@@ -100,7 +101,7 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
   // No column wider than 1200 px, on the widest screens too (Joel, 2026-11-17).
   const column = await page.locator('[data-list-column]').boundingBox();
   expect(column?.width ?? 0).toBeLessThanOrEqual(1200);
-  // The side panel open, with every theme shown, and an Admin's five tabs.
+  // The side panel open, with every theme shown, and an Admin's tabs.
   const panel = await filters(page);
   await panel.getByRole('button', { name: 'More themes' }).click();
   await expect(
@@ -134,11 +135,11 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
   await expect(page.getByLabel('Your note to the person')).toBeVisible();
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
-  // An Admin's list (five tabs), and their view of a story: the sender's email and address, with
+  // An Admin's list (six tabs), and their view of a story: the sender's email and address, with
   // a Block confirm open.
   await useSession(page, fresh('admin-fit'));
   await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
-  await expect(tabs(page)).toHaveCount(5);
+  await expect(tabs(page)).toHaveCount(6);
   await expect(listItems(page)).toHaveCount(20);
   await expectNoHorizontalOverflow(page);
   await expectAllTargets(page);
@@ -187,8 +188,10 @@ test.describe('moderation', () => {
     await expect(first).toContainText('Video:');
     await expect(first.locator('[data-list-themes]')).toHaveText('Healing');
     await page.getByRole('button', { name: 'Show more' }).click();
-    await expect(listItems(page)).toHaveCount(26);
-    await expect(listItems(page).last()).toContainText('Just uploaded');
+    await expect(listItems(page)).toHaveCount(25);
+    await expect(listItems(page).last()).toContainText(
+      'Two moderators at once',
+    );
     await expect(page.getByRole('button', { name: 'Show more' })).toHaveCount(
       0,
     );
@@ -644,7 +647,8 @@ test.describe('moderation', () => {
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
     // Counts whatever the filters; no drafts for a moderator.
     await expect(tabs(page)).toHaveText([
-      'Waiting for review(26)',
+      'Waiting for review(25)',
+      'Processing / cooldown(3)',
       'Being edited(2)',
       'Taken down(2)',
       'Rejected(1)',
@@ -1015,6 +1019,148 @@ test.describe('moderation', () => {
       true,
     );
     await expectNoHorizontalOverflow(page);
+  });
+
+  // The owner, 2026-12-29: a waiting story that can't be approved yet has its own tab, for both roles.
+  for (const role of ['moderator', 'admin']) {
+    test(`stories that can’t be approved yet are on “Processing / cooldown”, each with what it waits for, and open from there: ${role} (REQ-MOD-023, REQ-MOD-026, REQ-MOD-027, REQ-MOD-051, REQ-MOD-092, REQ-MOD-170, REQ-MOD-172, REQ-MOD-173)`, async ({
+      page,
+    }) => {
+      await useSession(page, fresh(`${role}-processing`));
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
+      const own = tab(page, 'Processing / cooldown');
+      await expect(own).toHaveText('Processing / cooldown(3)');
+      await expect(tabs(page).nth(1)).toHaveText('Processing / cooldown(3)');
+      await own.click();
+      await expect(page).toHaveURL(/\/moderation\?state=processing$/);
+      await expect(titles(page)).toHaveText([
+        'Just uploaded',
+        'Still arriving',
+        'Nearly there',
+      ]);
+      const waits = page.locator('[data-list-wait]');
+      await expect(waits).toHaveText([
+        'Can be approved from 1 November 2026 at 14:06',
+        'Video being processed',
+        'Transcript being made',
+      ]);
+      for (const wait of await waits.all()) await expect(wait).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+
+      // Still being processed: today's note instead of the player.
+      await titles(page).filter({ hasText: 'Still arriving' }).click();
+      await expect(page.getByRole('main')).toContainText(
+        'still being processed',
+      );
+      await expect(page.locator('[data-player] iframe')).toHaveCount(0);
+      await expect(page.getByRole('list', { name: 'Themes' })).toContainText(
+        'Healing',
+      );
+      await page.goBack();
+
+      // Processed, its upload link still live: it plays, but only an Admin may go on.
+      await titles(page).filter({ hasText: 'Just uploaded' }).click();
+      await expect(page.locator('[data-player] iframe')).toBeVisible();
+      await decisions(page).getByRole('button', { name: 'Approve' }).click();
+      await expect(
+        page.locator('[data-decision-refused]').locator('p').first(),
+      ).toHaveText(
+        'The video is still being processed. You can approve it from 1 November 2026 at 14:06.',
+      );
+      await expect(
+        page.getByRole('button', { name: 'Approve anyway' }),
+      ).toHaveCount(role === 'admin' ? 1 : 0);
+
+      // Sent back from there, it leaves the tab.
+      await decisions(page).getByRole('button', { name: 'Send back' }).click();
+      await page
+        .getByLabel('Your note to the person')
+        .fill('Could you say a little more?');
+      await page.getByRole('button', { name: 'Send back' }).last().click();
+      await expect(notice(page)).toHaveText(
+        'Sent back. The person can read your note.',
+      );
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=processing`);
+      await expect(titles(page)).toHaveText(['Still arriving', 'Nearly there']);
+      await expect(own).toHaveText('Processing / cooldown(2)');
+    });
+  }
+
+  // The owner, 2026-12-29: "Hope" stood one letter a line in a narrow Themes column.
+  test('no word in a tag, badge or column heading is split across lines, on any tab at any width; the table fits its column (REQ-MOD-043)', async ({
+    page,
+  }, info) => {
+    const LONG = 'Recovery from addiction and alcoholism';
+    const TITLES = [
+      'Test video: approved and taken down after every deploy',
+      'A very long title about everything that happened that winter, and all that came after it',
+      'Short',
+    ];
+    let themesOf: (row: number) => string[] = () => [];
+    await page.route(
+      (url) => url.pathname === '/v1/moderation/stories',
+      async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        json.data.forEach((s: Record<string, unknown>, row: number) => {
+          s['title'] = TITLES[row % TITLES.length];
+          s['themes'] = themesOf(row).map((name) => ({ id: name, name }));
+        });
+        return route.fulfill({ response, json });
+      },
+    );
+    await useSession(page, fresh('admin-whole-words'));
+    const widths = info.project.name.startsWith('desktop')
+      ? [1280, 1440, 1730, 1920]
+      : [page.viewportSize()?.width ?? 0];
+    for (const [kind, themes] of [
+      ['short', () => ['Hope']],
+      [
+        'mixed',
+        (row: number) =>
+          [
+            ['Hope'],
+            [LONG],
+            ['Hope', 'Forgiveness', 'Discouragement', 'Reconciliation', LONG],
+            // Wider than any column: it may break, so that nothing overflows.
+            ['Hope', 'Loremipsumdolorsitametconsectetur'.repeat(2)],
+          ][row % 4],
+      ],
+    ] as const) {
+      themesOf = themes;
+      for (const state of [
+        'pending',
+        'processing',
+        'editing',
+        'hidden',
+        'rejected',
+        'draft',
+      ]) {
+        await page.goto(`${WEB_SIGNED_IN_URL}/moderation?state=${state}`);
+        await expect(listItems(page).first()).toBeVisible();
+        for (const width of widths) {
+          await page.setViewportSize({
+            width,
+            height: page.viewportSize()?.height ?? 800,
+          });
+          const at = `${state}, ${kind} themes, ${width} px`;
+          await expectWholeWords(page, at);
+          await expectNoHorizontalOverflow(page);
+          const past = await page
+            .locator('[data-list-column]')
+            .evaluate((column) => {
+              const table = column.querySelector('table');
+              return (
+                (table?.getBoundingClientRect().right ?? Infinity) -
+                column.getBoundingClientRect().right
+              );
+            });
+          expect(past, `the table fits its column: ${at}`).toBeLessThanOrEqual(
+            0.5,
+          );
+        }
+      }
+    }
   });
 
   test('an Admin also lists drafts never sent, and opens one (REQ-ADM-028, REQ-MOD-025, REQ-MOD-048)', async ({
@@ -1550,7 +1696,7 @@ test('the stub api-admin’s moderation answers fit the contract', async ({
     `/v1/moderation/stories?cursor=${first.body.nextCursor}`,
   );
   const listed = [...first.body.data, ...second.body.data];
-  for (const state of ['editing', 'hidden', 'rejected']) {
+  for (const state of ['processing', 'editing', 'hidden', 'rejected']) {
     listed.push(
       ...(await check(`/v1/moderation/stories?state=${state}`)).body.data,
     );

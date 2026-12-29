@@ -925,14 +925,17 @@ components:
           sentAt,
           updatedAt,
           mediaProblem,
+          approvalWait,
         ]
       properties:
         id:
           type: string
         state:
           type: string
-          enum: [pending, editing, hidden, rejected, draft]
-          description: The list's `state` it was asked for (`draft` = editing, never sent).
+          enum: [pending, processing, editing, hidden, rejected, draft]
+          description: |
+            The list's `state` it was asked for (`processing` = pending, but not approvable yet;
+            `draft` = editing, never sent).
         action:
           description: |
             What put it in this state (its current status entry's action), e.g. `changesRequested`
@@ -954,7 +957,7 @@ components:
           format: date-time
           description: |
             When it entered this state (its current status entry; a draft: when it was started);
-            the list's order. For `pending` the time it was sent, for `hidden` the time it was
+            the list's order. For `pending` and `processing` the time it was sent, for `hidden` the time it was
             taken down.
         sentAt:
           type: [string, 'null']
@@ -980,6 +983,31 @@ components:
             never while the transcript is being made, and no longer once there is one. The list
             shows "The transcript couldn't be made: only an Admin can approve". `null` otherwise
             (always for a draft or a written story).
+        approvalWait:
+          type: [object, 'null']
+          description: |
+            Joel, 2026-12-29: on a `processing` story, why a Moderator can't approve it yet; `null` in
+            every other state. When several reasons apply: the upload link's, which has a time, then
+            the files', then the transcript's.
+          required: [code, availableAt]
+          additionalProperties: false
+          properties:
+            code:
+              type: string
+              enum:
+                [
+                  media_recently_uploaded,
+                  media_not_ready,
+                  media_still_processing,
+                  transcript_not_ready,
+                ]
+              description: The `code` its approval would be refused with (`approveStory`).
+            availableAt:
+              type: [string, 'null']
+              format: date-time
+              description: |
+                With `media_recently_uploaded`, when the upload link's wait ends, as the refusal's
+                `availableAt`; `null` with every other code.
 
     ModerationListCounts:
       type: object
@@ -993,10 +1021,11 @@ components:
           description: |
             How many stories each state holds, whatever the search, format and theme. `draft`
             only for an Admin: a Moderator's answer never has it.
-          required: [pending, editing, hidden, rejected]
+          required: [pending, processing, editing, hidden, rejected]
           additionalProperties: false
           properties:
             pending: { type: integer, minimum: 0 }
+            processing: { type: integer, minimum: 0 }
             editing: { type: integer, minimum: 0 }
             hidden: { type: integer, minimum: 0 }
             rejected: { type: integer, minimum: 0 }

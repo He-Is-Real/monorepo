@@ -57,7 +57,7 @@ brackets).
   come from api-public-read's anonymous `GET /v1/stories?id=…` (up to 50 ids), through web's
   server like every other card.
 - **Moderation (M3):** the browser's staff pages call api-admin's `GET /v1/moderation/stories`
-  (the moderators' list: `state`, `q`, `format`, `theme`, `sort`, pages; drafts never sent Admin only) and
+  (the moderators' list: `state` (`processing`: waiting, but not approvable yet), `q`, `format`, `theme`, `sort`, pages; drafts never sent Admin only) and
   `GET /v1/moderation/stories/{id}` (Moderator and up; a draft never sent Admin only). The review answer signs the story's
   player and picture for one hour from that answer (M3 plan concern C6), so it carries a weak
   `ETag` of the answer itself, not the story's version. Its decisions (POST

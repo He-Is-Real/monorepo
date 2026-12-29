@@ -13,13 +13,15 @@ import type { HeldRefusal, StoryFiles } from './story-media';
 
 /**
  * The moderators' list (Joel 2026-11-14): every story that is not public, one state
- * at a time. Moderators see waiting for review (`pending`), being edited (`editing` after it was
+ * at a time. Moderators see waiting for review (`pending`), waiting but not approvable yet
+ * (`processing`, see HELD_LET), being edited (`editing` after it was
  * sent: sent back, or its owner pressed Edit), taken down (`hidden`, by a moderator or by the
  * site) and rejected; Admins also see drafts never sent (`draft`: `editing` with no status entry),
  * "visibility of users who might be preparing spam or other malicious activities".
  */
 export const LIST_STATES = [
   'pending',
+  'processing',
   'editing',
   'hidden',
   'rejected',
@@ -43,7 +45,7 @@ const LIST_FIELDS = (
     ${s}.themeRefs.map(|$t| { id: record::id($t), name: $t.name }) AS themes`;
 
 /**
- * The filters a row of state `$state` must pass (Joel 2026-11-19): browse's own
+ * The filters a row must pass (Joel 2026-11-19): browse's own
  * theme and format filter (libs/story-filters: stacked themes and one format, `$themes` and `$format`, after
  * `STORY_FILTERS_LET`), and the title containing `$q`, ignoring capitals. `s` names the story;
  * `format` false leaves the format filter out (the format counts).
@@ -52,8 +54,58 @@ const FILTERS = (s: string, format = true) => `
     AND ${storyFiltersWhere(s, { format })}
     AND ($q = NONE OR string::lowercase(${s}title) CONTAINS string::lowercase($q))`;
 
+/**
+ * What a person must look at on a story waiting for review or taken off the site by the system
+ * (read from its status entry; `s`: the story, or its content), the first that applies:
+ * - `ours` (Part 1a): its file's check gave up on our side and the nightly retries are used up, or
+ *   its job went unanswered after its last evening's resend (fn::media::our_problem): "a problem on
+ *   our side".
+ * - `transcript_unavailable` (TC22 B): a story waiting for review whose video or audio file's
+ *   transcript couldn't be made, by the approval's own test (fn::story::transcript_wait), so the
+ *   list and the approval agree on it.
+ */
+const MEDIA_PROBLEM = (
+  s: string,
+) => `IF ${s}.mediaFile != NONE AND fn::story::keeps_media_jobs(${s}) {
+      LET $p = fn::media::our_problem(${s}.mediaFile);
+      IF $p.ours OR $p.unanswered { 'ours' }
+      ELSE IF status = 'pending' AND string::starts_with(
+        fn::story::transcript_wait(${s}) ?? '', 'transcript_unavailable:') {
+        'transcript_unavailable'
+      }
+    }`;
+
+/**
+ * The waiting stories a Moderator can't approve yet, by the approval's own rules
+ * (fn::story::approval_problem, fn::story::approval_wait), which are the `processing` list and not
+ * in `pending`: `$held`, each status entry's id with the refusal its approval would get (`wait`:
+ * the upload link's, which has a time, else the files' processing, else the transcript). A story a person must act on
+ * (MEDIA_PROBLEM) stays in `pending`: waiting longer doesn't help it. Worked out once per request,
+ * so the page and every count agree, and from each story's content read once: through its link, the
+ * rules read it again for every field.
+ */
+const HELD_LET = `
+  LET $now = time::now();
+  LET $held = (SELECT * FROM (SELECT id, {
+      LET $s = story.*;
+      LET $wait = fn::story::approval_wait($s, $now);
+      LET $why = IF $wait != NONE { $wait } ELSE { fn::story::approval_problem($s) };
+      IF $why != NONE AND (${MEDIA_PROBLEM('$s')}) = NONE { $why }
+    } AS wait
+    FROM storyStatusLog WITH INDEX storyStatusLog_queue
+    WHERE status = 'pending' AND story.currentStatus = id) WHERE wait != NONE);
+  LET $heldIds = $held.map(|$h| $h.id);`;
+
 /** A logged state's rows: the status entries the stories point at (their current state). */
-const LOGGED_WHERE = `status = $state AND story.currentStatus = id`;
+const LOGGED_WHERE = `status = $status AND story.currentStatus = id
+    AND ($wantHeld = NONE OR (id INSIDE $heldIds) = $wantHeld)`;
+
+/** What LOGGED_WHERE binds: `processing` and `pending` share the waiting stories between them. */
+const loggedState = (state: ListState) => ({
+  status: state === 'processing' ? 'pending' : state,
+  wantHeld:
+    state === 'processing' ? true : state === 'pending' ? false : undefined,
+});
 
 /**
  * Where the page starts after the cursor, and the order, by sort: `t` is the sort's time, `id`
@@ -70,15 +122,8 @@ function paging(sort: Sort, t: string) {
 /**
  * A logged state: the status entries the story points at (its current state), on the status
  * log's (status, at) index (storyStatusLog_queue): `oldest` is the old queue's order. An old
- * entry of a story that has moved on is skipped. Bind `$state`, the filters, `$after` = [time,
- * entry id] or NONE, `$take`.
- * `mediaProblem`, the first that applies:
- * - `ours` (Part 1a): a story waiting for review or taken off the site by the system whose
- *   file's check gave up on our side and the nightly retries are used up, or whose job went
- *   unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
- * - `transcript_unavailable` (TC22 B): a story waiting for review whose video or audio file's
- *   transcript couldn't be made, by the approval's own test (fn::story::transcript_wait), so the
- *   list and the approval agree on it.
+ * entry of a story that has moved on is skipped. After HELD_LET; bind loggedState, the filters,
+ * `$after` = [time, entry id] or NONE, `$take`.
  */
 function listLoggedSql(sort: Sort): string {
   const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');
@@ -90,14 +135,8 @@ function listLoggedSql(sort: Sort): string {
     ${LIST_FIELDS('story')},
     array::max(SELECT VALUE at FROM storyStatusLog WHERE story = $parent.story AND action = 'sent')
       AS sentAt,
-    IF fn::story::keeps_media_jobs(story) {
-      LET $p = fn::media::our_problem(story.mediaFile);
-      IF $p.ours OR $p.unanswered { 'ours' }
-      ELSE IF status = 'pending' AND string::starts_with(
-        fn::story::transcript_wait(story) ?? '', 'transcript_unavailable:') {
-        'transcript_unavailable'
-      }
-    } AS mediaProblem
+    ${MEDIA_PROBLEM('story')} AS mediaProblem,
+    IF $wantHeld = true { array::first(SELECT VALUE wait FROM $held WHERE id = $parent.id) } AS wait
   FROM storyStatusLog WITH INDEX storyStatusLog_queue
   WHERE ${LOGGED_WHERE} ${FILTERS('story.')}
     ${p.after}
@@ -126,7 +165,8 @@ function listDraftsSql(sort: Sort): string {
 const STATE_COUNTS_SQL = `
   RETURN {
     pending: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
-      WHERE status = 'pending' AND story.currentStatus = id),
+      WHERE status = 'pending' AND story.currentStatus = id AND id NOTINSIDE $heldIds),
+    processing: array::len($held),
     editing: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
       WHERE status = 'editing' AND story.currentStatus = id),
     hidden: array::len(SELECT VALUE id FROM storyStatusLog WITH INDEX storyStatusLog_queue
@@ -194,6 +234,8 @@ export interface ListRow {
   primaryFormat: string;
   themes: { id: string; name?: Opt<string> }[];
   mediaProblem?: Opt<string>;
+  /** On a `processing` row: the database's refusal, `<code>: <words>` (decisions.ts, waitOf). */
+  wait?: Opt<string>;
 }
 
 export interface StoryRow {
@@ -352,11 +394,12 @@ export class ModerationStore {
   }> {
     const { state, sort } = query;
     const sql =
+      HELD_LET +
       (state === 'draft' ? listDraftsSql(sort) : listLoggedSql(sort)) +
       STATE_COUNTS_SQL +
       formatCountsSql(state);
     const results = await runQuery(this.db, sql, {
-      state,
+      ...loggedState(state),
       themes: query.themes,
       format: query.format,
       q: query.q,

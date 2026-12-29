@@ -150,6 +150,20 @@ function availableAtOf(message: string): string | undefined {
 }
 
 /**
+ * Why a waiting story can't be approved yet, from the database's refusal (`<code>: <words>`): the
+ * same code and time its approval would answer (decisionProblem).
+ */
+export function waitOf(message: string): {
+  code: string;
+  availableAt: string | null;
+} {
+  return {
+    code: message.split(':', 1)[0],
+    availableAt: availableAtOf(message) ?? null,
+  };
+}
+
+/**
  * The database's refusals as problems (409 unless said), each with a stable code the web turns
  * into plain words. Anything else is thrown as it is.
  */
