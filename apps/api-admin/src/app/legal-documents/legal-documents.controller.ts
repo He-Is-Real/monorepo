@@ -130,7 +130,7 @@ export class LegalDocumentsController {
   ) {
     if (!isDocument(document)) throw notFound();
     const { versions, latest } = await this.store.versions(document);
-    // Every environment has version 0 of each text (data/0009); without one there's nothing to edit.
+    // Every environment has version 0 of each text (data/0002); without one there's nothing to edit.
     if (!latest) throw notFound();
     const body = {
       document,

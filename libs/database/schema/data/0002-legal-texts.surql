@@ -1,36 +1,8 @@
--- data/0009-consent-4e.surql (runs once; recorded in _migration by the runner, in the same
--- transaction). Plan 4e (Joel, 2026-10-31 and 2026-11-01; privacy-consent-architecture.html 4e,
--- 8b): the consent, privacy and terms redesign. The schema step has already removed the old
--- machinery (the consent ledger, dpaVersion, termsVersion, the form-version tables, legalFence,
--- erasureRequest and their rows: all dummy data); this script
---   * seeds version 0 of each of the four texts, in every environment, unless it exists: C2's
---     drafts (Joel, 2026-11-01), written from the system as it is and marked "to be reviewed
---     before go-live", until an Admin saves version 1 at /admin/consent;
---   * C1 "fill in" (Joel, 2026-11-01): every person who exists when this runs (not erased stubs)
---     is recorded as agreeing to version 0 of the terms of use and the testimony consent, at the
---     database's time of this run, so their waiting dummy stories can be approved. A one-off
---     step, run by the migrator: only a system user ($auth NONE: the migrator, or dev's dev_seed)
---     may set a pointer for someone else (fn::legal::check_pointer); every service and admin
---     session is refused. People created later agree in their own session (the terms before using their account, the testimony
---     consent before their next story);
---   * removes the old settings row _setting:consent (the dev consent switches; the runner now
---     writes _setting:current).
--- Edited before production (database review 2, 2026-11-05), while dev is wiped and rebuilt so
--- no database keeps the earlier copy: no audit log (R3), no deletion date (R3), and admins can
--- see drafts (R15). Edited again in M3 (LT-1, Joel 2026-11-11): Edit replaced Withdraw, and
--- super admins are now admins; and for the block list and AI tools (Joel 2026-11-11, LT-1 and
--- G18; m3-plan-and-m2-extras.html, "Legal text changes"; dev wiped again, reset m3-block-list);
--- and for the email each story is sent with (EM-1 B, Joel 2026-11-17; dev wiped again, reset
--- sender-staff-emails); and for the block list's notes (BN-6 A, Joel 2026-11-22; dev wiped again,
--- reset block-list-notes); and for recording in the browser (BR12, BR17, Joel 2026-12-10; dev wiped
--- again, reset browser-recording-privacy); and for upload records and transcription (TC20, Joel
--- 2026-12-16; dev wiped again, reset privacy-uploads-transcription); and for the contact email in
--- the terms of use and the privacy notice (ASF4, Joel 2026-12-28; dev wiped again, reset terms-contact-email).
--- The old data scripts 0001, 0003, 0005 and 0007 wrote that machinery's rows and could no longer
--- run on a fresh database, so they left the bundle (as 0002 did, D44): databases that applied
--- them keep their _migration rows (the runner warns that the scripts are gone).
-IF !record::exists(termsOfUseAgreement:0) {
-  CREATE termsOfUseAgreement:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
+-- data/0002-legal-texts.surql (runs once; recorded in _migration by the runner, in the same
+-- transaction). Version 0 of each of the four legal texts, in every environment: drafts, marked
+-- "to be reviewed before go-live", until an Admin saves version 1 at /admin/consent. Before
+-- production a text is changed here, in place, and dev is wiped and rebuilt (WORK-010).
+CREATE termsOfUseAgreement:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
 
 These terms are the agreement between you and He Is Real Today, a UK not-for-profit (charity
 registration pending), when you use heisreal.today with an account. They’re short, so please
@@ -93,9 +65,7 @@ If you live in Scotland or Northern Ireland, you can also go to your local court
 
 Questions: [info@heisreal.today](mailto:info@heisreal.today).
 " };
-};
-IF !record::exists(testimonyConsent:0) {
-  CREATE testimonyConsent:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
+CREATE testimonyConsent:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
 
 ## Your story
 
@@ -129,9 +99,7 @@ upload link.
 Agreeing to this doesn’t take away your right to object to any edit of your story, or to the way
 it’s presented, if you feel it misrepresents you. Our privacy notice explains your other rights.
 " };
-};
-IF !record::exists(socialMediaSharingConsent:0) {
-  CREATE socialMediaSharingConsent:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
+CREATE socialMediaSharingConsent:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
 
 This is optional, and it’s for this story only: saying no changes nothing about your story on
 heisreal.today.
@@ -163,9 +131,7 @@ We can’t recall copies already shared, by us or by others (reshared posts, par
 channels, printed material). If you’d like it taken down from our own social media accounts, ask
 us and we’ll look at your request with care.
 " };
-};
-IF !record::exists(privacyNotice:0) {
-  CREATE privacyNotice:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
+CREATE privacyNotice:0 CONTENT { content: "> **Draft, to be reviewed before go-live.**
 
 ## Who we are
 
@@ -300,10 +266,3 @@ We never see your card details, and we keep no record of your donation on this s
 
 Email us at [info@heisreal.today](mailto:info@heisreal.today).
 " };
-};
--- C1: the agreed-at times are the database's (the fields' VALUE clauses), never supplied here.
-UPDATE user SET termsOfUse = termsOfUseAgreement:0, termsOfUseAgreedAt = time::now()
-  WHERE status != 'deleted' AND termsOfUse = NONE;
-UPDATE user SET testimonyConsent = testimonyConsent:0, testimonyConsentAgreedAt = time::now()
-  WHERE status != 'deleted' AND testimonyConsent = NONE;
-DELETE _setting:consent;

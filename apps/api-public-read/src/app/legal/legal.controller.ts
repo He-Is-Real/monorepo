@@ -71,7 +71,7 @@ export class LegalController {
     noQuery(query);
     if (!isDocument(document)) throw notFound('That legal text');
     const { versions, latest } = await this.legal.document(document);
-    // Every environment has version 0 of each text (data/0009); fail closed without one.
+    // Every environment has version 0 of each text (data/0002); fail closed without one.
     if (!latest) throw notFound('That legal text');
     const body = {
       document,

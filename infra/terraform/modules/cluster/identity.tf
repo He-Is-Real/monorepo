@@ -1,4 +1,4 @@
-# SurrealDB's identity config (the cutover to one login per service; modules/db-identity): the init template
+# SurrealDB's identity config (one login per service; modules/db-identity): the init template
 # ConfigMap and its ExternalSecret are applied as copies named after the identity hash, and the
 # StatefulSet (patched in surrealdb.tf) mounts that Secret and carries the hash, so a change
 # restarts SurrealDB with the new startup init: old system users are removed before the server

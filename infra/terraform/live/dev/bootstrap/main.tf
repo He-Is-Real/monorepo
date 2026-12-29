@@ -65,18 +65,6 @@ module "bootstrap" {
   }
 }
 
-# The organisation-wide UK settings moved out of this root (2026-10-30) and now
-# live in live/org. If anything of module.org reached this state, OpenTofu forgets it and Google
-# keeps it; if nothing did, this block does nothing. Don't delete it before checking
-# `tf.sh bootstrap state list` shows no module.org.
-removed {
-  from = module.org
-
-  lifecycle {
-    destroy = false
-  }
-}
-
 # --- Adopt resources created by hand on 2026-09-27 -------------------------
 import {
   to = module.bootstrap.google_project.this

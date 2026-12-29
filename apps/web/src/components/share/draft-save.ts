@@ -50,7 +50,7 @@ import type { Draft, SaveStatus, StaleOutcome } from './draft-types';
 export function unchangedSince(
   story: MyStory,
   saved: StoryFields,
-  picture: string | null | undefined,
+  picture: string | null,
 ): boolean {
   const now = fieldsOf(story);
   const words = (f: StoryFields) =>
@@ -58,15 +58,11 @@ export function unchangedSince(
       ...normalise(f),
       themeIds: [...f.themeIds].sort(),
     });
-  return (
-    picture !== undefined &&
-    words(now) === words(saved) &&
-    (story.image?.path ?? null) === picture
-  );
+  return words(now) === words(saved) && (story.image?.path ?? null) === picture;
 }
 
 /** A written story needs its title and text; a video or audio story its title. */
-export const canCreate = (f: StoryFields, format: StoryFormat = 'written') =>
+export const canCreate = (f: StoryFields, format: StoryFormat) =>
   !!f.title.trim() && (format !== 'written' || !!f.body.trim());
 
 /** What one save works on: the draft hook's state, latches and the check after a `412`. */
@@ -302,12 +298,7 @@ export async function saveDraft({
     setStatus('saving');
     let created;
     try {
-      created = await api.create(
-        sent,
-        createKey,
-        s.format ?? 'written',
-        signal,
-      );
+      created = await api.create(sent, createKey, s.format, signal);
     } catch (err) {
       // A definite refusal (e.g. the draft limit): the next try is a new create, with
       // whatever is on screen then. No answer, or a server error: keep both, to replay.

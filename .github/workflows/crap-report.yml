@@ -37,9 +37,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # Full history: libs/database's migration test reads the previous release's schema with
-      # `git archive`, and on a pull request the report diffs against the target branch's merge
-      # base.
+      # Full history: on a pull request the report diffs against the target branch's merge base.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

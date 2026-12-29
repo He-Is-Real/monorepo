@@ -63,10 +63,10 @@ const MP4_HEIGHTS = [240, 360, 480, 720, 1080];
 export const MAX_SOURCE_BYTES = 2 * 1024 ** 3;
 /**
  * Pictures are WebP at most the admin's imageMaxBytes, and 4096 px on either side
- * (fn::upload::image_limits). imageMaxBytes can't be set above 7,080,000 bytes now (MA4 D), but
- * it could be up to 20 MiB before, and a picture uploaded then may be rendered again.
+ * (fn::upload::image_limits). imageMaxBytes can't be set above
+ * this.
  */
-const MAX_PICTURE_BYTES = 20 * 1024 ** 2;
+const MAX_PICTURE_BYTES = 7_080_000;
 const MAX_PICTURE_SIDE = 4096;
 /**
  * The picture video's file: the sound copied plus a picture a second, so never far over the sound

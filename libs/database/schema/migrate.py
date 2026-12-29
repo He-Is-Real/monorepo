@@ -65,8 +65,7 @@ Order, validate first:
   3b. the settings row (SETTINGS), one step;
   4. each data script not yet in _migration, in number order, one step each (a pending script that
      uses a parameter whose value is null is refused in step 2, before anything changes). A data
-     script that left the bundle (0002, D44; 0001, 0003, 0005 and 0007, plan 4e) only logs a
-     warning where it was applied.
+     script that left the bundle only logs a warning where it was applied.
 
 Dev database reset (params.json dev_database_reset: a name, or null): before production, dev's
 database may be wiped and rebuilt instead of migrating its test data (Joel, 2026-11-05). OpenTofu

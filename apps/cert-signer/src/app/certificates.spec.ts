@@ -372,7 +372,7 @@ describe('POST /v1/certificates (the worker renews its certificate)', () => {
     expect(await other.json()).toMatchObject({ code: 'certificate_refused' });
   });
 
-  it('refuses a machine with no record (enrolled before the newest-only check: enrol again)', async () => {
+  it('refuses a machine with no record (never enrolled)', async () => {
     const current = await held('church-1', ours);
     const res = await post(
       renewalRequest(current.certificate, current.key, p256().publicKey),

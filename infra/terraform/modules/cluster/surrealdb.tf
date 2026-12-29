@@ -90,11 +90,6 @@ resource "kustomization_resource" "quota" {
   depends_on = [kustomization_resource.p1]
 }
 
-moved {
-  from = kustomization_resource.p1["_/ResourceQuota/database/database-cap"]
-  to   = kustomization_resource.quota["_/ResourceQuota/database/database-cap"]
-}
-
 resource "kustomization_resource" "p2" {
   for_each = data.kustomization_overlay.surrealdb.ids_prio[2]
   manifest = data.kustomization_overlay.surrealdb.manifests[each.value]

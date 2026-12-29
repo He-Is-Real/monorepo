@@ -22,16 +22,6 @@ BEGIN TRANSACTION;
 DEFINE USER OVERWRITE backup    ON DATABASE PASSWORD {{ .backup | toJson }}    ROLES VIEWER COMMENT "backup: nightly export CronJob";
 DEFINE USER OVERWRITE migrator  ON DATABASE PASSWORD {{ .migrator | toJson }}  ROLES OWNER  COMMENT "migrator: schema migrations (migrate Job) only";
 
--- The per-service system users from before D13 are removed: an EDITOR can REMOVE EVENT, which
--- would switch off the schema's guards. Removing a user doesn't end its open sessions; running
--- here does, because this only runs as the server starts (no session survives a restart).
-REMOVE USER IF EXISTS api_read        ON DATABASE;
-REMOVE USER IF EXISTS api_write       ON DATABASE;
-REMOVE USER IF EXISTS api_admin       ON DATABASE;
-REMOVE USER IF EXISTS workflow        ON DATABASE;
-REMOVE USER IF EXISTS api_public_read ON DATABASE;
-REMOVE USER IF EXISTS api_user        ON DATABASE;
-
 -- D49: the dev-seed Job's login, in dev only. On GKE OpenTofu (modules/db-identity) replaces the
 -- next line: with `DEFINE USER OVERWRITE dev_seed … ROLES EDITOR` where dev_seed_login is on
 -- (refused outside dev), and with `REMOVE USER IF EXISTS dev_seed ON DATABASE` everywhere else.

@@ -12,7 +12,7 @@ export type { StoryFixture, ThemeFixture } from '../src/app/dataset';
 
 /**
  * A SurrealDB (3.2.4, the real schema) set up the way dev is: its environment's name, version 0
- * of the legal texts (data/0009, in every environment) and the dev-only `dev_seed` login.
+ * of the legal texts (data/0002, in every environment) and the dev-only `dev_seed` login.
  * For integration tests: `@heisreal/dev-seed/testing`.
  */
 export async function devDatabase(params: {

@@ -16,7 +16,7 @@ describe('GET /v1/legal/documents on SurrealDB', () => {
 
   beforeAll(async () => {
     t = await TestDatabase.create();
-    // Version 0 of each text comes with the migration (data/0009); an admin saves version 1.
+    // Version 0 of each text comes with the migration (data/0002); an admin saves version 1.
     await publishVersion(t, 'privacyNotice', '## Privacy notice, version 1');
     ({ app, url } = await startPublicRead(t));
   });

@@ -12,12 +12,10 @@ import {
   removeTestContainer,
 } from './support/global-setup';
 import { surrealTestLogin } from './support/login';
-import { step } from './support/world';
 import {
   createPeople,
   LEGAL_TABLES,
   type MigrationRun,
-  type Outcome,
   outcome,
   rows,
   run,
@@ -29,7 +27,7 @@ import {
 } from './support/harness';
 
 /**
- * The migration Job and the cutover to one login per service, with the files they ship with: libs/database/schema through the Job's
+ * The migration Job and the startup init, with the files they ship with: libs/database/schema through the Job's
  * runner (libs/database/schema/migrate.py), infra/k8s/surrealdb/base/init.surql.tmpl rendered the
  * way External Secrets Operator renders it (with the identity marker OpenTofu substitutes), and
  * infra/k8s/surrealdb/base/identity_check.py, the readiness check of the identity-check sidecar.
@@ -47,13 +45,11 @@ const JOB_ENV = {
   MIGRATE_EXPECT_USERS: 'backup,migrator',
   MIGRATE_EXPECT_SERVICES: SERVICES.join(','),
 };
-// Every data script in libs/database/schema/data (plan 4e: 0001, 0003, 0005 and 0007 left the
-// bundle; 0009 seeds version 0 of the four legal texts).
+// Every data script in libs/database/schema/data.
 const SEEDS = [
-  '0006-submission-settings',
-  '0009-consent-4e',
-  '0010-theme-category-other',
-  '0011-upload-times',
+  '0001-submission-settings',
+  '0002-legal-texts',
+  '0003-theme-category-other',
 ];
 /** The four legal texts' versions, as the migrator sees them. */
 const legalRows = async (db: Surreal) =>
@@ -194,27 +190,9 @@ const category = (id: string) =>
 describe('init + identity check + migrate on an empty database', () => {
   let t: TestDatabase;
   let first: MigrationRun;
-  let oldEditor: Surreal;
-  const old: Record<string, string> = {};
 
   beforeAll(async () => {
     t = await TestDatabase.create({ migrate: false });
-    // The state before one login per service: per-service system users, as the old init Job made them.
-    const root = await t.root();
-    for (const [user, role] of [
-      ['api_read', 'VIEWER'],
-      ['api_write', 'EDITOR'],
-      ['api_admin', 'EDITOR'],
-      ['workflow', 'EDITOR'],
-    ]) {
-      old[user] = randomBytes(12).toString('hex');
-      await run(
-        root,
-        `USE NS ${t.namespace} DB ${t.database};
-         DEFINE USER ${user} ON DATABASE PASSWORD '${old[user]}' ROLES ${role};`,
-      );
-    }
-    oldEditor = await t.systemUser('api_admin', old['api_admin']); // opened before the init
     expect(await initAsRoot(t, await renderInit(t, 'config-1'))).toBe(true);
     expect(await t.identityCheck(t.credentials(), 'config-1')).toMatchObject({
       ready: true,
@@ -263,21 +241,6 @@ describe('init + identity check + migrate on an empty database', () => {
     expect(Object.keys(info.users).sort()).toEqual(['backup', 'migrator']);
   });
 
-  it('pinned 3.2.4 behaviour: REMOVE USER alone leaves an open session working (hence the restart)', async () => {
-    // Fails when an upgrade makes REMOVE USER end sessions; the restart-based cutover (last
-    // suite) is what ends them on 3.2.4.
-    expect(
-      await rows(oldEditor, 'SELECT VALUE record::id(id) FROM _migration'),
-    ).toEqual(SEEDS); // an EDITOR reads a PERMISSIONS NONE table
-  });
-
-  it.each(['api_read', 'api_write', 'api_admin', 'workflow'])(
-    'refuses the old system-user login %s',
-    async (user) => {
-      await expect(t.systemUser(user, old[user])).rejects.toThrow();
-    },
-  );
-
   it.each(SERVICES)(
     '%s signs in through svc with its Secret Manager password',
     async (name) => {
@@ -306,7 +269,7 @@ describe('init + identity check + migrate on an empty database', () => {
       expect(await rows(db, 'RETURN $auth')).toEqual([
         'service:api_public_read',
       ]);
-      // The public reads the legal texts: version 0 of each, seeded by data/0009.
+      // The public reads the legal texts: version 0 of each, seeded by data/0002.
       expect(await rows(db, 'SELECT VALUE id FROM privacyNotice')).toEqual([
         'privacyNotice:0',
       ]);
@@ -1126,119 +1089,6 @@ describe('allow-list: the guard matches 3.2.4', () => {
 
 // ---------------------------------------------------------------- data scripts
 
-/**
- * The release before database review 2: main at the start of that branch, with the schema in one
- * file (schema.surql), the audit log, the three fence tables, user.gdprDeletedAt and data/0004 and
- * 0008. Every existing database (dev) was migrated with it. A main commit, so it stays reachable.
- */
-const PREVIOUS_RELEASE = '049f5de4d29b034343de50130f1a8bbbe5e752dc';
-
-describe('upgrading a database migrated by the previous release (database review 2)', () => {
-  let t: TestDatabase;
-  let previous: string;
-  let refused: MigrationRun;
-  let upgrade: MigrationRun;
-  let before: string[];
-  let afterRefused: string[];
-  const OLD_TABLES = [
-    'auditLog',
-    'personFence',
-    'identityFence',
-    'themeFence',
-    'tag',
-  ];
-  beforeAll(async () => {
-    // That release's bundle and runner, straight from git: the old single-file layout.
-    const dir = await mkdtemp(join(tmpdir(), 'previous-release-'));
-    const repo = join(__dirname, '../../..');
-    const archive = execFileSync(
-      'git',
-      ['archive', '--format=tar', PREVIOUS_RELEASE, 'libs/database/schema'],
-      { cwd: repo, maxBuffer: 64 * 1024 * 1024 },
-    );
-    execFileSync('tar', ['-x', '-C', dir], { input: archive });
-    previous = join(dir, 'libs/database/schema');
-    t = await TestDatabase.create({ migrate: false });
-    await t.migrate(t.params({ environment: 'dev' }), {
-      bundleDir: previous,
-      runner: join(previous, 'migrate.py'),
-    });
-    await t.createServices();
-    await t.createCommonTheme();
-    await createPeople(t, { ann: 'user_ann' });
-    const migrator = await t.migrator();
-    await run(
-      migrator,
-      `CREATE auditLog:old CONTENT { service: 'api-admin', action: 'SaveThemes',
-         entity: themeCatalog:current }`,
-    );
-    before = Object.keys(await tables(t));
-    refused = await t.runMigration(t.params({ environment: 'dev' }));
-    afterRefused = Object.keys(await tables(t));
-    upgrade = await t.runMigration(
-      t.params({ environment: 'dev', dev_database_reset: 'db-review-2-b1' }),
-    );
-  }, 3 * 60_000);
-  afterAll(async () => {
-    await t?.close();
-    if (previous) await rm(join(previous, '../../..'), { recursive: true });
-  });
-
-  it('started from the old tables', () => {
-    expect(before).toEqual(expect.arrayContaining(OLD_TABLES));
-  });
-
-  it('without the dev reset, refuses before changing anything: the draft legal texts changed', () => {
-    expect(refused.exitCode).toBe(1);
-    expect(refused.output).toContain(
-      '0009-consent-4e.surql changed after it was applied',
-    );
-    // Only the runner's own bookkeeping table is new (its lease defines it).
-    expect(afterRefused.filter((name) => name !== '_migrationReset')).toEqual(
-      before,
-    );
-  });
-
-  it('with it, wipes the database and rebuilds it from this release', async () => {
-    expect(upgrade.exitCode).toBe(0);
-    expect(upgrade.summary).toMatchObject({
-      reset: 'db-review-2-b1',
-      applied: SEEDS,
-      alreadyApplied: [],
-    });
-    const now = Object.keys(await tables(t));
-    for (const table of OLD_TABLES) expect(now).not.toContain(table);
-    const migrator = await t.migrator();
-    for (const table of LEGAL_TABLES) {
-      expect(
-        await rows(migrator, 'SELECT VALUE id FROM type::table($table)', {
-          table,
-        }),
-      ).toEqual([`${table}:0`]);
-    }
-    expect(await rows(migrator, 'SELECT VALUE id FROM user')).toEqual([]);
-    expect(await rows(migrator, 'SELECT * FROM _setting')).toEqual([
-      { id: '_setting:current', environment: 'dev' },
-    ]);
-    // The service logins stay: their password hashes come from SurrealDB's startup init.
-    expect(
-      await rows(await t.service('api_user'), 'RETURN $auth.id'),
-    ).toBeDefined();
-  });
-
-  it('a second run changes nothing', async () => {
-    await createPeople(t, { bea: 'user_bea' });
-    expect(
-      await t.migrate(
-        t.params({ environment: 'dev', dev_database_reset: 'db-review-2-b1' }),
-      ),
-    ).toMatchObject({ reset: null, applied: [], alreadyApplied: SEEDS });
-    expect(
-      await rows(await t.migrator(), 'SELECT VALUE record::id(id) FROM user'),
-    ).toEqual(['bea']);
-  });
-});
-
 describe('dev database reset', () => {
   const RESET = { environment: 'dev', dev_database_reset: 'r1' };
   /** A migrated dev database with a person, a category, a stray table and a stray function. */
@@ -1384,229 +1234,6 @@ describe('dev database reset', () => {
   });
 });
 
-/**
- * data/0009 seeds version 0 of each text only where none exists: a version already saved stays
- * as it was (a database whose admin saved one before the script ran, say).
- */
-describe('data/0009 on a database that already has a version 0', () => {
-  let t: TestDatabase;
-  beforeAll(async () => {
-    t = await TestDatabase.create({ migrate: false });
-    const without = await bundleWith({ 'data/0009-consent-4e.surql': null });
-    await t.migrate(t.params(), { bundleDir: without });
-    await t.createServices();
-  });
-  afterAll(() => t?.close());
-
-  it('keeps the saved version and seeds only the missing ones', async () => {
-    await run(
-      await t.service('api_admin'),
-      `CREATE privacyNotice:0 CONTENT { content: 'Our own first notice', publishedBy: user:legal_admin }`,
-    );
-    const migrator = await t.migrator();
-    const [saved] = await rows(migrator, 'SELECT * FROM privacyNotice:0');
-    expect(await t.migrate(t.params())).toMatchObject({
-      applied: ['0009-consent-4e'],
-    });
-    expect(await rows(migrator, 'SELECT * FROM privacyNotice')).toEqual([
-      saved,
-    ]);
-    for (const table of LEGAL_TABLES) {
-      expect(
-        await rows(migrator, 'SELECT VALUE id FROM type::table($table)', {
-          table,
-        }),
-      ).toEqual([`${table}:0`]);
-    }
-  });
-});
-
-/**
- * C1 "fill in" (Joel, 2026-11-01): data/0009 records everyone who exists when it runs as agreeing
- * to version 0 of the terms of use and the testimony consent, at the database's time, so stories
- * already waiting can be approved. Erased stubs stay without agreements; people who arrive later
- * agree themselves.
- */
-describe('data/0009 fills in the agreements of the people who exist when it runs', () => {
-  let t: TestDatabase;
-  let admin: Surreal;
-  let migrator: Surreal;
-  let ranFrom: string;
-  let ranTo: string;
-  let refusedBefore: Outcome;
-  const now = async () =>
-    (await rows<string>(migrator, 'RETURN <string> time::now()'))[0] as string;
-  beforeAll(async () => {
-    t = await TestDatabase.create({ migrate: false });
-    const without = await bundleWith({ 'data/0009-consent-4e.surql': null });
-    await t.migrate(t.params(), { bundleDir: without });
-    await t.createServices();
-    await t.createCommonTheme();
-    admin = await t.service('api_admin');
-    migrator = await t.migrator();
-    await createPeople(t, { ann: 'user_ann' });
-    await run(
-      migrator,
-      `CREATE user:gone CONTENT { status: 'deleted' };
-       CREATE story:waiting CONTENT { submitter: user:ann, slug: 'waiting', title: 'T',
-         primaryFormat: 'written', body: $body, themeRefs: [theme:common] };
-       CREATE storyStatusLog CONTENT { story: story:waiting, action: 'sent', actor: 'person' };`,
-      { body: 'x'.repeat(250) },
-    );
-    refusedBefore = await outcome(
-      admin,
-      `CREATE storyStatusLog CONTENT { story: story:waiting, action: 'approved', by: user:moderator, staffEmail: 'moderator@heisreal.today' }`,
-    );
-    ranFrom = await now();
-    expect(await t.migrate(t.params())).toMatchObject({
-      applied: ['0009-consent-4e'],
-    });
-    ranTo = await now();
-  });
-  afterAll(() => t?.close());
-
-  it('a waiting story couldn’t be approved before it ran', () => {
-    expect(!refusedBefore.ok && refusedBefore.error).toContain(
-      'testimony_consent_required',
-    );
-  });
-
-  it('everyone who existed agreed to version 0 of both, at the time it ran; erased stubs did not', async () => {
-    const people = await rows<Record<string, string | undefined>>(
-      migrator,
-      `SELECT record::id(id) AS id, termsOfUse, termsOfUseAgreedAt AS termsAt,
-         testimonyConsent, testimonyConsentAgreedAt AS testimonyAt
-         FROM user ORDER BY id`,
-    );
-    expect(people).toEqual([
-      expect.objectContaining({
-        id: 'ann',
-        termsOfUse: 'termsOfUseAgreement:0',
-        testimonyConsent: 'testimonyConsent:0',
-      }),
-      { id: 'gone' },
-    ]);
-    for (const person of people.filter((p) => p.id !== 'gone')) {
-      for (const at of [person.termsAt, person.testimonyAt]) {
-        expect(Date.parse(at ?? '')).toBeGreaterThanOrEqual(
-          Date.parse(ranFrom),
-        );
-        expect(Date.parse(at ?? '')).toBeLessThanOrEqual(Date.parse(ranTo));
-      }
-    }
-  });
-
-  it('the waiting story can now be approved and published', async () => {
-    await step(admin, 'waiting', 'approved');
-    expect(
-      await rows(
-        await t.service('api_public_read'),
-        'SELECT VALUE id FROM story:waiting',
-      ),
-    ).toEqual(['story:waiting']);
-  });
-
-  it('someone who arrives afterwards has agreed to nothing until they do so themselves', async () => {
-    await createPeople(t, { bob: 'user_bob' });
-    expect(
-      await rows(
-        migrator,
-        'SELECT termsOfUse, testimonyConsent FROM ONLY user:bob',
-      ),
-    ).toEqual([{}]);
-  });
-});
-
-/**
- * MA4 D (Joel, 2026-12-29): data/0011 gives every file row made before it the wait its link really
- * had (10 minutes for a picture, an hour otherwise, from its last link), and the settings a picture
- * upload time that fits their largest picture file at 200 bytes a second.
- */
-describe.each([
-  { stored: 3_145_728, bytes: 3_145_728, seconds: 16_200 },
-  { stored: 5_000_000, bytes: 5_000_000, seconds: 25_000 },
-  { stored: 20_971_520, bytes: 7_080_000, seconds: 35_400 },
-])(
-  'data/0011 on a database with a $stored-byte picture limit (REQ-MOD-089)',
-  ({ stored, bytes, seconds }) => {
-    let t: TestDatabase;
-    let migrator: Surreal;
-    beforeAll(async () => {
-      t = await TestDatabase.create({ migrate: false });
-      const without = await bundleWith({
-        'data/0011-upload-times.surql': null,
-      });
-      await t.migrate(t.params(), { bundleDir: without });
-      await t.createServices();
-      await t.createCommonTheme();
-      migrator = await t.migrator();
-      await createPeople(t, { ann: 'user_ann' });
-      // Rows as an older release left them: no reviewableFrom.
-      await run(
-        migrator,
-        `CREATE story:s CONTENT { submitter: user:ann, slug: 's', title: 'T',
-         primaryFormat: 'video', themeRefs: [theme:common] };
-       CREATE storyFile:v CONTENT { story: story:s, person: user:ann, format: 'video',
-         contentType: 'video/mp4', sizeBytes: 1, storyVersion: 1,
-         at: d'2026-12-01T10:00:00Z', reviewableFrom: d'2000-01-01T00:00:00Z' };
-       CREATE storyFile:a CONTENT { story: story:s, person: user:ann, format: 'audio',
-         contentType: 'audio/mpeg', sizeBytes: 1, storyVersion: 1,
-         at: d'2026-12-01T10:00:00Z', renewedAt: time::now(),
-         reviewableFrom: d'2000-01-01T00:00:00Z' };
-       CREATE type::record('storyFile', 'stories/s/' + string::repeat('a', 32) + '.webp') CONTENT {
-         story: story:s, person: user:ann, format: 'image', contentType: 'image/webp',
-         sizeBytes: 1, storyVersion: 1, width: 10, height: 10,
-         at: d'2026-12-01T10:00:00Z', reviewableFrom: d'2000-01-01T00:00:00Z' };
-       UPDATE storyFile SET reviewableFrom = NONE;
-       -- The settings row and its fields as they were before the upload times.
-       REMOVE EVENT submissionSettings_check ON submissionSettings;
-       REMOVE FIELD imageMaxUploadSeconds ON submissionSettings;
-       REMOVE FIELD audioMaxUploadSeconds ON submissionSettings;
-       REMOVE FIELD videoMaxUploadSeconds ON submissionSettings;
-       DEFINE FIELD OVERWRITE imageMaxBytes ON submissionSettings TYPE int;
-       UPDATE submissionSettings:current UNSET imageMaxUploadSeconds, audioMaxUploadSeconds,
-         videoMaxUploadSeconds;
-       UPDATE submissionSettings:current SET imageMaxBytes = ${stored};`,
-      );
-      expect(await t.migrate(t.params())).toMatchObject({
-        applied: ['0011-upload-times'],
-      });
-    });
-    afterAll(() => t?.close());
-
-    it('a picture waits by the formula, and a video or audio file as long as its last link lasted', async () => {
-      expect(
-        await rows(
-          migrator,
-          `SELECT format, duration::secs(reviewableFrom - (renewedAt ?? at)) AS wait
-         FROM storyFile ORDER BY format`,
-        ),
-      ).toEqual([
-        { format: 'audio', wait: 3600 },
-        { format: 'image', wait: 16_800 },
-        { format: 'video', wait: 3600 },
-      ]);
-    });
-
-    it('the settings get all three upload times, and the picture time fits the largest picture file', async () => {
-      expect(
-        await rows(
-          migrator,
-          `SELECT imageMaxBytes, imageMaxUploadSeconds, audioMaxUploadSeconds,
-           videoMaxUploadSeconds FROM ONLY submissionSettings:current`,
-        ),
-      ).toEqual([
-        {
-          imageMaxBytes: bytes,
-          imageMaxUploadSeconds: seconds,
-          audioMaxUploadSeconds: 7200,
-          videoMaxUploadSeconds: 35_400,
-        },
-      ]);
-    });
-  },
-);
-
 describe('data scripts on an already-migrated database', () => {
   let t: TestDatabase;
   beforeAll(async () => {
@@ -1654,17 +1281,17 @@ describe('data scripts on an already-migrated database', () => {
 
   it('refuses to go on if an applied script has changed', async () => {
     const original = await readFile(
-      join(SCHEMA_DIR, 'data/0009-consent-4e.surql'),
+      join(SCHEMA_DIR, 'data/0002-legal-texts.surql'),
       'utf8',
     );
     const result = await t.runMigration(t.params(), {
       bundleDir: await bundleWith({
-        'data/0009-consent-4e.surql': `${original}-- edited\n`,
+        'data/0002-legal-texts.surql': `${original}-- edited\n`,
       }),
     });
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain(
-      '0009-consent-4e.surql changed after it was applied',
+      '0002-legal-texts.surql changed after it was applied',
     );
   });
 
@@ -1887,13 +1514,13 @@ const hasDocker = (() => {
  * (runtime or syntax error) keeps the old identities and leaves the check not Ready.
  */
 (hasDocker ? describe : describe.skip)(
-  'D13 B cutover: restart with the startup init',
+  'a restart with the startup init',
   () => {
-    const name = `surreal-cutover-${randomBytes(4).toString('hex')}`;
+    const name = `surreal-restart-${randomBytes(4).toString('hex')}`;
     const rootPassword = surrealTestLogin().pass;
     let initDir: string;
     let t: TestDatabase;
-    let oldEditor: Surreal;
+    let oldSession: Surreal;
     const oldPassword = randomBytes(12).toString('hex');
     const handles: TestDatabase[] = [];
 
@@ -1944,7 +1571,7 @@ const hasDocker = (() => {
           // not listening yet
         }
         if (Date.now() > deadline)
-          throw new Error('cutover container not ready');
+          throw new Error('restart container not ready');
         await new Promise((r) => setTimeout(r, 200));
       }
       return `ws://127.0.0.1:${port}`;
@@ -1967,24 +1594,23 @@ const hasDocker = (() => {
     }
 
     beforeAll(async () => {
-      initDir = await mkdtemp(join(tmpdir(), 'cutover-init-'));
-      // Before: the pre-D13 per-service system users, and an EDITOR session open on one.
+      initDir = await mkdtemp(join(tmpdir(), 'restart-init-'));
+      // Before: the migrator with an earlier password, and a session open on it.
       const url = await start(false);
       t = TestDatabase.at(url, 'heisreal', 'main');
       await run(
         await t.root(),
         `DEFINE NAMESPACE heisreal; USE NS heisreal; DEFINE DATABASE main; USE NS heisreal DB main;
-         DEFINE USER api_admin ON DATABASE PASSWORD '${oldPassword}' ROLES EDITOR;
-         DEFINE USER api_read ON DATABASE PASSWORD '${oldPassword}' ROLES VIEWER;
+         DEFINE USER migrator ON DATABASE PASSWORD '${oldPassword}' ROLES OWNER;
          DEFINE TABLE secret SCHEMALESS PERMISSIONS NONE; CREATE secret:x;`,
       );
-      oldEditor = await t.systemUser('api_admin', oldPassword);
-      expect(await rows(oldEditor, 'SELECT VALUE id FROM secret')).toEqual([
+      oldSession = await t.systemUser('migrator', oldPassword);
+      expect(await rows(oldSession, 'SELECT VALUE id FROM secret')).toEqual([
         'secret:x',
       ]);
-      // The cutover: the rendered init (real template, real namespace) at startup.
+      // The rotation: the rendered init (real template, real namespace) at startup.
       await restartWith(
-        await renderInit(t, 'cutover-1', { namespace: 'heisreal' }),
+        await renderInit(t, 'restart-1', { namespace: 'heisreal' }),
       );
     }, 90_000);
     afterAll(async () => {
@@ -1997,32 +1623,24 @@ const hasDocker = (() => {
       await rm(initDir, { recursive: true, force: true });
     });
 
-    it('the old EDITOR session opened before the cutover can no longer act', async () => {
+    it('a session opened with the old password can no longer act', async () => {
       await expect(
-        oldEditor.query('SELECT * FROM secret').collect(),
-      ).rejects.toThrow();
-      await expect(
-        oldEditor
-          .query('REMOVE EVENT testimonyConsent_kept ON testimonyConsent')
-          .collect(),
+        oldSession.query('SELECT * FROM secret').collect(),
       ).rejects.toThrow();
     });
 
-    it.each(['api_admin', 'api_read'])(
-      'a new %s login is refused',
-      async (user) => {
-        await expect(t.systemUser(user, oldPassword)).rejects.toThrow();
-      },
-    );
+    it('a new login with the old password is refused', async () => {
+      await expect(t.systemUser('migrator', oldPassword)).rejects.toThrow();
+    });
 
     it('the identity check is Ready, then the migrate Job runs and every service signs in', async () => {
-      expect(await t.identityCheck(t.credentials(), 'cutover-1')).toMatchObject(
+      expect(await t.identityCheck(t.credentials(), 'restart-1')).toMatchObject(
         {
           ready: true,
         },
       );
       const result = await t.runMigration(
-        t.params({ identity_hash: 'cutover-1' }),
+        t.params({ identity_hash: 'restart-1' }),
         { env: JOB_ENV },
       );
       expect(result.exitCode).toBe(0);
@@ -2039,7 +1657,7 @@ const hasDocker = (() => {
       for (const s of SERVICES)
         t.servicePasswords.set(s, randomBytes(18).toString('hex'));
       await restartWith(
-        await renderInit(t, 'cutover-2', {
+        await renderInit(t, 'restart-2', {
           namespace: 'heisreal',
           breakApiUser: true,
         }),
@@ -2049,8 +1667,8 @@ const hasDocker = (() => {
           await t.migrator(),
           'SELECT VALUE hash FROM _identity:current',
         ),
-      ).toEqual(['cutover-1']);
-      const check = await t.identityCheck(t.credentials(), 'cutover-2');
+      ).toEqual(['restart-1']);
+      const check = await t.identityCheck(t.credentials(), 'restart-2');
       expect(check.ready).toBe(false);
       expect(check.output).toContain('NOT READY');
       expect(
@@ -2064,7 +1682,7 @@ const hasDocker = (() => {
 
     it('a restart with a syntactically invalid init is not Ready', async () => {
       await restartWith('THIS IS NOT SURREALQL;\n');
-      expect((await t.identityCheck(t.credentials(), 'cutover-3')).ready).toBe(
+      expect((await t.identityCheck(t.credentials(), 'restart-3')).ready).toBe(
         false,
       );
       // …while the server itself answers /health (why readiness can't rely on it).

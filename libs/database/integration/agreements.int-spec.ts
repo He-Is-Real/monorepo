@@ -114,7 +114,7 @@ describe('consent, privacy and terms (plan 4e)', () => {
         ).toBeGreaterThanOrEqual(before.getTime() - 5000);
         expect(saved[0]?.publishedBy).toBe('user:eve');
         expect(await publishVersion(t2, 'privacyNotice')).toBe(2);
-        // Version 0 is the migration's (data/0009): no admin published it.
+        // Version 0 is the migration's (data/0002): no admin published it.
         expect(
           await rows(
             await t2.migrator(),

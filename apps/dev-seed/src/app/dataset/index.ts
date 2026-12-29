@@ -499,7 +499,7 @@ const TEST_ACCOUNTS: string[] = [
  */
 const NEWCOMER_ACCOUNTS: string[] = [
   // behavioural+clerk_test@example.com: behavioural/account.behaviour.ts expects the terms step
-  // after signing in. It signed in before data/0009, whose fill-in recorded it as agreeing.
+  // after signing in.
   'user_3LCI1mF27FSS3BWnlfIBlledHGF',
 ];
 

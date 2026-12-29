@@ -98,11 +98,6 @@ module "never_public" {
   )
 }
 
-moved {
-  from = terraform_data.state_is_private
-  to   = terraform_data.never_public
-}
-
 resource "terraform_data" "never_public" {
   lifecycle {
     precondition {

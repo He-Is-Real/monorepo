@@ -74,7 +74,7 @@ locals {
   data_files = fileset("${var.schema_dir}/data", "*.surql")
 
   # Plan 4e: nothing from files besides the bundle. The legal texts live in the database (data
-  # 0009 seeds version 0 of each; Admins save the next at /admin/consent).
+  # 0002 seeds version 0 of each; Admins save the next at /admin/consent).
   params = {
     clerk_jwt_public_key = var.clerk_jwt_public_key == "" ? null : var.clerk_jwt_public_key
     environment          = var.environment

@@ -71,7 +71,7 @@ function stateOf(
   at: string | null | undefined,
   latest: number | null | undefined,
 ): AgreementState {
-  // Every environment has version 0 of each text (data/0009); fail closed without one.
+  // Every environment has version 0 of each text (data/0002); fail closed without one.
   if (typeof latest !== 'number') {
     throw new Error('A legal text has no version to agree to');
   }

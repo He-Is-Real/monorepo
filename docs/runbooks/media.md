@@ -834,7 +834,7 @@ is never bigger than what api-user and the database checked then (`400 validatio
 (which matches the zone's size to the recorded one), api-user checks that size against the
 setting in force now: over it, submit answers `400 image_not_uploaded` with "Your picture is
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
-<limit> bytes)`. The media worker accepts pictures up to 20 MiB, the ceiling before MA4 D.
+<limit> bytes)`. The media worker accepts pictures up to 7,080,000 bytes, the most the limit can be.
 
 **MP4 copies (Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
 item per encoded resolution (`<video id>/play_<height>p.mp4`, up to 1080p; stored with the video in

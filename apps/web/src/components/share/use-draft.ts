@@ -575,7 +575,7 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
     openAs: idOf(owner, state.current),
     generation: generation.current,
     version: state.current.version,
-    format: state.current.format ?? 'written',
+    format: state.current.format,
     startNew,
     unsent: away.notice,
     fields: state.current.local,
