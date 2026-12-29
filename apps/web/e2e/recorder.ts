@@ -94,15 +94,14 @@ export async function person(
 export const step = (page: Page, name: string) =>
   expect(page.getByRole('heading', { level: 2, name })).toBeFocused();
 
-/**
- * Choose → consent → Prepare → the upload step, with a title ('' leaves it empty), as a new video
- * or audio story.
- */
-export async function toUpload(
-  page: Page,
-  format: 'Video' | 'Audio' = 'Video',
-  title = 'Recorded in the page',
-) {
+export type MediaFormat = 'Video' | 'Audio';
+
+/** What the page calls a video or audio story's file. */
+export const fileName = (format: MediaFormat) =>
+  format === 'Video' ? 'video' : 'audio file';
+
+/** Choose → consent → Prepare → the Title step, as a new video or audio story. */
+export async function toTitle(page: Page, format: MediaFormat = 'Video') {
   await page.goto(SHARE);
   const noun = format === 'Video' ? 'video' : 'audio';
   await page
@@ -116,10 +115,42 @@ export async function toUpload(
   await page.locator('label').filter({ hasText: ART9 }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Prepare your story');
-  const file = format === 'Video' ? 'video' : 'audio file';
-  await page.getByRole('button', { name: `Upload my ${file}` }).click();
-  await step(page, `Upload your ${file}`);
-  if (title) await page.getByLabel('Title').fill(title);
+  await fromPrepare(page, format);
+}
+
+/** Prepare → the Title step. */
+export async function fromPrepare(page: Page, format: MediaFormat = 'Video') {
+  await page
+    .getByRole('button', { name: `Upload my ${fileName(format)}` })
+    .click();
+  await step(page, 'Give your story a title');
+}
+
+/** On the Title step: a title, then Continue to the upload step (the story is saved by then). */
+export async function giveTitle(
+  page: Page,
+  title: string,
+  format: MediaFormat = 'Video',
+) {
+  await page.getByLabel('Title').fill(title);
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await step(page, `Upload your ${fileName(format)}`);
+}
+
+/** From the upload step, or a later one, back to the Title step. */
+export async function backToTitle(page: Page) {
+  await page.getByRole('button', { name: /^\d\. Title/ }).click();
+  await step(page, 'Give your story a title');
+}
+
+/** Choose → consent → Prepare → Title → the upload step, as a new video or audio story. */
+export async function toUpload(
+  page: Page,
+  format: MediaFormat = 'Video',
+  title = 'Recorded in the page',
+) {
+  await toTitle(page, format);
+  await giveTitle(page, title, format);
 }
 
 /** Chrome on an Android phone: a browser that opens the camera app from `capture`. */

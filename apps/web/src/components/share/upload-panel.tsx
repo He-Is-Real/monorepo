@@ -28,7 +28,6 @@ import {
   sameFile,
   useRuns,
 } from './upload-request';
-import { TitleFirst } from './title-first';
 import { Text, textLinkVariants } from '@heisreal/web-ui';
 import { FileChooser, type Phase, UploadStatus } from './upload-view';
 
@@ -160,7 +159,6 @@ export function UploadPanel({
     format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
   const noun = format === 'audio' ? 'audio file' : 'video';
   const agreeAgain = useContext(AgreeAgain);
-  const titleFirst = useContext(TitleFirst);
   const { kept, setKept, remember, linkFor } = useUploadLink({
     calls,
     owner,
@@ -435,14 +433,9 @@ export function UploadPanel({
     setPhase((p) => (p.at === 'uploading' ? { ...p, at: 'paused' } : p));
   }
 
-  async function carryOn() {
+  function carryOn() {
     const c = current.current;
     if (!c) return;
-    // With the title cleared, what's paused or stopped stays as it is, and the reason shows.
-    if (titleFirst) {
-      const why = await prepare();
-      if (typeof why === 'string') return setProblem(why);
-    }
     // Carrying on sends no length again (the link is for the same video). A held recording's
     // Try again is the status's own, so a refusal's message doesn't offer a second one.
     void run(
@@ -510,7 +503,7 @@ export function UploadPanel({
           recording={recorded !== null}
           noun={noun}
           pause={pause}
-          carryOn={() => void carryOn()}
+          carryOn={carryOn}
           cancel={cancel}
         />
       </div>

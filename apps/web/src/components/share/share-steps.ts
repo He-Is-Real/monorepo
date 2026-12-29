@@ -6,11 +6,19 @@ import type { StoryFormat, SubmissionLimits } from './share-api';
 /**
  * The steps of the submit flow (share-flow.tsx), what each is called, and the limits every step
  * reads. Consent comes first: Choose → Your story and your data (only when the person hasn't
- * agreed to the testimony consent's latest version) → Prepare → Write (or Upload) → Details →
- * Review → done.
+ * agreed to the testimony consent's latest version) → Prepare → Write (or Title, then Upload) →
+ * Details → Review → done.
  */
 export type Step =
-  'choose' | 'consent' | 'prepare' | 'write' | 'details' | 'review' | 'done';
+  | 'choose'
+  | 'consent'
+  | 'prepare'
+  /** A video or audio story's only: a written one's title is on its writing step. */
+  | 'title'
+  | 'write'
+  | 'details'
+  | 'review'
+  | 'done';
 
 /** A step the person can be shown at the top ("done" is not one). */
 export type ShownStep = Exclude<Step, 'done'>;
@@ -19,6 +27,7 @@ export const STEP_LABELS: Record<ShownStep, string> = {
   choose: 'Choose',
   consent: 'Your data',
   prepare: 'Prepare',
+  title: 'Title',
   write: 'Write',
   details: 'Details',
   review: 'Review',
@@ -27,6 +36,10 @@ export const STEP_LABELS: Record<ShownStep, string> = {
 /** A video or audio story's "write" step is its upload. */
 export const stepLabel = (s: ShownStep, format: StoryFormat) =>
   s === 'write' && format !== 'written' ? 'Upload' : STEP_LABELS[s];
+
+/** The step a story's title is on. */
+export const titleStep = (format: StoryFormat): Step =>
+  format === 'written' ? 'write' : 'title';
 
 export const NOUN: Record<StoryFormat, string> = {
   written: 'story',

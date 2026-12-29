@@ -151,7 +151,8 @@ Text (round 3, Joel, 21 November 2026): pages hold no text looks, only layout.
   show Flip there and the Camera and Microphone lists on a computer.
 - `Input`: the site's text box (Joel, 20 November 2026): one look in two sizes. `size`
   `compact` (default; small text, for a search box beside drop-downs) or `standard` (normal text,
-  everywhere people type: Share, admin forms, "Delete my account"). The theme-naming box keeps its
+  everywhere people type: Share, admin forms, "Delete my account"). `glow` gives it the teal edge
+  and a soft ring before it is focused, for the one box a page waits for (Share's Title step). The theme-naming box keeps its
   round ends (`rounded-full`), as it stands in for a theme chip while you type.
 - `RadioGroup`: radio buttons as a fieldset with its legend as a small heading over 44 px rows,
   each a drawn 22 px round button (the check box's size) filled teal when chosen (the moderators' list's sort, and the Stories

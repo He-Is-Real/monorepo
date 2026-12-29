@@ -15,11 +15,18 @@ import type {
 import type { Step } from './share-steps';
 
 /**
- * The step a draft opens at, from what `draft.load` answered: its upload or writing step, "Thank
- * you" when it was submitted meanwhile, or none when the load was overtaken (`null`).
+ * The step a draft opens at, from what `draft.load` answered: its upload or writing step (the
+ * Title step when a video or audio story has no title), "Thank you" when it was submitted
+ * meanwhile, or none when the load was overtaken (`null`).
  */
-export const openAt = (editable: boolean | null): Step | null =>
-  editable === null ? null : editable ? 'write' : 'done';
+export const openAt = (
+  editable: boolean | null,
+  needsTitle: boolean,
+): Step | null => {
+  if (editable === null) return null;
+  if (!editable) return 'done';
+  return needsTitle ? 'title' : 'write';
+};
 
 /**
  * The step the address's draft opens at once read. A save refused meanwhile until the person
@@ -27,10 +34,11 @@ export const openAt = (editable: boolean | null): Step | null =>
  */
 export const stepOnceRead = (
   editable: boolean | null,
+  needsTitle: boolean,
   asked: { current: Step | null },
 ): Step | null => {
-  const next = openAt(editable);
-  if (next !== 'write' || !asked.current) return next;
+  const next = openAt(editable, needsTitle);
+  if (!editable || !asked.current) return next;
   asked.current = next;
   return 'consent';
 };
@@ -57,6 +65,15 @@ export type Loaded =
 /** The draft the address names (?draft=…), if any. */
 export const draftInAddress = () =>
   new URLSearchParams(window.location.search).get('draft');
+
+/** Names draft `id` in the address, so a reload resumes it; null: no draft. */
+export function nameInAddress(id: string | null) {
+  if (draftInAddress() === id) return;
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('draft', id);
+  else url.searchParams.delete('draft');
+  window.history.replaceState(window.history.state, '', url);
+}
 
 /**
  * What a visit with a draft in the address (`id`) starts with: the testimony consent when its latest

@@ -604,6 +604,8 @@ export function useDraft(api: ShareApi | null, owner: string): Draft {
       draftId: state.current.draftId,
       version: state.current.version,
     }),
+    needsTitle: () =>
+      state.current.format !== 'written' && !state.current.local.title.trim(),
     token,
     isCurrent,
   };

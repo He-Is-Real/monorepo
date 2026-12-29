@@ -20,6 +20,7 @@ import {
   withReference,
 } from './helpers';
 import { sentReference, shownReference } from './no-answer';
+import { fromPrepare } from './recorder';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 import { NO_ANSWER } from '../src/lib/try-again-later';
 
@@ -2621,8 +2622,7 @@ test.describe('behaviour', () => {
         await start(page, 'Share my video').click();
         await expect(start(page, 'Share my video')).toBeDisabled();
         end('answer');
-        await page.getByRole('button', { name: 'Upload my video' }).click();
-        await step(page, 'Upload your video');
+        await fromPrepare(page);
         await expect(field(page, 'Title')).toHaveValue('');
         await onlyMine(me);
       });

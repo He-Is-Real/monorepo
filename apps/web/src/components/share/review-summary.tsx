@@ -15,7 +15,13 @@ import type {
   StoryPicture,
   ThemeCategory,
 } from './share-api';
-import { BODY_LABEL, NOUN, type Step, useLimits } from './share-steps';
+import {
+  BODY_LABEL,
+  NOUN,
+  type Step,
+  titleStep,
+  useLimits,
+} from './share-steps';
 import { storedPicture } from './story-picture';
 import { mediaName } from './upload-panel';
 import type { Draft } from './use-draft';
@@ -63,7 +69,11 @@ export function ReviewSummary({
   const body = f.body.trim();
   return (
     <dl className="border-t border-border">
-      {row('Title', <span id="review-title">{f.title}</span>, 'write')}
+      {row(
+        'Title',
+        <span id="review-title">{f.title}</span>,
+        titleStep(draft.format),
+      )}
       {row('Name shown', f.bylineName.trim() || 'Anonymous', 'details')}
       {draft.format !== 'written' &&
         row(

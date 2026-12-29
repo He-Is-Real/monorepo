@@ -12,6 +12,7 @@ import {
   expectAllTargets,
   expectNoHorizontalOverflow,
 } from './helpers';
+import { backToTitle, fromPrepare, giveTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // What people have left this week on /share, read from GET /v1/account/limits on the
@@ -234,8 +235,8 @@ test.describe('behaviour', () => {
     await pick(page, 'Upload a video file');
     await expect(thisWeek(page)).toContainText('2 of 2 video or audio uploads');
     await page.getByRole('button', { name: 'Share my video' }).click();
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await page.getByLabel('Title').fill('My video');
+    await fromPrepare(page);
+    await giveTitle(page, 'My video');
     const left = page.locator('#upload-allowance');
     await expect(left).toHaveText(
       '2 of 2 video or audio uploads left this week.',
@@ -265,15 +266,15 @@ test.describe('behaviour', () => {
     await page.goto(SHARE);
     await pick(page, 'Upload a video file');
     await page.getByRole('button', { name: 'Share my video' }).click();
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await page.getByLabel('Title').fill('My new video');
+    await fromPrepare(page);
+    await giveTitle(page, 'My new video');
     const path = info.outputPath('clip.mp4');
     writeFileSync(path, Buffer.alloc(64 * 1024, 7));
     await page.getByLabel('Choose a file').setInputFiles(path);
     await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    for (let i = 0; i < 3; i++)
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(thisWeek(page)).toContainText('You have a draft on the go');
     // Choose starts again at Written: a new story of any kind waits.
     await expect(
@@ -283,6 +284,7 @@ test.describe('behaviour', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: 'Upload your video' }),
     ).toBeFocused();
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue('My new video');
   });
 

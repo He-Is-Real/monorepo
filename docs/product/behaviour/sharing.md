@@ -37,7 +37,11 @@ Next id: REQ-SHR-201
 
 ## The share page's steps
 
-- **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write or upload the file, details (optional first name, themes), review (with the optional social media box), then "waiting for review". [RQ-82]
+- **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write (or title, then upload), details (optional first name, themes), review (with the optional social media box), then "waiting for review". [J-2026-12-29k]
+- **REQ-SHR-192** A video or audio story's title has its own step, "Title", before the upload step. A draft opens at the upload step, or at the Title step when it has no title. [J-2026-12-29k]
+- **REQ-SHR-193** On the Title step, Continue is greyed out until the box shows more than spaces, also while a phone's keyboard is still composing a word. Nothing on the upload step is greyed out for lack of a title. [J-2026-12-29k]
+- **REQ-SHR-194** Whenever the Title step is open, its box has the theme's teal edge and a soft ring around it, before the person presses it, in the dark and light theme. Keyboard focus adds an outline. [J-2026-12-29k]
+- **REQ-SHR-195** When a story's title is gone while its upload step is open, no upload starts and the page says to give it one on the Title step. [J-2026-12-29k]
 - **REQ-SHR-174** The details step's box for a video or audio story's body is labelled "Your story (optional)", and "Review and submit" names its row "Your story". A written story has no such box. [BWF7]
 - **REQ-SHR-004** The preparation prompts are guidance only and are never stored. [J-2026-10-25-SHR]
 - **REQ-SHR-005** When the person presses an earlier step in the steps at the top of the share page, it opens at once, with nothing lost (drafts save as the person goes). [J-2026-11-10-SHR]
@@ -72,7 +76,7 @@ Next id: REQ-SHR-201
 
 ## Drafts and autosave
 
-- **REQ-SHR-025** "Save Draft and Exit" sits right of Back on every step from writing to review, with Continue or Submit on the far right. [J-2026-11-22-SHR]
+- **REQ-SHR-025** "Save Draft and Exit" sits right of Back on every step from writing (or the title) to review, with Continue or Submit on the far right. [J-2026-12-29k]
 - **REQ-SHR-026** While a save is under way, "Save Draft and Exit" reads "Saving…" and is greyed; when ready it reads "Save Draft and Exit". Screen readers hear "Saving…" and "Draft saved". [J-2026-11-22-SHR]
 - **REQ-SHR-027** Save warnings stay as text under the step: not saved yet until it can be saved, offline, a save error, or a change made in another tab; none says where unsaved words are kept. [DH10]
 - **REQ-SHR-028** When the person presses "Save Draft and Exit", the page waits for the save, then goes to My submissions, where the draft is listed with "Continue". [J-2026-11-14-SHR]
@@ -126,7 +130,6 @@ Next id: REQ-SHR-201
 - **REQ-SHR-051** A story has one video or audio file; replacing it deletes the old one at the video host at once. [J-2026-10-25-SHR]
 - **REQ-SHR-053** When the person leaves the upload step while a video, audio file or picture is still uploading, by Back or the steps at the top, the step changes and the upload stops, with no question and no message; a recording made in the page is the exception (REQ-SHR-152). [BR6]
 - **REQ-SHR-054** A stopped video or audio upload carries on from where it stopped when the person chooses the same file again; a stopped picture is chosen again. [J-2026-11-11-SHR]
-- **REQ-SHR-179** While a video or audio story's title is empty or only spaces, choosing or dropping a file, "Record now", adding a picture or thumbnail, and Continue are greyed out on the upload step, and a line says why. They become usable as soon as the person types a title. [J-2026-12-29c]
 - **REQ-SHR-175** When the upload link a stopped video or audio upload began with has ended, choosing the same file again sends it from the beginning, and the page says so. [MA4]
 - **REQ-SHR-055** Going forward past the upload step, and sending, wait until its file and picture are complete. [J-2026-11-11-SHR]
 

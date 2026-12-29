@@ -7,7 +7,7 @@ import {
   expectNoHorizontalOverflow,
   fontsLoaded,
 } from './helpers';
-import { person, toUpload } from './recorder';
+import { giveTitle, person, toTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // T7 (WCAG 1.4.4): with text at 200% on the smallest phone, every page still fits without
@@ -354,20 +354,18 @@ for (const where of ['testimony consent', 'sharing box'] as const) {
   });
 }
 
-// The upload step before the story has a title: the line that says what to do first, and the
-// greyed-out ways in under it.
+// The Title step, with six steps at the top and the glowing box, and the upload step after it.
 for (const format of ['Video', 'Audio'] as const) {
-  test(`200% text: Share's ${format.toLowerCase()} upload step with no title yet fits on a 320 px phone (REQ-LOOK-036, REQ-SHR-179)`, async ({
+  test(`200% text: Share's ${format.toLowerCase()} Title and upload steps fit on a 320 px phone (REQ-LOOK-036, REQ-SHR-192)`, async ({
     page,
     request,
   }) => {
     await enlarge(page);
     await person(page, request);
-    await toUpload(page, format, '');
-    await expect(
-      page.getByText('Give your story a title first.'),
-    ).toBeVisible();
+    await toTitle(page, format);
     await fontsLoaded(page);
+    await expectNoHorizontalOverflow(page);
+    await giveTitle(page, 'A title', format);
     await expectNoHorizontalOverflow(page);
   });
 }
