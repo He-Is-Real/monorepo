@@ -29,6 +29,7 @@ import {
   ALL,
   checkLimits,
   type Field as Limit,
+  fieldsOf,
   GROUP_OF,
   GROUPS,
   LABEL,
@@ -180,7 +181,7 @@ function LimitsForm({
   /** The limits whose box differs from the saved value, in page order. */
   const edited = ALL.filter(({ field }) => text[field].trim() !== start[field]);
   const groupHasError = (i: number) =>
-    GROUPS[i].fields.some(({ field }) => errors[field]);
+    fieldsOf(GROUPS[i]).some(({ field }) => errors[field]);
 
   function askConfirm(event: React.FormEvent) {
     event.preventDefault();
@@ -239,6 +240,55 @@ function LimitsForm({
     return t.trim() !== '' && Number.isFinite(n) ? number(n) : `“${t}”`;
   };
   const current = GROUPS[group];
+  const rows = (fields: typeof ALL) => (
+    <div className="mt-2 divide-y divide-border">
+      {fields.map(({ field, label, unit, note }) => {
+        const { min, max } = range(settings, field);
+        const error = errors[field];
+        const changed = text[field].trim() !== start[field];
+        return (
+          <Field key={field} id={`${id}-${field}`} hint error={error}>
+            <div className="min-w-0 py-4" data-limit={field}>
+              <div className="flex flex-col gap-2 @lg:grid @lg:grid-cols-[minmax(0,1fr)_8rem_minmax(0,11rem)] @lg:items-center @lg:gap-x-3">
+                <div className="min-w-0">
+                  <FieldLabel className="mb-0">{label}</FieldLabel>
+                  <FieldHint>
+                    Allowed {number(min)}–{number(max)}
+                    {note && <span className="mt-1 block">{note}</span>}
+                  </FieldHint>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @lg:contents">
+                  <Input
+                    size="standard"
+                    name={field}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    value={text[field]}
+                    data-changed={changed ? '' : undefined}
+                    onChange={(e) => {
+                      setText({ ...text, [field]: e.target.value });
+                      if (status.kind !== 'busy' && status.kind !== 'stale')
+                        setStatus({ kind: 'idle' });
+                    }}
+                    className={`w-32 max-w-full min-w-0 text-right tabular-nums @lg:w-full ${
+                      changed
+                        ? 'outline-2 outline-offset-0 outline-primary outline-solid'
+                        : ''
+                    }`}
+                  />
+                  <Text as="span" tone="normal" className="min-w-0">
+                    {unit}
+                  </Text>
+                </div>
+              </div>
+              <FieldError className="mt-1 @lg:text-right" />
+            </div>
+          </Field>
+        );
+      })}
+    </div>
+  );
 
   return (
     <section className="space-y-6">
@@ -314,60 +364,33 @@ function LimitsForm({
               <Heading as="legend" size="sub">
                 {current.title}
               </Heading>
-              {current.note && (
+              {'note' in current && (
                 <Text size="small" tone="quiet" className="mt-1">
                   {current.note}
                 </Text>
               )}
-              <div className="mt-2 divide-y divide-border">
-                {current.fields.map(({ field, label, unit }) => {
-                  const { min, max } = range(settings, field);
-                  const error = errors[field];
-                  const changed = text[field].trim() !== start[field];
-                  return (
-                    <Field key={field} id={`${id}-${field}`} hint error={error}>
-                      <div className="min-w-0 py-4" data-limit={field}>
-                        <div className="flex flex-col gap-2 @lg:grid @lg:grid-cols-[minmax(0,1fr)_8rem_minmax(0,11rem)] @lg:items-center @lg:gap-x-3">
-                          <div className="min-w-0">
-                            <FieldLabel className="mb-0">{label}</FieldLabel>
-                            <FieldHint>
-                              Allowed {number(min)}–{number(max)}
-                            </FieldHint>
-                          </div>
-                          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @lg:contents">
-                            <Input
-                              size="standard"
-                              name={field}
-                              type="text"
-                              inputMode="numeric"
-                              autoComplete="off"
-                              value={text[field]}
-                              data-changed={changed ? '' : undefined}
-                              onChange={(e) => {
-                                setText({ ...text, [field]: e.target.value });
-                                if (
-                                  status.kind !== 'busy' &&
-                                  status.kind !== 'stale'
-                                )
-                                  setStatus({ kind: 'idle' });
-                              }}
-                              className={`w-32 max-w-full min-w-0 text-right tabular-nums @lg:w-full ${
-                                changed
-                                  ? 'outline-2 outline-offset-0 outline-primary outline-solid'
-                                  : ''
-                              }`}
-                            />
-                            <Text as="span" tone="normal" className="min-w-0">
-                              {unit}
-                            </Text>
-                          </div>
-                        </div>
-                        <FieldError className="mt-1 @lg:text-right" />
-                      </div>
-                    </Field>
-                  );
-                })}
-              </div>
+              {'sections' in current
+                ? current.sections.map((section, i) => (
+                    <fieldset
+                      key={section.title}
+                      aria-describedby={`${id}-section-${i}`}
+                      className="mt-6 min-w-0"
+                    >
+                      <legend>
+                        <Heading size="eyebrow">{section.title}</Heading>
+                      </legend>
+                      <Text
+                        id={`${id}-section-${i}`}
+                        size="small"
+                        tone="quiet"
+                        className="mt-1"
+                      >
+                        {section.note}
+                      </Text>
+                      {rows(section.fields)}
+                    </fieldset>
+                  ))
+                : rows(current.fields)}
             </fieldset>
           </Card>
         </div>

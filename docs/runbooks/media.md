@@ -550,10 +550,10 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 (erasure, the 7-day tidy-up), and an ended job 30 days after it ended (the nightly
 `old-media-jobs` chore).
 
-While a story's file could still be replaced through its upload link (until its row's
-`reviewableFrom`: the link's start, 10 minutes, and the format's upload time on /admin/limits;
-about 10 hours for a video, 2 h 10 min for audio and 4 h 40 min for a picture by default, MA4 D),
-or one of its files' jobs is open, a moderator can't approve it
+Until the latest `reviewableFrom` of a story's files has passed (for an uploaded file: the link's
+start, 10 minutes, and the format's upload time on /admin/limits; about 10 hours for a video,
+2 h 10 min for audio and 4 h 40 min for a picture by default, MA4 D; for a video the worker makes
+from a picture: 1 hour after its row was made), or while one of its files' jobs is open, a moderator can't approve it
 (`media_recently_uploaded`, with the time it can be; `media_still_processing`). Nor can they while
 its video or audio file has no transcript: `transcript_not_ready` while the transcribe job is open,
 `transcript_unavailable` once none is coming (it gave up, for example on `no_speech`, or stayed
@@ -824,10 +824,10 @@ submit answers `400 image_not_uploaded` and the person adds the picture again; a
 `503 uploads_unavailable` and the person tries again. A picture that passes is marked
 `processing = 'ready'` on api-user's login, which is what approval needs for pictures until M7.
 
-**Largest picture file (Joel, 2026-11-20):** an Admin sets it at /admin/limits, "Pictures"
+**Largest picture file (Joel, 2026-11-20):** an Admin sets it at /admin/limits, "Media and uploads"
 (`submissionSettings.imageMaxBytes`: 3 MiB by default, 200 KiB to 7,080,000 bytes; the same for
-everyone). It must fit the longest picture upload (`imageMaxUploadSeconds`) at 200 bytes a second:
-the Limits page and the database refuse a size or time that doesn't (MA4 D).
+everyone). It must fit the time allowed to upload a picture (`imageMaxUploadSeconds`) at 200 bytes
+a second: the Limits page and the database refuse a size or time that doesn't (MA4 D).
 The presigned PUT binds the exact `Content-Length` declared at RequestUpload, so a file in the zone
 is never bigger than what api-user and the database checked then (`400 validation_failed` on
 `/fileSizeBytes`; the database's `limit_upload_size`). At submit, after the picture check above
