@@ -1366,7 +1366,8 @@ components:
           description: |
             Video and audio uploads (M2 plan PR 7): one file's size and length, and new uploads
             per rolling hour and 7 days (the settings, or the admin's override; a trusted submitter has
-            no weekly limit and the ceilings for size and length).
+            no weekly limit and the ceilings for size and length; an Admin has neither the hourly nor the
+            weekly limit).
           properties:
             videoMaxBytes:
               type: integer
@@ -1384,11 +1385,13 @@ components:
                 One picture's file at most, as the browser prepared it (the setting, Joel 2026-11-20; the
                 same for everyone, trusted submitters too).
             perHour:
-              type: integer
+              type: [integer, 'null']
               minimum: 1
+              description: New uploads (pictures too) per rolling hour; `null` = no limit (an Admin).
             per7Days:
               type: [integer, 'null']
               minimum: 1
+              description: New video and audio uploads per rolling 7 days; `null` = no limit.
             usedIn7Days:
               type: integer
               minimum: 0

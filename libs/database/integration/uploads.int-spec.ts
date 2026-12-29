@@ -9,7 +9,13 @@ import {
   run,
   TestDatabase,
 } from './support/harness';
-import { draft, grantUpload, processed, submit } from './support/world';
+import {
+  draft,
+  grantImage,
+  grantUpload,
+  processed,
+  submit,
+} from './support/world';
 
 /**
  * Video and audio uploads (M2 plan PR 7). api-user's own login writes a
@@ -495,6 +501,113 @@ describe('uploads: storyFile rows, server-assigned media and their limits (D65, 
           }),
         ),
       ).toMatch(/limit_upload_size:/);
+    });
+
+    it('an Admin, as api-user’s login says, has neither the hourly nor the weekly upload limit; every other limit holds, and without it theirs are back (REQ-SHR-190)', async () => {
+      const jo = await person('jo');
+      await video(jo, 'jo_v');
+      await draft(jo, 'jo_a', { primaryFormat: 'audio', body: undefined });
+      await draft(jo, 'jo_w');
+      await settings({ uploadRequestsPerHour: 1, uploadsPer7Days: 1 });
+      // An override of their own changes nothing for an Admin.
+      await limits('jo', { uploadRequestsPerHour: 1, uploadsPer7Days: 1 });
+      const file = (id: string, version: number, more: object = {}) => ({
+        video: vid(),
+        story: id,
+        person: 'jo',
+        version,
+        sizeBytes: 10,
+        ...more,
+      });
+      const admin = { uploaderIsAdmin: true };
+      for (const version of [1, 2, 3]) {
+        expect(
+          await grantUpload(apiUser, file('jo_v', version, admin)),
+        ).toMatchObject({ ok: true });
+      }
+      for (const version of [1, 2]) {
+        expect(
+          await grantUpload(
+            apiUser,
+            file('jo_a', version, { ...admin, format: 'audio' }),
+          ),
+        ).toMatchObject({ ok: true });
+      }
+      const picture = {
+        story: 'jo_w',
+        person: 'jo',
+        version: 1,
+        name: '1'.repeat(32),
+      };
+      expect(error(await grantImage(apiUser, picture))).toMatch(
+        /limit_upload_hourly:/,
+      );
+      expect(await grantImage(apiUser, { ...picture, ...admin })).toMatchObject(
+        { ok: true },
+      );
+
+      // Size and length are held to as anyone's.
+      for (const [over, code] of [
+        [{ sizeBytes: 4294967297 }, /limit_upload_size:/],
+        [{ durationSeconds: 901 }, /limit_upload_duration:/],
+      ] as const) {
+        expect(
+          error(
+            await grantUpload(apiUser, file('jo_v', 4, { ...admin, ...over })),
+          ),
+        ).toMatch(code);
+      }
+
+      // What api-user reads for them, and that every upload was recorded all the same.
+      const inForce = (db: Surreal, uploaderIsAdmin?: unknown) =>
+        rows<Record<string, unknown>>(
+          db,
+          `RETURN {
+             limits: fn::limits::effective(user:jo, $uploaderIsAdmin),
+             next: fn::upload::next_allowed_at(user:jo, 'video', $uploaderIsAdmin) }`,
+          { uploaderIsAdmin },
+        ).then(
+          ([r]) => r as { limits: Record<string, unknown>; next?: string },
+        );
+      const asAdmin = await inForce(apiUser, true);
+      expect(asAdmin.limits['uploadRequestsPerHour'] ?? null).toBeNull();
+      expect(asAdmin.limits['uploadsPer7Days'] ?? null).toBeNull();
+      expect(asAdmin.next ?? null).toBeNull();
+      expect(asAdmin.limits).toMatchObject({
+        openDraftsMax: 3,
+        submissionsPer7Days: 1,
+        videoMaxBytes: 4294967296,
+        mediaMaxSeconds: 900,
+      });
+      expect(
+        await rows(jo, 'SELECT VALUE id FROM uploadLog WHERE person = $auth'),
+      ).toHaveLength(6);
+
+      // Anything but exactly true, or no word of it: the limits are back, counting those uploads.
+      for (const uploaderIsAdmin of [undefined, null, false, 'true', 1]) {
+        expect(
+          error(
+            await grantUpload(apiUser, file('jo_v', 4, { uploaderIsAdmin })),
+          ),
+        ).toMatch(/limit_upload_hourly:/);
+      }
+      expect((await inForce(apiUser)).next).toEqual(expect.any(String));
+
+      // Set from the person's own session, or another service's login, it changes nothing.
+      for (const db of [jo, await t.service('api_admin')]) {
+        expect((await inForce(db, true)).limits).toMatchObject({
+          uploadRequestsPerHour: 1,
+          uploadsPer7Days: 1,
+        });
+      }
+      expect((await inForce(jo, true)).next).toEqual(expect.any(String));
+      await grantUpload(jo, file('jo_v', 4, admin));
+      expect((await story('jo_v')).version).toBe(4);
+      // The weekly one too, once the hour is no bar.
+      await limits('jo', { uploadRequestsPerHour: 100 });
+      expect(error(await grantUpload(apiUser, file('jo_v', 4)))).toMatch(
+        /limit_upload_weekly:/,
+      );
     });
   });
 

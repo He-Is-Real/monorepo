@@ -9,7 +9,7 @@ import type { SubmissionLimits } from './share-api';
  * "This week" is the rolling 7 days the limits count.
  */
 
-/** Left of the weekly allowance; null when there's no weekly limit (a trusted submitter). */
+/** Left of the weekly allowance; null when there's no weekly limit (a trusted submitter, an Admin). */
 export function weekLeft(
   per7Days: number | null,
   usedIn7Days: number,

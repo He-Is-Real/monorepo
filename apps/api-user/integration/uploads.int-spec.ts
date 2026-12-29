@@ -214,12 +214,18 @@ describe('video and audio uploads', () => {
     {
       body,
       headers = {},
-    }: { body?: unknown; headers?: Record<string, string> } = {},
+      claims,
+    }: {
+      body?: unknown;
+      headers?: Record<string, string>;
+      /** The sign-in's own claims, such as a staff role. */
+      claims?: Record<string, unknown>;
+    } = {},
   ) {
     const res = await fetch(`${url}${path}`, {
       method,
       headers: {
-        authorization: `Bearer ${clerk.token(`user_${who}`)}`,
+        authorization: `Bearer ${clerk.token(`user_${who}`, claims)}`,
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         ...headers,
       },
@@ -691,6 +697,111 @@ describe('video and audio uploads', () => {
       });
     } finally {
       await settings({ uploadRequestsPerHour: 10 });
+    }
+  });
+
+  it('an Admin has no hourly or weekly upload limit, by their verified sign-in alone, and has them again without the role (REQ-SHR-190)', async () => {
+    await person('una');
+    const staff = (role: string, email = 'una@heisreal.today') => ({
+      role,
+      email,
+      email_verified: true,
+    });
+    const ADMIN = staff('Admin');
+    const ask = (
+      id: string,
+      version: number,
+      claims: Record<string, unknown> | undefined,
+      {
+        body = FILE,
+        query = '',
+        headers = {},
+      }: {
+        body?: object;
+        query?: string;
+        headers?: Record<string, string>;
+      } = {},
+    ) =>
+      call('POST', `/v1/stories/${id}/upload-url${query}`, 'una', {
+        body,
+        claims,
+        headers: {
+          'if-match': `"${version}"`,
+          'idempotency-key': key(),
+          ...headers,
+        },
+      });
+    const limits = async (claims?: Record<string, unknown>, query = '') =>
+      (await call('GET', `/v1/account/limits${query}`, 'una', { claims })).body
+        .uploads;
+    const id = await draft('una');
+    const written = await draft('una', 'audio');
+    try {
+      await settings({ uploadRequestsPerHour: 1, uploadsPer7Days: 1 });
+      for (const version of [1, 2, 3]) {
+        expect((await ask(id, version, ADMIN)).status).toBe(200);
+      }
+      const picture = await ask(written, 1, ADMIN, {
+        body: {
+          format: 'image',
+          contentType: 'image/webp',
+          fileSizeBytes: 40_000,
+          width: 900,
+          height: 1200,
+          expectedImage: null,
+        },
+      });
+      expect(picture.status).toBe(200);
+      expect(await limits(ADMIN)).toMatchObject({
+        perHour: null,
+        per7Days: null,
+        usedIn7Days: 3,
+        nextAvailableAt: null,
+        // Size and length stay everyone's.
+        videoMaxBytes: 4294967296,
+        maxDurationSeconds: 900,
+      });
+      const big = await ask(id, 4, ADMIN, {
+        body: { ...FILE, fileSizeBytes: 4294967297 },
+      });
+      expect(big.status).toBe(400);
+
+      // The same person without the role: a User, a Moderator, or an Admin role that doesn't
+      // count (REQ-ACC-015).
+      const before = bunny.videos.size;
+      for (const claims of [
+        undefined,
+        staff('Moderator'),
+        staff('Admin', 'una@example.org'),
+      ]) {
+        const refused = await ask(id, 4, claims);
+        expect([refused.status, refused.body.code]).toEqual([
+          409,
+          'upload_limit_reached',
+        ]);
+        expect(await limits(claims)).toMatchObject({
+          perHour: 1,
+          per7Days: 1,
+          nextAvailableAt: refused.body.availableAt,
+        });
+      }
+      // A role the request itself names is not one.
+      const said = '?role=Admin&uploaderIsAdmin=true';
+      const headers = { role: 'Admin', 'x-role': 'Admin' };
+      expect(
+        (await ask(id, 4, undefined, { query: said, headers })).status,
+      ).toBe(409);
+      for (const extra of [{ role: 'Admin' }, { uploaderIsAdmin: true }]) {
+        const res = await ask(id, 4, undefined, {
+          body: { ...FILE, ...extra },
+        });
+        expect([400, 409]).toContain(res.status);
+      }
+      expect((await limits(undefined, said)).perHour).toBe(1);
+      expect(bunny.videos.size).toBe(before);
+      expect(await grants('una')).toHaveLength(4);
+    } finally {
+      await settings({ uploadRequestsPerHour: 10, uploadsPer7Days: 5 });
     }
   });
 

@@ -8,10 +8,12 @@ import {
   Res,
 } from '@nestjs/common';
 import { PersonSessions } from '@heisreal/auth';
+import { SURREAL } from '@heisreal/database';
 import { ProblemException } from '@heisreal/http';
 import { RequiresRole } from '@heisreal/roles';
 import { MediaUrls } from '@heisreal/story-cards';
 import type { Request, Response } from 'express';
+import type { Surreal } from 'surrealdb';
 import {
   CLERK_BACKEND,
   type ClerkBackend,
@@ -21,6 +23,7 @@ import {
   BUNNY_STREAM,
   type BunnyStream,
 } from '@heisreal/story-cards/bunny-stream';
+import { uploaderOf } from '../stories/upload-limits.store';
 import { readHeld } from './export.store';
 import { heldVideoIds, LINK_SECONDS, toExport } from './my-data';
 import { currentEvent } from '@heisreal/logging/event';
@@ -52,7 +55,8 @@ export function siteUrlFromEnv(
 /**
  * "Download my data" (GDPR Art 15 and Art 20; M2 plan PR 12): `GET /v1/account/export`, the
  * profile's Your data. Everything the database holds about the person, read in their own session
- * alone, so it can't include anyone else's rows; then what Clerk holds, read with
+ * alone (but for the limits that apply to them, export.store.ts), so it can't include anyone else's
+ * rows; then what Clerk holds, read with
  * Clerk's secret key and never stored. Media never pass through here: each item is its Bunny id
  * and, with its story, a link signed for 7 days (the media link signer, `MediaUrls`; Joel
  * 2026-11-06, B) to download Bunny's MP4 copy of it where Bunny made one (Bunny's API says which,
@@ -68,6 +72,7 @@ export class ExportController {
     @Inject(CLERK_BACKEND) private readonly clerk: ClerkBackend,
     @Inject(BUNNY_STREAM) private readonly bunny: BunnyStream | null,
     @Inject(SITE_URL) private readonly siteUrl: string | null,
+    @Inject(SURREAL) private readonly service: Surreal,
   ) {}
 
   @Get()
@@ -83,7 +88,8 @@ export class ExportController {
     // Everything the person has, in one session: a fresh pass.
     const held = await this.people.run(
       req,
-      ({ session }) => readHeld(session),
+      ({ session, user }) =>
+        readHeld(session, this.service, uploaderOf(user, role)),
       'slow',
     );
     const signIn = await this.signInDetails(clerkUserId);

@@ -2,6 +2,7 @@ import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { isPublished, OWNER_FILE_FIELDS, runQuery } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import { OWNER_STATUS_FIELDS } from '../stories/stories.store';
+import { effectiveLimits, type Uploader } from '../stories/upload-limits.store';
 
 /**
  * Everything the database holds about the person, read in one query in **their own session**
@@ -51,7 +52,6 @@ RETURN {
   limits: (SELECT trusted, openDraftsMax, submissionsPer7Days, uploadRequestsPerHour,
       uploadsPer7Days, updatedAt
     FROM ONLY type::record('submitterLimits', record::id($auth))),
-  effective: fn::limits::effective($auth),
   submissions: (SELECT at FROM submissionLog WHERE person = $auth ORDER BY at ASC),
   recentUploads: (SELECT at, format FROM uploadLog WHERE person = $auth ORDER BY at ASC),
   uploads: (SELECT record::id(id) AS id, record::id(story) AS story, format, contentType,
@@ -131,7 +131,8 @@ export interface Held {
     uploadsPer7Days?: Opt<number>;
     updatedAt?: Opt<string>;
   }>;
-  effective: Record<string, Opt<number | boolean>>;
+  /** The limits that apply to them now; one left out doesn't. */
+  effective: Record<string, unknown>;
   submissions: { at: string }[];
   recentUploads: { at: string; format: string }[];
   uploads: {
@@ -148,12 +149,22 @@ export interface Held {
   keys: { key: string; status: number; expiresAt: string }[];
 }
 
-/** The person's rows, read in their own session. */
-export async function readHeld(person: SurrealQueryable): Promise<Held> {
+/**
+ * The person's rows, read in their own session, and the limits that apply to them, which only
+ * `service` (api-user's own login) can read for an Admin (upload-limits.store.ts).
+ */
+export async function readHeld(
+  person: SurrealQueryable,
+  service: SurrealQueryable,
+  uploader: Uploader,
+): Promise<Held> {
   const results = await runQuery(person, HELD_SQL);
-  const held = results.at(-1) as Held;
+  const held = results.at(-1) as Omit<Held, 'effective'> | undefined;
   // The session opened as this person, so their row exists; checked anyway, fail closed.
   if (!held?.user)
     throw new Error('The signed-in person’s user row is missing');
-  return held;
+  return {
+    ...held,
+    effective: { ...(await effectiveLimits(service, uploader)) },
+  };
 }

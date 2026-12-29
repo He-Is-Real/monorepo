@@ -348,6 +348,21 @@ test.describe('/admin/limits', () => {
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
   });
 
+  test('the “Rate limit” group says which limits trusted submitters and Admins don’t have (REQ-ADM-046)', async ({
+    page,
+  }) => {
+    await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
+    await showGroup(page, 'Rate limit');
+    const group = page.getByRole('group', { name: 'Rate limit' });
+    await expect(group).toContainText(
+      'Trusted submitters skip the draft, weekly and upload-count limits',
+    );
+    await expect(group).toContainText(
+      'Admins have no upload-count or hourly limit.',
+    );
+  });
+
   test('the “Media and uploads” group has a Media section, then an Uploads section, each with its note and its limits (REQ-ADM-045)', async ({
     page,
   }) => {

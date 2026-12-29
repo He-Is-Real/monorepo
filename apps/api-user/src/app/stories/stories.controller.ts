@@ -81,6 +81,7 @@ import {
   StaleVersionException,
 } from './story-problems';
 import { type UploadTarget, Uploads } from './uploads';
+import { uploaderOf } from './upload-limits.store';
 import { parseUploadRequest } from './upload-request';
 import {
   BunnyWebhookModule,
@@ -165,7 +166,8 @@ function reused(err: unknown): unknown {
 /**
  * The submit flow's routes (M2 plan PR 4, written stories; PR 7, video and audio; PR 10, images): the person's
  * own stories and the commands that create, edit, upload to and submit a draft. Everything runs in
- * the person's own database session, but for the upload grant on api-user's own login.
+ * the person's own database session, but for the upload grant and the limits in force, on api-user's
+ * own login.
  * The database refuses the person's story writes until they have agreed to the latest terms of
  * use and testimony consent (plan 4e: 403, agreements.ts), and checks the weekly limit (story_limits).
  */
@@ -250,8 +252,9 @@ export class StoriesController {
     @Res({ passthrough: true }) res: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ): Promise<SubmissionLimits | undefined> {
-    const limits = await this.people.run(req, ({ session }) =>
-      new StoryStore(session).limits(),
+    const { role } = await this.people.authenticate(req);
+    const limits = await this.people.run(req, ({ session, user }) =>
+      new StoryStore(session).limits(this.service, uploaderOf(user, role)),
     );
     return this.collection(res, limits, ifNoneMatch);
   }
@@ -479,21 +482,29 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const idempotencyKey = parseIdempotencyKey(key);
     const input = parseUploadRequest(body);
+    const { role } = await this.people.authenticate(req);
     const target = await this.people
       .run(
         req,
         ({ session, user, deadline }) =>
-          this.uploads.request(session, user, sid, version, input, {
-            key: idempotencyKey,
-            deadline,
-            requestHash: requestHash([
-              'POST',
-              'upload-url',
-              sid,
-              version,
-              input,
-            ]),
-          }),
+          this.uploads.request(
+            session,
+            uploaderOf(user, role),
+            sid,
+            version,
+            input,
+            {
+              key: idempotencyKey,
+              deadline,
+              requestHash: requestHash([
+                'POST',
+                'upload-url',
+                sid,
+                version,
+                input,
+              ]),
+            },
+          ),
         // Creates and deletes videos at Bunny: a fresh pass, and a deadline for retries.
         'slow',
       )

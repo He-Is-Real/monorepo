@@ -18,6 +18,11 @@ import {
   type ThemeRow,
 } from '@heisreal/story-cards';
 import { type Agreement, agreementOf } from '../account/agreements';
+import {
+  effectiveLimits,
+  nextUploadAt,
+  type Uploader,
+} from './upload-limits.store';
 
 /** The contract's `StoryMine` (components.yaml). */
 export interface StoryMine {
@@ -108,7 +113,8 @@ export interface SubmissionLimits {
     maxDurationSeconds: number;
     /** One picture's file (the setting; the same for everyone, trusted too). */
     imageMaxBytes: number;
-    perHour: number;
+    /** null: no hourly limit (an Admin). */
+    perHour: number | null;
     per7Days: number | null;
     usedIn7Days: number;
     nextAvailableAt: string | null;
@@ -307,37 +313,33 @@ export class StoryStore {
     return set;
   }
 
-  /** What the submit page shows: the settings' text and theme limits, and the person's own. */
-  async limits(): Promise<SubmissionLimits> {
+  /**
+   * What the submit page shows: the settings' text and theme limits, and the person's own.
+   * `service`: api-user's own login (upload-limits.store.ts).
+   */
+  async limits(
+    service: SurrealQueryable,
+    uploader: Uploader,
+  ): Promise<SubmissionLimits> {
+    const mine = await effectiveLimits(service, uploader);
+    const nextUpload = await nextUploadAt(service, uploader, 'video');
     // The weekly uploads count video and audio only: pictures never count (Joel, 2026-10-30).
     const results = (await runQuery(
       this.person,
       `RETURN fn::settings::submission();
-       RETURN fn::limits::effective($auth);
        RETURN count(SELECT id FROM story WHERE submitter = $auth AND ${IS_DRAFT});
        RETURN fn::story::next_submission_at($auth);
-       RETURN fn::upload::next_allowed_at($auth, 'video');
        RETURN count(SELECT id FROM submissionLog WHERE person = $auth AND at > time::now() - 7d);
        RETURN count(SELECT id FROM uploadLog
          WHERE person = $auth AND format != 'image' AND at > time::now() - 7d);`,
     )) as [
       SubmissionSettings,
-      {
-        openDraftsMax?: number | null;
-        submissionsPer7Days?: number | null;
-        uploadRequestsPerHour: number;
-        uploadsPer7Days?: number | null;
-        videoMaxBytes: number;
-        audioMaxBytes: number;
-        mediaMaxSeconds: number;
-      },
       number,
-      string | null | undefined,
       string | null | undefined,
       number,
       number,
     ];
-    const [set, mine, open, next, nextUpload, submitted, uploaded] = results;
+    const [set, open, next, submitted, uploaded] = results;
     return {
       storyText: { min: set.storyTextMin, max: set.storyTextMax },
       themes: { min: set.themesMin, max: set.themesMax },
@@ -352,10 +354,10 @@ export class StoryStore {
         audioMaxBytes: mine.audioMaxBytes,
         maxDurationSeconds: mine.mediaMaxSeconds,
         imageMaxBytes: set.imageMaxBytes,
-        perHour: mine.uploadRequestsPerHour,
+        perHour: mine.uploadRequestsPerHour ?? null,
         per7Days: mine.uploadsPer7Days ?? null,
         usedIn7Days: uploaded,
-        nextAvailableAt: nextUpload ? new Date(nextUpload).toISOString() : null,
+        nextAvailableAt: nextUpload ?? null,
       },
     };
   }
