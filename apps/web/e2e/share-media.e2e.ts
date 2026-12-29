@@ -633,7 +633,7 @@ test.describe('behaviour', () => {
       page.getByRole('heading', { level: 2, name: 'Upload your video' }),
     ).toBeVisible();
     await expect(page.locator('[data-media-problem="unusable"]')).toHaveText(
-      'We couldn’t use your video. Please upload another file.',
+      'We couldn’t read your video file. Please try uploading it again. If that doesn’t work, export it as an MP4 and upload that.',
     );
     await page
       .getByLabel('Choose a file')
@@ -644,27 +644,44 @@ test.describe('behaviour', () => {
     );
   });
 
-  for (const [format, noun, name, reason, is, wanted] of [
-    ['video', 'video', 'Upload your video', 'too_long', 'longer', 'shorter'],
+  const LONGER = (what: string, most: string) =>
+    `Your ${what} is longer than we can take. Trim it to ${most} or less, then upload it again.`;
+  const BIGGER = (what: string, most: string, how: string) =>
+    `Your ${what} is bigger than we can take. Make it ${most} or less, for example by exporting it ${how}, then upload it again.`;
+  // The limit named is the person's own: a trusted submitter's is higher.
+  for (const [format, noun, reason, trusted, words] of [
+    ['video', 'video', 'too_long', false, LONGER('video', '15 minutes')],
+    ['video', 'video', 'too_long', true, LONGER('video', '180 minutes')],
     [
       'audio',
       'recording',
-      'Upload your audio file',
       'too_long',
-      'longer',
-      'shorter',
+      false,
+      LONGER('recording', '15 minutes'),
     ],
-    ['video', 'video', 'Upload your video', 'too_big', 'bigger', 'smaller'],
+    ['video', 'video', 'too_big', false, BIGGER('video', '4 GB', 'at 1080p')],
+    ['video', 'video', 'too_big', true, BIGGER('video', '10 GB', 'at 1080p')],
     [
       'audio',
       'recording',
-      'Upload your audio file',
       'too_big',
-      'bigger',
-      'smaller',
+      false,
+      BIGGER('recording', '500 MB', 'as an MP3'),
+    ],
+    [
+      'audio',
+      'recording',
+      'unreadable',
+      false,
+      'We couldn’t read your recording file. Please try uploading it again. If that doesn’t work, export it as an MP3 and upload that.',
     ],
   ] as const) {
-    test(`a story sent back because its ${noun} is ${is} than the limit says so, at the upload step and on “Review and submit” (${reason === 'too_long' ? 'REQ-PRO-039' : 'REQ-PRO-040'})`, async ({
+    const rule = {
+      too_long: 'REQ-PRO-039, REQ-PRO-041',
+      too_big: 'REQ-PRO-040, REQ-PRO-041',
+      unreadable: 'REQ-PRO-007',
+    }[reason];
+    test(`a story sent back with a ${noun} that is ${reason}${trusted ? ', from a trusted submitter,' : ''} says so and how to fix it, at the upload step and on “Review and submit” (${rule})`, async ({
       page,
       request,
     }) => {
@@ -674,6 +691,7 @@ test.describe('behaviour', () => {
         {
           data: {
             testimony: 3,
+            trusted,
             stories: [
               {
                 id: 's_long',
@@ -697,9 +715,13 @@ test.describe('behaviour', () => {
       await page.addInitScript((session) => {
         window.localStorage.setItem('e2e-session', session);
       }, id);
-      const words = `Your ${noun} is ${is} than we can take. Please upload a ${wanted} one.`;
       await page.goto(`${SHARE}?draft=s_long`);
-      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+      await expect(
+        page.getByRole('heading', {
+          level: 2,
+          name: `Upload your ${format === 'audio' ? 'audio file' : 'video'}`,
+        }),
+      ).toBeVisible();
       await expect(page.locator('[data-media-problem="unusable"]')).toHaveText(
         words,
       );
@@ -710,6 +732,7 @@ test.describe('behaviour', () => {
         await step(page, next);
       }
       await expect(page.getByRole('main')).toContainText(words);
+      await expectNoHorizontalOverflow(page);
     });
   }
 
@@ -746,7 +769,7 @@ test.describe('behaviour', () => {
     ).toBeVisible();
     await expect(page.getByText(/^Uploaded: first\.mp4/)).toBeVisible();
     await expect(page.locator('[data-media-problem="unusable"]')).toHaveText(
-      'We couldn’t use your video. Please upload another file.',
+      'We couldn’t read your video file. Please try uploading it again. If that doesn’t work, export it as an MP4 and upload that.',
     );
     await expect(page.locator('[data-media-problem="replaced"]')).toHaveCount(
       0,

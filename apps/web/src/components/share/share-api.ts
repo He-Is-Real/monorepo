@@ -71,8 +71,9 @@ export interface MyStory {
    */
   mediaProblem?: 'unusable' | null;
   /**
-   * Part 1a: which file the system sent it back for, `recording` or `picture` (an
-   * audio story's picture video), while it is still sent back for it; null otherwise.
+   * Part 1a: which file couldn't be used, `recording` or `picture` (an audio story's picture
+   * video), while the story is sent back: by the system for that file, or by a moderator with that
+   * file still on it (RM3); null otherwise.
    */
   unusableFile?: 'recording' | 'picture' | null;
   /** Why it couldn't be used, while `unusableFile` says which file it was. */

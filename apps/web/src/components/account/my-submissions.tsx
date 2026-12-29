@@ -20,6 +20,8 @@ import {
   ApiUserUnavailable,
   StaleVersion,
 } from '@/lib/api-user';
+import type { FileLimits } from '@/components/share/media-file';
+import type { SubmissionLimits } from '@/components/share/share-api';
 import { forgetStory } from '@/components/share/draft-storage';
 import { signInHref } from '@/lib/return-path';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
@@ -32,10 +34,28 @@ const MAX_PAGES = 10;
 /** The person's stories. */
 interface Mine {
   stories: MyStoryRow[];
+  /** Their own upload limits, read only when a story's words name one; null if they can't be. */
+  limits: FileLimits | null;
 }
 
 async function readMine(api: ApiUser): Promise<Mine> {
-  return { stories: await readAll(api) };
+  const stories = await readAll(api);
+  const named = stories.some(
+    (s) =>
+      s.mediaProblem === 'unusable' &&
+      (s.unusableReason === 'too_big' || s.unusableReason === 'too_long'),
+  );
+  return { stories, limits: named ? await readLimits(api) : null };
+}
+
+/** The list shows without them, so a failed read only leaves the limit out of the words. */
+async function readLimits(api: ApiUser): Promise<FileLimits | null> {
+  try {
+    const { data } = await api.get<SubmissionLimits>('/v1/account/limits');
+    return data?.uploads ?? null;
+  } catch {
+    return null;
+  }
 }
 
 async function readAll(api: ApiUser): Promise<MyStoryRow[]> {
@@ -172,6 +192,7 @@ export function MySubmissions() {
           <StoryRow
             key={story.id}
             story={story}
+            limits={state.data.limits}
             onCommand={(command) => run(state.owner, story, command)}
           />
         ))}

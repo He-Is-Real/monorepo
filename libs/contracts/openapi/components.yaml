@@ -806,6 +806,9 @@ components:
             from the status history, never stored on the story; `null` otherwise, and again once it
             is sent. With `mediaProblem` `unusable` the person sees "Needs a new file"; with
             `mediaProblem` `null` the new file is in: "Ready to send again".
+            RM3 (Joel, 2026-12-29): also set, from the file itself, while a story being edited for any
+            other reason has a file that can't be used, such as one a moderator sent back; `null`
+            as soon as a new file is on it.
         unusableReason:
           type: [string, 'null']
           enum: [unreadable, too_big, too_long, null]
@@ -813,7 +816,8 @@ components:
           description: |
             TL1 (Joel, 2026-12-29): why the `unusableFile` couldn't be used: `unreadable` (Bunny failed
             to process it), `too_big` (RM1, Joel, 2026-12-29) or `too_long` (its real size or length,
-            judged once Bunny has processed it, is over the limit; both over: `too_big`). `null` whenever `unusableFile` is.
+            judged once Bunny has processed it, is over the limit; both over: `too_big`). The person
+            is told how to fix the file for each (RM3). `null` whenever `unusableFile` is.
         title:
           type: string
         body:

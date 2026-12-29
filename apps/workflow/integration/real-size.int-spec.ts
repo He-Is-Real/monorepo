@@ -13,12 +13,8 @@ import {
 } from '@heisreal/database/integration-testing';
 import type { Surreal } from 'surrealdb';
 import { BunnyLibrary } from '../src/app/bunny';
-import {
-  answerFailed,
-  answerJob,
-  answerReady,
-  type MediaAnswer,
-} from '../src/app/media-jobs';
+import { type MediaAnswer } from '../src/app/media-answer';
+import { answerFailed, answerJob, answerReady } from '../src/app/media-jobs';
 import { renderedJob, uploadPassFor } from '../src/app/render';
 
 const LIBRARY = '424242';

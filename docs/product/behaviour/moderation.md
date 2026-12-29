@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-186
+Next id: REQ-MOD-188
 
 ## Contents
 
@@ -166,6 +166,8 @@ Next id: REQ-MOD-186
 - **REQ-MOD-183** A file found too big stays unusable, whatever the video host reports later: the owner can send the story again only with another file. [RM1]
 - **REQ-MOD-184** A file that is both too big and too long is called too big. [RM1]
 - **REQ-MOD-185** When the video host gives no real size for an uploaded file, the file doesn't count as processed: the check is tried three times, then again as REQ-MOD-107 says. [RM1]
+- **REQ-MOD-186** When putting a rejected story back in the waiting list sends it to its owner at once (REQ-MOD-167), the page confirms it in the history's words: "Sent back automatically: the video is longer than we can take", or the reason that applies. [RM3]
+- **REQ-MOD-187** The moderation list labels a story the system sent back "Sent back automatically: its file can't be used". [RM3]
 - **REQ-MOD-105** When a picture video made on the site's default background, with no picture, can't be used, the owner is told it was their recording. [G17]
 - **REQ-MOD-106** Every other give-up counts as a problem on our side, never the owner's fault, including a video the video host has lost. [P1a-4]
 - **REQ-MOD-107** For a story waiting for review whose newest check gave up, the nightly clean-up checks its file again, for up to 3 nights. [P1-9]

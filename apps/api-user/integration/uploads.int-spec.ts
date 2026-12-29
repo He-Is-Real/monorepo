@@ -580,6 +580,87 @@ describe('video and audio uploads', () => {
     });
   }
 
+  for (const [reason, format, found, unusableFile] of [
+    ['too_long', 'video', 'lengthSeconds = 1200', 'recording'],
+    ['too_big', 'audio', 'realSizeBytes = 99999999999', 'recording'],
+    ['unreadable', 'video', 'lengthSeconds = NONE', 'recording'],
+    ['unreadable', 'audio', 'lengthSeconds = NONE', 'picture'],
+  ] as const) {
+    it(`a rejected story whose ${format} story’s ${unusableFile} was found ${reason}, then sent back by a moderator, says why beside their note until a new file is in (REQ-PRO-042)`, async () => {
+      const who = `mb${reason.length}${format[0]}${unusableFile[0]}`;
+      await person(who);
+      const file = {
+        ...FILE,
+        format,
+        contentType: format === 'audio' ? 'audio/mpeg' : 'video/mp4',
+      };
+      const id = await draft(who, format);
+      const first = (await upload(who, id, 1, file)).body;
+      const videoId = first.headers.VideoId as string;
+      bunny.arrived(videoId);
+      expect((await submit(who, id, first.version)).status).toBe(200);
+      const moderate = (action: string) =>
+        run(
+          admin,
+          `CREATE storyStatusLog CONTENT { story: type::record('story', $id), action: $action, by: user:upadmin, staffEmail: 'upadmin@heisreal.today', comment: 'A little more' };`,
+          { id, action },
+        );
+      await moderate('rejected');
+      if (unusableFile === 'picture') {
+        // Its picture video, made with a picture, is the file that failed.
+        const made = randomUUID();
+        await rows(
+          migrator,
+          `LET $from = type::record('storyFile', $videoId);
+           LET $picture = (CREATE ONLY type::record('storyFile', $pic) CONTENT {
+             story: $from.story, person: $from.person, format: 'image', contentType: 'image/webp',
+             sizeBytes: 40000, storyVersion: 1, width: 1200, height: 900 }).id;
+           CREATE type::record('storyFile', $made) CONTENT {
+             story: $from.story, person: $from.person, format: 'audio', contentType: 'video/mp4',
+             sizeBytes: 600000, storyVersion: 1, renderOf: $from, thumbnailOf: $picture };
+           UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $made);
+           UPDATE type::record('storyFile', $made) SET processing = 'failed', checkedAt = time::now()`,
+          {
+            id,
+            videoId,
+            made,
+            pic: `stories/${id}/${randomUUID().replace(/-/g, '')}.webp`,
+          },
+        );
+      } else {
+        await rows(
+          migrator,
+          `UPDATE type::record('storyFile', $videoId) SET processing = 'failed', ${found},
+             checkedAt = time::now()`,
+          { videoId },
+        );
+      }
+      const read = async () =>
+        (await call('GET', `/v1/account/stories/${id}`, who)).body;
+      expect(await read()).toMatchObject({
+        status: 'rejected',
+        unusableFile: null,
+        unusableReason: null,
+      });
+      await moderate('changesRequested');
+      const back = await read();
+      expect(back).toMatchObject({
+        status: 'editing',
+        rejectionFeedback: 'A little more',
+        mediaProblem: 'unusable',
+        unusableFile,
+        unusableReason: reason,
+      });
+      expect((await upload(who, id, back.version, file)).status).toBe(200);
+      expect(await read()).toMatchObject({
+        rejectionFeedback: 'A little more',
+        mediaProblem: null,
+        unusableFile: null,
+        unusableReason: null,
+      });
+    });
+  }
+
   it('a file both too big and too long is refused as too big (REQ-MOD-184)', async () => {
     await person('bth');
     const id = await draft('bth');

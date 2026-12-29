@@ -10,6 +10,7 @@ import {
   DONE,
   type ModerationStory,
   NOT_DONE,
+  putBackNotice,
   type Refusal,
 } from './moderation-api';
 import { NoteForm, type Open } from './note-form';
@@ -66,9 +67,24 @@ export function Decisions({
         `/v1/moderation/stories/${encodeURIComponent(story.id)}/${route}`,
         { method: 'POST', body, tag: story.reviewTag },
       );
-      onSettled({ text: DONE[route], tone: 'done' });
+      onSettled(
+        route === 'return-to-queue'
+          ? putBackNotice(await readAgain())
+          : { text: DONE[route], tone: 'done' },
+      );
     } catch (err) {
       refused(err, route);
+    }
+  }
+  /** The story as the decision left it; null when it can't be read (the decision still stands). */
+  async function readAgain(): Promise<ModerationStory | null> {
+    try {
+      const { data } = await client.get<ModerationStory>(
+        `/v1/moderation/stories/${encodeURIComponent(story.id)}`,
+      );
+      return data ?? null;
+    } catch {
+      return null;
     }
   }
   function refused(err: unknown, route: DecisionRoute | 'delete') {

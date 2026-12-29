@@ -18,8 +18,12 @@ import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
 import {
-  answerJob as writeAnswer,
   InvalidMediaJobCall,
+  parseFailure,
+  parseMediaAnswer,
+} from '../src/app/media-answer';
+import {
+  answerJob as writeAnswer,
   MAX_FAILURES,
   ANSWER_SQL,
   answerFailed,
@@ -28,8 +32,6 @@ import {
   failJob,
   MediaJobNotFound,
   MediaJobWrongVideo,
-  parseFailure,
-  parseMediaAnswer,
   type WriterAnswer,
 } from '../src/app/media-jobs';
 import {

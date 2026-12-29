@@ -83,18 +83,44 @@ export function contentTypeOf(
 /** Why a sent story's file couldn't be used (the contract's `unusableReason`); null: none given. */
 export type UnusableReason = 'unreadable' | 'too_big' | 'too_long' | null;
 
-/** What the owner is told of a video or recording that couldn't be used. */
+/** The limits a file is judged by; a page that hasn't got them leaves them out. */
+export type FileLimits = Pick<
+  SubmissionLimits['uploads'],
+  'videoMaxBytes' | 'audioMaxBytes' | 'maxDurationSeconds'
+>;
+
+/**
+ * What the owner of a story is told when its file couldn't be used: why, and how to fix it (RM3,
+ * Joel, 2026-12-29), with the limit in force for them when the page knows it.
+ */
 export function unusableWords(
-  what: 'video' | 'recording',
-  reason?: UnusableReason,
+  story: {
+    unusableFile?: 'recording' | 'picture' | null;
+    unusableReason?: UnusableReason;
+  },
+  format: UploadFormat,
+  limits?: FileLimits | null,
 ): string {
-  switch (reason) {
-    case 'too_big':
-      return `Your ${what} is bigger than we can take. Please upload a smaller one.`;
-    case 'too_long':
-      return `Your ${what} is longer than we can take. Please upload a shorter one.`;
+  // Joel, 2026-11-14: the recording again, a picture if they like.
+  if (story.unusableFile === 'picture')
+    return 'We couldn’t use your picture. Please upload your recording again, and a picture if you like.';
+  const audio = format === 'audio';
+  const what = audio ? 'recording' : 'video';
+  switch (story.unusableReason) {
+    case 'too_long': {
+      const most = limits
+        ? ` to ${formatMinutes(limits.maxDurationSeconds)} or less`
+        : '';
+      return `Your ${what} is longer than we can take. Trim it${most}, then upload it again.`;
+    }
+    case 'too_big': {
+      const most = limits
+        ? `${formatBytes(audio ? limits.audioMaxBytes : limits.videoMaxBytes)} or less`
+        : 'smaller';
+      return `Your ${what} is bigger than we can take. Make it ${most}, for example by exporting it ${audio ? 'as an MP3' : 'at 1080p'}, then upload it again.`;
+    }
     default:
-      return `We couldn’t use your ${what}. Please upload another file.`;
+      return `We couldn’t read your ${what} file. Please try uploading it again. If that doesn’t work, export it as an ${audio ? 'MP3' : 'MP4'} and upload that.`;
   }
 }
 
