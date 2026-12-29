@@ -49,7 +49,7 @@ function unreadable(format: string) {
  * media_over_limit`): "new rules apply to everyone" (Joel, 2026-10-30), so a draft started
  * under older limits is checked against today's. Its size is the larger of the declared one and the
  * real one, which Bunny gives as soon as the file has arrived (real-size.ts: `503
- * uploads_unavailable` when it doesn't; REQ-SHR-188). Submit doesn't wait for Bunny to read the file
+ * uploads_unavailable` when it doesn't; REQ-SHR-201). Submit doesn't wait for Bunny to read the file
  * (Joel, 2026-12-29): until then the length checked is the one the browser declared, and the
  * check job that sending opens sends the story back if the real one is over the limit
  * (fn::media::over_limit, which judges the real size again too). A video's picture is checked here like any other, but Bunny shows it only

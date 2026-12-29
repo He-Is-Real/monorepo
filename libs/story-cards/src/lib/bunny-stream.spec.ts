@@ -82,7 +82,7 @@ it.each([
   ['an answer that isn’t JSON', () => new Response('<html>'), null],
   ['no answer', () => Promise.reject(new TypeError('fetch failed')), null],
 ])(
-  'a file’s real size, or none when Bunny may give it soon: %s (REQ-SHR-188)',
+  'a file’s real size, or none when Bunny may give it soon: %s (REQ-SHR-201)',
   async (_, answer, expected) => {
     const api = new BunnyStreamApi('42', 'key', async () => answer());
     const id = '0f0e0d0c-0b0a-4908-8706-000000000001';

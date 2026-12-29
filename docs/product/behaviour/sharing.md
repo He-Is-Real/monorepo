@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-201
+Next id: REQ-SHR-204
 
 ## Contents
 
@@ -59,9 +59,9 @@ Next id: REQ-SHR-201
 - **REQ-SHR-014** Once a story's file has arrived, the person can send the story at once, without waiting for the video host to process it; "Save Draft and Exit" works meanwhile too. [J-2026-12-29e]
 - **REQ-SHR-181** Sending is refused at once when the story's file has not arrived, when the video host already says it can't read it, or when the file is already known to be over the size or length limit. [J-2026-12-29e]
 - **REQ-SHR-187** When a story is sent, its file's length is the longest one known: declared, recorded or the video host's own. An audio story's length and size are its recording's, never its picture video's. [J-2026-12-29e]
-- **REQ-SHR-188** A video or audio file over the person's size limit is refused twice: by the page before anything is sent, and by our server when the story is sent, by the larger of its declared size and its real size at the video host. [J-2026-12-29h]
-- **REQ-SHR-189** When a story is sent and the video host gives no size for its file, the story stays a draft and the person is asked to try again. [J-2026-12-29h]
-- **REQ-SHR-200** When an audio story that already has its picture video is sent, its recording's real size is judged: the saved one, else the video host's. If neither can be known because the recording is gone, the person is asked to upload it again. [RM1]
+- **REQ-SHR-201** A video or audio file over the person's size limit is refused twice: by the page before anything is sent, and by our server when the story is sent, by the larger of its declared size and its real size at the video host. [J-2026-12-29h]
+- **REQ-SHR-202** When a story is sent and the video host gives no size for its file, the story stays a draft and the person is asked to try again. [J-2026-12-29h]
+- **REQ-SHR-203** When an audio story that already has its picture video is sent, its recording's real size is judged: the saved one, else the video host's. If neither can be known because the recording is gone, the person is asked to upload it again. [RM1]
 - **REQ-SHR-015** After a submission whose answer was lost, "Save Draft and Exit" first sends that same submission again: if it went through, the page shows "Thank you"; if that cannot be known yet, it confirms nothing and asks the person to try again. [RQ-83]
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]

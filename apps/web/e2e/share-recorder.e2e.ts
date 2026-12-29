@@ -127,7 +127,7 @@ test.describe('behaviour', () => {
     expect(seconds).toBeGreaterThanOrEqual(1);
   });
 
-  test('a recording over the size limit is refused before anything is asked for or uploaded (REQ-SHR-188, REQ-SHR-145)', async ({
+  test('a recording over the size limit is refused before anything is asked for or uploaded (REQ-SHR-201, REQ-SHR-145)', async ({
     page,
     request,
   }) => {

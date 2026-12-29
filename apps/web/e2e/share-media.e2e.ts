@@ -1419,7 +1419,7 @@ test.describe('behaviour', () => {
     ['Video', 'videoMaxBytes', 'big.mp4', 'MP4, MOV or WebM'],
     ['Audio', 'audioMaxBytes', 'big.mp3', 'MP3, M4A or WAV'],
   ] as const) {
-    test(`${format}: a file over the limit, chosen or dropped, is refused before anything is asked for or uploaded (REQ-SHR-188)`, async ({
+    test(`${format}: a file over the limit, chosen or dropped, is refused before anything is asked for or uploaded (REQ-SHR-201)`, async ({
       page,
       request,
     }, info) => {
@@ -1452,7 +1452,7 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('a stopped upload’s file chosen again after the limit went down is refused, and nothing more is sent (REQ-SHR-188, REQ-SHR-042)', async ({
+  test('a stopped upload’s file chosen again after the limit went down is refused, and nothing more is sent (REQ-SHR-201, REQ-SHR-042)', async ({
     page,
     request,
   }, info) => {
@@ -1475,7 +1475,7 @@ test.describe('behaviour', () => {
     expect([requests, videos.length, videos[0].received]).toEqual([1, 1, 0]);
   });
 
-  test('a story whose file is over the limit when it is sent stays a draft, says so and leads back to the upload (REQ-SHR-188)', async ({
+  test('a story whose file is over the limit when it is sent stays a draft, says so and leads back to the upload (REQ-SHR-201)', async ({
     page,
     request,
   }, info) => {

@@ -858,13 +858,13 @@ setting in force now: over it, submit answers `400 image_not_uploaded` with "You
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
 <limit> bytes)`. The media worker accepts pictures up to 7,080,000 bytes, the most the limit can be.
 
-**Size check at submit (REQ-SHR-188):** when a person sends a video or audio story, api-user asks
+**Size check at submit (REQ-SHR-201):** when a person sends a video or audio story, api-user asks
 Bunny for the size of the file it holds (`GET /library/<library id>/videos/<video id>/storage`, field
 `data.originals`, in bytes) and refuses one over the person's limit (`409 media_over_limit`). An audio
 story whose file is already its picture video is judged by the size the media check saved for its
 recording (`realSizeBytes`, on the picture video's row or its recording's). If none was saved, api-user
 asks Bunny the recording's; once Bunny or our database no longer has the recording, it answers `409
-media_failed` and the person uploads it again (REQ-SHR-200). Bunny has the
+media_failed` and the person uploads it again (REQ-SHR-203). Bunny has the
 size as soon as the file has arrived, before processing it, and answers in about 0.04 to 0.25 s.
 
 - When several are asked at once, Bunny answers some with an empty `429` and no `Retry-After`; a

@@ -750,7 +750,7 @@ describe('video and audio uploads', () => {
     const deleteRow = (video: string) =>
       rows(migrator, `DELETE type::record('storyFile', $video)`, { video });
 
-    it('made while the story is a draft: judged by the size saved for its recording, never the picture video’s own, without asking Bunny (REQ-SHR-200)', async () => {
+    it('made while the story is a draft: judged by the size saved for its recording, never the picture video’s own, without asking Bunny (REQ-SHR-203)', async () => {
       await sender('pva');
       for (const [saved, expected] of [
         [MAX, [200, undefined, undefined]],
@@ -777,7 +777,7 @@ describe('video and audio uploads', () => {
       }
     });
 
-    it('sent again after an edit, against the limit in force then (REQ-SHR-200, REQ-SHR-042)', async () => {
+    it('sent again after an edit, against the limit in force then (REQ-SHR-203, REQ-SHR-042)', async () => {
       await sender('pvb');
       const { id, recording } = await recorded('pvb', 9_000_000, 9_000_000);
       await make(id, recording, 9_000_000);
@@ -803,7 +803,7 @@ describe('video and audio uploads', () => {
       expect((await send('pvb', id))[0]).toBe(200);
     });
 
-    it('made again for a changed picture: still judged by the recording (REQ-SHR-200)', async () => {
+    it('made again for a changed picture: still judged by the recording (REQ-SHR-203)', async () => {
       await sender('pvc');
       for (const [saved, status] of [
         [MAX, 200],
@@ -817,7 +817,7 @@ describe('video and audio uploads', () => {
       }
     });
 
-    it('with no size saved for its recording, Bunny is asked the recording’s, through an earlier picture video too (REQ-SHR-200, REQ-SHR-189)', async () => {
+    it('with no size saved for its recording, Bunny is asked the recording’s, through an earlier picture video too (REQ-SHR-203, REQ-SHR-202)', async () => {
       await sender('pvd');
       for (const again of [false, true]) {
         for (const [bytes, expected] of [
@@ -841,7 +841,7 @@ describe('video and audio uploads', () => {
       ]);
     });
 
-    it('with no size saved and the recording gone, the person is asked to upload it again, which then works (REQ-SHR-200)', async () => {
+    it('with no size saved and the recording gone, the person is asked to upload it again, which then works (REQ-SHR-203)', async () => {
       await sender('pve');
       for (const gone of ['at Bunny', 'its row'] as const) {
         const { id, recording } = await recorded('pve', 1000);
@@ -1175,7 +1175,7 @@ describe('video and audio uploads', () => {
     ['video', 'video/mp4', 'videoMaxBytes', 'siv'],
     ['audio', 'audio/mpeg', 'audioMaxBytes', 'sia'],
   ] as const) {
-    it(`submit checks the real size of ${format === 'video' ? 'a video' : 'an audio'} story’s file, whatever was declared: over the limit it is refused and stays a draft, at the limit it is sent (REQ-SHR-188, REQ-SHR-042)`, async () => {
+    it(`submit checks the real size of ${format === 'video' ? 'a video' : 'an audio'} story’s file, whatever was declared: over the limit it is refused and stays a draft, at the limit it is sent (REQ-SHR-201, REQ-SHR-042)`, async () => {
       await person(who);
       const limits = (await call('GET', '/v1/account/limits', who)).body;
       const max = limits.uploads[declared] as number;
@@ -1203,7 +1203,7 @@ describe('video and audio uploads', () => {
     });
   }
 
-  it('a limit lowered while Bunny is asked for the size holds for the declared size too (REQ-SHR-188)', async () => {
+  it('a limit lowered while Bunny is asked for the size holds for the declared size too (REQ-SHR-201)', async () => {
     await person('sil');
     const { videoMaxBytes } = (await call('GET', '/v1/account/limits', 'sil'))
       .body.uploads;
@@ -1221,7 +1221,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('submit asks for the real size again when an answer has none; after three without one nothing is sent, the story stays a draft and can be sent later (REQ-SHR-189, REQ-ERR-034)', async () => {
+  it('submit asks for the real size again when an answer has none; after three without one nothing is sent, the story stays a draft and can be sent later (REQ-SHR-202, REQ-ERR-034)', async () => {
     await person('sir');
     const id = await draft('sir');
     const { headers, version } = (await upload('sir', id, 1)).body;
@@ -1245,7 +1245,7 @@ describe('video and audio uploads', () => {
     expect(asked()).toBe(5);
   });
 
-  it('submit judges the person’s own upload by the longest length known, and an audio story’s picture video by its recording’s, its size too (REQ-SHR-187, REQ-SHR-188)', async () => {
+  it('submit judges the person’s own upload by the longest length known, and an audio story’s picture video by its recording’s, its size too (REQ-SHR-187, REQ-SHR-201)', async () => {
     await person('len');
     const known = (videoId: string, seconds: number) =>
       rows(
