@@ -19,12 +19,12 @@ brackets).
   share cards and a fast first load. It never calls `api-user` or `api-admin`, and holds no
   database access or user tokens. Its one secret is the website key (rate limits, below).
 - **web's server never reads, logs, stores or forwards the visitor's cookies or tokens (D32),
-  with one named exception (LGG-1):** the proxy looks at whether Clerk's `__client_uat` cookie, or
+  with one named check, used twice (LGG-1, PH2):** the proxy looks at whether Clerk's `__client_uat` cookie, or
   its suffixed copy `__client_uat_<suffix>`, holds a sign-in time (present and not `0`), and writes
   `user.signed_in` yes or no on each page event (`apps/web/src/lib/signed-in.ts`). It never logs,
   stores or forwards the value, and reads no other cookie, the session cookie included. Lint allows
   only those two names, by name, in that one file (`apps/web/eslint.config.mjs`). The header asks the
-  same function which empty room to hold on phones until the browser knows who is looking (PH1,
+  same function which empty room to hold on phones until the browser knows who is looking (PH2,
   `apps/web/src/lib/signed-in-hint.ts`). The flag is a hint for a chart and for that room, never for
   access: anyone can send the cookie.
 - **web passes nothing from the visitor to `api-public-read`, with one named exception (LG-16):**

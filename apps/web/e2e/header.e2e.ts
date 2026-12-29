@@ -122,6 +122,30 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+// From 640 px (phones have it in their one menu, phone-header.e2e.ts).
+test('a link chosen in the account menu closes it, with focus back on its button (REQ-ACC-071)', async ({
+  page,
+}, info) => {
+  test.skip(
+    !['small-tablet-portrait', 'desktop-1280'].includes(info.project.name),
+    'one two-row header and one of one row; the test sets the first’s width',
+  );
+  if (info.project.name !== 'desktop-1280')
+    await page.setViewportSize({ width: 640, height: 960 });
+  await page.goto(`${WEB_SIGNED_IN_URL}/`);
+  for (const [name, path] of [
+    ['My submissions', '/my-submissions'],
+    ['My profile', '/account'],
+    ['My profile', '/account'], // the page already open
+  ]) {
+    const panel = await openAccountMenu(page);
+    await panel.getByRole('link', { name }).click();
+    await expect(page).toHaveURL(`${WEB_SIGNED_IN_URL}${path}`);
+    await expect(panel).toHaveCount(0);
+    await expect(accountButton(page)).toBeFocused();
+  }
+});
+
 // From 640 px Share joins the first row, where there is least room for it: the actions fit beside
 // the logo from the first pixel, also with a computer's scrollbar taking 15 px of the window.
 // Playwright hides scrollbars, so that 15 px is padding here.

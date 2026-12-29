@@ -76,7 +76,7 @@ export function Avatar({ name }: { name?: string }) {
  * site-nav.tsx), from the design (authenticated/home-signed-in: avatar, first name, ▾): a compact
  * button no wider than the header's account slot (header-end.tsx), so it never pushes the header
  * onto a second row; the first name truncates to fit. It opens a panel with the full name, the
- * account links and Sign out.
+ * account links and Sign out. A chosen link closes it, and focus goes back to its button.
  */
 export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
   const [open, setOpen] = useState(false);
@@ -131,6 +131,7 @@ export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
             <SiteLink
               key={l.href}
               href={l.href}
+              onClick={() => setOpen(false)}
               className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               {l.icon('size-4')}

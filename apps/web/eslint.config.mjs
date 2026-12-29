@@ -110,7 +110,7 @@ const CLIENT_UAT_ONLY = {
   message: `${tokenBoundary}: this file may read only the __client_uat cookie and its suffixed copy, by name.`,
 };
 
-// The fourth carve-out (PH1; apps/web/README.md): the same look at `__client_uat`, for the room the
+// The fourth carve-out (PH2; apps/web/README.md): the same look at `__client_uat`, for the room the
 // header holds until the browser knows who is looking. This one file may import `cookies` from
 // next/headers, under its own name, and only hand what it gives to `signedIn` (the third carve-out):
 // `signedIn({ cookies: await cookies() })`. Every other use of it, and `headers` and `draftMode`,

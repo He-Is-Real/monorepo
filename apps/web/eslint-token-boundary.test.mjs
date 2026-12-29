@@ -30,7 +30,7 @@ const VISITOR_ADDRESS = 'src/lib/visitor-address.ts';
 // The third carve-out (LGG-1): Clerk's __client_uat cookie and its suffixed copy, by name, nothing
 // else.
 const SIGNED_IN = 'src/lib/signed-in.ts';
-// The fourth carve-out (PH1): next/headers' cookies(), handed to signedIn and nothing else.
+// The fourth carve-out (PH2): next/headers' cookies(), handed to signedIn and nothing else.
 const SIGNED_IN_HINT = 'src/lib/signed-in-hint.ts';
 const HINT_IMPORTS = `import { cookies } from 'next/headers';\nimport { signedIn } from '@/lib/signed-in';\n`;
 const HINT = `${HINT_IMPORTS}export const looks = async () => signedIn({ cookies: await cookies() });`;
@@ -266,7 +266,7 @@ const forbidden = [
 
 const allowed = [
   [
-    'the signed-in hint file handing the cookies to signedIn (PH1)',
+    'the signed-in hint file handing the cookies to signedIn (PH2)',
     SIGNED_IN_HINT,
     HINT,
   ],

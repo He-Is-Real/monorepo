@@ -63,7 +63,7 @@ there and refuses every other `.cookies` or `.headers` use, `getAll` and the ses
 included. The flag is a hint, slightly high (a session that ended while the browser was closed
 still counts), and never decides access.
 
-**The fourth carve-out (PH1): `src/lib/signed-in-hint.ts`.** The header holds the right room on
+**The fourth carve-out (PH2): `src/lib/signed-in-hint.ts`.** The header holds the right room on
 phones until the browser knows who is looking (`src/components/nav/header-end.tsx`), so its server
 part asks the same question as the proxy: does `__client_uat` hold a sign-in time? This one file may
 import `cookies` from `next/headers`, and lint allows exactly `signedIn({ cookies: await cookies() })`
