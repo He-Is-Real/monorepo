@@ -107,7 +107,7 @@ async function ends(page: Page, next: Locator) {
 }
 const AT_THE_END = { beside: 4, sameRow: true, edge: 16 };
 
-test('signed in: one button holds the menu and the letter, and its menu has the account, the site and Sign out, in order (REQ-LOOK-054, REQ-ACC-070)', async ({
+test('signed in: one button holds the menu and the letter, and its menu has the account, the site and Sign out, in order (REQ-LOOK-055, REQ-ACC-070)', async ({
   page,
 }) => {
   await useSession(page, 'user-phone-header');
@@ -163,7 +163,7 @@ test('staff have "Admin" after the site’s links (REQ-ACC-070, REQ-ADM-007)', a
   ]);
 });
 
-test('signed out: "Sign in" and the plain menu button, with no account in the menu (REQ-LOOK-054, REQ-ACC-070)', async ({
+test('signed out: "Sign in" and the plain menu button, with no account in the menu (REQ-LOOK-055, REQ-ACC-070)', async ({
   page,
 }) => {
   await page.goto('/');
@@ -179,7 +179,7 @@ for (const { who, url, guess } of [
   { who: 'signed out', url: '/', guess: false },
   { who: 'signed in', url: `${WEB_SIGNED_IN_URL}/`, guess: true },
 ]) {
-  test(`${who}: the theme button is right beside what follows it, and nothing moves when the page learns who is looking (REQ-LOOK-055, REQ-ACC-009)`, async ({
+  test(`${who}: the theme button is right beside what follows it, and nothing moves when the page learns who is looking (REQ-LOOK-056, REQ-ACC-009)`, async ({
     page,
     context,
   }) => {
@@ -252,7 +252,7 @@ for (const { who, url, guess } of [
 
   // The server's guess is only about room: when it is wrong (a sign-in that ended while the browser
   // was closed, or cookies cleared by hand), the page still ends as the person really is.
-  test(`${who}, though the server guessed otherwise: the header still ends right (REQ-LOOK-055, REQ-ACC-070)`, async ({
+  test(`${who}, though the server guessed otherwise: the header still ends right (REQ-LOOK-056, REQ-ACC-070)`, async ({
     page,
     context,
     baseURL,
