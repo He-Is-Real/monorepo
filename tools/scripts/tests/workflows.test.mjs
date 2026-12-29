@@ -6,13 +6,14 @@
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
 import { execFile, execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { parse } from 'yaml';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const dir = join(repo, '.github/workflows');
@@ -109,7 +110,7 @@ test('every checkout in every workflow and local action keeps its token off disk
 });
 
 // Another site's bad moment must not fail a run (#354): each download runs here as its step writes it,
-// but from a local server whose first answer is 504 and whose second is a dropped connection.
+// but from a local server whose first answer is 504 and whose second breaks off half-way.
 const downloads = Object.entries(workflows).flatMap(([file, { env, jobs }]) =>
   Object.entries(jobs ?? {}).flatMap(([name, { steps }]) =>
     (steps ?? [])
@@ -117,30 +118,34 @@ const downloads = Object.entries(workflows).flatMap(([file, { env, jobs }]) =>
       .map((line) => ({ file, name, env, line: line.trim() })),
   ),
 );
-test('every download in a workflow tries again after a 504 and a dropped connection', async () => {
+test('every download in a workflow tries again after a 504 and a reply that breaks off', async () => {
   assert.ok(downloads.length > 0);
   await Promise.all(
     downloads.map(async ({ file, name, env, line }) => {
       let tries = 0;
-      const server = createServer((req, res) => {
+      const server = createServer((_req, res) => {
         tries++;
         if (tries === 1) res.writeHead(504).end('bad gateway page');
-        else if (tries === 2) req.socket.destroy();
+        else if (tries === 2)
+          res
+            .writeHead(200, { 'content-length': 1000 })
+            .write('half of a tool', () => res.destroy());
         else res.end('the tool');
       });
       await new Promise((done) => server.listen(0, '127.0.0.1', done));
-      const local = line
-        .replace(/-fsSLo "[^"]*"/, '-fsSLo -')
-        .replace(
-          /"?https:\/\/[^\s"]+"?/,
-          `http://127.0.0.1:${server.address().port}/`,
-        );
-      assert.notEqual(local, line);
+      const local = line.replace(
+        /"?https:\/\/[^\s"]+"?/,
+        `http://127.0.0.1:${server.address().port}/`,
+      );
+      const [, saved] = line.match(/-fsSLo "\$RUNNER_TEMP\/([^"]+)"/) ?? [];
+      const temp = tempFolder('download-');
+      mkdirSync(join(temp, 'bin'));
       try {
-        const { stdout } = await promisify(execFile)('bash', ['-c', local], {
-          env: { PATH: process.env.PATH, ...env },
+        assert.ok(saved && local !== line, 'not written like the others');
+        await promisify(execFile)('bash', ['-c', local], {
+          env: { PATH: process.env.PATH, RUNNER_TEMP: temp, ...env },
         });
-        assert.equal(stdout, 'the tool');
+        assert.equal(readFileSync(join(temp, saved), 'utf8'), 'the tool');
       } catch (error) {
         assert.fail(`${file}: ${name}: ${line}\n${error.message}`);
       } finally {

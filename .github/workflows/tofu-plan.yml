@@ -133,14 +133,6 @@ jobs:
           echo "$KUBECONFORM_SHA256  $RUNNER_TEMP/kubeconform.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP/bin" kubeconform
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # The Kubernetes schemas validate.sh checks against, so it passes while their site is down. Every
-      # run restores main's latest and only main saves (in ci.yml). validate.sh downloads what is
-      # missing, and all of them again when the check fails on the kept ones.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/kubeconform
-          key: kubeconform-${{ env.KUBECONFORM_VERSION }}-${{ hashFiles('infra/k8s/surrealdb/**') }}
-          restore-keys: kubeconform-${{ env.KUBECONFORM_VERSION }}-
       - name: Render and check every Kustomize overlay
         run: infra/k8s/surrealdb/scripts/validate.sh
       # The cluster planner's RBAC + dry-run-only admission policy, against a real API

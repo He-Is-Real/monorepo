@@ -85,15 +85,6 @@ jobs:
           echo "$KUBECONFORM_SHA256  $RUNNER_TEMP/kubeconform.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP/bin" kubeconform
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      # The Kubernetes schemas validate.sh checks against, so it passes while their site is down. Every
-      # run restores main's latest and only main saves (the last step). validate.sh downloads what is
-      # missing, and all of them again when the check fails on the kept ones.
-      - id: schemas
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/kubeconform
-          key: kubeconform-${{ env.KUBECONFORM_VERSION }}-${{ hashFiles('infra/k8s/surrealdb/**') }}
-          restore-keys: kubeconform-${{ env.KUBECONFORM_VERSION }}-
 
       # The CRAP report's bash syntax trees, for tools/scripts/tests/crap-report-bash.test.mjs.
       - name: Install shfmt
@@ -166,11 +157,6 @@ jobs:
         with:
           path: ${{ env.NX_CACHE_PATHS }}
           key: nx-ci-${{ github.sha }}
-      - if: github.ref == 'refs/heads/main' && steps.schemas.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/kubeconform
-          key: ${{ steps.schemas.outputs.cache-primary-key }}
 
   # The reference format (`pnpm docs:check`; on pull requests, also the rules the branch changed,
   # against its base, and the tests' behaviour links) and the agent setup (`pnpm agents:doctor
