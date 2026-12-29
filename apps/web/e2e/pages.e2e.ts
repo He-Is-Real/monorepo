@@ -794,7 +794,7 @@ test.describe('story pages and failures the stub can stage', () => {
     await expect(main.getByText('In their words')).toHaveCount(0);
   });
 
-  test('a story and Greatest Story are read in the normal text colour, in light and dark (REQ-LOOK-056)', async ({
+  test('a story and Greatest Story are read in the normal text colour, in light and dark (REQ-LOOK-054)', async ({
     page,
   }) => {
     for (const [scheme, colour] of [
