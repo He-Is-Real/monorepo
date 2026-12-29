@@ -84,13 +84,15 @@ export const REVIEW_TICKET = /^when project#(\d+) is done$/;
 const SECURITY_TITLE = /^Security risk, details in project#(\d+)$/;
 
 export const band = (score) =>
-  score >= 20
+  score >= 60
     ? 'critical'
-    : score >= 10
+    : score >= 30
       ? 'high'
-      : score >= 5
+      : score >= 15
         ? 'medium'
-        : 'low';
+        : score >= 6
+          ? 'low'
+          : 'trivial';
 
 // A table row's cells. "\\|" is a bar inside a cell; "&nbsp;" only makes a column wider.
 const cellsOf = (line) =>
@@ -256,36 +258,40 @@ const checkCells = (entry, at, fail) => {
       );
 };
 
+// Severity and probability are both 1 to 10.
+const SCALE = /^(?:[1-9]|10)$/;
 const checkScores = (entry, at, fail) => {
   const line = (n) => at(entry.fields.get(n)?.line ?? entry.line);
   const sev = value(entry, 'Severity');
-  if (!/^[1-5]$/.test(sev))
-    fail(line('Severity'), `Severity "${sev}" must be a whole number 1 to 5`);
-  const p = value(entry, 'Probability').match(/^([1-5]) \(([^:]+): (\S.*)\)$/);
+  if (!SCALE.test(sev))
+    fail(line('Severity'), `Severity "${sev}" must be a whole number 1 to 10`);
+  const p = value(entry, 'Probability').match(
+    /^([1-9]|10) \(([^:]+): (\S.*)\)$/,
+  );
   if (!p || !READINGS.includes(p[2]))
     fail(
       line('Probability'),
-      `Probability must be "<1-5> (<reading>: <words>)", the reading one of ${READINGS.join(', ')}; e.g. "3 (whole part broken: down about 0.1% to 1% of the time)"`,
+      `Probability must be "<1-10> (<reading>: <words>)", the reading one of ${READINGS.join(', ')}; e.g. "5 (whole part broken: down about 0.1% to 0.3% of the time)"`,
     );
-  const s = value(entry, 'Score').match(/^(\d+) \(([a-z]+)\)$/);
+  const s = value(entry, 'Score').match(/^(\d+)\/100 \(([a-z]+)\)$/);
   if (!s) {
     fail(
       line('Score'),
-      'Score must be "<severity × probability> (<low | medium | high | critical>)"',
+      'Score must be "<severity × probability>/100 (<trivial | low | medium | high | critical>)"',
     );
     return;
   }
-  if (!/^[1-5]$/.test(sev) || !p) return;
+  if (!SCALE.test(sev) || !p) return;
   const product = Number(sev) * Number(p[1]);
   if (Number(s[1]) !== product)
     fail(
       line('Score'),
-      `Score ${s[1]} is not Severity × Probability (${sev} × ${p[1]} = ${product}); write ${product} (${band(product)})`,
+      `Score ${s[1]} is not Severity × Probability (${sev} × ${p[1]} = ${product}); write ${product}/100 (${band(product)})`,
     );
   else if (s[2] !== band(product))
     fail(
       line('Score'),
-      `Score ${product} is in the band "${band(product)}", not "${s[2]}"; bands: 1–4 low, 5–9 medium, 10–16 high, 20–25 critical`,
+      `Score ${product} is in the band "${band(product)}", not "${s[2]}"; bands: 1–5 trivial, 6–14 low, 15–29 medium, 30–59 high, 60–100 critical`,
     );
 };
 
