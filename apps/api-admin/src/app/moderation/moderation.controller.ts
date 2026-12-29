@@ -440,8 +440,12 @@ export class ModerationController {
           since: iso(r.since),
           sentAt: isoOr(r.sentAt),
           updatedAt: iso(r.updatedAt),
-          // Part 1a: "a problem on our side".
-          mediaProblem: r.ours ? 'ours' : null,
+          // Part 1a: "a problem on our side"; TC22 B: the transcript couldn't be made.
+          mediaProblem:
+            r.mediaProblem === 'ours' ||
+            r.mediaProblem === 'transcript_unavailable'
+              ? r.mediaProblem
+              : null,
         })),
         nextCursor:
           rows.length > take && last ? encodeCursor(sort, last) : null,

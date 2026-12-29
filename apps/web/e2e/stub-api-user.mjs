@@ -83,7 +83,9 @@
 //   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
 //   processed (409 `media_still_processing` unless an Admin approves anyway). In a session named
 //   `…transcript-wait…` or `…no-transcript…` every approval and Show again is refused for the
-//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway.
+//   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway;
+//   in a `…no-transcript…` session the list's `mod_video` row also says
+//   `mediaProblem: transcript_unavailable` (TC22 B).
 //   Besides the queue,
 //   `mod_published` is on the site and `mod_taken_down` was hidden by a moderator. Two rows say
 //   "a problem on our side" (Part 1a, `mediaProblem: ours`): the waiting `mod_processing` and
@@ -1259,7 +1261,11 @@ function sendList(req, res, url, token) {
         since,
         sentAt: sent?.at ?? null,
         updatedAt: CHANGED[s.id] ?? since,
-        mediaProblem: LIST_PROBLEM.has(s.id) ? 'ours' : null,
+        mediaProblem: LIST_PROBLEM.has(s.id)
+          ? 'ours'
+          : /no-transcript/.test(token) && s.id === 'mod_video'
+            ? 'transcript_unavailable'
+            : null,
       };
     })
     .sort((a, b) => {

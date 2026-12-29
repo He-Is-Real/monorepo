@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-160
+Next id: REQ-MOD-161
 
 ## Contents
 
@@ -72,6 +72,8 @@ Next id: REQ-MOD-160
 - **REQ-MOD-042** On screens 1280 px and wider, the page's content is up to 1480 px wide (the side panel and a list column of at most 1200 px), centred like Consent & legal; no column is wider than 1200 px. [OQ-4]
 - **REQ-MOD-043** Theme names wrap inside their cell. [MQ-1]
 - **REQ-MOD-044** Below 1280 px the tabs scroll sideways, the side panel folds into a "Filters and sort (N)" button (N = the filters on), and each story is a small card: title with format icon, themes and time. [MQ-1]
+- **REQ-MOD-160** When a waiting story's transcript couldn't be made (our side gave up, or there was no speech), the list shows "The transcript couldn't be made: only an Admin can approve" on it; never while it is being made, and "a problem on our side" instead when both apply. [TC22]
+  Why: the site doesn't try again by itself, so an Admin sees which stories need them.
 
 ## The review page
 

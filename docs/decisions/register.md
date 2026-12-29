@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| TC22 | 2026-12-29 | A transcript that couldn't be made isn't tried again by itself; the moderators' list shows it instead | REQ-MOD-160 | in force | transcripts-and-captions.html (Joel: "TC22 B") |
 | ASF2 | 2026-12-29 | Download my data links video and audio only as MP4 files, with their story; uploads have no video links | REQ-PRO-038 | in force | accounts-and-sharing-findings.html (Joel: "ASF2 B") |
 | ASF4 | 2026-12-28 | Questions about the privacy notice go to info@heisreal.today | REQ-CON-060, libs/database/schema/data/0009-consent-4e.surql | in force | accounts-and-sharing-findings.html (Joel: "ASF4 A") |
 | J-2026-12-28d | 2026-12-28 | Questions about the terms of use go to info@heisreal.today | REQ-CON-059, libs/database/schema/data/0009-consent-4e.surql | in force | chat (Joel: "for terms of use questions info@heisreal.today is the contact email") |

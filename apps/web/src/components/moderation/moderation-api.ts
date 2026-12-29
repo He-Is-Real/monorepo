@@ -46,9 +46,10 @@ export interface ListItem {
   updatedAt: string;
   /**
    * Part 1a: `ours` when it waits for review or the site took it off, and its file's check keeps
-   * giving up on our side (after the nightly retries): "A problem on our side".
+   * giving up on our side (after the nightly retries): "A problem on our side". TC22 B:
+   * `transcript_unavailable` when it waits for review and its file's transcript couldn't be made.
    */
-  mediaProblem?: 'ours' | null;
+  mediaProblem?: 'ours' | 'transcript_unavailable' | null;
 }
 
 /**
