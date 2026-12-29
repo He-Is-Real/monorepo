@@ -496,7 +496,7 @@ class Runner:
         the server refused the step's COMMIT with a retryable transaction conflict: then nothing of
         the step was kept and its pending row is already cleared, so running it again is the same
         as a fresh run. 3.2.4 + RocksDB can refuse a schema step this way while it re-defines the
-        full-text index on a table with rows (seen with publicStory). Anything else stops the run.
+        full-text index on a table with rows. Anything else stops the run.
         """
         for attempt in range(1, STEP_ATTEMPTS + 1):
             try:

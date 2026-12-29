@@ -4,8 +4,8 @@ import type { ThemeCategoryFixture, ThemeFixture } from './types';
 const seedId = (kind: 'CATEG' | 'THEME', n: number) =>
   `01JBSEED${kind}${String(n).padStart(13, '0')}`;
 
-// The categories data script 0008 makes from the old groups (themes plan v3): Topics (the old
-// "theme" group, all highlighted), Journeys and Feelings. Other is the schema's fixed category.
+// Topics (every theme highlighted), Journeys and Feelings. Other is the schema's fixed category,
+// which data script 0003 makes.
 export const CATEGORIES: ThemeCategoryFixture[] = [
   { key: 'topics', id: seedId('CATEG', 1), name: 'Topics' },
   { key: 'journeys', id: seedId('CATEG', 2), name: 'Journeys' },

@@ -488,6 +488,12 @@ describe('D49: the dev-only dev_seed login', () => {
 
     // Turned off (the default everywhere but dev): the next start removes it.
     expect(await initAsRoot(t, await renderInit(t, 'seed-2'))).toBe(true);
+    await expect(t.systemUser('dev_seed', devSeedPassword)).rejects.toThrow();
+    // Pinned 3.2.4 behaviour: REMOVE USER alone leaves the open session working, so the init runs
+    // at a restart, which ends it (last suite). Fails when an upgrade makes REMOVE USER end it.
+    expect(
+      await rows(seeder, 'SELECT VALUE record::id(id) FROM _migration'),
+    ).toEqual(SEEDS); // an EDITOR reads a PERMISSIONS NONE table
     expect(await t.identityCheck(t.credentials(), 'seed-2')).toMatchObject({
       ready: true,
     });

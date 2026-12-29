@@ -8,7 +8,7 @@
 -- Scoped by the internal user record, not the Clerk id (review round 3): erasure clears the Clerk
 -- id, so a key must not carry it. A person-scoped key needs a live user and bumps their fence;
 -- erasure deletes their keys. Moderators and admins act through their own user record too (they
--- already need one for moderationReview.moderator).
+-- already need one for storyStatusLog.by).
 -- A person's own commands run in their session, so they commit their key in the SAME
 -- transaction as the command (PR #41 review round 1: a key saved separately could be lost after
 -- the command committed, and a retry then re-applied it). A person may create and read only

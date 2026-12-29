@@ -148,8 +148,7 @@ What a run does, in order (validate first, then change):
 3. **Checks, read-only:** every file follows the grammar (below); no step was left unfinished
    (`_migrationPending`); no applied data script has changed (sha256 in `_migration`); no pending
    script needs a parameter OpenTofu passed as null. An applied script that left the bundle
-   (0002; 0001, 0003, 0005 and 0007 with plan 4e; 0004 and 0008 with database review 2) only
-   logs a warning. (Dev only: the dev database reset runs between the pending-row check and the
+   only logs a warning. (Dev only: the dev database reset runs between the pending-row check and the
    script checks; see below.)
 4. **Schema:** the schema files, the Clerk access and the settings row (`_setting:current`: the
    environment's name), one step.

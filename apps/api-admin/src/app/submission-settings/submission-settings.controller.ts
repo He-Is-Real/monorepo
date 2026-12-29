@@ -167,7 +167,7 @@ const missing = () =>
     HttpStatus.NOT_FOUND,
     'not_found',
     'Not found',
-    'The settings record is missing (data script 0006 writes it).',
+    'The settings record is missing (data script 0001 writes it).',
   );
 
 /**

@@ -50,8 +50,8 @@
 //   agreements and hearts in api-user's shape (a session starting `export-fails` gets 503).
 // - Hearts (M2): `PUT`/`DELETE /v1/account/favourites/{storyId}` and `GET /v1/account/favourites`
 //   (a page of cards, or `?storyId=…` for "which of these are hearted"). Cards come from the
-//   stub api-public-read (STUB_PUBLIC_URL, `/__test/cards`), as the real one reads publicStory,
-//   so a story hidden there leaves the list too.
+//   stub api-public-read (STUB_PUBLIC_URL, `/__test/cards`), as the real one reads the
+//   published stories, so a story hidden there leaves the list too.
 // - api-admin's legal texts (plan 4e), on the same port for the stub (web's API_ADMIN_URL points
 //   here; the real ones are two services): `GET /v1/admin/legal-documents/{document}/versions` and
 //   `POST …/versions` (`{ version, content }`), Admin and above only (sessions starting `admin` are
@@ -59,7 +59,7 @@
 //   checked like the real one (409 `document_changed` unless `version` is the next number) and
 //   kept per session.
 // - api-admin's submission limits: `GET`/`PUT /v1/admin/submission-settings`, Admins
-//   only, kept per session from data 0006's values; a save is checked like the real one (bounds,
+//   only, kept per session from data 0001's values; a save is checked like the real one (bounds,
 //   minimum ≤ maximum, 428 without If-Match, 412 unless it's the version read).
 // - api-admin's themes (themes plan v3): `GET`/`PUT /v1/admin/themes`, Admins only, kept per
 //   session from a small catalogue (Topics, Feelings, Journeys and Other, with story counts); a
@@ -267,7 +267,7 @@ const SETTING_BOUNDS = {
   rejectedRetentionDays: { min: 7, max: 3650 },
   editingRetentionDays: { min: 7, max: 3650 },
 };
-/** Session → `{ version, changedBy, settings }`, starting from data 0006's values. */
+/** Session → `{ version, changedBy, settings }`, starting from data 0001's values. */
 const settingsState = new Map();
 const settingsFor = (session) => {
   if (!settingsState.has(session))

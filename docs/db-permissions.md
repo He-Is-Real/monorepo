@@ -446,7 +446,7 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   api-admin's login creates them, only the next number (`legal_version_number`), and with
   `publishedBy` (`legal_published_by`; system users may omit it). Nobody changes or deletes one,
   the migrator included (`<table>_kept`): a mistake is fixed with a new version. Data 0002 seeds
-  version 0 where none exists.
+  version 0.
 - **Pointers** `user.termsOfUse`, `user.testimonyConsent`, `story.socialMediaSharingConsent`, each
   with its `…AgreedAt` (the database's time). `fn::legal::check_pointer`: only the person's own
   session moves one (`agreement_not_own`), only to the latest version
@@ -615,7 +615,7 @@ ones are relied on by the schema and caught only by review.
 - In a person's session, a projection aliased `id` (`<string> id AS id`) changed what `id` meant to
   the other fields of a query with subqueries and ORDER BY: api-user's story reads alias it
   `storyRef`. ORDER BY needs the ordered field selected under its own name.
-- `REMOVE USER` doesn't end that user's open sessions: the cutover is a restart
+- `REMOVE USER` doesn't end that user's open sessions: a restart does
   (`infra/k8s/surrealdb/README.md`). (`migration`)
 
 **Fields and values**

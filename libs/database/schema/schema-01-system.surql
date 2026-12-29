@@ -20,7 +20,7 @@
 -- One row per data script, written by the runner in the script's own transaction (so a failed
 -- script leaves no row). checksum = sha256 of the file: an applied script that changes later
 -- fails the migration (write a new script instead).
-DEFINE TABLE OVERWRITE _migration SCHEMAFULL PERMISSIONS NONE; -- id = _migration:`0001-seed-dpa-v1`
+DEFINE TABLE OVERWRITE _migration SCHEMAFULL PERMISSIONS NONE; -- id = _migration:`0001-submission-settings`
 DEFINE FIELD OVERWRITE appliedAt ON _migration TYPE datetime VALUE $before OR time::now() READONLY;
 DEFINE FIELD OVERWRITE checksum  ON _migration TYPE string ASSERT string::len($value) = 64 READONLY;
 -- Fencing token (migrate.py): each run takes the next token; every mutating step checks it is

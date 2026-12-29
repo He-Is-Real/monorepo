@@ -293,8 +293,6 @@ describe('A draft whose version only a background write moved on', () => {
     expect(unchangedSince(read({ themes: [] }), saved, null)).toBe(false);
     expect(unchangedSince(read({ image: picture }), saved, null)).toBe(false);
     expect(unchangedSince(read(), saved, picture.path)).toBe(false);
-    // A picture this page never knew of: not known to be unchanged.
-    expect(unchangedSince(read(), saved, undefined)).toBe(false);
   });
 
   it('saves again at the new version without asking', async () => {

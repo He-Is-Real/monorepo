@@ -1058,7 +1058,7 @@ const handler = (mode) => (req, res) => {
     res.writeHead(204);
     return res.end();
   }
-  // For the stub api-user (stub-api-user.mjs), as api-user reads publicStory: every story this
+  // For the stub api-user (stub-api-user.mjs), as api-user reads the published stories: every story this
   // port has public now, listed or not, as cards.
   if (url.pathname === '/__test/cards')
     return json(res, 200, {
