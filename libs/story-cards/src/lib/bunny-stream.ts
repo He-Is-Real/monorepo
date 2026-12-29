@@ -175,7 +175,10 @@ export class BunnyStreamApi implements BunnyStream {
   ): Promise<number | null> {
     if (!VIDEO_ID.test(id)) return null;
     let res: Response;
-    let body: { data?: { originals?: unknown } | null } | null;
+    let body: {
+      success?: unknown;
+      data?: { originals?: unknown } | null;
+    } | null;
     try {
       res = await this.call(
         'GET',
@@ -191,8 +194,11 @@ export class BunnyStreamApi implements BunnyStream {
     if (!res.ok && res.status !== 429 && res.status < 500) {
       throw new Error(`Bunny Stream storage answered ${res.status}`);
     }
-    const bytes = body?.data?.originals;
-    return typeof bytes === 'number' && bytes > 0 ? bytes : null;
+    // An answer that says it failed has no size, whatever else it holds.
+    const bytes = body?.success === false ? null : body?.data?.originals;
+    return Number.isSafeInteger(bytes) && (bytes as number) > 0
+      ? (bytes as number)
+      : null;
   }
 
   async deleteVideo(id: string): Promise<void> {

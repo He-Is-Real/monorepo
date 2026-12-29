@@ -958,10 +958,8 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   A Stream video has no storage folder to remove (the empty-folder issue is the images zone's).
 
 - **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`
-  (up to 10 hours) and binds only the video, so a late upload stays possible until it ends, and a
-  moderator's approval waits for that (an Admin may approve anyway). api-user signs no new link
-  once the story is submitted. Submit needs the file to have arrived at Bunny and checks its size; its
-  real length is judged when the media check reports it (REQ-MOD-162).
+  (up to 10 hours), and a moderator's approval waits for that (an Admin may approve anyway).
+  api-user signs no new link once the story is submitted.
 - **An unfinished upload dropped:** Bunny drops an unfinished upload once the link it began with
   ends; a newer link carries it on only before then (tested at Bunny, 29 December 2026). It also
   drops one after about 48 hours without activity. The upload page starts the file again from the

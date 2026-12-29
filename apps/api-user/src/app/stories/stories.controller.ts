@@ -384,6 +384,8 @@ export class StoriesController {
         });
       }
     };
+    // One time budget for the whole request, retries too: the page gives up after 30 s.
+    const askSizeUntil = Date.now() + 15_000;
     const result = await this.people
       .run(
         req,
@@ -402,7 +404,7 @@ export class StoriesController {
               ),
             },
             async () => {
-              await this.uploads.checkBeforeSubmit(session, sid);
+              await this.uploads.checkBeforeSubmit(session, sid, askSizeUntil);
               await checkNotBlocked();
             },
             // Plan 4e: the sharing box ticked at the end of the upload is recorded in the

@@ -60,12 +60,17 @@ export class SubmitFileChecks {
     private readonly pictureArrived: (path: string) => void,
   ) {}
 
-  async check(person: SurrealQueryable, id: string): Promise<void> {
+  /** `until`: when to stop asking Bunny again for the real size (real-size.ts). */
+  async check(
+    person: SurrealQueryable,
+    id: string,
+    until: number,
+  ): Promise<void> {
     const draft = await this.store.draft(person, id);
     if (draft.imagePath) await this.checkPicture(person, draft.imagePath);
     if (draft.primaryFormat === 'written') return;
     if (!this.bunny) throw uploadsUnavailable();
-    await this.checkRecording(person, draft, this.bunny);
+    await this.checkRecording(person, draft, this.bunny, until);
   }
 
   /** A video or audio story's file: arrived, readable, within the limits. */
@@ -73,6 +78,7 @@ export class SubmitFileChecks {
     person: SurrealQueryable,
     draft: DraftMedia,
     bunny: BunnyStream,
+    until: number,
   ): Promise<void> {
     const notUploaded = () =>
       new ConflictException({
@@ -93,7 +99,7 @@ export class SubmitFileChecks {
         message: `We couldn’t read that ${draft.primaryFormat} file. Please upload it again, or try another file.`,
       });
     }
-    await this.checkWithinLimits(person, draft, grant, video, bunny);
+    await this.checkWithinLimits(person, draft, grant, video, bunny, until);
   }
 
   /**
@@ -109,10 +115,11 @@ export class SubmitFileChecks {
     grant: RecordedFile,
     video: StreamVideo,
     bunny: BunnyStream,
+    until: number,
   ): Promise<void> {
     const limits = await this.store.limits(person);
-    const maxBytes =
-      grant.format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
+    const most = (now: typeof limits) =>
+      grant.format === 'audio' ? now.audioMaxBytes : now.videoMaxBytes;
     const seconds =
       grant.recordingSeconds ??
       Math.max(
@@ -123,7 +130,7 @@ export class SubmitFileChecks {
     const recorded = grant.pictureVideo
       ? (grant.recordingBytes ?? 0)
       : grant.sizeBytes;
-    if (recorded > maxBytes) {
+    if (recorded > most(limits)) {
       throw overLimit(draft.primaryFormat, 'bigger', 'smaller');
     }
     if (grant.tooLong || seconds > limits.mediaMaxSeconds) {
@@ -131,7 +138,9 @@ export class SubmitFileChecks {
     }
     if (grant.pictureVideo) return;
     const videoId = draft.videoId as string;
-    const bytes = await realSize(bunny, videoId, draft.primaryFormat);
+    const bytes = await realSize(bunny, videoId, draft.primaryFormat, until);
+    // Bunny may have taken seconds: the limit in force now, not the one read before.
+    const maxBytes = most(await this.store.limits(person));
     if (bytes > maxBytes) {
       currentEvent()?.set({
         upload: { video_id: videoId, bytes, max_bytes: maxBytes },

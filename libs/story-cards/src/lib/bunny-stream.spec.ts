@@ -57,10 +57,24 @@ it.each([
 );
 
 it.each([
-  ['the size', () => Response.json({ data: { originals: 113037 } }), 113037],
+  [
+    'the size',
+    () => Response.json({ success: true, data: { originals: 113037 } }),
+    113037,
+  ],
   [
     'nothing measured yet',
-    () => Response.json({ data: { originals: 0 } }),
+    () => Response.json({ success: true, data: { originals: 0 } }),
+    null,
+  ],
+  [
+    'an answer that says it failed',
+    () => Response.json({ success: false, data: { originals: 113037 } }),
+    null,
+  ],
+  [
+    'a size that isn’t a whole number',
+    () => Response.json({ success: true, data: { originals: 1.5 } }),
     null,
   ],
   ['too many calls', () => new Response(null, { status: 429 }), null],

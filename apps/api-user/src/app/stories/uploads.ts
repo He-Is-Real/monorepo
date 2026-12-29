@@ -374,8 +374,12 @@ export class Uploads {
   }
 
   /** SubmitStory's checks on the story's files (submit-file-checks.ts). */
-  checkBeforeSubmit(person: SurrealQueryable, id: string): Promise<void> {
-    return this.submitChecks.check(person, id);
+  checkBeforeSubmit(
+    person: SurrealQueryable,
+    id: string,
+    until: number,
+  ): Promise<void> {
+    return this.submitChecks.check(person, id, until);
   }
 
   private remember(path: string) {
