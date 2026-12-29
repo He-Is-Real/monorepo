@@ -1273,7 +1273,7 @@ test.describe('moderation', () => {
     ],
     ['video', null, null],
   ] as const) {
-    test(`putting back a rejected story ${reason ? `whose ${format} file is ${reason} says it was sent back automatically` : 'whose new state can’t be read confirms only the step'} (REQ-MOD-167, REQ-MOD-186)`, async ({
+    test(`putting back a rejected story ${reason ? `whose ${format} file is ${reason} says it was sent back automatically` : 'whose new state can’t be read confirms only the step'} (REQ-MOD-167, REQ-MOD-186, REQ-MOD-187)`, async ({
       page,
     }) => {
       await useSession(page, fresh('moderator-put-back'));

@@ -115,7 +115,7 @@ paths:
 
         For a `ready` file that is the person's own upload (not a picture video), the writer first asks
         Bunny for its real size and saves it in the same write (`storyFile.realSizeBytes`; RM1, Joel,
-        2026-12-29). When Bunny gives none, nothing is written and it counts as the job's failure
+        2026-12-29). When Bunny gives none, the answer isn't saved and it counts as the job's failure
         (`bunny_size_missing` or `bunny_refused`; reply as `/failed`'s). A picture video gets its
         recording's saved size. 503 with Bunny off.
 
@@ -135,10 +135,10 @@ paths:
           (`storyFile.checkedAt`). Nothing is written to the file.
         - `applied`: every fact is written with `checkedAt` = when this call arrived. `ready` sets
           `processing` and, for a video, its width, height, length and Bunny's thumbnail; for an audio
-          file only its length (its picture comes from the default-picture step). `encoding` sets
+          file only its length and real size (its picture comes from the default-picture step). `encoding` sets
           `processing` to `processing`. The database then hides an approved story whose file isn't
-          ready and shows it again when the same file is. When a `ready` answer's length or the
-          real size is over the owner's limit and the story waits for review, the database instead sets `processing` to
+          ready and shows it again when the same file is. When the file's length or
+          real size, once known, is over the owner's limit and the story waits for review, the database instead sets `processing` to
           `failed` and sends the story back to its owner (TL1, RM1, Joel, 2026-12-29); the row keeps
           its length when it was too long, and only its real size when it was too big. A rejected story's file is `failed` too, and the
           story stays rejected. The outcome is still `applied`, no `render` or `transcribe` job opens, and no later answer

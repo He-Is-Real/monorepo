@@ -1334,7 +1334,7 @@ DEFINE FUNCTION OVERWRITE fn::story::draft_expired($story: record<story>) {
 -- still be used (fn::upload::links_expire_after), then the whole row (TC19). A failed delete
 -- keeps the row for the next night, so one detached a day or two ago means the clean-up is failing.
 -- Fields: storyVersion: the `If-Match` the command was given: the event refuses another (412).
--- sizeBytes / durationSeconds: what the browser declared (the TUS link binds neither); the
+-- sizeBytes / durationSeconds: what the browser declared; the
 -- limits are checked on them here and again at submit, with Bunny's own length once it has one and
 -- the real size. realSizeBytes: the real size, from processing.
 -- width/height: a picture's real size (1:3..3:1), from the person's browser; a video's (and

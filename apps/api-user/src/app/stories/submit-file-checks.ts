@@ -107,8 +107,7 @@ export class SubmitFileChecks {
   /**
    * The file within the limits in force now (`409 media_over_limit`): its size first, so a file both
    * too big and too long is called too big, as the database calls it (fn::media::over_limit); then
-   * the longest of the lengths known: declared, stored, and Bunny's now (a longer file may have been
-   * sent since the stored one). A file already found over a limit is refused for that same reason.
+   * the longest of the lengths known: declared, stored, and Bunny's now. A file already found over a limit is refused for that same reason.
    * An audio story's picture video is judged by its recording's length and size alone: Bunny may
    * round the video up past a limit the recording is within, and its picture adds to its size.
    */
@@ -158,7 +157,10 @@ export class SubmitFileChecks {
     const bytes = grant.pictureVideo
       ? (grant.recordingBytes ??
         (await this.recordingBytes(person, draft, bunny, until)))
-      : await realSize(bunny, videoId, draft.primaryFormat, until);
+      : Math.max(
+          grant.sizeBytes,
+          await realSize(bunny, videoId, draft.primaryFormat, until),
+        );
     // Read after Bunny answered, which may have taken seconds: the limit in force now.
     const maxBytes = await most();
     if (bytes > maxBytes) {

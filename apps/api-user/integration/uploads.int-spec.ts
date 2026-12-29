@@ -49,6 +49,8 @@ class FakeStream implements BunnyStream {
   sizeAnswers: null[] = [];
   /** The videos whose file's size was asked. */
   readonly sizeAsked: string[] = [];
+  /** Runs while a size is being asked for. */
+  whileAsked?: () => Promise<unknown>;
   readonly deleted: string[] = [];
   async createVideo(title: string) {
     const id = randomUUID();
@@ -69,6 +71,7 @@ class FakeStream implements BunnyStream {
   }
   async originalBytes(id: string) {
     this.sizeAsked.push(id);
+    await this.whileAsked?.();
     if (this.sizeAnswers.length) return this.sizeAnswers.shift() ?? null;
     return this.videos.get(id)?.bytes ?? null;
   }
@@ -1078,6 +1081,24 @@ describe('video and audio uploads', () => {
       expect((await submit(who, id, second.version)).status).toBe(200);
     });
   }
+
+  it('a limit lowered while Bunny is asked for the size holds for the declared size too (REQ-SHR-188)', async () => {
+    await person('sil');
+    const { videoMaxBytes } = (await call('GET', '/v1/account/limits', 'sil'))
+      .body.uploads;
+    const id = await draft('sil');
+    const { headers, version } = (await upload('sil', id, 1)).body;
+    bunny.arrived(headers.VideoId, 30, 1_000);
+    bunny.whileAsked = () =>
+      settings({ videoMaxBytes: FILE.fileSizeBytes - 1 });
+    try {
+      const res = await submit('sil', id, version);
+      expect([res.status, res.body.code]).toEqual([409, 'media_over_limit']);
+    } finally {
+      bunny.whileAsked = undefined;
+      await settings({ videoMaxBytes });
+    }
+  });
 
   it('submit asks for the real size again when an answer has none; after three without one nothing is sent, the story stays a draft and can be sent later (REQ-SHR-189, REQ-ERR-034)', async () => {
     await person('sir');
