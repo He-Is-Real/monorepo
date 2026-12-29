@@ -41,7 +41,7 @@
 //   from submit's optional body, in the same idempotent command; never withdrawn). A seeded video
 //   or audio story has its `videoId`, `uploaded: true` if its file arrived, and `processing:
 //   'ready'` once Bunny has processed it: then `GET` of that one story signs the owner's preview
-//   (M3 plan PR 2). Erasure (PR 11):
+//   (M3 plan PR 2), with its seeded `transcript`, if any. Erasure (PR 11):
 //   `DELETE /v1/account` erases the session: its token gets 401 afterwards.
 //   The database's "agree first" (plan 4e) applies to story writes, uploads and hearts: 403
 //   `terms_agreement_required` / `testimony_consent_required`.
@@ -1692,6 +1692,8 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     // stub doesn't renew uploads), or for a rejected story its decision (`decidedAt`, seeded).
     deletesAt: deletesAt(st),
     socialMediaSharingConsent: st.socialMediaSharingConsent ?? null,
+    // GetStory only (REQ-TRN-026): a seeded story's `transcript`.
+    ...(own ? { transcript: st.transcript ?? null } : {}),
   };
 }
 

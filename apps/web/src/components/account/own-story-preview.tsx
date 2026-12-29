@@ -24,7 +24,8 @@ type Read = { story: MyStory } | { gone: true };
  * only they can see it, and no heart, share or related stories. Read from api-user in the browser
  * with their own token: GetStory answers only the owner (404 for anyone else), with their
  * video or audio signed for an hour once Bunny has processed it; until then the player's place
- * says to check back later.
+ * says to check back later. Its transcript shows once it has one and there is a player for its
+ * times to start (REQ-TRN-026).
  */
 export function OwnStoryPreview({ id }: { id: string }) {
   const read = useCallback(
@@ -110,6 +111,7 @@ export function OwnStoryPreview({ id }: { id: string }) {
       <PreviewLater story={story} className="mx-auto mb-6 max-w-measure" />
       <StoryArticle
         story={ownStoryContent(story)}
+        transcript={story.media[0]?.playbackUrl ? story.transcript : null}
         dateLine={
           when ? (
             <>

@@ -8,6 +8,7 @@ import {
   SUBMISSION_SETTINGS_SQL,
   type SubmissionSettings,
 } from '@heisreal/database';
+import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { recordKey } from '@heisreal/http';
 import type { SurrealQueryable } from 'surrealdb';
 import {
@@ -83,6 +84,11 @@ export interface StoryMine {
    */
   socialMediaSharingConsent: Agreement | null;
 }
+
+/** GetStory's answer: the story with the transcript of the file it uses now (REQ-TRN-026). */
+export type StoryMineRead = StoryMine & {
+  transcript: TranscriptParagraph[] | null;
+};
 
 /** The contract's `SubmissionLimits`: what the submit page shows and checks. */
 export interface SubmissionLimits {
@@ -176,6 +182,13 @@ const STORY_FIELDS = `version, slug, title,
   IF currentStatus.action = 'fileUnusable' { currentStatus.unusableFile } AS unusableFile,
   <string> id AS storyRef`;
 
+/**
+ * Read in the person's own session: api-user's login can't read an unpublished file's transcript
+ * (RR17). Up to 200,000 characters, so only GetStory reads it.
+ */
+const TRANSCRIPT_FIELD =
+  'IF mediaFile != NONE { mediaFile.transcript } AS transcript';
+
 const iso = (d: string | null | undefined) =>
   d ? new Date(d).toISOString() : null;
 /**
@@ -208,12 +221,13 @@ export class StoryStore {
   /**
    * GetStory: with the owner's own player and thumbnail links once Bunny has processed the file
    * (M3 plan PR 2, P1b-2: their preview), never in the list; null while it's still processing.
+   * With its file's transcript, once it has one (REQ-TRN-026).
    */
-  async get(id: string): Promise<StoryMine | undefined> {
-    const story = await this.read(id, true);
-    if (!story) return undefined;
-    const { themeRefCount: _, ...mine } = story;
-    return mine;
+  async get(id: string): Promise<StoryMineRead | undefined> {
+    const row = await this.row(id, `${STORY_FIELDS}, ${TRANSCRIPT_FIELD}`);
+    if (!row) return undefined;
+    const [{ themeRefCount: _, ...mine }] = await this.withThemes([row], true);
+    return { ...mine, transcript: row.transcript ?? null };
   }
 
   /**
@@ -223,15 +237,23 @@ export class StoryStore {
    */
   async read(
     id: string,
-    ownMedia = false,
   ): Promise<(StoryMine & { themeRefCount: number }) | undefined> {
+    const row = await this.row(id, STORY_FIELDS);
+    return row && (await this.withThemes([row]))[0];
+  }
+
+  private async row(
+    id: string,
+    fields: string,
+  ): Promise<
+    (RawStory & { transcript?: TranscriptParagraph[] | null }) | undefined
+  > {
     const [rows] = (await runQuery(
       this.person,
-      `SELECT ${STORY_FIELDS} FROM type::record('story', $id) WHERE submitter = $auth`,
+      `SELECT ${fields} FROM type::record('story', $id) WHERE submitter = $auth`,
       { id },
-    )) as [RawStory[]];
-    if (!rows.length) return undefined;
-    return (await this.withThemes(rows, ownMedia))[0];
+    )) as [(RawStory & { transcript?: TranscriptParagraph[] | null })[]];
+    return rows[0];
   }
 
   /** Newest first (by creation, then id); `cursor` = the last row's position. */
