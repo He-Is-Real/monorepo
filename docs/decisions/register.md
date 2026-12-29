@@ -8,6 +8,8 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | J-2026-12-29l | 2026-12-29 | The theme filter has no title of its own; its categories' names are enough | REQ-BRW-093 | in force | chat (Joel: "remove themes title on the story search tag selector. The category titles by themselves are enough") |
 | RM2 | 2026-12-29 | A release keeps its order, servers first, so every new server also works with the old database | WORK-033 | in force | remaining-choices.html (Joel: "RM2 B") |
 | TF2 | 2026-12-29 | The last button of Prepare says "Continue" for a video or audio story, as the title comes next | REQ-SHR-204 | in force | chat (Joel: "Yes continue is better") |
+| RT2 | 2026-12-29 | The light theme's story text changes in the same way | REQ-LOOK-056 | in force | story-text-contrast.html (Joel: "RT2 A") |
+| RT1 | 2026-12-29 | A story's text has the library's normal text colour in the dark theme, not the grey for hints and dates | REQ-LOOK-056 | in force | story-text-contrast.html (Joel: "RT1 A") |
 | J-2026-12-29k | 2026-12-29 | A video or audio story's title has its own step before the upload, with a glowing box | REQ-SHR-003, REQ-SHR-025, REQ-SHR-192, REQ-SHR-193, REQ-SHR-194, REQ-SHR-195 | in force | chat (Joel: "TF1 D as its own step, ensure the box is glowing blue as shown.") |
 | J-2026-12-29j | 2026-12-29 | Admins have no hourly or weekly upload limit | REQ-SHR-190 | in force | chat (Joel: "remove upload frequency rate limits for admins too") |
 | RM5 | 2026-12-29 | Waiting stories turn orange and red on "All" as on their own tab | REQ-MOD-040, REQ-MOD-136, REQ-MOD-174 | in force | remaining-choices.html (Joel: "RM5 A") |

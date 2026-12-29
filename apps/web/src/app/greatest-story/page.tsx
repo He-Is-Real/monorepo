@@ -126,7 +126,7 @@ function PartText({ part, number }: { part: Part; number: number }) {
       <Heading level={2} className="mb-5">
         {part.heading}
       </Heading>
-      <Text as="div" size="story" tone="quiet" className="space-y-5">
+      <Text as="div" size="story" tone="normal" className="space-y-5">
         {part.paragraphs.map((p) => (
           <p key={p}>{p}</p>
         ))}

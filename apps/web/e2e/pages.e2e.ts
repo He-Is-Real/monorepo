@@ -794,6 +794,26 @@ test.describe('story pages and failures the stub can stage', () => {
     await expect(main.getByText('In their words')).toHaveCount(0);
   });
 
+  test('a story and Greatest Story are read in the normal text colour, in light and dark (REQ-LOOK-056)', async ({
+    page,
+  }) => {
+    for (const [scheme, colour] of [
+      ['light', 'rgb(26, 26, 26)'],
+      ['dark', 'rgb(240, 240, 242)'],
+    ] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.goto('/stories/test-story-walking-skeleton');
+      await expect(
+        page.locator('[data-story-text]').getByText(/^This is test text/),
+      ).toHaveCSS('color', colour);
+      await page.goto('/greatest-story');
+      // The first part's own text, not the page's intro.
+      await expect(
+        page.getByRole('main').locator('h2 + div > p').first(),
+      ).toHaveCSS('color', colour);
+    }
+  });
+
   test('every kind of story ends with “Does this resonate?” and its way to Next steps (REQ-BRW-092)', async ({
     page,
   }) => {
