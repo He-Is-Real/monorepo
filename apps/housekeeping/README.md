@@ -74,8 +74,10 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
     up on our side (never Bunny's final failure: that story went back to its owner) and has none
     open, while the file has given up at most 3 times (`fn::media::our_problem`): a new check on
     up to 3 nights. After that the moderators' list shows "a problem on our side" (a story off the
-    site stays off, and is never deleted automatically). It sends nothing: the 18:00 resend
-    sends the job that evening.
+    site stays off, and is never deleted automatically). It also opens one, on any night
+    and not counted as a try, for such a story's file that is still `processing` when its newest
+    job ended in an answer over 4 hours ago and none is open: Bunny's last notice was lost
+    (REQ-MOD-168). It sends nothing: the 18:00 resend sends the job that evening.
 11. **`old-media-jobs`**: deletes media jobs 30 days after they ended, except those
     `fn::media::job_kept` keeps: every job of a story waiting for review or taken off the site by
     the system (Joel 2026-11-14: they go 30 days after it is decided, shown again or

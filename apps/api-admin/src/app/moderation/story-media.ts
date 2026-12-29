@@ -184,8 +184,8 @@ export class StoryMedia {
    * they can (SB43; also "approve anyway", which can't get past it, and "show again"):
    * - a file isn't the one the review page showed, is being processed again, or has no fingerprint
    *   here or in the review: `412 stale_version`, after which the page reads the story again;
-   * - a person's video whose picture at Bunny isn't the one recorded at send (a picture from an
-   *   earlier send that timed out, or another tab): `409 picture_changed_at_bunny`;
+   * - a person's video whose picture at Bunny isn't the one recorded (a picture that
+   *   reached Bunny late): `409 picture_changed_at_bunny`;
    * - Bunny down, too slow ({@link DEFAULT_PICTURE_CHECK_MS}), refusing, or without the video:
    *   `502 bunny_unavailable` (the page says which file, and why); never approved unchecked.
    * Bunny Stream or the images zone off here (no key): a local run or test skips its files' check,

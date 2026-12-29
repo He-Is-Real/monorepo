@@ -31,7 +31,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   the tidy-up skips them; once that ends, the next run deletes those already over
  *   30 days. The database lets housekeeping delete only those (mediaJob's permissions,
  *   schema-04-stories.surql), so the query only picks;
- * - the nightly new check of a waiting story whose newest job gave up on our side (Part 1a).
+ * - the nightly new check of a waiting story whose newest job gave up on our side (Part 1a), or
+ *   whose video host's last notice never came.
  * Job ids are ULIDs: no personal data, so the logs carry them.
  */
 
@@ -473,6 +474,23 @@ function resendAllEvent(
 }
 
 /**
+ * How long after a file's newest job ended its next notice counts as lost: Bunny tries a notice
+ * again for about 4 hours (docs/runbooks/media.md, "Media ready").
+ */
+const NOTICE_OVERDUE = '4h';
+
+/**
+ * What makes the file `$f` due, for finding it and again when its check opens. `KEEPS`: it is still
+ * its story's file, and the story still waits or was taken off by the system. `LET_JOBS` and
+ * `OVERDUE`: its newest job ended in an answer over {@link NOTICE_OVERDUE} ago, with none open.
+ */
+const KEEPS = `$f.story.mediaFile = $f AND fn::story::keeps_media_jobs($f.story)`;
+const LET_JOBS = `LET $jobs = (SELECT outcome, doneAt, queuedAt FROM mediaJob WHERE file = $f
+      AND kind != 'transcribe' ORDER BY queuedAt DESC);`;
+const OVERDUE = `($jobs != [] AND $jobs.all(|$j| $j.doneAt != NONE)
+      AND $jobs[0].outcome != 'gave_up' AND $jobs[0].doneAt < time::now() - ${NOTICE_OVERDUE})`;
+
+/**
  * Part 1a (Joel, 2026-11-10): the video or audio files of stories waiting for review, or taken off
  * the site by the system (Joel, 2026-11-14; fn::story::keeps_media_jobs), whose
  * newest job gave up for a reason of ours (never Bunny's final failure: that file is failed and
@@ -481,21 +499,49 @@ function resendAllEvent(
  * from the jobs that gave up (few, and kept while they count), the longest-stuck first; the file
  * must still be its story's video or audio. Housekeeping never reads a waiting story's status
  * entry (block list), so fn::story::waiting tells it. A story a moderator hid isn't re-checked.
+ *
+ * After them, the same stories' files still `processing` whose newest job ended in an answer over
+ * {@link NOTICE_OVERDUE} ago, with none open (`unheard`): Bunny was still encoding, or its picture
+ * video never came, and no later notice opened a job. Such a check is no retry of a failure: it
+ * counts as no give-up, so it is never the file's last. The one asked about longest ago goes first,
+ * so a file Bunny never finishes can't keep the others out of a full night's list.
  */
-const OUR_GIVE_UPS = `LET $files = array::distinct((SELECT file, doneAt FROM mediaJob
-    WHERE outcome = 'gave_up' ORDER BY doneAt ASC).file);
-  RETURN $files.filter(|$f| $f.story.mediaFile = $f
-      AND fn::story::keeps_media_jobs($f.story)
-      AND fn::media::our_problem($f).retry)
-    .slice(0, $limit).map(|$f| {
-      video: record::id($f),
-      last: array::len(SELECT VALUE id FROM mediaJob WHERE file = $f AND outcome = 'gave_up')
-        >= fn::media::nightly_retries()
-    });`;
+const OUR_GIVE_UPS = `LET $gaveUp = array::distinct((SELECT file, doneAt FROM mediaJob
+    WHERE outcome = 'gave_up' ORDER BY doneAt ASC).file)
+  .filter(|$f| ${KEEPS} AND fn::media::our_problem($f).retry)
+  .map(|$f| {
+    video: record::id($f),
+    last: array::len(SELECT VALUE id FROM mediaJob WHERE file = $f AND outcome = 'gave_up')
+      >= fn::media::nightly_retries()
+  });
+  LET $unheard = (SELECT VALUE id FROM storyFile WHERE processing = 'processing'
+      AND format IN ['video', 'audio'] AND story.mediaFile = id)
+  .filter(|$f| ${KEEPS})
+  .map(|$f| {
+    ${LET_JOBS}
+    RETURN { video: record::id($f), last: false, asked: $jobs[0].doneAt, due: ${OVERDUE} };
+  })
+  .filter(|$u| $u.due);
+  RETURN array::concat($gaveUp, (SELECT * FROM $unheard ORDER BY asked ASC)).slice(0, $limit);`;
+
+/**
+ * Opens the check, unless the file is no longer due: its owner may have started editing, or another
+ * check may have opened or answered, since {@link OUR_GIVE_UPS} found it. One transaction; the job's
+ * write is serialised with every other write for that person (mediaJob_rules).
+ */
+const OPEN_IF_DUE = `BEGIN TRANSACTION;
+  LET $f = type::record('storyFile', $video);
+  ${LET_JOBS}
+  LET $due = ${KEEPS} AND (fn::media::our_problem($f).retry
+    OR ((SELECT VALUE processing FROM ONLY $f) = 'processing' AND ${OVERDUE}));
+  LET $opened = IF $due { fn::media::queue_job($f, 'check', 'resent') };
+  RETURN $opened != NONE;
+  COMMIT TRANSACTION;`;
 
 /**
  * Our own give-ups on a waiting story (Part 1a; Joel, 2026-11-10): "the nightly housekeeping opens
- * a new check for a waiting story whose newest check gave up, for up to 3 nights"; and the same
+ * a new check for a waiting story whose newest check gave up, for up to 3 nights"; one whose last
+ * notice was lost, each night until it is answered (REQ-MOD-168); and the same
  * for a published story the site took off itself (2026-11-14), which stays off the site
  * after the third night while its owner keeps seeing "We're fixing your video". It opens a
  * check of the story's file (reason `resent`, the only job housekeeping may open) and sends
@@ -521,15 +567,11 @@ export const ourGiveUpsTask: Task = {
     if (ctx.dryRun) return result;
     for (const { video, last } of picked) {
       try {
-        await retryOnConflict(
-          () =>
-            runQuery(
-              ctx.db,
-              `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'resent')`,
-              { video },
-            ),
+        const results = await retryOnConflict(
+          () => runQuery(ctx.db, OPEN_IF_DUE, { video }),
           { record: `storyFile:${video}` },
         );
+        if (!results.includes(true)) continue;
         result.deleted.push(video);
         // This night's check is the file's last (its third nightly retry): the shared ERROR
         // line says so once it is open. A rerun the same night doesn't pick the file again (it

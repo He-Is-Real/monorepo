@@ -507,6 +507,7 @@ export class ModerationController {
           status: e.status,
           actor: e.actor,
           comment: or(e.comment),
+          unusableReason: or(e.unusableReason),
           staffEmail: e.actor === 'moderator' ? or(e.staffEmail) : null,
           at: iso(e.at),
         })),

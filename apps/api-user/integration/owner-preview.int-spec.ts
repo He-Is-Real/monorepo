@@ -188,6 +188,7 @@ describe('my story: my own preview links', () => {
       status: 'pending',
       mediaProblem: null,
       unusableFile: null,
+      unusableReason: null,
     });
 
     // Bunny failed it for good (the result writer's write).
@@ -201,6 +202,7 @@ describe('my story: my own preview links', () => {
       status: 'editing',
       mediaProblem: 'unusable',
       unusableFile: 'recording',
+      unusableReason: 'unreadable',
     });
     const list = await get('/v1/account/stories', 'bob');
     expect(

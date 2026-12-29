@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-162
+Next id: REQ-MOD-169
 
 ## Contents
 
@@ -28,7 +28,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-006** The system allows each step only to its own people: the owner sends (from editing) and starts editing with Edit (from pending, approved or hidden). [R6]
 - **REQ-MOD-007** A Moderator or Admin approves, sends back or rejects a pending story, and hides an approved one. [R6]
 - **REQ-MOD-148** No step other than those in REQ-MOD-006 to REQ-MOD-008 and the overturns below is possible: a rejected story is never hidden, shown again or rejected again. [OV-2]
-- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used. [R6]
+- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used or is too long (REQ-MOD-162). [R6]
 - **REQ-MOD-149** When the site itself hides a story, the hide records why. [J-2026-10-23-DB]
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
@@ -85,7 +85,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-051** Until the video host has processed a video or audio file, the page says it is still being processed instead of playing it. [J-2026-11-09-MOD]
 - **REQ-MOD-052** While a review page is open, it checks every minute, and when the tab comes back into view, whether the story changed; if so it says "This story changed while you had it open." with "Reload to see it". [J-2026-11-10-MOD]
 - **REQ-MOD-053** After that notice the decision buttons stay disabled until the Moderator reloads; the page never replaces itself, so a note being typed stays in its box. [J-2026-11-10-MOD]
-- **REQ-MOD-054** When the system sends a story back because its file can't be used, it moves from "Waiting for review" to "Being edited", and its history shows "Sent back automatically: the video couldn't be processed" ("the recording" for audio). [J-2026-11-10-MOD]
+- **REQ-MOD-054** When the system sends a story back because its file can't be used, it moves from "Waiting for review" to "Being edited". Its history shows "Sent back automatically: the video couldn't be processed" ("the recording" for audio). [J-2026-11-10-MOD]
 
 ## Decisions
 
@@ -107,7 +107,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-068** On a taken-down story, whoever took it down (a Moderator, or the site while its video or audio can't play), a Moderator or Admin chooses Show again, Send back (with a note) or Reject (with a note). [OV-2]
 - **REQ-MOD-070** For a story the site took down, Show again waits until its video plays again. [OV-2]
 - **REQ-MOD-071** On a rejected story, a Moderator or Admin chooses Approve (publish it), Send back (with a note) or "Put back in the waiting list". [OV-1]
-- **REQ-MOD-072** "Put back in the waiting list" returns the story to "Waiting for review" unchanged, with no note, as its own step in the history, for any Moderator to decide again. [OV-1]
+- **REQ-MOD-072** "Put back in the waiting list" returns the story to "Waiting for review" unchanged, with no note, as its own step in the history, for any Moderator to decide again. REQ-MOD-167 is the one exception. [OV-1]
 - **REQ-MOD-073** Approving a rejected story runs every check a first approval does (the media, the picture at the video host, the owner's story consent); Approve anyway stays Admin only. [OV-1]
 - **REQ-MOD-075** When a decision is overturned, the owner sees the new state and only the latest note, as with any decision, and no email is sent. [OV-4]
 - **REQ-MOD-076** A re-approved story keeps its place in newest first (REQ-BRW-088); a story rejected while waiting was never published, so it is published the day it is approved. [OV-5]
@@ -124,6 +124,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-086** A story can't be approved until every upload is processed and its size and length are known. [M1-A2]
 - **REQ-MOD-146** A story can't be approved unless the person who sent it has agreed to a testimony consent, of any version. [J-2026-11-01-DB]
 - **REQ-MOD-152** A video story can't be approved until the picture shown for its video is the story's current picture. [J-2026-11-06-SHR]
+- **REQ-MOD-165** A video story with no picture can't be approved until the video host's own frame is recorded for it; Approve anyway doesn't skip this. [TL2]
 - **REQ-MOD-155** An audio story counts as ready, and can be approved, only once its picture video is ready and made from the story's current picture. [DEC-1B]
 - **REQ-MOD-088** While the story's video, audio file or picture could still be replaced through its upload link, a Moderator can't approve, and is told the time from which they can. [DEC-5]
   Why: what the Moderator watched is what gets published.
@@ -133,9 +134,9 @@ Next id: REQ-MOD-162
 - **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, has no transcript (REQ-TRN-015) or could still be replaced through its upload link; the approval records that they skipped the wait. [MA4]
 - **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only to an Admin, after Approve or Show again was refused for a wait REQ-MOD-091 names; for the upload link's wait it also says the file could still be replaced until the time shown. [MA4]
 - **REQ-MOD-093** The waits, the transcript's too (REQ-TRN-015), hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
-- **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
+- **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded for the story. [TL2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
-- **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
+- **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [TL2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
 - **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown, and the page says which file couldn't be checked and why (REQ-ERR-051). [MDF2]
 - **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]
@@ -149,9 +150,15 @@ Next id: REQ-MOD-162
 
 - **REQ-MOD-100** When the video host reports "failed to process" for a story's file, the owner is told at once; there is no automatic re-encode. [RE-1]
 - **REQ-MOD-102** At that same moment, the system sends a story that is waiting for review, published, or off the site back to its owner with a "file unusable" history step: "Needs a new file". [G2]
+- **REQ-MOD-162** When the video host reports a length over the owner's limit in force then, the system sends a story that is waiting for review back to its owner. A published or hidden story is never sent back for its length. [TL1]
+- **REQ-MOD-166** When the video host reports such a length for a rejected story's file, the file can't be used but the story stays rejected. Nobody can approve it, and Approve anyway doesn't skip this. [TL1]
+- **REQ-MOD-167** When a Moderator or Admin puts a rejected story back in the waiting list and its file can't be used or is too long, the system sends it back to its owner at once, with why (REQ-MOD-163). [TL1]
+- **REQ-MOD-163** A story sent back automatically records why, "unreadable" or "too long", for its owner and Moderators. For too long, its history shows "Sent back automatically: the video is longer than we can take" ("the recording" for audio). [TL1]
+- **REQ-MOD-164** A file found too long stays unusable, whatever the video host reports later: the owner can send the story again only with another file. [TL1]
 - **REQ-MOD-105** When a picture video made on the site's default background, with no picture, can't be used, the owner is told it was their recording. [G17]
 - **REQ-MOD-106** Every other give-up counts as a problem on our side, never the owner's fault, including a video the video host has lost. [P1a-4]
 - **REQ-MOD-107** For a story waiting for review whose newest check gave up, the nightly clean-up checks its file again, for up to 3 nights. [P1-9]
+- **REQ-MOD-168** When a story REQ-MOD-107 or REQ-MOD-109 covers still has its file being processed over 4 hours after the last check ended, the nightly clean-up checks it again, each night until the video host has finished. These checks don't count towards the 3 nights. [J-2026-12-29e]
 - **REQ-MOD-108** After those 3 nights, the moderators' list shows "Can't be reviewed yet: a problem on our side" on the story, an error line is logged for a developer, and the owner keeps seeing "Waiting for review". [P1-9]
 - **REQ-MOD-109** The same nightly retry covers a published story the site took off itself (for example while the video host has lost its video), never one a Moderator hid: up to 3 nights, then it stays off the site. [P1-5]
 - **REQ-MOD-110** After those 3 nights the owner keeps seeing "We're fixing your video", and the moderators' list shows "A problem on our side" on the story. [P1-5]

@@ -22,6 +22,7 @@ import { withCaptions } from './captions';
 import {
   answerFailed,
   answerJob,
+  answerReady,
   type AnswerOutcome,
   type AnswerResult,
   failJob,
@@ -67,9 +68,9 @@ export class MediaJobsController {
   ) {}
 
   /**
-   * The answer to a check job: the file's facts and the job's end, in one transaction. A ready
-   * video's picture is left alone: api-user set it at Bunny when the story was sent (Joel,
-   * 2026-11-17).
+   * The answer to a check job: the file's facts and the job's end, in one transaction. For a
+   * ready video of a sent story, Bunny shows the story's picture first ({@link answerReady}; 503
+   * with Bunny off).
    * Part 1a: a "failed" answer is believed only once Bunny tells the writer the same
    * ({@link answerFailed}); the writer then records the file as unusable at once (no
    * automatic re-encode). 503 with Bunny off: the worker tries again later.
@@ -99,18 +100,19 @@ export class MediaJobsController {
   ): Promise<{ outcome: AnswerOutcome | 'gave_up' } | FailureReply> {
     const bunny = this.bunny;
     let result: AnswerResult;
-    if (answer.outcome === 'failed') {
-      if (!bunny) throw new ServiceUnavailableException('Bunny is off');
-      const reply = await answerFailed(
-        this.db,
-        bunny,
-        job,
-        video,
-        arrivedAt,
+    if (answer.outcome === 'failed' || answer.outcome === 'ready') {
+      if (answer.outcome === 'failed' && !bunny) {
+        throw new ServiceUnavailableException('Bunny is off');
+      }
+      const reply = await (
+        answer.outcome === 'ready'
+          ? answerReady(this.db, bunny, job, video, answer, arrivedAt)
+          : answerFailed(this.db, bunny as WriterBunny, job, video, arrivedAt)
       ).catch((err: unknown) => this.refuse(err));
       if (!('render' in reply)) {
-        // Bunny doesn't say failed (yet), or the writer's call to it failed (counted).
-        jobFields({ answer: 'failed', ...failure(reply) });
+        // Bunny doesn't say failed (yet), the story's picture changed meanwhile, or the writer's
+        // call to Bunny failed (counted).
+        jobFields({ answer: answer.outcome, ...failure(reply) });
         return reply;
       }
       result = reply;

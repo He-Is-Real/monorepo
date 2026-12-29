@@ -794,7 +794,7 @@ describe('housekeeping: media jobs', () => {
       const j = await openJob();
       await run(
         migrator,
-        `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+        `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
            height = 1080, lengthSeconds = 60`,
         { video: j.video },
       );
@@ -938,6 +938,185 @@ describe('housekeeping: media jobs', () => {
     ).toEqual([{ retry: false, ours: true, unanswered: false }]);
   });
 
+  it('the nightly run also checks a waiting story’s file again when the video host’s last notice never came: not counted as a retry, and only when nothing else is under way (REQ-MOD-168)', async () => {
+    const waiting = async (processing: string | undefined = 'processing') => {
+      const j = await openJob();
+      await run(
+        pat,
+        `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'sent' }`,
+        { story: j.story },
+      );
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video) SET processing = $processing`,
+        { video: j.video, processing },
+      );
+      return j;
+    };
+    const openChecks = (video: string) =>
+      rows<{ id: string; reasons: string[] }>(
+        migrator,
+        `SELECT <string> record::id(id) AS id, reasons FROM mediaJob
+           WHERE file = type::record('storyFile', $video) AND kind = 'check'
+             AND doneAt = NONE`,
+        { video },
+      );
+    const retried = async () => {
+      expect(await sweep(RUNS.nightly)).toBe(0);
+      return (lastLog('media-retry')?.['ids'] as string[]) ?? [];
+    };
+
+    // The first check found it still encoding (`applied`), and no other notice came.
+    const stranded = await waiting();
+    await ended(stranded.job, 'applied', '5h');
+    // Left alone: asked about only just now, with a job open, ready, or a draft.
+    const justAsked = await waiting();
+    await ended(justAsked.job, 'applied', '1h');
+    const open = await waiting();
+    const done = await waiting('ready');
+    await ended(done.job, 'applied', '5h');
+    const unsent = await openJob();
+    await run(
+      migrator,
+      `UPDATE type::record('storyFile', $video) SET processing = 'processing'`,
+      { video: unsent.video },
+    );
+    await ended(unsent.job, 'applied', '5h');
+
+    // Still encoding every night: no give-up is counted, so it is never the last try.
+    for (let night = 1; night <= 5; night++) {
+      let ids: string[] = [];
+      expect(await retryLimits(async () => (ids = await retried()))).toEqual(
+        [],
+      );
+      expect(ids).toEqual([stranded.video]);
+      const [check] = await openChecks(stranded.video);
+      expect(check.reasons).toEqual(['resent']);
+      // Open now, so another run the same night adds nothing.
+      expect(await retried()).toEqual([]);
+      await ended(check.id, 'applied', '5h');
+    }
+    expect(queue.sent).toEqual([]);
+    expect((await openChecks(open.video)).map((j) => j.id)).toEqual([open.job]);
+    for (const { video } of [justAsked, done, unsent]) {
+      expect(await openChecks(video)).toEqual([]);
+    }
+
+    // Our own give-up afterwards still has all its nights.
+    expect(await retried()).toEqual([stranded.video]);
+    let nights = 0;
+    for (;;) {
+      const [check] = await openChecks(stranded.video);
+      if (!check) break;
+      await ended(check.id, 'gave_up');
+      if ((await retried()).length) nights++;
+    }
+    expect(nights).toBe(3);
+  });
+
+  describe('the nightly re-check, one file at a time', () => {
+    /** A waiting story whose file is still being processed, its check ended `ago`. */
+    const stranded = async (outcome: string, ago: string) => {
+      const j = await openJob();
+      await run(
+        pat,
+        `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'sent' }`,
+        { story: j.story },
+      );
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video) SET processing = 'processing'`,
+        { video: j.video },
+      );
+      await ended(j.job, outcome, ago);
+      return j;
+    };
+    const openCheck = async (video: string) =>
+      (
+        await rows<string>(
+          migrator,
+          `SELECT VALUE <string> record::id(id) FROM mediaJob
+             WHERE file = type::record('storyFile', $video) AND doneAt = NONE`,
+          { video },
+        )
+      )[0];
+    /** Housekeeping's login, with `step` run once between finding the files and opening a check. */
+    const stepBeforeOpening = (step: () => Promise<unknown>) => {
+      let done = false;
+      return {
+        query: (sql: string, vars?: Record<string, unknown>) => ({
+          json: () => ({
+            responses: async () => {
+              if (!done && sql.includes('fn::media::queue_job')) {
+                done = true;
+                await step();
+              }
+              return housekeeping.query(sql, vars).json().responses();
+            },
+          }),
+        }),
+      } as unknown as Surreal;
+    };
+    const lastIds = () => lastLog('media-retry')?.['ids'];
+    afterEach(async () => {
+      // Nothing left due for the next test.
+      await run(
+        migrator,
+        `UPDATE storyFile SET processing = 'ready', thumbnailPath = 'x/thumbnail.jpg',
+           width = 1920, height = 1080, lengthSeconds = 60 WHERE processing = 'processing'`,
+      );
+    });
+
+    it.each(['applied', 'gave_up'])(
+      'opens no check once the owner has started editing, or another check has just answered (last one: %s) (REQ-MOD-107, REQ-MOD-168)',
+      async (outcome) => {
+        const edited = await stranded(outcome, '5h');
+        const db = stepBeforeOpening(() =>
+          run(
+            pat,
+            `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'editStarted' }`,
+            { story: edited.story },
+          ),
+        );
+        expect(await sweep(RUNS.nightly, { db })).toBe(0);
+        expect(await openCheck(edited.video)).toBeUndefined();
+        expect(lastIds()).toEqual([]);
+
+        const answered = await stranded(outcome, '5h');
+        const meanwhile = stepBeforeOpening(async () => {
+          const [{ job: id }] = await rows<{ job: string }>(
+            apiUser,
+            `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'bunny_finished')`,
+            { video: answered.video },
+          );
+          await ended(id, 'applied');
+        });
+        expect(await sweep(RUNS.nightly, { db: meanwhile })).toBe(0);
+        expect(await openCheck(answered.video)).toBeUndefined();
+        expect(lastIds()).toEqual([]);
+      },
+    );
+
+    it('takes the file asked about longest ago first, so none waits behind older ones for ever (REQ-MOD-168)', async () => {
+      const older = await stranded('applied', '6h');
+      const newer = await stranded('applied', '5h');
+      const turns: unknown[] = [];
+      for (let night = 0; night < 4; night++) {
+        expect(await sweep(RUNS.nightly, { maxDeletions: 1 })).toBe(0);
+        const [video] = lastIds() as string[];
+        turns.push(video);
+        // Still encoding: older than the other file's next turn, but asked about later.
+        await ended(await openCheck(video), 'applied', `${290 - night * 10}m`);
+      }
+      expect(turns).toEqual([
+        older.video,
+        newer.video,
+        older.video,
+        newer.video,
+      ]);
+    });
+  });
+
   // Joel, 2026-11-14: the same nightly retry for a published story the site took off itself
   // while its file isn't ready; never for one a moderator hid. After 3 nights it stays off.
   it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid (REQ-MOD-109)', async () => {
@@ -965,7 +1144,7 @@ describe('housekeeping: media jobs', () => {
       const j = await openJob();
       await run(
         migrator,
-        `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+        `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
            height = 1080, lengthSeconds = 60`,
         { video: j.video },
       );
@@ -1071,7 +1250,7 @@ describe('housekeeping: media jobs', () => {
     // As the result writer marks it ready (only a system user may), so it can be approved.
     await run(
       migrator,
-      `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1920,
+      `UPDATE type::record('storyFile', $video) SET processing = 'ready', thumbnailPath = $video + '/thumbnail.jpg', width = 1920,
          height = 1080, lengthSeconds = 60`,
       { video },
     );

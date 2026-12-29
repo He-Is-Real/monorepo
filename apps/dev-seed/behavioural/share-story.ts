@@ -18,8 +18,9 @@ const TEST_CODE = '424242';
 const STREAM_API = `https://video.bunnycdn.com/library/${BUNNY_MEDIA.libraryId}`;
 
 /**
- * How long submitForReview waits for Bunny to read a video's length: its free-tier encoding
- * queue sometimes takes 10 minutes or more to start (seen on 14 December 2026).
+ * How long Bunny may take to process a sent video: its free-tier encoding queue sometimes takes
+ * 10 minutes or more to start (seen on 14 December 2026). For tests that need the video ready;
+ * sending a story never waits for it.
  */
 export const PROCESSING_WAIT_MS = 20 * 60_000;
 
@@ -216,9 +217,9 @@ export async function startVideoStory(
 
 /**
  * From "Uploaded" to "Thank you": one theme, the sharing box left unticked, then "Submit for
- * review" once Bunny has read the video's length.
+ * review" at once, without waiting for Bunny to process the video.
  */
-export async function submitForReview(page: Page, videoId: string) {
+export async function submitForReview(page: Page) {
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Add some details' }),
@@ -234,19 +235,7 @@ export async function submitForReview(page: Page, videoId: string) {
   const sharing = page.locator('[data-sharing-box]').getByRole('checkbox');
   if (await sharing.count()) await expect(sharing).not.toBeChecked();
 
-  // Submit takes the video once Bunny has read its length (otherwise 409 media_processing,
-  // "try again in a minute"), so wait for Bunny to have it, then submit once.
-  await expect
-    .poll(
-      async () =>
-        (
-          (await (await stream(`/videos/${videoId}`)).json()) as {
-            length: number;
-          }
-        ).length,
-      { timeout: PROCESSING_WAIT_MS, intervals: [5_000] },
-    )
-    .toBeGreaterThan(0);
+  // Sent at once, whether or not Bunny has read the video yet (REQ-SHR-014).
   await page.getByRole('button', { name: 'Submit for review' }).click();
   await expect(
     page.getByRole('heading', { name: 'Thank you for sharing your story' }),

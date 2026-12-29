@@ -39,7 +39,7 @@ import type { QueuedJob } from './media-queue';
  * - gone: the file isn't the story's audio file any more (a new recording, removed, the story
  *   deleted): nothing to make;
  * - stale: its sound isn't ready at Bunny yet (no length: the check that finds it ready opens a
- *   render then) or it failed, or it is already a picture video made with the story's picture;
+ *   render then) or it failed (also between the pass and "done"), or it is already a picture video made with the story's picture;
  * - render: anything else: a person's audio upload, or a picture video whose picture changed.
  */
 
@@ -270,9 +270,11 @@ const RENDERED_SQL = `BEGIN TRANSACTION;${READ_JOB}
   IF $j.madeFile = NONE OR <string> record::id($j.madeFile) != $renderId {
     THROW 'media_job_not_its_render';
   };
-  LET $outcome = IF $j.doneAt != NONE { $j.outcome } ELSE IF !$shown { 'gone' } ELSE { 'applied' };
+  LET $outcome = IF $j.doneAt != NONE { $j.outcome } ELSE IF !$shown { 'gone' }
+    -- Sent back for its recording since the pass: the story keeps it, failed (REQ-MOD-164).
+    ELSE IF $f.processing = 'failed' { 'stale' } ELSE { 'applied' };
   LET $render = type::record('storyFile', $renderId);
-  LET $check = IF $j.doneAt = NONE AND $shown {
+  LET $check = IF $j.doneAt = NONE AND $outcome = 'applied' {
     CREATE $render CONTENT {
       story: $f.story, person: $f.person, format: 'audio', contentType: 'video/mp4',
       sizeBytes: $sizeBytes, storyVersion: $f.story.version, renderOf: $f.id,

@@ -9,7 +9,6 @@ import {
 } from '@heisreal/database';
 import type { RecordId, SurrealQueryable } from 'surrealdb';
 import { recordKey } from '@heisreal/http';
-import type { MediaUrls } from '@heisreal/story-cards';
 import type { ImageStore, SignedImageUpload } from './bunny-storage';
 import type {
   BunnyStream,
@@ -131,16 +130,12 @@ export class Uploads {
     private readonly service: SurrealQueryable,
     private readonly bunny: BunnyStream | null,
     private readonly images: ImageStore | null = null,
-    /** Signs the link Bunny fetches a video's picture through, at submit (video-picture.ts). */
-    urls: MediaUrls | null = null,
   ) {
     this.store = new UploadsStore(service);
     this.submitChecks = new SubmitFileChecks(
       this.store,
-      service,
       bunny,
       images,
-      urls,
       (path) => this.remember(path),
     );
   }

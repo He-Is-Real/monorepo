@@ -80,6 +80,23 @@ export function contentTypeOf(
   return TYPES[format][file.type] ?? TYPES[format][ext];
 }
 
+/** Why a sent story's file couldn't be used (the contract's `unusableReason`); null: none given. */
+export type UnusableReason = 'unreadable' | 'too_long' | null;
+
+/** What the owner is told of a video or recording that couldn't be used. */
+export function unusableWords(
+  what: 'video' | 'recording',
+  reason?: UnusableReason,
+): string {
+  return reason === 'too_long'
+    ? `Your ${what} is longer than we can take. Please upload a shorter one.`
+    : `We couldn’t use your ${what}. Please upload another file.`;
+}
+
+/** The refusal of a file that isn't all there (`looksIncomplete`). */
+export const INCOMPLETE_FILE =
+  'This file looks incomplete. If it’s stored in the cloud, download it to your device first, or choose another file.';
+
 /**
  * The chosen file's content type, or a plain reason it can't be uploaded: not a type we take, or
  * over the largest file. (Its length is checked once the browser has read it.)

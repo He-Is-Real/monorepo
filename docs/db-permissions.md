@@ -222,7 +222,10 @@ their fence (see "Transactions").
   `publishedAt` (approved entries: the first approval's time, kept on later ones), `hiddenReason`
   (`media_unavailable`, `media_changed`), `unusableFile` (the system's `fileUnusable` entries
   only, required there: `recording` or `picture`, which file couldn't be used; Joel
-  2026-11-14; owner and api-admin read it), `reviewedMediaFile`/`reviewedImageFile` (approved
+  2026-11-14; owner and api-admin read it), `unusableReason` (the same entries only, required
+  there: `unreadable` or `too_long`, why it couldn't be used; TL1, Joel 2026-12-29; written only by
+  the database, read by the owner and api-admin),
+  `reviewedMediaFile`/`reviewedImageFile` (approved
   entries: the files approved), `skippedMediaWait` (an Admin's approval during the media wait;
   api-admin alone reads it), `senderIp` (block list: the IP address a person's own
   `sent` entry was sent from, as api-user supplies it, lower-case; dropped on any other entry;
@@ -260,7 +263,13 @@ their fence (see "Transactions").
     consent) and keeps the story's first `publishedAt`. The system hides and shows again for media
     (`hiddenBySystem` needs a `hiddenReason`) and sends a story back when its video or audio file
     can't be used (`fileUnusable`, from pending, approved or hidden: `fn::story::check_files`, in
-    the same write as the file becomes `failed`; Part 1a). Sending back and rejecting need a note.
+    the same write as the file becomes `failed`; Part 1a), or, from pending only, when the length
+    the result writer records is over the owner's limit (`fn::media::too_long`, which also makes the
+    file `failed` and keeps it so; TL1). The same length makes a rejected story's file `failed` and
+    leaves the story rejected. A `returnedToQueue` entry of a story whose file is `failed` is followed
+    by a `fileUnusable` one in the same write (`storyStatusLog_step`): `too_long` when the file still
+    has its length (`fn::media::found_too_long`), else `unreadable`. A `fileUnusable` entry's `actor`
+    is always `system`. Sending back and rejecting need a note.
     History-only entries (`storyFile_attach`'s new file or picture, actor `system`, and
     `story_words_changed`'s once-per-round changed words, actor `person`, while editing a story
     sent before) never
@@ -291,8 +300,7 @@ their fence (see "Transactions").
   - **`transcript` read (RR17):** its own select rule. The person, api-admin, workflow and
     housekeeping always; everyone else, api-user's login included, only a file an approved story
     points at now (the table's public rule). api-user reads a person's transcript in their own
-    session (their own story, "Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
-    picture fields) leaves the transcript as it was.
+    session (their own story, "Download my data"). A write by api-user's login (`fn::upload::renew`) leaves the transcript as it was.
   - **`captions` (TC13, TC16, RR17):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
     language (`fn::captions::valid`). Its own select rule: api-admin, workflow and housekeeping
     only, never api-user's login, the person or the public read, even while the story is published.
@@ -326,28 +334,23 @@ their fence (see "Transactions").
   - **Picture videos and pictures shown by Bunny (Joel 2026-11-06/07):** `renderOf` (read-only:
     the audio file a picture video was made from) and `thumbnailOf` (the picture Bunny shows for
     this video, or that this picture video was made with; only ever a picture of the same story,
-    `storyFile_render`). Both are private (not in the public read). Only workflow writes
-    `renderOf`, and `thumbnailOf` of a picture video. api-user writes a video's `thumbnailOf` when
-    the story is sent, once Bunny shows the picture (Joel 2026-11-17): only the current
-    picture of the video a story being edited shows now, or NONE for none (`storyFile_update`,
-    `picture_set:`). `fn::story::approval_problem` refuses a story whose file's `thumbnailOf`
-    isn't its picture now (`media_not_ready`).
-  - **`thumbnailPath` (Joel 2026-11-17):** api-user writes a person's video's
-    `thumbnailPath` when the story is sent, in the write that records `thumbnailOf`: `<bunny video
-id>/<the file name Bunny's read-back named>` (or, for a video never given a picture, its
-    untouched `thumbnail.jpg`; never a name our own confirmed set didn't produce). The field allows api-user only on a `video` with no `renderOf`, and
-    `storyFile_update` only on the video a story being edited shows now and only a value
-    `fn::media::own_thumbnail` accepts (`picture_set:`). workflow writes `thumbnailPath` only on
-    audio rows (an audio story's picture video), never on a person's video. api-admin's approval
-    compares it with Bunny's current file name (no database write).
+    `storyFile_render`). Both are private (not in the public read). Only workflow writes them.
+    `fn::story::approval_problem` refuses a story whose file's `thumbnailOf` isn't its picture now,
+    or whose video has no `thumbnailPath` of its own (`media_not_ready`).
+  - **`thumbnailPath` (TL2):** only workflow writes it: `<bunny video id>/<file name>`, as Bunny named
+    it. `storyFile_update` refuses workflow's `ready` for the video of a sent story (any state but
+    `editing`) unless the same write leaves `thumbnailOf` as the story's picture now (or NONE) and
+    `thumbnailPath` a value `fn::media::own_thumbnail` accepts (`picture_not_shown:`). The writer,
+    whose login can't read a waiting story's status, learns from this refusal that the picture is
+    needed. api-admin's approval compares the path with Bunny's current file name (no database write).
   - **Update:** workflow the processing fields (`width`, `height`, `lengthSeconds`,
-    `thumbnailPath` of audio rows only, `processing`) and `checkedAt` (when the newest answer applied reached the result
+    `thumbnailPath`, `thumbnailOf`, `processing`) and `checkedAt` (when the newest answer applied reached the result
     writer; it applies only later ones, in the same transaction, Joel 2026-11-07; read like `processing`); api-user `renewedAt` (server time, through `fn::upload::renew`,
     which refuses unless the story still exists, is the person's, is editable and shows that file:
     `nothing_to_resume:`); api-user a picture's `processing`, only as the picture check at submit
     (Joel 2026-10-30): only to `ready`, only on a picture not marked yet, and only the one a
     draft (or story sent back for changes) shows now (`storyFile_update`, `picture_check:`);
-    api-user a video's `thumbnailOf` and `thumbnailPath` (above); events `detachedAt`. Housekeeping updates none.
+    events `detachedAt`. Housekeeping updates none.
   - **`transcript` (TC1, TC3, TC5):** the file's paragraphs, `[{ startMs, text }]` (item fields
     defined so 3.2.4 keeps and types them). Nobody sets it on create; only workflow updates it (the
     transcribe job's answer), and the item fields carry the same rule, so anyone else's nested
@@ -394,7 +397,7 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
   reads them for the moderators' list's "a problem on our side" (`fn::media::our_problem`).
   **Create:** api-user and
   workflow, and housekeeping only a `check` with the reason `resent` (the nightly retry of a
-  waiting story's file after our own give-up, Part 1a), through `fn::media::queue_job`, which adds a reason to the file's open job of that
+  waiting story's file after our own give-up, Part 1a, or after a lost notice, REQ-MOD-168), through `fn::media::queue_job`, which adds a reason to the file's open job of that
   kind instead (the `mediaJob_rules` event refuses a second open one). The same event (elevated,
   since workflow and api-user can't read a waiting story's status) takes a new job away at once
   when its file's story is waiting for review or off the site because the site took it off, and

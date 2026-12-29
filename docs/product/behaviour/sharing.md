@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-180
+Next id: REQ-SHR-188
 
 ## Contents
 
@@ -52,7 +52,9 @@ Next id: REQ-SHR-180
 
 - **REQ-SHR-012** Once the video host has processed the story's video or audio file, the review step plays it in the video host's player, beside the picture. [J-2026-11-10-SHRb]
 - **REQ-SHR-013** Until the video host has processed it, the file's row is one status line: a tick, the file's name (when the tab knows it) and "Uploaded. Its preview will be ready later.", with no waiting or checking again. [RP-3]
-- **REQ-SHR-014** While the preview is not ready, the person can still send the story, or press "Save Draft and Exit" and come back later. [J-2026-11-10-SHRb]
+- **REQ-SHR-014** Once a story's file has arrived, the person can send the story at once, without waiting for the video host to process it; "Save Draft and Exit" works meanwhile too. [J-2026-12-29e]
+- **REQ-SHR-181** Sending is refused at once when the story's file has not arrived, when the video host already says it can't read it, or when the file is already known to be over the size or length limit. [J-2026-12-29e]
+- **REQ-SHR-187** When a story is sent, its file's length is the longest one known: declared, recorded or the video host's own. An audio story's is its recording's, never its picture video's. [J-2026-12-29e]
 - **REQ-SHR-015** After a submission whose answer was lost, "Save Draft and Exit" first sends that same submission again: if it went through, the page shows "Thank you"; if that cannot be known yet, it confirms nothing and asks the person to try again. [RQ-83]
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]
@@ -110,6 +112,10 @@ Next id: REQ-SHR-180
 ## Uploading files
 
 - **REQ-SHR-048** Files go straight from the person's browser to the outside services that store them; our servers never handle the files. [D80]
+- **REQ-SHR-184** When a chosen video or audio file is surely incomplete (empty, unreadable, or an MP4, MOV or M4A that ends too soon), the page refuses it at once: "This file looks incomplete. If it's stored in the cloud, download it to your device first, or choose another file." [J-2026-12-29d]
+- **REQ-SHR-186** When a chosen file can't be read within 10 seconds, the page goes on with what it knows of it. When its location data can't be taken off (REQ-SHR-117) within 30 seconds, the upload stops before anything is sent, with Try again. [J-2026-12-29d]
+  Not: refusing on doubt, such as a slow read or a file type the check doesn't know.
+- **REQ-SHR-180** When the browser can't tell a chosen file's length, the page takes it from an MP4, MOV or M4A file's header, and refuses a file longer than the limit before any upload. [TL1]
 - **REQ-SHR-049** Video and audio uploads show progress, can pause and resume, and carry on after a reload. [RQ-85]
 - **REQ-SHR-050** Our server, never the browser, decides which file belongs to a story, so nobody can point their story at someone else's media. [D80]
 - **REQ-SHR-137** A file can be uploaded only to the person's own story, only while it is in editing and unchanged since the page loaded it, and only if it is the story's kind; a story keeps its kind, so to share the other kind the person starts a new story. [D80]
@@ -207,9 +213,11 @@ Next id: REQ-SHR-180
 
 ## A video's picture at the video host
 
-- **REQ-SHR-094** When a video story is sent, also after Edit, after the picture's own check, the system makes the video host show the story's picture for the video, or the video host's own frame if the person took their picture off, and checks that it did. [P1-13]
+- **REQ-SHR-094** Once the video host has processed a sent story's video, the system makes it show the story's picture, or the host's own frame if there is none, and checks that it did. Sending again after Edit does the same. [TL2]
+- **REQ-SHR-182** A video's thumbnail gets its full check when the story is sent, and a bad one stops the sending there (REQ-SHR-075 to REQ-SHR-079). It never sends a story back later. [TL2]
+- **REQ-SHR-183** When the video host doesn't show the picture, the system tries again like any other work on the story's files. Until it does, the story stays waiting for review and can't be approved. [TL2]
+- **REQ-SHR-185** When the video host fails over a picture that isn't the story's picture any more, that failure doesn't count as one of the tries. [TL2]
 - **REQ-SHR-096** When the video host fetches the picture in time but takes over 20 seconds to save it, and meanwhile the person removes or changes the picture and sends again, the old picture can land; a Moderator or Admin then takes the story down and the person sends it again. [RE-5]
-- **REQ-SHR-099** When the video host refuses, cannot be reached, takes over 20 seconds or does not show the new picture, the story is not sent and stays as it was, and the person is told "We couldn't add your picture. Please add it again, then submit." [P1-13]
 - **REQ-SHR-104** The story page shows the video host's player with no picture of our own over it. [J-2026-11-08-SHR]
 
 ## An audio story's picture video

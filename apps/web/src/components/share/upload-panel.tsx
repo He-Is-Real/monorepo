@@ -6,12 +6,13 @@ import { ApiUserProblem } from '@/lib/api-user';
 import type { StaleOutcome } from './use-draft';
 import { MAX_TRIES } from '@/lib/retries';
 import { stripMediaMetadata } from '@/lib/strip-media-metadata';
-import { type MediaFacts, readMediaFacts } from '@/lib/video-shape';
+import { inTime, lookAtFile, type MediaFacts } from '@/lib/video-shape';
 import { formatWhen, uploadsState } from './allowance';
 import {
   checkFile,
   formatBytes,
   formatMinutes,
+  INCOMPLETE_FILE,
   type UploadFormat,
 } from './media-file';
 import { useLeaveGuard } from './recorder/leave-guard';
@@ -37,8 +38,8 @@ export { mediaName } from './upload-link';
 
 /**
  * A video or audio story's file (M2 plan PR 7): drag and drop or choose a file,
- * checked against the person's limits first (type, size, and length when the browser can read
- * it), then uploaded straight to Bunny Stream by TUS with the link api-user signed for the
+ * checked first (type, size, that it's all there, and its length when the browser or its header
+ * says), then uploaded straight to Bunny Stream by TUS with the link api-user signed for the
  * draft's own video. Progress, pause and resume, cancel, and a retry that carries on from where
  * it stopped. After a reload the person chooses the same file again and it carries on: with the
  * same link while it lasts, then with a new one for the same video (`resume`). Choosing another
@@ -72,6 +73,9 @@ export type FileState =
   | 'uploaded'
   /** The story has a file from earlier (another tab or device): submit checks it arrived. */
   | 'earlier';
+
+/** How long taking a file's location and device out of it may take: it reads only the file's index. */
+const STRIP_MS = 30_000;
 
 /** The waits before a failed piece's second and third tries (the retries rule). */
 const UPLOAD_RETRY_DELAYS = [1000, 3000].slice(0, MAX_TRIES - 1);
@@ -288,8 +292,13 @@ export function UploadPanel({
       setRecorded(recording);
       onVideo?.(file, facts);
       // The same bytes every time for the same file, so a resume carries on where it stopped.
-      const body = await stripMediaMetadata(file);
+      const body = await inTime(stripMediaMetadata(file), STRIP_MS);
       if (gone()) return false;
+      if (!body) {
+        // Never sent with its location still in it: it waits, as a stopped upload, for Try again.
+        setPhase({ at: 'failed', name: file.name, sent: 0, total: file.size });
+        return true;
+      }
       const tus = tusUpload({
         body,
         file,
@@ -359,8 +368,13 @@ export function UploadPanel({
     }
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
-    const facts = await readMediaFacts(file, format);
+    const { incomplete, facts } = await lookAtFile(file, format);
     if (gone()) return;
+    if (incomplete) {
+      setPhase({ at: 'idle' });
+      setProblem(INCOMPLETE_FILE);
+      return;
+    }
     const seconds = facts.seconds;
     if (seconds && seconds > limits.maxDurationSeconds) {
       setPhase({ at: 'idle' });
@@ -399,7 +413,7 @@ export function UploadPanel({
     setCancelled(false);
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
-    const facts = await readMediaFacts(file, format);
+    const { facts } = await lookAtFile(file, format);
     if (gone()) return false;
     return run(
       file,

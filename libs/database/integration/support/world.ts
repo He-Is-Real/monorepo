@@ -170,8 +170,8 @@ export const MADE_UP_TRANSCRIPT = [
 
 /**
  * M7 processing as workflow will record it: the story's video or audio file and its
- * picture `ready`, with the facts processing found (a video's size and length; an audio file's
- * length and its thumbnail, by default the site's 1280 x 720 default audio thumbnail, with that
+ * picture `ready`, with the facts processing found (a video's size, length and thumbnail; an audio
+ * file's length and its thumbnail, by default the site's 1280 x 720 default audio thumbnail, with that
  * picture's size), and the video or audio file's transcript (`transcribed: false` leaves it out, for
  * a file still to be transcribed). Approval and publishing are refused until then. Answers the
  * files' rows.
@@ -191,8 +191,7 @@ export async function processed(
        lengthSeconds = lengthSeconds ?? $durationSeconds,
        width = width ?? (IF format = 'video' { 1080 } ELSE { 1280 }),
        height = height ?? (IF format = 'video' { 1920 } ELSE { 720 }),
-       thumbnailPath = IF format = 'audio' {
-         thumbnailPath ?? (record::id(id) + '/thumbnail_0a1b2c3d.jpg') } ELSE { thumbnailPath },
+       thumbnailPath = thumbnailPath ?? (record::id(id) + '/thumbnail_0a1b2c3d.jpg'),
        transcript = transcript ?? $transcript,
        thumbnailOf = $s.image.file) };
      LET $i = IF $s.image != NONE { (UPDATE ONLY $s.image.file SET processing = 'ready') };

@@ -2,7 +2,7 @@
 
 Who: Signed-in person, Moderator, the system.
 Data: `docs/db-permissions.md#person-linked-tables`
-Next id: REQ-PRO-039
+Next id: REQ-PRO-040
 
 ## My submissions
 
@@ -17,6 +17,7 @@ Next id: REQ-PRO-039
 ## Needs a new file
 
 - **REQ-PRO-007** When the video host couldn't use a story's video or audio file, the site sends it back with "We couldn't use your video. Please upload another file." ("your recording" for audio) and "Upload another file". [J-2026-11-10-PRO]
+- **REQ-PRO-039** When the site sent a story back because its file is too long, My submissions and the upload step say "Your video is longer than we can take. Please upload a shorter one." instead ("Your recording" for audio). [TL1]
 - **REQ-PRO-008** When it was an audio story's picture video that failed, the story says "We couldn't use your picture. Please upload your recording again, and a picture if you like." with "Upload your recording again". [P1-6]
 - **REQ-PRO-009** That button opens the story at its upload, which says the same until a new file is in, then "Thanks, your new file is in. Send it when you're ready."; the person replaces the file with the usual upload and sends it again. [J-2026-11-10-PRO]
 - **REQ-PRO-010** "Your new file is in" needs an upload after the failure: a file the tab uploaded before it was judged unusable doesn't count. [J-2026-11-10-PRO]

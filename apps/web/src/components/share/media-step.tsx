@@ -10,6 +10,7 @@ import {
 import type { MediaFacts } from '@/lib/video-shape';
 import { useLimitedField } from '@/lib/limited-field';
 import { ImagePanel, type ThumbnailVideo } from './image-panel';
+import { unusableWords } from './media-file';
 import { type MyStory, type ShareApi, TITLE_MAX } from './share-api';
 import { type HeadingRef, NOUN, useLimits } from './share-steps';
 import { isEmpty, mediaProblems } from './step-checks';
@@ -291,7 +292,7 @@ function thumbnailVideo(
 }
 
 /**
- * Part 1a: the file sent before couldn't be used. Joel, 2026-11-14: for an audio story's picture
+ * Part 1a: the file sent before couldn't be used, or is too long (TL1). Joel, 2026-11-14: for an audio story's picture
  * video, the recording is asked for again (and a picture if they like). Codex r4 F2: "your new
  * file is in" only once api-user says the failed file was replaced (a new upload since the
  * failure: `mediaProblem` null again while the story is still sent back for its file) and this
@@ -318,7 +319,10 @@ function FileNotice({
       >
         {story.unusableFile === 'picture'
           ? 'We couldn’t use your picture. Please upload your recording again, and a picture if you like.'
-          : `We couldn’t use your ${format === 'audio' ? 'recording' : 'video'}. Please upload another file.`}
+          : unusableWords(
+              format === 'audio' ? 'recording' : 'video',
+              story.unusableReason,
+            )}
       </Notice>
     );
   }

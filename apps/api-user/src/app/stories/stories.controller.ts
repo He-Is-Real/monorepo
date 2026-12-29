@@ -191,7 +191,7 @@ export class StoriesController {
     @Inject(BUNNY_CAPTIONS) private readonly captions: BunnyCaptions | null,
   ) {
     this.service = service;
-    this.uploads = new Uploads(service, bunny, images, urls);
+    this.uploads = new Uploads(service, bunny, images);
     this.deletedMedia = {
       stream: bunny,
       folders: images,

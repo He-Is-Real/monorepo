@@ -88,7 +88,7 @@ describe('a story file’s transcript', () => {
     run(
       workflow,
       `UPDATE type::record('storyFile', $video) SET processing = 'ready', width = 1080,
-         height = 1920, lengthSeconds = 60, checkedAt = time::now() RETURN NONE`,
+         height = 1920, lengthSeconds = 60, thumbnailPath = $video + '/thumbnail.jpg', checkedAt = time::now() RETURN NONE`,
       { video },
     );
   const transcribeJobs = (video: string) =>

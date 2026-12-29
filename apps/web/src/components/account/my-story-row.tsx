@@ -2,6 +2,10 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
+import {
+  type UnusableReason,
+  unusableWords,
+} from '@/components/share/media-file';
 import { previewHref } from '@/components/share/own-media';
 import {
   Button,
@@ -53,6 +57,8 @@ export interface MyStoryRow {
    * it is still sent back for it (api-user works it out from the history).
    */
   unusableFile?: 'recording' | 'picture' | null;
+  /** Why it couldn't be used, while `unusableFile` says which file it was. */
+  unusableReason?: UnusableReason;
 }
 
 /**
@@ -307,7 +313,7 @@ function StateNote({ story, label }: { story: MyStoryRow; label: Label }) {
           {unusable === 'picture'
             ? // Joel, 2026-11-14: the recording again, a picture if they like.
               'We couldn’t use your picture. Please upload your recording again, and a picture if you like.'
-            : `We couldn’t use your ${unusable}. Please upload another file.`}
+            : unusableWords(unusable, story.unusableReason)}
         </Text>
       );
     }

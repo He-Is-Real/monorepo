@@ -10,6 +10,7 @@ import {
 } from '@/lib/api-user';
 import type { ThemeCategory, ThemeRef } from '@/lib/browse';
 import type { PublicStory } from '@/lib/public-stories';
+import type { UnusableReason } from './media-file';
 
 /**
  * The submit flow's calls to api-user (api-user.yaml), through web's one api-user client
@@ -64,7 +65,8 @@ export interface MyStory {
   /** Plan 4e: the social media sharing consent ticked for this story, or null. */
   socialMediaSharingConsent?: Agreement | null;
   /**
-   * Part 1a: `unusable` while its video or audio file can't be used (Bunny failed it for good);
+   * Part 1a: `unusable` while its video or audio file can't be used (Bunny failed it for good, or it
+   * is too long);
    * api-user works it out from the file, so it is null again once a new one is on it.
    */
   mediaProblem?: 'unusable' | null;
@@ -73,6 +75,8 @@ export interface MyStory {
    * audio story's picture video), while it is still sent back for it; null otherwise.
    */
   unusableFile?: 'recording' | 'picture' | null;
+  /** Why it couldn't be used, while `unusableFile` says which file it was. */
+  unusableReason?: UnusableReason;
 }
 
 /** The contract's `MediaPlayback` as api-user gives the person their own file. */

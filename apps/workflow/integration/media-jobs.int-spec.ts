@@ -23,6 +23,7 @@ import {
   MAX_FAILURES,
   ANSWER_SQL,
   answerFailed,
+  answerReady,
   answerVars,
   failJob,
   MediaJobNotFound,
@@ -33,9 +34,21 @@ import {
 } from '../src/app/media-jobs';
 import { BunnyCallFailed, type BunnyVideoStatus } from '../src/app/bunny';
 
-/** The writer's answer, as its outcome (the render jobs it opens: picture-video.int-spec.ts). */
-const answerJob = async (...args: Parameters<typeof writeAnswer>) =>
-  (await writeAnswer(...args)).outcome;
+/**
+ * The writer's answer, as its outcome (the render jobs it opens: picture-video.int-spec.ts). With
+ * Bunny off: no story here has a picture (video-thumbnail.int-spec.ts).
+ */
+const answerJob = async (
+  db: Surreal,
+  job: string,
+  video: string,
+  answer: WriterAnswer,
+  at: string,
+) =>
+  (answer.outcome === 'ready'
+    ? await answerReady(db, null, job, video, answer, at)
+    : await writeAnswer(db, job, video, answer, at)
+  ).outcome;
 
 /**
  * The result writer (media-worker-final.html) against a real SurrealDB, signed in as
@@ -215,7 +228,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       width: 1080,
       height: 1920,
       lengthSeconds: 95,
-      // A person's video's thumbnailPath is api-user's, at send: never the writer's.
+      // A draft's video: its thumbnail is recorded once the story is sent.
     });
     expect(await file(other.video)).toEqual({});
     expect(await job(id)).toEqual({
@@ -253,8 +266,8 @@ describe('result writer: the worker’s answers → the job’s file row and the
     it('ready, then gone, then an answer that arrived before the gone: the story stays hidden', async () => {
       const { story, video } = await videoStory();
       const readyAt = next();
-      await answer(video, ready(story), readyAt);
       await submit(pat, story);
+      await answer(video, ready(story), readyAt);
       // Uploaded moments ago, which no moderator may approve yet: the
       // approval is loaded as given.
       await loadApproval(migrator, story);
@@ -385,8 +398,8 @@ describe('result writer: the worker’s answers → the job’s file row and the
 
   it('a published story hides while Bunny has lost its video and comes back when it is ready again (REQ-MOD-098)', async () => {
     const { story, video } = await videoStory();
-    await answer(video, ready(story));
     await submit(pat, story);
+    await answer(video, ready(story));
     // Uploaded moments ago, which no moderator may approve yet: the
     // approval is loaded as given.
     await loadApproval(migrator, story);
@@ -402,8 +415,8 @@ describe('result writer: the worker’s answers → the job’s file row and the
     });
     expect(await isPublic(story)).toBe(false);
 
-    // Back at Bunny (docs/runbooks/media.md): ready again, maybe with another frame.
-    await answer(video, ready(story, { thumbnailFileName: 'thumbnail_2.jpg' }));
+    // Back at Bunny (docs/runbooks/media.md): ready again.
+    await answer(video, ready(story));
     expect(await storyRow(story)).toMatchObject({
       current: { status: 'approved', actor: 'system' },
     });
@@ -615,8 +628,8 @@ describe('result writer: the worker’s answers → the job’s file row and the
 
     it('a published story leaves the site and goes back to its owner at once (G2, RE-1) (REQ-PRO-007, REQ-MOD-102)', async () => {
       const { story, video } = await videoStory();
-      await answer(video, ready(story));
       await submit(pat, story);
+      await answer(video, ready(story));
       await loadApproval(migrator, story);
       expect(await isPublic(story)).toBe(true);
       const bunny = fakeBunny('failed');

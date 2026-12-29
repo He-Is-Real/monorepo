@@ -116,14 +116,8 @@ describe('write scope on story fields (D41)', () => {
         width: 1080,
         height: 1920,
         processing: 'ready',
+        thumbnailPath: 'vidorig/thumbnail_1.jpg',
       });
-      // A person's video's thumbnailPath is api-user's, at send (Joel, 2026-11-17): the
-      // writer's is dropped. Recorded here as api-user would have, for the tests below.
-      expect(await file()).not.toHaveProperty('thumbnailPath');
-      await run(
-        migrator,
-        `UPDATE storyFile:vidorig SET thumbnailPath = 'vidorig/thumbnail_1.jpg'`,
-      );
     });
   });
 

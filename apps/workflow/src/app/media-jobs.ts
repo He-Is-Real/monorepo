@@ -4,6 +4,15 @@ import { writeRetryLimit } from '@heisreal/logging/event';
 import type { SurrealQueryable } from 'surrealdb';
 import { BunnyCallFailed, type WriterBunny } from './bunny';
 import type { QueuedJob } from './media-queue';
+import {
+  PictureChanged,
+  PictureNotShown,
+  type ShownPicture,
+  showPicture,
+  shownAlready,
+  untouched,
+  type VideoPicture,
+} from './video-picture';
 
 /**
  * The media worker's answer to one check job (media-worker-final.html, sections 1 and 3;
@@ -221,35 +230,43 @@ export function parseFailure(input: unknown): string {
  *   older answer arriving later still loses. The file's events then hide or show the story
  *   again (fn::story::check_files) and step its version only if something it shows changed.
  * What a ready answer writes (the render decision, audio-picture-video.html):
- * - a person's video: its facts, never its thumbnailPath (api-user records the file name Bunny's
- *   read-back named when the story is sent; Joel, 2026-11-17);
+ * - a person's video: its facts and, for a sent story, the picture Bunny shows for it
+ *   (`$pictureOf`, `$picturePath`: {@link answerReady}). The database refuses it without one
+ *   (picture_not_shown), and it is refused if the story's picture has changed since Bunny was asked
+ *   (picture_changed);
  * - a person's own audio upload (no renderOf): its length only, still `processing`: it is ready
  *   only once its picture video is (approval needs that), so a render job of it opens;
  * - a picture video (renderOf): its facts and its thumbnailPath; if the story's picture is no longer the
  *   one it was made with (thumbnailOf), a render job of it opens (reason picture_changed).
- * A video's picture is never touched here: api-user sets it at Bunny when the story is sent
- * (Joel, 2026-11-17). Every answer ends the job if it is still open; a job already ended
+ * Every answer ends the job if it is still open; a job already ended
  * keeps its outcome. A render doesn't open for a waiting or system-hidden story whose file has
  * used its nightly retries (Part 1a; Codex r6): the database's mediaJob_rules refuses every
  * new job then, so `render` comes back empty and "a problem on our side" stays.
  * Part 1a (Joel, 2026-11-10; P1a-4 A): what a not-ready answer writes (`$failure`, set by
  * {@link answerVars}):
  * - `unusable`: Bunny's "failed to process", which the writer confirmed ({@link answerFailed}):
- *   the file is `failed` and the job gives up with errorType file_unusable, together. No
+ *   the file is `failed`, with no length, and the job gives up with errorType file_unusable,
+ *   together. No
  *   automatic re-encode (Joel, 2026-11-17). The database then sends a story waiting for
  *   review, published or off the site back to its owner at once (fn::story::check_files);
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
  * A failure is recorded only on a job still open (else `stale`).
+ * A ready answer whose file is too long (TL1, Joel, 2026-12-29): the database itself makes it
+ * `failed`, with its length, in the same write, and sends a waiting story back to its owner (a
+ * rejected one stays rejected)
+ * (fn::media::too_long: this login can read neither the story's status nor the limit). The job is
+ * still `applied`, as its answer was saved, and no render or transcribe job opens.
  * Answers the outcome, and the render or transcribe job opened, if any (the writer sends it after
- * the commit).
+ * the commit). With `$probe` it writes nothing and always throws ({@link needsPicture}).
  */
 export const ANSWER_SQL = `
   LET $j = (SELECT kind, file, doneAt, reasons FROM ONLY type::record('mediaJob', $job));
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'check' { THROW 'media_job_not_a_check' };
-  LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf
+  LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf, processing,
+      lengthSeconds
     FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format IN ['video', 'audio'] AND $f.detachedAt = NONE
     AND record::exists($f.story) AND $f.story.mediaFile = $f.id
@@ -264,24 +281,44 @@ export const ANSWER_SQL = `
   -- Read from the story itself: f.story.image.file (a link through an empty image) fails on
   -- 3.2.4 with "Specify a database to use".
   LET $picture = IF $shown { (SELECT VALUE image.file FROM ONLY $f.story) };
-  LET $render = IF $outcome = 'applied' AND $ready AND $f.format = 'audio'
+  IF $outcome = 'applied' AND $picturePath != NONE {
+    LET $of = IF $pictureOf != NONE { type::record('storyFile', $pictureOf) };
+    IF $picture != $of { THROW 'picture_changed' };
+  };
+  IF $outcome = 'applied' {
+    -- An unreadable file keeps no length, unless it was already found too long: a failed file with
+    -- one is too long (fn::media::found_too_long).
+    LET $facts = IF $failure = 'unusable' {
+        object::extend($notReady, {
+          lengthSeconds: IF $f.processing = 'failed' { $f.lengthSeconds }
+        })
+      }
+      ELSE IF !$ready { $notReady }
+      ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds } }
+      ELSE IF $f.format = 'video' AND $probe = true {
+        object::extend($video, { thumbnailPath: NONE })
+      }
+      ELSE IF $f.format = 'video' AND $picturePath != NONE {
+        object::extend($video, { thumbnailOf: $picture, thumbnailPath: $picturePath })
+      }
+      ELSE IF $f.format = 'video' { $video }
+      ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb }) };
+    UPDATE $f.id MERGE object::extend($facts, { checkedAt: <datetime> $at }) RETURN NONE;
+  };
+  IF $probe = true { THROW 'picture_not_needed' };
+  -- TL1: the database made the file failed in that write (it is too long): no job opens for it.
+  LET $usable = $outcome = 'applied' AND $ready
+    AND (SELECT VALUE processing FROM ONLY $f.id) != 'failed';
+  LET $render = IF $usable AND $f.format = 'audio'
     AND ($source OR $f.thumbnailOf != $picture) {
     LET $reasons = IF $source { $j.reasons } ELSE { ['picture_changed'] };
     LET $queued = $reasons.map(|$r| fn::media::queue_job($f.id, 'render', $r));
     $queued[array::len($queued) - 1]
   };
-  IF $outcome = 'applied' {
-    LET $facts = IF !$ready { $notReady }
-      ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds } }
-      -- RE-2 B (Joel, 2026-11-17): a person's video's thumbnailPath is api-user's, at send.
-      ELSE IF $f.format = 'video' { $video }
-      ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb }) };
-    UPDATE $f.id MERGE object::extend($facts, { checkedAt: <datetime> $at }) RETURN NONE;
-  };
   -- TC4: a ready file of a story sent for review gets a transcribe job (storyFile_transcribe, in
   -- the write above); the writer sends it after the commit. Only one not sent yet, so a resent
   -- job isn't sent twice.
-  LET $transcribe = IF $outcome = 'applied' AND $ready {
+  LET $transcribe = IF $usable {
     (SELECT <string> record::id(id) AS job, <string> record::id($f.story) AS story,
         <string> record::id(file) AS video
       FROM mediaJob WHERE file = $f.id AND kind = 'transcribe' AND doneAt = NONE
@@ -311,13 +348,14 @@ export type WriterAnswer = MediaAnswer;
  * The query's variables: whether the answer is ready, the facts for a file that isn't
  * (`notReady`) and for a ready one (`video`; an audio upload keeps only its length), its
  * thumbnail's file name, which the write puts under a picture video's own folder at Bunny (its
- * file's id; a person's video's is api-user's).
+ * file's id), and the picture Bunny shows for a sent story's video (`shown`).
  */
 export function answerVars(
   job: string,
   video: string,
   answer: WriterAnswer,
   arrivedAt: string,
+  shown?: ShownPicture,
 ): Record<string, unknown> {
   const vars = {
     job,
@@ -342,6 +380,8 @@ export function answerVars(
     ready: true,
     title: answer.title,
     thumb: answer.thumbnailFileName,
+    pictureOf: shown?.picture ?? undefined,
+    picturePath: shown?.path,
     video: {
       processing: 'ready',
       width: answer.width,
@@ -367,7 +407,9 @@ export interface AnswerResult {
  * only login that may set a file's processing), and ends the job, in one transaction.
  * `arrivedAt` is when the worker's call reached the writer: an answer applies only if no
  * answer that arrived at or after it is in. A transaction conflict (another answer, a moderator's
- * step or an erasure on the same person) re-runs it from scratch.
+ * step or an erasure on the same person) re-runs it from scratch. `shown`: the picture Bunny shows
+ * for a sent story's video. Without it, or with one the story no longer has, a ready answer for such
+ * a video throws {@link PictureNotShown} or {@link PictureChanged}, with nothing written.
  */
 export async function answerJob(
   db: SurrealQueryable,
@@ -375,15 +417,16 @@ export async function answerJob(
   video: string,
   answer: WriterAnswer,
   arrivedAt: string,
+  shown?: ShownPicture,
 ): Promise<AnswerResult> {
-  const vars = answerVars(job, video, answer, arrivedAt);
+  const vars = answerVars(job, video, answer, arrivedAt, shown);
   return retryOnConflict(
     async () => {
       const results = await runQuery(
         db,
         `BEGIN TRANSACTION;${ANSWER_SQL}\nCOMMIT TRANSACTION;`,
         vars,
-      ).catch(notFound);
+      ).catch(refusal);
       const r = results[results.length - 2] as {
         outcome: AnswerOutcome | 'gave_up';
         render?: Omit<QueuedJob, 'kind'> | null;
@@ -399,6 +442,107 @@ export async function answerJob(
     },
     { record: `mediaJob:${job}` },
   );
+}
+
+/**
+ * Whether this ready answer needs the story's picture put at Bunny first: the job's file is the
+ * video of a story that has been sent (any state but `editing`), and isn't too long. The writer's
+ * login can't read a waiting story's status, so it asks the database by trying the write with no
+ * thumbnail recorded (ANSWER_SQL with `$probe`), which is always undone.
+ */
+async function needsPicture(
+  db: SurrealQueryable,
+  vars: Record<string, unknown>,
+): Promise<boolean> {
+  try {
+    await retryOnConflict(
+      () =>
+        runQuery(db, `BEGIN TRANSACTION;${ANSWER_SQL}\nCOMMIT TRANSACTION;`, {
+          ...vars,
+          probe: true,
+        }).catch(refusal),
+      { record: `mediaJob:${vars['job']}` },
+    );
+  } catch (err) {
+    if (err instanceof PictureNotShown) return true;
+    if (err instanceof Error && err.message.includes('picture_not_needed')) {
+      return false;
+    }
+    throw err;
+  }
+  throw new Error('the picture probe was not undone');
+}
+
+/** The file's own record of the picture Bunny shows for it, and its story's picture now. */
+const VIDEO_PICTURE_SQL = `
+  LET $f = (SELECT format, story, thumbnailOf, thumbnailPath
+    FROM ONLY type::record('storyFile', $video));
+  LET $picture = IF $f != NONE { (SELECT VALUE image.file FROM ONLY $f.story) };
+  { video: $f.format = 'video',
+    wanted: IF $picture != NONE { <string> record::id($picture) },
+    recordedOf: IF $f.thumbnailOf != NONE { <string> record::id($f.thumbnailOf) },
+    recordedPath: $f.thumbnailPath };`;
+
+/**
+ * Applies a ready answer (TL2, Joel, 2026-12-29). For a sent story's own video, Bunny first shows
+ * the story's picture, or its own frame if there is none (video-picture.ts), and the answer's write
+ * records it. Bunny is called outside the transaction, so the write checks again that the story
+ * still has that video and that picture: if not, nothing is recorded and the worker tries the job
+ * again later (`retry`, counting nothing). A Bunny call that fails is the job's failure
+ * ({@link failJob}), unless the story no longer wants that picture: then it counts nothing either.
+ */
+export async function answerReady(
+  db: SurrealQueryable,
+  bunny: Pick<WriterBunny, 'thumbnailName' | 'setPicture'> | null,
+  job: string,
+  video: string,
+  answer: Extract<WriterAnswer, { outcome: 'ready' }>,
+  arrivedAt: string,
+): Promise<AnswerResult | FailureReply> {
+  try {
+    const shown = await pictureFor(db, bunny, job, video, answer, arrivedAt);
+    if (shown && 'retry' in shown) return shown;
+    return await answerJob(db, job, video, answer, arrivedAt, shown);
+  } catch (err) {
+    if (err instanceof PictureChanged || err instanceof PictureNotShown) {
+      return { retry: true };
+    }
+    throw err;
+  }
+}
+
+/**
+ * The picture to record with the answer, once Bunny shows it; undefined when none has to be. When
+ * Bunny's call fails, the job's failure, counted only while the story still wants that picture.
+ */
+async function pictureFor(
+  db: SurrealQueryable,
+  bunny: Pick<WriterBunny, 'thumbnailName' | 'setPicture'> | null,
+  job: string,
+  video: string,
+  answer: Extract<WriterAnswer, { outcome: 'ready' }>,
+  arrivedAt: string,
+): Promise<ShownPicture | FailureReply | undefined> {
+  const needed = () =>
+    needsPicture(db, answerVars(job, video, answer, arrivedAt));
+  const now = (await runQuery(db, VIDEO_PICTURE_SQL, { video })).at(
+    -1,
+  ) as VideoPicture & { video: boolean };
+  if (!now.video || shownAlready(now, video, answer.thumbnailFileName)) {
+    return undefined;
+  }
+  if (!(await needed())) return undefined;
+  const recorded = untouched(now, video, answer.thumbnailFileName);
+  if (recorded) return recorded;
+  try {
+    return await showPicture(bunny, video, now);
+  } catch (err) {
+    if (!(err instanceof BunnyCallFailed)) throw err;
+    // Another video, or a story being edited: that failure isn't this job's. Nor is one over
+    // another picture, which the write that counts it checks.
+    if (!(await needed())) throw new PictureChanged();
+    return failJob(db, job, video, err.code, now.wanted ?? null);
+  }
 }
 
 /**
@@ -435,7 +579,7 @@ export async function answerFailed(
     const results = await runQuery(db, BEFORE_FAILED_SQL, {
       job,
       videoId: video,
-    }).catch(notFound);
+    }).catch(refusal);
     const { open } = results[results.length - 1] as { open: boolean };
     // A job already ended: the answer is stale, recorded without asking Bunny anything.
     if (!open) return await failed();
@@ -451,6 +595,12 @@ const FAILURE_SQL = `BEGIN TRANSACTION;
   LET $j = (SELECT file, failures, doneAt, outcome FROM ONLY type::record('mediaJob', $job));
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
+  IF $overPicture = true {
+    LET $story = (SELECT VALUE story FROM ONLY $j.file);
+    LET $now = (SELECT mediaFile, image.file AS picture FROM ONLY $story);
+    LET $of = IF $pictureOf != NONE { type::record('storyFile', $pictureOf) };
+    IF $now.mediaFile != $j.file OR $now.picture != $of { THROW 'picture_changed' };
+  };
   LET $n = $j.failures + 1;
   LET $end = $n >= $max;
   IF $j.doneAt = NONE {
@@ -470,13 +620,16 @@ const FAILURE_SQL = `BEGIN TRANSACTION;
  * the job ends as gave_up, with why ({@link errorTypeOf}: always ours, never the file's; Part 1a),
  * and the worker marks it taken so the story's later jobs carry on. A
  * job that has already ended counts nothing more and is dropped. Refused with
- * {@link MediaJobWrongVideo} if `video` isn't the job's.
+ * {@link MediaJobWrongVideo} if `video` isn't the job's. `picture`: the picture Bunny was asked to
+ * show (null: its own frame), when that is what failed; once the story has another picture or
+ * video, nothing is counted and it throws {@link PictureChanged}.
  */
 export async function failJob(
   db: SurrealQueryable,
   job: string,
   video: string,
   code: string,
+  picture?: string | null,
 ): Promise<FailureReply> {
   return retryOnConflict(
     async () => {
@@ -486,7 +639,9 @@ export async function failJob(
         code,
         errorType: errorTypeOf(code),
         max: MAX_FAILURES,
-      }).catch(notFound);
+        overPicture: picture !== undefined,
+        pictureOf: picture ?? undefined,
+      }).catch(refusal);
       const { ended, ...reply } = results[
         results.length - 2
       ] as FailureReply & {
@@ -508,7 +663,14 @@ export async function failJob(
   );
 }
 
-function notFound(err: unknown): never {
+/** The database's refusals, by their codes, as this file's errors. */
+function refusal(err: unknown): never {
+  if (err instanceof Error && err.message.includes('picture_not_shown')) {
+    throw new PictureNotShown();
+  }
+  if (err instanceof Error && err.message.includes('picture_changed')) {
+    throw new PictureChanged();
+  }
   if (err instanceof Error && err.message.includes('media_job_not_found')) {
     throw new MediaJobNotFound();
   }

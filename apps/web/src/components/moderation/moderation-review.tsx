@@ -40,8 +40,6 @@ const STEP_LABEL: Record<string, string> = {
   sent: 'Sent for review',
   editStarted: 'Taken down to edit',
   changesRequested: 'Sent back',
-  // Part 1a: the system's own line ("automatically" is in the label, so no actor after it).
-  fileUnusable: 'Sent back automatically: the video couldn’t be processed',
   approved: 'Approved',
   rejected: 'Rejected',
   hiddenBySystem: 'Hidden while its video or audio can’t play',
@@ -53,6 +51,24 @@ const STEP_LABEL: Record<string, string> = {
   pictureReplaced: 'New picture',
   wordsChanged: 'Words changed',
 };
+
+/** An entry's words, given the entries before it and the story's type. */
+function stepLabel(
+  e: StatusEntry,
+  before: StatusEntry[],
+  format: ModerationStory['primaryFormat'],
+): string {
+  if (e.action === 'sent' && before.some((p) => p.action === 'sent'))
+    return 'Sent again';
+  // Part 1a: the system's own line ("automatically" is in the label, so no actor after it).
+  if (e.action === 'fileUnusable') {
+    const what = format === 'audio' ? 'recording' : 'video';
+    return e.unusableReason === 'too_long'
+      ? `Sent back automatically: the ${what} is longer than we can take`
+      : `Sent back automatically: the ${what} couldn’t be processed`;
+  }
+  return STEP_LABEL[e.action] ?? e.action;
+}
 
 const ACTOR_LABEL: Record<StatusEntry['actor'], string> = {
   person: 'by the person',
@@ -363,14 +379,7 @@ function History({
             data-history-entry={e.action}
           >
             <p>
-              <strong>
-                {e.action === 'sent' &&
-                entries.slice(0, i).some((p) => p.action === 'sent')
-                  ? 'Sent again'
-                  : e.action === 'fileUnusable' && format === 'audio'
-                    ? 'Sent back automatically: the recording couldn’t be processed'
-                    : (STEP_LABEL[e.action] ?? e.action)}
-              </strong>
+              <strong>{stepLabel(e, entries.slice(0, i), format)}</strong>
               {e.action !== 'fileUnusable' &&
                 (e.actor === 'moderator' && e.staffEmail ? (
                   <>
