@@ -40,6 +40,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # For every download with curl: up to 5 more tries, 1 to 16 seconds apart, after any error; a try
+  # may take 2 minutes, and none starts after 5. Unquoted where it is used: one word per option.
+  CURL_RETRY: --retry 5 --retry-all-errors --retry-max-time 300 --max-time 120
   # Renovate bumps the versions; the checksums by hand, from the release's
   # trivy_<version>_checksums.txt (its Linux-64bit.tar.gz line) and the sha256 digest GitHub shows
   # for zizmor's zizmor-x86_64-unknown-linux-gnu.tar.gz asset (it publishes no checksum file).
@@ -107,7 +110,7 @@ jobs:
           persist-credentials: false
       - name: Install Trivy
         run: |
-          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" $CURL_RETRY "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "$TRIVY_SHA256  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
           tar xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/bin" trivy
@@ -124,7 +127,7 @@ jobs:
             --ignorefile .trivyignore.yaml --format json --output "$RUNNER_TEMP/scan.json" "$IMAGE"
           jq -e '.Metadata.OS.Family and ([.Results[]? | select(.Class == "os-pkgs")] | length > 0)' \
             "$RUNNER_TEMP/scan.json" > /dev/null || { echo "::error::no operating system read from $IMAGE"; exit 1; }
-          curl -fsSLo "$RUNNER_TEMP/kev.json" https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+          curl -fsSLo "$RUNNER_TEMP/kev.json" $CURL_RETRY https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
           tools/scripts/trivy-keep.sh "$RUNNER_TEMP/scan.json" "$RUNNER_TEMP/kev.json" > "$RUNNER_TEMP/kept.json"
           trivy convert --quiet --format sarif --output "$RUNNER_TEMP/trivy.sarif" "$RUNNER_TEMP/kept.json"
           tools/scripts/sarif-check.sh "$RUNNER_TEMP/trivy.sarif" Trivy >> "$GITHUB_STEP_SUMMARY"
@@ -146,7 +149,7 @@ jobs:
           persist-credentials: false
       - name: Install Trivy
         run: |
-          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/trivy.tgz" $CURL_RETRY "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
           echo "$TRIVY_SHA256  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
           tar xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/bin" trivy
@@ -186,7 +189,7 @@ jobs:
           persist-credentials: false
       - name: Install zizmor
         run: |
-          curl -fsSLo "$RUNNER_TEMP/zizmor.tgz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/zizmor.tgz" $CURL_RETRY "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
           echo "$ZIZMOR_SHA256  $RUNNER_TEMP/zizmor.tgz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/bin"
           tar xzf "$RUNNER_TEMP/zizmor.tgz" -C "$RUNNER_TEMP/bin" zizmor
