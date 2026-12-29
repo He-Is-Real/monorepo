@@ -550,10 +550,9 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 (erasure, the 7-day tidy-up), and an ended job 30 days after it ended (the nightly
 `old-media-jobs` chore).
 
-While a story's file could still arrive through its upload link (until its row's
-`reviewableFrom`: the link's start, 10 minutes, and the format's upload time on /admin/limits;
-about 10 hours for a video, 2 h 10 min for audio and 4 h 40 min for a picture by default, MA4 D),
-or one of its files' jobs is open, a moderator can't approve it
+Until the `reviewableFrom` of each of a story's files has passed (the link's start, 10 minutes, and the
+format's upload time on /admin/limits; about 10 hours for a video, 2 h 10 min for audio and 4 h 40 min
+for a picture by default, MA4 D), or while one of its files' jobs is open, a moderator can't approve it
 (`media_recently_uploaded`, with the time it can be; `media_still_processing`). Nor can they while
 its video or audio file has no transcript: `transcript_not_ready` while the transcribe job is open,
 `transcript_unavailable` once none is coming (it gave up, for example on `no_speech`, or stayed
