@@ -343,8 +343,9 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
 -- The time after "approved after" is a UTC timestamp that api-admin reads back out of the text
 -- (decisions.ts availableAtOf; approval-wait.int-spec.ts pins the wording): keep it the last word.
--- Runs elevated from the event (only the services read mediaJob). The jobs' index is named: left to
--- itself the planner reads every open job there is, for every story on the moderators' list.
+-- Runs elevated from the event (only the services read mediaJob). The jobs' index is named, and
+-- the file compared is a plain variable, or the planner reads every job there is for every story on
+-- the moderators' list (libs/database/SURREALDB-NOTES.md).
 DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   LET $files = [$s.mediaFile, $s.image.file].filter(|$f| $f != NONE);
   LET $until = array::max($files.map(|$f| (SELECT VALUE reviewableFrom FROM ONLY $f))
@@ -360,21 +361,35 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   };
   RETURN fn::story::transcript_wait($s);
 };
--- The wait for the transcript of the story's video or audio file, or NONE. Judged on the file's
--- transcript, not only on an open job: a job that gave up leaves none open. `transcript_not_ready`
--- while its transcribe job is open and the worker may still answer it; `transcript_unavailable`
--- when no transcript is coming (the job gave up, e.g. no speech, or was never answered, or there is
--- none), so only an Admin's approval gets past it. NONE while fn::story::approval_problem refuses
--- the files: no one can approve those, so its reason is the one to give. The moderators' list
--- marks a waiting story with `transcript_unavailable` by this same test (TC22 B, api-admin
--- moderation.store.ts), so the two never disagree.
+-- Where the transcript of the story's video or audio file is: NONE when the story has no such file or
+-- the file has its transcript, else `coming` or `unavailable`. The one test of it: the approval
+-- (fn::story::transcript_wait) and the moderators' list's "couldn't be made" mark (TC22 B, api-admin
+-- moderation.store.ts) both read it, so the two never disagree. It says nothing of the files being fit
+-- to show: a transcript that couldn't be made needs a person whatever else the story waits for
+-- (REQ-MOD-171).
+-- - `coming`: its transcribe job is open and the worker may still answer it, or none was opened yet
+--   and one will be: the file isn't ready, or a check of it is open (storyFile_transcribe).
+-- - `unavailable`: its transcribe job ended without one (e.g. no speech) or was never answered, or
+--   nothing is left that would open one. Not judged on open jobs alone: a job that gave up leaves none.
+DEFINE FUNCTION OVERWRITE fn::story::transcript_state($s: any) {
+  LET $file = $s.mediaFile;
+  LET $m = IF $file != NONE { (SELECT processing, transcript != NONE AS made FROM ONLY $file) };
+  IF $m = NONE OR $m.made { RETURN NONE };
+  LET $jobs = (SELECT kind, doneAt, sends, sentAt, queuedAt FROM mediaJob WITH INDEX mediaJob_file
+    WHERE file = $file AND (kind = 'transcribe' OR doneAt = NONE));
+  LET $tries = $jobs.filter(|$j| $j.kind = 'transcribe');
+  LET $coming = IF $tries = [] { $m.processing != 'ready' OR $jobs != [] }
+    ELSE { $tries.any(|$j| $j.doneAt = NONE AND !fn::media::unanswered($j)) };
+  RETURN IF $coming { 'coming' } ELSE { 'unavailable' };
+};
+-- The approval's wait for that transcript, or NONE: `transcript_not_ready` while it is coming,
+-- `transcript_unavailable` when it couldn't be made, so only an Admin's approval gets past it. NONE
+-- while fn::story::approval_problem refuses the files: no one can approve those, so its reason is the
+-- one to give.
 DEFINE FUNCTION OVERWRITE fn::story::transcript_wait($s: any) {
-  IF $s.mediaFile = NONE OR (SELECT VALUE transcript FROM ONLY $s.mediaFile) != NONE
-    OR fn::story::approval_problem($s) != NONE { RETURN NONE };
-  LET $coming = (SELECT doneAt, sends, sentAt, queuedAt FROM mediaJob WITH INDEX mediaJob_file
-    WHERE file = $s.mediaFile AND kind = 'transcribe' AND doneAt = NONE)
-    .any(|$j| !fn::media::unanswered($j));
-  RETURN IF $coming {
+  LET $state = fn::story::transcript_state($s);
+  IF $state = NONE OR fn::story::approval_problem($s) != NONE { RETURN NONE };
+  RETURN IF $state = 'coming' {
     'transcript_not_ready: the transcript of the story’s video or audio is still being made'
   } ELSE {
     'transcript_unavailable: the transcript of the story’s video or audio couldn’t be made'

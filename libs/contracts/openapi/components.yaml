@@ -957,12 +957,15 @@ components:
           format: date-time
           description: |
             When it entered this state (its current status entry; a draft: when it was started);
-            the list's order. For `pending` and `processing` the time it was sent, for `hidden` the time it was
-            taken down.
+            the list's order. For `pending` and `processing` the time it was sent or, if a moderator
+            put it back in the queue since (`action`: `returnedToQueue`), the time they did; for
+            `hidden` the time it was taken down.
         sentAt:
           type: [string, 'null']
           format: date-time
-          description: When it was last sent for review; `null` for a draft.
+          description: |
+            When its owner last sent it for review; `null` for a draft. A moderator putting it back in
+            the queue doesn't change it, so it can be earlier than `since`.
         updatedAt:
           type: string
           format: date-time

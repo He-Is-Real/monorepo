@@ -12,6 +12,7 @@ import {
   processed,
   rows,
   run,
+  step,
   submit,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
@@ -43,6 +44,8 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
   let ann: Surreal;
   let migrator: Surreal;
   let workflow: Surreal;
+  /** api-admin's own connection. */
+  let service: Surreal;
 
   async function call(
     method: 'GET' | 'POST',
@@ -112,6 +115,30 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
       `RETURN fn::media::queue_job(type::record('storyFile', $file), 'check', 'resent')`,
       { file: fileOf(id) },
     );
+  const pictureOf = (id: string) => `stories/${id}/${'a'.repeat(32)}.webp`;
+  /** The story's picture is one the video host doesn't show yet. */
+  const newPicture = (id: string) =>
+    run(
+      migrator,
+      `CREATE type::record('storyFile', $path) CONTENT {
+         story: type::record('story', $id), person: user:ann, format: 'image',
+         contentType: 'image/webp', sizeBytes: 1000, storyVersion: 1, width: 900, height: 1200,
+         processing: 'ready', at: time::now() - 1d };
+       UPDATE type::record('story', $id) SET image = { file: type::record('storyFile', $path) };`,
+      { id, path: pictureOf(id) },
+    );
+  /** Its file's check gave up on our side, and so did each nightly retry. */
+  const oursGaveUp = async (id: string) => {
+    for (let n = 0; n <= 3; n++) {
+      await run(
+        migrator,
+        `CREATE mediaJob CONTENT { file: type::record('storyFile', $file), kind: 'check',
+           reasons: ['resent'], outcome: 'gave_up', doneAt: time::now(),
+           errorType: 'worker_error' }`,
+        { file: fileOf(id) },
+      );
+    }
+  };
   /** When its upload link's wait ends, as the approval says it (rounded up to the second). */
   const linkEnds = async (id: string) =>
     new Date(
@@ -147,15 +174,7 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     await reopenCheck('job_open');
     await sent('other_picture', 'video');
     await processed(workflow, 'other_picture');
-    await run(
-      migrator,
-      `LET $path = 'stories/other_picture/' + string::repeat('a', 32) + '.webp';
-       CREATE type::record('storyFile', $path) CONTENT {
-         story: story:other_picture, person: user:ann, format: 'image', contentType: 'image/webp',
-         sizeBytes: 1000, storyVersion: 1, width: 900, height: 1200, processing: 'ready',
-         at: time::now() - 1d };
-       UPDATE story:other_picture SET image = { file: type::record('storyFile', $path) };`,
-    );
+    await newPicture('other_picture');
     await sent('transcribing', 'video');
     await processed(workflow, 'transcribing', { transcribed: false });
     await transcribing('transcribing');
@@ -176,21 +195,14 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     // still live too, which changes nothing.
     await sent('ours', 'video', '1h');
     await answered(workflow, 'ours');
-    for (let n = 0; n <= 3; n++) {
-      await run(
-        migrator,
-        `CREATE mediaJob CONTENT { file: type::record('storyFile', $file), kind: 'check',
-           reasons: ['resent'], outcome: 'gave_up', doneAt: time::now(),
-           errorType: 'worker_error' }`,
-        { file: fileOf('ours') },
-      );
-    }
+    await oursGaveUp('ours');
     await sent('no_transcript', 'video', '1h');
     await processed(workflow, 'no_transcript', { transcribed: false });
 
+    service = await t.service('api_admin');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SURREAL)
-      .useValue(await t.service('api_admin'))
+      .useValue(service)
       .overrideProvider(CLERK_CONFIG)
       .useValue(
         parseClerkConfig({
@@ -323,7 +335,7 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     }
   });
 
-  // Last: it changes the lists above.
+  // From here on, the tests change the lists above.
   it('a story moves to Waiting for review by itself once its last reason ends, and a Moderator can send one back before that (REQ-MOD-170, REQ-MOD-173)', async () => {
     const before = await ids('state=pending&limit=50');
     // Two reasons: one ending isn't enough.
@@ -364,6 +376,184 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     expect(Object.keys(await waits())).not.toContain('transcribing');
     expect(await ids('state=editing')).toContain('transcribing');
   });
+
+  /** Why a person must act on it, each with the mark the list shows. */
+  const ACT: Record<string, [string, (id: string) => Promise<unknown>]> = {
+    ours: ['ours', oursGaveUp],
+    unanswered: [
+      'ours',
+      async (id) => {
+        await reopenCheck(id);
+        await lost(id, 'check');
+      },
+    ],
+    no_speech: [
+      'transcript_unavailable',
+      async (id) => {
+        await transcribing(id);
+        await run(
+          workflow,
+          `UPDATE mediaJob SET doneAt = time::now(), outcome = 'gave_up', errorType = 'other',
+             lastError = 'no_speech'
+             WHERE file = type::record('storyFile', $file) AND kind = 'transcribe' RETURN NONE`,
+          { file: fileOf(id) },
+        );
+      },
+    ],
+    transcript_lost: [
+      'transcript_unavailable',
+      async (id) => {
+        await transcribing(id);
+        await lost(id, 'transcribe');
+      },
+    ],
+  };
+  /** The worker never answered that job: sent on every evening, the last over 12 hours ago. */
+  const lost = (id: string, kind: string) =>
+    run(
+      migrator,
+      `UPDATE mediaJob SET sends = 4, sentAt = time::now() - 13h
+         WHERE file = type::record('storyFile', $file) AND kind = $kind AND doneAt = NONE
+         RETURN NONE`,
+      { file: fileOf(id), kind },
+    );
+  /** What else it can wait for, each with the refusal of its approval. */
+  const WAITS: Record<string, [string, (id: string) => Promise<unknown>]> = {
+    processing: [
+      'media_not_ready',
+      (id) =>
+        run(
+          workflow,
+          `UPDATE type::record('storyFile', $file) SET processing = 'processing' RETURN NONE`,
+          { file: fileOf(id) },
+        ),
+    ],
+    picture: ['media_not_ready', newPicture],
+    // Its picture's: the last nightly retry leaves its video no job.
+    job: [
+      'media_still_processing',
+      async (id) => {
+        await newPicture(id);
+        await run(
+          workflow,
+          `UPDATE type::record('storyFile', $file)
+             SET thumbnailOf = type::record('storyFile', $path) RETURN NONE;
+           RETURN fn::media::queue_job(type::record('storyFile', $path), 'check', 'resent');`,
+          { file: fileOf(id), path: pictureOf(id) },
+        );
+      },
+    ],
+    cooldown: ['media_recently_uploaded', async () => undefined],
+  };
+  it.each(Object.keys(ACT))(
+    'a story a person must act on (%s) stays under Waiting for review with every other wait there is; its approval is refused for that wait (REQ-MOD-160, REQ-MOD-171, REQ-MOD-172)',
+    async (act) => {
+      const [mark, happens] = ACT[act];
+      for (const [wait, [code, starts]] of Object.entries(WAITS)) {
+        const id = `${act}_${wait}`;
+        await sent(id, 'video', wait === 'cooldown' ? '1h' : '1d');
+        await processed(workflow, id, { transcribed: mark === 'ours' });
+        await happens(id);
+        await starts(id);
+        const row = (await list('state=pending&limit=50')).data.find(
+          (s: { id: string }) => s.id === id,
+        );
+        expect(row, id).toMatchObject({
+          mediaProblem: mark,
+          approvalWait: null,
+        });
+        expect(await waits(), id).not.toHaveProperty(id);
+        // An unanswered check is an open job itself, which approval names before the files.
+        const expected =
+          act === 'unanswered' && wait !== 'cooldown'
+            ? 'media_still_processing'
+            : code;
+        const opened = await call('GET', `/v1/moderation/stories/${id}`);
+        const refused = await call(
+          'POST',
+          `/v1/moderation/stories/${id}/approve`,
+          { ifMatch: `"${opened.body.reviewTag}"` },
+        );
+        expect([refused.status, refused.body.code], id).toEqual([
+          409,
+          expected,
+        ]);
+      }
+    },
+  );
+
+  it('a story whose video was ready before it was sent waits for the check its sending opened, which starts the transcript: nothing says the transcript couldn’t be made (REQ-MOD-160, REQ-MOD-170)', async () => {
+    await sent('ready_early', 'video');
+    await processed(workflow, 'ready_early', { transcribed: false });
+    await reopenCheck('ready_early');
+    expect((await waits())['ready_early']).toEqual(
+      wait('media_still_processing'),
+    );
+    expect(await ids('state=pending&limit=50')).not.toContain('ready_early');
+  });
+
+  it('a story a Moderator put back in the queue is listed by when they did, and keeps the time it was last sent (REQ-MOD-072)', async () => {
+    const row = async () =>
+      (await list('state=pending&limit=50')).data.find(
+        (s: { id: string }) => s.id === 'ready',
+      );
+    const sentRow = await row();
+    expect(sentRow.since).toBe(sentRow.sentAt);
+    const admin = await t.service('api_admin');
+    await step(admin, 'ready', 'rejected');
+    await step(admin, 'ready', 'returnedToQueue');
+    const back = await row();
+    expect(back).toMatchObject({
+      action: 'returnedToQueue',
+      sentAt: sentRow.sentAt,
+    });
+    expect(Date.parse(back.since)).toBeGreaterThan(Date.parse(back.sentAt));
+    expect((await ids('state=pending&limit=50')).at(-1)).toBe('ready');
+  });
+
+  it.each([
+    // Before the page's stories are read, and before the format counts are.
+    ['processing', 'LET $ths', 'sleep(3s); LET $ths'],
+    ['pending', 'IF $drafts', 'IF (sleep(3s) ?? false) OR $drafts'],
+  ])(
+    'another Moderator’s decision while the %s list is being read leaves its stories and counts agreeing (REQ-MOD-027, REQ-MOD-041)',
+    async (state, at, pause) => {
+      const id = `decided_${state}`;
+      await sent(id, 'video', state === 'processing' ? '1h' : '1d');
+      await processed(workflow, id);
+      const other = await t.service('api_admin');
+      // The list's query waits part-way, long enough for the other connection's decision.
+      const query = service.query.bind(service) as (
+        ...args: unknown[]
+      ) => unknown;
+      let listing: (() => void) | undefined;
+      const started = new Promise<void>((resolve) => (listing = resolve));
+      service.query = ((sql: string, ...args: unknown[]) => {
+        if (!sql.includes(at)) return query(sql, ...args);
+        listing?.();
+        return query(
+          sql.replace(at, () => pause),
+          ...args,
+        );
+      }) as typeof service.query;
+      let answer;
+      try {
+        const answering = list(`state=${state}&limit=50`);
+        await started;
+        await new Promise((r) => setTimeout(r, 1500));
+        await step(other, id, 'rejected');
+        answer = await answering;
+      } finally {
+        delete (service as Partial<Surreal>).query;
+      }
+      const formats = Object.values<number>(answer.counts.formats);
+      expect(answer.counts.states[state]).toBe(answer.data.length);
+      expect(formats.reduce((a, b) => a + b)).toBe(answer.data.length);
+      // The next load has the decision.
+      expect(await ids(`state=${state}&limit=50`)).not.toContain(id);
+      expect(await ids('state=rejected&limit=50')).toContain(id);
+    },
+  );
 
   /** The worker answers only its open check. */
   const answeredCheck = (id: string) =>

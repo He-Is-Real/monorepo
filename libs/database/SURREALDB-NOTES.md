@@ -58,7 +58,9 @@ they could change without anything failing. A note's test, in brackets, is in `i
   `storyStatusLog.publishedAt`)
 - Left to itself the planner may pick the wrong index, so queries on a story's status entries name
   `WITH INDEX storyStatusLog_story`, and a file's open jobs `WITH INDEX mediaJob_file`
-  (`schema/schema-04-stories.surql`). Check a query's plan with `EXPLAIN`
+  (`schema/schema-04-stories.surql`). An index named with `WITH INDEX` is still not used when the value
+  compared is a path (`file = $s.mediaFile`, `story = $parent.story`): the query reads the whole table.
+  `LET $file = $s.mediaFile` first, then compare with `$file`. (`engine-gotchas`) Check a query's plan with `EXPLAIN`
   on a local database before trusting it.
 
 ## Transactions and scripts
