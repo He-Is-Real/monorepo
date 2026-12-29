@@ -42,7 +42,7 @@ const SECTIONS = {
 } as const;
 
 const NOT_INCLUDED = [
-  'Your video and audio files exactly as you uploaded them. We don’t keep an upload once Bunny has made it ready to play: use each item’s "mp4Url", under "stories", to download the MP4 file Bunny made from it. Our servers never carry your media. Ask us for help if an item has no MP4 link.',
+  'Your video and audio files exactly as you uploaded them. Bunny keeps the original file of each video until the video is deleted, but it isn’t part of this download: use each item’s "mp4Url", under "stories", to download the MP4 file Bunny made from it. Our servers never carry your media. Ask us for help if an item has no MP4 link.',
   'Who moderated your stories. You get every decision and the feedback to you, not the moderator’s name or id.',
   'Your sign-in sessions and devices, which Clerk keeps. You can see and end them under Manage account.',
   'Anyone else’s data, including the words of the stories you hearted.',

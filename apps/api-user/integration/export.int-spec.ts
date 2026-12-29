@@ -669,6 +669,10 @@ describe('download my data', () => {
       expect.objectContaining({ bunnyVideoId: annOldVideo, mp4Url: null }),
     ]);
     expect(file.about.sections.stories).toContain('"mp4Url"');
+    // Bunny does keep the original, and the file says so (REQ-SHR-120, REQ-PRO-033).
+    expect(file.about.notIncluded.join(' ')).toContain(
+      'Bunny keeps the original file of each video until the video is deleted',
+    );
     // Bunny was asked about her video and audio files only.
     expect(bunnyApi.asked.sort()).toEqual(
       [annVideo, annOldVideo, annAudio].sort(),
