@@ -84,8 +84,8 @@ class FakeBunny implements BunnyStream {
     if (this.down) throw new Error('Bunny Stream delete answered 503');
     this.videos.push(id);
   }
-  sign(videoId: string, now?: number) {
-    return signUpload('42', 'library-key', videoId, now);
+  sign(videoId: string, endsAt: Date) {
+    return signUpload('42', 'library-key', videoId, endsAt);
   }
   async setThumbnail(): Promise<void> {
     throw new Error('No video’s picture is set in these tests');
@@ -514,10 +514,11 @@ describe('moderation, the decisions (api-admin)', () => {
     }
   });
 
-  it('approve anyway is for Admins, skips only the processing, never the upload-link hour (G11, G24, REQ-SAV-005, REQ-MOD-091)', async () => {
+  it('approve anyway is for Admins and skips the upload cooldown too, while the link is still live; a Moderator waits until the time given (G11, G24, MA4 D, REQ-SAV-005, REQ-MOD-088, REQ-MOD-091)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
-    // A picture uploaded just now: its link can be used for 10 minutes.
+    // A picture uploaded just now: its link is live for 10 minutes, and the picture may still be
+    // arriving for 4 h 30 min after that.
     const [version] = await rows<number>(
       migrator,
       `SELECT VALUE version FROM type::record('story', $id)`,
@@ -533,26 +534,62 @@ describe('moderation, the decisions (api-admin)', () => {
     await processed(await t.service('workflow'), id);
     const { tag } = await open(id);
 
-    const cooldown = await decide(
-      id,
-      'approve',
-      tag,
-      { approveAnyway: true },
-      ADMIN,
-    );
-    expect(cooldown.status).toBe(409);
-    expect(cooldown.body.code).toBe('media_recently_uploaded');
-    const until = Date.parse(cooldown.body.availableAt);
-    expect(until).toBeGreaterThan(Date.now() + 8 * 60_000);
-    expect(until).toBeLessThanOrEqual(Date.now() + 10 * 60_000 + 1000);
+    const waits = await decide(id, 'approve', tag);
+    expect(waits.status).toBe(409);
+    expect(waits.body.code).toBe('media_recently_uploaded');
+    const until = Date.parse(waits.body.availableAt);
+    expect(until).toBeGreaterThan(Date.now() + 278 * 60_000);
+    expect(until).toBeLessThanOrEqual(Date.now() + 280 * 60_000 + 1000);
 
-    // A Moderator may not ask to.
+    // A Moderator may not ask to skip it.
     const moderator = await decide(id, 'approve', tag, { approveAnyway: true });
     expect([moderator.status, moderator.body.code]).toEqual([
       403,
       'role_required',
     ]);
     expect(await statusOf(migrator, id)).toBe('pending');
+
+    // An Admin may, and the approval records the skipped wait.
+    const anyway = await decide(
+      id,
+      'approve',
+      tag,
+      { approveAnyway: true },
+      ADMIN,
+    );
+    expect(anyway.status).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('approved');
+    expect(
+      await rows(
+        admin,
+        `SELECT VALUE currentStatus.skippedMediaWait FROM type::record('story', $id)`,
+        { id },
+      ),
+    ).toEqual([true]);
+  });
+
+  it('an Admin’s approve anyway while the link is live still gets the checks at Bunny (SB43, MA4 D, REQ-MOD-091, REQ-MOD-096)', async () => {
+    const { id, video } = await sentVideo('thumbnail_1a2b3c4d.jpg', '5m');
+    await processed(await t.service('workflow'), id);
+    const { tag } = await open(id);
+    // Bunny shows another picture than the one recorded at send.
+    bunny.pictures.set(video, 'thumbnail_99999999.jpg');
+    const refused = await decide(
+      id,
+      'approve',
+      tag,
+      { approveAnyway: true },
+      ADMIN,
+    );
+    expect([refused.status, refused.body.code]).toEqual([
+      409,
+      'picture_changed_at_bunny',
+    ]);
+    expect(await statusOf(migrator, id)).toBe('pending');
+    bunny.pictures.set(video, 'thumbnail_1a2b3c4d.jpg');
+    expect(
+      (await decide(id, 'approve', tag, { approveAnyway: true }, ADMIN)).status,
+    ).toBe(200);
   });
 
   /**
@@ -561,6 +598,8 @@ describe('moderation, the decisions (api-admin)', () => {
    */
   const sentVideo = async (
     recorded: string | null = 'thumbnail_1a2b3c4d.jpg',
+    /** How long ago its upload link was given out (a SurrealQL duration). */
+    ago = '1d',
   ) => {
     const id = `dec_${++n}`;
     const video = randomUUID();
@@ -569,10 +608,11 @@ describe('moderation, the decisions (api-admin)', () => {
       migrator,
       `CREATE type::record('storyFile', $video) CONTENT {
          story: type::record('story', $id), person: user:ann, format: 'video',
-         contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d,
+         contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1,
+         at: time::now() - <duration> $ago,
          thumbnailPath: IF $recorded != NONE { $video + '/' + $recorded } };
        UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $video);`,
-      { id, video, recorded: recorded ?? undefined },
+      { id, video, recorded: recorded ?? undefined, ago },
     );
     if (recorded) bunny.pictures.set(video, recorded);
     await submit(ann, id);
@@ -971,7 +1011,7 @@ describe('moderation, the decisions (api-admin)', () => {
         `LET $f = type::record('storyFile', $video);
          LET $row = (SELECT * FROM ONLY $f);
          DELETE $f RETURN NONE;
-         CREATE $f CONTENT object::extend($row, { at: time::now() - 1h }) RETURN NONE;`,
+         CREATE $f CONTENT object::extend($row, { reviewableFrom: time::now() }) RETURN NONE;`,
         { video },
       );
     };
@@ -1127,10 +1167,10 @@ describe('moderation, the decisions (api-admin)', () => {
     ]);
   });
 
-  it('approving a rejected story runs approval’s checks: no skipping the upload-link hour (REQ-MOD-073)', async () => {
+  it('approving a rejected story runs approval’s checks: the upload cooldown holds unless an Admin approves anyway (REQ-MOD-073, REQ-MOD-091)', async () => {
     const id = `dec_${++n}`;
     await draft(ann, id);
-    // A picture uploaded just now: its link can be used for 10 minutes.
+    // A picture uploaded just now: it could still be replaced for 4 h 40 min.
     const pic = await grantImage(await t.service('api_user'), {
       story: id,
       person: 'ann',
@@ -1141,14 +1181,16 @@ describe('moderation, the decisions (api-admin)', () => {
     await processed(await t.service('workflow'), id);
     await rejectNow(id);
     const { tag } = await open(id);
-    for (const body of [{}, { approveAnyway: true }]) {
-      const refused = await decide(id, 'approve', tag, body, ADMIN);
-      expect([refused.status, refused.body.code]).toEqual([
-        409,
-        'media_recently_uploaded',
-      ]);
-    }
+    const refused = await decide(id, 'approve', tag, {}, ADMIN);
+    expect([refused.status, refused.body.code]).toEqual([
+      409,
+      'media_recently_uploaded',
+    ]);
     expect(await statusOf(migrator, id)).toBe('rejected');
+    expect(
+      (await decide(id, 'approve', tag, { approveAnyway: true }, ADMIN)).status,
+    ).toBe(200);
+    expect(await statusOf(migrator, id)).toBe('approved');
   });
 
   it('a rejected story can be sent back with a note, or put back in the waiting list unchanged (OV-1, OV-3) (REQ-MOD-071, REQ-MOD-072, REQ-MOD-148)', async () => {

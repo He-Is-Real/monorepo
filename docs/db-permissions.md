@@ -97,9 +97,10 @@ their fence (see "Transactions").
   (`fn::account::never_agreed_clerk_id`); a story's delete queues its folder (`story_picture_folder`, keyed
   `pendingDeletion:⟨image-<story id>⟩`, from the story row, whoever deletes it). api-user and
   housekeeping read, update `attempts`/`nextAttemptAt` (`fn::erasure::retry_after`: 1 h, doubling,
-  at most a week) and delete rows. A folder row can't be deleted before its `finalPassAt` (15 min
-  after the delete, `fn::erasure::final_pass_after`), because a picture PUT link signed just
-  before the delete lives 10 minutes. A story can't be created while its folder row is still
+  at most a week) and delete rows. A folder row can't be deleted before its `finalPassAt` (10 h 5 min
+  after the delete, `fn::erasure::final_pass_after`: the longest upload link,
+  `fn::upload::longest_link`, and 5 minutes), because a link signed just before the delete may
+  still be used until it ends. A story can't be created while its folder row is still
   queued, so an old row never deletes a new story's pictures. A system user may: dev-seed's reset
   recreates its stories, takes the folders of those with a picture off the queue and copies again any
   picture that is gone; a delete already under way can still remove one after that, until the next
@@ -187,16 +188,14 @@ their fence (see "Transactions").
   - **A moderator's approval waits for the media (Joel 2026-11-07;
     `storyStatusLog_step`, `fn::story::approval_wait`):** a moderator's approved entry (from
     pending or rejected, or "show again" from hidden) is refused while an upload link for the story's video,
-    audio file or picture could still be used (its row's `at` or `renewedAt` plus the link's length,
-    `fn::upload::link_lifetime`: 1 hour, a picture 10 minutes; `media_recently_uploaded:`, with the
-    time it can be approved) or a check or render job for those files is open
+    audio file or picture could still be used (until the latest `reviewableFrom` of its files, see
+    `storyFile`; `media_recently_uploaded:`, with the time it can be approved) or a check or render job for those files is open
     (`media_still_processing:`), or its video or audio file has no transcript
     (`fn::story::transcript_wait`, TC21: `transcript_not_ready:` while its transcribe job may still be
     answered, else `transcript_unavailable:`). An
-    Admin may approve anyway, except during the upload cooldown: api-admin sets
+    Admin may approve anyway, the upload cooldown included (MA4 D, 2026-12-29): api-admin sets
     `skippedMediaWait` (roles live in Clerk), which the database accepts only on a moderator's
-    approval that the wait would refuse, and never for the upload cooldown (Joel
-    2026-11-11: `media_recently_uploaded:` stands). The system's
+    approval that the wait would refuse, and the entry records it. The system's
     hide and show again, and system users, are never held. Specs: `approval-wait`.
   - **Delete:** erasure (api-user, api-admin; api-admin's is also an Admin's Delete on the review
     page, Joel 2026-11-14: the role check is api-admin's, as for every moderator action);
@@ -299,6 +298,17 @@ their fence (see "Transactions").
     only, never api-user's login, the person or the public read, even while the story is published.
     Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
     with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
+  - **`reviewableFrom` (MA4 D):** when a moderator may first approve a story showing the file: the
+    end of its last upload link for a video or audio file. Only the database sets it, from its own
+    clock (`storyFile_link`): on create and on each renewal (`renewedAt`), the link's start plus
+    `fn::upload::start_window()` (10 minutes) plus the format's upload time from the settings
+    (`fn::upload::max_time`); for a picture video (`renderOf`), its `at` plus the worker's pass
+    (`fn::upload::worker_pass()`, 1 hour). It never moves earlier, so a shorter setting doesn't
+    shorten a wait already running. Nobody writes it (a write is dropped). Its own select rule: the
+    person and the four services. `fn::upload::link_ends` gives api-user the end to sign each link
+    with: `reviewableFrom` for a video or audio file, the start plus 10 minutes for a picture.
+    Rows from before it were filled in by data/0011 (the old waits). Specs: `approval-wait`,
+    api-user's `uploads`.
   - **Create:** api-user's login; and workflow, only a picture video (`renderOf` set; event
     `storyFile_render`: of an audio file of the same story and person, itself `audio`), which
     `storyFile_attach` doesn't handle and which doesn't count towards any upload limit. For
@@ -356,7 +366,8 @@ id>/<the file name Bunny's read-back named>` (or, for a video never given a pict
     and `If-Match` see processing. Not for api-user's picture check: the owner's story never shows
     a picture's `processing`, and the submit that follows stays at the person's `If-Match`.
   - **Delete:** with its story, whoever deletes it (`story_erasure_cascade`, TC19); api-user
-    (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (2 h), so
+    (erasure); housekeeping only a row detached for `fn::upload::links_expire_after()` (11 h: the longest
+    link and an hour), so
     never one a story shows. It deletes the file at Bunny or in the images zone first (a 404 counts
     as done, so a placeholder's made-up id is fine) and keeps the row when that fails; a picture
     outside the stories' folders (dev-seed's originals, which every reset copies) is never
@@ -455,8 +466,12 @@ changedBy, changedByRole}`. Everyone reads them; only api-admin's login writes t
   `editingRetentionDays` (7 to 3,650 days).
   `fn::settings::submission()` fills defaults; `fn::settings::upload_ceilings()` caps uploads
   (10 GiB video, 2 GiB audio, 3 h), which is also what trusted people get.
-  `imageMaxBytes` (200 KiB to 20 MiB, 3 MiB by default; Joel 2026-11-20) is the largest picture
-  file for everyone, trusted too: `fn::upload::image_limits()` reads it for `storyFile_attach`.
+  `imageMaxBytes` (200 KiB to 7,080,000 bytes, 3 MiB by default; Joel 2026-11-20, MA4 D) is the
+  largest picture file for everyone, trusted too: `fn::upload::image_limits()` reads it for
+  `storyFile_attach`. The longest upload of each format, `imageMaxUploadSeconds` (16,200 by
+  default), `audioMaxUploadSeconds` (7,200) and `videoMaxUploadSeconds` (35,400), are 600 to
+  35,400 seconds each (MA4 D); `submissionSettings_check` refuses an `imageMaxBytes` that couldn't
+  be uploaded in `imageMaxUploadSeconds` at 200 bytes a second (`image_upload_too_short:`).
 - **`submitterLimits:<user id>`**: `trusted` and optional overrides. The person reads their
   own; api-user and api-admin read; only api-admin writes (naming the admin; a reset is an update,
   so it says who); only api-user deletes (erasure). `devSeed` rows are refused outside dev.

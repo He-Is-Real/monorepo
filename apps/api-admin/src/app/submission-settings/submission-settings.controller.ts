@@ -39,8 +39,15 @@ export const BOUNDS = {
   videoMaxBytes: { min: MIB, max: 10_737_418_240 }, // 10 GiB
   audioMaxBytes: { min: MIB, max: 2_147_483_648 }, // 2 GiB
   mediaMaxSeconds: { min: 60, max: 10_800 }, // 3 hours
-  // Joel, 2026-11-20: one picture's file, 200 KiB to 20 MiB (the schema's own bounds).
-  imageMaxBytes: { min: 204_800, max: 20_971_520 },
+  // Joel, 2026-11-20: one picture's file, from 200 KiB; at most what the longest picture upload
+  // time carries at 200 bytes a second (MA4 D: 35,400 s × 200 = 7,080,000 bytes).
+  imageMaxBytes: { min: 204_800, max: 7_080_000 },
+  // MA4 D (Joel, 2026-12-29): the longest we allow for sending each kind of file, 10 minutes to
+  // 9 h 50 min (fn::upload::longest_upload). A picture's must also carry imageMaxBytes at 200
+  // bytes a second (parseSettings, submissionSettings_check).
+  imageMaxUploadSeconds: { min: 600, max: 35_400 },
+  audioMaxUploadSeconds: { min: 600, max: 35_400 },
+  videoMaxUploadSeconds: { min: 600, max: 35_400 },
   // Joel, 2026-11-11: days until the nightly housekeeping deletes a rejected story, and a
   // story left in editing after it was sent (fn::story::deletes_at).
   rejectedRetentionDays: { min: 7, max: 3650 },
@@ -102,7 +109,39 @@ export function parseSettings(body: unknown): SubmissionSettings {
       'The fewest themes can’t be more than the most.',
     );
   }
+  checkPictureTime(out);
   return out;
+}
+
+/** The slowest picture upload the images zone accepts, in bytes a second. */
+export const SLOWEST_PICTURE_BYTES_PER_SECOND = 200;
+
+/**
+ * The largest picture file must arrive within the longest picture upload at the slowest speed
+ * the images zone accepts, whichever of the two the Admin changed: both fields say why (the
+ * database checks the same, submissionSettings_check).
+ */
+function checkPictureTime(s: SubmissionSettings) {
+  const needed = Math.ceil(s.imageMaxBytes / SLOWEST_PICTURE_BYTES_PER_SECOND);
+  if (s.imageMaxUploadSeconds >= needed) return;
+  throw new ProblemException(
+    HttpStatus.BAD_REQUEST,
+    'validation_failed',
+    'Validation failed',
+    undefined,
+    [
+      {
+        pointer: '/imageMaxUploadSeconds',
+        code: 'too_short_for_picture',
+        message: `At least ${needed} seconds: the largest picture file takes that long at ${SLOWEST_PICTURE_BYTES_PER_SECOND} bytes a second.`,
+      },
+      {
+        pointer: '/imageMaxBytes',
+        code: 'too_big_for_upload_time',
+        message: `At most ${s.imageMaxUploadSeconds * SLOWEST_PICTURE_BYTES_PER_SECOND} bytes: the longest picture upload carries that much at ${SLOWEST_PICTURE_BYTES_PER_SECOND} bytes a second.`,
+      },
+    ],
+  );
 }
 
 /** `If-Match: "<version>"`: the version, undefined when missing, or 'invalid'. */

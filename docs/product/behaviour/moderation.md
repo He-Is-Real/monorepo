@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-161
+Next id: REQ-MOD-162
 
 ## Contents
 
@@ -127,10 +127,11 @@ Next id: REQ-MOD-161
 - **REQ-MOD-155** An audio story counts as ready, and can be approved, only once its picture video is ready and made from the story's current picture. [DEC-1B]
 - **REQ-MOD-088** While the story's video, audio file or picture could still be replaced through its upload link, a Moderator can't approve, and is told the time from which they can. [DEC-5]
   Why: what the Moderator watched is what gets published.
-- **REQ-MOD-089** An upload link can replace a video or audio file for an hour after it was signed, or signed again for a resumed upload, and a picture for 10 minutes. [DEC-5]
+- **REQ-MOD-089** A Moderator can approve a story only once, for each of its files, 10 minutes plus that format's longest upload time have passed since its last upload link was given out; changing that time later doesn't shorten a wait already running. [MA4]
+- **REQ-MOD-161** A video or audio file's upload link ends when a Moderator can first approve the file (REQ-MOD-089); a picture's upload link ends 10 minutes after it was given out. [MA4]
 - **REQ-MOD-090** While the system is still working on the story's files (for example an audio story's new picture video still being made), a Moderator can't approve: "media still being processed". [J6]
-- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed or has no transcript (REQ-TRN-015), never within the upload link's time; the approval records that they skipped the wait. [TC21]
-- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only after Approve or Show again was refused because the media is still being processed or has no transcript. [TC21]
+- **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, has no transcript (REQ-TRN-015) or could still be replaced through its upload link; the approval records that they skipped the wait. [MA4]
+- **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only to an Admin, after Approve or Show again was refused for a wait REQ-MOD-091 names; for the upload link's wait it also says the file could still be replaced until the time shown. [MA4]
 - **REQ-MOD-093** The waits, the transcript's too (REQ-TRN-015), hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
 - **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.

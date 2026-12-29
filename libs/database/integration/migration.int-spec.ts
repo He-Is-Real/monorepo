@@ -53,6 +53,7 @@ const SEEDS = [
   '0006-submission-settings',
   '0009-consent-4e',
   '0010-theme-category-other',
+  '0011-upload-times',
 ];
 /** The four legal texts' versions, as the migrator sees them. */
 const legalRows = async (db: Surreal) =>
@@ -1516,6 +1517,96 @@ describe('data/0009 fills in the agreements of the people who exist when it runs
   });
 });
 
+/**
+ * MA4 D (Joel, 2026-12-29): data/0011 gives every file row made before it the wait its link really
+ * had (10 minutes for a picture, an hour otherwise, from its last link), and the settings a picture
+ * upload time that fits their largest picture file at 200 bytes a second.
+ */
+describe.each([
+  { stored: 3_145_728, bytes: 3_145_728, seconds: 16_200 },
+  { stored: 5_000_000, bytes: 5_000_000, seconds: 25_000 },
+  { stored: 20_971_520, bytes: 7_080_000, seconds: 35_400 },
+])(
+  'data/0011 on a database with a $stored-byte picture limit (REQ-MOD-089)',
+  ({ stored, bytes, seconds }) => {
+    let t: TestDatabase;
+    let migrator: Surreal;
+    beforeAll(async () => {
+      t = await TestDatabase.create({ migrate: false });
+      const without = await bundleWith({
+        'data/0011-upload-times.surql': null,
+      });
+      await t.migrate(t.params(), { bundleDir: without });
+      await t.createServices();
+      await t.createCommonTheme();
+      migrator = await t.migrator();
+      await createPeople(t, { ann: 'user_ann' });
+      // Rows as an older release left them: no reviewableFrom.
+      await run(
+        migrator,
+        `CREATE story:s CONTENT { submitter: user:ann, slug: 's', title: 'T',
+         primaryFormat: 'video', themeRefs: [theme:common] };
+       CREATE storyFile:v CONTENT { story: story:s, person: user:ann, format: 'video',
+         contentType: 'video/mp4', sizeBytes: 1, storyVersion: 1,
+         at: d'2026-12-01T10:00:00Z', reviewableFrom: d'2000-01-01T00:00:00Z' };
+       CREATE storyFile:a CONTENT { story: story:s, person: user:ann, format: 'audio',
+         contentType: 'audio/mpeg', sizeBytes: 1, storyVersion: 1,
+         at: d'2026-12-01T10:00:00Z', renewedAt: time::now(),
+         reviewableFrom: d'2000-01-01T00:00:00Z' };
+       CREATE type::record('storyFile', 'stories/s/' + string::repeat('a', 32) + '.webp') CONTENT {
+         story: story:s, person: user:ann, format: 'image', contentType: 'image/webp',
+         sizeBytes: 1, storyVersion: 1, width: 10, height: 10,
+         at: d'2026-12-01T10:00:00Z', reviewableFrom: d'2000-01-01T00:00:00Z' };
+       UPDATE storyFile SET reviewableFrom = NONE;
+       -- The settings row and its fields as they were before the upload times.
+       REMOVE EVENT submissionSettings_check ON submissionSettings;
+       REMOVE FIELD imageMaxUploadSeconds ON submissionSettings;
+       REMOVE FIELD audioMaxUploadSeconds ON submissionSettings;
+       REMOVE FIELD videoMaxUploadSeconds ON submissionSettings;
+       DEFINE FIELD OVERWRITE imageMaxBytes ON submissionSettings TYPE int;
+       UPDATE submissionSettings:current UNSET imageMaxUploadSeconds, audioMaxUploadSeconds,
+         videoMaxUploadSeconds;
+       UPDATE submissionSettings:current SET imageMaxBytes = ${stored};`,
+      );
+      expect(await t.migrate(t.params())).toMatchObject({
+        applied: ['0011-upload-times'],
+      });
+    });
+    afterAll(() => t?.close());
+
+    it('a picture waits by the formula, and a video or audio file as long as its last link lasted', async () => {
+      expect(
+        await rows(
+          migrator,
+          `SELECT format, duration::secs(reviewableFrom - (renewedAt ?? at)) AS wait
+         FROM storyFile ORDER BY format`,
+        ),
+      ).toEqual([
+        { format: 'audio', wait: 3600 },
+        { format: 'image', wait: 16_800 },
+        { format: 'video', wait: 3600 },
+      ]);
+    });
+
+    it('the settings get all three upload times, and the picture time fits the largest picture file', async () => {
+      expect(
+        await rows(
+          migrator,
+          `SELECT imageMaxBytes, imageMaxUploadSeconds, audioMaxUploadSeconds,
+           videoMaxUploadSeconds FROM ONLY submissionSettings:current`,
+        ),
+      ).toEqual([
+        {
+          imageMaxBytes: bytes,
+          imageMaxUploadSeconds: seconds,
+          audioMaxUploadSeconds: 7200,
+          videoMaxUploadSeconds: 35_400,
+        },
+      ]);
+    });
+  },
+);
+
 describe('data scripts on an already-migrated database', () => {
   let t: TestDatabase;
   beforeAll(async () => {
@@ -1725,15 +1816,15 @@ describe('P2: overlapping runners (fencing token from the database)', () => {
 
   it('a rollback to an older bundle is simply a newer run, and succeeds', async () => {
     const newer = await bundleWith({
-      'data/0011-newer.surql': category('newer'),
+      'data/0012-newer.surql': category('newer'),
     });
     expect(await t.migrate(t.params(), { bundleDir: newer })).toMatchObject({
-      applied: ['0011-newer'],
+      applied: ['0012-newer'],
     });
     const rolledBack = await t.runMigration(t.params()); // the older bundle
     expect(rolledBack.exitCode).toBe(0);
     expect(rolledBack.output).toContain(
-      "_migration:0011-newer was applied but its script isn't in the bundle",
+      "_migration:0012-newer was applied but its script isn't in the bundle",
     );
   });
 });

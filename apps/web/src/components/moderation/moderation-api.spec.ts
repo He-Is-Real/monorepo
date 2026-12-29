@@ -43,3 +43,31 @@ describe('decisionRefusal: approval waits', () => {
     expect(refusal('2026-10-31T14:05:59Z')).toMatch(/from 14:06\.$/);
   });
 });
+
+// MA4 D (Joel, 2026-12-29): an Admin may approve anyway while the upload link is live, told until
+// when the file could still be replaced.
+describe('decisionRefusal: the upload cooldown offers Approve anyway', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('offers it, with one sentence on until when the file could be replaced', () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-11-01T13:30:00Z'));
+    pageSentAt(Date.parse('2026-11-01T13:30:00Z'));
+    expect(
+      decisionRefusal(
+        new ApiUserProblem({
+          status: 409,
+          code: 'media_recently_uploaded',
+          availableAt: '2026-11-01T14:05:59Z',
+        } as never),
+        { primaryFormat: 'audio' },
+        'show',
+        null,
+      ),
+    ).toEqual({
+      message:
+        'The audio file is still being processed. You can show it again from 14:06.',
+      anyway: true,
+      anywayNote: 'The audio file could still be replaced until 14:06.',
+    });
+  });
+});

@@ -293,7 +293,8 @@ test.describe('/admin/limits', () => {
     ).toHaveValue('60');
   });
 
-  // Joel, 2026-11-20: the largest picture file, in KB (1,024 bytes), 200 KB to 20 MB.
+  // Joel, 2026-11-20: the largest picture file, in KB (1,024 bytes), from 200 KB to what the
+  // longest picture upload carries at 200 bytes a second (MA4 D: 7,080,000 bytes, 6,914 KB).
   test('an admin changes the largest picture file, confirms, and it is saved (REQ-ADM-033)', async ({
     page,
   }) => {
@@ -303,12 +304,12 @@ test.describe('/admin/limits', () => {
     const picture = page.getByLabel('Largest picture file');
     await expect(picture).toHaveValue('3072');
     await expect(page.locator('[data-limit="imageMaxBytes"]')).toContainText(
-      'Allowed 200–20,480',
+      'Allowed 200–6,914',
     );
     await picture.fill('199');
     await saveButton(page).click();
     await expect(page.locator('[data-limit="imageMaxBytes"]')).toContainText(
-      'Enter a whole number from 200 to 20,480 (KB).',
+      'Enter a whole number from 200 to 6,914 (KB).',
     );
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
@@ -325,6 +326,82 @@ test.describe('/admin/limits', () => {
     await page.reload();
     await showGroup(page, 'Pictures');
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
+  });
+
+  // MA4 D (Joel, 2026-12-29): each upload time, in whole minutes, next to its size limit.
+  test('an admin sets the upload times in minutes, each beside its size limit, and the picture’s must carry the largest picture at 200 bytes a second (REQ-ADM-015, REQ-ADM-044, REQ-SHR-060, REQ-SHR-176)', async ({
+    page,
+  }) => {
+    await useSession(page, `admin-${randomUUID().slice(0, 8)}`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/admin/limits`);
+    await showGroup(page, 'Video and audio');
+    // In order: each upload time straight after the file size it is for.
+    await expect(page.getByLabel('Longest video upload')).toBeVisible();
+    expect(
+      await page
+        .locator('[data-limit]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('data-limit'))),
+    ).toEqual([
+      'videoMaxBytes',
+      'videoMaxUploadSeconds',
+      'audioMaxBytes',
+      'audioMaxUploadSeconds',
+      'mediaMaxSeconds',
+    ]);
+    const video = page.getByLabel('Longest video upload');
+    await expect(video).toHaveValue('590');
+    await expect(page.getByLabel('Longest audio upload')).toHaveValue('120');
+    await expect(
+      page.locator('[data-limit="videoMaxUploadSeconds"]'),
+    ).toContainText('Allowed 10–590');
+    await video.fill('600');
+    await saveButton(page).click();
+    await expect(
+      page.locator('[data-limit="videoMaxUploadSeconds"]'),
+    ).toContainText('Enter a whole number from 10 to 590 (minutes).');
+    await video.fill('240');
+    await saveButton(page).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm).toContainText(
+      'Longest video upload: 590 minutes → 240 minutes',
+    );
+    await confirm.getByRole('button', { name: 'Yes, save' }).click();
+    await expect(page.locator('[data-save-status="done"]')).toHaveText(
+      'Saved. The new limits apply now.',
+    );
+
+    // The picture's time can't fall below what the largest picture file needs (3,072 KB: 263
+    // minutes at 200 bytes a second), and the file can't outgrow the time.
+    await showGroup(page, 'Pictures');
+    const time = page.getByLabel('Longest picture upload');
+    await expect(time).toHaveValue('270');
+    await time.fill('200');
+    await saveButton(page).click();
+    await expect(
+      page.locator('[data-limit="imageMaxUploadSeconds"]'),
+    ).toContainText(
+      'A 3,072 KB picture needs at least 263 minutes to upload at the slowest speed we accept.',
+    );
+    await time.fill('270');
+    await page.getByLabel('Largest picture file').fill('4000');
+    await saveButton(page).click();
+    await expect(page.locator('[data-limit="imageMaxBytes"]')).toContainText(
+      'With a 270-minute picture upload, the largest picture file can be at most 3,164 KB. Make the upload time longer first.',
+    );
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await time.fill('400');
+    await saveButton(page).click();
+    await page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Yes, save' })
+      .click();
+    await expect(page.locator('[data-save-status="done"]')).toHaveText(
+      'Saved. The new limits apply now.',
+    );
+    await page.reload();
+    await showGroup(page, 'Pictures');
+    await expect(page.getByLabel('Longest picture upload')).toHaveValue('400');
+    await expect(page.getByLabel('Largest picture file')).toHaveValue('4000');
   });
 
   // The site scrolls smoothly, and the bar moves with the page where it ends (a phone): a press

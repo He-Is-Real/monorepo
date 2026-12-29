@@ -20,12 +20,12 @@ const API = 'https://video.bunnycdn.com';
 /** Where the worker sends its upload (Bunny's resumable uploads, as browsers use). */
 export const TUS_ENDPOINT = `${API}/tusupload`;
 /**
- * How long the worker's upload pass lasts: one hour, as a person's. The
- * database's fn::upload::link_lifetime('audio') says the same: a moderator waits that long after
- * the picture video's row is made before approving.
+ * How long the worker's upload pass lasts: one hour. The database's fn::upload::worker_pass()
+ * says the same (picture-video.int-spec.ts checks them together): a Moderator waits that long
+ * after the picture video's row is made before approving (storyFile.reviewableFrom).
  */
 export const UPLOAD_PASS_SECONDS = 3600;
-/** How long a link to a story's picture lasts: as long as a picture's upload link. */
+/** How long a link for the worker to read a story's picture lasts: 10 minutes. */
 export const PICTURE_LINK_SECONDS = 600;
 /**
  * How long a link to an audio file's sound lasts: only long enough to start its download,

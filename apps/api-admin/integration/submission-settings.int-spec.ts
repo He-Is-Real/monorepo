@@ -7,6 +7,7 @@ import { Contract } from '@heisreal/contracts/testing';
 import { SURREAL } from '@heisreal/database';
 import {
   createPeople,
+  outcome,
   rows,
   TestDatabase,
 } from '@heisreal/database/integration-testing';
@@ -46,6 +47,10 @@ describe('submission settings (api-admin)', () => {
     mediaMaxSeconds: 900,
     // Joel, 2026-11-20: the largest picture file, 3 MiB.
     imageMaxBytes: 3_145_728,
+    // MA4 D (Joel, 2026-12-29): the upload times, 4 h 30 min, 2 h and 9 h 50 min.
+    imageMaxUploadSeconds: 16_200,
+    audioMaxUploadSeconds: 7_200,
+    videoMaxUploadSeconds: 35_400,
     // The deletion times, read as their defaults before any admin saved them.
     rejectedRetentionDays: 90,
     editingRetentionDays: 186,
@@ -151,8 +156,15 @@ describe('submission settings (api-admin)', () => {
     });
     expect(body.bounds['imageMaxBytes']).toEqual({
       min: 204_800,
-      max: 20_971_520,
+      max: 7_080_000,
     });
+    for (const time of [
+      'imageMaxUploadSeconds',
+      'audioMaxUploadSeconds',
+      'videoMaxUploadSeconds',
+    ]) {
+      expect(body.bounds[time]).toEqual({ min: 600, max: 35_400 });
+    }
 
     const next = {
       ...DEFAULTS,
@@ -160,6 +172,7 @@ describe('submission settings (api-admin)', () => {
       videoMaxBytes: 2048 * 1_048_576,
       mediaMaxSeconds: 20 * 60,
       imageMaxBytes: 1024 * 1024,
+      videoMaxUploadSeconds: 4 * 3600,
       rejectedRetentionDays: 60,
     };
     const saved = await save(next, '"1"');
@@ -185,6 +198,13 @@ describe('submission settings (api-admin)', () => {
     expect(
       await rows(migrator, `RETURN fn::upload::image_limits().maxBytes`),
     ).toEqual([1024 * 1024]);
+    // The video upload time: the next video's link and wait (fn::upload::max_time).
+    expect(
+      await rows(
+        migrator,
+        `RETURN duration::secs(fn::upload::max_time('video'))`,
+      ),
+    ).toEqual([4 * 3600]);
     expect(await changedBy()).toEqual([
       { by: ADMIN_ID, changedByRole: 'Admin' },
     ]);
@@ -207,7 +227,13 @@ describe('submission settings (api-admin)', () => {
       [{ ...DEFAULTS, mediaMaxSeconds: 59 }, '/mediaMaxSeconds'],
       [{ ...DEFAULTS, audioMaxBytes: '500' }, '/audioMaxBytes'],
       [{ ...DEFAULTS, imageMaxBytes: 204_799 }, '/imageMaxBytes'],
-      [{ ...DEFAULTS, imageMaxBytes: 20_971_521 }, '/imageMaxBytes'],
+      [{ ...DEFAULTS, imageMaxBytes: 7_080_001 }, '/imageMaxBytes'],
+      [{ ...DEFAULTS, audioMaxUploadSeconds: 599 }, '/audioMaxUploadSeconds'],
+      [
+        { ...DEFAULTS, videoMaxUploadSeconds: 35_401 },
+        '/videoMaxUploadSeconds',
+      ],
+      [{ ...DEFAULTS, imageMaxUploadSeconds: 599 }, '/imageMaxUploadSeconds'],
       [{ ...DEFAULTS, rejectedRetentionDays: 6 }, '/rejectedRetentionDays'],
       [{ ...DEFAULTS, editingRetentionDays: 3651 }, '/editingRetentionDays'],
       [{ ...DEFAULTS, featured: true }, '/featured'],
@@ -278,5 +304,58 @@ describe('submission settings (api-admin)', () => {
     expect((await read({})).status).toBe(401);
     expect((await save(DEFAULTS, '"4"', {})).status).toBe(401);
     expect(await stored()).toEqual(before);
+  });
+  it('refuses a picture upload time too short for the largest picture file at 200 bytes a second, whichever of the two changed, writing nothing (MA4 D, REQ-SHR-060, REQ-SHR-176)', async () => {
+    const before = await stored();
+    const version = `"${before['version']}"`;
+    for (const body of [
+      // The time shortened below what today's 3 MiB needs (15,729 seconds).
+      { ...DEFAULTS, imageMaxUploadSeconds: 15_728 },
+      // The picture file raised beyond what today's 4 h 30 min carries (3,240,000 bytes).
+      { ...DEFAULTS, imageMaxBytes: 3_240_001 },
+    ]) {
+      const res = await save(body, version);
+      expect(res.status).toBe(400);
+      const p = await problem(res);
+      expect(p.errors).toEqual([
+        expect.objectContaining({
+          pointer: '/imageMaxUploadSeconds',
+          code: 'too_short_for_picture',
+          message: expect.stringContaining(
+            `At least ${Math.ceil(body.imageMaxBytes / 200)} seconds`,
+          ),
+        }),
+        expect.objectContaining({
+          pointer: '/imageMaxBytes',
+          code: 'too_big_for_upload_time',
+          message: expect.stringContaining(
+            `At most ${body.imageMaxUploadSeconds * 200} bytes`,
+          ),
+        }),
+      ]);
+    }
+    expect(await stored()).toEqual(before);
+    // Both raised together fit, as exactly as 200 bytes a second allows.
+    const fits = {
+      ...DEFAULTS,
+      imageMaxBytes: 5_000_000,
+      imageMaxUploadSeconds: 25_000,
+    };
+    expect((await save(fits, version)).status).toBe(200);
+    // The database refuses the same, from any writer.
+    expect(
+      await outcome(
+        migrator,
+        `UPDATE submissionSettings:current SET imageMaxUploadSeconds = 24_999`,
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: expect.stringContaining(
+        'image_upload_too_short: a picture of imageMaxBytes (5000000 bytes) needs imageMaxUploadSeconds of at least 25000',
+      ),
+    });
+    expect(
+      (await save(DEFAULTS, `"${Number(before['version']) + 1}"`)).status,
+    ).toBe(200);
   });
 });

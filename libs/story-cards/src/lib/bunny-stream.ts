@@ -19,12 +19,6 @@ export const BUNNY_STREAM = Symbol('BUNNY_STREAM');
 const API = 'https://video.bunnycdn.com';
 /** Where the browser sends the TUS upload (infra/terraform/README.md, "Uploads"). */
 export const TUS_ENDPOINT = `${API}/tusupload`;
-/**
- * How long an upload link lasts (about an hour). A resume after that gets a new one. The
- * database's fn::upload::link_lifetime('video' | 'audio') must say the same: a moderator waits
- * this long after the link before approving.
- */
-export const UPLOAD_LINK_SECONDS = 3600;
 const TIMEOUT_MS = 15_000;
 
 /**
@@ -79,8 +73,11 @@ export interface BunnyStream {
   video(id: string, signal?: AbortSignal): Promise<StreamVideo | null>;
   /** Deletes it; a video that's already gone is fine. */
   deleteVideo(id: string): Promise<void>;
-  /** A TUS upload link for that video only, valid for UPLOAD_LINK_SECONDS. */
-  sign(videoId: string, now?: number): SignedUpload;
+  /**
+   * A TUS upload link for that video only, valid until `endsAt`: the database's answer
+   * (fn::upload::link_ends), never a length of our own.
+   */
+  sign(videoId: string, endsAt: Date): SignedUpload;
   /**
    * Tells Bunny which picture to show for the video (Bunny's "Set Thumbnail"): `source` is a link
    * Bunny fetches the picture from, or the name of one of its own frames (`thumbnail_1.jpg`).
@@ -180,8 +177,8 @@ export class BunnyStreamApi implements BunnyStream {
     }
   }
 
-  sign(videoId: string, now = Date.now()): SignedUpload {
-    return signUpload(this.libraryId, this.key, videoId, now);
+  sign(videoId: string, endsAt: Date): SignedUpload {
+    return signUpload(this.libraryId, this.key, videoId, endsAt);
   }
 
   async setThumbnail(
@@ -222,13 +219,19 @@ function largestMp4(resolutions: unknown): number | null {
   return within.length > 0 ? Math.max(...within) : Math.min(...heights);
 }
 
+/**
+ * Bunny's TUS headers for `videoId`, expiring at `endsAt` rounded down to the second (Bunny's
+ * `AuthorizationExpire` is a UNIX time in seconds), so the link never outlasts the database's time.
+ * Bunny drops an unfinished upload when the first link it began with ends: a later link carries
+ * on only an upload whose first link is still valid.
+ */
 export function signUpload(
   libraryId: string,
   key: string,
   videoId: string,
-  now = Date.now(),
+  endsAt: Date,
 ): SignedUpload {
-  const expires = Math.floor(now / 1000) + UPLOAD_LINK_SECONDS;
+  const expires = Math.floor(endsAt.getTime() / 1000);
   return {
     uploadUrl: TUS_ENDPOINT,
     headers: {

@@ -19,11 +19,17 @@ import type { StaleOutcome } from './use-draft';
 /**
  * The link a video or audio file uploads with (upload-panel.tsx), and what this tab keeps of the
  * upload in its storage, per person and draft: the file's name, size and date (to know it
- * again), whether it finished, and the current link (it lasts an hour).
+ * again), whether it finished, the current link, and when the link the upload began with ends.
  *
  * The same file carries on with the kept link while it lasts, then with a new one for the same
  * video (`resume`). Another file asks for a new video, once per request (upload-request.ts),
  * which replaces the draft's video (api-user deletes the old one at Bunny).
+ *
+ * Bunny drops an unfinished upload once the link it began with ends (tested at Bunny on 29
+ * December 2026: a newer link doesn't extend it, but carries it on while the first is still
+ * valid). So before `beganEndsAt` the upload carries on from where it stopped; from then on the
+ * same video starts again from the beginning with a new link, and the page says so (#340).
+ * Bunny also drops an upload after about 48 hours without activity: longer than any link.
  */
 
 export interface Kept {
@@ -33,6 +39,19 @@ export interface Kept {
   videoId: string;
   done: boolean;
   target: UploadTarget;
+  /**
+   * When the link the upload at Bunny began with ends: Bunny drops the unfinished upload then.
+   * Missing in what an older page kept: the kept link's own end stands in for it.
+   */
+  beganEndsAt?: string;
+}
+
+/** A link for the file, and whether the upload starts again from the beginning. */
+export interface Link {
+  target: UploadTarget;
+  draftId: string;
+  /** Bunny dropped the unfinished upload (its first link ended): it starts again from zero. */
+  fromStart?: boolean;
 }
 
 /** A link with less left than this is renewed before carrying on. */
@@ -167,11 +186,19 @@ export function useUploadLink({
       ready: Ready,
       request: UploadRequest,
       gone: () => boolean,
+      /** The upload starts again at Bunny with this link, so its end is the one that counts. */
+      fromStart = false,
     ): Promise<UploadTarget | null | 'new'> => {
       try {
         const target = await signResume(ready, request, gone);
         if (!target || gone()) return null;
-        remember(ready.draftId, { ...k, target });
+        remember(ready.draftId, {
+          ...k,
+          target,
+          beganEndsAt: fromStart
+            ? target.expiresAt
+            : (k.beganEndsAt ?? k.target.expiresAt),
+        });
         return target;
       } catch (err) {
         if (gone()) return null;
@@ -186,6 +213,35 @@ export function useUploadLink({
     [remember, signResume],
   );
 
+  /**
+   * The same file's upload carried on: its kept link while that lasts, else a new one for the
+   * same video, from the beginning once the link the upload began with has ended. `new` when
+   * there's nothing left to carry on.
+   */
+  const keptLink = useCallback(
+    async (
+      k: Kept,
+      ready: Ready,
+      request: UploadRequest,
+      gone: () => boolean,
+    ): Promise<Link | null | 'new'> => {
+      // Our server's clock, never the device's: Bunny's link ends by it.
+      const now = timeByServer();
+      const fromStart = Date.parse(k.beganEndsAt ?? k.target.expiresAt) <= now;
+      if (!fromStart && Date.parse(k.target.expiresAt) - now > RENEW_MS) {
+        return { target: k.target, draftId: ready.draftId };
+      }
+      const resumed = await carryOn(k, ready, request, gone, fromStart);
+      if (resumed === 'new' || !resumed) return resumed;
+      return {
+        target: resumed,
+        draftId: ready.draftId,
+        ...(fromStart && { fromStart }),
+      };
+    },
+    [carryOn],
+  );
+
   /** A link for the file: the kept one while it lasts, else a new one for the same video. */
   const linkFor = useCallback(
     async (
@@ -193,7 +249,7 @@ export function useUploadLink({
       contentType: string,
       durationSeconds: number | undefined,
       gone: () => boolean,
-    ): Promise<{ target: UploadTarget; draftId: string } | null> => {
+    ): Promise<Link | null> => {
       const ready = await prepare();
       if (gone()) return null;
       if (typeof ready === 'string') {
@@ -208,13 +264,8 @@ export function useUploadLink({
       };
       const k = readKept(owner, ready.draftId);
       if (k && !k.done && sameFile(k, file)) {
-        if (Date.parse(k.target.expiresAt) - timeByServer() > RENEW_MS) {
-          return { target: k.target, draftId: ready.draftId };
-        }
-        const resumed = await carryOn(k, ready, request, gone);
-        if (resumed !== 'new') {
-          return resumed && { target: resumed, draftId: ready.draftId };
-        }
+        const kept = await keptLink(k, ready, request, gone);
+        if (kept !== 'new') return kept;
       }
       // A new video replaces the story's file once api-user has the request, answered or not
       // (Codex, PR 228 round 4): the finished record stops vouching for the old file before it's
@@ -231,12 +282,13 @@ export function useUploadLink({
         videoId: target.signed['VideoId'] ?? '',
         done: false,
         target,
+        beganEndsAt: target.expiresAt,
       });
       return { target, draftId: ready.draftId };
     },
     [
-      carryOn,
       format,
+      keptLink,
       newUpload,
       onCounted,
       onReplaced,

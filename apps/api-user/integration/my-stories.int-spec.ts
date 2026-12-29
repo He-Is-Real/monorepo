@@ -67,8 +67,8 @@ class FakeStream implements BunnyStream {
     if (this.down) throw new Error('Bunny Stream delete answered 503');
     this.deleted.push(id);
   }
-  sign(videoId: string, now?: number) {
-    return signUpload('42', 'library-key', videoId, now);
+  sign(videoId: string, endsAt: Date) {
+    return signUpload('42', 'library-key', videoId, endsAt);
   }
   async setThumbnail(): Promise<void> {
     throw new Error('No video’s picture is set in these tests');

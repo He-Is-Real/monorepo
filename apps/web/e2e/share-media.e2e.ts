@@ -31,6 +31,8 @@ interface Video {
   deleted: boolean;
   /** What arrived, base64. */
   bytes: string | null;
+  /** Uploads begun at the TUS server for it. */
+  creations?: number;
 }
 
 async function person(
@@ -69,8 +71,13 @@ async function person(
           requests: { document: string; version: number }[];
         }
       ).requests,
-    /** What the TUS server does with the next PATCHes. */
-    tus: async (set: { fail?: number; hold?: boolean }) =>
+    /** What the TUS server does with the next PATCHes, and how far its clock runs ahead. */
+    tus: async (set: {
+      fail?: number;
+      partial?: number;
+      hold?: boolean;
+      aheadMs?: number;
+    }) =>
       expect(
         (
           await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}/tus`, {
@@ -1372,14 +1379,99 @@ test.describe('behaviour', () => {
       await stops();
       expect(links).toEqual([false]);
 
-      // 56 minutes on, the link is about to run out.
-      await page.clock.fastForward('56:00');
+      // 9 h 56 min on, the 10-hour link is about to run out (MA4 D).
+      await page.clock.fastForward('09:56:00');
       await page.getByLabel('Choose a file').setInputFiles(path);
       await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
       expect(links).toEqual([false, true]);
       expect((await me.uploads()).videos).toMatchObject([{ done: true }]);
     });
   }
+
+  // Bunny drops an unfinished upload once the link it began with ends, and only then (tested at
+  // Bunny on 29 December 2026); the stand-in does the same by its clock, moved on with the page's.
+  test('an upload stopped for 2 hours carries on from where it was, with its own link (REQ-SHR-049, REQ-SHR-054)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await page.clock.install();
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    const path = clip(info.outputPath('clip.mp4'));
+    const links: unknown[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/upload-url'))
+        links.push(r.postDataJSON().resume ?? false);
+    });
+    const offsets: number[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && r.url().includes('/tusupload/'))
+        offsets.push(Number(r.headers()['upload-offset']));
+    });
+    // 100,000 bytes arrive before it stops.
+    await me.tus({ fail: 1, partial: 100_000 });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(phase(page)).toHaveAttribute('data-upload-phase', 'failed');
+    expect((await me.uploads()).videos).toMatchObject([{ received: 100_000 }]);
+
+    await page.clock.fastForward('02:00:00');
+    await me.tus({ aheadMs: 2 * 3600_000 });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await expect(page.getByText(/sent again from the beginning/)).toHaveCount(
+      0,
+    );
+    expect(links).toEqual([false]);
+    // Only the rest was sent.
+    expect(offsets).toEqual([0, 100_000]);
+    const { videos } = await me.uploads();
+    expect(videos).toMatchObject([{ done: true, creations: 1 }]);
+    expect(videos[0].received).toBe(videos[0].length);
+  });
+
+  test('an upload stopped until its first link ended starts again from the beginning with a new link, and says so (REQ-SHR-049, REQ-SHR-175)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await page.clock.install();
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    const path = clip(info.outputPath('clip.mp4'));
+    const links: unknown[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().endsWith('/upload-url'))
+        links.push(r.postDataJSON().resume ?? false);
+    });
+    const offsets: number[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && r.url().includes('/tusupload/'))
+        offsets.push(Number(r.headers()['upload-offset']));
+    });
+    // 100,000 bytes arrive before it stops.
+    await me.tus({ fail: 1, partial: 100_000 });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(phase(page)).toHaveAttribute('data-upload-phase', 'failed');
+    expect((await me.uploads()).videos).toMatchObject([{ received: 100_000 }]);
+
+    // Just past the first link's 10 hours: Bunny has dropped what arrived.
+    await page.clock.fastForward('10:01:00');
+    await me.tus({ aheadMs: (10 * 60 + 1) * 60_000 });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await expect(
+      page.getByText(
+        'Your upload stopped for too long, so your video is being sent again from the beginning.',
+      ),
+    ).toBeVisible();
+    expect(links).toEqual([false, true]);
+    expect(offsets).toEqual([0, 0]);
+    const { videos } = await me.uploads();
+    // The same video, sent whole a second time.
+    expect(videos).toMatchObject([{ done: true, creations: 2 }]);
+    expect(videos[0].received).toBe(videos[0].length);
+  });
 
   test('leaving the step while the upload link is on its way starts no upload, and a late “nothing to resume” asks for no new video (Codex #133 rounds 3 and 4)', async ({
     page,

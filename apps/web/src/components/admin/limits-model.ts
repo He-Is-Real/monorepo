@@ -17,6 +17,9 @@ export type Field =
   | 'audioMaxBytes'
   | 'mediaMaxSeconds'
   | 'imageMaxBytes'
+  | 'imageMaxUploadSeconds'
+  | 'audioMaxUploadSeconds'
+  | 'videoMaxUploadSeconds'
   | 'rejectedRetentionDays'
   | 'editingRetentionDays';
 export type Values = Record<Field, number>;
@@ -90,7 +93,8 @@ export const GROUPS: {
   },
   {
     title: 'Video and audio',
-    note: 'Trusted submitters get the largest file sizes and lengths.',
+    // MA4 D (Joel, 2026-12-29): each upload time sits next to the size it is for.
+    note: 'Trusted submitters get the largest file sizes and lengths. An upload time is how long someone has to send the file once it starts: a file can be replaced until 10 minutes plus that time after its upload began, so moderators wait that long before approving.',
     fields: [
       {
         field: 'videoMaxBytes',
@@ -99,10 +103,22 @@ export const GROUPS: {
         per: MB,
       },
       {
+        field: 'videoMaxUploadSeconds',
+        label: 'Longest video upload',
+        unit: 'minutes',
+        per: 60,
+      },
+      {
         field: 'audioMaxBytes',
         label: 'Largest audio file',
         unit: 'MB',
         per: MB,
+      },
+      {
+        field: 'audioMaxUploadSeconds',
+        label: 'Longest audio upload',
+        unit: 'minutes',
+        per: 60,
       },
       {
         field: 'mediaMaxSeconds',
@@ -115,13 +131,19 @@ export const GROUPS: {
   {
     // Joel, 2026-11-20: "admin modifiable limitations for image object size".
     title: 'Pictures',
-    note: 'For every story’s picture or video thumbnail, trusted submitters included. The person’s device makes it a WebP at most 2,048 pixels across first: photos come to about 200–1,000 KB.',
+    note: 'For every story’s picture or video thumbnail, trusted submitters included. The person’s device makes it a WebP at most 2,048 pixels across first: photos come to about 200–1,000 KB. The upload time must allow for the largest picture at the slowest speed the picture store accepts, 200 bytes a second.',
     fields: [
       {
         field: 'imageMaxBytes',
         label: 'Largest picture file',
         unit: 'KB',
         per: KB,
+      },
+      {
+        field: 'imageMaxUploadSeconds',
+        label: 'Longest picture upload',
+        unit: 'minutes',
+        per: 60,
       },
     ],
   },
@@ -188,6 +210,17 @@ export function checkLimits(
       values[field] = n * per;
     }
   }
+  pairErrors(values, errs, text, start);
+  return Object.keys(errs).length ? { errors: errs } : { values };
+}
+
+/** The checks between two fields, each only when both of its fields are valid on their own. */
+function pairErrors(
+  values: Values,
+  errs: Partial<Record<Field, string>>,
+  text: Record<Field, string>,
+  start: Record<Field, string>,
+) {
   if (
     !errs.storyTextMin &&
     !errs.storyTextMax &&
@@ -196,5 +229,40 @@ export function checkLimits(
     errs.storyTextMin = 'The shortest story can’t be longer than the longest.';
   if (!errs.themesMin && !errs.themesMax && values.themesMin > values.themesMax)
     errs.themesMin = 'The fewest themes can’t be more than the most.';
-  return Object.keys(errs).length ? { errors: errs } : { values };
+  const picture = pictureTimeError(values, text, start);
+  if (picture && !errs.imageMaxBytes && !errs.imageMaxUploadSeconds)
+    errs[picture.field] = picture.message;
+}
+
+/** The slowest picture upload the picture store accepts (api-admin checks the same). */
+const SLOWEST_PICTURE_BYTES_PER_SECOND = 200;
+
+/**
+ * The largest picture file must arrive within the longest picture upload at 200 bytes a second:
+ * said on the box that was changed (the upload time when both were), in the page's units.
+ */
+function pictureTimeError(
+  values: Values,
+  text: Record<Field, string>,
+  start: Record<Field, string>,
+): { field: Field; message: string } | null {
+  const bytes = values.imageMaxBytes;
+  const seconds = values.imageMaxUploadSeconds;
+  if (bytes === undefined || seconds === undefined) return null;
+  if (bytes <= seconds * SLOWEST_PICTURE_BYTES_PER_SECOND) return null;
+  const timeChanged =
+    text.imageMaxUploadSeconds.trim() !== start.imageMaxUploadSeconds;
+  const sizeChanged = text.imageMaxBytes.trim() !== start.imageMaxBytes;
+  if (sizeChanged && !timeChanged) {
+    const most = Math.floor((seconds * SLOWEST_PICTURE_BYTES_PER_SECOND) / KB);
+    return {
+      field: 'imageMaxBytes',
+      message: `With a ${number(seconds / 60)}-minute picture upload, the largest picture file can be at most ${number(most)} KB. Make the upload time longer first.`,
+    };
+  }
+  const least = Math.ceil(bytes / SLOWEST_PICTURE_BYTES_PER_SECOND / 60);
+  return {
+    field: 'imageMaxUploadSeconds',
+    message: `A ${number(Math.round(bytes / KB))} KB picture needs at least ${number(least)} minutes to upload at the slowest speed we accept.`,
+  };
 }

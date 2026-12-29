@@ -21,7 +21,8 @@
 // - Video and audio (M2 plan PR 7): `POST /v1/stories/{id}/upload-url` (RequestUpload, with the
 //   real service's checks and one video per draft) and a minimal TUS server at `/tusupload`
 //   standing in for Bunny Stream: creation (`POST`, the signed headers checked), `HEAD` and
-//   `PATCH`. A test can make the next PATCHes fail or hold them (`POST /__e2e/sessions/<id>/tus`)
+//   `PATCH`, dropping an unfinished upload once the link it began with ends, as Bunny does. A test
+//   can make the next PATCHes fail or hold them, or move the session's clock on (`POST /__e2e/sessions/<id>/tus`)
 //   and read what arrived, bytes included (`GET /__e2e/sessions/<id>/uploads`); submit needs the file to have
 //   arrived, as api-user asks Bunny. `POST /__e2e/sessions/<id>/settings` changes a session's
 //   settings after its page loaded.
@@ -80,7 +81,7 @@
 //   story out of that session (no `If-Match`). A story sent back or
 //   rejected is no longer found. Fixed refusals: `mod_raced` was just decided by another
 //   moderator (409 `already_decided`), `mod_cooldown`'s video was uploaded recently (409
-//   `media_recently_uploaded`, even for an Admin), `mod_processing`'s audio is still being
+//   `media_recently_uploaded` unless an Admin approves anyway), `mod_processing`'s audio is still being
 //   processed (409 `media_still_processing` unless an Admin approves anyway). In a session named
 //   `…transcript-wait…` or `…no-transcript…` every approval and Show again is refused for the
 //   transcript (409 `transcript_not_ready`, `transcript_unavailable`) unless an Admin goes anyway;
@@ -259,7 +260,10 @@ const SETTING_BOUNDS = {
   videoMaxBytes: { min: MIB, max: 10 * 1024 * MIB },
   audioMaxBytes: { min: MIB, max: 2 * 1024 * MIB },
   mediaMaxSeconds: { min: 60, max: 10_800 },
-  imageMaxBytes: { min: 200 * 1024, max: 20 * MIB },
+  imageMaxBytes: { min: 200 * 1024, max: 7_080_000 },
+  imageMaxUploadSeconds: { min: 600, max: 35_400 },
+  audioMaxUploadSeconds: { min: 600, max: 35_400 },
+  videoMaxUploadSeconds: { min: 600, max: 35_400 },
   rejectedRetentionDays: { min: 7, max: 3650 },
   editingRetentionDays: { min: 7, max: 3650 },
 };
@@ -283,6 +287,9 @@ const settingsFor = (session) => {
         audioMaxBytes: 500 * MIB,
         mediaMaxSeconds: 900,
         imageMaxBytes: 3 * MIB,
+        imageMaxUploadSeconds: 16_200,
+        audioMaxUploadSeconds: 7_200,
+        videoMaxUploadSeconds: 35_400,
         rejectedRetentionDays: 90,
         editingRetentionDays: 186,
       },
@@ -327,6 +334,9 @@ async function saveSettings(req, res, session) {
     return invalid(res, '/storyTextMin', 'min_over_max');
   if (body.themesMin > body.themesMax)
     return invalid(res, '/themesMin', 'min_over_max');
+  // As api-admin: the largest picture file within the picture time at 200 bytes a second.
+  if (body.imageMaxUploadSeconds * 200 < body.imageMaxBytes)
+    return invalid(res, '/imageMaxUploadSeconds', 'too_short_for_picture');
   // Another admin saved meanwhile.
   if (ifMatch !== `"${s.version}"`)
     return problem(res, 412, 'Precondition failed', 'stale_version');
@@ -1139,7 +1149,7 @@ async function decideStory(req, res, token, id, route) {
   if (!d.from.includes(story.status))
     return problem(res, 409, 'Conflict', 'wrong_status');
   if (d.to === 'approved') {
-    if (id === 'mod_cooldown') {
+    if (id === 'mod_cooldown' && !anyway) {
       res.writeHead(409, {
         'content-type': 'application/problem+json',
         'cache-control': 'no-store',
@@ -1545,7 +1555,9 @@ function newSession(id, seed = {}) {
       image: false,
     })),
     uploadRequests: 0,
-    tus: { fail: 0, hold: false },
+    // `aheadMs`: this session's stand-in for our server and Bunny runs that far ahead of the real
+    // clock, as a test's page clock does (links end, Bunny drops unfinished uploads, by it).
+    tus: { fail: 0, partial: 0, hold: false, aheadMs: 0 },
     // Pictures by path: { story, size, bytes (a Buffer once PUT) }.
     images: new Map(),
     // Erasure: `DELETE /v1/account` erases, then answers 500 (the queue failed after the commit).
@@ -2439,7 +2451,12 @@ async function handleShare(req, res, path, url, s) {
       if (errors.length)
         return p(400, 'Bad request', 'validation_failed', { errors });
       const sign = (videoId) => {
-        const expires = Math.floor(Date.now() / 1000) + 3600;
+        // As the database's fn::upload::link_ends with the default upload times: 10 minutes to
+        // start, plus 9 h 50 min for a video or 2 h for an audio file (MA4 D).
+        const expires =
+          Math.floor(nowOf(s) / 1000) +
+          600 +
+          (st.primaryFormat === 'audio' ? 7200 : 35400);
         return {
           status: 200,
           body: {
@@ -2537,7 +2554,15 @@ async function handleS3(req, res, url) {
   return res.end();
 }
 
-/** The TUS server standing in for Bunny Stream's (tus 1.0.0, the parts tus-js-client uses). */
+/** The time by a session's stand-in clock (its `tus.aheadMs`). */
+const nowOf = (s) => Date.now() + (s?.tus.aheadMs ?? 0);
+
+/**
+ * The TUS server standing in for Bunny Stream's (tus 1.0.0, the parts tus-js-client uses). As
+ * Bunny (tested on dev, 29 December 2026): an unfinished upload is dropped once the link it was
+ * created with ends (404 from then on), whatever link later requests carry; a new upload of the
+ * same video starts from zero. Each creation is counted on the video (`creations`).
+ */
 async function handleTus(req, res, path) {
   const tusHeaders = {
     'tus-resumable': '1.0.0',
@@ -2553,15 +2578,25 @@ async function handleTus(req, res, path) {
       video.deleted ||
       req.headers['authorizationsignature'] !==
         tusSignature(expires, videoId) ||
-      Number(expires) * 1000 < Date.now()
+      Number(expires) * 1000 < nowOf(session)
     ) {
       res.writeHead(401, tusHeaders);
       return res.end();
     }
     const length = Number(req.headers['upload-length']);
     const id = randomUUID();
-    tusUploads.set(id, { session, videoId, length, received: 0 });
+    tusUploads.set(id, {
+      session,
+      videoId,
+      length,
+      received: 0,
+      endsAt: Number(expires) * 1000,
+    });
     video.length = length;
+    video.creations = (video.creations ?? 0) + 1;
+    // A new upload of the video starts from zero.
+    video.received = 0;
+    video.bytes = null;
     res.writeHead(201, {
       ...tusHeaders,
       location: `http://${req.headers.host}/tusupload/${id}`,
@@ -2569,7 +2604,16 @@ async function handleTus(req, res, path) {
     return res.end();
   }
   const one = /^\/tusupload\/([0-9a-f-]{36})$/.exec(path);
-  const upload = one && tusUploads.get(one[1]);
+  let upload = one && tusUploads.get(one[1]);
+  // Unfinished when the link it began with ended: dropped.
+  if (
+    upload &&
+    upload.received < upload.length &&
+    nowOf(upload.session) >= upload.endsAt
+  ) {
+    tusUploads.delete(one[1]);
+    upload = undefined;
+  }
   if (one && !upload) {
     res.writeHead(404, tusHeaders);
     return res.end();
@@ -2590,8 +2634,20 @@ async function handleTus(req, res, path) {
     let closed = false;
     res.on('close', () => (closed = !res.writableEnded));
     for await (const c of req) chunks.push(c);
+    const keep = (bytes) => {
+      upload.received += bytes.length;
+      const v = s.videos.get(upload.videoId);
+      v.received = upload.received;
+      // What left the browser, as it arrived (M2: no location or device in it).
+      v.bytes = Buffer.concat([v.bytes ?? Buffer.alloc(0), bytes]);
+    };
     if (s.tus.fail > 0) {
       s.tus.fail -= 1;
+      // The connection dropped part-way: the first `partial` bytes arrived.
+      if (s.tus.partial > 0) {
+        keep(Buffer.concat(chunks).subarray(0, s.tus.partial));
+        s.tus.partial = 0;
+      }
       res.writeHead(403, tusHeaders);
       return res.end();
     }
@@ -2602,12 +2658,8 @@ async function handleTus(req, res, path) {
       res.writeHead(409, tusHeaders);
       return res.end();
     }
-    const body = Buffer.concat(chunks);
-    upload.received += body.length;
+    keep(Buffer.concat(chunks));
     const video = s.videos.get(upload.videoId);
-    video.received = upload.received;
-    // What left the browser, as it arrived (M2: no location or device in it).
-    video.bytes = Buffer.concat([video.bytes ?? Buffer.alloc(0), body]);
     if (upload.received >= upload.length) video.done = !video.deleted;
     res.writeHead(204, {
       ...tusHeaders,
@@ -2748,7 +2800,8 @@ async function handle(req, res) {
     res.writeHead(204);
     return res.end();
   }
-  // Test set-up only: what the TUS server does with the next PATCHes ({ fail: n, hold: bool }).
+  // Test set-up only: what the TUS server does with the next PATCHes ({ fail: n, partial: bytes kept of a failed one, hold: bool }),
+  // and how far its clock for the session runs ahead ({ aheadMs }).
   const tusSet = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/tus$/.exec(path);
   if (tusSet && req.method === 'POST') {
     Object.assign(shareSession(tusSet[1]).tus, (await readJson(req)) ?? {});

@@ -23,13 +23,6 @@ import { PICTURE_START_BYTES, type PictureStart } from './picture-check';
  */
 export const BUNNY_STORAGE = Symbol('BUNNY_STORAGE');
 
-/**
- * How long an image's PUT link lasts (a few minutes; the browser has the file ready). The
- * database's fn::upload::link_lifetime('image') must say the same: a moderator waits this long
- * after the link before approving.
- */
-export const IMAGE_LINK_SECONDS = 600;
-
 /** What RequestUpload returns for an image: the contract's `UploadTarget` bits. */
 export interface SignedImageUpload {
   uploadUrl: string;
@@ -38,8 +31,16 @@ export interface SignedImageUpload {
 }
 
 export interface ImageStore {
-  /** A PUT link for that path, that type and exactly that many bytes, once. */
-  sign(path: string, sizeBytes: number, now?: number): SignedImageUpload;
+  /**
+   * A PUT link for that path, that type and exactly that many bytes, once, valid until `endsAt`:
+   * the database's answer (fn::upload::link_ends), never a length of our own.
+   */
+  sign(
+    path: string,
+    sizeBytes: number,
+    endsAt: Date,
+    now?: number,
+  ): SignedImageUpload;
   /** Whether the file at that path has arrived; throws when the zone gives no clear answer. */
   exists(path: string): Promise<boolean>;
   /**
@@ -64,8 +65,13 @@ export class BunnyImageStore implements ImageStore {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  sign(path: string, sizeBytes: number, now = Date.now()): SignedImageUpload {
-    return signImageUpload(this.zone, path, sizeBytes, now);
+  sign(
+    path: string,
+    sizeBytes: number,
+    endsAt: Date,
+    now = Date.now(),
+  ): SignedImageUpload {
+    return signImageUpload(this.zone, path, sizeBytes, endsAt, now);
   }
 
   /**
@@ -188,12 +194,19 @@ async function firstBytes(
   return out.subarray(0, got);
 }
 
+/**
+ * The PUT link, signed at `now` (to the second, as S3 signs) for the whole seconds left until
+ * `endsAt`, so it never outlasts the database's time; at least one second.
+ */
 export function signImageUpload(
   zone: StorageZone,
   path: string,
   sizeBytes: number,
+  endsAt: Date,
   now = Date.now(),
 ): SignedImageUpload {
+  const signedAt = Math.floor(now / 1000) * 1000;
+  const seconds = Math.max(1, Math.floor((endsAt.getTime() - signedAt) / 1000));
   const headers = {
     'Content-Type': 'image/webp',
     'If-None-Match': '*',
@@ -202,14 +215,12 @@ export function signImageUpload(
     uploadUrl: presignStorageUrl(zone, {
       method: 'PUT',
       key: path,
-      expiresIn: IMAGE_LINK_SECONDS,
+      expiresIn: seconds,
       headers: { ...headers, 'Content-Length': sizeBytes },
-      now: new Date(now),
+      now: new Date(signedAt),
     }),
     headers,
-    expiresAt: new Date(
-      Math.floor(now / 1000) * 1000 + IMAGE_LINK_SECONDS * 1000,
-    ).toISOString(),
+    expiresAt: new Date(signedAt + seconds * 1000).toISOString(),
   };
 }
 

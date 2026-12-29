@@ -323,6 +323,8 @@ export interface Refusal {
   message: ReactNode;
   refresh?: boolean;
   anyway?: boolean;
+  /** Shown to Admins with Approve anyway / Show anyway: what going anyway means. */
+  anywayNote?: string;
 }
 
 /** `what` as {@link moderationProblem}'s: `null` on a public page. */
@@ -361,10 +363,15 @@ function waitRefusal(
   const p = err.problem as { code?: string; availableAt?: string };
   switch (p.code) {
     case 'media_recently_uploaded':
+      // MA4 D (Joel, 2026-12-29): an Admin may go anyway while the upload link is live.
       return {
         message: p.availableAt
           ? `The ${what} is still being processed. You can ${verb} from ${fromTime(p.availableAt)}.`
           : `The ${what} is still being processed. Try again in a few minutes.`,
+        anyway: true,
+        ...(p.availableAt && {
+          anywayNote: `The ${what} could still be replaced until ${fromTime(p.availableAt)}.`,
+        }),
       };
     case 'media_still_processing':
       return {

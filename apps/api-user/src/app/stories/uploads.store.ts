@@ -100,6 +100,20 @@ export class UploadsStore {
   }
 
   /**
+   * When the link last given out for the file ends (fn::upload::link_ends), the database's time
+   * that api-user signs the link with. Throws when the database names none (no such file).
+   */
+  async linkEnds(key: string): Promise<Date> {
+    const [ends] = (await runQuery(
+      this.service,
+      `RETURN fn::upload::link_ends(type::record('storyFile', $key))`,
+      { key },
+    )) as [string | Date | null | undefined];
+    if (!ends) throw new Error('The database gave no end for the upload link');
+    return new Date(ends);
+  }
+
+  /**
    * The database's own check that the person has the latest terms of use and testimony
    * consent (plan 4e); throws its refusal as it is.
    */

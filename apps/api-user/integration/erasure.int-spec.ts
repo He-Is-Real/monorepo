@@ -60,8 +60,8 @@ class FakeStream implements BunnyStream {
   async deleteVideo(id: string) {
     this.deleted.push(id);
   }
-  sign(videoId: string, now?: number) {
-    return signUpload('42', 'library-key', videoId, now);
+  sign(videoId: string, endsAt: Date) {
+    return signUpload('42', 'library-key', videoId, endsAt);
   }
   async setThumbnail(): Promise<void> {
     throw new Error('No video’s picture is set in these tests');
@@ -388,7 +388,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
       rowsForClerkId: [],
       queued: [],
       // Deleted straight away, and kept for their final pass: a PUT link signed before the
-      // erasure may still put a picture there for 10 minutes (housekeeping's next run).
+      // erasure may still finish putting a picture there for 10 hours (housekeeping's next run).
       folders,
     });
     expect(bunny.deleted).toContain(video);
@@ -396,7 +396,7 @@ describe('erasure: delete my account and Clerk’s user.deleted', () => {
     expect(
       await rows(
         migrator,
-        `SELECT VALUE [attempts, nextAttemptAt = finalPassAt, finalPassAt > time::now() + 14m]
+        `SELECT VALUE [attempts, nextAttemptAt = finalPassAt, finalPassAt > time::now() + 10h4m]
          FROM pendingDeletion WHERE kind = 'image'`,
       ),
     ).toEqual([

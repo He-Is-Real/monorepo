@@ -319,15 +319,18 @@ export class Uploads {
       provider: 'bunny_s3',
       method: 'PUT',
       path: granted,
-      ...images.sign(granted, input.fileSizeBytes),
+      ...images.sign(
+        granted,
+        input.fileSizeBytes,
+        await this.store.linkEnds(granted),
+      ),
     };
   }
 
   /**
    * Another attempt with this key had committed first, with picture `granted`. Its row is
    * renewed before the PUT is signed again, as a video's resume is, so the moderators' wait
-   * (fn::story::approval_wait: the last link signed plus its 10 minutes) runs from this new
-   * link, not the first one.
+   * (storyFile.reviewableFrom, set by the database) runs from this new link, not the first one.
    */
   private async checkReplayedImage(
     person: SurrealQueryable,
@@ -508,18 +511,22 @@ export class Uploads {
     return draft;
   }
 
-  private target(
+  /**
+   * The TUS link for the video, valid until the database says (fn::upload::link_ends: the file's
+   * reviewableFrom, from the link given out last), read after the row was made or renewed.
+   */
+  private async target(
     bunny: BunnyStream,
     id: string,
     version: number,
     videoId: string,
-  ): UploadTarget {
+  ): Promise<UploadTarget> {
     return {
       id,
       version,
       provider: 'bunny_tus',
       method: 'POST',
-      ...bunny.sign(videoId),
+      ...bunny.sign(videoId, await this.store.linkEnds(videoId)),
     };
   }
 

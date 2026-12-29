@@ -17,6 +17,24 @@ export async function approve(page: Page, storyId: string): Promise<Date> {
   return at;
 }
 
+/**
+ * Approves the story as an Admin before its upload link has ended: Approve is refused with the
+ * wait, and Approve anyway skips it (REQ-MOD-092, MA4 D). Every other check still applies.
+ */
+export async function approveAnyway(
+  page: Page,
+  storyId: string,
+): Promise<Date> {
+  const decisions = await openReview(page, storyId);
+  await decisions.getByRole('button', { name: 'Approve', exact: true }).click();
+  const anyway = page.getByRole('button', { name: 'Approve anyway' });
+  await expect(anyway).toBeVisible({ timeout: 30_000 });
+  const at = new Date();
+  await anyway.click();
+  await expectDone(page, 'Approved. It’s on the site now.');
+  return at;
+}
+
 /** Takes the published story down (Hide), with a reason. */
 export async function takeDown(page: Page, storyId: string): Promise<Date> {
   const decisions = await openReview(page, storyId);

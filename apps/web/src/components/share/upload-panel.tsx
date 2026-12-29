@@ -48,7 +48,7 @@ export { mediaName } from './upload-link';
  * its media untouched (`stripMediaMetadata`). Other files upload as they are.
  *
  * What's kept in this tab's storage, per person and draft: the file's name, size and date (to
- * know it again), whether it finished, and the current link (it lasts an hour). tus-js-client
+ * know it again), whether it finished, and the current link (upload-link.ts). tus-js-client
  * keeps the upload's address per video and file in localStorage, removed once it finishes.
  *
  * A new upload's request (Codex #133 round 1) is kept there too until its answer settles it
@@ -280,7 +280,7 @@ export function UploadPanel({
         setPhase({ at: 'idle' });
         return false;
       }
-      const { target, draftId: id } = link;
+      const { target, draftId: id, fromStart } = link;
       current.current = { file, draftId: id, contentType, facts, recording };
       // From here this file is the story's: a recording is held until it has uploaded.
       setRecorded(recording);
@@ -310,7 +310,16 @@ export function UploadPanel({
       setPhase({ at: 'uploading', name: file.name, sent: 0, total: file.size });
       const previous = await tus.findPreviousUploads().catch(() => []);
       if (gone()) return false;
-      if (previous[0]) tus.resumeFromPreviousUpload(previous[0]);
+      if (fromStart) {
+        // Bunny dropped the unfinished upload when the link it began with ended (#340): its
+        // address leads nowhere, so it's forgotten and the file is sent again from the start.
+        forget(previous);
+        setNotice(
+          `Your upload stopped for too long, so your ${noun} is being sent again from the beginning.`,
+        );
+      } else if (previous[0]) {
+        tus.resumeFromPreviousUpload(previous[0]);
+      }
       tus.start();
       // From here a failure is the upload's own: it shows with Retry, and carries on from where
       // it stopped.
@@ -517,6 +526,17 @@ function useHoldRecording(
   useEffect(() => () => guard.hold('upload', null), [guard]);
   const busy = recorderOpen || atRisk;
   useEffect(() => onRecordingBusy?.(busy), [onRecordingBusy, busy]);
+}
+
+/** Forgets the addresses tus-js-client kept of uploads Bunny has dropped (its localStorage keys). */
+function forget(previous: { urlStorageKey: string }[]) {
+  for (const { urlStorageKey } of previous) {
+    try {
+      window.localStorage.removeItem(urlStorageKey);
+    } catch {
+      // Storage off: tus-js-client keeps nothing there either.
+    }
+  }
 }
 
 /** The TUS upload of the file's bytes straight to Bunny Stream, with the link api-user signed. */
