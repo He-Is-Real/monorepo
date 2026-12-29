@@ -136,10 +136,10 @@ Each range includes its lower end and not its upper end.
 | 4           | 0.3% to 1%    | 0.03% to 0.1%     | 1% to 5%                                                  |
 | 5           | 1% to 3%      | 0.1% to 0.3%      | 5% to 25%                                                 |
 | 6           | 3% to 10%     | 0.3% to 1%        | 25% or more, but less than once a month                   |
-| 7           | 10% to 25%    | 1% to 3%          | About once a month                                        |
-| 8           | 25% to 50%    | 3% to 10%         | About once a week                                         |
-| 9           | 50% to 90%    | 10% to 30%        | About once a day                                          |
-| 10          | 90% or more   | 30% or more       | Several times a day                                       |
+| 7           | 10% to 25%    | 1% to 3%          | About once a month, less than once a week                 |
+| 8           | 25% to 50%    | 3% to 10%         | About once a week, less than once a day                   |
+| 9           | 50% to 90%    | 10% to 30%        | About once a day, less than twice                         |
+| 10          | 90% or more   | 30% or more       | Twice a day or more                                       |
 
 - A use is one visit to the page with the fault, one upload, one sign-in, one search or one moderator's
   decision, by anyone. For a developer fault it is one go at the job that goes wrong. Count all uploads, not

@@ -231,6 +231,17 @@ const entryFailures = [
     'Score must be',
   ],
   [
+    'a probability of 0',
+    (r) =>
+      set(
+        r,
+        'Probability',
+        '2 (one-off event: one unlikely thing)',
+        '0 (one-off event: one unlikely thing)',
+      ),
+    'Probability must be',
+  ],
+  [
     'a probability above 10',
     (r) =>
       set(
@@ -517,6 +528,7 @@ test('entries sorted by score, equal scores by id, then security entries by id, 
     root,
     REGISTER,
     ordered(
+      scored('RISK-007', 10, 10),
       entry('RISK-001', 'One copy of the store', FULL),
       scored('RISK-005', 4, 4),
       scored('RISK-006', 8, 2),
