@@ -9,6 +9,8 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
 import {
+  accountButton,
+  openAccountMenu,
   browseFilters,
   chooseOption,
   closeBrowseFilters,
@@ -290,10 +292,9 @@ test.describe('hearts', () => {
     await expect(storyHeart).toHaveAttribute('aria-pressed', 'true');
 
     // Favourites only, on browse (Joel, 2026-11-14): the menu has no My favourites any more.
-    const account = page.getByRole('button', { name: /^Account: / });
+    const account = accountButton(page);
     await expect(account).toBeVisible();
-    await account.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await openAccountMenu(page);
     await expect(page.getByRole('link', { name: 'My favourites' })).toHaveCount(
       0,
     );

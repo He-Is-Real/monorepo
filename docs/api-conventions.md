@@ -23,8 +23,10 @@ brackets).
   its suffixed copy `__client_uat_<suffix>`, holds a sign-in time (present and not `0`), and writes
   `user.signed_in` yes or no on each page event (`apps/web/src/lib/signed-in.ts`). It never logs,
   stores or forwards the value, and reads no other cookie, the session cookie included. Lint allows
-  only those two names, by name, in that one file (`apps/web/eslint.config.mjs`). The flag is a
-  hint for a chart, never for access: anyone can send the cookie.
+  only those two names, by name, in that one file (`apps/web/eslint.config.mjs`). The header asks the
+  same function which empty room to hold on phones until the browser knows who is looking (PH1,
+  `apps/web/src/lib/signed-in-hint.ts`). The flag is a hint for a chart and for that room, never for
+  access: anyone can send the cookie.
 - **web passes nothing from the visitor to `api-public-read`, with one named exception (LG-16):**
   the page's trace context, as the W3C `traceparent` header only (no `tracestate`), so one page
   visit is one timeline in Axiom. web builds it from its own span's ids

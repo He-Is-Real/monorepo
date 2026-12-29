@@ -30,11 +30,57 @@ const VISITOR_ADDRESS = 'src/lib/visitor-address.ts';
 // The third carve-out (LGG-1): Clerk's __client_uat cookie and its suffixed copy, by name, nothing
 // else.
 const SIGNED_IN = 'src/lib/signed-in.ts';
+// The fourth carve-out (PH1): next/headers' cookies(), handed to signedIn and nothing else.
+const SIGNED_IN_HINT = 'src/lib/signed-in-hint.ts';
+const HINT_IMPORTS = `import { cookies } from 'next/headers';\nimport { signedIn } from '@/lib/signed-in';\n`;
+const HINT = `${HINT_IMPORTS}export const looks = async () => signedIn({ cookies: await cookies() });`;
 const CLIENT_UAT_READS = `type R = { cookies: { get(n: string): { value: string } | undefined } };\nexport const a = (request: R, suffix: string) => [request.cookies.get('__client_uat')?.value, request.cookies.get(\`__client_uat_\${suffix}\`)?.value];`;
 const FORWARDED_FOR = `export const ip = (request: { headers: Headers }) => request.headers.get('x-forwarded-for');`;
 const CLIENT_CALL = `const h = new Headers(); h.set('Authorization', 'Bearer t'); export const call = async () => { const r = await fetch('https://api-user.example/v1/account', { headers: h }); return r.headers.get('ETag'); };`;
 
 const forbidden = [
+  ['the signed-in hint’s cookies() anywhere but its own file', PAGE, HINT],
+  ['the signed-in hint’s cookies() in the signed-in file', SIGNED_IN, HINT],
+  [
+    'reading a cookie in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `${HINT_IMPORTS}export const s = async () => (await cookies()).get('theme');`,
+  ],
+  [
+    'every cookie in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `${HINT_IMPORTS}export const s = async () => (await cookies()).getAll();`,
+  ],
+  [
+    'keeping the cookies in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `${HINT_IMPORTS}export const s = async () => { const jar = await cookies(); return jar; };`,
+  ],
+  [
+    'handing the cookies to anything else in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `${HINT_IMPORTS}export const s = async (f: (r: unknown) => void) => f({ cookies: await cookies() });`,
+  ],
+  [
+    'cookies() under another name in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `import { cookies as c } from 'next/headers'; export const s = () => c();`,
+  ],
+  [
+    'all of next/headers in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `import * as h from 'next/headers'; export const s = () => h;`,
+  ],
+  [
+    'passing cookies() on from the signed-in hint file',
+    SIGNED_IN_HINT,
+    `export { cookies } from 'next/headers';`,
+  ],
+  [
+    'headers() in the signed-in hint file',
+    SIGNED_IN_HINT,
+    `import { headers } from 'next/headers'; export const s = () => headers();`,
+  ],
   [
     'reading __client_uat anywhere but the signed-in file',
     PROXY,
@@ -219,6 +265,11 @@ const forbidden = [
 ];
 
 const allowed = [
+  [
+    'the signed-in hint file handing the cookies to signedIn (PH1)',
+    SIGNED_IN_HINT,
+    HINT,
+  ],
   [
     'the signed-in file reading __client_uat and its suffixed copy (LGG-1)',
     SIGNED_IN,

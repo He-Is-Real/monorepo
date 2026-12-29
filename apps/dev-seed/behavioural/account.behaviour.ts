@@ -19,6 +19,8 @@ import {
 //   dev-seed's newcomer accounts, so the reset before every run clears its agreements.
 const TEST_USER = 'behavioural+clerk_test@example.com';
 const TEST_CODE = '424242';
+/** The account menu's button; on phones the one menu button, which holds the account too (PH1). */
+const accountButton = /^(Account|Menu and account): /;
 
 // Both viewports sign in as the same Clerk user: one after the other, never at once, so one
 // sign-in can't race the other's (the config runs tests in parallel).
@@ -67,7 +69,7 @@ for (const viewport of [
     // unticked, so every run sees the same.
     await expect(page).toHaveURL(`${web}/consent/terms?redirect_url=%2Fabout`);
     await expect(
-      page.getByRole('button', { name: /^Account: / }),
+      page.getByRole('button', { name: accountButton }),
     ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Welcome to He Is Real Today' }),
@@ -109,17 +111,14 @@ for (const viewport of [
     ).toBeEnabled();
     await expect(page.getByText('You’re signed out.')).toHaveCount(0);
 
-    // The step has no way out of its own (plan 4e): signing out from the header's account menu
+    // The step has no way out of its own (plan 4e): signing out from the header's menu
     // goes home, signed out, and the next page load forgets what the submit flow kept in the tab
     // (account-control.tsx).
     await page.evaluate(() =>
       sessionStorage.setItem('heisreal:share:user_x:new', '{}'),
     );
-    await page.getByRole('button', { name: /^Account: / }).click();
-    await page
-      .getByRole('dialog', { name: 'Account' })
-      .getByRole('button', { name: 'Sign out' })
-      .click();
+    await page.getByRole('button', { name: accountButton }).click();
+    await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(`${web}/`);
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
     await expect

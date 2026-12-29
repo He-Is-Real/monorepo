@@ -1,6 +1,10 @@
 import { expect, type Locator, type Page, test } from './policy-watch';
 import { BEHAVIOUR_DEVICES, SCREENSHOT_DEVICES } from './devices';
-import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
+import {
+  accountButton,
+  expectAllTargets,
+  expectNoHorizontalOverflow,
+} from './helpers';
 import { WEB_SIGNED_IN_URL } from './servers';
 
 // The staff link in the site's main navigation (Joel, 2026-11-14; one "Admin" link, Joel
@@ -41,7 +45,7 @@ async function signedInHome(page: Page, session: string) {
   );
   await page.goto(`${WEB_SIGNED_IN_URL}/`);
   await account;
-  await expect(page.getByRole('button', { name: /^Account: / })).toBeVisible();
+  await expect(accountButton(page)).toBeVisible();
 }
 
 test('the navigation with the Admin link fits, with 44 px targets (REQ-ADM-007)', async ({

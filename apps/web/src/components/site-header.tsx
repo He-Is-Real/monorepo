@@ -9,7 +9,8 @@ import {
 import { ConsentPrompts } from '@/components/consent/consent-prompts';
 import { PrivacyNoticeBanner } from '@/components/consent/privacy-notice-banner';
 import { Logo } from '@/components/logo';
-import { MobileNav, NavLinks, SHARE_HREF } from '@/components/nav/site-nav';
+import { HeaderEnd } from '@/components/nav/header-end';
+import { NavLinks, SHARE_HREF } from '@/components/nav/site-nav';
 import { SiteLink } from '@/components/nav/site-link';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import {
@@ -18,19 +19,20 @@ import {
   e2eFixtures,
   e2eSignedInName,
 } from '@/lib/config';
+import { looksSignedIn } from '@/lib/signed-in-hint';
 
 /**
  * The site header: home link, the main navigation, "Share your story", the theme toggle and the
  * account area. The header itself is static, in the HTML as it arrives (no JavaScript needed for
- * the navigation, no layout shift when a stream lands late). Only the account area renders per
+ * the navigation, no layout shift when a stream lands late). The account area renders per
  * request (HeaderAccount: OpenTofu sets the publishable key on the Cloud Run service; images
- * are built once for every environment), in a slot of fixed width. Without a key
- * (e.g. local dev without one) there's no sign-in control.
+ * are built once for every environment), and its room is held until the browser knows who is
+ * looking (header-end.tsx). Without a key (e.g. local dev without one) there's no sign-in control.
  *
  * Layout (mobile first, 44 px targets): the logo and the actions share the first row and the
  * actions stay right-aligned, signed in or out, whatever the name. It's a row that wraps: with
  * large text (200%) the actions move under the logo, and onto more lines if they need to, rather
- * than off the screen. Phones get a menu button. From 640 px there are two rows (BWF3): 10 px of
+ * than off the screen. Phones get a menu button, which holds a signed-in person's account too. From 640 px there are two rows (BWF3): 10 px of
  * space above and below the first, a line across the whole window (the links' row reaches out over
  * the header's side padding to draw it), then the links, centred. That row is a grid whose last
  * column is never narrower than a staff member's "Admin" link and the gap before it (4.25 rem, or 5
@@ -69,15 +71,7 @@ export function SiteHeader() {
               <SiteLink href={SHARE_HREF}>Share your story</SiteLink>
             </Button>
             <ThemeToggle />
-            <div
-              data-account-slot=""
-              className="flex w-32 max-w-full shrink-0 justify-end sm:w-36 sm:justify-start xl:@min-[78rem]:w-48 xl:@min-[78rem]:justify-end"
-            >
-              <Suspense fallback={ACCOUNT_PLACEHOLDER}>
-                <HeaderAccount />
-              </Suspense>
-            </div>
-            <MobileNav />
+            <HeaderAccount />
           </div>
         </div>
       </header>
@@ -94,36 +88,30 @@ export function SiteHeader() {
 }
 
 /**
- * The account area has one width whatever it holds (this placeholder while it streams in or
- * Clerk loads, and all a visitor without JavaScript gets; "Sign in"; or the signed-in control,
- * whose name truncates to fit), so Share and the theme toggle never move when it resolves:
- * 128 px on phones (Sign in, or the avatar alone); 144 px in the two-row header (avatar, a first
- * name of about 8 letters, ▾), where the control starts beside the theme toggle, so a short name
- * leaves its spare room after it, not before it; and 192 px, at the row's end, from 1280 px, where
- * the links share the row: that leaves them room for a staff member's "Admin" link after Donate
- * (Joel, 2026-11-20), with or without a scrollbar.
- * Its width is in rem, so it grows with the text; on a screen narrower than that it takes the
- * screen's width instead.
- */
-const ACCOUNT_PLACEHOLDER = <div className="h-11 w-20" aria-hidden="true" />;
-
-/**
- * The account area: per request, so it reads the deployment's Clerk key and api-user's address
- * (and e2e fixtures). api-user's address is only handed to the browser.
+ * The account area and the phones' menu button: per request, so it reads the deployment's Clerk
+ * key and api-user's address (and e2e fixtures). api-user's address is only handed to the browser.
+ * Not in a Suspense boundary of its own: the page's first HTML holds the right room at once.
  */
 async function HeaderAccount() {
   await connection();
   const publishableKey = clerkPublishableKey();
   const apiUser = apiUserUrl();
   const fixtureName = e2eSignedInName();
-  // e2e: a stand-in for Clerk's control, signed out or signed in (never in deployments).
-  if (e2eFixtures())
-    return fixtureName ? (
-      <FixtureSignedInAccount name={fixtureName} apiUserUrl={apiUser} />
-    ) : (
-      <FixtureSignedOutAccount />
-    );
+  const fixtures = e2eFixtures();
   // Clerk itself is the site's one ClerkProvider (app/layout.tsx), there only with a key.
-  if (!publishableKey) return null;
-  return <AccountControl apiUserUrl={apiUser} />;
+  if (!fixtures && !publishableKey)
+    return <HeaderEnd account={{ status: 'none' }} looksSignedIn={false} />;
+  const guess = await looksSignedIn();
+  if (!fixtures)
+    return <AccountControl apiUserUrl={apiUser} looksSignedIn={guess} />;
+  // e2e: a stand-in for Clerk's control, signed out or signed in (never in deployments).
+  return fixtureName ? (
+    <FixtureSignedInAccount
+      name={fixtureName}
+      apiUserUrl={apiUser}
+      looksSignedIn={guess}
+    />
+  ) : (
+    <FixtureSignedOutAccount looksSignedIn={guess} />
+  );
 }

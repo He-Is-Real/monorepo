@@ -13,7 +13,8 @@ import {
 // Clerk runs in the browser only. Its session cookie reaches web's server incidentally
 // (same origin), but web never reads, logs, stores or forwards it, or any request header that
 // could carry a token. These rules enforce that in all of web's code. One named exception reads a
-// cookie: whether Clerk's `__client_uat` is set (LGG-1, the third carve-out below).
+// cookie: whether Clerk's `__client_uat` is set (LGG-1, the third carve-out below, which the fourth
+// uses for the header).
 // A guardrail against honest mistakes, not a security boundary: code review is the other half
 // (direction REQ-DIR-007 in docs/system/direction.md). Its probes are in eslint-token-boundary.test.mjs.
 const BANNED_MODULES =
@@ -109,6 +110,42 @@ const CLIENT_UAT_ONLY = {
   message: `${tokenBoundary}: this file may read only the __client_uat cookie and its suffixed copy, by name.`,
 };
 
+// The fourth carve-out (PH1; apps/web/README.md): the same look at `__client_uat`, for the room the
+// header holds until the browser knows who is looking. This one file may import `cookies` from
+// next/headers, under its own name, and only hand what it gives to `signedIn` (the third carve-out):
+// `signedIn({ cookies: await cookies() })`. Every other use of it, and `headers` and `draftMode`,
+// stay refused there, as do all the other rules.
+const SIGNED_IN_HINT = 'src/lib/signed-in-hint.ts';
+const COOKIES_TO_SIGNED_IN_ONLY = {
+  selector:
+    'Identifier[name="cookies"]:not(ImportSpecifier[imported.name="cookies"][local.name="cookies"] > Identifier):not(Property[computed=false] > Identifier.key):not(CallExpression[callee.name="signedIn"][arguments.length=1] > ObjectExpression[properties.length=1] > Property[key.name="cookies"] > AwaitExpression > CallExpression[arguments.length=0] > Identifier.callee), ImportSpecifier[imported.name="cookies"][local.name!="cookies"], ImportNamespaceSpecifier, ExportAllDeclaration, ExportNamedDeclaration[source]',
+  message: `${tokenBoundary}: this file may only hand the request's cookies to signedIn, which reads __client_uat alone.`,
+};
+
+/** The refused imports; `nextHeaders` is the rule for next/headers. */
+const restrictedImports = (nextHeaders) => [
+  'error',
+  {
+    paths: [
+      { name: 'next/headers', ...nextHeaders },
+      {
+        name: '@clerk/nextjs',
+        message: `${tokenBoundary}: use @clerk/react in client components.`,
+      },
+      { name: '@clerk/backend', message: tokenBoundary },
+      // Server-only entry points of shared libraries (tools/eslint/server-entry-points.mjs).
+      ...serverEntryPointPaths,
+    ],
+    patterns: [
+      {
+        group: ['@clerk/nextjs/*', '@clerk/backend/*'],
+        message: tokenBoundary,
+      },
+      ...aliasEscapePatterns,
+    ],
+  },
+];
+
 export default [
   { plugins: { '@next/next': nextEslintPluginNext } },
   ...nx.configs['flat/react-typescript'],
@@ -132,31 +169,9 @@ export default [
       'eslint-token-boundary.test.mjs',
     ],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'next/headers',
-              message: `${tokenBoundary}: no cookies(), headers() or draftMode().`,
-            },
-            {
-              name: '@clerk/nextjs',
-              message: `${tokenBoundary}: use @clerk/react in client components.`,
-            },
-            { name: '@clerk/backend', message: tokenBoundary },
-            // Server-only entry points of shared libraries (tools/eslint/server-entry-points.mjs).
-            ...serverEntryPointPaths,
-          ],
-          patterns: [
-            {
-              group: ['@clerk/nextjs/*', '@clerk/backend/*'],
-              message: tokenBoundary,
-            },
-            ...aliasEscapePatterns,
-          ],
-        },
-      ],
+      'no-restricted-imports': restrictedImports({
+        message: `${tokenBoundary}: no cookies(), headers() or draftMode().`,
+      }),
       'no-restricted-syntax': [
         'error',
         ...MODULE_SELECTORS,
@@ -225,6 +240,23 @@ export default [
         ...aliasEscapeSelectors,
         CLIENT_UAT_ONLY,
         ...TOKEN_SELECTORS.slice(1),
+      ],
+    },
+  },
+  {
+    files: [SIGNED_IN_HINT],
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        allowImportNames: ['cookies'],
+        message: `${tokenBoundary}: no headers() or draftMode().`,
+      }),
+      'no-restricted-syntax': [
+        'error',
+        ...MODULE_SELECTORS,
+        ...serverEntryPointSelectors,
+        ...aliasEscapeSelectors,
+        COOKIES_TO_SIGNED_IN_ONLY,
+        ...TOKEN_SELECTORS,
       ],
     },
   },

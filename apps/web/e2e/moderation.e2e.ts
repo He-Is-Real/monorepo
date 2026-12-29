@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, test } from './policy-watch';
 import { Contract } from '@heisreal/contracts/testing';
 import { BEHAVIOUR_DEVICES } from './devices';
 import {
+  accountButton,
   chooseOption,
   expectAllTargets,
   expectChosen,
@@ -1695,9 +1696,7 @@ test.describe('moderation', () => {
     await expect(takeDown).toHaveCount(0);
     await useSession(page, 'user-reader');
     await page.goto(story);
-    await expect(
-      page.getByRole('button', { name: /^Account: / }),
-    ).toBeVisible();
+    await expect(accountButton(page)).toBeVisible();
     await expect(page.locator('[data-story-text]')).toBeVisible();
     await expect(takeDown).toHaveCount(0);
 

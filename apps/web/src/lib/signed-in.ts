@@ -6,7 +6,8 @@ import { clerkPublishableKey } from '@/lib/config';
  * Joel 2 Dec 2026; DASH-3's flag). The one named exception to "web's server never reads cookies"
  * (D32): this file, and only Clerk's `__client_uat` cookie and its suffixed copy, by name. The
  * value is looked at here and never logged, stored or forwarded; no other cookie is read, the
- * session cookie included (lint: apps/web/eslint.config.mjs, `CLIENT_UAT_ONLY`).
+ * session cookie included (lint: apps/web/eslint.config.mjs, `CLIENT_UAT_ONLY`). The header asks
+ * the same question, for the empty room it holds on phones (signed-in-hint.ts).
  *
  * `__client_uat` holds no token: the second Clerk last changed the sign-in, or `0` when signed out
  * (clerk-js `clientUat.ts`; the meaning of 0 is in Clerk's code, not its docs). Clerk sets a copy

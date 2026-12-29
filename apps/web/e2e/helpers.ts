@@ -1,4 +1,9 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  type BrowserContext,
+  expect,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { SCREENSHOT_DEVICES } from './devices';
 import { WEB_SIGNED_IN_URL } from './servers';
 
@@ -18,6 +23,32 @@ export function expectAtLeastTarget(size: number | undefined, what = 'target') {
     `${what} is at least ${MIN_TARGET} px`,
   ).toBeGreaterThanOrEqual(MIN_TARGET - SUBPIXEL);
 }
+/**
+ * The header's button for the signed-in person's account: from 640 px their account menu's, on
+ * phones the one menu button, which holds their account too (PH1).
+ */
+export const accountButton = (page: Page) =>
+  page.getByRole('button', { name: /^(Account|Menu and account): / });
+
+/** Opens the account's links and Sign out, and returns what holds them. */
+export async function openAccountMenu(page: Page): Promise<Locator> {
+  await accountButton(page).click();
+  const menu = page
+    .getByRole('dialog', { name: 'Account' })
+    .or(page.locator('[data-mobile-nav] > div:visible'));
+  await expect(menu).toContainText('Signed in as');
+  return menu;
+}
+
+/**
+ * Makes the browser look signed in to web's server, as Clerk's own cookie does, so it holds the
+ * room of a signed-in header (signed-in-hint.ts). It signs nobody in.
+ */
+export const looksSignedIn = (context: BrowserContext, url: string) =>
+  context.addCookies([
+    { name: '__client_uat', value: '1764672000', url: new URL(url).origin },
+  ]);
+
 export async function shots(
   page: Page,
   project: string,
@@ -33,7 +64,7 @@ export async function shots(
   // The full header in every screenshot (Sign in, a link to the sign-in page; or the account).
   await expect(
     signedIn
-      ? page.getByRole('button', { name: /^Account: / })
+      ? accountButton(page)
       : page.getByRole('link', { name: 'Sign in' }),
   ).toBeVisible();
   // JPEG: a fraction of PNG's size, plenty to look at (the CI artifact stays small).
