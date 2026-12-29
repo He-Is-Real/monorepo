@@ -39,7 +39,7 @@ export function StoryText({
       <Text
         as="div"
         size="story"
-        tone="quiet"
+        tone="normal"
         id={id}
         className="space-y-5"
         data-collapsed={collapsed ? '' : undefined}
