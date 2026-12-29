@@ -82,9 +82,31 @@ async function expectSettled(page: Page, error: boolean) {
   if (!error) await expect(page.locator('[data-reference]')).toHaveCount(0);
 }
 
+/**
+ * Every colour is measured settled, never partway through a fade. Even with reduced motion, a button
+ * that becomes enabled is painted at half strength for one more frame: "Save Draft and Exit" does
+ * so when a save ends, which can be while axe runs. So transitions are turned off, not only waited
+ * for; animations that end are waited for.
+ */
+async function endFades(page: Page) {
+  await page.addStyleTag({
+    content: '*, *::before, *::after { transition-property: none !important; }',
+  });
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.playState !== 'running' ||
+          a.effect?.getComputedTiming().endTime === Infinity,
+      ),
+  );
+}
+
 async function expectAccessible(page: Page, { error = false } = {}) {
   await expectSettled(page, error);
   await page.evaluate(() => document.fonts.ready);
+  await endFades(page);
   const everything = await new AxeBuilder({ page })
     .withTags(TAGS)
     .exclude(OTHER_COMPANIES)
