@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-FAV-025
+Next id: REQ-FAV-026
 
 ## Hearts
 
@@ -22,6 +22,7 @@ Next id: REQ-FAV-025
 - **REQ-FAV-011** With the switch on, a Signed-in person sees the account's hearts and a Visitor sees the hearts kept in this browser. [J-2026-11-14-FAV]
 - **REQ-FAV-013** The switch shows from the moment the page appears, for everyone, and works at once, so the filters never move once shown. [BS-9]
 - **REQ-FAV-014** When the switch is turned on before the page knows who is looking, the list waits, then shows the account's or this browser's hearts; none gives the usual empty list. [BS-9]
+- **REQ-FAV-025** While the "Favourites only" list loads, grey story shapes with a light band passing over them stand in its place, and screen readers hear "Loading your favourites…". With reduced motion the shapes stay and the band doesn't show. [ASF3]
 - **REQ-FAV-015** Without JavaScript there is no switch. [BS-9]
 
 ## Filters on favourites
