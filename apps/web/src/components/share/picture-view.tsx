@@ -6,6 +6,7 @@ import type { Photo, Prepared } from './picture-file';
 import type { Phase, Shown } from './picture-state';
 import type { StoryFormat } from './share-api';
 import { VideoMoment } from './thumbnail-crop';
+import { useTitleFirst } from './title-first';
 
 /**
  * What the picture panel (image-panel.tsx) shows: the picture at its real shape and its file's
@@ -110,6 +111,8 @@ export function PictureChooser({
   fileInput: React.RefObject<HTMLInputElement | null>;
   onFile: (file: File | undefined) => void;
 }) {
+  const { waits, why } = useTitleFirst();
+  const greyed = busy || waits;
   return (
     <DropZone
       // Like the chooser, which is off while a picture is prepared or sent.
@@ -123,7 +126,7 @@ export function PictureChooser({
           : 'Drag it here, or'}
       </Text>
       <label
-        className={`${another ? secondary : primary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${busy ? 'pointer-events-none opacity-60' : ''}`}
+        className={`${another || waits ? secondary : primary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${greyed ? 'pointer-events-none opacity-60' : ''}`}
       >
         {another ? `Choose another ${noun}` : `Choose a ${noun}`}
         <input
@@ -131,7 +134,8 @@ export function PictureChooser({
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
           className="sr-only"
-          disabled={busy}
+          disabled={greyed}
+          aria-describedby={why}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             e.target.value = '';
@@ -233,6 +237,7 @@ export function PictureButtons({
   onRecrop: () => void;
   onRemove: () => void;
 }) {
+  const { waits, why } = useTitleFirst();
   return (
     <div className="flex flex-wrap gap-3">
       {phase.at === 'preview' && (
@@ -257,7 +262,8 @@ export function PictureButtons({
         <button
           type="button"
           className={secondary}
-          disabled={busy}
+          disabled={busy || waits}
+          aria-describedby={why}
           onClick={onRecrop}
         >
           Change how it’s cropped

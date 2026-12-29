@@ -96,12 +96,15 @@ export function StepActions({
   exit,
   onBack,
   continueOff = false,
+  continueWhy,
 }: {
   draft: Draft;
   exit: SaveAndExit;
   onBack: () => void;
-  /** Continue is greyed out (BR19: a recording not yet uploaded). */
+  /** Continue is greyed out (BR19: a recording not yet uploaded; REQ-SHR-179: no title). */
   continueOff?: boolean;
+  /** The id of the line that says why Continue is greyed out. */
+  continueWhy?: string;
 }) {
   return (
     <Actions>
@@ -111,7 +114,12 @@ export function StepActions({
         </button>
         <SaveAndExitButton exit={exit} saving={draft.status === 'saving'} />
       </div>
-      <button type="submit" className={primary} disabled={continueOff}>
+      <button
+        type="submit"
+        className={primary}
+        disabled={continueOff}
+        aria-describedby={continueWhy}
+      >
         Continue
       </button>
     </Actions>

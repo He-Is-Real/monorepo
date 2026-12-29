@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-177
+Next id: REQ-SHR-180
 
 ## Contents
 
@@ -117,6 +117,7 @@ Next id: REQ-SHR-177
 - **REQ-SHR-051** A story has one video or audio file; replacing it deletes the old one at the video host at once. [J-2026-10-25-SHR]
 - **REQ-SHR-053** When the person leaves the upload step while a video, audio file or picture is still uploading, by Back or the steps at the top, the step changes and the upload stops, with no question and no message; a recording made in the page is the exception (REQ-SHR-152). [BR6]
 - **REQ-SHR-054** A stopped video or audio upload carries on from where it stopped when the person chooses the same file again; a stopped picture is chosen again. [J-2026-11-11-SHR]
+- **REQ-SHR-179** While a video or audio story's title is empty or only spaces, choosing or dropping a file, "Record now", adding a picture or thumbnail, and Continue are greyed out on the upload step, and a line says why. They become usable as soon as the person types a title. [J-2026-12-29c]
 - **REQ-SHR-175** When the upload link a stopped video or audio upload began with has ended, choosing the same file again sends it from the beginning, and the page says so. [MA4]
 - **REQ-SHR-055** Going forward past the upload step, and sending, wait until its file and picture are complete. [J-2026-11-11-SHR]
 

@@ -6,6 +6,7 @@ import { ACCEPT, type UploadFormat } from '../media-file';
 import { primary, secondary } from '../step-layout';
 import type { CameraProblem } from './capture';
 import { opensCameraApp } from './camera-app';
+import { useTitleFirst } from '../title-first';
 
 /**
  * The recorder's screens around the camera: before asking for it (mockup 2), inside Instagram,
@@ -38,9 +39,10 @@ export function FileButton({
   onFile: (file: File | undefined) => void;
   children: React.ReactNode;
 }) {
+  const { waits, why } = useTitleFirst();
   return (
     <label
-      className={`${main ? primary : secondary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring`}
+      className={`${main ? primary : secondary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${waits ? 'pointer-events-none opacity-60' : ''}`}
     >
       {children}
       <input
@@ -49,6 +51,8 @@ export function FileButton({
         accept={capture ? `${format}/*` : ACCEPT[format]}
         {...(capture ? { capture: format === 'video' ? 'user' : true } : {})}
         className="sr-only"
+        disabled={waits}
+        aria-describedby={why}
         onChange={(e) => {
           const chosen = e.target.files?.[0];
           e.target.value = '';

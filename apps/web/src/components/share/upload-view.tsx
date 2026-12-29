@@ -9,6 +9,7 @@ import {
 } from './media-file';
 import type { SubmissionLimits } from './share-api';
 import type { Kept } from './upload-link';
+import { useTitleFirst } from './title-first';
 
 /** What the video or audio panel (upload-panel.tsx) shows: its chooser and where the file stands. */
 
@@ -44,6 +45,8 @@ export function FileChooser({
   fileInput: React.RefObject<HTMLInputElement | null>;
   onFile: (file: File | undefined) => void;
 }) {
+  const { waits, why } = useTitleFirst();
+  const greyed = off || waits;
   return (
     <DropZone onFile={onFile}>
       <Text tone="quiet">
@@ -52,7 +55,7 @@ export function FileChooser({
           : `Drag your ${noun} here, or`}
       </Text>
       <label
-        className={`${another ? secondary : primary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${off ? 'pointer-events-none opacity-60' : ''}`}
+        className={`${another || waits ? secondary : primary} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring ${greyed ? 'pointer-events-none opacity-60' : ''}`}
       >
         {another ? 'Choose another file' : 'Choose a file'}
         <input
@@ -60,8 +63,8 @@ export function FileChooser({
           type="file"
           accept={ACCEPT[format]}
           className="sr-only"
-          disabled={off}
-          aria-describedby="upload-limits upload-allowance"
+          disabled={greyed}
+          aria-describedby={`${why ? `${why} ` : ''}upload-limits upload-allowance`}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             // Emptied at once, so choosing the same file again (to try again) is a change.
