@@ -564,7 +564,10 @@ test.describe('behaviour', () => {
 
     // Try again before the story can be saved is refused the same way, and stays held.
     const again = page.getByRole('button', { name: 'Try again', exact: true });
+    // Marked, so the message seen next is this try's own and not the one Resume left.
+    await notSent(page).evaluate((el) => el.setAttribute('data-earlier', ''));
     await again.click();
+    await expect(page.locator('[data-earlier]')).toHaveCount(0);
     await expect(notSent(page)).toBeVisible();
     await expect(next).toBeDisabled();
 

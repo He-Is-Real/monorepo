@@ -106,7 +106,7 @@ export function MediaStep({
   );
 
   const prepare = async () => {
-    if (!draft.fields.title.trim()) {
+    if (untitled || !draft.fields.title.trim()) {
       setTitleProblem('Give your story a title.');
       return 'Give your story a title first, then choose your file.';
     }

@@ -1,5 +1,5 @@
 import { buttonVariants, Text } from '@heisreal/web-ui';
-import { UploadsLeft } from './allowance';
+import { UploadsLeft, uploadsState } from './allowance';
 import { DropZone } from './drop-zone';
 import {
   ACCEPT,
@@ -47,6 +47,15 @@ export function FileChooser({
 }) {
   const { waits, why } = useTitleFirst();
   const greyed = off || waits;
+  // UploadsLeft shows nothing to a person with no weekly limit and no wait.
+  const { week, until } = uploadsState(limits);
+  const describedBy = [
+    why,
+    'upload-limits',
+    (week || until) && 'upload-allowance',
+  ]
+    .filter(Boolean)
+    .join(' ');
   return (
     <DropZone onFile={onFile}>
       <Text tone="quiet">
@@ -64,7 +73,7 @@ export function FileChooser({
           accept={ACCEPT[format]}
           className="sr-only"
           disabled={greyed}
-          aria-describedby={`${why ? `${why} ` : ''}upload-limits upload-allowance`}
+          aria-describedby={describedBy}
           onChange={(e) => {
             const chosen = e.target.files?.[0];
             // Emptied at once, so choosing the same file again (to try again) is a change.
