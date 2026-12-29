@@ -32,8 +32,10 @@ loading again; we don't approve the story again.
   (REQ-MOD-162). The job still ends `applied`: no `render` or `transcribe` job follows, and no
   later answer makes that file usable (REQ-MOD-164). A rejected story's file is judged the same way,
   but the story stays rejected; put back in the queue, it goes back to its owner in that write
-  (REQ-MOD-166, REQ-MOD-167). A `failed` file that still has its `lengthSeconds` was too long; one
-  Bunny couldn't process has none.
+  (REQ-MOD-166, REQ-MOD-167). The file's real size (`realSizeBytes`) is judged in the same way, with
+  `unusableReason: 'too_big'` (REQ-MOD-180 to REQ-MOD-184). A `failed` file that still has its
+  `lengthSeconds` was too long; one with a `realSizeBytes` but no `lengthSeconds` was too big; one
+  Bunny couldn't process has neither.
 - If an approved story's media otherwise stops being ready (it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
@@ -111,7 +113,9 @@ How a video or audio file becomes `ready` (M2 plan item 13; design:
    `POST /v1/media-jobs/<job id>/answer` (worker.yaml). Bunny still encoding answers `encoding`,
    Bunny's error or failed upload `failed`, and no such video at Bunny (404) `gone`.
 3. The result writer (`apps/workflow`, the Cloud Run service `workflow`; only `media-worker` may
-   call it) writes the video's `storyFile` row as `service:workflow` and ends the job, in one
+   call it) asks Bunny for the real size of a `ready` file that a person uploaded (the call in "Size
+   check at submit" below, 10 seconds at most; never for a picture video, which gets its recording's
+   saved size). It then writes the video's `storyFile` row as `service:workflow` and ends the job, in one
    transaction: `applied` (the answer is saved), `stale` (an answer that reached the writer later
    is already in: `storyFile.checkedAt`) or `gone` (the story no longer shows that file, or the
    video's title isn't the story's id). The database then hides or shows the story again as
@@ -137,6 +141,12 @@ How a video or audio file becomes `ready` (M2 plan item 13; design:
    queue redelivers the job later; at 3 the job ends as `gave_up` (with a `retry_limit` ERROR line,
    `what: media_job`) and the story's later jobs carry on. If the writer can't be reached at all,
    the worker leaves the job in the queue and it comes back later, three tries at most (below). There are no dead-letter queues (Joel, 2026-11-07): the table is the record.
+
+**Bunny gave no real size (REQ-MOD-185):** the check job fails with `bunny_size_missing` (no size
+yet, too many calls, or no answer) or `bunny_refused` in `lastError`, and nothing is written: the file
+isn't `ready`. It has the usual retries: three tries, then a new check each night for 3 nights while
+the story waits for review; a draft's file is checked again when the story is sent. If every check
+fails this way, see "Size check at submit".
 
 ### Audio picture videos
 
@@ -183,7 +193,7 @@ A video's own picture is set at Bunny by the writer, once Bunny has processed th
 video is processed, Bunny answers yes but keeps a broken picture for good.
 
 When the writer applies a `ready` answer for the video of a sent story (any state but `editing`)
-that isn't too long:
+that isn't too big or too long:
 
 1. It asks Bunny nothing when `thumbnailOf` is already the story's picture and Bunny still names the
    file recorded in `thumbnailPath`. With no picture and Bunny's untouched `thumbnail.jpg`, it only
@@ -848,6 +858,23 @@ setting in force now: over it, submit answers `400 image_not_uploaded` with "You
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
 <limit> bytes)`. The media worker accepts pictures up to 7,080,000 bytes, the most the limit can be.
 
+**Size check at submit (REQ-SHR-201):** when a person sends a video or audio story, api-user asks
+Bunny for the size of the file it holds (`GET /library/<library id>/videos/<video id>/storage`, field
+`data.originals`, in bytes) and refuses one over the person's limit (`409 media_over_limit`). An audio
+story whose file is already its picture video is judged by the size the media check saved for its
+recording (`realSizeBytes`, on the picture video's row or its recording's). If none was saved, api-user
+asks Bunny the recording's; once Bunny or our database no longer has the recording, it answers `409
+media_failed` and the person uploads it again (REQ-SHR-203). Bunny has the
+size as soon as the file has arrived, before processing it, and answers in about 0.04 to 0.25 s.
+
+- When several are asked at once, Bunny answers some with an empty `429` and no `Retry-After`; a
+  second or two later it answers. api-user asks up to three times, with waits of 1 and 2 seconds, 7.5
+  seconds at most in all.
+- No size after that: `503 uploads_unavailable`, the story stays a draft, and api-user logs
+  `retry_limit` with `retry.what` `file_size_at_bunny`. If every send fails this way, check that the
+  library still keeps originals (`original_files_keep`, below), then Bunny's status.
+- `SizeCheckUnavailable` on the request's event: Bunny refused the call. Check the library key.
+
 **MP4 copies (Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
 item per encoded resolution (`<video id>/play_<height>p.mp4`, up to 1080p; stored with the video in
 Frankfurt), so "Download my data" can give the person their video as a file: a 7-day signed link
@@ -856,8 +883,8 @@ to the largest copy (`mp4Url`). api-user asks Bunny's API which copies each vide
 record it. Videos encoded before the switch have none (`mp4Url` is `null`).
 
 **Kept originals (Joel 2026-11-17):** the library keeps each video's original upload
-(`original_files_keep = true`), as the browser sent it, for later social media processing. Nothing
-uses it yet, and "Download my data" still gives the MP4 copy. It is stored with the video
+(`original_files_keep = true`), as the browser sent it, for later social media processing. The size
+check at submit (above) reads its size, so it must stay on; "Download my data" still gives the MP4 copy. It is stored with the video
 (Frankfurt) and is deleted with it: every deletion (erasure, a replaced or removed upload,
 housekeeping's tidy-up) calls Bunny's delete-video API, which removes the whole video, original
 included. Videos uploaded before the switch have no original. Early play stays off, since it
@@ -944,10 +971,8 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   A Stream video has no storage folder to remove (the empty-folder issue is the images zone's).
 
 - **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`
-  (up to 10 hours) and binds only the video, so a late upload stays possible until it ends, and a
-  moderator's approval waits for that (an Admin may approve anyway). api-user signs no new link
-  once the story is submitted. Submit needs only that the file has arrived at Bunny; its real
-  length is judged when the media check reports it (REQ-MOD-162).
+  (up to 10 hours), and a moderator's approval waits for that (an Admin may approve anyway).
+  api-user signs no new link once the story is submitted.
 - **An unfinished upload dropped:** Bunny drops an unfinished upload once the link it began with
   ends; a newer link carries it on only before then (tested at Bunny, 29 December 2026). It also
   drops one after about 48 hours without activity. The upload page starts the file again from the

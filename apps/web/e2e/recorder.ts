@@ -114,15 +114,15 @@ export async function toTitle(page: Page, format: MediaFormat = 'Video') {
   await step(page, 'Your story and your data');
   await page.locator('label').filter({ hasText: ART9 }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await step(page, 'Prepare your story');
-  await fromPrepare(page, format);
+  await fromPrepare(page);
 }
 
 /** Prepare → the Title step. */
-export async function fromPrepare(page: Page, format: MediaFormat = 'Video') {
-  await page
-    .getByRole('button', { name: `Upload my ${fileName(format)}` })
-    .click();
+export async function fromPrepare(page: Page) {
+  await expect(
+    page.getByRole('heading', { level: 2, name: 'Prepare your story' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await step(page, 'Give your story a title');
 }
 

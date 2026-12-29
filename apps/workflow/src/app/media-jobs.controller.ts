@@ -20,6 +20,13 @@ import {
 import { BunnyCallFailed, WRITER_BUNNY, type WriterBunny } from './bunny';
 import { withCaptions } from './captions';
 import {
+  InvalidMediaJobCall,
+  parseFailure,
+  parseJobId,
+  parseMediaAnswer,
+  parseVideoId,
+} from './media-answer';
+import {
   answerFailed,
   answerJob,
   answerReady,
@@ -27,13 +34,8 @@ import {
   type AnswerResult,
   failJob,
   type FailureReply,
-  InvalidMediaJobCall,
   MediaJobNotFound,
   MediaJobWrongVideo,
-  parseFailure,
-  parseJobId,
-  parseMediaAnswer,
-  parseVideoId,
 } from './media-jobs';
 import { MEDIA_QUEUE, type MediaQueue, sendJobs } from './media-queue';
 import {
@@ -69,6 +71,7 @@ export class MediaJobsController {
 
   /**
    * The answer to a check job: the file's facts and the job's end, in one transaction. For a
+   * person's own upload that is ready, the writer asks Bunny for its real size first; for a
    * ready video of a sent story, Bunny shows the story's picture first ({@link answerReady}; 503
    * with Bunny off).
    * Part 1a: a "failed" answer is believed only once Bunny tells the writer the same
@@ -110,8 +113,8 @@ export class MediaJobsController {
           : answerFailed(this.db, bunny as WriterBunny, job, video, arrivedAt)
       ).catch((err: unknown) => this.refuse(err));
       if (!('render' in reply)) {
-        // Bunny doesn't say failed (yet), the story's picture changed meanwhile, or the writer's
-        // call to Bunny failed (counted).
+        // Bunny doesn't say failed (yet), it gave no size, the story's picture changed meanwhile, or
+        // the writer's call to Bunny failed (counted).
         jobFields({ answer: answer.outcome, ...failure(reply) });
         return reply;
       }

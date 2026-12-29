@@ -57,6 +57,9 @@ class FakeStream implements BunnyStream {
   async video() {
     return null;
   }
+  async originalBytes() {
+    return null;
+  }
   async deleteVideo(id: string) {
     this.deleted.push(id);
   }

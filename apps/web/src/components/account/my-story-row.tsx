@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import {
+  type FileLimits,
   type UnusableReason,
   unusableWords,
 } from '@/components/share/media-file';
@@ -53,8 +54,8 @@ export interface MyStoryRow {
    */
   mediaProblem?: 'unusable' | null;
   /**
-   * Part 1a: which file the system sent it back for (`recording` or `picture`), while
-   * it is still sent back for it (api-user works it out from the history).
+   * Part 1a: which file couldn't be used (`recording` or `picture`), while the story is sent back:
+   * by the system for that file, or by a moderator with that file still on it (RM3).
    */
   unusableFile?: 'recording' | 'picture' | null;
   /** Why it couldn't be used, while `unusableFile` says which file it was. */
@@ -126,9 +127,12 @@ export type Command = 'edit' | 'delete';
 /** One story: its state, what our team said, when it goes, and what the person can do. */
 export function StoryRow({
   story,
+  limits,
   onCommand,
 }: {
   story: MyStoryRow;
+  /** The person's own upload limits, when the page has them. */
+  limits: FileLimits | null;
   onCommand: (command: Command) => Promise<React.ReactNode>;
 }) {
   const onSite = story.status === 'approved';
@@ -196,7 +200,7 @@ export function StoryRow({
         {story.deletesAt && (
           <DeleteDateNote label={label} deletesAt={story.deletesAt} />
         )}
-        <StateNote story={story} label={label} />
+        <StateNote story={story} label={label} limits={limits} />
         {shared && (
           <Text
             data-shared-on-social=""
@@ -291,13 +295,16 @@ function mediaOf(story: MyStoryRow): 'recording' | 'video' {
   return story.primaryFormat === 'audio' ? 'recording' : 'video';
 }
 
-/** The file the system couldn't use: an audio story's picture video failed, not its recording. */
-function unusableOf(story: MyStoryRow): 'picture' | 'recording' | 'video' {
-  return story.unusableFile === 'picture' ? 'picture' : mediaOf(story);
-}
-
 /** What the story's state means for its owner, for the states that need a word. */
-function StateNote({ story, label }: { story: MyStoryRow; label: Label }) {
+function StateNote({
+  story,
+  label,
+  limits,
+}: {
+  story: MyStoryRow;
+  label: Label;
+  limits: FileLimits | null;
+}) {
   switch (label) {
     case 'editing':
       return (
@@ -306,17 +313,16 @@ function StateNote({ story, label }: { story: MyStoryRow; label: Label }) {
           ready, and our team will look at it.
         </Text>
       );
-    case 'needs_file': {
-      const unusable = unusableOf(story);
+    case 'needs_file':
       return (
         <Text data-media-problem="" className="mb-3">
-          {unusable === 'picture'
-            ? // Joel, 2026-11-14: the recording again, a picture if they like.
-              'We couldn’t use your picture. Please upload your recording again, and a picture if you like.'
-            : unusableWords(unusable, story.unusableReason)}
+          {unusableWords(
+            story,
+            story.primaryFormat === 'audio' ? 'audio' : 'video',
+            limits,
+          )}
         </Text>
       );
-    }
     case 'ready_again':
       return (
         <Text data-media-problem="replaced" className="mb-3">
@@ -340,7 +346,7 @@ function StateNote({ story, label }: { story: MyStoryRow; label: Label }) {
 function continueLabel(story: MyStoryRow, label: Label): string {
   if (label === 'draft') return 'Continue';
   if (label === 'needs_file')
-    return unusableOf(story) === 'picture'
+    return story.unusableFile === 'picture'
       ? 'Upload your recording again'
       : 'Upload another file';
   if (label === 'ready_again') return 'Send again';

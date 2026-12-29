@@ -254,8 +254,7 @@ function thumbnailVideo(
 }
 
 /**
- * Part 1a: the file sent before couldn't be used, or is too long (TL1). Joel, 2026-11-14: for an audio story's picture
- * video, the recording is asked for again (and a picture if they like). Codex r4 F2: "your new
+ * Part 1a: the file sent before couldn't be used: why, and how to fix it (RM3). Codex r4 F2: "your new
  * file is in" only once api-user says the failed file was replaced (a new upload since the
  * failure: `mediaProblem` null again while the story is still sent back for its file) and this
  * tab's upload is done, never for an upload this tab kept from before the failure.
@@ -269,6 +268,7 @@ function FileNotice({
   format: MediaFormat;
   file: FileState;
 }) {
+  const limits = useLimits();
   if (story?.mediaProblem === 'unusable') {
     return (
       <Notice
@@ -279,12 +279,7 @@ function FileNotice({
         }
         className="mb-3"
       >
-        {story.unusableFile === 'picture'
-          ? 'We couldn’t use your picture. Please upload your recording again, and a picture if you like.'
-          : unusableWords(
-              format === 'audio' ? 'recording' : 'video',
-              story.unusableReason,
-            )}
+        {unusableWords(story, format, limits.uploads)}
       </Notice>
     );
   }

@@ -38,7 +38,9 @@ resource "bunnynet_stream_library" "media" {
   # player's token, but it's the same video they can already watch.
   mp4_fallback_enabled = true
   # Joel, 2026-11-17: Bunny keeps each video's original upload (as the
-  # browser sent it), for later social media processing. Nothing uses it yet.
+  # browser sent it), for later social media processing. Sending a story needs
+  # it: api-user reads the kept original's size, and with this off Bunny gives
+  # none, so no video or audio story can be sent (REQ-SHR-201, REQ-SHR-202).
   # It is stored with the video (Frankfurt) and goes when the video is
   # deleted. Only videos uploaded after it's applied keep one. Early play stays
   # off: it would serve the original to viewers.

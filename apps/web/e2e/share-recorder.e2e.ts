@@ -127,6 +127,27 @@ test.describe('behaviour', () => {
     expect(seconds).toBeGreaterThanOrEqual(1);
   });
 
+  test('a recording over the size limit is refused before anything is asked for or uploaded (REQ-SHR-201, REQ-SHR-145)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request, { videoMaxBytes: 1024 });
+    await imitate(page);
+    await toUpload(page);
+    await startRecording(page);
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await page
+      .getByRole('button', { name: 'Use and upload this file' })
+      .click();
+    await expect(
+      page.getByRole('alert').filter({
+        hasText: /^Your recording is .+ The most you can upload is 1 KB/,
+      }),
+    ).toBeVisible();
+    await expect(recorderScreen(page, 'review')).toBeVisible();
+    expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
+  });
+
   test('“Record again” lets the take go and counts nothing; only “Use and upload this file” uploads (REQ-SHR-145)', async ({
     page,
     request,

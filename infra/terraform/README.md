@@ -566,6 +566,8 @@ other Stream file. Requests without a `Referer` are allowed (`direct_url_file_ac
 false`), since links opened from the downloaded file send none; the token still guards each file.
 Kept originals are on (`original_files_keep = true`, Joel 2026-11-17): Bunny keeps each
 video's original upload for later social media processing; deleting the video deletes it too.
+Sending a video or audio story needs it on: api-user checks the original's size
+(`docs/runbooks/media.md`, "Size check at submit").
 Caption files (`.vtt`) are never cached: one edge rule on the library's own pull zone,
 `captions_never_cached` (TC17; `docs/runbooks/media.md`, "Captions at Bunny"). The root manages that
 rule only, not the pull zone or Bunny's own rules on it.

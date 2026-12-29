@@ -62,6 +62,9 @@ class FakeStream implements BunnyStream {
   async video() {
     return null;
   }
+  async originalBytes() {
+    return null;
+  }
   async deleteVideo(id: string) {
     if (this.stalled) return NEVER;
     if (this.down) throw new Error('Bunny Stream delete answered 503');

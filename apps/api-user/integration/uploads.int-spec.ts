@@ -40,7 +40,17 @@ import {
  * one); the database is real. Every answer is checked against api-user.yaml.
  */
 class FakeStream implements BunnyStream {
-  readonly videos = new Map<string, StreamVideo & { title: string }>();
+  /** Each with its file's real size (`bytes`), whatever size was declared. */
+  readonly videos = new Map<
+    string,
+    StreamVideo & { title: string; bytes: number }
+  >();
+  /** The answers to the next questions about a file's size: `null` is one without a size. */
+  sizeAnswers: null[] = [];
+  /** The videos whose file's size was asked. */
+  readonly sizeAsked: string[] = [];
+  /** Runs while a size is being asked for. */
+  whileAsked?: () => Promise<unknown>;
   readonly deleted: string[] = [];
   async createVideo(title: string) {
     const id = randomUUID();
@@ -50,6 +60,7 @@ class FakeStream implements BunnyStream {
       length: 0,
       mp4Height: null,
       thumbnailFileName: 'thumbnail.jpg',
+      bytes: 2_000_000,
     });
     return id;
   }
@@ -57,6 +68,12 @@ class FakeStream implements BunnyStream {
   async video(id: string) {
     const v = this.videos.get(id);
     return v ? { ...v } : null;
+  }
+  async originalBytes(id: string) {
+    this.sizeAsked.push(id);
+    await this.whileAsked?.();
+    if (this.sizeAnswers.length) return this.sizeAnswers.shift() ?? null;
+    return this.videos.get(id)?.bytes ?? null;
   }
   async deleteVideo(id: string) {
     this.videos.delete(id);
@@ -66,9 +83,9 @@ class FakeStream implements BunnyStream {
     return signUpload('42', 'library-key', videoId, endsAt);
   }
   /** What Bunny would show once the browser's upload finished and it read the file. */
-  arrived(id: string, length = 30) {
+  arrived(id: string, length = 30, bytes = 2_000_000) {
     const v = this.videos.get(id);
-    if (v) Object.assign(v, { status: 4, length });
+    if (v) Object.assign(v, { status: 4, length, bytes });
   }
 }
 
@@ -531,6 +548,318 @@ describe('video and audio uploads', () => {
     expect((await submit('lon', id, second.body.version)).status).toBe(200);
   });
 
+  for (const [format, contentType, declared, who] of [
+    ['video', 'video/mp4', 'videoMaxBytes', 'bgv'],
+    ['audio', 'audio/mpeg', 'audioMaxBytes', 'bga'],
+  ] as const) {
+    it(`a ${format} file found too big after it was sent can’t be sent again, whatever Bunny says of it then; a new one can (REQ-SHR-181, REQ-MOD-180, REQ-MOD-183)`, async () => {
+      await person(who);
+      const max = (await call('GET', '/v1/account/limits', who)).body.uploads[
+        declared
+      ] as number;
+      const file = { ...FILE, format, contentType };
+      const id = await draft(who, format);
+      const first = (await upload(who, id, 1, file)).body;
+      const videoId = first.headers.VideoId as string;
+      bunny.arrived(videoId);
+      expect((await submit(who, id, first.version)).status).toBe(200);
+      // The result writer's write, with the size Bunny measured by then.
+      await rows(
+        migrator,
+        `UPDATE type::record('storyFile', $videoId) SET processing = 'ready', lengthSeconds = 30,
+           realSizeBytes = $bytes, checkedAt = time::now()`,
+        { videoId, bytes: max + 1 },
+      );
+      const back = await call('GET', `/v1/account/stories/${id}`, who);
+      expect(back.body).toMatchObject({
+        status: 'editing',
+        mediaProblem: 'unusable',
+        unusableFile: 'recording',
+        unusableReason: 'too_big',
+      });
+      const again = await submit(who, id, back.body.version);
+      expect([again.status, again.body.code, again.body.detail]).toEqual([
+        409,
+        'media_over_limit',
+        `Your ${format} is bigger than we can take now. Please upload a smaller one, then submit your story.`,
+      ]);
+      const second = (await upload(who, id, back.body.version, file)).body;
+      bunny.arrived(second.headers.VideoId);
+      expect((await submit(who, id, second.version)).status).toBe(200);
+    });
+  }
+
+  for (const [reason, format, found, unusableFile] of [
+    ['too_long', 'video', 'lengthSeconds = 1200', 'recording'],
+    ['too_big', 'audio', 'realSizeBytes = 99999999999', 'recording'],
+    ['unreadable', 'video', 'lengthSeconds = NONE', 'recording'],
+    ['unreadable', 'audio', 'lengthSeconds = NONE', 'picture'],
+  ] as const) {
+    it(`a rejected story whose ${format} story’s ${unusableFile} was found ${reason}, then sent back by a moderator, says why beside their note until a new file is in (REQ-PRO-042)`, async () => {
+      const who = `mb${reason.length}${format[0]}${unusableFile[0]}`;
+      await person(who);
+      const file = {
+        ...FILE,
+        format,
+        contentType: format === 'audio' ? 'audio/mpeg' : 'video/mp4',
+      };
+      const id = await draft(who, format);
+      const first = (await upload(who, id, 1, file)).body;
+      const videoId = first.headers.VideoId as string;
+      bunny.arrived(videoId);
+      expect((await submit(who, id, first.version)).status).toBe(200);
+      const moderate = (action: string) =>
+        run(
+          admin,
+          `CREATE storyStatusLog CONTENT { story: type::record('story', $id), action: $action, by: user:upadmin, staffEmail: 'upadmin@heisreal.today', comment: 'A little more' };`,
+          { id, action },
+        );
+      await moderate('rejected');
+      if (unusableFile === 'picture') {
+        // Its picture video, made with a picture, is the file that failed.
+        const made = randomUUID();
+        await rows(
+          migrator,
+          `LET $from = type::record('storyFile', $videoId);
+           LET $picture = (CREATE ONLY type::record('storyFile', $pic) CONTENT {
+             story: $from.story, person: $from.person, format: 'image', contentType: 'image/webp',
+             sizeBytes: 40000, storyVersion: 1, width: 1200, height: 900 }).id;
+           CREATE type::record('storyFile', $made) CONTENT {
+             story: $from.story, person: $from.person, format: 'audio', contentType: 'video/mp4',
+             sizeBytes: 600000, storyVersion: 1, renderOf: $from, thumbnailOf: $picture };
+           UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $made);
+           UPDATE type::record('storyFile', $made) SET processing = 'failed', checkedAt = time::now()`,
+          {
+            id,
+            videoId,
+            made,
+            pic: `stories/${id}/${randomUUID().replace(/-/g, '')}.webp`,
+          },
+        );
+      } else {
+        await rows(
+          migrator,
+          `UPDATE type::record('storyFile', $videoId) SET processing = 'failed', ${found},
+             checkedAt = time::now()`,
+          { videoId },
+        );
+      }
+      const read = async () =>
+        (await call('GET', `/v1/account/stories/${id}`, who)).body;
+      expect(await read()).toMatchObject({
+        status: 'rejected',
+        unusableFile: null,
+        unusableReason: null,
+      });
+      await moderate('changesRequested');
+      const back = await read();
+      expect(back).toMatchObject({
+        status: 'editing',
+        rejectionFeedback: 'A little more',
+        mediaProblem: 'unusable',
+        unusableFile,
+        unusableReason: reason,
+      });
+      expect((await upload(who, id, back.version, file)).status).toBe(200);
+      expect(await read()).toMatchObject({
+        rejectionFeedback: 'A little more',
+        mediaProblem: null,
+        unusableFile: null,
+        unusableReason: null,
+      });
+    });
+  }
+
+  it('a file both too big and too long is refused as too big (REQ-MOD-184)', async () => {
+    await person('bth');
+    const id = await draft('bth');
+    const { headers, version } = (await upload('bth', id, 1)).body;
+    bunny.arrived(headers.VideoId, 901, 4_294_967_297);
+    expect((await submit('bth', id, version)).body.detail).toContain('bigger');
+  });
+
+  describe('an audio story that already has its picture video', () => {
+    const MAX = 524_288_000;
+    const BIGGER =
+      'Your audio is bigger than we can take now. Please upload a smaller one, then submit your story.';
+    const AUDIO = {
+      format: 'audio',
+      contentType: 'audio/mpeg',
+      fileSizeBytes: 3_000_000,
+      durationSeconds: 60,
+    };
+    const versionOf = async (story: string) =>
+      (
+        await rows<number>(
+          migrator,
+          `SELECT VALUE version FROM type::record('story', $story)`,
+          { story },
+        )
+      )[0];
+    const send = async (who: string, story: string) => {
+      const res = await submit(who, story, await versionOf(story));
+      return [res.status, res.body.code, res.body.detail];
+    };
+    /** A picture video made of `from` and put in its place, `saved` its recording's saved size. */
+    const make = async (story: string, from: string, saved?: number) => {
+      const made = randomUUID();
+      await rows(
+        migrator,
+        `LET $from = type::record('storyFile', $source);
+         CREATE type::record('storyFile', $made) CONTENT {
+           story: $from.story, person: $from.person, format: 'audio', contentType: 'video/mp4',
+           sizeBytes: 600000000, storyVersion: 1, lengthSeconds: 60, renderOf: $from,
+           realSizeBytes: $saved };
+         UPDATE type::record('story', $story) SET mediaFile = type::record('storyFile', $made)`,
+        { made, story, source: from, saved },
+      );
+      bunny.videos.set(made, {
+        status: 4,
+        length: 60,
+        mp4Height: null,
+        thumbnailFileName: 'thumbnail.jpg',
+        title: story,
+        bytes: 600_000_000,
+      });
+      return made;
+    };
+    /** A draft whose recording really holds `bytes`; `saved`: what its check saved, if anything. */
+    const recorded = async (who: string, bytes: number, saved?: number) => {
+      const id = await draft(who, 'audio');
+      const sound = await upload(who, id, 1, AUDIO);
+      const recording = sound.body.headers.VideoId as string;
+      bunny.arrived(recording, 60, bytes);
+      await rows(
+        migrator,
+        `UPDATE type::record('storyFile', $recording) SET lengthSeconds = 60, realSizeBytes = $saved`,
+        { recording, saved },
+      );
+      return { id, recording };
+    };
+    /** Someone who may send enough stories for a test's cases. */
+    const sender = async (who: string) => {
+      await person(who);
+      await rows(
+        migrator,
+        `UPSERT type::record('submitterLimits', $who) SET user = type::record('user', $who),
+           submissionsPer7Days = 100, uploadsPer7Days = 100, uploadRequestsPerHour = 100,
+           openDraftsMax = 100`,
+        { who },
+      );
+    };
+    const deleteRow = (video: string) =>
+      rows(migrator, `DELETE type::record('storyFile', $video)`, { video });
+
+    it('made while the story is a draft: judged by the size saved for its recording, never the picture video’s own, without asking Bunny (REQ-SHR-203)', async () => {
+      await sender('pva');
+      for (const [saved, expected] of [
+        [MAX, [200, undefined, undefined]],
+        [MAX + 1, [409, 'media_over_limit', BIGGER]],
+      ] as const) {
+        // Its own check not answered yet: the recording's row has the size.
+        const fresh = await recorded('pva', saved, saved);
+        const unchecked = await make(fresh.id, fresh.recording);
+        expect(await send('pva', fresh.id)).toEqual(expected);
+        // Answered, and the recording cleaned up since.
+        const later = await recorded('pva', saved, saved);
+        const checked = await make(later.id, later.recording, saved);
+        await deleteRow(later.recording);
+        bunny.videos.delete(later.recording);
+        expect(await send('pva', later.id)).toEqual(expected);
+        for (const id of [
+          fresh.recording,
+          unchecked,
+          later.recording,
+          checked,
+        ]) {
+          expect(bunny.sizeAsked).not.toContain(id);
+        }
+      }
+    });
+
+    it('sent again after an edit, against the limit in force then (REQ-SHR-203, REQ-SHR-042)', async () => {
+      await sender('pvb');
+      const { id, recording } = await recorded('pvb', 9_000_000, 9_000_000);
+      await make(id, recording, 9_000_000);
+      expect((await send('pvb', id))[0]).toBe(200);
+      const edited = await call('POST', `/v1/stories/${id}/edit`, 'pvb', {
+        headers: {
+          'if-match': `"${await versionOf(id)}"`,
+          'idempotency-key': key(),
+        },
+      });
+      expect(edited.status).toBe(200);
+      await deleteRow(recording);
+      await settings({ audioMaxBytes: 8_999_999 });
+      try {
+        expect(await send('pvb', id)).toEqual([
+          409,
+          'media_over_limit',
+          BIGGER,
+        ]);
+      } finally {
+        await settings({ audioMaxBytes: MAX });
+      }
+      expect((await send('pvb', id))[0]).toBe(200);
+    });
+
+    it('made again for a changed picture: still judged by the recording (REQ-SHR-203)', async () => {
+      await sender('pvc');
+      for (const [saved, status] of [
+        [MAX, 200],
+        [MAX + 1, 409],
+      ] as const) {
+        const { id, recording } = await recorded('pvc', saved, saved);
+        const first = await make(id, recording, saved);
+        await deleteRow(recording);
+        await make(id, first);
+        expect((await send('pvc', id))[0]).toBe(status);
+      }
+    });
+
+    it('with no size saved for its recording, Bunny is asked the recording’s, through an earlier picture video too (REQ-SHR-203, REQ-SHR-202)', async () => {
+      await sender('pvd');
+      for (const again of [false, true]) {
+        for (const [bytes, expected] of [
+          [MAX, [200, undefined, undefined]],
+          [MAX + 1, [409, 'media_over_limit', BIGGER]],
+        ] as const) {
+          const { id, recording } = await recorded('pvd', bytes);
+          const made = await make(id, recording);
+          if (again) await make(id, made);
+          expect(await send('pvd', id)).toEqual(expected);
+          expect(bunny.sizeAsked).toContain(recording);
+          expect(bunny.sizeAsked).not.toContain(made);
+        }
+      }
+      const { id, recording } = await recorded('pvd', 1000);
+      await make(id, recording);
+      bunny.sizeAnswers = [null, null, null];
+      expect((await send('pvd', id)).slice(0, 2)).toEqual([
+        503,
+        'uploads_unavailable',
+      ]);
+    });
+
+    it('with no size saved and the recording gone, the person is asked to upload it again, which then works (REQ-SHR-203)', async () => {
+      await sender('pve');
+      for (const gone of ['at Bunny', 'its row'] as const) {
+        const { id, recording } = await recorded('pve', 1000);
+        await make(id, recording);
+        if (gone === 'at Bunny') bunny.videos.delete(recording);
+        else await deleteRow(recording);
+        expect(await send('pve', id)).toEqual([
+          409,
+          'media_failed',
+          'We couldn’t read that audio file. Please upload it again, or try another file.',
+        ]);
+        const fresh = await upload('pve', id, await versionOf(id), AUDIO);
+        bunny.arrived(fresh.body.headers.VideoId);
+        expect((await send('pve', id))[0]).toBe(200);
+      }
+    });
+  });
+
   it('a new file replaces the draft’s video and deletes the old one at once; a resume re-signs the same one (REQ-SHR-051)', async () => {
     await person('bob');
     const id = await draft('bob');
@@ -842,7 +1171,93 @@ describe('video and audio uploads', () => {
     expect((await submit('dan', id, 2)).status).toBe(200);
   });
 
-  it('submit judges the person’s own upload by the longest length known, and an audio story’s picture video by its recording’s (REQ-SHR-187)', async () => {
+  for (const [format, contentType, declared, who] of [
+    ['video', 'video/mp4', 'videoMaxBytes', 'siv'],
+    ['audio', 'audio/mpeg', 'audioMaxBytes', 'sia'],
+  ] as const) {
+    it(`submit checks the real size of ${format === 'video' ? 'a video' : 'an audio'} story’s file, whatever was declared: over the limit it is refused and stays a draft, at the limit it is sent (REQ-SHR-201, REQ-SHR-042)`, async () => {
+      await person(who);
+      const limits = (await call('GET', '/v1/account/limits', who)).body;
+      const max = limits.uploads[declared] as number;
+      const id = await draft(who, format);
+      const file = { ...FILE, format, contentType };
+      const { headers, version } = (await upload(who, id, 1, file)).body;
+      bunny.arrived(headers.VideoId, 30, max + 1);
+      const over = await submit(who, id, version);
+      expect([over.status, over.body.code, over.body.detail]).toEqual([
+        409,
+        'media_over_limit',
+        `Your ${format} is bigger than we can take now. Please upload a smaller one, then submit your story.`,
+      ]);
+      const kept = await call('GET', `/v1/account/stories/${id}`, who);
+      expect(kept.body).toMatchObject({ status: 'editing', submittedAt: null });
+
+      // Exactly the limit, declared and real, and Bunny hasn't read it yet.
+      const exact = { ...file, fileSizeBytes: max };
+      const second = (await upload(who, id, version, exact)).body;
+      bunny.arrived(second.headers.VideoId, 0, max);
+      Object.assign(bunny.videos.get(second.headers.VideoId) ?? {}, {
+        status: 2,
+      });
+      expect((await submit(who, id, second.version)).status).toBe(200);
+    });
+  }
+
+  it('a file known to be too long is refused as that, even when Bunny gives no size (REQ-SHR-181)', async () => {
+    await person('sin');
+    const id = await draft('sin');
+    const { headers, version } = (await upload('sin', id, 1)).body;
+    bunny.arrived(headers.VideoId, 901);
+    bunny.sizeAnswers = [null, null, null];
+    const res = await submit('sin', id, version);
+    bunny.sizeAnswers = [];
+    expect([res.status, res.body.code]).toEqual([409, 'media_over_limit']);
+    expect(res.body.detail).toContain('longer');
+  });
+
+  it('a limit lowered while Bunny is asked for the size holds for the declared size too (REQ-SHR-201)', async () => {
+    await person('sil');
+    const { videoMaxBytes } = (await call('GET', '/v1/account/limits', 'sil'))
+      .body.uploads;
+    const id = await draft('sil');
+    const { headers, version } = (await upload('sil', id, 1)).body;
+    bunny.arrived(headers.VideoId, 30, 1_000);
+    bunny.whileAsked = () =>
+      settings({ videoMaxBytes: FILE.fileSizeBytes - 1 });
+    try {
+      const res = await submit('sil', id, version);
+      expect([res.status, res.body.code]).toEqual([409, 'media_over_limit']);
+    } finally {
+      bunny.whileAsked = undefined;
+      await settings({ videoMaxBytes });
+    }
+  });
+
+  it('submit asks for the real size again when an answer has none; after three without one nothing is sent, the story stays a draft and can be sent later (REQ-SHR-202, REQ-ERR-034)', async () => {
+    await person('sir');
+    const id = await draft('sir');
+    const { headers, version } = (await upload('sir', id, 1)).body;
+    bunny.arrived(headers.VideoId);
+    const asked = () =>
+      bunny.sizeAsked.filter((v) => v === headers.VideoId).length;
+
+    bunny.sizeAnswers = [null, null, null];
+    const waiting = await submit('sir', id, version);
+    expect([waiting.status, waiting.body.code, waiting.body.detail]).toEqual([
+      503,
+      'uploads_unavailable',
+      'We couldn’t check your video just now. Your story is saved; please try again.',
+    ]);
+    expect(asked()).toBe(3);
+    const kept = await call('GET', `/v1/account/stories/${id}`, 'sir');
+    expect(kept.body).toMatchObject({ status: 'editing', submittedAt: null });
+
+    bunny.sizeAnswers = [null];
+    expect((await submit('sir', id, version)).status).toBe(200);
+    expect(asked()).toBe(5);
+  });
+
+  it('submit judges the person’s own upload by the longest length known, and an audio story’s picture video by its recording’s, its size too (REQ-SHR-187, REQ-SHR-201)', async () => {
     await person('len');
     const known = (videoId: string, seconds: number) =>
       rows(
@@ -875,12 +1290,13 @@ describe('video and audio uploads', () => {
       'media_over_limit',
     ]);
 
-    // The picture video in its recording's place, rounded up a second by Bunny.
+    // The picture video in its recording's place, rounded up a second by Bunny and, with its
+    // picture, bigger than an audio file may be (500 MiB).
     const audio = await draft('len', 'audio');
     const sound = await upload('len', audio, 1, {
       format: 'audio',
       contentType: 'audio/mpeg',
-      fileSizeBytes: 3_000_000,
+      fileSizeBytes: 524_288_000,
       durationSeconds: 900,
     });
     const recording = sound.body.headers.VideoId as string;
@@ -890,7 +1306,7 @@ describe('video and audio uploads', () => {
       migrator,
       `CREATE type::record('storyFile', $made) CONTENT {
          story: type::record('story', $audio), person: (SELECT VALUE submitter FROM ONLY type::record('story', $audio)),
-         format: 'audio', contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, lengthSeconds: 901,
+         format: 'audio', contentType: 'video/mp4', sizeBytes: 600000000, storyVersion: 1, lengthSeconds: 901,
          renderOf: type::record('storyFile', $recording) };
        UPDATE type::record('story', $audio) SET mediaFile = type::record('storyFile', $made)`,
       { made, audio, recording },
@@ -899,6 +1315,7 @@ describe('video and audio uploads', () => {
       ...bunny.videos.get(videoId)!,
       status: 4,
       length: 901,
+      bytes: 600_000_000,
     });
     const sent = await submit('len', audio, await versionOf(audio));
     expect([sent.status, sent.body.code]).toEqual([200, undefined]);

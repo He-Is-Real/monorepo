@@ -27,6 +27,14 @@ export function uploadsUnavailable() {
   });
 }
 
+/** Bunny gave no size for the story's file: nothing is sent unchecked. */
+export function sizeUnavailable(format: string) {
+  return new ServiceUnavailableException({
+    code: 'uploads_unavailable',
+    message: `We couldn’t check your ${format} just now. Your story is saved; please try again.`,
+  });
+}
+
 /** Picture uploads are off (no images zone configured). */
 export function picturesUnavailable() {
   return new ServiceUnavailableException({

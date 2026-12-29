@@ -412,7 +412,7 @@ components:
         editing → pending), `editStarted` (the person pressed Edit: pending, approved or hidden →
         editing), `changesRequested` (a moderator sent it back, with a note: pending → editing),
         `fileUnusable` (the system: its file can’t be used, pending, approved or hidden → editing, or
-        is too long, pending → editing),
+        is too big or too long, pending → editing),
         `approved` and `rejected` (a moderator, from pending; rejected with a note; approved also
         from rejected, rejected also from hidden, and `changesRequested` also from rejected or
         hidden), `returnedToQueue` (a moderator put a rejected story back in the
@@ -789,8 +789,8 @@ components:
           readOnly: true
           description: |
             Part 1a (Joel, 2026-11-10): `unusable` while the story's video or audio file can't be
-            used: Bunny failed to process it (no automatic re-encode), or it is longer than the
-            limit (`unusableReason`). The file is `failed` either way.
+            used: Bunny failed to process it (no automatic re-encode), or it is bigger or longer
+            than the limit (`unusableReason`). The file is `failed` either way.
             The story was sent back (`editing`); the person sees "Needs a new file" and uploads
             another with the existing upload route. Worked out from the current file, never stored:
             `null` again as soon as a new file is on it.
@@ -806,14 +806,18 @@ components:
             from the status history, never stored on the story; `null` otherwise, and again once it
             is sent. With `mediaProblem` `unusable` the person sees "Needs a new file"; with
             `mediaProblem` `null` the new file is in: "Ready to send again".
+            RM3 (Joel, 2026-12-29): also set, from the file itself, while a story being edited for any
+            other reason has a file that can't be used, such as one a moderator sent back; `null`
+            as soon as a new file is on it.
         unusableReason:
           type: [string, 'null']
-          enum: [unreadable, too_long, null]
+          enum: [unreadable, too_big, too_long, null]
           readOnly: true
           description: |
             TL1 (Joel, 2026-12-29): why the `unusableFile` couldn't be used: `unreadable` (Bunny failed
-            to process it) or `too_long` (its real length, known only once Bunny has read it, is over
-            the limit). `null` whenever `unusableFile` is.
+            to process it), `too_big` (RM1, Joel, 2026-12-29) or `too_long` (its real size or length,
+            judged once Bunny has processed it, is over the limit; both over: `too_big`). The person
+            is told how to fix the file for each (RM3). `null` whenever `unusableFile` is.
         title:
           type: string
         body:
@@ -1187,10 +1191,10 @@ components:
           description: A moderator's note to the person.
         unusableReason:
           type: [string, 'null']
-          enum: [unreadable, too_long, null]
+          enum: [unreadable, too_big, too_long, null]
           description: |
             TL1 (Joel, 2026-12-29): on a `fileUnusable` entry, why the file couldn't be used:
-            `unreadable` or `too_long` (over the owner's length limit). `null` on every other entry.
+            `unreadable`, `too_big` or `too_long` (over the owner's size or length limit). `null` on every other entry.
         staffEmail:
           type: [string, 'null']
           description: |
@@ -1410,8 +1414,8 @@ components:
       description: |
         The file the person chose (M2 plan PR 7). The browser checks it against `SubmissionLimits.uploads`
         first; api-user checks again before it creates anything at Bunny, and the database when it
-        records the upload. The TUS link binds neither size nor type, so these are the
-        person's word: submit checks again, with Bunny's own length.
+        records the upload. These are what the browser says of the file;
+        submit checks the file itself, by the size and length Bunny gives.
 
         **Images (M2 plan PR 10):** `format: image`, `contentType: image/webp`, the WebP's exact
         `fileSizeBytes` (at most `SubmissionLimits.uploads.imageMaxBytes`, the admin's setting; the PUT

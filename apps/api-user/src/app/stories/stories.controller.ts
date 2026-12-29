@@ -386,6 +386,8 @@ export class StoriesController {
         });
       }
     };
+    // One time budget for the whole request, retries too: the page gives up after 30 s.
+    const askSizeUntil = Date.now() + 15_000;
     const result = await this.people
       .run(
         req,
@@ -404,7 +406,7 @@ export class StoriesController {
               ),
             },
             async () => {
-              await this.uploads.checkBeforeSubmit(session, sid);
+              await this.uploads.checkBeforeSubmit(session, sid, askSizeUntil);
               await checkNotBlocked();
             },
             // Plan 4e: the sharing box ticked at the end of the upload is recorded in the
@@ -481,6 +483,7 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const idempotencyKey = parseIdempotencyKey(key);
     const input = parseUploadRequest(body);
+    const hash = requestHash(['POST', 'upload-url', sid, version, input]);
     const { role } = await this.people.authenticate(req);
     const target = await this.people
       .run(
@@ -495,13 +498,7 @@ export class StoriesController {
             {
               key: idempotencyKey,
               deadline,
-              requestHash: requestHash([
-                'POST',
-                'upload-url',
-                sid,
-                version,
-                input,
-              ]),
+              requestHash: hash,
             },
           ),
         // Creates and deletes videos at Bunny: a fresh pass, and a deadline for retries.

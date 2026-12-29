@@ -17,6 +17,7 @@ import {
   type ModerationStory,
   moderationProblem,
   sentAt,
+  sentBackWords,
   stateLabel,
   type StatusEntry,
 } from './moderation-api';
@@ -61,12 +62,8 @@ function stepLabel(
   if (e.action === 'sent' && before.some((p) => p.action === 'sent'))
     return 'Sent again';
   // Part 1a: the system's own line ("automatically" is in the label, so no actor after it).
-  if (e.action === 'fileUnusable') {
-    const what = format === 'audio' ? 'recording' : 'video';
-    return e.unusableReason === 'too_long'
-      ? `Sent back automatically: the ${what} is longer than we can take`
-      : `Sent back automatically: the ${what} couldn’t be processed`;
-  }
+  if (e.action === 'fileUnusable')
+    return sentBackWords(e.unusableReason, format);
   return STEP_LABEL[e.action] ?? e.action;
 }
 

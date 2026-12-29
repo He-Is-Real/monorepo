@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-176
+Next id: REQ-MOD-188
 
 ## Contents
 
@@ -28,7 +28,7 @@ Next id: REQ-MOD-176
 - **REQ-MOD-006** The system allows each step only to its own people: the owner sends (from editing) and starts editing with Edit (from pending, approved or hidden). [R6]
 - **REQ-MOD-007** A Moderator or Admin approves, sends back or rejects a pending story, and hides an approved one. [R6]
 - **REQ-MOD-148** No step other than those in REQ-MOD-006 to REQ-MOD-008 and the overturns below is possible: a rejected story is never hidden, shown again or rejected again. [OV-2]
-- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used or is too long (REQ-MOD-162). [R6]
+- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used, is too long (REQ-MOD-162) or is too big (REQ-MOD-180). [R6]
 - **REQ-MOD-149** When the site itself hides a story, the hide records why. [J-2026-10-23-DB]
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
@@ -160,8 +160,16 @@ Next id: REQ-MOD-176
 - **REQ-MOD-162** When the video host reports a length over the owner's limit in force then, the system sends a story that is waiting for review back to its owner. A published or hidden story is never sent back for its length. [TL1]
 - **REQ-MOD-166** When the video host reports such a length for a rejected story's file, the file can't be used but the story stays rejected. Nobody can approve it, and Approve anyway doesn't skip this. [TL1]
 - **REQ-MOD-167** When a Moderator or Admin puts a rejected story back in the waiting list and its file can't be used or is too long, the system sends it back to its owner at once, with why (REQ-MOD-163). [TL1]
-- **REQ-MOD-163** A story sent back automatically records why, "unreadable" or "too long", for its owner and Moderators. For too long, its history shows "Sent back automatically: the video is longer than we can take" ("the recording" for audio). [TL1]
+- **REQ-MOD-163** A story sent back automatically records why, "unreadable", "too long" or "too big" (REQ-MOD-182), for its owner and Moderators. For too long, its history shows "Sent back automatically: the video is longer than we can take" ("the recording" for audio). [TL1]
 - **REQ-MOD-164** A file found too long stays unusable, whatever the video host reports later: the owner can send the story again only with another file. [TL1]
+- **REQ-MOD-180** When the video host has processed an uploaded video or audio file, its real size is saved. If it is over the owner's limit for that format in force then, a story waiting for review goes back to its owner; a published or hidden one never does for this. [RM1]
+- **REQ-MOD-181** When a rejected story's file is found too big, the story stays rejected and nobody can approve it. Put back in the waiting list, it goes back to its owner at once. [RM1]
+- **REQ-MOD-182** A story sent back for its file's size records "too big", and its history shows "Sent back automatically: the video is bigger than we can take" ("the recording" for audio). [RM1]
+- **REQ-MOD-183** A file found too big stays unusable, whatever the video host reports later: the owner can send the story again only with another file. [RM1]
+- **REQ-MOD-184** A file that is both too big and too long is called too big. [RM1]
+- **REQ-MOD-185** When the video host gives no real size for an uploaded file, the file doesn't count as processed: the check is tried three times, then again as REQ-MOD-107 says. [RM1]
+- **REQ-MOD-186** When putting a rejected story back in the waiting list sends it to its owner at once (REQ-MOD-167), the page confirms it in the history's words: "Sent back automatically: the video is longer than we can take", or the reason that applies. [RM3]
+- **REQ-MOD-187** Moderators see a story the system sent back labelled "Sent back automatically: its file can't be used". [RM3]
 - **REQ-MOD-105** When a picture video made on the site's default background, with no picture, can't be used, the owner is told it was their recording. [G17]
 - **REQ-MOD-106** Every other give-up counts as a problem on our side, never the owner's fault, including a video the video host has lost. [P1a-4]
 - **REQ-MOD-107** For a story waiting for review whose newest check gave up, the nightly clean-up checks its file again, for up to 3 nights. [P1-9]

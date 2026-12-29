@@ -20,6 +20,10 @@ import {
 import { type Agreement, agreementOf } from '../account/agreements';
 import { withoutAdmins } from './upload-limits.store';
 
+/** The contract's `unusableReason` (components.yaml); any other value is answered as null. */
+const UNUSABLE_REASONS = ['unreadable', 'too_big', 'too_long'] as const;
+type UnusableReason = (typeof UNUSABLE_REASONS)[number];
+
 /** The contract's `StoryMine` (components.yaml). */
 export interface StoryMine {
   id: string;
@@ -36,14 +40,16 @@ export interface StoryMine {
    * back because a file couldn't be used (its current status entry is fileUnusable), which file:
    * `recording` (its video or audio) or `picture` (an audio story's picture video). Worked out from
    * the status history, never stored on the story: null once it is sent again. With
-   * `mediaProblem` null, the new file is in: "Ready to send again".
+   * `mediaProblem` null, the new file is in: "Ready to send again". Also set while any other story
+   * being edited has a file that can't be used, such as one a moderator sent back (RM3).
    */
   unusableFile: 'recording' | 'picture' | null;
   /**
    * TL1 (Joel, 2026-12-29): why that file couldn't be used, `unreadable` (Bunny couldn't process
-   * it) or `too_long` (its real length is over the limit); null whenever `unusableFile` is.
+   * it), `too_big` or `too_long` (its real size, RM1, or length is over the limit); null whenever
+   * `unusableFile` is.
    */
-  unusableReason: 'unreadable' | 'too_long' | null;
+  unusableReason: UnusableReason | null;
   title: string;
   body: string | null;
   bylineName: string | null;
@@ -174,6 +180,15 @@ export const OWNER_STATUS_FIELDS = `
     WHERE story = $parent.id AND status = 'approved') AS approvedAt`;
 
 /**
+ * RM3 (Joel, 2026-12-29): a story being edited whose file can't be used, whoever sent it back. The
+ * reason is what the file itself keeps (as fn::media::found_over_limit reads it): written out here,
+ * so it also works before the database has that function.
+ */
+const EDITED_UNUSABLE = `(${STORY_STATUS}) = 'editing' AND fn::story::file_unusable($this)`;
+const FILE_REASON = `(IF mediaFile.lengthSeconds != NONE { 'too_long' }
+  ELSE IF mediaFile.realSizeBytes != NONE { 'too_big' } ELSE { 'unreadable' })`;
+
+/**
  * The id as `storyRef`: in a person's session, an alias named `id` changed what `id` meant to the
  * other fields (SurrealDB 3.2.4).
  */
@@ -184,8 +199,12 @@ const STORY_FIELDS = `version, slug, title,
   IF socialMediaSharingConsent != NONE { record::id(socialMediaSharingConsent) } AS sharingVersion,
   socialMediaSharingConsentAgreedAt AS sharingAt,
   IF fn::story::file_unusable($this) { 'unusable' } AS mediaProblem,
-  IF currentStatus.action = 'fileUnusable' { currentStatus.unusableFile } AS unusableFile,
-  currentStatus.unusableReason AS unusableReason,
+  IF currentStatus.action = 'fileUnusable' { currentStatus.unusableFile }
+    ELSE IF ${EDITED_UNUSABLE} {
+      IF ${FILE_REASON} = 'unreadable' { fn::story::unusable_file($this) } ELSE { 'recording' }
+    } AS unusableFile,
+  IF currentStatus.action = 'fileUnusable' { currentStatus.unusableReason }
+    ELSE IF ${EDITED_UNUSABLE} { ${FILE_REASON} } AS unusableReason,
   <string> id AS storyRef`;
 
 /**
@@ -405,9 +424,7 @@ export class StoryStore {
           ? r.unusableFile
           : null,
       unusableReason:
-        r.unusableReason === 'unreadable' || r.unusableReason === 'too_long'
-          ? r.unusableReason
-          : null,
+        UNUSABLE_REASONS.find((reason) => reason === r.unusableReason) ?? null,
       title: r.title,
       body: r.body ?? null,
       bylineName: r.bylineName ?? null,

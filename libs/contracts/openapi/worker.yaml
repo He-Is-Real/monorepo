@@ -108,13 +108,19 @@ paths:
       operationId: answerMediaJob
       summary: Record the media worker's answer to a check job
       description: |
-        For a `ready` audio file whose story still shows it, unless it is too long (below), the writer
+        For a `ready` audio file whose story still shows it, unless it is too big or too long (below), the writer
         also opens a `render` job
         (its picture video) and sends it after the transaction; the file stays `processing`
         until its picture video is ready.
 
+        For a `ready` file that is the person's own upload (not a picture video), the writer first asks
+        Bunny for its real size and saves it in the same write (`storyFile.realSizeBytes`; RM1, Joel,
+        2026-12-29). When Bunny gives none, the answer isn't saved and it counts as the job's failure
+        (`bunny_size_missing` or `bunny_refused`; reply as `/failed`'s). A picture video gets its
+        recording's saved size. 503 with Bunny off.
+
         For a `ready` video of a story that has been sent (any state but `editing`) and that isn't too
-        long, the writer first makes Bunny show the story's picture, or Bunny's own frame if there is
+        big or too long, the writer first makes Bunny show the story's picture, or Bunny's own frame if there is
         none, and records it in the same write (TL2, Joel, 2026-12-29). Nothing is asked of Bunny when it
         already shows the recorded one. A Bunny call that fails, or takes over 20 seconds, counts as
         the job's failure (reply as `/failed`'s). If the story's picture changed meanwhile, nothing is
@@ -129,13 +135,13 @@ paths:
           (`storyFile.checkedAt`). Nothing is written to the file.
         - `applied`: every fact is written with `checkedAt` = when this call arrived. `ready` sets
           `processing` and, for a video, its width, height, length and Bunny's thumbnail; for an audio
-          file only its length (its picture comes from the default-picture step). `encoding` sets
+          file only its length and real size (its picture comes from the default-picture step). `encoding` sets
           `processing` to `processing`. The database then hides an approved story whose file isn't
-          ready and shows it again when the same file is. When a `ready` answer's length is over the
-          owner's limit and the story waits for review, the database instead sets `processing` to
-          `failed`, keeps the length and sends the story back to its owner (TL1, Joel, 2026-12-29):
-          a rejected story's file is `failed` too, and the story stays rejected;
-          the outcome is still `applied`, no `render` or `transcribe` job opens, and no later answer
+          ready and shows it again when the same file is. When the file's length or
+          real size, once known, is over the owner's limit and the story waits for review, the database instead sets `processing` to
+          `failed` and sends the story back to its owner (TL1, RM1, Joel, 2026-12-29); the row keeps
+          its length when it was too long, and only its real size when it was too big. A rejected story's file is `failed` too, and the
+          story stays rejected. The outcome is still `applied`, no `render` or `transcribe` job opens, and no later answer
           makes that file usable.
         - Part 1a (Joel, 2026-11-10; P1a-4 A): `failed` is believed only once Bunny tells the writer
           the same (its own look, with the library key: the worker can never make a file unusable);

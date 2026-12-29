@@ -6,9 +6,9 @@ import {
   type UploadPass,
   type WriterBunny,
 } from './bunny';
+import { InvalidMediaJobCall } from './media-answer';
 import {
   type AnswerOutcome,
-  InvalidMediaJobCall,
   MediaJobNotFound,
   MediaJobWrongVideo,
 } from './media-jobs';

@@ -15,7 +15,13 @@ import type {
   StoryPicture,
   ThemeCategory,
 } from './share-api';
-import { BODY_LABEL, NOUN, type Step, titleStep } from './share-steps';
+import {
+  BODY_LABEL,
+  NOUN,
+  type Step,
+  titleStep,
+  useLimits,
+} from './share-steps';
 import { storedPicture } from './story-picture';
 import { mediaName } from './upload-panel';
 import type { Draft } from './use-draft';
@@ -185,6 +191,7 @@ function MediaAnswer({
   onEdit: (step: Step) => void;
 }) {
   // The attached file's name, as this tab knows it (never stored at the server).
+  const limits = useLimits();
   const mediaFile = draft.draftId ? mediaName(owner, draft.draftId) : null;
   const state = mediaState(mediaFile, own);
   const noun = NOUN[draft.format];
@@ -214,12 +221,11 @@ function MediaAnswer({
           onAction={() => onEdit('write')}
         >
           {state === 'failed'
-            ? own?.unusableReason === 'too_long'
-              ? unusableWords(
-                  draft.format === 'audio' ? 'recording' : 'video',
-                  'too_long',
-                )
-              : `We couldn’t read that ${noun} file. Please upload it again, or try another file.`
+            ? unusableWords(
+                own ?? {},
+                draft.format === 'audio' ? 'audio' : 'video',
+                limits.uploads,
+              )
             : `Your ${noun} may not have finished uploading. We’ll check when you submit.`}
         </NotAttached>
       )}

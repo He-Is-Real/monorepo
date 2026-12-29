@@ -520,13 +520,15 @@ test.describe('moderation', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('a story sent back for its length says so in its history, for a video and a recording (REQ-MOD-163)', async ({
+  test('a story sent back for its length or size says so in its history, for a video and a recording (REQ-MOD-163, REQ-MOD-182)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-left');
-    for (const [format, what] of [
-      ['video', 'video'],
-      ['audio', 'recording'],
+    for (const [format, what, reason, is] of [
+      ['video', 'video', 'too_long', 'longer'],
+      ['audio', 'recording', 'too_long', 'longer'],
+      ['video', 'video', 'too_big', 'bigger'],
+      ['audio', 'recording', 'too_big', 'bigger'],
     ]) {
       await page.route('**/v1/moderation/stories/mod_video', async (route) => {
         const response = await route.fetch({
@@ -534,13 +536,13 @@ test.describe('moderation', () => {
         });
         const body = await response.json();
         body.primaryFormat = format;
-        body.statusLog[1].unusableReason = 'too_long';
+        body.statusLog[1].unusableReason = reason;
         return route.fulfill({ response, json: body });
       });
       await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
       const entry = page.locator('[data-history-entry="fileUnusable"] strong');
       await expect(entry).toHaveText(
-        `Sent back automatically: the ${what} is longer than we can take`,
+        `Sent back automatically: the ${what} is ${is} than we can take`,
       );
     }
   });
@@ -1387,6 +1389,77 @@ test.describe('moderation', () => {
     await decisions(page).getByRole('button', { name: 'Approve' }).click();
     await expect(page.locator('[data-review-status]')).toHaveText('Published');
   });
+
+  for (const [format, reason, words] of [
+    [
+      'video',
+      'too_long',
+      'Sent back automatically: the video is longer than we can take',
+    ],
+    [
+      'audio',
+      'too_big',
+      'Sent back automatically: the recording is bigger than we can take',
+    ],
+    [
+      'video',
+      'unreadable',
+      'Sent back automatically: the video couldn’t be processed',
+    ],
+    ['video', null, null],
+  ] as const) {
+    test(`putting back a rejected story ${reason ? `whose ${format} file is ${reason} says it was sent back automatically` : 'whose new state can’t be read confirms only the step'} (REQ-MOD-167, REQ-MOD-186, REQ-MOD-187)`, async ({
+      page,
+    }) => {
+      await useSession(page, fresh('moderator-put-back'));
+      let put = false;
+      await page.route(
+        '**/v1/moderation/stories/mod_rejected',
+        async (route) => {
+          if (!put || route.request().method() !== 'GET')
+            return route.continue();
+          if (!reason) return route.fulfill({ status: 503, json: {} });
+          const response = await route.fetch({
+            headers: { ...route.request().headers(), 'if-none-match': '' },
+          });
+          const body = await response.json();
+          body.primaryFormat = format;
+          body.status = 'editing';
+          body.statusLog.push({
+            action: 'fileUnusable',
+            status: 'editing',
+            actor: 'system',
+            comment: null,
+            unusableReason: reason,
+            staffEmail: null,
+            at: body.statusLog.at(-1).at,
+          });
+          return route.fulfill({ response, json: body });
+        },
+      );
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_rejected`);
+      const button = decisions(page).getByRole('button', {
+        name: 'Put back in the waiting list',
+      });
+      await expect(button).toBeVisible();
+      put = true;
+      await button.click();
+      await expect(notice(page)).toHaveText(
+        words ? `${words}.` : 'Put back in the waiting list.',
+      );
+      if (!words) return;
+      await expect(page.locator('[data-review-status]')).toHaveText(
+        'Sent back automatically: its file can’t be used',
+      );
+      await expect(
+        page.locator('[data-history-entry="fileUnusable"] strong'),
+      ).toHaveText(words);
+      await expect(page.getByRole('main')).not.toContainText(
+        'Any moderator can decide it again',
+      );
+      await expectNoHorizontalOverflow(page);
+    });
+  }
 
   test('a rejected story can be approved straight away', async ({ page }) => {
     await useSession(page, fresh('moderator-overturns'));

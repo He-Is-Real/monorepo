@@ -2350,6 +2350,13 @@ async function handleShare(req, res, path, url, s) {
           return p(409, 'Conflict', 'media_not_uploaded', {
             detail: `Your ${st.primaryFormat === 'audio' ? 'audio' : 'video'} hasn’t finished uploading yet. Upload it, then submit your story.`,
           });
+        // As api-user, which asks Bunny: the size that arrived, against the limit in force now.
+        const audio = st.primaryFormat === 'audio';
+        const { videoMaxBytes, audioMaxBytes } = limitsOf(s).uploads;
+        if (video.length > (audio ? audioMaxBytes : videoMaxBytes))
+          return p(409, 'Conflict', 'media_over_limit', {
+            detail: `Your ${audio ? 'audio' : 'video'} is bigger than we can take now. Please upload a smaller one, then submit your story.`,
+          });
       }
       const written = (st.primaryFormat ?? 'written') === 'written';
       // Every limit in force applies at submit (Joel, 2026-10-30: no grandfathering).

@@ -198,7 +198,7 @@ export function stateLabel(state: string, action: string | null): string {
       return action === 'changesRequested'
         ? 'Sent back by a moderator'
         : action === 'fileUnusable'
-          ? 'Sent back: its file can’t be used'
+          ? 'Sent back automatically: its file can’t be used'
           : 'Being edited by the person';
   }
   return state;
@@ -231,7 +231,7 @@ export interface StatusEntry {
   actor: 'person' | 'moderator' | 'system';
   comment: string | null;
   /** On a `fileUnusable` entry: why the file couldn't be used; null on every other entry. */
-  unusableReason: 'unreadable' | 'too_long' | null;
+  unusableReason: 'unreadable' | 'too_big' | 'too_long' | null;
   /** On a moderator's entry: the Moderator's or Admin's email; else null. */
   staffEmail: string | null;
   at: string;
@@ -293,6 +293,43 @@ export const DONE: Record<DecisionRoute | 'delete', string> = {
     'Put back in the waiting list. Any moderator can decide it again.',
   delete: 'Deleted. The story and its files are gone.',
 };
+
+/** The system's own line for a file it sent a story back for, in the history and the notice. */
+export function sentBackWords(
+  reason: StatusEntry['unusableReason'],
+  format: ModerationStory['primaryFormat'],
+): string {
+  const what = format === 'audio' ? 'recording' : 'video';
+  switch (reason) {
+    case 'too_big':
+      return `Sent back automatically: the ${what} is bigger than we can take`;
+    case 'too_long':
+      return `Sent back automatically: the ${what} is longer than we can take`;
+    default:
+      return `Sent back automatically: the ${what} couldn’t be processed`;
+  }
+}
+
+/**
+ * What "Put back in the waiting list" did, read afresh: a story whose file can't be used goes
+ * straight back to its owner (REQ-MOD-167). `after` is null when it couldn't be read: then only
+ * the step itself is confirmed.
+ */
+export function putBackNotice(after: ModerationStory | null): {
+  text: string;
+  tone: 'done' | 'refreshed';
+} {
+  if (!after) return { text: 'Put back in the waiting list.', tone: 'done' };
+  const newestFirst = [...after.statusLog].reverse();
+  const put = newestFirst.find((e) => e.action === 'returnedToQueue');
+  const back = newestFirst.find((e) => e.action === 'fileUnusable');
+  return put && back && back.at >= put.at
+    ? {
+        text: `${sentBackWords(back.unusableReason, after.primaryFormat)}.`,
+        tone: 'refreshed',
+      }
+    : { text: DONE['return-to-queue'], tone: 'done' };
+}
 
 /** What failed, in the review page's words, when a decision or an Admin's Delete didn't go through. */
 export const NOT_DONE: Record<DecisionRoute | 'delete', string> = {

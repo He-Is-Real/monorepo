@@ -272,8 +272,94 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', '/account/stories/s_pending/preview');
   });
 
+  /** One story sent back with a file too long, and one with a file too big. */
+  const overLimit = (more: Record<string, unknown> = {}) =>
+    (
+      [
+        ['too_long', 'Long video', 'video'],
+        ['too_big', 'Big recording', 'audio'],
+      ] as const
+    ).map(([unusableReason, title, primaryFormat]) => ({
+      id: `s_${unusableReason}`,
+      status: 'editing',
+      title,
+      primaryFormat,
+      videoId: randomUUID(),
+      uploaded: true,
+      themeIds: ['healing'],
+      submittedAt: SENT,
+      mediaProblem: 'unusable',
+      unusableFile: 'recording',
+      unusableReason,
+      ...more,
+    }));
+
+  test('a trusted submitter reads their own limits (REQ-PRO-041)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {
+      testimony: 3,
+      trusted: true,
+      stories: overLimit(),
+    });
+    await page.goto(PROFILE);
+    await expect(
+      row(page, 'Long video').locator('[data-media-problem]'),
+    ).toHaveText(
+      'Your video is longer than we can take. Trim it to 180 minutes or less, then upload it again.',
+    );
+    await expect(
+      row(page, 'Big recording').locator('[data-media-problem]'),
+    ).toHaveText(
+      'Your recording is bigger than we can take. Make it 2 GB or less, for example by exporting it as an MP3, then upload it again.',
+    );
+  });
+
+  test('when the limits can’t be read, the list still shows, and says how to fix the file without them (REQ-PRO-039, REQ-PRO-040)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { testimony: 3, stories: overLimit() });
+    await page.route('**/v1/account/limits', (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    );
+    await page.goto(PROFILE);
+    await expect(
+      row(page, 'Long video').locator('[data-media-problem]'),
+    ).toHaveText(
+      'Your video is longer than we can take. Trim it, then upload it again.',
+    );
+    await expect(
+      row(page, 'Big recording').locator('[data-media-problem]'),
+    ).toHaveText(
+      'Your recording is bigger than we can take. Make it smaller, for example by exporting it as an MP3, then upload it again.',
+    );
+  });
+
+  test('a story a moderator sent back shows their note and what is wrong with its file (REQ-PRO-042)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, {
+      testimony: 3,
+      stories: overLimit({ rejectionFeedback: FEEDBACK }),
+    });
+    await page.goto(PROFILE);
+    const story = row(page, 'Long video');
+    await expect(story.locator('[data-feedback]')).toContainText(FEEDBACK);
+    await expect(story.locator('[data-media-problem]')).toContainText(
+      'Trim it to 15 minutes or less, then upload it again.',
+    );
+    await expect(
+      story.getByRole('link', { name: 'Upload another file' }),
+    ).toBeVisible();
+    await expectWholeWords(page, 'a note and a file that can’t be used');
+    await expectNoHorizontalOverflow(page);
+  });
+
   // Part 1a (Joel, 2026-11-10): a file that couldn't be used, and a video being fixed.
-  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed (REQ-PRO-003, REQ-PRO-004, REQ-PRO-007, REQ-PRO-008, REQ-PRO-012, REQ-PRO-039)', async ({
+  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed (REQ-PRO-003, REQ-PRO-004, REQ-PRO-007, REQ-PRO-008, REQ-PRO-012, REQ-PRO-039, REQ-PRO-040, REQ-PRO-043)', async ({
     page,
     request,
   }) => {
@@ -326,6 +412,22 @@ test.describe('behaviour', () => {
           unusableReason: 'too_long',
         },
         {
+          ...media('s_big_video', 'video'),
+          status: 'editing',
+          title: 'Big video',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_big',
+        },
+        {
+          ...media('s_big_audio', 'audio'),
+          status: 'editing',
+          title: 'Big recording',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_big',
+        },
+        {
           ...media('s_ready', 'video'),
           status: 'editing',
           title: 'New file in',
@@ -351,7 +453,7 @@ test.describe('behaviour', () => {
     const video = row(page, 'Unusable video');
     await expect(video.locator('[data-status]')).toHaveText('Needs a new file');
     await expect(video.locator('[data-media-problem]')).toHaveText(
-      'We couldn’t use your video. Please upload another file.',
+      'We couldn’t read your video file. Please try uploading it again. If that doesn’t work, export it as an MP4 and upload that.',
     );
     await expect(
       video.getByRole('link', { name: 'Upload another file' }),
@@ -362,23 +464,41 @@ test.describe('behaviour', () => {
     );
     await expect(
       row(page, 'Unusable recording').locator('[data-media-problem]'),
-    ).toHaveText('We couldn’t use your recording. Please upload another file.');
-    // Longer than the limit, found once it was sent (TL1).
-    for (const [title, what] of [
-      ['Long video', 'video'],
-      ['Long recording', 'recording'],
+    ).toHaveText(
+      'We couldn’t read your recording file. Please try uploading it again. If that doesn’t work, export it as an MP3 and upload that.',
+    );
+    // Longer or bigger than the limit, found once it was sent (TL1, RM1).
+    for (const [title, words] of [
+      [
+        'Long video',
+        'Your video is longer than we can take. Trim it to 15 minutes or less, then upload it again.',
+      ],
+      [
+        'Long recording',
+        'Your recording is longer than we can take. Trim it to 15 minutes or less, then upload it again.',
+      ],
+      [
+        'Big video',
+        'Your video is bigger than we can take. Make it 4 GB or less, for example by exporting it at 1080p, then upload it again.',
+      ],
+      [
+        'Big recording',
+        'Your recording is bigger than we can take. Make it 500 MB or less, for example by exporting it as an MP3, then upload it again.',
+      ],
     ]) {
       const long = row(page, title);
       await expect(long.locator('[data-status]')).toHaveText(
         'Needs a new file',
       );
-      await expect(long.locator('[data-media-problem]')).toHaveText(
-        `Your ${what} is longer than we can take. Please upload a shorter one.`,
-      );
+      await expect(long.locator('[data-media-problem]')).toHaveText(words);
       await expect(
         long.getByRole('link', { name: 'Upload another file' }),
       ).toBeVisible();
+      // It was sent back by the site, so nothing speaks of a moderator or a review (REQ-PRO-043).
+      await expect(long).not.toContainText(/\b(moderator|review|our team)/i);
     }
+    await expectWholeWords(page, 'files that couldn’t be used');
+    await expectNoHorizontalOverflow(page);
     // An audio story's picture video failed: the recording is asked for
     // again, and a picture if they like.
     const picture = row(page, 'Unusable picture');

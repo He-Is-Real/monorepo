@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-201
+Next id: REQ-SHR-205
 
 ## Contents
 
@@ -39,6 +39,7 @@ Next id: REQ-SHR-201
 
 - **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write (or title, then upload), details (optional first name, themes), review (with the optional social media box), then "waiting for review". [J-2026-12-29k]
 - **REQ-SHR-192** A video or audio story's title has its own step, "Title", before the upload step. A draft opens at the upload step, or at the Title step when it has no title. [J-2026-12-29k]
+- **REQ-SHR-204** The button that leaves "Prepare your story" for the Title step says "Continue". [TF2]
 - **REQ-SHR-193** On the Title step, Continue is greyed out until the box shows more than spaces, also while a phone's keyboard is still composing a word. Nothing on the upload step is greyed out for lack of a title. [J-2026-12-29k]
 - **REQ-SHR-194** Whenever the Title step is open, its box has the theme's teal edge and a soft ring around it, before the person presses it, in the dark and light theme. Keyboard focus adds an outline. [J-2026-12-29k]
 - **REQ-SHR-195** When a story's title is gone while its upload step is open, no upload starts and the page says to give it one on the Title step. [J-2026-12-29k]
@@ -58,7 +59,10 @@ Next id: REQ-SHR-201
 - **REQ-SHR-013** Until the video host has processed it, the file's row is one status line: a tick, the file's name (when the tab knows it) and "Uploaded. Its preview will be ready later.", with no waiting or checking again. [RP-3]
 - **REQ-SHR-014** Once a story's file has arrived, the person can send the story at once, without waiting for the video host to process it; "Save Draft and Exit" works meanwhile too. [J-2026-12-29e]
 - **REQ-SHR-181** Sending is refused at once when the story's file has not arrived, when the video host already says it can't read it, or when the file is already known to be over the size or length limit. [J-2026-12-29e]
-- **REQ-SHR-187** When a story is sent, its file's length is the longest one known: declared, recorded or the video host's own. An audio story's is its recording's, never its picture video's. [J-2026-12-29e]
+- **REQ-SHR-187** When a story is sent, its file's length is the longest one known: declared, recorded or the video host's own. An audio story's length and size are its recording's, never its picture video's. [J-2026-12-29e]
+- **REQ-SHR-201** A video or audio file over the person's size limit is refused twice: by the page before anything is sent, and by our server when the story is sent, by the larger of its declared size and its real size at the video host. [J-2026-12-29h]
+- **REQ-SHR-202** When a story is sent and the video host gives no size for its file, the story stays a draft and the person is asked to try again. [J-2026-12-29h]
+- **REQ-SHR-203** When an audio story that already has its picture video is sent, its recording's real size is judged: the saved one, else the video host's. If neither can be known because the recording is gone, the person is asked to upload it again. [RM1]
 - **REQ-SHR-015** After a submission whose answer was lost, "Save Draft and Exit" first sends that same submission again: if it went through, the page shows "Thank you"; if that cannot be known yet, it confirms nothing and asks the person to try again. [RQ-83]
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]

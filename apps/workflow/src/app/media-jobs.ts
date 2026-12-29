@@ -2,7 +2,9 @@ import { retryOnConflict, runQuery } from '@heisreal/database';
 import { MAX_TRIES } from '@heisreal/logging';
 import { writeRetryLimit } from '@heisreal/logging/event';
 import type { SurrealQueryable } from 'surrealdb';
+import { ServiceUnavailableException } from '@nestjs/common';
 import { BunnyCallFailed, type WriterBunny } from './bunny';
+import { InvalidMediaJobCall, type MediaAnswer } from './media-answer';
 import type { QueuedJob } from './media-queue';
 import {
   PictureChanged,
@@ -13,29 +15,6 @@ import {
   untouched,
   type VideoPicture,
 } from './video-picture';
-
-/**
- * The media worker's answer to one check job (media-worker-final.html, sections 1 and 3;
- * libs/contracts/openapi/worker.yaml, `MediaAnswer`). The worker never trusts Bunny's notice: it
- * asks Bunny itself, with the read-only key, just before it calls the writer, and answers with
- * what it found.
- * - `ready`: encoded, with its real facts; `title` is the video's title at Bunny, which is the
- *   story's id, a second check that the video is that story's.
- * - `failed`: Bunny couldn't encode it.
- * - `encoding`: Bunny is still working on it (a notice that came early).
- * - `gone`: Bunny has no such video (deleted).
- */
-export type MediaAnswer =
-  | {
-      outcome: 'ready';
-      title: string;
-      width: number;
-      height: number;
-      lengthSeconds: number;
-      thumbnailFileName: string;
-    }
-  | { outcome: 'failed' }
-  | { outcome: 'encoding' | 'gone' };
 
 /**
  * How the job ended (mediaJob.outcome): the answer was saved (`applied`), a newer answer was
@@ -50,9 +29,6 @@ export interface FailureReply {
   outcome?: AnswerOutcome | 'gave_up';
 }
 
-export class InvalidMediaJobCall extends Error {
-  override name = 'InvalidMediaJobCall';
-}
 /**
  * The call names another video than the job's (Joel, 2026-11-08, B): nothing is written, and the
  * worker counts it as a failure, so a mixed-up job gives up after 3 instead of looping.
@@ -119,105 +95,6 @@ export function errorTypeOf(code: string): Exclude<ErrorType, 'file_unusable'> {
   return 'other';
 }
 
-/** mediaJob:<ulid> (fn::media::queue_job). */
-export const JOB_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-/** A Bunny video id (a GUID): the job's file is storyFile:<video id>. */
-const VIDEO_ID =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** A failure's short code (mediaJob.lastError), e.g. bunny_unreachable. */
-const ERROR_CODE = /^[a-z][a-z0-9_]{0,63}$/;
-/** One path segment at Bunny (fn::media::safe_segment), e.g. `thumbnail_1a2b3c4d.jpg`. */
-const FILE_NAME = /^[A-Za-z0-9._-]{1,200}$/;
-const OUTCOMES = ['ready', 'failed', 'encoding', 'gone'] as const;
-
-const positiveInt = (v: unknown, max: number): v is number =>
-  typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= max;
-
-export function parseJobId(input: unknown): string {
-  if (typeof input !== 'string' || !JOB_ID.test(input)) {
-    throw new InvalidMediaJobCall('not a media job id');
-  }
-  return input;
-}
-
-/**
- * The Bunny video id every answer and failure carries (`videoId`; Joel, 2026-11-08, B): the
- * writer refuses a call whose video isn't the job's. Throws {@link InvalidMediaJobCall} if
- * malformed.
- */
-export function parseVideoId(input: unknown): string {
-  const video =
-    input && typeof input === 'object' && !Array.isArray(input)
-      ? (input as Record<string, unknown>)['videoId']
-      : undefined;
-  if (typeof video !== 'string' || !VIDEO_ID.test(video)) {
-    throw new InvalidMediaJobCall('a call needs the job’s video id');
-  }
-  return video;
-}
-
-/** The answer, checked field by field; throws {@link InvalidMediaJobCall} otherwise. */
-export function parseMediaAnswer(input: unknown): MediaAnswer {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new InvalidMediaJobCall('not an object');
-  }
-  const m = input as Record<string, unknown>;
-  const outcome = m['outcome'];
-  if (!OUTCOMES.includes(outcome as (typeof OUTCOMES)[number])) {
-    throw new InvalidMediaJobCall('unknown outcome');
-  }
-  if (outcome !== 'ready') {
-    return outcome === 'failed'
-      ? { outcome }
-      : { outcome: outcome as 'encoding' | 'gone' };
-  }
-  return parseReadyAnswer(m);
-}
-
-/** A ready answer's facts, each checked; throws {@link InvalidMediaJobCall} otherwise. */
-function parseReadyAnswer(m: Record<string, unknown>): MediaAnswer {
-  const { title, width, height, lengthSeconds, thumbnailFileName } = m;
-  if (typeof title !== 'string' || title.length === 0 || title.length > 200) {
-    throw new InvalidMediaJobCall('a ready answer needs the video’s title');
-  }
-  if (!positiveInt(width, 16_384) || !positiveInt(height, 16_384)) {
-    throw new InvalidMediaJobCall('a ready answer needs a width and height');
-  }
-  if (!positiveInt(lengthSeconds, 7 * 24 * 3600)) {
-    throw new InvalidMediaJobCall('a ready answer needs a length over 0');
-  }
-  if (
-    typeof thumbnailFileName !== 'string' ||
-    !FILE_NAME.test(thumbnailFileName) ||
-    thumbnailFileName === '.' ||
-    thumbnailFileName === '..'
-  ) {
-    throw new InvalidMediaJobCall(
-      'a ready answer needs its thumbnail’s file name',
-    );
-  }
-  return {
-    outcome: 'ready',
-    title,
-    width,
-    height,
-    lengthSeconds,
-    thumbnailFileName,
-  };
-}
-
-/** The failure's short code; throws {@link InvalidMediaJobCall} otherwise. */
-export function parseFailure(input: unknown): string {
-  const code =
-    input && typeof input === 'object' && !Array.isArray(input)
-      ? (input as Record<string, unknown>)['code']
-      : undefined;
-  if (typeof code !== 'string' || !ERROR_CODE.test(code)) {
-    throw new InvalidMediaJobCall('a failure needs a short code');
-  }
-  return code;
-}
-
 /**
  * The answer's whole write, as one transaction's body (no BEGIN/COMMIT, so a test can hold it
  * open): read the job and its file, decide, write the file's facts and end the job, together
@@ -234,9 +111,12 @@ export function parseFailure(input: unknown): string {
  *   (`$pictureOf`, `$picturePath`: {@link answerReady}). The database refuses it without one
  *   (picture_not_shown), and it is refused if the story's picture has changed since Bunny was asked
  *   (picture_changed);
- * - a person's own audio upload (no renderOf): its length only, still `processing`: it is ready
- *   only once its picture video is (approval needs that), so a render job of it opens;
- * - a picture video (renderOf): its facts and its thumbnailPath; if the story's picture is no longer the
+ * - a person's own audio upload (no renderOf): its length and real size only, still `processing`: it
+ *   is ready only once its picture video is (approval needs that), so a render job of it opens;
+ * - a person's own upload's real size (RM1, Joel, 2026-12-29), which the writer asked Bunny for
+ *   ({@link answerReady}): without one the write is refused (media_size_missing);
+ * - a picture video (renderOf): its facts, its thumbnailPath and its recording's real size, never its
+ *   own; if the story's picture is no longer the
  *   one it was made with (thumbnailOf), a render job of it opens (reason picture_changed).
  * Every answer ends the job if it is still open; a job already ended
  * keeps its outcome. A render doesn't open for a waiting or system-hidden story whose file has
@@ -252,10 +132,10 @@ export function parseFailure(input: unknown): string {
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
  * A failure is recorded only on a job still open (else `stale`).
- * A ready answer whose file is too long (TL1, Joel, 2026-12-29): the database itself makes it
- * `failed`, with its length, in the same write, and sends a waiting story back to its owner (a
+ * A ready answer whose file is too big or too long (RM1 and TL1, Joel, 2026-12-29): the database
+ * itself makes it `failed` in the same write, and sends a waiting story back to its owner (a
  * rejected one stays rejected)
- * (fn::media::too_long: this login can read neither the story's status nor the limit). The job is
+ * (fn::media::over_limit: this login can read neither the story's status nor the limit). The job is
  * still `applied`, as its answer was saved, and no render or transcribe job opens.
  * Answers the outcome, and the render or transcribe job opened, if any (the writer sends it after
  * the commit). With `$probe` it writes nothing and always throws ({@link needsPicture}).
@@ -266,7 +146,7 @@ export const ANSWER_SQL = `
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'check' { THROW 'media_job_not_a_check' };
   LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf, processing,
-      lengthSeconds
+      lengthSeconds, realSizeBytes
     FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format IN ['video', 'audio'] AND $f.detachedAt = NONE
     AND record::exists($f.story) AND $f.story.mediaFile = $f.id
@@ -285,16 +165,22 @@ export const ANSWER_SQL = `
     LET $of = IF $pictureOf != NONE { type::record('storyFile', $pictureOf) };
     IF $picture != $of { THROW 'picture_changed' };
   };
+  IF $outcome = 'applied' AND $ready AND $f.renderOf = NONE AND $video.realSizeBytes = NONE
+    AND $noSizeField != true {
+    THROW 'media_size_missing';
+  };
   IF $outcome = 'applied' {
-    -- An unreadable file keeps no length, unless it was already found too long: a failed file with
-    -- one is too long (fn::media::found_too_long).
+    -- An unreadable file keeps no length and no real size, unless it was already found over a limit:
+    -- a failed file with either is one of those (fn::media::found_over_limit).
     LET $facts = IF $failure = 'unusable' {
         object::extend($notReady, {
-          lengthSeconds: IF $f.processing = 'failed' { $f.lengthSeconds }
+          lengthSeconds: IF $f.processing = 'failed' { $f.lengthSeconds },
+          realSizeBytes: IF $f.processing = 'failed' { $f.realSizeBytes }
         })
       }
       ELSE IF !$ready { $notReady }
-      ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds } }
+      ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds,
+        realSizeBytes: $video.realSizeBytes } }
       ELSE IF $f.format = 'video' AND $probe = true {
         object::extend($video, { thumbnailPath: NONE })
       }
@@ -302,11 +188,13 @@ export const ANSWER_SQL = `
         object::extend($video, { thumbnailOf: $picture, thumbnailPath: $picturePath })
       }
       ELSE IF $f.format = 'video' { $video }
-      ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb }) };
+      ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb,
+        realSizeBytes: $f.realSizeBytes ?? (SELECT VALUE realSizeBytes FROM ONLY $f.renderOf) }) };
+    LET $facts = IF $noSizeField = true { object::remove($facts, 'realSizeBytes') } ELSE { $facts };
     UPDATE $f.id MERGE object::extend($facts, { checkedAt: <datetime> $at }) RETURN NONE;
   };
   IF $probe = true { THROW 'picture_not_needed' };
-  -- TL1: the database made the file failed in that write (it is too long): no job opens for it.
+  -- The database made the file failed in that write (it is over a limit): no job opens for it.
   LET $usable = $outcome = 'applied' AND $ready
     AND (SELECT VALUE processing FROM ONLY $f.id) != 'failed';
   LET $render = IF $usable AND $f.format = 'audio'
@@ -338,15 +226,20 @@ export const ANSWER_SQL = `
 /** What a not-ready answer records (ANSWER_SQL's `$failure`). */
 type Failure = 'unusable' | 'gone';
 
+type ReadyAnswer = Extract<MediaAnswer, { outcome: 'ready' }>;
+
 /**
  * An answer as the writer applies it: the worker's, with a `failed` one confirmed by the writer
- * ({@link answerFailed}).
+ * ({@link answerFailed}), and a `ready` one with the real size of the person's own upload, which the
+ * writer asked Bunny for ({@link answerReady}).
  */
-export type WriterAnswer = MediaAnswer;
+export type WriterAnswer =
+  | Exclude<MediaAnswer, { outcome: 'ready' }>
+  | (ReadyAnswer & { realSizeBytes?: number });
 
 /**
  * The query's variables: whether the answer is ready, the facts for a file that isn't
- * (`notReady`) and for a ready one (`video`; an audio upload keeps only its length), its
+ * (`notReady`) and for a ready one (`video`; an audio upload keeps only its length and real size), its
  * thumbnail's file name, which the write puts under a picture video's own folder at Bunny (its
  * file's id), and the picture Bunny shows for a sent story's video (`shown`).
  */
@@ -387,6 +280,7 @@ export function answerVars(
       width: answer.width,
       height: answer.height,
       lengthSeconds: answer.lengthSeconds,
+      realSizeBytes: answer.realSizeBytes,
     },
   };
 }
@@ -400,6 +294,25 @@ export interface AnswerResult {
   render: QueuedJob | null;
   transcribe: QueuedJob | null;
 }
+
+/**
+ * Runs {@link ANSWER_SQL} in a transaction. A release starts this server a few minutes before it
+ * updates the database, which refuses the whole write while it has no `realSizeBytes`: the answer is
+ * then written without the size, so no job is lost.
+ */
+async function runAnswer(
+  db: SurrealQueryable,
+  vars: Record<string, unknown>,
+): Promise<unknown[]> {
+  const sql = `BEGIN TRANSACTION;${ANSWER_SQL}\nCOMMIT TRANSACTION;`;
+  try {
+    return await runQuery(db, sql, vars);
+  } catch (err) {
+    if (!(err instanceof Error) || !NO_SIZE_FIELD.test(err.message)) throw err;
+    return runQuery(db, sql, { ...vars, noSizeField: true });
+  }
+}
+const NO_SIZE_FIELD = /realSizeBytes.*no such field exists/;
 
 /**
  * Applies the worker's answer about `video` to the job's file (refused with
@@ -422,11 +335,7 @@ export async function answerJob(
   const vars = answerVars(job, video, answer, arrivedAt, shown);
   return retryOnConflict(
     async () => {
-      const results = await runQuery(
-        db,
-        `BEGIN TRANSACTION;${ANSWER_SQL}\nCOMMIT TRANSACTION;`,
-        vars,
-      ).catch(refusal);
+      const results = await runAnswer(db, vars).catch(refusal);
       const r = results[results.length - 2] as {
         outcome: AnswerOutcome | 'gave_up';
         render?: Omit<QueuedJob, 'kind'> | null;
@@ -446,7 +355,7 @@ export async function answerJob(
 
 /**
  * Whether this ready answer needs the story's picture put at Bunny first: the job's file is the
- * video of a story that has been sent (any state but `editing`), and isn't too long. The writer's
+ * video of a story that has been sent (any state but `editing`), and isn't too big or too long. The writer's
  * login can't read a waiting story's status, so it asks the database by trying the write with no
  * thumbnail recorded (ANSWER_SQL with `$probe`), which is always undone.
  */
@@ -456,11 +365,7 @@ async function needsPicture(
 ): Promise<boolean> {
   try {
     await retryOnConflict(
-      () =>
-        runQuery(db, `BEGIN TRANSACTION;${ANSWER_SQL}\nCOMMIT TRANSACTION;`, {
-          ...vars,
-          probe: true,
-        }).catch(refusal),
+      () => runAnswer(db, { ...vars, probe: true }).catch(refusal),
       { record: `mediaJob:${vars['job']}` },
     );
   } catch (err) {
@@ -484,7 +389,11 @@ const VIDEO_PICTURE_SQL = `
     recordedPath: $f.thumbnailPath };`;
 
 /**
- * Applies a ready answer (TL2, Joel, 2026-12-29). For a sent story's own video, Bunny first shows
+ * Applies a ready answer. First, the real size of a person's own upload (RM1, Joel, 2026-12-29): the
+ * writer asks Bunny, and without an answer nothing is written: that is the job's failure
+ * ({@link failJob}), so the queue brings the job back, and after the third the nightly clean-up opens
+ * a new check of a waiting story's file. A picture video's size is never asked: it is judged by its
+ * recording's. Then the picture (TL2, Joel, 2026-12-29). For a sent story's own video, Bunny first shows
  * the story's picture, or its own frame if there is none (video-picture.ts), and the answer's write
  * records it. Bunny is called outside the transaction, so the write checks again that the story
  * still has that video and that picture: if not, nothing is recorded and the worker tries the job
@@ -493,21 +402,49 @@ const VIDEO_PICTURE_SQL = `
  */
 export async function answerReady(
   db: SurrealQueryable,
-  bunny: Pick<WriterBunny, 'thumbnailName' | 'setPicture'> | null,
+  bunny: Pick<
+    WriterBunny,
+    'originalBytes' | 'thumbnailName' | 'setPicture'
+  > | null,
   job: string,
   video: string,
-  answer: Extract<WriterAnswer, { outcome: 'ready' }>,
+  answer: ReadyAnswer,
   arrivedAt: string,
 ): Promise<AnswerResult | FailureReply> {
   try {
-    const shown = await pictureFor(db, bunny, job, video, answer, arrivedAt);
+    const sized = await withRealSize(db, bunny, job, video, answer);
+    if ('retry' in sized) return sized;
+    const shown = await pictureFor(db, bunny, job, video, sized, arrivedAt);
     if (shown && 'retry' in shown) return shown;
-    return await answerJob(db, job, video, answer, arrivedAt, shown);
+    return await answerJob(db, job, video, sized, arrivedAt, shown);
   } catch (err) {
     if (err instanceof PictureChanged || err instanceof PictureNotShown) {
       return { retry: true };
     }
     throw err;
+  }
+}
+
+/**
+ * The answer with the file's real size, when the job's file is the person's own upload and its story
+ * still shows it; any other answer as it is. The job's failure when Bunny gives no size; 503 with
+ * Bunny off.
+ */
+async function withRealSize(
+  db: SurrealQueryable,
+  bunny: Pick<WriterBunny, 'originalBytes'> | null,
+  job: string,
+  video: string,
+  answer: ReadyAnswer,
+): Promise<(ReadyAnswer & { realSizeBytes?: number }) | FailureReply> {
+  const { ownUpload } = await beforeBunny(db, job, video, answer.title);
+  if (!ownUpload) return answer;
+  if (!bunny) throw new ServiceUnavailableException('Bunny is off');
+  try {
+    return { ...answer, realSizeBytes: await bunny.originalBytes(video) };
+  } catch (err) {
+    if (!(err instanceof BunnyCallFailed)) throw err;
+    return failJob(db, job, video, err.code);
   }
 }
 
@@ -546,16 +483,35 @@ async function pictureFor(
 }
 
 /**
- * Checked before the writer calls Bunny about a "failed" answer, so nothing reaches Bunny for a
- * job that isn't an open check of this video: the job (as {@link ANSWER_SQL} checks it), and
- * whether it is still open.
+ * Checked before the writer asks Bunny about a "failed" or "ready" answer, so nothing reaches Bunny
+ * for a job that isn't a check of this video: the job (as {@link ANSWER_SQL} checks it), whether it
+ * is still open, and whether its file is the person's own upload (no renderOf), still shown by its
+ * story.
  */
-const BEFORE_FAILED_SQL = `
+const BEFORE_BUNNY_SQL = `
   LET $j = (SELECT kind, file, doneAt FROM ONLY type::record('mediaJob', $job));
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'check' { THROW 'media_job_not_a_check' };
-  { open: $j.doneAt = NONE };`;
+  LET $f = (SELECT id, story, detachedAt, renderOf FROM ONLY $j.file);
+  { open: $j.doneAt = NONE,
+    ownUpload: $f != NONE AND $f.renderOf = NONE AND $f.detachedAt = NONE
+      AND record::exists($f.story) AND $f.story.mediaFile = $f.id
+      AND ($title = NONE OR $title = <string> record::id($f.story)) };`;
+
+async function beforeBunny(
+  db: SurrealQueryable,
+  job: string,
+  video: string,
+  title?: string,
+): Promise<{ open: boolean; ownUpload: boolean }> {
+  const results = await runQuery(db, BEFORE_BUNNY_SQL, {
+    job,
+    videoId: video,
+    title,
+  }).catch(refusal);
+  return results[results.length - 1] as { open: boolean; ownUpload: boolean };
+}
 
 /**
  * What the writer does with a worker's "failed" answer (Part 1a; Joel, 2026-11-10): it doesn't
@@ -576,11 +532,7 @@ export async function answerFailed(
   const failed = () =>
     answerJob(db, job, video, { outcome: 'failed' }, arrivedAt);
   try {
-    const results = await runQuery(db, BEFORE_FAILED_SQL, {
-      job,
-      videoId: video,
-    }).catch(refusal);
-    const { open } = results[results.length - 1] as { open: boolean };
+    const { open } = await beforeBunny(db, job, video);
     // A job already ended: the answer is stale, recorded without asking Bunny anything.
     if (!open) return await failed();
     if ((await bunny.videoStatus(video)) !== 'failed') return { retry: true };

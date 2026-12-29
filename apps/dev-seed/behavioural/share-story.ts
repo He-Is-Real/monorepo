@@ -196,7 +196,7 @@ export async function startVideoStory(
   await expect(
     page.getByRole('heading', { name: 'Prepare your story' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Upload my video' }).click();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await page.getByLabel('Title').fill(title);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   const target = page.waitForResponse(

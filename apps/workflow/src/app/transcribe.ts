@@ -11,9 +11,9 @@ import {
 } from '@heisreal/story-cards/captions';
 import { syncVideoCaptions } from '@heisreal/story-cards/captions-store';
 import type { SurrealQueryable } from 'surrealdb';
+import { InvalidMediaJobCall } from './media-answer';
 import {
   type AnswerOutcome,
-  InvalidMediaJobCall,
   MediaJobNotFound,
   MediaJobWrongVideo,
 } from './media-jobs';

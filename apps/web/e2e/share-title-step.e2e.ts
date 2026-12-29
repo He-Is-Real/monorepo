@@ -119,7 +119,7 @@ test.describe('behaviour', () => {
   });
 
   for (const format of FORMATS) {
-    test(`${format}: the title has its own step, then the upload step has no title box and is usable at once (REQ-SHR-192, REQ-SHR-193)`, async ({
+    test(`${format}: the title has its own step, then the upload step has no title box and is usable at once (REQ-SHR-192, REQ-SHR-193, REQ-SHR-204)`, async ({
       page,
       request,
     }) => {
@@ -383,11 +383,10 @@ test.describe('behaviour', () => {
     await step(page, 'Upload your video');
     await backToTitle(page);
     await back(page).click();
-    const prepare = page.getByRole('button', { name: 'Upload my video' });
-    await expect(prepare).toBeVisible();
+    await step(page, 'Prepare your story');
     release();
     await expect(page).toHaveURL(/[?&]draft=/);
-    await expect(prepare).toBeVisible();
+    await expect(heading(page, 'Prepare your story')).toBeVisible();
   });
 
   test('a first save refused for a newer testimony consent asks for it, then goes on to the upload step with the title kept (REQ-SHR-192)', async ({
