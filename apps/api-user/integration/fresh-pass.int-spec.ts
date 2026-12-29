@@ -64,6 +64,9 @@ class FakeStream implements BunnyStream {
     await this.whileAsked?.();
     return this.videos.get(id) ?? null;
   }
+  async originalBytes() {
+    return 2_000_000;
+  }
   async deleteVideo(id: string) {
     this.videos.delete(id);
   }

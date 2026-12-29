@@ -914,10 +914,11 @@ paths:
         Bunny already says it couldn't read it, and `409` `media_over_limit` if it's bigger or longer
         than the limits in force now ("new rules apply to everyone", Joel 2026-10-30), from the
         size and length the browser declared and the longest of Bunny's own length now and the one it gave
-        before (for an audio story, its recording's), or if this same file was already found too long. It doesn't wait for Bunny to read the
+        before (for an audio story, its recording's), or if this same file was already found too long. The
+        size is the larger of the declared one and the real one Bunny gives (REQ-SHR-188). It doesn't wait for Bunny to read the
         file (Joel, 2026-12-29): a file found unreadable or too long afterwards sends the waiting
-        story back (`StoryMine.unusableReason`). `503` `uploads_unavailable` when api-user
-        can't reach Bunny's settings.
+        story back (`StoryMine.unusableReason`). `503` `uploads_unavailable` when uploads are
+        off, or when Bunny gives no size for the file after three tries: the story stays a draft.
 
         **A picture (M2 plan PR 10), on any type:** api-user reads only the first 40 bytes of its file
         in the images zone (Joel, 2026-10-30, picture check): it must be there, of the exact

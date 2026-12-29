@@ -32,6 +32,13 @@ export interface RecordedFile {
   lengthSeconds?: number;
   /** A picture video's recording's real length; absent for the person's own upload. */
   recordingSeconds?: number;
+  /** Made by us of an audio story's recording and its picture; no person can upload to it. */
+  pictureVideo: boolean;
+  /**
+   * A picture video's recording's size; absent for the person's own upload, and once the recording
+   * is gone or when the video was made of an earlier picture video.
+   */
+  recordingBytes?: number;
   /** This very file was found too long after it was sent: only another file will do. */
   tooLong: boolean;
 }
@@ -142,6 +149,8 @@ export class UploadsStore {
       person,
       `SELECT sizeBytes, durationSeconds, format,
          lengthSeconds, IF renderOf != NONE { renderOf.lengthSeconds } AS recordingSeconds,
+         renderOf != NONE AS pictureVideo,
+         IF renderOf != NONE AND renderOf.renderOf = NONE { renderOf.sizeBytes } AS recordingBytes,
          fn::media::found_too_long($this) AS tooLong
        FROM ONLY type::record('storyFile', $v)`,
       { v: videoId },

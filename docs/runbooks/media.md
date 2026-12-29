@@ -848,6 +848,20 @@ setting in force now: over it, submit answers `400 image_not_uploaded` with "You
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
 <limit> bytes)`. The media worker accepts pictures up to 7,080,000 bytes, the most the limit can be.
 
+**Size check at submit (REQ-SHR-188):** when a person sends a video or audio story, api-user asks
+Bunny for the size of the file it holds (`GET /library/<library id>/videos/<video id>/storage`, field
+`data.originals`, in bytes) and refuses one over the person's limit (`409 media_over_limit`). An audio
+story whose file is already its picture video is judged by its recording's row instead. Bunny has the
+size as soon as the file has arrived, before processing it, and answers in about 0.04 to 0.25 s.
+
+- When several are asked at once, Bunny answers some with an empty `429` and no `Retry-After`; a
+  second or two later it answers. api-user asks up to three times, with waits of 1 and 2 seconds, 7.5
+  seconds at most in all.
+- No size after that: `503 uploads_unavailable`, the story stays a draft, and api-user logs
+  `retry_limit` with `retry.what` `file_size_at_bunny`. If every send fails this way, check that the
+  library still keeps originals (`original_files_keep`, below), then Bunny's status.
+- `SizeCheckUnavailable` on the request's event: Bunny refused the call. Check the library key.
+
 **MP4 copies (Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
 item per encoded resolution (`<video id>/play_<height>p.mp4`, up to 1080p; stored with the video in
 Frankfurt), so "Download my data" can give the person their video as a file: a 7-day signed link
@@ -856,8 +870,8 @@ to the largest copy (`mp4Url`). api-user asks Bunny's API which copies each vide
 record it. Videos encoded before the switch have none (`mp4Url` is `null`).
 
 **Kept originals (Joel 2026-11-17):** the library keeps each video's original upload
-(`original_files_keep = true`), as the browser sent it, for later social media processing. Nothing
-uses it yet, and "Download my data" still gives the MP4 copy. It is stored with the video
+(`original_files_keep = true`), as the browser sent it, for later social media processing. The size
+check at submit (above) reads its size, so it must stay on; "Download my data" still gives the MP4 copy. It is stored with the video
 (Frankfurt) and is deleted with it: every deletion (erasure, a replaced or removed upload,
 housekeeping's tidy-up) calls Bunny's delete-video API, which removes the whole video, original
 included. Videos uploaded before the switch have no original. Early play stays off, since it
@@ -946,8 +960,8 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
 - **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`
   (up to 10 hours) and binds only the video, so a late upload stays possible until it ends, and a
   moderator's approval waits for that (an Admin may approve anyway). api-user signs no new link
-  once the story is submitted. Submit needs only that the file has arrived at Bunny; its real
-  length is judged when the media check reports it (REQ-MOD-162).
+  once the story is submitted. Submit needs the file to have arrived at Bunny and checks its size; its
+  real length is judged when the media check reports it (REQ-MOD-162).
 - **An unfinished upload dropped:** Bunny drops an unfinished upload once the link it began with
   ends; a newer link carries it on only before then (tested at Bunny, 29 December 2026). It also
   drops one after about 48 hours without activity. The upload page starts the file again from the

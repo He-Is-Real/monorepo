@@ -55,3 +55,34 @@ it.each([
     expect((await api.video(id))?.originalHash).toBe(expected);
   },
 );
+
+it.each([
+  ['the size', () => Response.json({ data: { originals: 113037 } }), 113037],
+  [
+    'nothing measured yet',
+    () => Response.json({ data: { originals: 0 } }),
+    null,
+  ],
+  ['too many calls', () => new Response(null, { status: 429 }), null],
+  ['an error of its own', () => new Response('<html>', { status: 502 }), null],
+  ['an answer that isn’t JSON', () => new Response('<html>'), null],
+  ['no answer', () => Promise.reject(new TypeError('fetch failed')), null],
+])(
+  'a file’s real size, or none when Bunny may give it soon: %s (REQ-SHR-188)',
+  async (_, answer, expected) => {
+    const api = new BunnyStreamApi('42', 'key', async () => answer());
+    const id = '0f0e0d0c-0b0a-4908-8706-000000000001';
+    expect(await api.originalBytes(id)).toBe(expected);
+  },
+);
+
+it('a refusal to give a file’s size is an error, not “ask again” (REQ-ERR-038)', async () => {
+  const api = new BunnyStreamApi(
+    '42',
+    'key',
+    async () => new Response(null, { status: 401 }),
+  );
+  await expect(
+    api.originalBytes('0f0e0d0c-0b0a-4908-8706-000000000001'),
+  ).rejects.toThrow('401');
+});

@@ -79,6 +79,9 @@ class FakeBunny implements BunnyStream {
           thumbnailFileName: name,
         };
   }
+  async originalBytes(): Promise<number | null> {
+    throw new Error('api-admin never asks a file’s size');
+  }
   async deleteVideo(id: string) {
     if (this.stalled) return NEVER;
     if (this.down) throw new Error('Bunny Stream delete answered 503');

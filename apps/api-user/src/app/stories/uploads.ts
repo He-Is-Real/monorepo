@@ -57,7 +57,7 @@ import { SubmitFileChecks } from './submit-file-checks';
  *   touching the draft, so housekeeping doesn't delete it as abandoned.
  * - The TUS link bounds neither size nor type, so the person's limits (admin
  *   settings) are checked before anything is created at Bunny, by the database again when the
- *   row is written, and at submit with the limits in force then and Bunny's own length.
+ *   row is written, and at submit with the limits in force then and Bunny's own length and size.
  *
  * Images (M2 plan PR 10): a written story's image, an audio story's picture or a
  * video's own thumbnail (Joel, 2026-10-30; shown instead of Bunny's, and set at Bunny when the

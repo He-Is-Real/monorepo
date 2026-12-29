@@ -62,6 +62,15 @@ async function person(
           )
         ).status(),
       ).toBe(204),
+    /** An admin changes the settings after the page loaded: its numbers are now stale. */
+    settings: async (set: Record<string, number>) =>
+      expect(
+        (
+          await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}/settings`, {
+            data: set,
+          })
+        ).status(),
+      ).toBe(204),
     /** The agreements the page sent, oldest first. */
     agreed: async () =>
       (
@@ -1392,26 +1401,91 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('a file over the limit is refused before anything is uploaded', async ({
+  for (const [format, limit, name, kinds] of [
+    ['Video', 'videoMaxBytes', 'big.mp4', 'MP4, MOV or WebM'],
+    ['Audio', 'audioMaxBytes', 'big.mp3', 'MP3, M4A or WAV'],
+  ] as const) {
+    test(`${format}: a file over the limit, chosen or dropped, is refused before anything is asked for or uploaded (REQ-SHR-188)`, async ({
+      page,
+      request,
+    }, info) => {
+      const me = await person(page, request, { [limit]: 100_000 });
+      await toUpload(page, format);
+      await expect(page.getByText(/up to 98 KB/)).toBeVisible();
+      await page.getByLabel('Title').fill('A big one');
+      const tooBig = alert(page, 'The most you can upload is 98 KB');
+      await page
+        .getByLabel('Choose a file')
+        .setInputFiles(clip(info.outputPath(name), 100_001));
+      await expect(tooBig).toBeVisible();
+      // A file of another kind is refused too.
+      await page.getByLabel('Choose a file').setInputFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('words'),
+      });
+      await expect(alert(page, `Choose an ${kinds} file`)).toBeVisible();
+      // Dropped onto the page.
+      const dropped = await page.evaluateHandle((name) => {
+        const t = new DataTransfer();
+        t.items.add(new File([new Uint8Array(100_001)], name));
+        return t;
+      }, name);
+      await page.dispatchEvent('[data-upload-phase] [data-drop-zone]', 'drop', {
+        dataTransfer: dropped,
+      });
+      await expect(tooBig).toBeVisible();
+      expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
+    });
+  }
+
+  test('a stopped upload’s file chosen again after the limit went down is refused, and nothing more is sent (REQ-SHR-188, REQ-SHR-042)', async ({
     page,
     request,
   }, info) => {
-    const me = await person(page, request, { videoMaxBytes: 100_000 });
+    const me = await person(page, request);
     await toUpload(page);
-    await expect(page.getByText(/up to 98 KB/)).toBeVisible();
+    await page.getByLabel('Title').fill('My video');
+    const path = clip(info.outputPath('clip.mp4'));
+    await me.tus({ hold: true });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByRole('progressbar')).toBeVisible();
+    await expect(page).toHaveURL(/\/share\?draft=/);
+    await me.settings({ videoMaxBytes: 100_000 });
+    await page.reload();
+    await expect(
+      page.getByText(/didn’t finish\. Choose the same file again/),
+    ).toBeVisible();
+    await me.tus({ hold: false });
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(alert(page, 'The most you can upload is 98 KB')).toBeVisible();
+    const { requests, videos } = await me.uploads();
+    expect([requests, videos.length, videos[0].received]).toEqual([1, 1, 0]);
+  });
+
+  test('a story whose file is over the limit when it is sent stays a draft, says so and leads back to the upload (REQ-SHR-188)', async ({
+    page,
+    request,
+  }, info) => {
+    const me = await person(page, request);
+    await toUpload(page);
     await page.getByLabel('Title').fill('My video');
     await page
       .getByLabel('Choose a file')
-      .setInputFiles(clip(info.outputPath('big.mp4'), 200_000));
-    await expect(alert(page, 'The most you can upload is 98 KB')).toBeVisible();
-    // A file of another kind is refused too.
-    await page.getByLabel('Choose a file').setInputFiles({
-      name: 'notes.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('words'),
-    });
-    await expect(alert(page, 'Choose an MP4, MOV or WebM file')).toBeVisible();
-    expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
+      .setInputFiles(clip(info.outputPath('clip.mp4')));
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Add some details');
+    await page.getByText('Hope', { exact: true }).click();
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await step(page, 'Review and submit');
+    await me.settings({ videoMaxBytes: 100_000 });
+    await page.getByRole('button', { name: 'Submit for review' }).click();
+    const refused = alert(page, 'Your video is bigger than we can take now.');
+    await expect(refused).toBeVisible();
+    expect((await me.stories())[0].status).toBe('editing');
+    await refused.getByRole('button', { name: 'Go to your upload' }).click();
+    await step(page, 'Upload your video');
   });
 
   test('after a reload, choosing the same file carries on with the same video (REQ-SHR-049, REQ-SHR-054)', async ({

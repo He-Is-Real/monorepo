@@ -11,6 +11,7 @@ import type {
 import type { SurrealQueryable } from 'surrealdb';
 import type { ImageStore } from './bunny-storage';
 import { pictureProblem } from './picture-check';
+import { realSize } from './real-size';
 import { StaleVersionException } from './story-problems';
 import {
   errorName,
@@ -24,13 +25,26 @@ import { currentEvent } from '@heisreal/logging/event';
 const ARRIVED = [1, 2, 3, 4, 5, 7, 8];
 const ENCODING_FAILED = 5;
 
+function overLimit(
+  format: string,
+  is: 'bigger' | 'longer',
+  wanted: 'smaller' | 'shorter',
+) {
+  return new ConflictException({
+    code: 'media_over_limit',
+    message: `Your ${format} is ${is} than we can take now. Please upload a ${wanted} one, then submit your story.`,
+  });
+}
+
 /**
  * SubmitStory's checks on a story's files. Its picture, if it has one, passes the picture check
  * (`checkPicture`: `400 image_not_uploaded`; `503 uploads_unavailable` when the zone can't say). A video or
  * audio story's file has arrived at Bunny (`409 media_not_uploaded`), Bunny doesn't already say
  * it can't read it (`409 media_failed`), and it's within the limits in force now (`409
  * media_over_limit`): "new rules apply to everyone" (Joel, 2026-10-30), so a draft started
- * under older limits is checked against today's. Submit doesn't wait for Bunny to read the file
+ * under older limits is checked against today's. Its size is the larger of the declared one and the
+ * real one, which Bunny gives as soon as the file has arrived (real-size.ts: `503
+ * uploads_unavailable` when it doesn't; REQ-SHR-188). Submit doesn't wait for Bunny to read the file
  * (Joel, 2026-12-29): until then the length checked is the one the browser declared, and the
  * check job that sending opens sends the story back if the real one is over the limit
  * (fn::media::too_long). A video's picture is checked here like any other, but Bunny shows it only
@@ -79,20 +93,22 @@ export class SubmitFileChecks {
         message: `We couldn’t read that ${draft.primaryFormat} file. Please upload it again, or try another file.`,
       });
     }
-    await this.checkWithinLimits(person, draft, grant, video);
+    await this.checkWithinLimits(person, draft, grant, video, bunny);
   }
 
   /**
    * The file within the limits in force now (`409 media_over_limit`), by the longest of the lengths
    * known: declared, stored, and Bunny's now (a longer file may have been sent since the stored one).
-   * An audio story's picture video is judged by its recording's length alone: Bunny may round the
-   * video up past a limit the recording is within.
+   * An audio story's picture video is judged by its recording's length and size alone: Bunny may
+   * round the video up past a limit the recording is within, and its picture adds to its size. We
+   * made that video, and only of a recording already checked here, so Bunny isn't asked its size.
    */
   private async checkWithinLimits(
     person: SurrealQueryable,
     draft: DraftMedia,
     grant: RecordedFile,
     video: StreamVideo,
+    bunny: BunnyStream,
   ): Promise<void> {
     const limits = await this.store.limits(person);
     const maxBytes =
@@ -104,16 +120,23 @@ export class SubmitFileChecks {
         grant.lengthSeconds ?? 0,
         Math.ceil(video.length),
       );
-    const tooBig = grant.sizeBytes > maxBytes;
-    if (tooBig || grant.tooLong || seconds > limits.mediaMaxSeconds) {
-      throw new ConflictException({
-        code: 'media_over_limit',
-        message: `Your ${draft.primaryFormat} is ${
-          tooBig ? 'bigger' : 'longer'
-        } than we can take now. Please upload a ${
-          tooBig ? 'smaller' : 'shorter'
-        } one, then submit your story.`,
+    const recorded = grant.pictureVideo
+      ? (grant.recordingBytes ?? 0)
+      : grant.sizeBytes;
+    if (recorded > maxBytes) {
+      throw overLimit(draft.primaryFormat, 'bigger', 'smaller');
+    }
+    if (grant.tooLong || seconds > limits.mediaMaxSeconds) {
+      throw overLimit(draft.primaryFormat, 'longer', 'shorter');
+    }
+    if (grant.pictureVideo) return;
+    const videoId = draft.videoId as string;
+    const bytes = await realSize(bunny, videoId, draft.primaryFormat);
+    if (bytes > maxBytes) {
+      currentEvent()?.set({
+        upload: { video_id: videoId, bytes, max_bytes: maxBytes },
       });
+      throw overLimit(draft.primaryFormat, 'bigger', 'smaller');
     }
   }
 

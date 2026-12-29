@@ -71,6 +71,13 @@ export interface BunnyStream {
   createVideo(title: string): Promise<string>;
   /** The video, or null if Bunny has none with that id. Once `signal` aborts, it is cut off. */
   video(id: string, signal?: AbortSignal): Promise<StreamVideo | null>;
+  /**
+   * The size in bytes of the file that was uploaded for it, which Bunny keeps
+   * (`original_files_keep`, infra/terraform/modules/bunny) and measures as soon as it has arrived.
+   * Null when Bunny gives none now and the same call may work soon: too many calls (429), an error
+   * of its own, no answer within `timeoutMs`, or nothing measured yet. Throws when it refuses.
+   */
+  originalBytes(id: string, timeoutMs?: number): Promise<number | null>;
   /** Deletes it; a video that's already gone is fine. */
   deleteVideo(id: string): Promise<void>;
   /**
@@ -160,6 +167,32 @@ export class BunnyStreamApi implements BunnyStream {
           ? v.originalHash.toLowerCase()
           : null,
     };
+  }
+
+  async originalBytes(
+    id: string,
+    timeoutMs = TIMEOUT_MS,
+  ): Promise<number | null> {
+    if (!VIDEO_ID.test(id)) return null;
+    let res: Response;
+    let body: { data?: { originals?: unknown } | null } | null;
+    try {
+      res = await this.call(
+        'GET',
+        `/${id}/storage`,
+        undefined,
+        AbortSignal.timeout(timeoutMs),
+      );
+      // A 429 has no body.
+      body = res.ok ? ((await res.json()) as typeof body) : null;
+    } catch {
+      return null;
+    }
+    if (!res.ok && res.status !== 429 && res.status < 500) {
+      throw new Error(`Bunny Stream storage answered ${res.status}`);
+    }
+    const bytes = body?.data?.originals;
+    return typeof bytes === 'number' && bytes > 0 ? bytes : null;
   }
 
   async deleteVideo(id: string): Promise<void> {
