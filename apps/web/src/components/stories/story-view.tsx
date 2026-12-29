@@ -158,8 +158,9 @@ function Player({
  * Written: a centred header, then the body. `dateLine` says when
  * ("Shared …"); `heart` and `share` are the public page's, in the row under the media; `after`
  * follows the body; `speedMenu` turns on the player's playback-speed menu. `transcript`: the
- * paragraphs of a video or audio story's file, beside or under the player on both pages
- * (REQ-TRN-014, REQ-TRN-024); its button joins that row. A written story never shows one.
+ * paragraphs of a video or audio story's file, beside or under the player on every page
+ * that shows it (REQ-TRN-014, REQ-TRN-024, REQ-TRN-026); its button joins that row. A written
+ * story never shows one.
  */
 export function StoryArticle({
   story,

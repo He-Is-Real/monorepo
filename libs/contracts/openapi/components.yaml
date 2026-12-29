@@ -877,6 +877,24 @@ components:
             - $ref: '#/components/schemas/Agreement'
             - type: 'null'
 
+    StoryMineRead:
+      description: |
+        `GET /v1/account/stories/{id}`: the person's own story with its transcript, for their
+        preview (ASF1; REQ-TRN-026). The list of their stories never carries it.
+      allOf:
+        - $ref: '#/components/schemas/StoryMine'
+        - type: object
+          required: [transcript]
+          properties:
+            transcript:
+              type: [array, 'null']
+              description: |
+                The transcript of the video or audio file the story uses now, as
+                `StoryPublic.transcript`, in any status. `null` for a written story, or while the
+                file has no transcript (yet).
+              items:
+                $ref: '#/components/schemas/TranscriptParagraph'
+
     ModerationListItem:
       type: object
       description: |

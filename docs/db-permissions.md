@@ -291,7 +291,7 @@ their fence (see "Transactions").
   - **`transcript` read (RR17):** its own select rule. The person, api-admin, workflow and
     housekeeping always; everyone else, api-user's login included, only a file an approved story
     points at now (the table's public rule). api-user reads a person's transcript in their own
-    session ("Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
+    session (their own story, "Download my data"). A write by api-user's login (`fn::upload::renew`, the send's
     picture fields) leaves the transcript as it was.
   - **`captions` (TC13, TC16, RR17):** `{ language, vtt }`, one WebVTT file in one lower-case ISO 639
     language (`fn::captions::valid`). Its own select rule: api-admin, workflow and housekeeping

@@ -143,7 +143,7 @@ export class StoryCommands {
     try {
       return await retryOnConflict(
         async () => {
-          const current = await this.stories.get(id);
+          const current = await this.stories.read(id);
           if (!current) throw new NotFoundException();
           if (typeof patch.title !== 'string') storyOnEvent(id, current.title);
           if (current.version !== ifMatch) throw new StaleVersionException();

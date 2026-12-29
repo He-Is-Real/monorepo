@@ -9,6 +9,7 @@ import {
   newIdempotencyKey,
 } from '@/lib/api-user';
 import type { ThemeCategory, ThemeRef } from '@/lib/browse';
+import type { PublicStory } from '@/lib/public-stories';
 
 /**
  * The submit flow's calls to api-user (api-user.yaml), through web's one api-user client
@@ -54,6 +55,8 @@ export interface MyStory {
   media: OwnMedia[];
   /** A written story's image or an audio story's picture (M2 plan PR 10), signed for its owner. */
   image: StoryPicture | null;
+  /** Its file's transcript, on GetStory only (REQ-TRN-026); null when it has none. */
+  transcript?: PublicStory['transcript'];
   themes: ThemeRef[];
   submittedAt: string | null;
   approvedAt?: string | null;

@@ -327,6 +327,63 @@ describe('my story: my own preview links', () => {
       expectAboutAnHour(link, before);
   });
 
+  // ASF1: the preview shows the transcript of a story sent for review, before it is published.
+  it('gives me the transcript of my sent story’s file once it has one, in my story only; nobody else gets it before it is published (REQ-TRN-026, REQ-TRN-021, REQ-ACS-011, REQ-ACS-012)', async () => {
+    const TRANSCRIPT = [
+      { startMs: 0, text: 'Unpublished words, first paragraph.' },
+      { startMs: 4210, text: 'Unpublished words, second paragraph.' },
+    ];
+    const ann = await t.person('user_ann');
+    const video = randomUUID();
+    const PATH = '/v1/account/stories/ann_spoken';
+    await draft(ann, 'ann_spoken', { primaryFormat: 'video', body: undefined });
+    expect(
+      await grantUpload(apiUser, {
+        video,
+        story: 'ann_spoken',
+        person: 'ann',
+        version: 1,
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await submit(ann, 'ann_spoken')).toHaveLength(1);
+    await processed(workflow, 'ann_spoken', { transcribed: false });
+
+    // Sent, not transcribed yet: null, and the story is there as before.
+    const before = await get(PATH, 'ann');
+    expect(before.body).toMatchObject({ status: 'pending', transcript: null });
+
+    // The result writer's answer to its transcribe job.
+    await run(
+      workflow,
+      `UPDATE type::record('storyFile', $video) SET transcript = $transcript,
+         captions = { language: 'en', vtt: 'WEBVTT\n\nonly-in-captions' } RETURN NONE`,
+      { video, transcript: TRANSCRIPT },
+    );
+    // It arrives without a new version; a page asking with the one it holds still gets it.
+    const after = await get(PATH, 'ann', {
+      'if-none-match': before.etag ?? '',
+    });
+    expect(after.status).toBe(200);
+    expect(after.etag).toBe(before.etag);
+    expect(after.body).toMatchObject({
+      status: 'pending',
+      transcript: TRANSCRIPT,
+    });
+    expect(JSON.stringify(after.body)).not.toContain('only-in-captions');
+
+    // Never in the list, and never for another signed-in person.
+    const list = await get('/v1/account/stories', 'ann');
+    const row = list.body.data.find(
+      (s: { id: string }) => s.id === 'ann_spoken',
+    );
+    expect(row).toMatchObject({ status: 'pending' });
+    expect(row).not.toHaveProperty('transcript');
+    expect(JSON.stringify(list.body)).not.toContain('Unpublished words');
+    const other = await get(PATH, 'bob');
+    expect(other.status).toBe(404);
+    expect(JSON.stringify(other.body)).not.toContain('Unpublished words');
+  });
+
   it('answers a conditional read in full, with fresh links, once the earlier ones have expired (REQ-ACS-018)', async () => {
     const ann = await t.person('user_ann');
     await draft(ann, 'ann_later', { primaryFormat: 'video', body: undefined });
@@ -383,6 +440,8 @@ describe('my story: my own preview links', () => {
     // A story with nothing signed still answers 304 to its own version.
     await draft(ann, 'ann_words');
     const words = await get('/v1/account/stories/ann_words', 'ann');
+    // A written story never has a transcript.
+    expect(words.body.transcript).toBeNull();
     expect(
       (
         await get('/v1/account/stories/ann_words', 'ann', {
