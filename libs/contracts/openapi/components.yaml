@@ -1152,7 +1152,8 @@ components:
           description: |
             Joel, 2026-12-29: why a Moderator can't approve it yet, exactly as its row in the
             moderators' list says (`ModerationListItem.approvalWait`): `null` unless the list has
-            it under `processing`. It coming or going changes neither `version` nor `reviewTag`.
+            it under `processing`. A wait that ends with time changes neither `version` nor
+            `reviewTag`; a file that is processed changes the story.
           oneOf:
             - $ref: '#/components/schemas/ApprovalWait'
             - type: 'null'

@@ -1205,7 +1205,44 @@ test.describe('moderation', () => {
     ).toBeEnabled();
   });
 
-  test('a video processed while its page is open is no longer called one being processed: the page offers a reload to watch it (REQ-MOD-051, REQ-MOD-190)', async ({
+  test('the page checks the wait by itself every minute, and an older answer never undoes a newer one (REQ-MOD-052, REQ-MOD-190)', async ({
+    page,
+  }) => {
+    await useSession(page, fresh('moderator-wait-minute'));
+    await page.clock.install();
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
+    await expect(reviewWait(page)).toBeVisible();
+    // The first check's answer, still with the wait, comes after the second's, without it.
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let asked = 0;
+    await page.route('**/v1/moderation/stories/mod_cooldown', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const mine = ++asked;
+      const response = await route.fetch({
+        headers: { ...route.request().headers(), 'if-none-match': '' },
+      });
+      const body = await response.json();
+      if (mine === 1) await held;
+      else body.approvalWait = null;
+      return route.fulfill({ response, json: body });
+    });
+    await page.clock.fastForward(61_000);
+    await expect.poll(() => asked).toBe(1);
+    await page.clock.fastForward(60_000);
+    await expect(reviewWait(page)).toHaveCount(0);
+    const late = page.waitForResponse('**/v1/moderation/stories/mod_cooldown');
+    release();
+    await (await late).finished();
+    await page.clock.fastForward(1_000);
+    await expect(reviewWait(page)).toHaveCount(0);
+    // A screen reader hears the change.
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Waiting for review' }),
+    ).toBeVisible();
+  });
+
+  test('a video processed while its page is open is no longer called one being processed: the story changed, and the page offers a reload (REQ-MOD-051, REQ-MOD-052, REQ-MOD-190)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-processed'));
@@ -1214,12 +1251,13 @@ test.describe('moderation', () => {
     await answersChange(page, 'mod_encoding', (body) => {
       body.approvalWait = null;
       body.media[0].processing = 'ready';
+      // The database counts a processed file as a change of the story.
+      body.version += 1;
     });
     await backInView(page);
+    await expect(page.locator('[data-review-stale]')).toBeVisible();
     await expect(reviewWait(page)).toHaveCount(0);
-    await expect(page.locator('[data-media-note]')).toHaveText(
-      'This video has been processed. Reload the page to watch it.',
-    );
+    await expect(page.locator('[data-media-note]')).toHaveCount(0);
   });
 
   test('an answer without the wait, from an api-admin older than the page, shows no warning and no error (REQ-MOD-188)', async ({
