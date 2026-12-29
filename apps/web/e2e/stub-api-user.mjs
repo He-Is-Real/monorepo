@@ -97,7 +97,7 @@
 // - api-admin's block list: `GET /v1/admin/block-list`, `PUT`/`PATCH`/`DELETE
 //   /v1/admin/block-list/{emails|ips}/{value}`, Admins only, kept per session from one blocked
 //   email; values checked and stored like the real one, adding answers 201 when new and 200 when
-//   already listed; a session starting `admin-blocks-<n>-` has n more of each. An Admin's
+//   already listed; a session starting `admin-<n>-blocks-` has n more of each. An Admin's
 //   moderation view of
 //   `mod_video` carries a sender IP address and email (`senderIp`, `senderEmail`), and of
 //   `mod_written` only an email, already blocked; each says whether the session's
@@ -615,7 +615,9 @@ const manyBlocks = (key, count, valueOf) =>
   }));
 const blocksFor = (session) => {
   if (!blockState.has(session)) {
-    const many = Number(/^admin-blocks-(\d+)-/.exec(session)?.[1] ?? 0);
+    // The number comes before a word: after one, a random id's digits would count as it
+    // (`admin-blocks-72329341-dc51-…` once asked for 72 million entries and ran out of memory).
+    const many = Number(/^admin-(\d+)-blocks-/.exec(session)?.[1] ?? 0);
     blockState.set(session, {
       emails: [
         ...manyBlocks('email', many, (n) => `sender-${n}@example.com`),

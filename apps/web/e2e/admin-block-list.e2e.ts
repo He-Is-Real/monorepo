@@ -9,7 +9,7 @@ import {
   withReference,
 } from './helpers';
 import { sentReference, shownReference } from './no-answer';
-import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
+import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // /admin/block-list (Joel 2026-11-11): an Admin sees the blocked emails and IP
 // addresses, blocks an email and an address (with or without a note, Joel
@@ -30,7 +30,7 @@ const entry = (page: Page, value: string) =>
   page.locator(`[data-blocked="${value}"]`);
 /** An Admin whose lists have `n` more made-up entries each: sender-<n>@example.com is the newest. */
 const adminWith = (n: number) =>
-  `admin-blocks-${n}-${randomUUID().slice(0, 8)}`;
+  `admin-${n}-blocks-${randomUUID().slice(0, 8)}`;
 const part = (page: Page, name: 'Emails' | 'IP addresses') =>
   page.getByRole('region', { name, exact: true });
 /** The entries on show in a part, top to bottom. */
@@ -930,4 +930,16 @@ test.describe('/admin/block-list', () => {
     const nav = page.getByRole('navigation', { name: 'Admin pages' });
     await expect(nav.getByRole('link')).toHaveText(['Moderation']);
   });
+});
+
+test('a random session name that starts with digits adds no made-up entries to the stub’s block list', async ({
+  request,
+}, info) => {
+  test.skip(info.project.name !== 'desktop-1280', 'one device');
+  const session = 'admin-blocks-00001234-dc51-451a-8fff-cd8d28b45ac0';
+  const res = await request.get(`${STUB_USER_URL}/v1/admin/block-list`, {
+    headers: { authorization: `Bearer ${fixtureToken(session)}` },
+  });
+  const { emails, ips } = await res.json();
+  expect([emails.length, ips.length]).toEqual([1, 0]);
 });
