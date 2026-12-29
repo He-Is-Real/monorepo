@@ -36,9 +36,9 @@ const full = (review, lastReviewed) => [
   ],
   ['Who it affects', 'everyone with a card'],
   ['Category', 'data loss'],
-  ['Severity', '4'],
-  ['Probability', '2 (one-off event: 1% to 10% in 12 months)'],
-  ['Score', '8 (medium)'],
+  ['Severity', '8'],
+  ['Probability', '2 (one-off event: one unlikely thing)'],
+  ['Score', '16/100 (medium)'],
   ['Treatment', 'accept'],
   ['How addressed or why left', 'a second copy costs more than the budget'],
   ['Decided', 'AB-1'],
@@ -607,9 +607,9 @@ test('the review job fails when it cannot read the register or the tickets', () 
 const PRIVATE = [
   '- What could happen: because a door is open, someone walks in, leading to lost cards',
   '- Who it affects: everyone with a card',
-  '- Severity: 4',
-  '- Probability: 2 (one-off event: 1% to 10% in 12 months)',
-  '- Score: 8 (medium)',
+  '- Severity: 8',
+  '- Probability: 2 (one-off event: one unlikely thing)',
+  '- Score: 16/100 (medium)',
   '- Treatment: reduce',
   '- How addressed or why left: the door gets a lock',
   '- Decided: AB-1',
@@ -637,13 +637,13 @@ test('a security ticket missing fields gets one comment naming them, kept up to 
 
   // A wrong score: the same comment now says that instead.
   const wrong = PRIVATE.map((l) =>
-    l.startsWith('- Score') ? '- Score: 9 (medium)' : l,
+    l.startsWith('- Score') ? '- Score: 17/100 (medium)' : l,
   );
   w.setState({ issues: [ticket(9, 'The hole', body(wrong))] });
   w.run('security-fields.mjs', '--root', w.root);
   s = w.state();
   assert.equal(s.comments[9].length, 1);
-  assert.match(s.comments[9][0].body, /Score 9 is not Severity × Probability/);
+  assert.match(s.comments[9][0].body, /Score 17 is not Severity × Probability/);
   assert.doesNotMatch(s.comments[9][0].body, /missing/);
 
   w.setState({ issues: [ticket(9, 'The hole', body(PRIVATE))] });
@@ -753,12 +753,12 @@ const TWO_RISKS = registerText(
   ],
   [security(9)],
 );
-// Severity 5 × probability 2: above RISK-001's score of 8.
+// Severity 10 × probability 2: above RISK-001's score of 16.
 const WORSE = PRIVATE.map((l) =>
   l.startsWith('- Severity')
-    ? '- Severity: 5'
+    ? '- Severity: 10'
     : l.startsWith('- Score')
-      ? '- Score: 10 (high)'
+      ? '- Score: 20/100 (medium)'
       : l,
 );
 const hole = (lines, title = 'Accepted risk: the door is open') =>
@@ -785,11 +785,17 @@ test("the full register is one ticket holding every risk, a security risk's priv
   const t = fullTicket(w);
   const [first, second, ...rest] = rows(t.body);
   assert.deepEqual(rest, []);
-  assert.match(first, /RISK-002.*\| The door is open \| 10 \(high\) \| 5 \|/);
+  assert.match(
+    first,
+    /RISK-002.*\| The door is open \| 20\/100 \(medium\) \| 10 \|/,
+  );
   assert.match(first, /someone walks in, leading to lost cards/);
   assert.match(first, /\| the door gets a lock \| reduce \| treating \|/);
   assert.match(first, /\| #9 \|/);
-  assert.match(second, /RISK-001.*\| One copy of the cards \| 8 \(medium\) \|/);
+  assert.match(
+    second,
+    /RISK-001.*\| One copy of the cards \| 16\/100 \(medium\) \|/,
+  );
   assert.equal(
     w.state().issues[0].body,
     body(WORSE),

@@ -52,7 +52,7 @@ The agent whose thread the owner reads does both steps. A sub-agent that writes 
 - It says in plain words what happens today, what the problem is for a person or for the data, and what is being asked.
 - It shows the current proposal only: options in a table (what it means, good, less good), or a comparison table when the options are products or systems. No history, no struck-out or withdrawn text.
 - Each option gives its cost (rough size, extra rules and tests) next to its benefit.
-- A question about a bug or a risk gives its score, `Severity: S × probability P = N, Band`, by the scales in `docs/risks/register.md`, the same as its ticket would. Never a word chosen by feel, such as "low to medium". Work it out again when the facts change.
+- A question about a bug or a risk gives its score, `Severity: S × probability P = N/100, Band`, by the scales in `docs/risks/register.md`, the same as its ticket would. Never a word chosen by feel, such as "low to medium". Work it out again when the facts change.
 - It ends with a recommendation that weighs cost against benefit: the cheaper option unless the benefit is concrete.
 - A question that changes what is stored has a database diagram with the real table and field names, the new and changed parts marked, and a walk-through in plain words ("Database diagrams" below). A question about structure has an architecture diagram.
 
