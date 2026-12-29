@@ -2,7 +2,7 @@
 
 Who: every developer and agent working in this repository. The rules in `AGENTS.md` are not repeated here.
 Data: none.
-Next id: WORK-033
+Next id: WORK-034
 
 ## Branches and worktrees
 
@@ -39,6 +39,8 @@ Next id: WORK-033
 - **WORK-015** During development, an agent runs OpenTofu plans locally and is encouraged to apply its branch to dev and test there, not wait on the pipeline. Only production needs a person's approval. [DEV-LOCAL]
 - **WORK-028** Dev holds one branch at a time, rebased on main first; when that branch is dropped, main is applied to dev again. [DEV-LOCAL]
 - **WORK-016** After a merge, the pipeline's apply on main runs and succeeds, so dev ends exactly as main says. [PL-MARKS]
+- **WORK-033** A release starts the servers a few minutes before it updates the database, so a change's servers and pages also work with the database as `main` has it. What is new may be missing until the update; nothing that worked before fails. [RM2]
+  Why: the moderation page answered "Internal server error" for 90 seconds when its server called a database function that wasn't there yet.
 
 ## Tests
 

@@ -33,6 +33,8 @@ interface Seed {
   stories?: Record<string, unknown>[];
   /** Video or audio uploads started this long ago. */
   uploadsAgo?: number[];
+  /** An Admin: no hourly or weekly upload limit. */
+  admin?: boolean;
 }
 
 /** A signed-up person who has agreed to the latest testimony consent (plan 4e). */
@@ -163,6 +165,33 @@ test.describe('behaviour', () => {
       /this week’s 5 uploads.*You can upload your video from/,
     );
     await expectNoHorizontalOverflow(page);
+  });
+
+  test('an Admin past both upload limits sees no count and no wait, and uploads (REQ-SHR-190)', async ({
+    page,
+    request,
+  }, info) => {
+    const seed = {
+      settings: { uploadRequestsPerHour: 1, uploadsPer7Days: 1 },
+      uploadsAgo: [1000, 2000, DAY],
+    };
+    await person(page, request, { ...seed, admin: true });
+    await page.goto(SHARE);
+    await pick(page, 'Upload a video file');
+    const box = thisWeek(page);
+    await expect(box).toContainText('Videos: MP4, MOV or WebM');
+    await expect(box.locator('[data-allowance="uploads"]')).toHaveCount(0);
+    // The stories they may send are counted as anyone's.
+    await expect(box).toContainText('left to send for review this week.');
+    await page.getByRole('button', { name: 'Share my video' }).click();
+    await page.getByRole('button', { name: 'Upload my video' }).click();
+    await page.getByLabel('Title').fill('My video');
+    const path = info.outputPath('clip.mp4');
+    writeFileSync(path, Buffer.alloc(64 * 1024, 7));
+    await page.getByLabel('Choose a file').setInputFiles(path);
+    await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+    await expect(page.locator('#upload-allowance')).toHaveCount(0);
+    await expect(page.getByLabel('Choose another file')).toBeEnabled();
   });
 
   // When the next upload may start is our server's time: what the device's clock is set to says

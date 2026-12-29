@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-196
+Next id: REQ-SHR-201
 
 ## Contents
 
@@ -160,6 +160,7 @@ Next id: REQ-SHR-196
 - **REQ-SHR-057** A person makes at most 5 video and audio uploads in any 7 days; pictures never count towards it. [PR-140]
 - **REQ-SHR-058** A person makes at most 10 upload requests, for any file, an hour. [J-2026-10-25-SHR]
 - **REQ-SHR-139** Replacing a file or deleting a story frees no upload limit: the limits count every upload made. [D113]
+- **REQ-SHR-190** While a person's role is Admin (REQ-ACC-015), neither REQ-SHR-057 nor REQ-SHR-058 applies to them, whatever limits an Admin set for them; nothing else changes. Their uploads are still counted, so whichever of the two would otherwise apply to them applies again as soon as a role change takes effect (REQ-ACC-024). [J-2026-12-29j]
 - **REQ-SHR-059** A video file is at most 4 GB. [M2-A4]
 - **REQ-SHR-122** An audio file is at most 500 MB. [M2-A4]
 - **REQ-SHR-123** A video file is at most 15 minutes long. [M2-A4]
