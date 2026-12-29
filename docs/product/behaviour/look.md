@@ -66,7 +66,7 @@ Next id: REQ-LOOK-057
 - **REQ-LOOK-024** A section heading has one look everywhere: 24 px, 28 px wider, normal weight. [TX-3]
 - **REQ-LOOK-025** A heading inside a panel or dialog is the 18 px semibold sub-heading. [TX-3]
 - **REQ-LOOK-026** Intros and a story's text are 18 px. [TX-4]
-- **REQ-LOOK-056** A story's text, and the main text on Greatest Story, have the normal text colour in light and dark, never the quieter grey. [RT1, RT2]
+- **REQ-LOOK-056** A story's text, and the main text on Greatest Story, have the normal text colour in light and dark, never the quieter grey. [RT1]
 - **REQ-LOOK-027** Small text is 14 px; card paragraphs are normal 16 px text. [TX-5]
 - **REQ-LOOK-028** A link inside a sentence is always underlined; a link on its own is semibold, underlined on hover, and 44 px to press. [TX-6]
 - **REQ-LOOK-029** The pull quotes share one look, a brand bar and 22 px italic. [TX-8]
