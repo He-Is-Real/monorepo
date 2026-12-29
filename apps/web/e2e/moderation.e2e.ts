@@ -1229,7 +1229,7 @@ test.describe('moderation', () => {
     });
     await page.clock.fastForward(61_000);
     await expect.poll(() => asked).toBe(1);
-    await page.clock.fastForward(60_000);
+    await backInView(page);
     await expect(reviewWait(page)).toHaveCount(0);
     const late = page.waitForResponse('**/v1/moderation/stories/mod_cooldown');
     release();
