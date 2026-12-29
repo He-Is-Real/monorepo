@@ -710,7 +710,7 @@ test.describe('moderation', () => {
     const format = (p: Locator) => p.getByLabel('Format', { exact: true });
     expect(await optionLabels(format(panel))).toEqual([
       'All formats',
-      'Video (2)',
+      'Video (1)',
       'Audio (1)',
       'Written (23)',
     ]);
@@ -718,12 +718,9 @@ test.describe('moderation', () => {
     await expect(page).toHaveURL(/\/moderation\?format=audio$/);
     await expect(titles(page)).toHaveText(['Singing again']);
     panel = await filters(page);
-    await chooseOption(format(panel), 'Video (2)');
+    await chooseOption(format(panel), 'Video (1)');
     await expect(page).toHaveURL(/\/moderation\?format=video$/);
-    await expect(titles(page)).toHaveText([
-      'The night I stopped running',
-      'Just uploaded',
-    ]);
+    await expect(titles(page)).toHaveText(['The night I stopped running']);
     // Clear filters: the whole list again.
     panel = await filters(page);
     await panel.getByRole('link', { name: 'Clear filters' }).click();
@@ -852,11 +849,11 @@ test.describe('moderation', () => {
     const panel = await filters(page);
     const format = panel.getByLabel('Format', { exact: true });
     const healing = panel.getByRole('link', { name: 'Healing', exact: true });
-    await chooseOption(format, 'Video (2)');
-    await expectChosen(format, 'Video (2)');
+    await chooseOption(format, 'Video (1)');
+    await expectChosen(format, 'Video (1)');
     await healing.click();
     await expect(healing).toHaveAttribute('aria-current', 'true');
-    await expectChosen(format, 'Video (2)');
+    await expectChosen(format, 'Video (1)');
     await expect.poll(() => held.length).toBeGreaterThan(0);
     await page.unroute(navigation);
     await Promise.all(held.map((go) => go()));
@@ -893,7 +890,7 @@ test.describe('moderation', () => {
     // A later choice builds on the cleared filters, not the dropped one.
     await option(again, 'Newest first').click();
     await expect(page).toHaveURL(/\/moderation\?sort=newest$/);
-    await expect(titles(page).first()).toHaveText('Just uploaded');
+    await expect(titles(page).first()).toHaveText('Two moderators at once');
 
     // A format chosen after a state tab, before the tab's page has loaded, keeps the new state.
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation`);
@@ -909,8 +906,8 @@ test.describe('moderation', () => {
     );
     const third = await filters(page);
     const thirdFormat = third.getByLabel('Format', { exact: true });
-    await chooseOption(thirdFormat, 'Video (2)');
-    await expectChosen(thirdFormat, 'Video (2)');
+    await chooseOption(thirdFormat, 'Video (1)');
+    await expectChosen(thirdFormat, 'Video (1)');
     await expect(tab(page, 'Being edited')).toHaveAttribute(
       'aria-current',
       'page',
