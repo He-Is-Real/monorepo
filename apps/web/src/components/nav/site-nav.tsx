@@ -382,7 +382,9 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
   // in it goes on to the account, or to "Sign in".
   useWidthChange(open, () => {
     const header = wrapper.current?.closest('header');
-    const focused = wrapper.current?.contains(document.activeElement);
+    // The browser may already have dropped focus to the page, as the menu is hidden by now.
+    const at = document.activeElement;
+    const focused = at === document.body || wrapper.current?.contains(at);
     setOpen(false);
     if (focused)
       header
