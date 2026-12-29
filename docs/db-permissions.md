@@ -222,7 +222,10 @@ their fence (see "Transactions").
   `publishedAt` (approved entries: the first approval's time, kept on later ones), `hiddenReason`
   (`media_unavailable`, `media_changed`), `unusableFile` (the system's `fileUnusable` entries
   only, required there: `recording` or `picture`, which file couldn't be used; Joel
-  2026-11-14; owner and api-admin read it), `reviewedMediaFile`/`reviewedImageFile` (approved
+  2026-11-14; owner and api-admin read it), `unusableReason` (the same entries only, required
+  there: `unreadable` or `too_long`, why it couldn't be used; TL1, Joel 2026-12-29; written only by
+  the database, read by the owner and api-admin; an entry older than the field has none),
+  `reviewedMediaFile`/`reviewedImageFile` (approved
   entries: the files approved), `skippedMediaWait` (an Admin's approval during the media wait;
   api-admin alone reads it), `senderIp` (block list: the IP address a person's own
   `sent` entry was sent from, as api-user supplies it, lower-case; dropped on any other entry;
@@ -260,7 +263,9 @@ their fence (see "Transactions").
     consent) and keeps the story's first `publishedAt`. The system hides and shows again for media
     (`hiddenBySystem` needs a `hiddenReason`) and sends a story back when its video or audio file
     can't be used (`fileUnusable`, from pending, approved or hidden: `fn::story::check_files`, in
-    the same write as the file becomes `failed`; Part 1a). Sending back and rejecting need a note.
+    the same write as the file becomes `failed`; Part 1a), or, from pending only, when the length
+    the result writer records is over the owner's limit (`fn::media::too_long`, which also makes the
+    file `failed` and keeps it so; TL1). Sending back and rejecting need a note.
     History-only entries (`storyFile_attach`'s new file or picture, actor `system`, and
     `story_words_changed`'s once-per-round changed words, actor `person`, while editing a story
     sent before) never

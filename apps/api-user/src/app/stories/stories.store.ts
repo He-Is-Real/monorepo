@@ -41,6 +41,11 @@ export interface StoryMine {
    * `mediaProblem` null, the new file is in: "Ready to send again".
    */
   unusableFile: 'recording' | 'picture' | null;
+  /**
+   * TL1 (Joel, 2026-12-29): why that file couldn't be used, `unreadable` (Bunny couldn't process
+   * it) or `too_long` (its real length is over the limit); null whenever `unusableFile` is.
+   */
+  unusableReason: 'unreadable' | 'too_long' | null;
   title: string;
   body: string | null;
   bylineName: string | null;
@@ -121,6 +126,7 @@ interface RawStory {
   status: string;
   mediaProblem?: string | null;
   unusableFile?: string | null;
+  unusableReason?: string | null;
   title: string;
   body?: string | null;
   bylineName?: string | null;
@@ -180,6 +186,7 @@ const STORY_FIELDS = `version, slug, title,
   socialMediaSharingConsentAgreedAt AS sharingAt,
   IF fn::story::file_unusable($this) { 'unusable' } AS mediaProblem,
   IF currentStatus.action = 'fileUnusable' { currentStatus.unusableFile } AS unusableFile,
+  currentStatus.unusableReason AS unusableReason,
   <string> id AS storyRef`;
 
 /**
@@ -391,6 +398,10 @@ export class StoryStore {
       unusableFile:
         r.unusableFile === 'recording' || r.unusableFile === 'picture'
           ? r.unusableFile
+          : null,
+      unusableReason:
+        r.unusableReason === 'unreadable' || r.unusableReason === 'too_long'
+          ? r.unusableReason
           : null,
       title: r.title,
       body: r.body ?? null,

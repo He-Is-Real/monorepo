@@ -271,7 +271,7 @@ test.describe('behaviour', () => {
   });
 
   // Part 1a (Joel, 2026-11-10): a file that couldn't be used, and a video being fixed.
-  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed (REQ-PRO-003, REQ-PRO-004, REQ-PRO-007, REQ-PRO-008, REQ-PRO-012)', async ({
+  test('a story whose file couldn’t be used needs a new one; a video off the site is being fixed (REQ-PRO-003, REQ-PRO-004, REQ-PRO-007, REQ-PRO-008, REQ-PRO-012, REQ-PRO-039)', async ({
     page,
     request,
   }) => {
@@ -306,6 +306,22 @@ test.describe('behaviour', () => {
           title: 'Unusable picture',
           mediaProblem: 'unusable',
           unusableFile: 'picture',
+        },
+        {
+          ...media('s_long_video', 'video'),
+          status: 'editing',
+          title: 'Long video',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_long',
+        },
+        {
+          ...media('s_long_audio', 'audio'),
+          status: 'editing',
+          title: 'Long recording',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_long',
         },
         {
           ...media('s_ready', 'video'),
@@ -345,6 +361,22 @@ test.describe('behaviour', () => {
     await expect(
       row(page, 'Unusable recording').locator('[data-media-problem]'),
     ).toHaveText('We couldn’t use your recording. Please upload another file.');
+    // Longer than the limit, found once it was sent (TL1).
+    for (const [title, what] of [
+      ['Long video', 'video'],
+      ['Long recording', 'recording'],
+    ]) {
+      const long = row(page, title);
+      await expect(long.locator('[data-status]')).toHaveText(
+        'Needs a new file',
+      );
+      await expect(long.locator('[data-media-problem]')).toHaveText(
+        `Your ${what} is longer than we can take. Please upload a shorter one.`,
+      );
+      await expect(
+        long.getByRole('link', { name: 'Upload another file' }),
+      ).toBeVisible();
+    }
     // An audio story's picture video failed: the recording is asked for
     // again, and a picture if they like.
     const picture = row(page, 'Unusable picture');

@@ -48,7 +48,7 @@ const SENTENCE =
   'Hello. This is a test of the speech recogniser. It runs on the Raspberry Pi.';
 const HEARD = ['hello', 'test', 'raspberry'];
 /**
- * From sending to the transcript and captions stored: Bunny's processing, the queue and the
+ * From the video being ready to its transcript and captions stored: the queue and the
  * recogniser on the Pi, which takes about as long as the file plays once its model is loaded:
  * minutes, not seconds.
  */
@@ -177,7 +177,7 @@ test('a spoken video story’s captions are stored when it is sent for review an
         clip,
         'Behavioural transcript test',
       );
-      await submitForReview(page, videoId);
+      await submitForReview(page);
       const sentAt = Date.now();
       console.log(`story ${storyId}, video ${videoId}: sent for review`);
 
@@ -202,7 +202,7 @@ test('a spoken video story’s captions are stored when it is sent for review an
           {
             message:
               'the transcript and captions stored on dev (is a worker with transcription on running?)',
-            timeout: TRANSCRIPT_WAIT_MS,
+            timeout: PROCESSING_WAIT_MS + TRANSCRIPT_WAIT_MS,
             intervals: [15_000],
           },
         )

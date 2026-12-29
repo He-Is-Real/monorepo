@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-180
+Next id: REQ-SHR-182
 
 ## Contents
 
@@ -52,7 +52,8 @@ Next id: REQ-SHR-180
 
 - **REQ-SHR-012** Once the video host has processed the story's video or audio file, the review step plays it in the video host's player, beside the picture. [J-2026-11-10-SHRb]
 - **REQ-SHR-013** Until the video host has processed it, the file's row is one status line: a tick, the file's name (when the tab knows it) and "Uploaded. Its preview will be ready later.", with no waiting or checking again. [RP-3]
-- **REQ-SHR-014** While the preview is not ready, the person can still send the story, or press "Save Draft and Exit" and come back later. [J-2026-11-10-SHRb]
+- **REQ-SHR-014** Once a story's file has arrived, the person can send the story at once, without waiting for the video host to process it; "Save Draft and Exit" works meanwhile too. [J-2026-12-29e]
+- **REQ-SHR-181** Sending is refused at once when the story's file has not arrived, when the video host already says it can't read it, or when the file is already known to be over the size or length limit. [J-2026-12-29e]
 - **REQ-SHR-015** After a submission whose answer was lost, "Save Draft and Exit" first sends that same submission again: if it went through, the page shows "Thank you"; if that cannot be known yet, it confirms nothing and asks the person to try again. [RQ-83]
   Why: the person already asked to send it, and our server may still be working on it.
 - **REQ-SHR-016** The review step has a link styled as an outline button with an eye icon, full width on phones, with "Opens in a new tab" under it, that opens `/account/stories/{id}/preview` in a new tab. [J-2026-11-14-SHRb]
@@ -110,6 +111,9 @@ Next id: REQ-SHR-180
 ## Uploading files
 
 - **REQ-SHR-048** Files go straight from the person's browser to the outside services that store them; our servers never handle the files. [D80]
+- **REQ-SHR-178** When a chosen video or audio file is surely incomplete (empty, unreadable, or an MP4, MOV or M4A that ends too soon), the page refuses it at once: "This file looks incomplete. If it's stored in the cloud, download it to your device first, or choose another file." [J-2026-12-29d]
+  Not: refusing on doubt, such as a slow read or a file type the check doesn't know.
+- **REQ-SHR-180** When the browser can't tell a chosen file's length, the page takes it from an MP4, MOV or M4A file's header, and refuses a file longer than the limit before any upload. [TL1]
 - **REQ-SHR-049** Video and audio uploads show progress, can pause and resume, and carry on after a reload. [RQ-85]
 - **REQ-SHR-050** Our server, never the browser, decides which file belongs to a story, so nobody can point their story at someone else's media. [D80]
 - **REQ-SHR-137** A file can be uploaded only to the person's own story, only while it is in editing and unchanged since the page loaded it, and only if it is the story's kind; a story keeps its kind, so to share the other kind the person starts a new story. [D80]

@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-162
+Next id: REQ-MOD-165
 
 ## Contents
 
@@ -28,7 +28,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-006** The system allows each step only to its own people: the owner sends (from editing) and starts editing with Edit (from pending, approved or hidden). [R6]
 - **REQ-MOD-007** A Moderator or Admin approves, sends back or rejects a pending story, and hides an approved one. [R6]
 - **REQ-MOD-148** No step other than those in REQ-MOD-006 to REQ-MOD-008 and the overturns below is possible: a rejected story is never hidden, shown again or rejected again. [OV-2]
-- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used. [R6]
+- **REQ-MOD-008** The system hides a story and shows it again when its media breaks and works again, and sends a story back when its file can't be used or is too long (REQ-MOD-162). [R6]
 - **REQ-MOD-149** When the site itself hides a story, the hide records why. [J-2026-10-23-DB]
 - **REQ-MOD-009** When a Moderator or Admin sends back, rejects or hides a story, the step needs a note; a Moderator's or Admin's entry can carry a note to the owner. [R6]
 - **REQ-MOD-010** When a sent story gets a new video or audio file or a new picture while it is being edited, the system adds a history-only entry that leaves its state unchanged. [M3-7]
@@ -85,7 +85,7 @@ Next id: REQ-MOD-162
 - **REQ-MOD-051** Until the video host has processed a video or audio file, the page says it is still being processed instead of playing it. [J-2026-11-09-MOD]
 - **REQ-MOD-052** While a review page is open, it checks every minute, and when the tab comes back into view, whether the story changed; if so it says "This story changed while you had it open." with "Reload to see it". [J-2026-11-10-MOD]
 - **REQ-MOD-053** After that notice the decision buttons stay disabled until the Moderator reloads; the page never replaces itself, so a note being typed stays in its box. [J-2026-11-10-MOD]
-- **REQ-MOD-054** When the system sends a story back because its file can't be used, it moves from "Waiting for review" to "Being edited", and its history shows "Sent back automatically: the video couldn't be processed" ("the recording" for audio). [J-2026-11-10-MOD]
+- **REQ-MOD-054** When the system sends a story back because its file can't be used, it moves from "Waiting for review" to "Being edited". Its history shows "Sent back automatically: the video couldn't be processed" ("the recording" for audio). [J-2026-11-10-MOD]
 
 ## Decisions
 
@@ -149,6 +149,9 @@ Next id: REQ-MOD-162
 
 - **REQ-MOD-100** When the video host reports "failed to process" for a story's file, the owner is told at once; there is no automatic re-encode. [RE-1]
 - **REQ-MOD-102** At that same moment, the system sends a story that is waiting for review, published, or off the site back to its owner with a "file unusable" history step: "Needs a new file". [G2]
+- **REQ-MOD-162** When the video host reports a length over the owner's limit in force then, the system sends a story that is waiting for review back to its owner. A published or hidden story is never sent back for its length. [TL1]
+- **REQ-MOD-163** A story sent back automatically records why, "unreadable" or "too long", for its owner and Moderators. For too long, its history shows "Sent back automatically: the video is longer than we can take" ("the recording" for audio). [TL1]
+- **REQ-MOD-164** A file found too long stays unusable, whatever the video host reports later: the owner can send the story again only with another file. [TL1]
 - **REQ-MOD-105** When a picture video made on the site's default background, with no picture, can't be used, the owner is told it was their recording. [G17]
 - **REQ-MOD-106** Every other give-up counts as a problem on our side, never the owner's fault, including a video the video host has lost. [P1a-4]
 - **REQ-MOD-107** For a story waiting for review whose newest check gave up, the nightly clean-up checks its file again, for up to 3 nights. [P1-9]

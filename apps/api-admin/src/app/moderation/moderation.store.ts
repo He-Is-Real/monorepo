@@ -170,7 +170,7 @@ const STORY_SQL = `
     } AS image,
     IF mediaFile != NONE { mediaFile.transcript } AS transcript
   FROM $s;
-  SELECT id, action, status, actor, comment, staffEmail, at,
+  SELECT id, action, status, actor, comment, unusableReason, staffEmail, at,
     IF at > fn::story::sender_ips_expire_before() { senderIp } AS senderIp, senderEmail
   FROM storyStatusLog WITH INDEX storyStatusLog_story
     WHERE story = $s ORDER BY at ASC, id ASC;`;
@@ -231,6 +231,8 @@ export interface EntryRow {
   status: string;
   actor: string;
   comment?: Opt<string>;
+  /** On a fileUnusable entry: `unreadable` or `too_long`. */
+  unusableReason?: Opt<string>;
   /** On a moderator's entry: the Moderator's or Admin's email. */
   staffEmail?: Opt<string>;
   at: string;

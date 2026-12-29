@@ -669,9 +669,10 @@ DEFINE FUNCTION OVERWRITE fn::story::restorable($s: any) {
     AND $s.submitter.testimonyConsent != NONE;
 };
 -- Part 1a (Joel, 2026-11-10, 2026-11-11): whether the story's video or audio file can't be
--- used: it is `failed`, which only the result writer sets, and only from Bunny's "failed to
+-- used: it is `failed`, set either by the result writer from Bunny's "failed to
 -- process", confirmed by the writer (mediaJob.errorType file_unusable; Joel, 2026-11-17:
--- no automatic re-encode). The person sees it
+-- no automatic re-encode), or by the database when the file is too long (fn::media::too_long).
+-- The person sees it
 -- as the owner's `mediaProblem` (api-user). With the caller's permissions (the owner's session
 -- reads its own files); elevated in events.
 DEFINE FUNCTION OVERWRITE fn::story::file_unusable($s: any) {
@@ -685,6 +686,15 @@ DEFINE FUNCTION OVERWRITE fn::story::unusable_file($s: any) {
   LET $m = (SELECT renderOf, thumbnailOf FROM ONLY $s.mediaFile);
   RETURN IF $m.renderOf != NONE AND $m.thumbnailOf != NONE { 'picture' } ELSE { 'recording' };
 };
+-- The system sends the story back because its file can't be used: a fileUnusable entry, in the
+-- caller's transaction. $reason (storyStatusLog.unusableReason): `unreadable`, or `too_long`, which
+-- is always about the recording itself, never an audio story's picture. Called by events only.
+DEFINE FUNCTION OVERWRITE fn::story::send_back($s: any, $reason: string) {
+  CREATE type::record('storyStatusLog', rand::ulid()) CONTENT {
+    story: $s.id, action: 'fileUnusable', actor: 'system', unusableReason: $reason,
+    unusableFile: IF $reason = 'too_long' { 'recording' } ELSE { fn::story::unusable_file($s) }
+  } RETURN NONE;
+};
 -- After a write to a story's files (a file row's processing, storyFile_availability; or its
 -- pointers, story_files): hide it or show it again as above. $s: the story as it is now.
 -- Part 1a: a story waiting for review, published or off the site whose video or audio file can't
@@ -694,10 +704,7 @@ DEFINE FUNCTION OVERWRITE fn::story::unusable_file($s: any) {
 DEFINE FUNCTION OVERWRITE fn::story::check_files($s: any) {
   LET $status = fn::story::status_of($s);
   IF $status IN ['pending', 'approved', 'hidden'] AND fn::story::file_unusable($s) {
-    CREATE type::record('storyStatusLog', rand::ulid()) CONTENT {
-      story: $s.id, action: 'fileUnusable', actor: 'system',
-      unusableFile: fn::story::unusable_file($s)
-    } RETURN NONE;
+    fn::story::send_back($s, 'unreadable');
   } ELSE IF $status = 'approved' {
     LET $problem = fn::story::approval_problem($s);
     IF $problem != NONE OR !fn::story::shows_reviewed_files($s) {
@@ -907,7 +914,8 @@ DEFINE EVENT OVERWRITE storySearch_theme_renamed ON theme
 --     rejected and hiddenByModerator carry the moderator's note (`comment`);
 --   the system: hiddenBySystem (from approved) when the media fails or changes, shownBySystem
 --     (from hidden) when the same media is ready again, fileUnusable (pending, approved or hidden
---     -> editing) when its video or audio file can't be used (Part 1a, fn::story::check_files);
+--     -> editing) when its video or audio file can't be used (Part 1a, fn::story::check_files), or
+--     (pending only) when it is too long (fn::media::too_long);
 --   history only (no change of state, the pointer stays): fileReplaced and pictureReplaced
 --     (written by storyFile_attach when a story that was sent before gets a new file) and
 --     wordsChanged (written by story_words_changed, once per round of editing, when its words or
@@ -1084,11 +1092,19 @@ DEFINE FIELD OVERWRITE staffEmail   ON storyStatusLog TYPE option<string> READON
 -- On the system's fileUnusable entries, and only on them (Part 1a, Joel, 2026-11-14):
 -- which file couldn't be used, `recording` (the story's video or audio file) or `picture` (an
 -- audio story's picture video made with its picture: "We couldn't use your picture"). Written only
--- by the database (fn::story::check_files, fn::story::unusable_file); the owner reads it as
+-- by the database (fn::story::send_back, fn::story::unusable_file); the owner reads it as
 -- api-user's `unusableFile`.
 DEFINE FIELD OVERWRITE unusableFile ON storyStatusLog TYPE option<string> READONLY
   VALUE IF $this.action = 'fileUnusable' { $value }
   ASSERT $value = NONE OR $value IN ['recording', 'picture']
+  PERMISSIONS FOR select WHERE story.submitter = $auth OR $auth = service:api_admin;
+-- On the same entries, and only on them (TL1, Joel, 2026-12-29): why that file couldn't be used,
+-- `unreadable` (Bunny couldn't process it) or `too_long` (its real length is over the owner's limit,
+-- fn::media::too_long). Written only by the database (fn::story::send_back). Entries older than
+-- this field have none; theirs were all unreadable.
+DEFINE FIELD OVERWRITE unusableReason ON storyStatusLog TYPE option<string> READONLY
+  VALUE IF $this.action = 'fileUnusable' { $value }
+  ASSERT $value = NONE OR $value IN ['unreadable', 'too_long']
   PERMISSIONS FOR select WHERE story.submitter = $auth OR $auth = service:api_admin;
 -- Public lists, newest or oldest first (db review 2, section 6 items 5 and 6).
 DEFINE INDEX OVERWRITE storyStatusLog_published ON storyStatusLog FIELDS status, publishedAt;
@@ -1133,6 +1149,9 @@ DEFINE EVENT OVERWRITE storyStatusLog_step ON storyStatusLog
     };
     IF $action = 'fileUnusable' AND $after.unusableFile = NONE {
       THROW 'status_step: a fileUnusable entry says which file (unusableFile)';
+    };
+    IF $action = 'fileUnusable' AND $after.unusableReason = NONE {
+      THROW 'status_step: a fileUnusable entry says why (unusableReason)';
     };
     -- A moderator's approval waits for the media: refused while
     -- fn::story::approval_wait says so, unless an Admin skips it (skippedMediaWait), the upload
@@ -1761,6 +1780,8 @@ DEFINE EVENT OVERWRITE storyFile_link ON storyFile
 --   (fn::story::check_files), and its version steps (the owner's ETag and If-Match) when
 --   something its owner's story shows changed (fn::story::file_view): once, so not again if
 --   that write already hid it or showed it again. As before the storyFile table, when processing wrote the story.
+-- - processing (workflow), a video or audio file found too long (fn::media::too_long): the
+--   database makes it `failed` in the same write, and a waiting story goes back to its owner.
 -- - thumbnailOf (api-user, a video's picture set at Bunny at submit; Joel, 2026-11-17):
 --   only the current picture (or NONE) of the video a story being edited shows now; and its
 --   thumbnailPath, only on that video and only a path fn::media::own_thumbnail accepts.
@@ -1769,6 +1790,33 @@ DEFINE EVENT OVERWRITE storyFile_link ON storyFile
 --   processing, and the submit that follows is still at the version the person's page sent.
 DEFINE FUNCTION OVERWRITE fn::story::file_view($f: any) {
   RETURN $f.{ format, thumbnailPath, width, height, lengthSeconds, processing };
+};
+-- TL1 (Joel, 2026-12-29): a story is sent before Bunny has read its file, so the file's real length
+-- is judged when the result writer applies an answer (checkedAt moves). True when that answer must
+-- leave the file `failed` instead:
+-- - the story waits for review and the length is over what its owner may upload now
+--   (fn::limits::effective, so a trusted submitter keeps theirs). Never a published, hidden or
+--   edited story. An audio story's own upload is judged here, while it is still `processing`,
+--   before its picture video is made. A picture video is judged by its recording's length: Bunny
+--   may round the video up past a limit the recording is within;
+-- - the file was already sent back for being too long: it stays failed until the person uploads
+--   another (a new row), whatever a repeated or late answer says and whatever the limit is by then.
+-- Judged in the database because the writer's login can't read a waiting story's status, nor
+-- anyone's limits. Called by events only (they run elevated). $s: the file's story.
+DEFINE FUNCTION OVERWRITE fn::media::too_long($before: any, $after: any, $s: any) {
+  IF $after.checkedAt = $before.checkedAt OR $after.processing = 'failed'
+    OR $after.format NOT IN ['video', 'audio'] { RETURN false };
+  LET $status = fn::story::status_of($s);
+  IF $status = 'editing' {
+    RETURN $before.processing = 'failed' AND $s.currentStatus.unusableReason = 'too_long';
+  };
+  IF $status != 'pending' { RETURN false };
+  LET $recording = IF $after.renderOf != NONE {
+    (SELECT VALUE lengthSeconds FROM ONLY $after.renderOf)
+  };
+  LET $length = $recording ?? $after.lengthSeconds;
+  RETURN $length != NONE
+    AND $length > fn::limits::effective($after.person).mediaMaxSeconds;
 };
 DEFINE EVENT OVERWRITE storyFile_update ON storyFile
   WHEN $event = 'UPDATE' THEN {
@@ -1806,11 +1854,19 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
     };
     IF $s != NONE AND $after.detachedAt = NONE
       AND ($s.mediaFile = $after.id OR $s.image.file = $after.id) {
-      fn::story::check_files($s);
-      IF fn::story::file_view($before) != fn::story::file_view($after)
-        AND $auth != service:api_user
-        AND (SELECT VALUE version FROM ONLY $s.id) = $s.version {
-        UPDATE $s.id RETURN NONE;
+      IF fn::media::too_long($before, $after, $s) {
+        -- The story first, then the file: the file's write runs this event again, and the last
+        -- branch below finds the story already sent back, with nothing left to do.
+        IF fn::story::status_of($s) = 'pending' { fn::story::send_back($s, 'too_long') };
+        UPDATE $after.id SET processing = 'failed' RETURN NONE;
+      } ELSE IF !($after.processing = 'failed' AND $after.checkedAt = $before.checkedAt
+        AND $s.currentStatus.unusableReason = 'too_long') {
+        fn::story::check_files($s);
+        IF fn::story::file_view($before) != fn::story::file_view($after)
+          AND $auth != service:api_user
+          AND (SELECT VALUE version FROM ONLY $s.id) = $s.version {
+          UPDATE $s.id RETURN NONE;
+        };
       };
     };
   };
@@ -1828,9 +1884,9 @@ DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: reco
 -- a transcribe job of it, unless the file has its transcript already. Sent is any state but
 -- editing: a story rejected, published or taken down while that check was open can still be
 -- approved or shown again, which waits for the transcript (TC21); one being edited gets its check
--- when it is sent again. An audio story's own upload
--- is never ready (its picture video is the file the story uses: that one is transcribed). The
--- writer sends the job after its answer's transaction (apps/workflow media-jobs.ts). Elevated
+-- when it is sent again. A file found too long gets none (fn::media::too_long). An audio story's
+-- own upload is never ready (its picture video is the file the story uses: that one is
+-- transcribed). The writer sends the job after its answer's transaction (apps/workflow media-jobs.ts). Elevated
 -- (an event): the writer's login can't read a waiting story's status.
 DEFINE EVENT OVERWRITE storyFile_transcribe ON storyFile
   WHEN $event = 'UPDATE' AND $after.checkedAt != $before.checkedAt
@@ -1838,7 +1894,8 @@ DEFINE EVENT OVERWRITE storyFile_transcribe ON storyFile
     AND $after.transcript = NONE AND $after.detachedAt = NONE
   THEN {
     LET $s = (SELECT mediaFile, currentStatus FROM ONLY $after.story);
-    IF $s != NONE AND $s.mediaFile = $after.id AND fn::story::status_of($s) != 'editing' {
+    IF $s != NONE AND $s.mediaFile = $after.id AND fn::story::status_of($s) != 'editing'
+      AND !fn::media::too_long($before, $after, $s) {
       fn::media::queue_job($after.id, 'transcribe', 'submitted');
     };
   };

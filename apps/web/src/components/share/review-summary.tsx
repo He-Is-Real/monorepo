@@ -7,6 +7,7 @@ import {
   textVariants,
 } from '@heisreal/web-ui';
 import { pictureName } from './image-panel';
+import { unusableWords } from './media-file';
 import { OwnMediaPreview } from './own-media';
 import type {
   MyStory,
@@ -209,7 +210,12 @@ function MediaAnswer({
           onAction={() => onEdit('write')}
         >
           {state === 'failed'
-            ? `We couldn’t read that ${noun} file. Please upload it again, or try another file.`
+            ? own?.unusableReason === 'too_long'
+              ? unusableWords(
+                  draft.format === 'audio' ? 'recording' : 'video',
+                  'too_long',
+                )
+              : `We couldn’t read that ${noun} file. Please upload it again, or try another file.`
             : `Your ${noun} may not have finished uploading. We’ll check when you submit.`}
         </NotAttached>
       )}

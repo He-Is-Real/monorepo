@@ -167,7 +167,6 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   'media_over_limit',
   'media_failed',
   'media_not_uploaded',
-  'media_processing',
   'image_not_uploaded',
   'image_changed',
   'nothing_to_resume',

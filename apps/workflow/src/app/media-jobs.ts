@@ -241,6 +241,10 @@ export function parseFailure(input: unknown): string {
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
  * A failure is recorded only on a job still open (else `stale`).
+ * A ready answer whose file is too long (TL1, Joel, 2026-12-29): the database itself makes it
+ * `failed`, with its length, in the same write, and sends a waiting story back to its owner
+ * (fn::media::too_long: this login can read neither the story's status nor the limit). The job is
+ * still `applied`, as its answer was saved, and no render or transcribe job opens.
  * Answers the outcome, and the render or transcribe job opened, if any (the writer sends it after
  * the commit).
  */
@@ -264,12 +268,6 @@ export const ANSWER_SQL = `
   -- Read from the story itself: f.story.image.file (a link through an empty image) fails on
   -- 3.2.4 with "Specify a database to use".
   LET $picture = IF $shown { (SELECT VALUE image.file FROM ONLY $f.story) };
-  LET $render = IF $outcome = 'applied' AND $ready AND $f.format = 'audio'
-    AND ($source OR $f.thumbnailOf != $picture) {
-    LET $reasons = IF $source { $j.reasons } ELSE { ['picture_changed'] };
-    LET $queued = $reasons.map(|$r| fn::media::queue_job($f.id, 'render', $r));
-    $queued[array::len($queued) - 1]
-  };
   IF $outcome = 'applied' {
     LET $facts = IF !$ready { $notReady }
       ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds } }
@@ -278,10 +276,19 @@ export const ANSWER_SQL = `
       ELSE { object::extend($video, { thumbnailPath: <string> record::id($f.id) + '/' + $thumb }) };
     UPDATE $f.id MERGE object::extend($facts, { checkedAt: <datetime> $at }) RETURN NONE;
   };
+  -- TL1: the database made the file failed in that write (it is too long): no job opens for it.
+  LET $usable = $outcome = 'applied' AND $ready
+    AND (SELECT VALUE processing FROM ONLY $f.id) != 'failed';
+  LET $render = IF $usable AND $f.format = 'audio'
+    AND ($source OR $f.thumbnailOf != $picture) {
+    LET $reasons = IF $source { $j.reasons } ELSE { ['picture_changed'] };
+    LET $queued = $reasons.map(|$r| fn::media::queue_job($f.id, 'render', $r));
+    $queued[array::len($queued) - 1]
+  };
   -- TC4: a ready file of a story sent for review gets a transcribe job (storyFile_transcribe, in
   -- the write above); the writer sends it after the commit. Only one not sent yet, so a resent
   -- job isn't sent twice.
-  LET $transcribe = IF $outcome = 'applied' AND $ready {
+  LET $transcribe = IF $usable {
     (SELECT <string> record::id(id) AS job, <string> record::id($f.story) AS story,
         <string> record::id(file) AS video
       FROM mediaJob WHERE file = $f.id AND kind = 'transcribe' AND doneAt = NONE

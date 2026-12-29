@@ -28,6 +28,13 @@ export interface RecordedFile {
   sizeBytes: number;
   durationSeconds?: number;
   format: string;
+  /**
+   * Its real length, once Bunny has told the result writer; a picture video's is its recording's
+   * (Bunny may round the video up a second).
+   */
+  lengthSeconds?: number;
+  /** The story was sent back because this very file is too long: only another file will do. */
+  tooLong: boolean;
 }
 
 export class UploadsStore {
@@ -134,7 +141,10 @@ export class UploadsStore {
   ): Promise<RecordedFile | null> {
     const [grant] = (await runQuery(
       person,
-      `SELECT sizeBytes, durationSeconds, format FROM ONLY type::record('storyFile', $v)`,
+      `SELECT sizeBytes, durationSeconds, format,
+         IF renderOf != NONE { renderOf.lengthSeconds } ?? lengthSeconds AS lengthSeconds,
+         processing = 'failed' AND story.currentStatus.unusableReason = 'too_long' AS tooLong
+       FROM ONLY type::record('storyFile', $v)`,
       { v: videoId },
     )) as [RecordedFile | null];
     return grant;

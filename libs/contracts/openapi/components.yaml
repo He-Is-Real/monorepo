@@ -411,7 +411,8 @@ components:
         What a status log entry records (Story states, Joel 2026-11-11): `sent` (the person,
         editing → pending), `editStarted` (the person pressed Edit: pending, approved or hidden →
         editing), `changesRequested` (a moderator sent it back, with a note: pending → editing),
-        `fileUnusable` (the system: its file can’t be used, pending, approved or hidden → editing),
+        `fileUnusable` (the system: its file can’t be used, pending, approved or hidden → editing, or
+        is too long, pending → editing),
         `approved` and `rejected` (a moderator, from pending; rejected with a note; approved also
         from rejected, rejected also from hidden, and `changesRequested` also from rejected or
         hidden), `returnedToQueue` (a moderator put a rejected story back in the
@@ -771,6 +772,7 @@ components:
           updatedAt,
           mediaProblem,
           unusableFile,
+          unusableReason,
         ]
       properties:
         id:
@@ -787,7 +789,8 @@ components:
           readOnly: true
           description: |
             Part 1a (Joel, 2026-11-10): `unusable` while the story's video or audio file can't be
-            used (Bunny failed to process it: the file is `failed`, no automatic re-encode).
+            used: Bunny failed to process it (no automatic re-encode), or it is longer than the
+            limit (`unusableReason`). The file is `failed` either way.
             The story was sent back (`editing`); the person sees "Needs a new file" and uploads
             another with the existing upload route. Worked out from the current file, never stored:
             `null` again as soon as a new file is on it.
@@ -803,6 +806,15 @@ components:
             from the status history, never stored on the story; `null` otherwise, and again once it
             is sent. With `mediaProblem` `unusable` the person sees "Needs a new file"; with
             `mediaProblem` `null` the new file is in: "Ready to send again".
+        unusableReason:
+          type: [string, 'null']
+          enum: [unreadable, too_long, null]
+          readOnly: true
+          description: |
+            TL1 (Joel, 2026-12-29): why the `unusableFile` couldn't be used: `unreadable` (Bunny failed
+            to process it) or `too_long` (its real length, known only once Bunny has read it, is over
+            the limit). `null` whenever `unusableFile` is, and for a story sent back before reasons were
+            kept, whose file was unreadable.
         title:
           type: string
         body:
@@ -1128,7 +1140,7 @@ components:
         state it left the story in, who added it by kind (the person, a moderator, the system), which
         staff member (their email) on a moderator's entry, the moderator's note to the person, and
         when.
-      required: [action, status, actor, comment, staffEmail, at]
+      required: [action, status, actor, comment, unusableReason, staffEmail, at]
       properties:
         action:
           $ref: '#/components/schemas/StoryStatusAction'
@@ -1140,6 +1152,13 @@ components:
         comment:
           type: [string, 'null']
           description: A moderator's note to the person.
+        unusableReason:
+          type: [string, 'null']
+          enum: [unreadable, too_long, null]
+          description: |
+            TL1 (Joel, 2026-12-29): on a `fileUnusable` entry, why the file couldn't be used:
+            `unreadable` or `too_long` (over the owner's length limit). `null` on every other entry,
+            and on one older than this field, whose file was unreadable.
         staffEmail:
           type: [string, 'null']
           description: |

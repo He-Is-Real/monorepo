@@ -4823,7 +4823,7 @@ test.describe('behaviour', () => {
     const id = 'plain-refusal';
     await atReview(page, request, id);
     const detail =
-      'We’re still checking your video. Please try again in a minute.';
+      'We couldn’t read that video file. Please upload it again, or try another file.';
     await page.route(`${STUB_USER_URL}/v1/stories/${id}/submit`, (route) =>
       route.fulfill({
         status: 409,
@@ -4835,15 +4835,17 @@ test.describe('behaviour', () => {
           type: 'about:blank',
           title: 'Conflict',
           status: 409,
-          code: 'media_processing',
+          code: 'media_failed',
           detail,
         }),
       }),
     );
     await page.getByRole('button', { name: 'Submit for review' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText(detail);
+    await expect(page.getByRole('main').getByRole('alert')).toContainText(
+      detail,
+    );
     expect(await page.locator('body').innerText()).not.toContain(
-      'media_processing',
+      'media_failed',
     );
   });
 

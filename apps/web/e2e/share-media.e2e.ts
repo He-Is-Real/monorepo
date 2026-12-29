@@ -161,6 +161,51 @@ function clip(path: string, bytes = 256 * 1024) {
   return path;
 }
 
+const FASTSTART = join(__dirname, '../src/lib/fixtures/faststart.mp4');
+const INCOMPLETE =
+  'This file looks incomplete. If it’s stored in the cloud, download it to your device first, or choose another file.';
+
+/** An MP4's top-level boxes, whole. */
+function topBoxes(file: Buffer) {
+  const boxes: { type: string; bytes: Buffer }[] = [];
+  for (let at = 0; at < file.length;) {
+    const size = file.readUInt32BE(at);
+    expect(size).toBeGreaterThanOrEqual(8);
+    boxes.push({
+      type: file.toString('latin1', at + 4, at + 8),
+      bytes: file.subarray(at, at + size),
+    });
+    at += size;
+  }
+  return boxes;
+}
+
+/** The file with tracks no browser knows, and `seconds` as the length in its header. */
+function unplayable(file: Buffer, seconds: number): Buffer {
+  const out = Buffer.from(file);
+  for (let at = out.indexOf('trak'); at >= 0; at = out.indexOf('trak', at + 4))
+    out.write('zzzz', at, 'latin1');
+  // `mvhd`, version 0: 4 bytes of version and flags, two dates, the timescale, then the length.
+  const mvhd = out.indexOf('mvhd') + 4;
+  expect(out.readUInt8(mvhd)).toBe(0);
+  out.writeUInt32BE(out.readUInt32BE(mvhd + 12) * seconds, mvhd + 16);
+  return out;
+}
+
+/** Every read of the file called `name` fails, as one that isn't on the device does. */
+async function unreadable(page: Page, name: string) {
+  await page.addInitScript((name) => {
+    const slice = File.prototype.slice;
+    File.prototype.slice = function (...args) {
+      const part = slice.apply(this, args);
+      if (this.name === name)
+        part.arrayBuffer = () =>
+          Promise.reject(new DOMException('gone', 'NotReadableError'));
+      return part;
+    };
+  }, name);
+}
+
 /**
  * Every save of a draft (its merge patch) waits from now until `release`; `reached` settles once
  * the first one is waiting.
@@ -589,6 +634,59 @@ test.describe('behaviour', () => {
       'Thanks, your new file is in. Send it when you’re ready.',
     );
   });
+
+  for (const [format, noun, name] of [
+    ['video', 'video', 'Upload your video'],
+    ['audio', 'recording', 'Upload your audio file'],
+  ] as const) {
+    test(`a story sent back because its ${noun} is too long says so, at the upload step and on “Review and submit” (REQ-PRO-039)`, async ({
+      page,
+      request,
+    }) => {
+      const id = randomUUID().replace(/-/g, '');
+      const seeded = await request.post(
+        `${STUB_USER_URL}/__e2e/sessions/${id}`,
+        {
+          data: {
+            testimony: 3,
+            stories: [
+              {
+                id: 's_long',
+                status: 'editing',
+                title: 'All of it',
+                primaryFormat: format,
+                videoId: randomUUID(),
+                uploaded: true,
+                processing: 'failed',
+                themeIds: ['healing'],
+                submittedAt: '2026-10-20T12:00:00.000Z',
+                mediaProblem: 'unusable',
+                unusableFile: 'recording',
+                unusableReason: 'too_long',
+              },
+            ],
+          },
+        },
+      );
+      expect(seeded.status()).toBe(204);
+      await page.addInitScript((session) => {
+        window.localStorage.setItem('e2e-session', session);
+      }, id);
+      const words = `Your ${noun} is longer than we can take. Please upload a shorter one.`;
+      await page.goto(`${SHARE}?draft=s_long`);
+      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+      await expect(page.locator('[data-media-problem="unusable"]')).toHaveText(
+        words,
+      );
+      for (const next of ['Add some details', 'Review and submit']) {
+        await page
+          .getByRole('button', { name: 'Continue', exact: true })
+          .click();
+        await step(page, next);
+      }
+      await expect(page.getByRole('main')).toContainText(words);
+    });
+  }
 
   // Codex r4 F2: the upload this tab finished before the file was judged unusable is kept by the
   // tab, but isn't the new file: only an upload after the failure is.
@@ -1134,6 +1232,150 @@ test.describe('behaviour', () => {
     ]);
     expect((await me.stories())[0].media).toHaveLength(1);
   });
+
+  test('a file that isn’t all there is refused before anything is asked for (REQ-SHR-178)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    // A file the browser can't read, as one still in the cloud: a stand-in, as a test has none.
+    await unreadable(page, 'cloud.mp4');
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    const good = topBoxes(readFileSync(FASTSTART));
+    const whole = Buffer.concat(good.map((b) => b.bytes));
+    const withoutIndex = good.filter((b) => b.type !== 'moov');
+    for (const [name, buffer] of [
+      ['cut.mp4', whole.subarray(0, whole.length - 200)],
+      ['no-index.mp4', Buffer.concat(withoutIndex.map((b) => b.bytes))],
+      ['empty.mp4', Buffer.alloc(0)],
+      ['empty.webm', Buffer.alloc(0)],
+      ['cloud.mp4', whole],
+    ] as const) {
+      await page
+        .getByLabel('Choose a file')
+        .setInputFiles({ name, mimeType: 'video/mp4', buffer });
+      await expect(alert(page, INCOMPLETE), name).toBeVisible();
+      await expect(phase(page)).toHaveAttribute('data-upload-phase', 'idle');
+      // Another refusal in between, so each file's own words are seen.
+      await page.getByLabel('Choose a file').setInputFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('words'),
+      });
+      await expect(
+        alert(page, 'Choose an MP4, MOV or WebM file'),
+      ).toBeVisible();
+    }
+    expect(await me.uploads()).toMatchObject({ requests: 0, videos: [] });
+  });
+
+  test('a whole file uploads, wherever its index is and in fragments, and so does one there is doubt about (REQ-SHR-178)', async ({
+    page,
+    request,
+  }) => {
+    const me = await person(page, request);
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    const boxes = topBoxes(readFileSync(FASTSTART));
+    const only = (type: string) => boxes.filter((b) => b.type === type);
+    const rest = boxes.filter((b) => b.type !== 'moov');
+    const whole = Buffer.concat(boxes.map((b) => b.bytes));
+    const fragmented = readFileSync(join(__dirname, 'fixtures/fragmented.mp4'));
+    expect(topBoxes(fragmented).map((b) => b.type)).toContain('moof');
+    const files = [
+      [
+        'index-last.mp4',
+        Buffer.concat([...rest, ...only('moov')].map((b) => b.bytes)),
+      ],
+      ['fragmented.mp4', fragmented],
+      // Stray bytes after the last box, and a file that isn't made of boxes.
+      ['stray.mp4', Buffer.concat([whole, Buffer.alloc(64, 0x55)])],
+      ['other.mp4', Buffer.alloc(2048, 7)],
+    ] as const;
+    for (const [i, [name, buffer]] of files.entries()) {
+      await page
+        .getByLabel(i ? 'Choose another file' : 'Choose a file')
+        .setInputFiles({ name, mimeType: 'video/mp4', buffer });
+      await expect(page.getByText(`Uploaded: ${name}`)).toBeVisible();
+    }
+    expect((await me.uploads()).requests).toBe(files.length);
+  });
+
+  test('a file the browser is slow to read goes on without the check (REQ-SHR-178)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request);
+    await page.clock.install();
+    // The first read never answers; the later ones do.
+    await page.addInitScript(() => {
+      const slice = File.prototype.slice;
+      let first = true;
+      File.prototype.slice = function (...args) {
+        const part = slice.apply(this, args);
+        if (first && this.name === 'slow.mp4') {
+          first = false;
+          part.arrayBuffer = () => {
+            document.documentElement.dataset.slowRead = '';
+            return new Promise(() => undefined);
+          };
+        }
+        return part;
+      };
+    });
+    await toUpload(page);
+    await page.getByLabel('Title').fill('My video');
+    await page.getByLabel('Choose a file').setInputFiles({
+      name: 'slow.mp4',
+      mimeType: 'video/mp4',
+      buffer: readFileSync(FASTSTART),
+    });
+    await expect(page.locator('html[data-slow-read]')).toBeAttached();
+    await expect(phase(page)).toHaveAttribute('data-upload-phase', 'checking');
+    await page.clock.fastForward(5_000);
+    await expect(page.getByText('Uploaded: slow.mp4')).toBeVisible();
+  });
+
+  // The length from the file's own header, when this browser can't read the file.
+  for (const [format, fixture, name, noun] of [
+    ['Video', 'faststart.mp4', 'long.mp4', 'video'],
+    ['Video', 'phone.mov', 'long.mov', 'video'],
+    ['Audio', 'voice.m4a', 'long.m4a', 'audio file'],
+  ] as const) {
+    test(`${name}: a file this browser can’t read has its length checked, and declared, from its header (REQ-SHR-180)`, async ({
+      page,
+      request,
+    }) => {
+      const me = await person(page, request);
+      const file = (seconds: number) => ({
+        name,
+        mimeType: '',
+        buffer: unplayable(
+          readFileSync(join(__dirname, '../src/lib/fixtures', fixture)),
+          seconds,
+        ),
+      });
+      await toUpload(page, format);
+      await page.getByLabel('Title').fill('A long one');
+      await page.getByLabel('Choose a file').setInputFiles(file(1201));
+      await expect(
+        alert(
+          page,
+          `That ${noun} is 20 minutes 1 seconds long. The most you can upload is 15 minutes: please choose a shorter one.`,
+        ),
+      ).toBeVisible();
+      expect((await me.uploads()).requests).toBe(0);
+      const asked = page.waitForRequest(
+        (r) => r.url().endsWith('/upload-url') && r.method() === 'POST',
+      );
+      await page.getByLabel('Choose a file').setInputFiles(file(61));
+      expect((await asked).postDataJSON()).toMatchObject({
+        durationSeconds: 61,
+      });
+      await expect(page.getByText(`Uploaded: ${name}`)).toBeVisible();
+    });
+  }
 
   test('a file over the limit is refused before anything is uploaded', async ({
     page,

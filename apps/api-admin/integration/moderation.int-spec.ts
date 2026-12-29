@@ -897,6 +897,51 @@ describe('moderation, the read side (api-admin)', () => {
     expect((await problem()).ann_tr_silent).toBe('ours');
   });
 
+  // Last of the reads: its stories would change the lists above.
+  it('a story sent back automatically says in its history why its file couldn’t be used (REQ-MOD-163)', async () => {
+    const log = async (id: string) =>
+      (await get(`/v1/moderation/stories/${id}`)).body.statusLog.map(
+        (e: { action: string; unusableReason: string | null }) => [
+          e.action,
+          e.unusableReason,
+        ],
+      );
+    for (const [id, video, answer, reason] of [
+      [
+        'ann_too_long',
+        '3c3c3c3c-4b5a-4978-8796-000000000001',
+        `processing = 'ready', lengthSeconds = 100000`,
+        'too_long',
+      ],
+      [
+        'ann_unreadable',
+        '3c3c3c3c-4b5a-4978-8796-000000000002',
+        `processing = 'failed'`,
+        'unreadable',
+      ],
+    ]) {
+      await draft(ann, id, { primaryFormat: 'video', body: undefined });
+      await run(
+        migrator,
+        `CREATE type::record('storyFile', $video) CONTENT {
+           story: type::record('story', $id), person: user:ann, format: 'video',
+           contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, at: time::now() - 1d };
+         UPDATE type::record('story', $id) SET mediaFile = type::record('storyFile', $video);`,
+        { id, video },
+      );
+      await submit(ann, id);
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video) SET ${answer}, checkedAt = time::now()`,
+        { video },
+      );
+      expect(await log(id)).toEqual([
+        ['sent', null],
+        ['fileUnusable', reason],
+      ]);
+    }
+  });
+
   // M3 plan concern C2: the role check is the only thing between a User and these routes.
   it('a User is refused on both routes (REQ-MOD-019)', async () => {
     for (const path of [

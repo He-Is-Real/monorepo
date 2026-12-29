@@ -857,6 +857,7 @@ const MODERATION = [
         status: 'editing',
         actor: 'system',
         comment: null,
+        unusableReason: 'unreadable',
         at: modHour(-29),
       })
     : s.revised
@@ -1670,6 +1671,9 @@ function storyMine(s, id, st, uploaded = () => null, own = false) {
     // A seeded story's `unusableFile` (the system sent it back for that file); null
     // once it is sent again.
     unusableFile: st.unusableFile ?? null,
+    unusableReason: st.unusableFile
+      ? (st.unusableReason ?? 'unreadable')
+      : null,
     title: st.title,
     body: st.body ?? null,
     bylineName: st.bylineName,
@@ -1756,13 +1760,14 @@ function myDataOf(s, token, mine, clerkUserId) {
       lastActiveAt: null,
     },
     stories: [...s.stories].reverse().map(([id, st]) => {
-      // The export has no mediaProblem or unusableFile (StoryMine only, Part 1a).
+      // The export has no mediaProblem, unusableFile or unusableReason (StoryMine only, Part 1a).
       const {
         version: _v,
         takenDown: _t,
         media,
         mediaProblem: _p,
         unusableFile: _u,
+        unusableReason: _r,
         ...rest
       } = storyMine(s, id, st);
       return {

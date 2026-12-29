@@ -2,7 +2,6 @@ import { expect, test } from '@heisreal/policy-watch';
 import {
   asPerson,
   cleanUp,
-  PROCESSING_WAIT_MS,
   startVideoStory,
   stream,
   submitForReview,
@@ -24,7 +23,7 @@ import { runCommand } from '../src/media/run-command';
 test('a test user shares a 2-second video: it reaches Bunny, and the story is pending with it', async ({
   page,
 }, info) => {
-  test.setTimeout(PROCESSING_WAIT_MS + 6 * 60_000);
+  test.setTimeout(6 * 60_000);
   const clip = info.outputPath('story.mp4');
   await runCommand(
     'ffmpeg',
@@ -77,7 +76,7 @@ test('a test user shares a 2-second video: it reaches Bunny, and the story is pe
     };
     expect(video.title).toBe(storyId);
 
-    await submitForReview(page, videoId);
+    await submitForReview(page);
 
     // The story is pending, with that video, as api-user has it.
     const story = await asPerson(page, `/v1/account/stories/${storyId}`);

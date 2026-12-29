@@ -26,6 +26,11 @@ loading again; we don't approve the story again.
   M7's scanning.
 - If an approved story's video or audio file becomes `failed`, the database sends the story back to
   its owner in the same write, who sees "Needs a new file" (REQ-MOD-102).
+- A story is sent without waiting for Bunny. If Bunny's length then turns out to be over the owner's
+  limit while the story waits for review, the database makes the file `failed`, keeps its
+  `lengthSeconds` and sends the story back in the same write, with `unusableReason: 'too_long'`
+  (REQ-MOD-162). The job still ends `applied`: no `render` or `transcribe` job follows, and no
+  later answer makes that file usable (REQ-MOD-164).
 - If an approved story's media otherwise stops being ready (it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
@@ -934,7 +939,8 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
 - **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`
   (up to 10 hours) and binds only the video, so a late upload stays possible until it ends, and a
   moderator's approval waits for that (an Admin may approve anyway). api-user signs no new link
-  once the story is submitted, and submit needs Bunny's own length of the file.
+  once the story is submitted. Submit needs only that the file has arrived at Bunny; its real
+  length is judged when the media check reports it (REQ-MOD-162).
 - **An unfinished upload dropped:** Bunny drops an unfinished upload once the link it began with
   ends; a newer link carries it on only before then (tested at Bunny, 29 December 2026). It also
   drops one after about 48 hours without activity. The upload page starts the file again from the

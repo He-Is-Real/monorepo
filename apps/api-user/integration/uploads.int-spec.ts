@@ -570,18 +570,11 @@ describe('video and audio uploads', () => {
     });
     expect(edited.body).toEqual({ id, version: 3 });
 
-    // Submit waits for the file (409), then goes through with that video.
+    // Submit asks that the file has arrived (409), then goes through with that video.
     const early = await submit('ann', id, 3);
     expect([early.status, early.body.code]).toEqual([
       409,
       'media_not_uploaded',
-    ]);
-    // Uploaded, but Bunny hasn't read its length yet: submit waits for that too.
-    Object.assign(bunny.videos.get(videoId) ?? {}, { status: 1 });
-    const reading = await submit('ann', id, 3);
-    expect([reading.status, reading.body.code]).toEqual([
-      409,
-      'media_processing',
     ]);
     // An unknown status counts as not uploaded (fail closed).
     Object.assign(bunny.videos.get(videoId) ?? {}, { status: 99, length: 30 });
@@ -598,6 +591,65 @@ describe('video and audio uploads', () => {
         },
       ),
     ).toEqual([{ status: 'pending', v: videoId }]);
+  });
+
+  it('a story is sent as soon as its file has arrived, before Bunny has read it (REQ-SHR-014)', async () => {
+    for (const [who, format, status] of [
+      ['wai', 'video', 1],
+      ['wan', 'video', 2],
+      ['wap', 'audio', 1],
+      ['war', 'audio', 2],
+    ] as const) {
+      await person(who);
+      const id = await draft(who, format);
+      const file =
+        format === 'video'
+          ? FILE
+          : { ...FILE, format, contentType: 'audio/mpeg' };
+      const granted = await upload(who, id, 1, file);
+      expect(granted.status).toBe(200);
+      Object.assign(bunny.videos.get(granted.body.headers.VideoId) ?? {}, {
+        status,
+        length: 0,
+      });
+      const sent = await submit(who, id, granted.body.version);
+      expect([who, sent.status]).toEqual([who, 200]);
+      const mine = await call('GET', `/v1/account/stories/${id}`, who);
+      expect(mine.body).toMatchObject({
+        status: 'pending',
+        unusableFile: null,
+        unusableReason: null,
+      });
+    }
+  });
+
+  it('a file found too long after it was sent can’t be sent again, even before Bunny is asked its length; a new one can (REQ-SHR-181, REQ-MOD-164)', async () => {
+    await person('lon');
+    const id = await draft('lon');
+    const first = await upload('lon', id, 1);
+    const videoId = first.body.headers.VideoId as string;
+    Object.assign(bunny.videos.get(videoId) ?? {}, { status: 1, length: 0 });
+    expect((await submit('lon', id, first.body.version)).status).toBe(200);
+    // The result writer's write, once Bunny has read it.
+    await rows(
+      migrator,
+      `UPDATE type::record('storyFile', $videoId)
+         SET processing = 'ready', lengthSeconds = 1200, checkedAt = time::now()`,
+      { videoId },
+    );
+    const back = await call('GET', `/v1/account/stories/${id}`, 'lon');
+    expect(back.body).toMatchObject({
+      status: 'editing',
+      mediaProblem: 'unusable',
+      unusableFile: 'recording',
+      unusableReason: 'too_long',
+    });
+    const again = await submit('lon', id, back.body.version);
+    expect([again.status, again.body.code]).toEqual([409, 'media_over_limit']);
+    const second = await upload('lon', id, back.body.version);
+    expect(second.status).toBe(200);
+    bunny.arrived(second.body.headers.VideoId);
+    expect((await submit('lon', id, second.body.version)).status).toBe(200);
   });
 
   it('a new file replaces the draft’s video and deletes the old one at once; a resume re-signs the same one (REQ-SHR-051)', async () => {
@@ -769,7 +821,7 @@ describe('video and audio uploads', () => {
     }
   });
 
-  it('submit checks the file against the limits in force now, and that Bunny could read it (REQ-SHR-042)', async () => {
+  it('submit checks the file against the limits in force now, and that Bunny could read it (REQ-SHR-042, REQ-SHR-181)', async () => {
     await person('dan');
     const id = await draft('dan', 'audio');
     const res = await upload('dan', id, 1, {

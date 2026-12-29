@@ -6,12 +6,17 @@ import { ApiUserProblem } from '@/lib/api-user';
 import type { StaleOutcome } from './use-draft';
 import { MAX_TRIES } from '@/lib/retries';
 import { stripMediaMetadata } from '@/lib/strip-media-metadata';
-import { type MediaFacts, readMediaFacts } from '@/lib/video-shape';
+import {
+  looksIncomplete,
+  type MediaFacts,
+  readMediaFacts,
+} from '@/lib/video-shape';
 import { formatWhen, uploadsState } from './allowance';
 import {
   checkFile,
   formatBytes,
   formatMinutes,
+  INCOMPLETE_FILE,
   type UploadFormat,
 } from './media-file';
 import { useLeaveGuard } from './recorder/leave-guard';
@@ -37,8 +42,8 @@ export { mediaName } from './upload-link';
 
 /**
  * A video or audio story's file (M2 plan PR 7): drag and drop or choose a file,
- * checked against the person's limits first (type, size, and length when the browser can read
- * it), then uploaded straight to Bunny Stream by TUS with the link api-user signed for the
+ * checked first (type, size, that it's all there, and its length when the browser or its header
+ * says), then uploaded straight to Bunny Stream by TUS with the link api-user signed for the
  * draft's own video. Progress, pause and resume, cancel, and a retry that carries on from where
  * it stopped. After a reload the person chooses the same file again and it carries on: with the
  * same link while it lasts, then with a new one for the same video (`resume`). Choosing another
@@ -359,6 +364,13 @@ export function UploadPanel({
     }
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
+    const incomplete = await looksIncomplete(file);
+    if (gone()) return;
+    if (incomplete) {
+      setPhase({ at: 'idle' });
+      setProblem(INCOMPLETE_FILE);
+      return;
+    }
     const facts = await readMediaFacts(file, format);
     if (gone()) return;
     const seconds = facts.seconds;

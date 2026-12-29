@@ -108,7 +108,8 @@ paths:
       operationId: answerMediaJob
       summary: Record the media worker's answer to a check job
       description: |
-        For a `ready` audio file whose story still shows it, the writer also opens a `render` job
+        For a `ready` audio file whose story still shows it, unless it is too long (below), the writer
+        also opens a `render` job
         (its picture video) and sends it after the transaction; the file stays `processing`
         until its picture video is ready. A `ready` video's picture is never touched here: api-user
         sets it at Bunny when the story is sent (Joel, 2026-11-17).
@@ -124,7 +125,11 @@ paths:
           `processing` and, for a video, its width, height, length and Bunny's thumbnail; for an audio
           file only its length (its picture comes from the default-picture step). `encoding` sets
           `processing` to `processing`. The database then hides an approved story whose file isn't
-          ready and shows it again when the same file is.
+          ready and shows it again when the same file is. When a `ready` answer's length is over the
+          owner's limit and the story waits for review, the database instead sets `processing` to
+          `failed`, keeps the length and sends the story back to its owner (TL1, Joel, 2026-12-29):
+          the outcome is still `applied`, no `render` or `transcribe` job opens, and no later answer
+          makes that file usable.
         - Part 1a (Joel, 2026-11-10; P1a-4 A): `failed` is believed only once Bunny tells the writer
           the same (its own look, with the library key: the worker can never make a file unusable);
           otherwise nothing is written and the reply is `retry: true`. 503 with Bunny off. A

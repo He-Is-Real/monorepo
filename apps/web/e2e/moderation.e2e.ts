@@ -511,6 +511,31 @@ test.describe('moderation', () => {
     await expectNoHorizontalOverflow(page);
   });
 
+  test('a story sent back for its length says so in its history, for a video and a recording (REQ-MOD-163)', async ({
+    page,
+  }) => {
+    await useSession(page, 'moderator-left');
+    for (const [format, what] of [
+      ['video', 'video'],
+      ['audio', 'recording'],
+    ]) {
+      await page.route('**/v1/moderation/stories/mod_video', async (route) => {
+        const response = await route.fetch({
+          headers: { ...route.request().headers(), 'if-none-match': '' },
+        });
+        const body = await response.json();
+        body.primaryFormat = format;
+        body.statusLog[1].unusableReason = 'too_long';
+        return route.fulfill({ response, json: body });
+      });
+      await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
+      const entry = page.locator('[data-history-entry="fileUnusable"] strong');
+      await expect(entry).toHaveText(
+        `Sent back automatically: the ${what} is longer than we can take`,
+      );
+    }
+  });
+
   test('a story sent back automatically shows it in its history, and an open page says when it changes (REQ-MOD-052, REQ-MOD-053, REQ-MOD-054)', async ({
     page,
   }) => {

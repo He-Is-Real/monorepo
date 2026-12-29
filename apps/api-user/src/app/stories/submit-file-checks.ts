@@ -29,10 +29,13 @@ const ENCODING_FAILED = 5;
 /**
  * SubmitStory's checks on a story's files. Its picture, if it has one, passes the picture check
  * (`checkPicture`: `400 image_not_uploaded`; `503 uploads_unavailable` when the zone can't say). A video or
- * audio story's file has arrived at Bunny (`409 media_not_uploaded`), Bunny could
- * read it (`409 media_failed`), and it's within the limits in force now (`409
+ * audio story's file has arrived at Bunny (`409 media_not_uploaded`), Bunny doesn't already say
+ * it can't read it (`409 media_failed`), and it's within the limits in force now (`409
  * media_over_limit`): "new rules apply to everyone" (Joel, 2026-10-30), so a draft started
- * under older limits is checked against today's. Last, a video's picture is set at Bunny
+ * under older limits is checked against today's. Submit doesn't wait for Bunny to read the file
+ * (Joel, 2026-12-29): until then the length checked is the one the browser declared, and the
+ * check job that sending opens sends the story back if the real one is over the limit
+ * (fn::media::too_long). Last, a video's picture is set at Bunny
  * (video-picture.ts: `400 image_not_uploaded` if Bunny doesn't take it; Joel, 2026-11-17).
  */
 export class SubmitFileChecks {
@@ -81,14 +84,6 @@ export class SubmitFileChecks {
         message: `We couldn’t read that ${draft.primaryFormat} file. Please upload it again, or try another file.`,
       });
     }
-    // The length is Bunny's own once it has read the file; until then the declared one can't be
-    // trusted (the TUS link binds neither size nor length), so submit waits for it.
-    if (!(video.length > 0)) {
-      throw new ConflictException({
-        code: 'media_processing',
-        message: `We’re still checking your ${draft.primaryFormat}. Please try again in a minute.`,
-      });
-    }
     await this.checkWithinLimits(person, draft, grant, video);
     // A video's picture goes to Bunny now, or the story isn't sent (Joel, 2026-11-17).
     if (grant.format === 'video') {
@@ -103,7 +98,10 @@ export class SubmitFileChecks {
     }
   }
 
-  /** The file within the limits in force now, by Bunny's own length (`409 media_over_limit`). */
+  /**
+   * The file within the limits in force now (`409 media_over_limit`), by the longest of the lengths
+   * known: declared, and the real one once there is one.
+   */
   private async checkWithinLimits(
     person: SurrealQueryable,
     draft: DraftMedia,
@@ -115,15 +113,16 @@ export class SubmitFileChecks {
       grant.format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
     const seconds = Math.max(
       grant.durationSeconds ?? 0,
-      Math.ceil(video.length),
+      grant.lengthSeconds ?? Math.ceil(video.length),
     );
-    if (grant.sizeBytes > maxBytes || seconds > limits.mediaMaxSeconds) {
+    const tooBig = grant.sizeBytes > maxBytes;
+    if (tooBig || grant.tooLong || seconds > limits.mediaMaxSeconds) {
       throw new ConflictException({
         code: 'media_over_limit',
         message: `Your ${draft.primaryFormat} is ${
-          grant.sizeBytes > maxBytes ? 'bigger' : 'longer'
+          tooBig ? 'bigger' : 'longer'
         } than we can take now. Please upload a ${
-          grant.sizeBytes > maxBytes ? 'smaller' : 'shorter'
+          tooBig ? 'smaller' : 'shorter'
         } one, then submit your story.`,
       });
     }
