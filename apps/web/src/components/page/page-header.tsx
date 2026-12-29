@@ -8,10 +8,13 @@ import { Heading, Text } from '@heisreal/web-ui';
 export function PageHeader({
   eyebrow,
   title,
+  titleRef,
   lead,
 }: {
   eyebrow?: string;
   title: React.ReactNode;
+  /** For a page that moves the focus to its title (after a delete). */
+  titleRef?: React.Ref<HTMLHeadingElement>;
   lead?: React.ReactNode;
 }) {
   return (
@@ -21,7 +24,16 @@ export function PageHeader({
           {eyebrow}
         </Heading>
       )}
-      <Heading level={1}>{title}</Heading>
+      <Heading
+        level={1}
+        {...(titleRef && {
+          ref: titleRef,
+          tabIndex: -1,
+          className: 'outline-none',
+        })}
+      >
+        {title}
+      </Heading>
       {lead && (
         <Text size="intro" tone="quiet" className="mx-auto mt-3 max-w-[34rem]">
           {lead}

@@ -336,12 +336,12 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('the preview page shows my story as others will, with no heart, share or related stories, to me only (REQ-SHR-017)', async ({
+  test('the preview page shows my story as others will, with no heart, share or related stories, to me only, and leads back to My submissions (REQ-SHR-017, REQ-PRO-046)', async ({
     page,
     request,
   }) => {
     await person(page, request, videoDraft(true));
-    await page.goto(`${WEB_SIGNED_IN_URL}/account`);
+    await page.goto(`${WEB_SIGNED_IN_URL}/my-submissions`);
     await page
       .locator('[data-submission]')
       .filter({ hasText: 'My video' })
@@ -366,11 +366,18 @@ test.describe('behaviour', () => {
     await expect(page.getByLabel('Keep exploring')).toHaveCount(0);
     await expect(page.getByText('Does this resonate?')).toHaveCount(0);
 
+    const back = page
+      .getByRole('main')
+      .getByRole('link', { name: 'Back to My submissions' });
+    await expect(back).toHaveAttribute('href', '/my-submissions');
+
     // Someone else's story (not in this person's account): not available.
     await page.goto(`${WEB_SIGNED_IN_URL}/account/stories/not-mine/preview`);
     await expect(page.locator('[data-preview-gone]')).toContainText(
       'This story isn’t available.',
     );
+    await back.click();
+    await expect(page).toHaveURL(/\/my-submissions$/);
   });
 
   test('the preview’s transcript says it was made automatically, and a paragraph’s time plays the story from there (REQ-TRN-026)', async ({

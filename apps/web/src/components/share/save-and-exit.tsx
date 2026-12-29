@@ -10,7 +10,7 @@ import type { PictureGate } from './story-picture';
 import { canCreate, type Draft } from './use-draft';
 
 /** Where "Save Draft and Exit" goes: My submissions, which lists the draft (Joel, 2026-11-14). */
-export const MY_SUBMISSIONS = '/account#my-submissions';
+export const MY_SUBMISSIONS = '/my-submissions';
 
 /**
  * "Save Draft and Exit" (Joel, 2026-11-14 and 2026-11-22: people needn't write their story in one go): waits for the

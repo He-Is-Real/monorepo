@@ -21,6 +21,7 @@ import {
 /** Path prefixes that are never cached, whatever the config says: personal or staff pages. */
 const NEVER_CACHED = [
   '/account',
+  '/my-submissions',
   '/admin',
   '/moderation',
   '/share',

@@ -85,8 +85,8 @@ export function OwnStoryPreview({ id }: { id: string }) {
         <p data-preview-gone="">
           This story isn’t available. It may have been deleted, or it belongs to
           another account.{' '}
-          <TextLink href="/account" touch>
-            Back to your profile
+          <TextLink href="/my-submissions" touch>
+            Back to My submissions
           </TextLink>
         </p>
       </Card>
@@ -103,8 +103,8 @@ export function OwnStoryPreview({ id }: { id: string }) {
       >
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Text weight="bold">Only you can see this preview</Text>
-          <TextLink href="/account" kind="standalone">
-            Back to your profile
+          <TextLink href="/my-submissions" kind="standalone">
+            Back to My submissions
           </TextLink>
         </div>
       </Notice>

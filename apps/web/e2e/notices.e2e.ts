@@ -88,7 +88,7 @@ test('My submissions: the status region is there before a delete, and announces 
   });
   expect(res.status()).toBe(204);
   await useSession(page, id);
-  await page.goto(`${WEB_SIGNED_IN_URL}/account`);
+  await page.goto(`${WEB_SIGNED_IN_URL}/my-submissions`);
   const region = page.locator('[data-notice]');
   // In the page, empty, before anything happens: a region added with its words isn't read.
   await expect(region).toHaveAttribute('role', 'status');

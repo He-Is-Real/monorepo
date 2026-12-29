@@ -739,7 +739,7 @@ test.describe('behaviour', () => {
     await expect(saving).toBeDisabled();
     await expect(page).toHaveURL(/\/share/);
     release();
-    await expect(page).toHaveURL(/\/account#my-submissions$/);
+    await expect(page).toHaveURL(/\/my-submissions$/);
     await expect(
       page.getByRole('heading', { name: 'My submissions' }),
     ).toBeVisible();
@@ -822,7 +822,7 @@ test.describe('behaviour', () => {
       .click();
     await expect(page.getByLabel('Your story')).toHaveValue(TEXT);
     await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
-    await expect(page).toHaveURL(/\/account#my-submissions$/);
+    await expect(page).toHaveURL(/\/my-submissions$/);
     const row = page.locator('li').filter({ hasText: 'Kept for later' });
     await expect(row.getByText('Draft', { exact: true })).toBeVisible();
     expect(await me.stories()).toMatchObject([
@@ -844,7 +844,7 @@ test.describe('behaviour', () => {
     await expect(page.getByText('140 / 140 characters.')).toBeVisible();
     await page.getByLabel('Your story').fill(TEXT);
     await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
-    await expect(page).toHaveURL(/\/account#my-submissions$/);
+    await expect(page).toHaveURL(/\/my-submissions$/);
     expect(await me.stories()).toMatchObject([
       { status: 'editing', title: '🙏'.repeat(140) },
     ]);
@@ -3393,10 +3393,10 @@ test.describe('behaviour', () => {
   });
 
   /**
-   * The draft “Mine” with words our server didn't answer for, then on the person's profile. `saves`
+   * The draft “Mine” with words our server didn't answer for, then on My submissions. `saves`
    * counts the saves sent from then on, which our server answers again.
    */
-  async function unsavedThenProfile(page: Page) {
+  async function unsavedThenSubmissions(page: Page) {
     await toWrite(page);
     await field(page, 'Title').fill('Mine');
     await field(page, 'Your story').fill(TEXT);
@@ -3405,8 +3405,8 @@ test.describe('behaviour', () => {
     await field(page, 'Your story').fill(`${TEXT} Not sent yet.`);
     await saysOffline(page);
     await page.getByRole('button', { name: /^Account:/ }).click();
-    await page.getByRole('link', { name: 'My profile' }).click();
-    await expect(page).toHaveURL(/\/account$/);
+    await page.getByRole('link', { name: 'My submissions' }).click();
+    await expect(page).toHaveURL(/\/my-submissions$/);
     // Listed, before anything changes it.
     await expect(page.locator('[data-submission]')).toHaveCount(1);
     await answerSaves();
@@ -3416,7 +3416,7 @@ test.describe('behaviour', () => {
     });
     return saves;
   }
-  /** On the profile, deletes the one draft there. */
+  /** On My submissions, deletes the one draft there. */
   const deleteDraft = async (page: Page) => {
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete draft' }).click();
@@ -3438,12 +3438,12 @@ test.describe('behaviour', () => {
     await page.context().setOffline(false);
   };
 
-  test('a story deleted from the profile takes its unsaved words with it: kept until the deletion is confirmed, then closing asks nothing, nothing more of it is sent, and the share page says nothing of it (REQ-PRO-021, REQ-SAV-008, REQ-SAV-007)', async ({
+  test('a story deleted from My submissions takes its unsaved words with it: kept until the deletion is confirmed, then closing asks nothing, nothing more of it is sent, and the share page says nothing of it (REQ-PRO-021, REQ-SAV-008, REQ-SAV-007)', async ({
     page,
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    const saves = await unsavedThenProfile(page);
+    const saves = await unsavedThenSubmissions(page);
     let release = () => undefined as void;
     const released = new Promise<void>((r) => (release = r));
     let deletes = 0;
@@ -3497,12 +3497,12 @@ test.describe('behaviour', () => {
     ['a 304', 304, ''],
     ['a 404', 404, ''],
   ] as const) {
-    test(`deleting a story from the profile, answered with ${answer} while it is still there, says it didn’t work and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)`, async ({
+    test(`deleting a story from My submissions, answered with ${answer} while it is still there, says it didn’t work and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)`, async ({
       page,
       request,
     }) => {
       const me = await person(page, request, SIGNED_UP);
-      await unsavedThenProfile(page);
+      await unsavedThenSubmissions(page);
       await answerDeletes(page, status, body);
       await deleteDraft(page);
       await expect(page.getByRole('main').getByRole('alert')).toContainText(
@@ -3516,12 +3516,12 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('deleting a story from the profile that is already gone, when the list can’t be read again: nothing is said to be deleted, and its unsaved words stay (REQ-PRO-021, REQ-SAV-008)', async ({
+  test('deleting a story from My submissions that is already gone, when the list can’t be read again: nothing is said to be deleted, and its unsaved words stay (REQ-PRO-021, REQ-SAV-008)', async ({
     page,
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    await unsavedThenProfile(page);
+    await unsavedThenSubmissions(page);
     await me.deleteElsewhere((await me.stories())[0]);
     const list = `${STUB_USER_URL}/v1/account/stories?**`;
     await page.route(list, (route) => route.abort('connectionrefused'));
@@ -3537,12 +3537,12 @@ test.describe('behaviour', () => {
     expect(await unsavedLeft(page)).toBe(true);
   });
 
-  test('deleting a story from the profile that another device deleted first says it is deleted, and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)', async ({
+  test('deleting a story from My submissions that another device deleted first says it is deleted, and keeps its unsaved words (REQ-PRO-021, REQ-SAV-008)', async ({
     page,
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    await unsavedThenProfile(page);
+    await unsavedThenSubmissions(page);
     await me.deleteElsewhere((await me.stories())[0]);
     await deleteDraft(page);
     await expect(page.locator('[data-notice]')).toContainText(
@@ -3579,7 +3579,7 @@ test.describe('behaviour', () => {
       request,
     }) => {
       const me = await person(page, request, SIGNED_UP);
-      await unsavedThenProfile(page);
+      await unsavedThenSubmissions(page);
       await wrongly(page, ONE_STORY, 'GET', wrong((await me.stories())[0]));
       await page.goBack();
       await expect(page.getByRole('main').getByRole('alert')).toHaveText(
@@ -3654,8 +3654,13 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    await unsavedThenProfile(page);
+    await unsavedThenSubmissions(page);
     await wrongly(page, '/v1/account', 'DELETE', { ok: true });
+    // The account menu may still be open from the way here.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Account:/ }).click();
+    await page.getByRole('link', { name: 'My profile' }).click();
+    await expect(page).toHaveURL(/\/account$/);
     const card = page.locator('[data-delete-account]');
     await card.getByRole('button', { name: 'Delete my account' }).click();
     await card.getByLabel('Type delete to confirm').fill('delete');
@@ -3677,7 +3682,7 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await person(page, request, SIGNED_UP);
-    const saves = await unsavedThenProfile(page);
+    const saves = await unsavedThenSubmissions(page);
     await me.deleteElsewhere((await me.stories())[0]);
     await backOnline(page);
     await expect.poll(() => saves).toEqual([404]);
@@ -3758,9 +3763,9 @@ test.describe('behaviour', () => {
       await expect(page.locator('[data-unsent]')).toBeVisible();
       await stillKept();
 
-      // Deleted from the profile, which our server doesn't confirm.
+      // Deleted from My submissions, which our server doesn't confirm.
       await page.getByRole('button', { name: /^Account:/ }).click();
-      await page.getByRole('link', { name: 'My profile' }).click();
+      await page.getByRole('link', { name: 'My submissions' }).click();
       await page.getByRole('button', { name: 'Delete', exact: true }).click();
       await page.getByRole('button', { name: 'Delete draft' }).click();
       await answered('DELETE', 1);
@@ -3792,7 +3797,7 @@ test.describe('behaviour', () => {
     });
   }
 
-  test('“My profile” in the account menu while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({
+  test('“My submissions” in the account menu while words aren’t saved yet asks nothing (REQ-SAV-008)', async ({
     page,
     request,
   }) => {
@@ -3817,8 +3822,8 @@ test.describe('behaviour', () => {
       void d.dismiss();
     });
     await page.getByRole('button', { name: /^Account:/ }).click();
-    await page.getByRole('link', { name: 'My profile' }).click();
-    await expect(page).toHaveURL(/\/account$/);
+    await page.getByRole('link', { name: 'My submissions' }).click();
+    await expect(page).toHaveURL(/\/my-submissions$/);
     expect(asked).toBe(false);
   });
 
@@ -3840,7 +3845,7 @@ test.describe('behaviour', () => {
     await expect(field(page, 'Title')).toHaveValue('Only a title');
   });
 
-  test('a draft put away by “Share my …” unsent, then deleted from the profile: the share page no longer offers to send it, and closing asks nothing (REQ-PRO-021, REQ-SHR-170, REQ-SAV-008)', async ({
+  test('a draft put away by “Share my …” unsent, then deleted from My submissions: the share page no longer offers to send it, and closing asks nothing (REQ-PRO-021, REQ-SHR-170, REQ-SAV-008)', async ({
     page,
     request,
   }) => {
@@ -3882,7 +3887,7 @@ test.describe('behaviour', () => {
     await expect(notice).toBeVisible();
 
     await page.getByRole('button', { name: /^Account:/ }).click();
-    await page.getByRole('link', { name: 'My profile' }).click();
+    await page.getByRole('link', { name: 'My submissions' }).click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Delete draft' }).click();
     await expect(page.locator('[data-notice]')).toContainText(
@@ -4671,7 +4676,7 @@ test.describe('behaviour', () => {
           title: 'Other tab',
         });
       } else {
-        await expect(page).toHaveURL(/\/account/);
+        await expect(page).toHaveURL(/\/my-submissions$/);
         expect((await me.stories())[0]).toMatchObject({
           status: 'editing',
           title: 'Almost there',

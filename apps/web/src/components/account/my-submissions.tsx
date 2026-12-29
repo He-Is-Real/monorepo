@@ -6,14 +6,7 @@ import { plainProblem } from '@/components/errors/problem';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
-import {
-  Button,
-  headingVariants,
-  Notice,
-  Quiet,
-  Text,
-  TextLink,
-} from '@heisreal/web-ui';
+import { Button, Notice, Quiet, Text, TextLink } from '@heisreal/web-ui';
 import {
   type ApiUser,
   ApiUserProblem,
@@ -22,6 +15,7 @@ import {
 } from '@/lib/api-user';
 import type { FileLimits } from '@/components/share/media-file';
 import type { SubmissionLimits } from '@/components/share/share-api';
+import { PageHeader } from '@/components/page/page-header';
 import { forgetStory } from '@/components/share/draft-storage';
 import { signInHref } from '@/lib/return-path';
 import { TRY_AGAIN_LATER } from '@/lib/try-again-later';
@@ -86,9 +80,10 @@ async function readAll(api: ApiUser): Promise<MyStoryRow[]> {
  * Delete any of them after one "This can't be undone" question; and whether the person
  * allowed it to be shared on social media (plan 4e: chosen once, at the end of its upload; read
  * only here).
- * Filled in by the browser from api-user, with its space kept while it loads.
+ * Filled in by the browser from api-user, with its space kept while it loads. It brings the page's
+ * title, which takes the focus after a delete; `children` go under it.
  */
-export function MySubmissions() {
+export function MySubmissions({ children }: { children?: React.ReactNode }) {
   const own = useOwnData(readMine);
   const { notice, say } = useOwnNotice<string>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -148,7 +143,7 @@ export function MySubmissions() {
   if (state.status === 'signed-out') {
     body = (
       <Text size="inherit" tone="quiet">
-        <TextLink href={signInHref('/account')} touch>
+        <TextLink href={signInHref('/my-submissions')} touch>
           Sign in
         </TextLink>{' '}
         to see the stories you’ve shared.
@@ -201,20 +196,14 @@ export function MySubmissions() {
   }
 
   return (
-    <section aria-labelledby="my-submissions" className="mb-12">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        {/* Heading's look on the h2 itself: focus moves to it (a ref). */}
-        <h2
-          id="my-submissions"
-          ref={heading}
-          tabIndex={-1}
-          className={headingVariants({
-            size: 'section',
-            className: 'outline-none',
-          })}
-        >
-          My submissions
-        </h2>
+    <>
+      <PageHeader
+        title="My submissions"
+        titleRef={heading}
+        lead="Every story you’ve started or shared. Only you can see this page."
+      />
+      {children}
+      <div className="mb-6 text-center">
         <Button asChild variant="outline" wrap>
           <Link href="/share">New story</Link>
         </Button>
@@ -228,6 +217,6 @@ export function MySubmissions() {
         )}
       </div>
       {body}
-    </section>
+    </>
   );
 }

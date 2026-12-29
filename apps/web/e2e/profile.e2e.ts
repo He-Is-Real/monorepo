@@ -25,13 +25,14 @@ import {
   WEB_SIGNED_IN_URL,
 } from './servers';
 
-// My profile (M2 plan PR 8), on the signed-in server against the stub api-user
+// My submissions and My profile (M2 plan PR 8), on the signed-in server against the stub api-user
 // (stub-api-user.mjs, checked against api-user.yaml in contract.e2e.ts). Each test is its own
 // person, seeded in the stub. The real api-user and database behind these answers (what may be
 // edited or deleted, and that a delete reaches every copy) is
 // apps/api-user/integration/my-stories.int-spec.ts.
 
 const PROFILE = `${WEB_SIGNED_IN_URL}/account`;
+const SUBMISSIONS = `${WEB_SIGNED_IN_URL}/my-submissions`;
 const FEEDBACK =
   'Thank you for sharing this. We felt it needs a little more about what changed for you.';
 const TAKE_DOWN_REASON =
@@ -167,7 +168,7 @@ test.describe('behaviour', () => {
     );
   });
 
-  test('from the account menu: every status, its feedback and what each one offers (REQ-PRO-001, REQ-PRO-002, REQ-PRO-004, REQ-PRO-005, REQ-PRO-006, REQ-MOD-058)', async ({
+  test('from the account menu: every status, its feedback and what each one offers (REQ-PRO-044, REQ-PRO-046, REQ-PRO-001, REQ-PRO-002, REQ-PRO-004, REQ-PRO-005, REQ-PRO-006, REQ-MOD-058)', async ({
     page,
     request,
   }) => {
@@ -177,8 +178,22 @@ test.describe('behaviour', () => {
     });
     await page.goto(`${WEB_SIGNED_IN_URL}/about`);
     await page.getByRole('button', { name: /^Account: / }).click();
-    await page.getByRole('link', { name: 'My profile' }).click();
-    await expect(page).toHaveURL(PROFILE);
+    // Both of the person's pages, on a phone and a desktop.
+    await expect(page.getByRole('dialog').getByRole('link')).toHaveText([
+      'My submissions',
+      'My profile',
+    ]);
+    await expect(
+      page.getByRole('dialog').getByRole('link').locator('svg'),
+    ).toHaveCount(2);
+    await page.getByRole('link', { name: 'My submissions' }).click();
+    await expect(page).toHaveURL(SUBMISSIONS);
+    await expect(
+      page.getByRole('heading', { name: 'My submissions' }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'My submissions' }),
+    ).toBeVisible();
     await expect(page.locator('[data-submission]')).toHaveCount(8);
     await expectWholeWords(page, 'My submissions');
 
@@ -272,6 +287,59 @@ test.describe('behaviour', () => {
     ).toHaveAttribute('href', '/account/stories/s_pending/preview');
   });
 
+  test('My profile lists no stories, and leads to My submissions; an old link to the list there goes to it (REQ-PRO-045, REQ-PRO-047)', async ({
+    page,
+    request,
+  }) => {
+    await person(page, request, { testimony: 3, stories: EVERY_STATUS });
+    let listed = 0;
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname === '/v1/account/stories') listed++;
+    });
+    await page.goto(PROFILE);
+    // Known to be signed in, so a list would be on its way.
+    await expect(
+      page.getByRole('button', { name: 'Download my data' }),
+    ).toBeEnabled();
+    await expect(page.getByRole('main').getByRole('heading')).toHaveText([
+      'My profile',
+      'Your account',
+      'Your data',
+      'Download my data',
+      'Delete my account',
+      'Danger zone',
+    ]);
+    await expect(page.getByRole('main')).not.toContainText('Your stories');
+    expect(listed).toBe(0);
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'My submissions' })
+      .click();
+    await expect(page).toHaveURL(SUBMISSIONS);
+    await expect(page.locator('[data-submission]')).toHaveCount(8);
+
+    await page.goto('about:blank');
+    await page.goto(`${PROFILE}#my-submissions`);
+    await expect(page).toHaveURL(SUBMISSIONS);
+    await expect(page.locator('[data-submission]')).toHaveCount(8);
+  });
+
+  // Asked for as the server sends it: the browser fills in the person's stories afterwards.
+  // Chromium with JavaScript turned off by Playwright still parses <noscript> as script-on.
+  test('My submissions is never cached or indexed, and says it needs JavaScript (REQ-PRO-044)', async ({
+    request,
+  }) => {
+    const res = await request.get(SUBMISSIONS);
+    expect(res.status()).toBe(200);
+    expect(res.headers()['cache-control']).toMatch(/no-store/);
+    const html = await res.text();
+    expect(html).toMatch(/<title>My submissions[^<]*<\/title>/);
+    expect(html).toMatch(/<meta name="robots" content="noindex/);
+    expect(html).toMatch(
+      /<noscript>[^]*?Your submissions need JavaScript[^]*?<\/noscript>/,
+    );
+  });
+
   /** One story sent back with a file too long, and one with a file too big. */
   const overLimit = (more: Record<string, unknown> = {}) =>
     (
@@ -303,7 +371,7 @@ test.describe('behaviour', () => {
       trusted: true,
       stories: overLimit(),
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     await expect(
       row(page, 'Long video').locator('[data-media-problem]'),
     ).toHaveText(
@@ -324,7 +392,7 @@ test.describe('behaviour', () => {
     await page.route('**/v1/account/limits', (route) =>
       route.fulfill({ status: 503, json: {} }),
     );
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     await expect(
       row(page, 'Long video').locator('[data-media-problem]'),
     ).toHaveText(
@@ -345,7 +413,7 @@ test.describe('behaviour', () => {
       testimony: 3,
       stories: overLimit({ rejectionFeedback: FEEDBACK }),
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const story = row(page, 'Long video');
     await expect(story.locator('[data-feedback]')).toContainText(FEEDBACK);
     await expect(story.locator('[data-media-problem]')).toContainText(
@@ -449,7 +517,7 @@ test.describe('behaviour', () => {
         },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const video = row(page, 'Unusable video');
     await expect(video.locator('[data-status]')).toHaveText('Needs a new file');
     await expect(video.locator('[data-media-problem]')).toHaveText(
@@ -578,7 +646,7 @@ test.describe('behaviour', () => {
         })
       ).status(),
     ).toBe(204);
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     // Plan 4e: a story's sharing consent is shown, read only (it can't be withdrawn).
     await expect(
       row(page, 'Only mine').locator('[data-shared-on-social]'),
@@ -586,6 +654,7 @@ test.describe('behaviour', () => {
       'You allowed us to share it on social media (on 31 Oct 2026).',
     );
     await expect(page.locator('[data-shared-on-social]')).toHaveCount(1);
+    await page.goto(PROFILE);
     const card = page.locator('[data-download-data]');
     const saving = page.waitForEvent('download');
     await card.getByRole('button', { name: 'Download my data' }).click();
@@ -665,7 +734,7 @@ test.describe('behaviour', () => {
         },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const story = row(page, 'Live one');
     await story.getByRole('button', { name: 'Edit' }).click();
     await expect(story.locator('[data-confirm]')).toContainText(
@@ -678,8 +747,8 @@ test.describe('behaviour', () => {
     await story.getByRole('button', { name: 'Edit story' }).click();
     await expect(page).toHaveURL(/\/share\?draft=p1$/);
     expect(await me.stories()).toEqual([['p1', 'editing']]);
-    // Back on the profile, it is being edited: continue it, or delete it.
-    await page.goto(PROFILE);
+    // Back on My submissions, it is being edited: continue it, or delete it.
+    await page.goto(SUBMISSIONS);
     await expect(row(page, 'Live one').locator('[data-status]')).toHaveText(
       'Being edited',
     );
@@ -700,7 +769,7 @@ test.describe('behaviour', () => {
         },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     await row(page, 'Waiting one')
       .getByRole('button', { name: 'Edit' })
       .click();
@@ -723,7 +792,7 @@ test.describe('behaviour', () => {
         },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const story = row(page, 'Live one');
     await story.getByRole('button', { name: 'Delete' }).click();
     const step = story.getByRole('alertdialog');
@@ -749,7 +818,7 @@ test.describe('behaviour', () => {
         { id: 'd2', title: 'Delete me' },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const keep = row(page, 'Keep me');
     await keep.getByRole('button', { name: 'Delete' }).click();
     await keep.getByRole('button', { name: 'Keep it' }).click();
@@ -778,7 +847,7 @@ test.describe('behaviour', () => {
     const me = await person(page, request, {
       stories: [{ id: 'k1', title: 'Keep me' }],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const story = row(page, 'Keep me');
     // In the Danger zone, opened from the keyboard.
     await story.getByRole('button', { name: 'Delete' }).focus();
@@ -812,7 +881,7 @@ test.describe('behaviour', () => {
         { id: 'o2', title: 'Gone later' },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const first = row(page, 'Gone first');
     await first.getByRole('button', { name: 'Delete' }).click();
     await first.getByRole('button', { name: 'Delete draft' }).click();
@@ -856,7 +925,7 @@ test.describe('behaviour', () => {
       testimony: 3,
       stories: [{ id: 'c1', title: 'Busy one' }],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     const story = row(page, 'Busy one');
     await story.getByRole('button', { name: 'Delete' }).click();
     // Another tab edits it meanwhile, so the stub refuses the page's version (412).
@@ -880,9 +949,13 @@ test.describe('behaviour', () => {
         { id: 't1', status: 'approved', title: 'Live one', slug: 'live-one' },
       ],
     });
-    await page.goto(PROFILE);
+    await page.goto(SUBMISSIONS);
     await expect(
       row(page, 'Live one').getByRole('button', { name: 'Edit' }),
+    ).toBeVisible();
+    await page.goto(PROFILE);
+    await expect(
+      page.locator('[data-delete-account]').getByRole('button'),
     ).toBeVisible();
     // Plan 4e (8b P4): deleting the account is the withdrawal; no "take all my stories off the
     // site", and no account-wide sharing.
@@ -916,7 +989,9 @@ test.describe('behaviour', () => {
     });
     await page.goto(PROFILE);
     // Loaded (and so hydrated) before the keyboard starts.
-    await expect(page.locator('[data-submission]')).toHaveCount(1);
+    await expect(
+      page.getByRole('button', { name: 'Download my data' }),
+    ).toBeEnabled();
     const card = page.locator('[data-delete-account]');
     await card.getByRole('button', { name: 'Delete my account' }).focus();
     await page.keyboard.press('Enter');
@@ -952,8 +1027,8 @@ test.describe('behaviour', () => {
     });
     await page.goto(PROFILE);
     await expect(
-      page.getByText('You haven’t shared a story yet.', { exact: false }),
-    ).toBeVisible();
+      page.getByRole('button', { name: 'Download my data' }),
+    ).toBeEnabled();
     const card = page.locator('[data-delete-account]');
     await card.getByRole('button', { name: 'Delete my account' }).click();
     await card.getByLabel('Type delete to confirm').fill('delete');
@@ -972,7 +1047,7 @@ for (const scheme of ['light', 'dark'] as const) {
   test.describe(`${scheme} scheme`, () => {
     test.use({ colorScheme: scheme });
 
-    test('My profile fits the screen with long titles and feedback, with 44 px targets', async ({
+    test('My submissions and My profile fit the screen with long titles and feedback, with 44 px targets', async ({
       page,
       request,
     }, info) => {
@@ -994,7 +1069,7 @@ for (const scheme of ['light', 'dark'] as const) {
             : {}),
         })),
       });
-      await page.goto(PROFILE);
+      await page.goto(SUBMISSIONS);
       await expect(page.locator('[data-submission]')).toHaveCount(8);
       await expect(page.locator('[data-shared-on-social]')).toBeVisible();
       // Open one confirmation too: it's part of the page someone sees.
@@ -1002,6 +1077,13 @@ for (const scheme of ['light', 'dark'] as const) {
         .locator('[data-submission="draft"]')
         .getByRole('button', { name: 'Delete' })
         .click();
+      await expectNoHorizontalOverflow(page);
+      await expectAllTargets(page);
+      await shots(page, info.project.name, scheme, 'my-submissions', {
+        signedIn: true,
+      });
+
+      await page.goto(PROFILE);
       await page
         .locator('[data-delete-account]')
         .getByRole('button', { name: 'Delete my account' })
@@ -1015,26 +1097,30 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
-// Signed out, My profile and an own story's preview each ask people to sign in; that link
+// Signed out, My submissions, My profile and an own story's preview each ask people to sign in; that link
 // starts a short line but is still a 44 px target (Codex, PR 273).
-test('signed out: My profile and a preview ask to sign in, with 44 px targets', async ({
+test('signed out: My submissions, My profile and a preview ask to sign in and come back, with 44 px targets (REQ-PRO-044)', async ({
   page,
 }) => {
   for (const [path, words] of [
-    ['/account', /to see the stories you’ve shared/],
+    ['/my-submissions', /to see the stories you’ve shared/],
+    ['/account', /to see your profile/],
     ['/account/stories/v1/preview', /to see your story’s preview/],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('main').getByText(words)).toBeVisible();
     await expect(
       page.getByRole('main').getByRole('link', { name: 'Sign in' }),
-    ).toBeVisible();
+    ).toHaveAttribute(
+      'href',
+      `/sign-in?redirect_url=${encodeURIComponent(path)}`,
+    );
     await expectNoHorizontalOverflow(page);
     await expectAllTargets(page);
   }
 });
 
-test('200% text on the smallest phone: My profile still fits', async ({
+test('200% text on the smallest phone: My submissions and My profile still fit', async ({
   page,
   request,
 }, info) => {
@@ -1046,7 +1132,10 @@ test('200% text on the smallest phone: My profile still fits', async ({
       title: `${s.title}: ${LONG}`,
     })),
   });
-  await page.goto(PROFILE);
+  await page.goto(SUBMISSIONS);
   await expect(page.locator('[data-submission]')).toHaveCount(8);
+  await expectNoHorizontalOverflow(page);
+  await page.goto(PROFILE);
+  await expect(page.locator('[data-delete-account]')).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });

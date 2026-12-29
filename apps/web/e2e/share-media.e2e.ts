@@ -815,7 +815,7 @@ test.describe('behaviour', () => {
       .setInputFiles(clip(info.outputPath('spoken.mp3')));
     await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
     await page.getByRole('button', { name: 'Save Draft and Exit' }).click();
-    await expect(page).toHaveURL(/\/account/);
+    await expect(page).toHaveURL(/\/my-submissions$/);
     // A link, so the page keeps what it had (Next keeps a page's state between visits).
     await page.getByRole('link', { name: 'New story' }).click();
     await expect(
