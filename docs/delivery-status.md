@@ -34,9 +34,10 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A set of made-up test stories that can be reset at any time</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Last check</td><td>100%</td><td>People sign up, agree to the terms and share their own story</td></tr>
-<tr><td colspan="4"><details><summary>30 done</summary><table>
+<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>People sign up, agree to the terms and share their own story</td></tr>
+<tr><td colspan="4"><details><summary>1 to do and 30 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
+<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
 <tr><td>The terms and consent texts stay folded until opened</td><td nowrap>✅ Done</td></tr>
@@ -102,12 +103,13 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Donate page with one-off and monthly giving (Stripe test mode)</td><td nowrap>✅ Done</td></tr>
 <tr><td>My profile links monthly donors to Stripe to change or stop their gift</td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Admin dashboard</b></td><td nowrap>⚪ Not started</td><td>0%</td><td>One place for admins to run the site</td></tr>
-<tr><td colspan="4"><details><summary>3 to do</summary><table>
+<tr><td nowrap><b>Admin dashboard</b></td><td nowrap>🟡 Being built</td><td>25%</td><td>One place for admins to run the site</td></tr>
+<tr><td colspan="4"><details><summary>3 to do and 1 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
 <tr><td>The admin dashboard</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A view of background jobs for admins</td><td nowrap>⚪ To do</td></tr>
 <tr><td>A button to try a failed background job again</td><td nowrap>⚪ To do</td></tr>
+<tr><td><i>1 behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Transcription</b></td><td nowrap>✅ Done</td><td>100%</td><td>Transcripts and captions made automatically</td></tr>
 <tr><td colspan="4"><details><summary>8 done</summary><table>
