@@ -139,7 +139,7 @@ export const GROUPS: (Titled | { title: string; sections: Titled[] })[] = [
       },
       {
         title: 'Uploads',
-        note: 'How long someone has to send the file once the upload starts, not how long it plays. A file can be replaced until 10 minutes plus that time after its upload began, so moderators wait that long before approving.',
+        note: 'How long someone has to send the file once the upload starts, not how long it plays. Moderators can approve a story only 10 minutes plus that time after its last upload link was given out, in case a file is still arriving.',
         fields: [
           {
             field: 'videoMaxUploadSeconds',

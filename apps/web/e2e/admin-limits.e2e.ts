@@ -406,9 +406,17 @@ test.describe('/admin/limits', () => {
       page.getByLabel('Time allowed to upload a picture'),
     ).toHaveAccessibleDescription(/^Allowed 10–590 .*200 bytes a second/);
 
+    // With a wrong value in each section, a refused Save goes to the first one on the page.
+    const upload = page.getByLabel('Time allowed to upload a video');
+    const playing = page.getByLabel('Longest playing time, video or audio');
+    await upload.fill('600');
+    await playing.fill('999');
+    await saveButton(page).click();
+    await expect(playing).toBeFocused();
+
     // The save bar and the confirmation name each limit in full, in the page's order.
-    await page.getByLabel('Time allowed to upload a video').fill('580');
-    await page.getByLabel('Longest playing time, video or audio').fill('20');
+    await upload.fill('580');
+    await playing.fill('20');
     await expect(
       saveBar(page).getByRole('listitem', { includeHidden: true }),
     ).toHaveText([

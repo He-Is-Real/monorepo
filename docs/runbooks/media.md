@@ -550,7 +550,7 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 (erasure, the 7-day tidy-up), and an ended job 30 days after it ended (the nightly
 `old-media-jobs` chore).
 
-While a story's file could still be replaced through its upload link (until its row's
+While a story's file could still arrive through its upload link (until its row's
 `reviewableFrom`: the link's start, 10 minutes, and the format's upload time on /admin/limits;
 about 10 hours for a video, 2 h 10 min for audio and 4 h 40 min for a picture by default, MA4 D),
 or one of its files' jobs is open, a moderator can't approve it
