@@ -1751,10 +1751,10 @@ function myDataOf(s, token, mine, clerkUserId) {
             ? `http://localhost/stories/${rest.slug}`
             : null,
         onSiteNow: st.status === 'approved',
-        media: media.map((m) => ({
+        // The export has no player link (`playbackUrl`), only the MP4 one.
+        media: media.map(({ playbackUrl: _l, ...m }) => ({
           ...m,
           bunnyVideoId: st.videoId,
-          playbackUrl: `https://player.mediadelivery.net/embed/1/${st.videoId}?token=stub&expires=1`,
           mp4Url: `https://vz-stub.b-cdn.net/${st.videoId}/play_720p.mp4?token=HS256-stub&expires=1`,
         })),
         // The story's status history; a story sent back has its moderator's entry.

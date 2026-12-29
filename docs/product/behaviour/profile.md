@@ -43,13 +43,14 @@ Next id: REQ-PRO-039
 
 - **REQ-PRO-028** Download my data gives one file of everything we hold about the Signed-in person, explained in plain words: their stories in every status, what they agreed to and when, their hearts, their limits, their recent submissions and uploads and their sign-in details from the sign-in service. [RQ-52]
 - **REQ-PRO-037** The file is structured JSON, and every link in it is a full link made when the file is built, so nobody has to piece the data together. [RQ-52]
-- **REQ-PRO-038** Each of the person's stories and each story they hearted comes with the full link to its page on the site while that story is public, and each uploaded video or audio file with a video host id comes with a link to play it at the video host. [XL-2026-11-28]
+- **REQ-PRO-038** Each of the person's stories and each story they hearted comes with the full link to its page on the site while that story is public. A video or audio file's only link is its MP4 link (REQ-PRO-033), with its story and not under uploads. [ASF2]
+  Why: the video host's player refuses a link opened outside a web page.
 - **REQ-PRO-029** The file holds each story's whole status history: their own sends and edits, moderators' decisions with their comments, signed as REQ-MOD-016 says, never with who made them, and the site's own hides and shows while a video can't play. [R6]
 - **REQ-PRO-030** On their own sends, the file holds the IP address they sent from while it is still kept. [BL-4]
 - **REQ-PRO-031** On their own sends, the file holds the email they sent it with. [EM-1]
 - **REQ-PRO-032** Videos, audio and pictures come as links that last 7 days, in dev and production. [G16]
   Why: this is the named exception to the one-hour rule for links to files that aren't public (REQ-ACS-018).
-- **REQ-PRO-033** Each video or audio item also has a link to download it as an MP4 file, a copy the video host makes when it encodes the video, not the original upload the video host keeps. [J-2026-11-06-PRO]
+- **REQ-PRO-033** Each story's video or audio has a link to download it as an MP4 file, a copy the video host makes when it encodes the video, not the original upload the video host keeps. [J-2026-11-06-PRO]
 - **REQ-PRO-034** A video encoded before MP4 copies were turned on has no MP4 copy, and the file says so. [J-2026-11-06-PRO]
 - **REQ-PRO-035** The file says what it leaves out: who moderated, the sign-in service's sessions and devices, and anyone else's data. [RQ-53]
 - **REQ-PRO-036** When the sign-in service, or the video host asked which MP4 copies the person's videos have, can't answer, there is no file rather than a partial one. [RQ-54]
