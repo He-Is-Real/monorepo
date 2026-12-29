@@ -1014,6 +1014,109 @@ describe('housekeeping: media jobs', () => {
     expect(nights).toBe(3);
   });
 
+  describe('the nightly re-check, one file at a time', () => {
+    /** A waiting story whose file is still being processed, its check ended `ago`. */
+    const stranded = async (outcome: string, ago: string) => {
+      const j = await openJob();
+      await run(
+        pat,
+        `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'sent' }`,
+        { story: j.story },
+      );
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video) SET processing = 'processing'`,
+        { video: j.video },
+      );
+      await ended(j.job, outcome, ago);
+      return j;
+    };
+    const openCheck = async (video: string) =>
+      (
+        await rows<string>(
+          migrator,
+          `SELECT VALUE <string> record::id(id) FROM mediaJob
+             WHERE file = type::record('storyFile', $video) AND doneAt = NONE`,
+          { video },
+        )
+      )[0];
+    /** Housekeeping's login, with `step` run once between finding the files and opening a check. */
+    const stepBeforeOpening = (step: () => Promise<unknown>) => {
+      let done = false;
+      return {
+        query: (sql: string, vars?: Record<string, unknown>) => ({
+          json: () => ({
+            responses: async () => {
+              if (!done && sql.includes('fn::media::queue_job')) {
+                done = true;
+                await step();
+              }
+              return housekeeping.query(sql, vars).json().responses();
+            },
+          }),
+        }),
+      } as unknown as Surreal;
+    };
+    const lastIds = () => lastLog('media-retry')?.['ids'];
+    afterEach(async () => {
+      // Nothing left due for the next test.
+      await run(
+        migrator,
+        `UPDATE storyFile SET processing = 'ready', thumbnailPath = 'x/thumbnail.jpg',
+           width = 1920, height = 1080, lengthSeconds = 60 WHERE processing = 'processing'`,
+      );
+    });
+
+    it.each(['applied', 'gave_up'])(
+      'opens no check once the owner has started editing, or another check has just answered (last one: %s) (REQ-MOD-107, REQ-MOD-168)',
+      async (outcome) => {
+        const edited = await stranded(outcome, '5h');
+        const db = stepBeforeOpening(() =>
+          run(
+            pat,
+            `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'editStarted' }`,
+            { story: edited.story },
+          ),
+        );
+        expect(await sweep(RUNS.nightly, { db })).toBe(0);
+        expect(await openCheck(edited.video)).toBeUndefined();
+        expect(lastIds()).toEqual([]);
+
+        const answered = await stranded(outcome, '5h');
+        const meanwhile = stepBeforeOpening(async () => {
+          const [{ job: id }] = await rows<{ job: string }>(
+            apiUser,
+            `RETURN fn::media::queue_job(type::record('storyFile', $video), 'check', 'bunny_finished')`,
+            { video: answered.video },
+          );
+          await ended(id, 'applied');
+        });
+        expect(await sweep(RUNS.nightly, { db: meanwhile })).toBe(0);
+        expect(await openCheck(answered.video)).toBeUndefined();
+        expect(lastIds()).toEqual([]);
+      },
+    );
+
+    it('takes the file asked about longest ago first, so none waits behind older ones for ever (REQ-MOD-168)', async () => {
+      const older = await stranded('applied', '6h');
+      const newer = await stranded('applied', '5h');
+      const turns: unknown[] = [];
+      for (let night = 0; night < 4; night++) {
+        expect(await sweep(RUNS.nightly, { maxDeletions: 1 })).toBe(0);
+        const [video] = lastIds() as string[];
+        turns.push(video);
+        // Still encoding: older than the other file's next turn, but asked about later.
+        await ended(await openCheck(video), 'applied', `${290 - night * 10}m`);
+      }
+      expect(turns).toEqual([
+        older.video,
+        newer.video,
+        older.video,
+        newer.video,
+      ]);
+    });
+  });
+
   // Joel, 2026-11-14: the same nightly retry for a published story the site took off itself
   // while its file isn't ready; never for one a moderator hid. After 3 nights it stays off.
   it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid (REQ-MOD-109)', async () => {

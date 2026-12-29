@@ -148,10 +148,14 @@ describe('a video’s own thumbnail', () => {
   const ready = async (
     story: string,
     video: string,
-    { job, seconds = 60 }: { job?: string; seconds?: number } = {},
+    {
+      job,
+      seconds = 60,
+      db = workflow,
+    }: { job?: string; seconds?: number; db?: Surreal } = {},
   ) =>
     answerReady(
-      workflow,
+      db,
       bunny,
       job ?? (await notice(video)),
       video,
@@ -412,6 +416,50 @@ describe('a video’s own thumbnail', () => {
       expect(stream.pictures).toEqual(second ? [first, second] : [first]);
     },
   );
+
+  it('Bunny fails to bring its own frame back: that counts as a failure of the job (REQ-SHR-183)', async () => {
+    const { story, video } = await newStory();
+    await addPicture(story);
+    await submit(pat, story);
+    await ready(story, video);
+    await edit(pat, story);
+    await removePicture(story);
+    await submit(pat, story);
+    const id = await notice(video);
+    stream.mode = 'refuse';
+    expect(await ready(story, video, { job: id })).toEqual({ retry: true });
+    expect(stream.pictures.at(-1)).toBe(FRAME);
+    expect(await job(id)).toEqual({
+      failures: 1,
+      lastError: 'bunny_unreachable',
+    });
+  });
+
+  it('the picture changes just as its failure is written: that failure is not counted either (REQ-SHR-185)', async () => {
+    const { story, video } = await newStory();
+    await addPicture(story);
+    await submit(pat, story);
+    const id = await notice(video);
+    stream.mode = 'refuse';
+    let second = '';
+    const db = {
+      query: (sql: string, vars?: Record<string, unknown>) => ({
+        json: () => ({
+          responses: async () => {
+            if (!second && sql.includes('failures = $n')) {
+              await edit(pat, story);
+              second = await addPicture(story);
+              await submit(pat, story);
+            }
+            return workflow.query(sql, vars).json().responses();
+          },
+        }),
+      }),
+    } as unknown as Surreal;
+    expect(await ready(story, video, { job: id, db })).toEqual({ retry: true });
+    expect(second).not.toBe('');
+    expect(await job(id)).toEqual({ failures: 0 });
+  });
 
   it('a job gives up after the third failure, and a later check sets the thumbnail (REQ-SHR-183)', async () => {
     const { story, video } = await newStory();

@@ -501,17 +501,20 @@ export async function answerReady(
 ): Promise<AnswerResult | FailureReply> {
   try {
     const shown = await pictureFor(db, bunny, job, video, answer, arrivedAt);
+    if (shown && 'retry' in shown) return shown;
     return await answerJob(db, job, video, answer, arrivedAt, shown);
   } catch (err) {
     if (err instanceof PictureChanged || err instanceof PictureNotShown) {
       return { retry: true };
     }
-    if (!(err instanceof BunnyCallFailed)) throw err;
-    return failJob(db, job, video, err.code);
+    throw err;
   }
 }
 
-/** The picture to record with the answer, once Bunny shows it; undefined when none has to be. */
+/**
+ * The picture to record with the answer, once Bunny shows it; undefined when none has to be. When
+ * Bunny's call fails, the job's failure, counted only while the story still wants that picture.
+ */
 async function pictureFor(
   db: SurrealQueryable,
   bunny: Pick<WriterBunny, 'thumbnailName' | 'setPicture'> | null,
@@ -519,14 +522,12 @@ async function pictureFor(
   video: string,
   answer: Extract<WriterAnswer, { outcome: 'ready' }>,
   arrivedAt: string,
-): Promise<ShownPicture | undefined> {
-  const pictureNow = async () =>
-    (await runQuery(db, VIDEO_PICTURE_SQL, { video })).at(
-      -1,
-    ) as VideoPicture & { video: boolean };
+): Promise<ShownPicture | FailureReply | undefined> {
   const needed = () =>
     needsPicture(db, answerVars(job, video, answer, arrivedAt));
-  const now = await pictureNow();
+  const now = (await runQuery(db, VIDEO_PICTURE_SQL, { video })).at(
+    -1,
+  ) as VideoPicture & { video: boolean };
   if (!now.video || shownAlready(now, video, answer.thumbnailFileName)) {
     return undefined;
   }
@@ -537,12 +538,10 @@ async function pictureFor(
     return await showPicture(bunny, video, now);
   } catch (err) {
     if (!(err instanceof BunnyCallFailed)) throw err;
-    const { wanted } = await pictureNow();
-    // Another picture, another video, or a story being edited: that failure isn't this job's.
-    if ((wanted ?? null) !== (now.wanted ?? null) || !(await needed())) {
-      throw new PictureChanged();
-    }
-    throw err;
+    // Another video, or a story being edited: that failure isn't this job's. Nor is one over
+    // another picture, which the write that counts it checks.
+    if (!(await needed())) throw new PictureChanged();
+    return failJob(db, job, video, err.code, now.wanted ?? null);
   }
 }
 
@@ -596,6 +595,12 @@ const FAILURE_SQL = `BEGIN TRANSACTION;
   LET $j = (SELECT file, failures, doneAt, outcome FROM ONLY type::record('mediaJob', $job));
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
+  IF $overPicture = true {
+    LET $story = (SELECT VALUE story FROM ONLY $j.file);
+    LET $now = (SELECT mediaFile, image.file AS picture FROM ONLY $story);
+    LET $of = IF $pictureOf != NONE { type::record('storyFile', $pictureOf) };
+    IF $now.mediaFile != $j.file OR $now.picture != $of { THROW 'picture_changed' };
+  };
   LET $n = $j.failures + 1;
   LET $end = $n >= $max;
   IF $j.doneAt = NONE {
@@ -615,13 +620,16 @@ const FAILURE_SQL = `BEGIN TRANSACTION;
  * the job ends as gave_up, with why ({@link errorTypeOf}: always ours, never the file's; Part 1a),
  * and the worker marks it taken so the story's later jobs carry on. A
  * job that has already ended counts nothing more and is dropped. Refused with
- * {@link MediaJobWrongVideo} if `video` isn't the job's.
+ * {@link MediaJobWrongVideo} if `video` isn't the job's. `picture`: the picture Bunny was asked to
+ * show (null: its own frame), when that is what failed; once the story has another picture or
+ * video, nothing is counted and it throws {@link PictureChanged}.
  */
 export async function failJob(
   db: SurrealQueryable,
   job: string,
   video: string,
   code: string,
+  picture?: string | null,
 ): Promise<FailureReply> {
   return retryOnConflict(
     async () => {
@@ -631,6 +639,8 @@ export async function failJob(
         code,
         errorType: errorTypeOf(code),
         max: MAX_FAILURES,
+        overPicture: picture !== undefined,
+        pictureOf: picture ?? undefined,
       }).catch(refusal);
       const { ended, ...reply } = results[
         results.length - 2

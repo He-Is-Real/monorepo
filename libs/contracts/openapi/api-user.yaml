@@ -913,8 +913,8 @@ paths:
         `409` `media_not_uploaded` until it has (or after a failed upload), `409` `media_failed` if
         Bunny already says it couldn't read it, and `409` `media_over_limit` if it's bigger or longer
         than the limits in force now ("new rules apply to everyone", Joel 2026-10-30), from the
-        size and length the browser declared and Bunny's own length once there is one (for an audio
-        story, its recording's), or if this same file was already found too long. It doesn't wait for Bunny to read the
+        size and length the browser declared and the longest of Bunny's own length now and the one it gave
+        before (for an audio story, its recording's), or if this same file was already found too long. It doesn't wait for Bunny to read the
         file (Joel, 2026-12-29): a file found unreadable or too long afterwards sends the waiting
         story back (`StoryMine.unusableReason`). `503` `uploads_unavailable` when api-user
         can't reach Bunny's settings.
