@@ -81,6 +81,7 @@ import {
   StaleVersionException,
 } from './story-problems';
 import { type UploadTarget, Uploads } from './uploads';
+import { isAdmin, uploaderOf } from './upload-limits.store';
 import { parseUploadRequest } from './upload-request';
 import {
   BunnyWebhookModule,
@@ -250,8 +251,9 @@ export class StoriesController {
     @Res({ passthrough: true }) res: Response,
     @Headers('if-none-match') ifNoneMatch?: string,
   ): Promise<SubmissionLimits | undefined> {
+    const { role } = await this.people.authenticate(req);
     const limits = await this.people.run(req, ({ session }) =>
-      new StoryStore(session).limits(),
+      new StoryStore(session).limits(isAdmin(role)),
     );
     return this.collection(res, limits, ifNoneMatch);
   }
@@ -481,21 +483,29 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const idempotencyKey = parseIdempotencyKey(key);
     const input = parseUploadRequest(body);
+    const { role } = await this.people.authenticate(req);
     const target = await this.people
       .run(
         req,
         ({ session, user, deadline }) =>
-          this.uploads.request(session, user, sid, version, input, {
-            key: idempotencyKey,
-            deadline,
-            requestHash: requestHash([
-              'POST',
-              'upload-url',
-              sid,
-              version,
-              input,
-            ]),
-          }),
+          this.uploads.request(
+            session,
+            uploaderOf(user, role),
+            sid,
+            version,
+            input,
+            {
+              key: idempotencyKey,
+              deadline,
+              requestHash: requestHash([
+                'POST',
+                'upload-url',
+                sid,
+                version,
+                input,
+              ]),
+            },
+          ),
         // Creates and deletes videos at Bunny: a fresh pass, and a deadline for retries.
         'slow',
       )

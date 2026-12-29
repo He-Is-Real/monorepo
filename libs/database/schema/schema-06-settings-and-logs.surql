@@ -53,9 +53,9 @@ DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- ho
 --   themesMin / themesMax: how many themes a story needs when it is submitted (only then);
 --   openDraftsMax, submissionsPer7Days: the weekly and open-draft limits per person (overridable per person);
 --   uploadRequestsPerHour: new uploads (pictures too) per person in any rolling hour
---     (overridable; trusted too);
+--     (overridable; trusted too, never an Admin: fn::limits::effective);
 --   uploadsPer7Days: new video and audio files per person in any rolling 7 days, never pictures
---     (overridable; none if trusted; Joel, 2026-10-30);
+--     (overridable; none if trusted or an Admin; Joel, 2026-10-30);
 --   videoMaxBytes / audioMaxBytes / mediaMaxSeconds: one file's size and length (4 GB and
 --     500 MB, 15 minutes; trusted submitters get the hard ceilings, fn::settings::upload_ceilings).
 --   imageMaxBytes: one picture's file, as the browser prepared it (Joel, 2026-11-20: "admin

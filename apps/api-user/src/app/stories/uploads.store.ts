@@ -7,6 +7,7 @@ import {
 } from '@heisreal/database';
 import type { RecordId, SurrealQueryable } from 'surrealdb';
 import type { RecordedPicture } from './picture-check';
+import type { Uploader } from './upload-limits.store';
 import type { UploadLimits, UploadRequest } from './upload-request';
 
 /**
@@ -80,19 +81,6 @@ export class UploadsStore {
       'RETURN fn::upload::image_limits().maxBytes',
     )) as [number];
     return max;
-  }
-
-  /** When the person may next start an upload of `format`; undefined while they may now. */
-  async nextAllowedAt(
-    person: SurrealQueryable,
-    format: UploadRequest['format'],
-  ): Promise<string | undefined> {
-    const [at] = (await runQuery(
-      person,
-      'RETURN fn::upload::next_allowed_at($auth, $format)',
-      { format },
-    )) as [string | null | undefined];
-    return at ? new Date(at).toISOString() : undefined;
   }
 
   /**
@@ -222,10 +210,16 @@ export class UploadsStore {
 /** What a granted upload's row records, besides its file's id. */
 interface Grant {
   id: string;
-  person: RecordId;
+  uploader: Uploader;
   input: UploadRequest;
   version: number;
 }
+
+/** Who a grant's row is for; storyFile_attach reads `$uploaderIsAdmin` for the upload limits. */
+const uploaderVars = ({ user, isAdmin }: Uploader) => ({
+  person: user,
+  uploaderIsAdmin: isAdmin,
+});
 
 /**
  * A video or audio file's storyFile row, whose event attaches the video to the draft (and, for
@@ -244,7 +238,7 @@ export function videoGrant(videoId: string, g: Grant): PreparedCommand {
     vars: {
       video: videoId,
       id: g.id,
-      person: g.person,
+      ...uploaderVars(g.uploader),
       format: g.input.format,
       contentType: g.input.contentType,
       size: g.input.fileSizeBytes,
@@ -268,7 +262,7 @@ export function imageGrant(path: string, g: Grant): PreparedCommand {
     vars: {
       path,
       id: g.id,
-      person: g.person,
+      ...uploaderVars(g.uploader),
       contentType: g.input.contentType,
       size: g.input.fileSizeBytes,
       width: g.input.width,

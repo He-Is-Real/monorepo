@@ -132,12 +132,13 @@ describe('download my data', () => {
     path: string,
     who: string,
     init: RequestInit = {},
+    claims?: Record<string, unknown>,
   ) {
     const res = await fetch(`${url}${path}`, {
       ...init,
       method,
       headers: {
-        authorization: `Bearer ${clerk.token(`user_${who}`)}`,
+        authorization: `Bearer ${clerk.token(`user_${who}`, claims)}`,
         ...(init.headers as Record<string, string>),
       },
     });
@@ -765,6 +766,34 @@ describe('download my data', () => {
     } finally {
       bunnyApi.failing = false;
     }
+  });
+
+  it('says an Admin has no upload-count or hourly limit, and what an admin set for them all the same (REQ-SHR-190, REQ-PRO-028)', async () => {
+    await createPeople(t, { ada: 'user_ada' });
+    await run(
+      migrator,
+      `CREATE submitterLimits:ada SET user = user:ada, uploadRequestsPerHour = 7`,
+    );
+    const limits = async (claims?: Record<string, unknown>) =>
+      (await call('GET', '/v1/account/export', 'ada', {}, claims)).body.limits;
+    const admin = await limits({
+      role: 'Admin',
+      email: 'ada@heisreal.today',
+      email_verified: true,
+    });
+    expect(admin).toMatchObject({
+      overrides: { uploadRequestsPerHour: 7 },
+      effective: {
+        uploadRequestsPerHour: null,
+        uploadsPer7Days: null,
+        openDraftsMax: 3,
+        submissionsPer7Days: 1,
+      },
+    });
+    expect((await limits()).effective).toMatchObject({
+      uploadRequestsPerHour: 7,
+      uploadsPer7Days: 5,
+    });
   });
 
   it('holds the address each of my recent stories was sent from, and never anyone else’s (block list, BL-4) (REQ-ACS-008, REQ-PRO-030, REQ-PRO-031)', async () => {

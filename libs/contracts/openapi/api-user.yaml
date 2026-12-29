@@ -814,7 +814,8 @@ paths:
         **Limits (admin settings, `SubmissionLimits.uploads`):** the file's size and length
         (`400` `validation_failed`, `/fileSizeBytes` or `/durationSeconds`), and new uploads per
         rolling hour and 7 days (`409` `upload_limit_reached` with `availableAt`); a trusted
-        submitter has only the hourly one, and the ceilings for size and length. The database
+        submitter has only the hourly one, and the ceilings for size and length; an Admin (the
+        verified sign-in's role) has neither the hourly nor the 7-day one. The database
         enforces them too. `503` `uploads_unavailable` when uploads are off.
 
         **Idempotency-Key:** a new file's row counts against those limits, so a retry

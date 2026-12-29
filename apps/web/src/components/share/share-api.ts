@@ -136,7 +136,8 @@ export interface SubmissionLimits {
     maxDurationSeconds: number;
     /** One picture's file, as this page prepares it (the setting; the same for everyone). */
     imageMaxBytes: number;
-    perHour: number;
+    /** null: no hourly limit (an Admin). */
+    perHour: number | null;
     per7Days: number | null;
     usedIn7Days: number;
     nextAvailableAt: string | null;

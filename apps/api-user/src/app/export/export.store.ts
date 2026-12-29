@@ -2,6 +2,7 @@ import type { TranscriptParagraph } from '@heisreal/contracts/transcript';
 import { isPublished, OWNER_FILE_FIELDS, runQuery } from '@heisreal/database';
 import type { SurrealQueryable } from 'surrealdb';
 import { OWNER_STATUS_FIELDS } from '../stories/stories.store';
+import { withoutAdmins } from '../stories/upload-limits.store';
 
 /**
  * Everything the database holds about the person, read in one query in **their own session**
@@ -148,12 +149,15 @@ export interface Held {
   keys: { key: string; status: number; expiresAt: string }[];
 }
 
-/** The person's rows, read in their own session. */
-export async function readHeld(person: SurrealQueryable): Promise<Held> {
+/** The person's rows, read in their own session. `isAdmin`: by their verified sign-in. */
+export async function readHeld(
+  person: SurrealQueryable,
+  isAdmin: boolean,
+): Promise<Held> {
   const results = await runQuery(person, HELD_SQL);
   const held = results.at(-1) as Held;
   // The session opened as this person, so their row exists; checked anyway, fail closed.
   if (!held?.user)
     throw new Error('The signed-in person’s user row is missing');
-  return held;
+  return { ...held, effective: withoutAdmins(held.effective, isAdmin) };
 }

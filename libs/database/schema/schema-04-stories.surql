@@ -529,20 +529,27 @@ DEFINE EVENT OVERWRITE story_agreements ON story
 -- size and length limits are the hard ceilings (the upload limits, Joel 2026-10-30: "trusted
 -- submitters are exempt, as with the other limits"); the hourly upload limit still applies (an
 -- abuse guard, raised per person if needed).
+-- An Admin has no hourly or weekly upload limit, whatever their override says; every other limit is
+-- theirs as anyone's. The database holds no roles (they are on the sign-in account), so api-user
+-- says so in $uploaderIsAdmin, from the verified sign-in of the person it names in $user. Taken
+-- from its login alone, and only when exactly true: a person's own session can pass anything. It
+-- is an argument because a function an event calls doesn't see the query's parameters.
 -- Runs with the caller's permissions: a person reads the settings and their own override row.
-DEFINE FUNCTION OVERWRITE fn::limits::effective($user: option<record<user>>) {
+DEFINE FUNCTION OVERWRITE fn::limits::effective($user: option<record<user>>, $uploaderIsAdmin: any) {
   LET $set = fn::settings::submission();
   LET $o = IF $user = NONE { NONE } ELSE {
     (SELECT * FROM ONLY type::record('submitterLimits', record::id($user)))
   };
   LET $trusted = $o.trusted = true;
+  LET $admin = $auth = service:api_user AND $uploaderIsAdmin = true;
   LET $ceil = fn::settings::upload_ceilings();
   RETURN {
     trusted: $trusted,
     openDraftsMax: IF $trusted { NONE } ELSE { $o.openDraftsMax ?? $set.openDraftsMax },
     submissionsPer7Days: IF $trusted { NONE } ELSE { $o.submissionsPer7Days ?? $set.submissionsPer7Days },
-    uploadRequestsPerHour: $o.uploadRequestsPerHour ?? $set.uploadRequestsPerHour,
-    uploadsPer7Days: IF $trusted { NONE } ELSE { $o.uploadsPer7Days ?? $set.uploadsPer7Days },
+    uploadRequestsPerHour: IF $admin { NONE }
+      ELSE { $o.uploadRequestsPerHour ?? $set.uploadRequestsPerHour },
+    uploadsPer7Days: IF $trusted OR $admin { NONE } ELSE { $o.uploadsPer7Days ?? $set.uploadsPer7Days },
     videoMaxBytes: IF $trusted { $ceil.videoMaxBytes } ELSE { $set.videoMaxBytes },
     audioMaxBytes: IF $trusted { $ceil.audioMaxBytes } ELSE { $set.audioMaxBytes },
     mediaMaxSeconds: IF $trusted { $ceil.mediaMaxSeconds } ELSE { $set.mediaMaxSeconds }
@@ -1623,7 +1630,8 @@ DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
 -- When the person may next start an upload of `$format` ('video', 'audio' or 'image'): NONE if
 -- now, else when the hourly count (every file) or, for a video or audio file, the weekly count
 -- (video and audio files only) frees a place (the later of the two). Counted from uploadLog: their
--- own session reads their own entries.
+-- own session reads their own entries. An Admin's limits aren't known here: api-user doesn't ask
+-- for one.
 DEFINE FUNCTION OVERWRITE fn::upload::next_allowed_at($user: option<record<user>>, $format: string) {
   IF $user = NONE { RETURN NONE };
   LET $l = fn::limits::effective($user);
@@ -1662,7 +1670,8 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
     IF $s.version != $after.storyVersion { THROW 'story_cmd:stale_version' };
     IF fn::story::status_of($s) != 'editing' { THROW 'story_cmd:locked' };
     fn::legal::require_testimony($after.person);
-    LET $l = fn::limits::effective($after.person);
+    -- $uploaderIsAdmin: api-user's query parameter, absent for anyone but an Admin.
+    LET $l = fn::limits::effective($after.person, $uploaderIsAdmin);
     IF $after.format = 'image' {
       -- A written story's image, an audio story's picture or a video's own thumbnail, in the
       -- story's own folder, named by api-user (a 32-hex random name), a WebP of a size and
@@ -1703,7 +1712,8 @@ DEFINE EVENT OVERWRITE storyFile_attach ON storyFile
     -- 2026-10-30).
     LET $files = (SELECT at, format FROM uploadLog
       WHERE person = $after.person AND at > time::now() - 7d);
-    IF array::len($files.filter(|$g| $g.at > time::now() - 1h)) >= $l.uploadRequestsPerHour {
+    IF $l.uploadRequestsPerHour != NONE
+      AND array::len($files.filter(|$g| $g.at > time::now() - 1h)) >= $l.uploadRequestsPerHour {
       THROW 'limit_upload_hourly: the person has started as many uploads as they may in an hour (D113)';
     };
     IF $after.format != 'image' AND $l.uploadsPer7Days != NONE
