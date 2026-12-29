@@ -24,6 +24,16 @@ jest.mock('@clerk/react', () => ({
 
 const mockUseUser = useUser as unknown as jest.Mock;
 
+beforeAll(() => {
+  // jsdom has no matchMedia: a window that never changes width.
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia;
+});
+
 describe('AccountControl', () => {
   it('falls back to the email address when there is no name', () => {
     mockUseUser.mockReturnValue({

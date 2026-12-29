@@ -448,9 +448,55 @@ for (const { text, name } of [
         `${await item.innerText()} can be pressed`,
       ).toBe(true);
     }
+    // Past the end too: the menu keeps the swipe, so its button stays on the screen.
+    const at = await box(panel);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, 600);
+    await expect
+      .poll(() =>
+        panel.evaluate(
+          (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+        ),
+      )
+      .toBeLessThan(1);
+    await page.mouse.wheel(0, 600);
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => setTimeout(done, 200)),
+        ),
+    );
     expect(
       await page.evaluate(() => window.scrollY),
       'the page itself scrolled',
     ).toBe(0);
+    // Opened again, it starts at the top.
+    await page.keyboard.press('Escape');
+    await accountButton(page).click();
+    expect(await panel.evaluate((el) => el.scrollTop)).toBe(0);
   });
 }
+
+test('a phone turned sideways and back: the open menu closes at each turn, and focus stays in the header (REQ-ACC-070)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto(`${WEB_SIGNED_IN_URL}/`);
+  await accountButton(page).click();
+  await page
+    .locator('[data-mobile-nav]')
+    .getByRole('link', { name: 'My submissions' })
+    .focus();
+  await page.setViewportSize({ width: 700, height: 375 });
+  await expect(page.getByRole('button', { name: /^Account: / })).toBeFocused();
+  await expect(page.locator('[data-mobile-nav] > div')).toBeHidden();
+
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Account' })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 700 });
+  const menu = page.locator('[data-mobile-nav] > button');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await page.setViewportSize({ width: 700, height: 375 });
+  await expect(page.getByRole('dialog', { name: 'Account' })).toHaveCount(0);
+});

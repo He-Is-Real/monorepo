@@ -2,9 +2,10 @@
 
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Popover } from 'radix-ui';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Button, Icon, PopoverPanel, Text } from '@heisreal/web-ui';
 import { SiteLink } from '@/components/nav/site-link';
+import { isWide, useWidthChange } from '@/components/nav/width-change';
 import { keepBlockListSearch } from '@/lib/block-list-search';
 import { signInHref } from '@/lib/return-path';
 
@@ -78,8 +79,10 @@ export function Avatar({ name }: { name?: string }) {
  * account links and Sign out.
  */
 export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
+  const [open, setOpen] = useState(false);
+  useWidthChange(open, () => setOpen(false));
   return (
-    <Popover.Root>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         aria-label={`Account: ${name}`}
         className="inline-flex min-h-11 min-w-11 max-w-full items-center justify-center gap-2 rounded-lg pr-2 pl-1 text-sm text-secondary-text transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent"
@@ -101,7 +104,18 @@ export function AccountPopover({ name, shortName, signOut }: SignedInPerson) {
         </svg>
       </Popover.Trigger>
       {/* Hidden too when the window becomes a phone's while it is open. */}
-      <PopoverPanel aria-label="Account" className="p-4 max-sm:hidden">
+      <PopoverPanel
+        aria-label="Account"
+        className="p-4 max-sm:hidden"
+        onCloseAutoFocus={(e) => {
+          // Closed because the window became a phone's: its button is hidden, the menu's isn't.
+          if (isWide()) return;
+          e.preventDefault();
+          document
+            .querySelector<HTMLElement>('[data-mobile-nav] button')
+            ?.focus();
+        }}
+      >
         <Text
           size="small"
           tone="quiet"

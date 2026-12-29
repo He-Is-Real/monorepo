@@ -15,6 +15,7 @@ import {
   Avatar,
   type HeaderAccount,
 } from '@/components/auth/account-menu';
+import { useWidthChange } from '@/components/nav/width-change';
 import { SiteLink } from '@/components/nav/site-link';
 import { Button, Icon, Text } from '@heisreal/web-ui';
 
@@ -110,10 +111,10 @@ const buttonLook = (oneButton: boolean, open: boolean) =>
     : MENU_BUTTON;
 const MENU_ITEMS = 'button, a[href]';
 // As tall as the screen has room for under the header (`--menu-top`, set below; the header's usual
-// height without JavaScript), then it scrolls. On a screen the header nearly fills it keeps 200 px,
-// and the page scrolls to the rest.
+// height without JavaScript), then it scrolls. A swipe past its end stays in it, so the button never
+// scrolls away. On a screen the header nearly fills it keeps 120 px, and the page scrolls to the rest.
 const PANEL =
-  'absolute inset-x-0 top-full z-40 max-h-[max(200px,calc(100dvh-var(--menu-top,4rem)))] overflow-y-auto border-b border-border bg-background px-4 pb-6 shadow-lg';
+  'absolute inset-x-0 top-full z-40 max-h-[max(120px,calc(100dvh-var(--menu-top,4rem)))] overflow-y-auto overscroll-contain border-b border-border bg-background px-4 pb-6 shadow-lg';
 
 /** What the menu button holds: its name, the lines (a cross while open) and the person's letter. */
 function ButtonFace({
@@ -363,6 +364,8 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
         `${header.getBoundingClientRect().bottom + window.scrollY}px`,
       );
     measure();
+    // Opened again: from the top, not where it was left (unless focus is on an item in it).
+    if (!menu.contains(document.activeElement)) menu.scrollTop = 0;
     const watch = new ResizeObserver(measure);
     watch.observe(header);
     return () => watch.disconnect();
@@ -374,6 +377,18 @@ export function MobileNav({ account, oneButton }: MobileNavProps) {
     setOpen(false);
     button.current?.focus();
   };
+
+  // The window became wider than a phone's (a phone turned sideways): the menu closes, and focus
+  // in it goes on to the account, or to "Sign in".
+  useWidthChange(open, () => {
+    const header = wrapper.current?.closest('header');
+    const focused = wrapper.current?.contains(document.activeElement);
+    setOpen(false);
+    if (focused)
+      header
+        ?.querySelector<HTMLElement>('[data-account-slot] :is(button, a[href])')
+        ?.focus();
+  });
 
   // While open, Escape closes the menu wherever focus is, and gives focus back to the button.
   useEffect(() => {
