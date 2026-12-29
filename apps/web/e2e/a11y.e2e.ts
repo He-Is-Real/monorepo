@@ -624,6 +624,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await person(page, request);
         await imitate(page);
         await toUpload(page, format);
+        await page.getByLabel('Title').fill('Recorded in the page');
         await page.getByRole('button', { name: 'Record now' }).click();
         await expect(recorderScreen(page, 'intro')).toBeVisible();
         await expect(
@@ -669,6 +670,7 @@ for (const scheme of ['light', 'dark'] as const) {
           await person(page, request);
           await imitate(page, { permission });
           await toUpload(page, format);
+          await page.getByLabel('Title').fill('Recorded in the page');
           // getUserMedia refuses, as share-recorder-permission.e2e.ts makes it.
           await page.evaluate(() => {
             (window as unknown as { __gumError?: string }).__gumError =

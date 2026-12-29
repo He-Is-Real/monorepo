@@ -20,6 +20,12 @@ import { useLeaveGuard } from './recorder/leave-guard';
 import { type FileState, UploadPanel } from './upload-panel';
 import type { Draft } from './use-draft';
 import { hostedShape, type Shape, useReportedShape } from './reported-shape';
+import {
+  TITLE_FIRST,
+  TITLE_ID,
+  TitleFirst,
+  TitleFirstLine,
+} from './title-first';
 
 type MediaFormat = 'video' | 'audio';
 type Prepare = () => Promise<string | { draftId: string; version: number }>;
@@ -61,6 +67,9 @@ export function MediaStep({
   const titleField = useLimitedField(draft.fields.title, TITLE_MAX, (title) =>
     draft.update({ title }),
   );
+  // What the box shows, not the draft: a phone's keyboard composes a word, which the draft gets
+  // only once it is finished.
+  const untitled = !titleField.value.trim();
   const format = draft.format === 'audio' ? 'audio' : 'video';
   const noun = NOUN[format];
   const [titleProblem, setTitleProblem] = useState<string | null>(null);
@@ -97,7 +106,7 @@ export function MediaStep({
   );
 
   const prepare = async () => {
-    if (!draft.fields.title.trim()) {
+    if (untitled || !draft.fields.title.trim()) {
       setTitleProblem('Give your story a title.');
       return 'Give your story a title first, then choose your file.';
     }
@@ -122,79 +131,88 @@ export function MediaStep({
   };
   const video = format === 'video';
   return (
-    <form
-      noValidate
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (recordingBusy || !check()) return;
-        if (await picture.ready(draft.flush)) onNext();
-      }}
-    >
-      <StepHeading heading={heading}>Upload your {noun}</StepHeading>
-      <div className="flex flex-col gap-5">
-        <Field id="story-title" hint error={titleProblem}>
+    <TitleFirst value={untitled}>
+      <form
+        noValidate
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (recordingBusy || !check()) return;
+          if (await picture.ready(draft.flush)) onNext();
+        }}
+      >
+        <StepHeading heading={heading}>Upload your {noun}</StepHeading>
+        <div className="flex flex-col gap-5">
+          <Field
+            id={TITLE_ID}
+            hint
+            describedBy={untitled ? TITLE_FIRST : undefined}
+            error={titleProblem}
+          >
+            <div>
+              <FieldLabel>Title</FieldLabel>
+              <Input size="standard" {...titleField} />
+              <TitleCount title={draft.fields.title} />
+              <FieldError className="mt-1" />
+            </div>
+          </Field>
           <div>
-            <FieldLabel>Title</FieldLabel>
-            <Input size="standard" {...titleField} />
-            <TitleCount title={draft.fields.title} />
-            <FieldError className="mt-1" />
+            <Text weight="bold" className="mb-1.5">
+              Your {noun}
+            </Text>
+            <TitleFirstLine />
+            <FileNotice story={story} format={format} file={file} />
+            <UploadPanel
+              calls={calls}
+              owner={owner}
+              format={format}
+              limits={limits.uploads}
+              draftId={draftId}
+              hasEarlierFile={earlier}
+              prepare={prepare}
+              setVersion={draft.setVersion}
+              changedElsewhere={draft.changedElsewhere}
+              whenStale={draft.whenStale}
+              onState={setFile}
+              onCounted={refreshLimits}
+              onVideo={video ? chosen.onVideo : undefined}
+              onReplaced={video ? chosen.onReplaced : undefined}
+              onRecordingBusy={setRecordingBusy}
+            />
           </div>
-        </Field>
-        <div>
-          <Text weight="bold" className="mb-1.5">
-            Your {noun}
-          </Text>
-          <FileNotice story={story} format={format} file={file} />
-          <UploadPanel
-            calls={calls}
-            owner={owner}
-            format={format}
-            limits={limits.uploads}
-            draftId={draftId}
-            hasEarlierFile={earlier}
-            prepare={prepare}
-            setVersion={draft.setVersion}
-            changedElsewhere={draft.changedElsewhere}
-            whenStale={draft.whenStale}
-            onState={setFile}
-            onCounted={refreshLimits}
-            onVideo={video ? chosen.onVideo : undefined}
-            onReplaced={video ? chosen.onReplaced : undefined}
-            onRecordingBusy={setRecordingBusy}
-          />
-        </div>
-        {/* An audio story's picture, or (Joel, 2026-10-30) a video's own thumbnail once the
+          {/* An audio story's picture, or (Joel, 2026-10-30) a video's own thumbnail once the
             video is chosen; without one, Bunny's thumbnail (or the site's audio picture). */}
-        {(format === 'audio' || file !== 'none') && (
-          <MediaPicture
-            format={format}
-            draft={draft}
-            calls={calls}
-            owner={owner}
-            story={story}
-            prepare={prepare}
-            picture={picture}
-            video={video ? thumbnail : undefined}
-          />
+          {(format === 'audio' || file !== 'none') && (
+            <MediaPicture
+              format={format}
+              draft={draft}
+              calls={calls}
+              owner={owner}
+              story={story}
+              prepare={prepare}
+              picture={picture}
+              video={video ? thumbnail : undefined}
+            />
+          )}
+        </div>
+        <SaveState draft={draft} exit={exit} />
+        {(problem ?? picture.problem) && (
+          <Text role="alert" tone="danger" className="mt-2">
+            {problem ?? picture.problem}
+          </Text>
         )}
-      </div>
-      <SaveState draft={draft} exit={exit} />
-      {(problem ?? picture.problem) && (
-        <Text role="alert" tone="danger" className="mt-2">
-          {problem ?? picture.problem}
+        <StepActions
+          draft={draft}
+          exit={exit}
+          onBack={onBack}
+          continueOff={recordingBusy || untitled}
+          continueWhy={untitled ? TITLE_FIRST : undefined}
+        />
+        <Text size="small" tone="quiet" className="mt-4">
+          Your {noun} goes straight to our video host in Frankfurt. Only our
+          team sees it until your story is approved.
         </Text>
-      )}
-      <StepActions
-        draft={draft}
-        exit={exit}
-        onBack={onBack}
-        continueOff={recordingBusy}
-      />
-      <Text size="small" tone="quiet" className="mt-4">
-        Your {noun} goes straight to our video host in Frankfurt. Only our team
-        sees it until your story is approved.
-      </Text>
-    </form>
+      </form>
+    </TitleFirst>
   );
 }
 

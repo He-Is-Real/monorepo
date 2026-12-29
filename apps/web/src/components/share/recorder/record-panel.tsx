@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, Text } from '@heisreal/web-ui';
 import type { UploadFormat } from '../media-file';
-import { primary } from '../step-layout';
+import { primary, secondary } from '../step-layout';
+import { TITLE_ID, useTitleFirst } from '../title-first';
 import { LiveScreen, ReviewScreen } from './camera-screen';
 import { useLeaveGuard } from './leave-guard';
 import { useRecorder } from './use-recorder';
@@ -76,8 +77,10 @@ export function RecordPanel({
   useEffect(() => onOpen(open), [onOpen, open]);
   /**
    * When the recorder closes, focus goes back to "Record now" if it was lost with the recorder's
-   * screen (Back, or the full-screen recorder going): never taken from something else.
+   * screen (Back, or the full-screen recorder going): never taken from something else. With the
+   * title cleared meanwhile, "Record now" is greyed out and can't take it: the title does.
    */
+  const { waits, why } = useTitleFirst();
   const recordNow = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
   useEffect(() => {
@@ -86,7 +89,9 @@ export function RecordPanel({
     const lost =
       document.activeElement === null ||
       document.activeElement === document.body;
-    if (closed && lost) recordNow.current?.focus();
+    if (!closed || !lost) return;
+    if (waits) document.getElementById(TITLE_ID)?.focus();
+    else recordNow.current?.focus();
   }, [open]);
 
   /** "Use and upload this file": the recorder lets the recording go once its upload has started. */
@@ -128,8 +133,9 @@ export function RecordPanel({
           <button
             ref={recordNow}
             type="button"
-            className={primary}
-            disabled={off}
+            className={waits ? secondary : primary}
+            disabled={off || waits}
+            aria-describedby={why}
             onClick={recorder.open}
           >
             <Icon name="record" />

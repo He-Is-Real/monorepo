@@ -325,6 +325,7 @@ test('permission refused again after a reload shows the camera-blocked screen; a
   await step(page, 'Prepare your story');
   await page.getByRole('button', { name: 'Upload my video' }).click();
   await step(page, 'Upload your video');
+  await page.getByLabel('Title').fill('Recorded after a reload');
   await page.getByRole('button', { name: 'Record now' }).click();
   await page.getByRole('button', { name: 'Turn on camera' }).click();
   const blocked = recorderScreen(page, 'blocked');

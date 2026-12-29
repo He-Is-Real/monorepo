@@ -94,10 +94,14 @@ export async function person(
 export const step = (page: Page, name: string) =>
   expect(page.getByRole('heading', { level: 2, name })).toBeFocused();
 
-/** Choose → consent → Prepare → the upload step, with a title, as a new video or audio story. */
+/**
+ * Choose → consent → Prepare → the upload step, with a title ('' leaves it empty), as a new video
+ * or audio story.
+ */
 export async function toUpload(
   page: Page,
   format: 'Video' | 'Audio' = 'Video',
+  title = 'Recorded in the page',
 ) {
   await page.goto(SHARE);
   const noun = format === 'Video' ? 'video' : 'audio';
@@ -115,7 +119,7 @@ export async function toUpload(
   const file = format === 'Video' ? 'video' : 'audio file';
   await page.getByRole('button', { name: `Upload my ${file}` }).click();
   await step(page, `Upload your ${file}`);
-  await page.getByLabel('Title').fill('Recorded in the page');
+  if (title) await page.getByLabel('Title').fill(title);
 }
 
 /** Chrome on an Android phone: a browser that opens the camera app from `capture`. */
