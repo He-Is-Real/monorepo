@@ -34,10 +34,9 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>A set of made-up test stories that can be reset at any time</td><td nowrap>✅ Done</td></tr>
 <tr><td><i>1 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
-<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>🟡 Being built</td><td>96%</td><td>People sign up, agree to the terms and share their own story</td></tr>
-<tr><td colspan="4"><details><summary>1 to do and 30 done</summary><table>
+<tr><td nowrap><b>Accounts and sharing</b></td><td nowrap>✅ Done</td><td>100%</td><td>People sign up, agree to the terms and share their own story</td></tr>
+<tr><td colspan="4"><details><summary>31 done</summary><table>
 <tr><th align="left" width="603">Ticket</th><th align="left">Status</th></tr>
-<tr><td><i>1 behind the scenes</i></td><td nowrap>⚪ To do</td></tr>
 <tr><td>Sign up and sign in with Google or email</td><td nowrap>✅ Done</td></tr>
 <tr><td>Agree to the terms, consent and privacy texts, and agree again when they change</td><td nowrap>✅ Done</td></tr>
 <tr><td>The terms and consent texts stay folded until opened</td><td nowrap>✅ Done</td></tr>
@@ -64,7 +63,7 @@ On a phone, scroll the table sideways to see it all.
 <tr><td>Joel connects his PC to the video checker</td><td nowrap>✅ Done</td></tr>
 <tr><td>Videos that waited too long for the video checker can be sent again</td><td nowrap>✅ Done</td></tr>
 <tr><td>Accounts that never agree to the terms are deleted after 30 days</td><td nowrap>✅ Done</td></tr>
-<tr><td><i>4 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
+<tr><td><i>5 more behind the scenes</i></td><td nowrap>✅ Done</td></tr>
 </table></details></td></tr>
 <tr><td nowrap><b>Moderation</b></td><td nowrap>✅ Done</td><td>100%</td><td>Staff check every story before it goes public</td></tr>
 <tr><td colspan="4"><details><summary>31 done</summary><table>

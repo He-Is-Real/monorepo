@@ -11,10 +11,9 @@ import { centred, clampAspect } from './picture-encode';
  *
  * - `ThumbnailCropper`: a crop box with the video's fixed shape over the chosen photo
  *   (react-easy-crop: drag, pinch, wheel), starting centred and as large as it can be, with a
- *   zoom slider, − and + buttons, "Centre", and live previews of the Browse card and the story
- *   page's player. Keyboard (the doc's "Keyboard and screen readers"): the picture is one stop in
- *   the Tab order; arrows move it (Shift: more), + and − zoom, 0 centres it; a polite spoken line
- *   says where the crop is after a move.
+ *   zoom slider, − and + buttons and "Centre". Keyboard (the doc's "Keyboard and screen readers"):
+ *   the picture is one stop in the Tab order; arrows move it (Shift: more), + and − zoom, 0 centres
+ *   it; a polite spoken line says where the crop is after a move.
  * - `VideoMoment`: a slider through the video; the browser grabs that frame, already its shape.
  *
  * Nothing here uploads or saves: the panel does that on "Use this thumbnail" / "Use this moment"
@@ -25,9 +24,6 @@ const primary = buttonVariants({ wrap: true });
 const secondary = buttonVariants({ variant: 'outline', wrap: true });
 const square = buttonVariants({ variant: 'outline', size: 'icon' });
 
-/** The Browse card keeps its picture between tall 9:16 and wide 2:1 (cropped around the middle beyond). */
-const CARD_MIN = 9 / 16;
-const CARD_MAX = 2;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.2;
 /** Arrow keys move the picture this many screen pixels; with Shift, five times as far. */
@@ -59,74 +55,6 @@ const sourceRect = (
   width: (area.width / 100) * natural.width,
   height: (area.height / 100) * natural.height,
 });
-
-/** The chosen part of the picture in a box of `aspect`, cut around its middle if the shapes differ. */
-function Framed({
-  src,
-  natural,
-  area,
-  aspect,
-  className,
-  style,
-  children,
-}: {
-  src: string;
-  natural: { width: number; height: number };
-  area: Area;
-  aspect: number;
-  className?: string;
-  style?: React.CSSProperties;
-  children?: React.ReactNode;
-}) {
-  const px = sourceRect(area, natural);
-  // Cut around its middle to the box's shape (no rounding: a tiny picture's pixels count).
-  const box =
-    px.width / px.height > aspect
-      ? {
-          ...px,
-          x: px.x + (px.width - px.height * aspect) / 2,
-          width: px.height * aspect,
-        }
-      : {
-          ...px,
-          y: px.y + (px.height - px.width / aspect) / 2,
-          height: px.width / aspect,
-        };
-  return (
-    <div
-      className={`relative overflow-hidden rounded-lg bg-surface ${className ?? ''}`}
-      style={{ aspectRatio: `${aspect}`, ...style }}
-    >
-      {/* A blob: link the optimiser can't fetch. */}
-      <img
-        src={src}
-        alt=""
-        className="absolute max-w-none"
-        style={{
-          width: `${(natural.width / box.width) * 100}%`,
-          height: `${(natural.height / box.height) * 100}%`,
-          left: `${(-box.x / box.width) * 100}%`,
-          top: `${(-box.y / box.height) * 100}%`,
-        }}
-      />
-      {children}
-    </div>
-  );
-}
-
-/** The story page's play button, drawn over its preview. */
-function PlayMark() {
-  return (
-    <span
-      aria-hidden="true"
-      className="absolute top-1/2 left-1/2 flex size-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background/80"
-    >
-      <svg viewBox="0 0 24 24" className="ml-0.5 size-4 fill-foreground">
-        <path d="M7 4l13 8-13 8z" />
-      </svg>
-    </span>
-  );
-}
 
 export function ThumbnailCropper({
   src,
@@ -214,8 +142,6 @@ export function ThumbnailCropper({
     }
   };
 
-  const cardAspect = Math.min(CARD_MAX, Math.max(CARD_MIN, aspect));
-
   return (
     <div data-cropper="" className="flex flex-col gap-3">
       <div className="relative h-72 overflow-hidden rounded-lg bg-surface sm:h-96">
@@ -295,36 +221,6 @@ export function ThumbnailCropper({
       >
         {spoken}
       </Text>
-      {area && natural && (
-        <div className="flex flex-wrap items-end gap-4" data-crop-previews="">
-          <figure className="flex flex-col gap-1">
-            <Framed
-              src={src}
-              natural={natural}
-              area={area}
-              aspect={cardAspect}
-              style={{ width: `${Math.min(10, 10 * cardAspect)}rem` }}
-            />
-            <Text as="figcaption" size="small" tone="quiet">
-              On Browse
-            </Text>
-          </figure>
-          <figure className="flex flex-col gap-1">
-            <Framed
-              src={src}
-              natural={natural}
-              area={area}
-              aspect={aspect}
-              style={{ width: `${Math.min(14, 9 * aspect)}rem` }}
-            >
-              <PlayMark />
-            </Framed>
-            <Text as="figcaption" size="small" tone="quiet">
-              On your story’s page
-            </Text>
-          </figure>
-        </div>
-      )}
       <Text size="small" tone="quiet">
         Your video is {shapeName}, so your thumbnail is cut to the same shape.
       </Text>

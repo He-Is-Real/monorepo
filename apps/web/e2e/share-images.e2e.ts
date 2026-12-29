@@ -1028,6 +1028,11 @@ test.describe('behaviour', () => {
     // The crop box opens at the video's shape; nothing is sent until it's used.
     await expect(page.locator('[data-cropper]')).toBeVisible();
     await expect(page.getByText('Your video is portrait')).toBeVisible();
+    // Once the crop is ready, its box is the only picture: no small previews below it.
+    await expect(
+      page.getByRole('button', { name: 'Use this thumbnail' }),
+    ).toBeEnabled();
+    await expect(page.locator('[data-cropper] img')).toHaveCount(1);
     // This browser can't play the video, so only "A picture" is offered.
     await expect(page.getByRole('tab')).toHaveCount(0);
     await expect(page.locator('[data-attached-name]')).toHaveText(
