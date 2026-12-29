@@ -7,7 +7,8 @@ is in the decision docs in `../project/context/research` (`m0-schema-consent-dec
 `privacy-consent-architecture.html` section 4e, `db-review-2-decisions.html`); git history has the
 review rounds that led here.
 
-Runs on **SurrealDB v3.2.4** (the digest the cluster runs) with **surrealdb.js 2.0.8**.
+Runs on **SurrealDB v3.2.4** (the digest the cluster runs) with **surrealdb.js 2.2.2**.
+Notes that name 2.0.8 were measured on that version.
 
 ## Files and tests
 
