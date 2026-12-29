@@ -178,14 +178,14 @@ resource "google_cloud_run_v2_service" "web" {
         value = var.project_id
       }
 
-      # As for the APIs: ready = the port is open. GET /health exists for
-      # manual checks.
+      # As for the APIs: ready = the port is open, looked at every second.
+      # GET /health exists for manual checks.
       startup_probe {
         tcp_socket {
           port = 8080
         }
-        period_seconds    = 5
-        failure_threshold = 6
+        period_seconds    = 1
+        failure_threshold = 30
       }
     }
   }

@@ -137,12 +137,14 @@ resource "google_cloud_run_v2_service" "api_public_read" {
       # database (it connects in the background; until then routes answer
       # 503 service_restarting). /health reports the database state but must not
       # make Cloud Run restart the container, so there is no liveness probe.
+      # Someone may be waiting for the first request after a sleep, so it looks every second
+      # (timeout_seconds, 1 by default, may not exceed the period) and gives up after 30 s.
       startup_probe {
         tcp_socket {
           port = 8080
         }
-        period_seconds    = 5
-        failure_threshold = 6
+        period_seconds    = 1
+        failure_threshold = 30
       }
     }
   }
