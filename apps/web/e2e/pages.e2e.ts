@@ -259,13 +259,16 @@ test.describe('behaviour', () => {
   // category (Joel, 2026-11-01: no second list), with a plain search.
   test('browse by theme: highlighted themes first, More themes unfolds each category in place with a search; no title but the categories’ (REQ-BRW-093)', async ({
     page,
-  }) => {
+  }, info) => {
     await page.goto('/stories');
     // In the filters column, or the Filters panel on a phone.
     const themes = (await browseFilters(page)).getByRole('navigation', {
       name: 'Themes',
     });
-    const headings = themes.getByRole('heading', { level: 2 });
+    // Under the phone panel's own title, "Filters" (level 2), or straight under the page's.
+    const headings = themes.getByRole('heading', {
+      level: info.project.name === 'phone-320' ? 3 : 2,
+    });
     await expect(headings).toHaveText(['Feelings', 'Topics']);
     await expect(page.getByRole('heading', { name: 'Themes' })).toHaveCount(0);
     await expect(themes.getByRole('link', { name: 'Gratitude' })).toBeVisible();

@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { type MouseEvent, useState } from 'react';
+import { type MouseEvent, useContext, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useThemeChoices } from '@/components/browse/browse-filters';
+import {
+  InFiltersPanel,
+  useThemeChoices,
+} from '@/components/browse/browse-filters';
 import { ThemePicker } from '@/components/themes/theme-picker';
 import { THEMES_MAX } from '@heisreal/story-filters';
 import { Chip, ChipTick, Text } from '@heisreal/web-ui';
@@ -28,6 +31,7 @@ export function ThemeFilter({
   // "Favourites only" stays on: its list is filtered by theme too.
   const favourites = favouritesOn(useSearchParams());
   const { view, chooseThemes } = useThemeChoices();
+  const inPanel = useContext(InFiltersPanel);
   return (
     <ThemeLinks
       categories={categories}
@@ -36,6 +40,7 @@ export function ThemeFilter({
       onChoose={(id) => chooseThemes(toggleTheme(view, id).themes)}
       clearHref={browseHref({ ...view, themes: [] }, { favourites })}
       onClear={() => chooseThemes([])}
+      headingLevel={inPanel ? 3 : 2}
       className={className}
     />
   );
@@ -64,6 +69,7 @@ export function ThemeLinks({
   clearHref,
   onChoose,
   onClear,
+  headingLevel = 2,
   className = 'mt-5',
 }: {
   categories: ThemeCategory[];
@@ -72,6 +78,8 @@ export function ThemeLinks({
   clearHref: string;
   onChoose?: (themeId: string) => void;
   onClear?: () => void;
+  /** The category names' level: 3 under the Filters panel's own title. */
+  headingLevel?: 2 | 3;
   /** Layout classes for the list (its margin). */
   className?: string;
 }) {
@@ -92,7 +100,7 @@ export function ThemeLinks({
   return (
     <nav aria-label="Themes" className={className}>
       <ThemePicker
-        headingLevel={2}
+        headingLevel={headingLevel}
         categories={categories}
         chosen={chosen}
         renderTheme={(t) => {

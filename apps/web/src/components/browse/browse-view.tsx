@@ -8,6 +8,7 @@ import { FORMAT_LABELS } from '@heisreal/story-filters';
 import { Button, chipVariants, Dialog, Switch } from '@heisreal/web-ui';
 import { TextLink } from '@/components/page/text-link';
 import { FavouritesList } from '@/components/favourites/favourites-list';
+import { InFiltersPanel } from './browse-filters';
 import {
   type BrowseFilters,
   browseHref,
@@ -298,7 +299,12 @@ export function BrowseView({
               className="mt-6 hidden lg:@min-[50rem]:col-start-1 lg:@min-[50rem]:row-span-2 lg:@min-[50rem]:row-start-2 lg:@min-[50rem]:mt-0 lg:@min-[50rem]:block noscript:block"
               data-filters-column=""
             >
-              {open && body ? createPortal(filters, body) : !open && filters}
+              {open && body
+                ? createPortal(
+                    <InFiltersPanel value={true}>{filters}</InFiltersPanel>,
+                    body,
+                  )
+                : !open && filters}
             </aside>
 
             <div className="min-w-0 lg:@min-[50rem]:col-start-2 lg:@min-[50rem]:row-start-3">

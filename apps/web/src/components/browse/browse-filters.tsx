@@ -172,6 +172,9 @@ export function BrowseChoices({
   );
 }
 
+/** Whether the filters are in the titled Filters panel (tablet, phone), not the column. */
+export const InFiltersPanel = createContext(false);
+
 /** The filters as shown, and choosing themes (ThemeFilter): BrowseChoices'. */
 export function useThemeChoices() {
   const { view, navigate } = useChoices();
