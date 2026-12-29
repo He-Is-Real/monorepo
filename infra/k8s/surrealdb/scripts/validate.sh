@@ -11,37 +11,42 @@
 # Needs kubectl and kubeconform (mise.toml pins kubeconform; `mise install`).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-log="$(mktemp)"
-trap 'rm -f "$log"' EXIT
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
 limit=300 # seconds, from the start of the script (SECONDS)
+
+overlays=(base overlays/local overlays/gke overlays/gke-dev)
+for overlay in "${overlays[@]}"; do
+  kubectl kustomize "$overlay" > "$work/${overlay//\//-}.yaml"
+done
 
 check() {
   local overlay left
-  for overlay in base overlays/local overlays/gke overlays/gke-dev; do
+  for overlay in "${overlays[@]}"; do
     left=$((limit - SECONDS))
     if [ "$left" -lt 1 ]; then return 124; fi
-    left=$((left < 60 ? left : 60))
-    timeout "$left" kubectl kustomize "$overlay" | timeout "$left" kubeconform -strict -summary \
+    timeout "$left" kubeconform -strict -summary \
       -schema-location default \
-      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' ||
-      return
+      -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+      < "$work/${overlay//\//-}.yaml" || return
   done
 }
 
-# Whether the check that ended with $1 may be tried again: only when every resource it reports (a
-# "stdin - " line) is a failed download, in kubeconform's own words. 124: over its time.
+# Whether every resource the check reports (a "stdin - " line) is a failed download, in
+# kubeconform's own words.
 only_download() {
-  awk -v timed_out="$(($1 == 124))" '
-    /failed downloading schema|error while downloading schema|failed parsing schema/ { download = 1; next }
+  awk '
+    /^stdin - .* is invalid/ { other = 1; next }
+    /^stdin - .*failed validation: (failed downloading|error while downloading|failed parsing) schema/ { download = 1; next }
     /^stdin - / { other = 1 }
-    END { exit other || !(download || timed_out) }' "$log"
+    END { exit other || !download }' "$work/log"
 }
 
 for wait in 10 20 40 80 100 last; do
   status=0
-  check | tee "$log" || status=$?
+  check | tee "$work/log" || status=$?
   if [ "$status" = 0 ]; then exit 0; fi
-  if ! only_download "$status" || [ "$wait" = last ] || [ $((SECONDS + wait)) -ge "$limit" ]; then
+  if ! only_download || [ "$wait" = last ] || [ $((SECONDS + wait)) -ge "$limit" ]; then
     exit "$status"
   fi
   echo "A schema could not be downloaded: checking again in $wait seconds."

@@ -28,6 +28,8 @@ const unreadable =
   'echo "stdin - failed validation: error unmarshalling resource: yaml: line 2"; ' +
   outage;
 const wrongInOutage = `${'echo "stdin - Service a is invalid"; ' + outage.replace('Invalid: 0', 'Invalid: 1')}`;
+const wrongNamedLikeAnOutage =
+  'echo "stdin - ConfigMap a is invalid: additional properties failed downloading schema not allowed"; exit 1';
 const unknownInOutage = `echo "stdin - Thing a failed validation: could not find schema for Thing"; ${outage}`;
 
 /**
@@ -91,7 +93,7 @@ test('validate.sh fails when the site stays down, its waits under 5 minutes in a
 test('validate.sh near its 5 minutes gives each step only the time left, and starts no wait', () => {
   const { status, waits, limits } = validate([outage], { started: 280 });
   assert.notEqual(status, 0);
-  assert.ok(limits.every((s) => s <= 20));
+  assert.ok(limits.length > 0 && limits.every((s) => s > 0 && s <= 20));
   assert.ok(waits.reduce((sum, w) => sum + Number(w), 0) < 20);
 });
 
@@ -100,6 +102,7 @@ for (const [what, call] of [
   ['an unknown kind', unknown],
   ['a wrong manifest beside a failed download', wrongInOutage],
   ['a wrong manifest in a check that ran out of time', wrongThenTimeout],
+  ['a wrong manifest whose field reads like an outage', wrongNamedLikeAnOutage],
   ['an unreadable manifest beside a failed download', unreadable],
   ['an unknown kind beside a failed download', unknownInOutage],
 ]) {
@@ -111,7 +114,9 @@ for (const [what, call] of [
 }
 
 test('validate.sh fails at once when an overlay can’t be rendered', () => {
-  const { status, waits } = validate([ok], { kubectl: 'exit 3' });
-  assert.equal(status, 3);
-  assert.deepEqual(waits, []);
+  const { status, calls, waits } = validate([ok], { kubectl: 'exit 3' });
+  assert.deepEqual(
+    { status, calls, waits },
+    { status: 3, calls: 0, waits: [] },
+  );
 });
