@@ -146,7 +146,9 @@ function listLoggedSql(sort: Sort): string {
       array::max(SELECT VALUE at FROM storyStatusLog WITH INDEX storyStatusLog_story
         WHERE story = $story AND action = 'sent')
     } AS sentAt,
-    ${MEDIA_PROBLEM('story')} AS mediaProblem,
+    -- A processing row has none (HELD_LET). Judged again here, a job whose time runs out meanwhile
+    -- would give one.
+    IF $wantHeld != true { ${MEDIA_PROBLEM('story')} } AS mediaProblem,
     IF $wantHeld = true { array::first(SELECT VALUE wait FROM $held WHERE id = $parent.id) } AS wait
   FROM $page ${p.order};`;
 }

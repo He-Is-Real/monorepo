@@ -982,10 +982,10 @@ components:
             seeing "Waiting for review" or "We're fixing your video".
             TC22 B (Joel, 2026-12-29): otherwise `transcript_unavailable` when the story is waiting
             for review and its video or audio file's transcript couldn't be made (our side gave up,
-            or there was no speech), by the approval's own test (`fn::story::transcript_wait`):
-            never while the transcript is being made, and no longer once there is one. The list
+            or there was no speech), by the approval's own test (`fn::story::transcript_state`),
+            whatever else the story waits for: never while the transcript is being made, and no longer once there is one. The list
             shows "The transcript couldn't be made: only an Admin can approve". `null` otherwise
-            (always for a draft or a written story).
+            (always for a draft, a written story and a `processing` one).
         approvalWait:
           type: [object, 'null']
           description: |

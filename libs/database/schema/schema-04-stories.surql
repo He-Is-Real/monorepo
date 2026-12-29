@@ -2035,18 +2035,21 @@ DEFINE EVENT OVERWRITE mediaJob_rules ON mediaJob
     -- the file's open one, which ends here, so the older upload's words are never saved. With
     -- neither words nor an open job of an older upload it is the first, so its job is taken away at
     -- once. Judged here, elevated: api-user can't read the words of a file that isn't public (RR17).
+    -- Plain variables and the index by name: otherwise these look through every open job.
+    LET $file = $after.file;
+    LET $kind = $after.kind;
     LET $newUpload = $event = 'CREATE' AND $after.kind = 'transcribe'
       AND 'bunny_uploaded' IN $after.reasons;
     LET $firstUpload = $newUpload
       AND (SELECT VALUE transcript FROM ONLY $after.file) = NONE
-      AND (SELECT VALUE id FROM mediaJob WHERE file = $after.file AND kind = 'transcribe'
-        AND doneAt = NONE AND id != $after.id) = [];
+      AND (SELECT VALUE id FROM mediaJob WITH INDEX mediaJob_file
+        WHERE file = $file AND kind = 'transcribe' AND doneAt = NONE AND id != $after.id) = [];
     IF $newUpload {
       UPDATE mediaJob SET doneAt = time::now(), outcome = 'stale' WHERE file = $after.file
         AND kind = 'transcribe' AND doneAt = NONE AND id != $after.id RETURN NONE;
     };
-    IF $after.doneAt = NONE AND (SELECT VALUE id FROM mediaJob
-      WHERE file = $after.file AND kind = $after.kind AND doneAt = NONE AND id != $after.id) != [] {
+    IF $after.doneAt = NONE AND (SELECT VALUE id FROM mediaJob WITH INDEX mediaJob_file
+      WHERE file = $file AND kind = $kind AND doneAt = NONE AND id != $after.id) != [] {
       THROW 'media_job_open: this file already has an open job of this kind';
     };
     -- Part 1a (Joel, 2026-11-14: "Retries must be capped"): the one place a new job of a

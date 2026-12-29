@@ -511,6 +511,55 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     expect((await ids('state=pending&limit=50')).at(-1)).toBe('ready');
   });
 
+  /** The next list's query has `pause` in place of `at`; answers once it is sent. Undone by the test. */
+  const pauseList = (at: string, pause: string) => {
+    const query = service.query.bind(service) as (
+      ...args: unknown[]
+    ) => unknown;
+    return new Promise<void>((resolve) => {
+      service.query = ((sql: string, ...args: unknown[]) => {
+        if (!sql.includes(at)) return query(sql, ...args);
+        resolve();
+        return query(
+          sql.replace(at, () => pause),
+          ...args,
+        );
+      }) as typeof service.query;
+    });
+  };
+
+  it('a transcript whose time to be made runs out while the list is being read isn’t also called one that couldn’t be made (REQ-MOD-160, REQ-MOD-170)', async () => {
+    await sent('runs_out', 'video');
+    await processed(workflow, 'runs_out', { transcribed: false });
+    await transcribing('runs_out');
+    // Unanswered (fn::media::unanswered) 5 seconds from now.
+    await run(
+      migrator,
+      `UPDATE mediaJob SET sends = 4, sentAt = time::now() - 12h + 5s
+         WHERE file = type::record('storyFile', $file) AND kind = 'transcribe'`,
+      { file: fileOf('runs_out') },
+    );
+    void pauseList('LET $ths', 'sleep(6s); LET $ths');
+    let answer;
+    try {
+      answer = await list('state=processing&limit=50');
+    } finally {
+      delete (service as Partial<Surreal>).query;
+    }
+    expect(
+      answer.data.find((s: { id: string }) => s.id === 'runs_out'),
+    ).toMatchObject({
+      approvalWait: wait('transcript_not_ready'),
+      mediaProblem: null,
+    });
+    // The next load has it under "Waiting for review".
+    expect(
+      (await list('state=pending&limit=50')).data.find(
+        (s: { id: string }) => s.id === 'runs_out',
+      ),
+    ).toMatchObject({ mediaProblem: 'transcript_unavailable' });
+  }, 30_000);
+
   it.each([
     // Before the page's stories are read, and before the format counts are.
     ['processing', 'LET $ths', 'sleep(3s); LET $ths'],
@@ -523,29 +572,24 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
       await processed(workflow, id);
       const other = await t.service('api_admin');
       // The list's query waits part-way, long enough for the other connection's decision.
-      const query = service.query.bind(service) as (
-        ...args: unknown[]
-      ) => unknown;
-      let listing: (() => void) | undefined;
-      const started = new Promise<void>((resolve) => (listing = resolve));
-      service.query = ((sql: string, ...args: unknown[]) => {
-        if (!sql.includes(at)) return query(sql, ...args);
-        listing?.();
-        return query(
-          sql.replace(at, () => pause),
-          ...args,
-        );
-      }) as typeof service.query;
+      const started = pauseList(at, pause);
       let answer;
       try {
-        const answering = list(`state=${state}&limit=50`);
+        let ended = false;
+        const answering = list(`state=${state}&limit=50`).finally(() => {
+          ended = true;
+        });
         await started;
         await new Promise((r) => setTimeout(r, 1500));
         await step(other, id, 'rejected');
+        // The decision was made while the list was still being read.
+        expect(ended).toBe(false);
         answer = await answering;
       } finally {
         delete (service as Partial<Surreal>).query;
       }
+      // The list is as it was when the read began.
+      expect(answer.data.map((s: { id: string }) => s.id)).toContain(id);
       const formats = Object.values<number>(answer.counts.formats);
       expect(answer.counts.states[state]).toBe(answer.data.length);
       expect(formats.reduce((a, b) => a + b)).toBe(answer.data.length);
