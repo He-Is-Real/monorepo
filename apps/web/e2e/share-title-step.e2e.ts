@@ -372,7 +372,7 @@ test.describe('behaviour', () => {
   }) => {
     await person(page, request);
     await toTitle(page);
-    let release = () => {};
+    let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(`${STUB_USER_URL}/v1/stories`, async (route) => {
       if (route.request().method() === 'POST') await held;
