@@ -175,31 +175,33 @@ An audio story is shown as a video of its picture (or the site's default wavefor
    ends the job. The check then works like any other, and the story is approvable once it is
    ready.
 
-A video's own picture is set at Bunny by api-user when the story is sent, never by a job (Joel,
-2026-11-17). In the submit request, after the picture check, api-user calls Bunny's "set
-thumbnail" with a signed link to the story's picture, signed right before the call and valid for
-15 seconds (`PICTURE_LINK_SECONDS`, below the 20-second budget; Joel, 2026-11-17: a call
-api-user gave up on can't fetch the picture later, as Bunny refuses an expired link with "Origin
-returned HTTP 403" and leaves the thumbnail as it was), or `thumbnail_1.jpg` (Bunny's own frame)
-when the person took their picture off, reads the video back, and once Bunny names a new
-thumbnail file records the picture as the video's `thumbnailOf`. Nothing goes to Bunny only when
-`thumbnailOf` is already the story's picture and Bunny still names the file recorded in
-`thumbnailPath`, or when there is no picture, nothing recorded, and Bunny still names the
-video's untouched first thumbnail, `thumbnail.jpg` (every picture set, frame included, gets a
-new `thumbnail_<random>.jpg`; checked on dev Bunny 2026-11-17). So a set whose read-back failed
-is still undone when the person removes the picture, and a picture that reached Bunny late
-(a send that timed out) is replaced at the next send, never recorded. All of Bunny's calls get 20 seconds together. In
-the same write as `thumbnailOf`, api-user records the thumbnail file Bunny's read-back named as the
-video's `thumbnailPath`, `<video id>/<file name>` (Joel, 2026-11-17; for a
-video never given a picture, its untouched `thumbnail.jpg`). The writer's checks of the video never touch its
-picture or its `thumbnailPath` (only a picture video's).
+A video's own picture is set at Bunny by the writer, once Bunny has processed the video (TL2,
+`apps/workflow/src/app/video-picture.ts`). Submit only checks the picture's file. Asked before the
+video is processed, Bunny answers yes but keeps a broken picture for good.
+
+When the writer applies a `ready` answer for the video of a sent story (any state but `editing`)
+that isn't too long:
+
+1. It asks Bunny nothing when `thumbnailOf` is already the story's picture and Bunny still names the
+   file recorded in `thumbnailPath`. With no picture and Bunny's untouched `thumbnail.jpg`, it only
+   records that name.
+2. Otherwise it calls Bunny's "set thumbnail" with a link to the picture, or `thumbnail_1.jpg`
+   (Bunny's own frame) when there is none, and reads the video back. Bunny must name a new file:
+   every picture set gets a new `thumbnail_<random>.jpg`.
+3. It writes `ready`, `thumbnailOf` and `thumbnailPath` (`<video id>/<file name>`) together. If the
+   story's picture or video changed meanwhile, nothing is recorded for the old one and the worker
+   tries the job again.
+
+All of Bunny's calls get 20 seconds together. The link lasts 15 (`BUNNY_PICTURE_LINK_SECONDS`), so a
+call the writer gave up on can't fetch the picture later: Bunny refuses an expired link with "Origin
+returned HTTP 403" and leaves the thumbnail as it was. The worker waits 50 seconds for the writer.
 
 **"The picture changed at Bunny"** (api-admin logs `Video <id>: Bunny shows another picture than
 the one recorded at send; approval refused`): a moderator's approval or Show again (the
 story stays hidden) found Bunny showing another
-thumbnail file than the video's `thumbnailPath`. Usually an earlier send's picture that timed out
-reached Bunny late, or two tabs sent at once. Nothing to fix by hand: the moderator sends the story
-back and the person sends it again, which sets the picture at Bunny again and records it. Approve
+thumbnail file than the video's `thumbnailPath`. Usually a picture the writer gave up on
+reached Bunny late. Nothing to fix by hand: the moderator sends the story
+back and the person sends it again; its check then sets the picture at Bunny again and records it. Approve
 anyway can't skip it. `Couldn’t check video <id>’s picture at Bunny before approval` means Bunny
 didn't answer (10 seconds) or has no such video: the moderator tries again later; if it persists,
 check Bunny's status and api-admin's Bunny Stream key.
@@ -211,19 +213,18 @@ The page reads the story again, so the moderator reviews the new file. If it is 
 look at the file at Bunny: a video that isn't finished (`status` 4) or has no `originalHash`, or a
 picture with no `Checksum`, can't be approved.
 
-**Picture failed at submit** (api-user logs `Bunny didn’t take video <id>’s picture: …`): the
-story wasn't sent and the person saw "We couldn't add your picture. Please add it again, then
-submit." Nothing to put right: the person adds the picture again (or sends again) and the next
-submit tries Bunny again. If it keeps happening for everyone, check Bunny's status and that
-api-user can sign picture links (its `BUNNY_IMAGES_*` settings and the images token key). Bunny
-answering `Origin returned HTTP 403` means the images pull zone refused the 15-second link: it
-expired before Bunny fetched it (Bunny slower than 15 seconds), or the signing machine's clock is
-off by more than a few seconds (a developer's machine without time sync: its runs against dev Bunny).
+**Bunny didn't take a video's picture:** the check job fails with `bunny_unreachable`,
+`bunny_refused`, `bunny_error` or `bunny_picture_not_shown` (Bunny named no new thumbnail file) in
+`lastError`, and has the usual retries: three tries, then a new check each night for 3 nights.
+The story stays waiting for review and can't be approved. If it happens to everyone, check
+Bunny's status and the writer's `BUNNY_IMAGES_*` settings and images token key. Bunny answering
+`Origin returned HTTP 403` means the images pull zone refused the 15-second link: Bunny took longer
+than that to fetch it, or the signing machine's clock is off by more than a few seconds.
 
 **A removed picture showing on a published video** (accepted as known, Joel, 2026-11-17):
-Bunny downloaded an earlier send's picture in time but saved it more than 20 seconds later, after
+Bunny downloaded an earlier picture in time but saved it more than 20 seconds later, after
 the person had removed or changed it and sent again. Take the story down (Hide); the person sends
-it again, which sets the picture at Bunny again and records it; then approve as usual.
+it again, and its check sets the picture at Bunny again and records it; then approve as usual.
 
 A render job's failure codes: `source_gone` / `source_not_ready` (Bunny no longer has the audio
 file, or hasn't finished it), `source_missing` (no MP4 copy in storage: is the library's MP4
@@ -813,7 +814,7 @@ signed and what each link enforces: [infra/terraform/README.md](../../infra/terr
 
 "Story image" is any story's own picture (M2 plan PR 10): a written story's image, an audio
 story's picture, or a video's own thumbnail (Joel, 2026-10-30). It's always `story.image`, at
-`stories/<story id>/<32 hex>.webp`, never set at Bunny Stream; cards and the story page show it in
+`stories/<story id>/<32 hex>.webp`; cards and the story page show it in
 place of Bunny's generated thumbnail (`clipPicture`, `libs/story-cards`). Processing and the
 media-ready step can't change it: the story points at the picture's own file row (`image.file`,
 the storyFile table), and workflow writes only that row's processing fields

@@ -111,8 +111,14 @@ paths:
         For a `ready` audio file whose story still shows it, unless it is too long (below), the writer
         also opens a `render` job
         (its picture video) and sends it after the transaction; the file stays `processing`
-        until its picture video is ready. A `ready` video's picture is never touched here: api-user
-        sets it at Bunny when the story is sent (Joel, 2026-11-17).
+        until its picture video is ready.
+
+        For a `ready` video of a story that has been sent (any state but `editing`) and that isn't too
+        long, the writer first makes Bunny show the story's picture, or Bunny's own frame if there is
+        none, and records it in the same write (TL2, Joel, 2026-12-29). Nothing is asked of Bunny when it
+        already shows the recorded one. A Bunny call that fails, or takes over 20 seconds, counts as
+        the job's failure (reply as `/failed`'s). If the story's picture changed meanwhile, nothing is
+        written and the reply is `retry: true`. 503 with Bunny off.
 
         The worker's answer about the job's Bunny video, made fresh at Bunny just before the call. In one
         database transaction, signed in as `service:workflow` (Joel, 2026-11-07: an older answer never undoes a newer one, the worker calling the writer directly, and the round 3
@@ -159,8 +165,9 @@ paths:
       responses:
         '200':
           description: |
-            Answered; the outcome of this answer. Or, for a `failed` answer, `retry: true` when Bunny
-            doesn't say failed (yet), or the reply as `/failed`'s (above).
+            Answered; the outcome of this answer. Or `retry: true` when Bunny doesn't say failed (yet)
+            for a `failed` answer, or the picture changed meanwhile for a `ready` one; or the reply as
+            `/failed`'s (above).
           content:
             application/json:
               schema:

@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-165
+Next id: REQ-MOD-166
 
 ## Contents
 
@@ -124,6 +124,7 @@ Next id: REQ-MOD-165
 - **REQ-MOD-086** A story can't be approved until every upload is processed and its size and length are known. [M1-A2]
 - **REQ-MOD-146** A story can't be approved unless the person who sent it has agreed to a testimony consent, of any version. [J-2026-11-01-DB]
 - **REQ-MOD-152** A video story can't be approved until the picture shown for its video is the story's current picture. [J-2026-11-06-SHR]
+- **REQ-MOD-165** A video story with no picture can't be approved until the video host's own frame is recorded for it; Approve anyway doesn't skip this. [TL2]
 - **REQ-MOD-155** An audio story counts as ready, and can be approved, only once its picture video is ready and made from the story's current picture. [DEC-1B]
 - **REQ-MOD-088** While the story's video, audio file or picture could still be replaced through its upload link, a Moderator can't approve, and is told the time from which they can. [DEC-5]
   Why: what the Moderator watched is what gets published.
@@ -133,9 +134,9 @@ Next id: REQ-MOD-165
 - **REQ-MOD-091** An Admin may Approve anyway while the media is still being processed, has no transcript (REQ-TRN-015) or could still be replaced through its upload link; the approval records that they skipped the wait. [MA4]
 - **REQ-MOD-092** Approve anyway ("Show anyway" on a taken-down story) is offered only to an Admin, after Approve or Show again was refused for a wait REQ-MOD-091 names; for the upload link's wait it also says the file could still be replaced until the time shown. [MA4]
 - **REQ-MOD-093** The waits, the transcript's too (REQ-TRN-015), hold for a Moderator's Show again too; the system hiding a story and showing it again when its media breaks and works again never waits. [DEC-5]
-- **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded when the story was sent. [RE-2]
+- **REQ-MOD-094** When a Moderator approves a video story (Approve or Approve anyway) or shows a hidden one again (Show again, also anyway), the site asks the video host which picture file it shows and compares it with the one recorded for the story. [TL2]
   Why: a picture from an earlier send that timed out, or from another tab, can still reach the video host later.
-- **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [RE-2]
+- **REQ-MOD-095** The video host picture check does not apply to an audio story's picture video. [TL2]
 - **REQ-MOD-096** If the pictures differ, or none was recorded, the story isn't approved (a hidden one stays hidden) and the Moderator reads "The picture changed at Bunny. Send it back so the person sends again."; Approve anyway can't get past it. [RE-3]
 - **REQ-MOD-097** If the video host can't answer the checks of the story's files within 10 seconds, the story isn't approved or shown, and the page says which file couldn't be checked and why (REQ-ERR-051). [MDF2]
 - **REQ-MOD-158** When a Moderator approves a story or shows one again, anyway or not, the site checks the story's files at the video host, and refuses if it then holds another file than the review page showed, or is still processing it. The page says the story changed, and refreshes. [SB43]

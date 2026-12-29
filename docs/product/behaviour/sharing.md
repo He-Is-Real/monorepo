@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-182
+Next id: REQ-SHR-184
 
 ## Contents
 
@@ -211,9 +211,10 @@ Next id: REQ-SHR-182
 
 ## A video's picture at the video host
 
-- **REQ-SHR-094** When a video story is sent, also after Edit, after the picture's own check, the system makes the video host show the story's picture for the video, or the video host's own frame if the person took their picture off, and checks that it did. [P1-13]
+- **REQ-SHR-094** Once the video host has processed a sent story's video, the system makes it show the story's picture, or the host's own frame if there is none, and checks that it did. Sending again after Edit does the same. [TL2]
+- **REQ-SHR-182** A video's thumbnail gets its full check when the story is sent, and a bad one stops the sending there (REQ-SHR-075 to REQ-SHR-079). It never sends a story back later. [TL2]
+- **REQ-SHR-183** When the video host doesn't show the picture, the system tries again like any other work on the story's files. Until it does, the story stays waiting for review and can't be approved. [TL2]
 - **REQ-SHR-096** When the video host fetches the picture in time but takes over 20 seconds to save it, and meanwhile the person removes or changes the picture and sends again, the old picture can land; a Moderator or Admin then takes the story down and the person sends it again. [RE-5]
-- **REQ-SHR-099** When the video host refuses, cannot be reached, takes over 20 seconds or does not show the new picture, the story is not sent and stays as it was, and the person is told "We couldn't add your picture. Please add it again, then submit." [P1-13]
 - **REQ-SHR-104** The story page shows the video host's player with no picture of our own over it. [J-2026-11-08-SHR]
 
 ## An audio story's picture video
