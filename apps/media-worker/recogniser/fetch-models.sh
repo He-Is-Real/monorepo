@@ -5,7 +5,9 @@
 # docs/runbooks/media.md), and the Silero voice detector (MIT), at the Hugging Face revisions the
 # owner's Pi test used. The worker image runs it (../image/Containerfile, CWA-31). Needs python3 and sha256sum.
 set -eu
-parakeet=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/58ad42ca7cd6be27495249391ac7ad53db30d16e
+# The revision the author tags for the onnx-asr release in requirements.txt (tag onnx-asr-v0.13),
+# not one between releases, which can go. Move both together.
+parakeet=https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/96a516af41686ac16739edcdf3f3292d8cab5789
 silero=https://huggingface.co/istupakov/silero-vad-onnx/resolve/97001b57f56c1d04527594beeeafa6f5f21466dc
 
 mkdir -p /models/parakeet /models/silero
