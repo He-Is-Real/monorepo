@@ -108,7 +108,10 @@ A machine runs the image whole and replaces it whole to update (CWA-13). On top 
 
 The workflow `.github/workflows/worker-os.yml` builds, in order, the worker image (only when its
 files changed), then both system images, then both disk files, on each pull request that changes
-them, and keeps the files as that run's artifacts for 7 days. By itself, a change to the lockfile, a
+them, and keeps the files as that run's artifacts for 7 days. Such a pull request can't merge until
+those builds and tests pass: its last job, `worker-os`, is a check the ruleset `protect-main`
+requires. It starts on every pull request and passes at once when nothing the images build changed,
+so other pull requests don't wait for a build; a failed, cancelled or skipped build fails it. By itself, a change to the lockfile, a
 shared library or the workspace's settings builds nothing unless it changes a file the images copy:
 the workflow's first job makes those files before and after the change and compares them
 (`tools/scripts/worker-os-changed.sh`). When it can't tell, everything is built. On main it compares

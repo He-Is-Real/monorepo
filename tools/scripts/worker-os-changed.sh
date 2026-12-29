@@ -14,6 +14,10 @@
 # commits and compares the files. `nx affected` is no use here: a lockfile that loses any package
 # marks every project.
 #
+# A change to none of the files the workflow watches builds nothing. On a push to main the workflow
+# starts only for those (on.push.paths); on a pull request it always starts, so that its check
+# "worker-os" reports on every pull request, and this is what keeps the rest cheap.
+#
 # When it can't tell (no usable base, a commit that doesn't build), both are true. Needs pnpm and
 # npx; works in a temp folder, so your checkout is not touched.
 set -euo pipefail
@@ -31,6 +35,30 @@ answer() { # <worker> <build> <why>
 
 { [ -n "$base" ] && git merge-base --is-ancestor "$base" "$head"; } ||
   answer true true "no usable base commit ('$1'), so everything is built"
+# The same list as on.push.paths in .github/workflows/worker-os.yml, in the same order
+# (tools/scripts/tests/workflows.test.mjs keeps them the same).
+watched=(
+  'infra/worker-os/**'
+  'apps/worker-agent/**'
+  'apps/media-worker/**'
+  'libs/worker-identity/**'
+  'libs/logging/**'
+  'libs/contracts/**'
+  'libs/secrets/**'
+  'pnpm-lock.yaml'
+  'pnpm-workspace.yaml'
+  'package.json'
+  'nx.json'
+  '.nvmrc'
+  'tsconfig.base.json'
+  'tools/scripts/worker-disk.sh'
+  'tools/scripts/worker-bound-images.sh'
+  'tools/scripts/worker-bound-image-check.sh'
+  'tools/scripts/worker-os-changed.sh'
+  '.github/workflows/worker-os.yml'
+)
+git diff --quiet --no-renames "$base" "$head" -- "${watched[@]/#/:(glob)}" &&
+  answer false false "none of the files the workflow watches changed"
 # -z: without it git quotes a name with an accent, and no pattern below would match it.
 files="$(git diff -z --name-only --no-renames "$base" "$head" | tr '\0' '\n')"
 touched() { grep -Eq "$1" <<<"$files"; }

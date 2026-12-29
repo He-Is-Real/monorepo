@@ -5,7 +5,7 @@
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -149,9 +149,11 @@ const sourced = (script, seen = new Set()) => {
   return seen;
 };
 
+// worker-os.yml starts on every pull request (its check is required, below), so its list is the push's,
+// which worker-os-changed.sh applies to pull requests too.
 for (const file of ['worker-os.yml', 'tofu-plan.yml', 'cloud-posture.yml']) {
   const workflow = workflows[file];
-  const paths = workflow.on.pull_request.paths;
+  const paths = (workflow.on.pull_request ?? workflow.on.push).paths;
   const run = Object.values(workflow.jobs ?? {})
     .flatMap((job) => job.steps ?? [])
     .map((step) => step.run ?? '')
@@ -163,11 +165,88 @@ for (const file of ['worker-os.yml', 'tofu-plan.yml', 'cloud-posture.yml']) {
     test(`${file}: its path filter covers ${script}, which it runs`, () => {
       assert.ok(
         paths.some((glob) => globRegExp(glob).test(script)),
-        `${script} is not in on.pull_request.paths`,
+        `${script} is not in the workflow's paths`,
       );
     });
   }
 }
+
+// The worker's software can't merge until it builds: ruleset protect-main requires the check
+// "worker-os". So it must report on every pull request, pass only when the builds passed or had
+// nothing to build, and fail on anything else.
+describe('worker-os.yml: the required check worker-os', () => {
+  const { on, jobs } = workflows['worker-os.yml'];
+  const gate = jobs['worker-os'];
+
+  test('every pull request starts the workflow, with no filter that could leave the check waiting', () => {
+    assert.ok('pull_request' in on);
+    assert.equal(on.pull_request, null);
+  });
+
+  test('it runs after every pull request job, whatever their result, and asks for no permissions', () => {
+    assert.match(
+      gate.if,
+      /^always\(\) && github\.event_name == 'pull_request'$/,
+    );
+    assert.deepEqual(gate.permissions, {});
+    assert.equal(gate.name, undefined, 'its check is named after the job id');
+    // A job runs only on a push when its own if says so, or when every job it needs does.
+    const pushOnly = (name) => {
+      const job = jobs[name];
+      if (/github\.event_name == 'push'/.test(String(job.if ?? '')))
+        return true;
+      const before = needs(job);
+      return before.length > 0 && before.every(pushOnly);
+    };
+    const prJobs = Object.keys(jobs).filter(
+      (name) => name !== 'worker-os' && !pushOnly(name),
+    );
+    assert.deepEqual([...gate.needs].sort(), prJobs.sort());
+  });
+
+  test('no other job in any workflow has its name', () => {
+    for (const [file, w] of Object.entries(workflows))
+      for (const [id, job] of Object.entries(w.jobs ?? {}))
+        if (!(file === 'worker-os.yml' && id === 'worker-os'))
+          assert.notEqual(job.name ?? id, 'worker-os', `${file}: ${id}`);
+  });
+
+  const passes = (changes, changed, build) =>
+    spawnSync('bash', ['-e', '-c', gate.steps[0].run], {
+      env: { ...process.env, CHANGES: changes, CHANGED: changed, BUILD: build },
+    }).status === 0;
+
+  test('it passes when the builds passed, or when nothing they build changed', () => {
+    assert.ok(passes('success', 'true', 'success'));
+    assert.ok(passes('success', 'false', 'skipped'));
+  });
+
+  test('it fails on a failed, cancelled or skipped build, or when it cannot tell', () => {
+    for (const build of ['failure', 'cancelled', 'skipped', ''])
+      assert.ok(!passes('success', 'true', build), `build ${build}`);
+    for (const changes of ['failure', 'cancelled', 'skipped'])
+      for (const changed of ['', 'true', 'false'])
+        assert.ok(
+          !passes(changes, changed, 'skipped'),
+          `${changes} ${changed}`,
+        );
+    assert.ok(!passes('success', '', 'skipped'), 'no answer');
+    assert.ok(
+      !passes('success', 'false', 'failure'),
+      'a build that ran anyway',
+    );
+  });
+
+  test('worker-os-changed.sh watches the same files as the push to main', () => {
+    const script = readFileSync(
+      join(repo, 'tools/scripts/worker-os-changed.sh'),
+      'utf8',
+    );
+    const list = script.match(/^watched=\(\n([\s\S]*?)^\)$/m)[1];
+    const watched = [...list.matchAll(/^\s+'([^']+)'$/gm)].map(([, p]) => p);
+    assert.deepEqual(watched, on.push.paths);
+  });
+});
 
 // image-services.sh reads its list from image-services.txt, and the images root reads that file
 // too: a change to the list alone must still plan images (#464).

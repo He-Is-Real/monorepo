@@ -13,7 +13,8 @@ name: Worker OS
 #    bootc pulls the worker into the disk file from the registry, as a machine's update does
 #    (tools/scripts/worker-bound-images.sh says why it cannot copy it from Podman's store).
 #
-# A pull request builds and tests both with a read-only token. It tests the worker image it built
+# A pull request builds and tests both with a read-only token, and cannot merge until they pass
+# (the worker-os job at the end). It tests the worker image it built
 # on its own, and its operating system names the published dev worker by digest, so its disk
 # files are made exactly as a merge makes them; tools/scripts/worker-bound-image-check.sh checks
 # that worker first. It keeps both disk files as artifacts for 7 days. A merge to main pushes the worker
@@ -27,9 +28,15 @@ name: Worker OS
 # store; the worker image builds and is tested rootless. The runner's own Podman, from Ubuntu's
 # archive if it lacks it.
 
+# Every pull request starts it, so that its last job, worker-os, reports on each one: GitHub
+# requires that check before a merge (ruleset protect-main). A `paths` filter here would leave a
+# pull request that touches none of them waiting for it for ever. The "changes" job decides, from
+# the same list as on.push.paths, whether anything is built (tools/scripts/worker-os-changed.sh).
 on:
   pull_request:
-    paths: &paths
+  push:
+    branches: [main]
+    paths:
       - infra/worker-os/**
       - apps/worker-agent/**
       - apps/media-worker/**
@@ -50,9 +57,6 @@ on:
       - tools/scripts/worker-bound-image-check.sh
       - tools/scripts/worker-os-changed.sh
       - .github/workflows/worker-os.yml
-  push:
-    branches: [main]
-    paths: *paths
 
 # Nothing by default; each job asks for what it uses (tools/scripts/tests/workflows.test.mjs).
 permissions: {}
@@ -217,6 +221,28 @@ jobs:
           path: worker-os-${{ matrix.machine }}.img.xz
           compression-level: 0
           retention-days: 7
+
+  # The check GitHub requires before a pull request merges (ruleset protect-main): it passes
+  # when the builds passed, or when nothing they build changed, and fails otherwise, a cancelled or
+  # skipped build included. Its name must stay "worker-os", and unique among every workflow's jobs.
+  worker-os:
+    needs: [changes, build]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          CHANGED: ${{ needs.changes.outputs.build }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes=$CHANGES build-needed=$CHANGED build=$BUILD"
+          [ "$CHANGES" = success ] || exit 1
+          case "$CHANGED" in
+            true) [ "$BUILD" = success ] ;;
+            false) [ "$BUILD" = skipped ] ;;
+            *) exit 1 ;;
+          esac
 
   # A merge to main, when the worker changed: build and test each platform, then push it under the
   # commit.
