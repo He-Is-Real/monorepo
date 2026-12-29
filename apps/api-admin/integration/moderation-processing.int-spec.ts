@@ -83,6 +83,15 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
       ),
     );
 
+  /** The same, as each story's own page says it. */
+  const pageWait = async (id: string, role?: Role) => {
+    const { status, body } = await call('GET', `/v1/moderation/stories/${id}`, {
+      role,
+    });
+    expect(status, id).toBe(200);
+    return body.approvalWait;
+  };
+
   const fileOf = (id: string) => `${id}-media`;
 
   /**
@@ -266,6 +275,43 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     }
   });
 
+  it('a story’s page gives the same wait as its row on the list, and none to a story ready, past its wait, needing a person, published or never sent (REQ-MOD-188, REQ-MOD-189)', async () => {
+    for (const role of ROLES) {
+      const listed = (await list('state=all&limit=50', role)).data;
+      const codes = new Set<string>();
+      for (const row of listed) {
+        expect(await pageWait(row.id, role), row.id).toEqual(row.approvalWait);
+        if (row.approvalWait) codes.add(row.approvalWait.code);
+      }
+      expect([...codes].sort()).toEqual([
+        'media_not_ready',
+        'media_recently_uploaded',
+        'media_still_processing',
+        'transcript_not_ready',
+      ]);
+      for (const id of ['ready', 'ours', 'no_transcript'])
+        expect(await pageWait(id, role), id).toBeNull();
+    }
+    // Not waiting: neither is judged, though the draft's file is still being processed.
+    await draft(ann, 'unsent', { primaryFormat: 'video', body: undefined });
+    await run(
+      migrator,
+      `CREATE type::record('storyFile', $file) CONTENT {
+         story: story:unsent, person: user:ann, format: 'video', contentType: 'x/y',
+         sizeBytes: 1000, storyVersion: 1, at: time::now() };
+       UPDATE story:unsent SET mediaFile = type::record('storyFile', $file);`,
+      { file: fileOf('unsent') },
+    );
+    expect(await pageWait('unsent', 'Admin')).toBeNull();
+    await run(migrator, 'DELETE story:unsent');
+    const [published] = await rows<string>(
+      migrator,
+      `SELECT VALUE <string> record::id(id) FROM story
+         WHERE currentStatus.status = 'approved' LIMIT 1`,
+    );
+    expect(await pageWait(published)).toBeNull();
+  });
+
   it('the list of every state gives each waiting story its own state, with the same reason or mark as on that state’s list (REQ-MOD-160, REQ-MOD-172, REQ-MOD-174)', async () => {
     for (const role of ROLES) {
       const { data, counts } = await list('state=all&limit=50', role);
@@ -373,6 +419,8 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
     expect([...now].sort()).toEqual(
       [...before, 'job_and_transcript', 'cooling'].sort(),
     );
+    for (const id of ['job_and_transcript', 'cooling'])
+      expect(await pageWait(id), id).toBeNull();
     const left = Object.keys(await waits());
     expect(left).not.toContain('job_and_transcript');
     expect(left).not.toContain('cooling');
@@ -485,6 +533,7 @@ describe('moderation, the stories that can’t be approved yet (api-admin)', () 
             ? 'media_still_processing'
             : code;
         const opened = await call('GET', `/v1/moderation/stories/${id}`);
+        expect(opened.body.approvalWait, id).toBeNull();
         const refused = await call(
           'POST',
           `/v1/moderation/stories/${id}/approve`,

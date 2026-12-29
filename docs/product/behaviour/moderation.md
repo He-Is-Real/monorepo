@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Signed-in person (a story's owner), the system.
 Data: `docs/db-permissions.md#stories-schema-04-storiessurql`
-Next id: REQ-MOD-188
+Next id: REQ-MOD-191
 
 ## Contents
 
@@ -90,6 +90,9 @@ Next id: REQ-MOD-188
   Example: sent, sent again, sent back with the note, taken down to edit, approved, rejected, taken down with the reason, shown again, a new file or picture, words changed, a file that can't be used.
 - **REQ-MOD-048** Any story on the list opens, and a published one; a draft never sent opens for Admins only. [MD-3]
 - **REQ-MOD-051** Until the video host has processed a video or audio file, the page says it is still being processed instead of playing it. [J-2026-11-09-MOD]
+- **REQ-MOD-188** While the list has a story under "Processing / cooldown" (REQ-MOD-170), its review page says "Processing / cooldown", and a warning before the story starts "This story can't be approved yet." [J-2026-12-29m]
+- **REQ-MOD-189** That warning gives the list's reason (REQ-MOD-172) as a sentence: "It can be approved from 14:20.", "Its video is being processed." or "Its transcript is being made." It includes REQ-MOD-051's words when both are about the same file. [J-2026-12-29m]
+- **REQ-MOD-190** When the wait ends while the review page is open, the page's next check (REQ-MOD-052) takes the warning away by itself, also when the story changed meanwhile (REQ-MOD-052); a note being typed stays as it is. [J-2026-12-29m]
 - **REQ-MOD-052** While a review page is open, it checks every minute, and when the tab comes back into view, whether the story changed; if so it says "This story changed while you had it open." with "Reload to see it". [J-2026-11-10-MOD]
 - **REQ-MOD-053** After that notice the decision buttons stay disabled until the Moderator reloads; the page never replaces itself, so a note being typed stays in its box. [J-2026-11-10-MOD]
 - **REQ-MOD-054** When the system sends a story back because its file can't be used, it moves from "Waiting for review" to "Being edited". Its history shows "Sent back automatically: the video couldn't be processed" ("the recording" for audio). [J-2026-11-10-MOD]

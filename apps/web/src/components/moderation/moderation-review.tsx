@@ -20,6 +20,8 @@ import {
   sentBackWords,
   stateLabel,
   type StatusEntry,
+  waitsForFile,
+  waitWords,
 } from './moderation-api';
 import { Decisions, type ReviewNotice } from './review-decisions';
 import { Sender } from './review-sender';
@@ -29,6 +31,9 @@ type Loaded =
   | { status: 'gone' }
   | { status: 'failed'; message: ReactNode }
   | { status: 'ready'; story: ModerationStory };
+
+/** Why the story can't be approved yet, if it can't. */
+type Wait = NonNullable<ModerationStory['approvalWait']> | null;
 
 /**
  * How often an open review page checks whether the story changed (Part 1a: it can be sent back
@@ -82,7 +87,8 @@ const currentAction = (story: ModerationStory): string | null =>
     ?.action ?? null;
 
 /** What the page says the story is now, from its newest entry that moved it (the moderation list's labels). */
-function statusLabel(story: ModerationStory): string {
+function statusLabel(story: ModerationStory, waits: boolean): string {
+  if (waits) return stateLabel('processing', null);
   if (story.status === 'editing' && !story.submittedAt) {
     return stateLabel('draft', null);
   }
@@ -121,6 +127,10 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   const [notice, setNotice] = useState<ReviewNotice>(null);
   // The story changed since the page read it: the page stays as it is until the moderator reloads.
   const [stale, setStale] = useState(false);
+  // What the story waits for before it can be approved, as the last check said.
+  const [wait, setWait] = useState<Wait>(null);
+  // Its file was processed since the page opened: the player comes with a reload.
+  const [processed, setProcessed] = useState(false);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const load = useRef(0);
 
@@ -131,6 +141,9 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
       .then(
         ({ data, reference }) => {
           if (load.current !== mine) return;
+          setStale(false);
+          setWait(data?.approvalWait ?? null);
+          setProcessed(false);
           setLoaded(
             data
               ? { status: 'ready', story: data }
@@ -162,23 +175,30 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   // Part 1a: while the page is open, check now and then (and whenever the tab is back in view)
   // whether the story changed; if it was sent back automatically or changed meanwhile, the page
   // says so and its decisions are disabled until the moderator reloads it. It never replaces
-  // itself, so a note being typed stays in its box.
+  // itself, so a note being typed stays in its box. Only what it says of the story's wait follows
+  // each check, also once the story has changed.
+  const shown = loaded.status === 'ready' ? loaded.story : null;
   useEffect(() => {
-    if (loaded.status !== 'ready' || stale) return;
-    const shown = loaded.story;
+    if (!shown) return;
     let stopped = false;
+    // The checks overlap (the timer, the tab coming back): an older answer never undoes a newer one.
+    let asked = 0;
+    let answered = 0;
     const recheck = () => {
       if (document.visibilityState !== 'visible') return;
+      const mine = ++asked;
       client
         .get<ModerationStory>(
           `/v1/moderation/stories/${encodeURIComponent(id)}`,
         )
         .then(
           ({ data }) => {
-            if (stopped || !data) return;
-            if (data.version === shown.version && data.status === shown.status)
-              return;
-            setStale(true);
+            if (stopped || !data || mine < answered) return;
+            answered = mine;
+            setWait(data.approvalWait ?? null);
+            setProcessed(data.media[0]?.processing === 'ready');
+            if (data.version !== shown.version || data.status !== shown.status)
+              setStale(true);
           },
           (err: unknown) => {
             if (!stopped && err instanceof ApiUserProblem && err.status === 404)
@@ -195,7 +215,7 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
       window.removeEventListener('focus', recheck);
       document.removeEventListener('visibilitychange', recheck);
     };
-  }, [client, id, loaded, reload, stale]);
+  }, [client, id, shown, reload]);
 
   // Move to the notice, so a moderator (and a screen reader) learns what happened at once.
   useEffect(() => {
@@ -291,15 +311,18 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
         size="eyebrow"
         className="mx-auto mb-8 max-w-measure"
         data-review-status={story.status}
+        // Read out when the wait ends, as a moderator typing a note doesn’t see the warning go.
+        role="status"
       >
-        {statusLabel(story)}
+        {statusLabel(story, !!wait)}
       </Heading>
       <Sender
         key={`${story.id} ${story.senderEmailBlocked} ${story.senderIpBlocked}`}
         story={story}
         client={client}
       />
-      <MediaNote story={story} />
+      <WaitNote story={story} wait={wait} />
+      <MediaNote story={story} wait={wait} processed={processed} />
       <StoryArticle
         story={story}
         speedMenu
@@ -333,10 +356,51 @@ function Review({ id, client }: { id: string; client: ApiUser }) {
   );
 }
 
+/**
+ * Whether the story waits for the very file the page has no player for: its one notice then says
+ * both.
+ */
+const waitsForPlayer = (story: ModerationStory, wait: Wait) =>
+  !!wait &&
+  waitsForFile(wait) &&
+  story.media.length > 0 &&
+  !['ready', 'failed'].includes(story.media[0].processing ?? 'processing');
+
+/** That the story can't be approved yet, with the list's own reason. */
+function WaitNote({ story, wait }: { story: ModerationStory; wait: Wait }) {
+  if (!wait) return null;
+  // MediaNote says that file couldn't be processed.
+  const failed = waitsForFile(wait) && story.media[0]?.processing === 'failed';
+  return (
+    <Notice
+      kind="warning"
+      as="p"
+      className="mx-auto mb-6 max-w-measure"
+      data-review-wait={wait.code}
+    >
+      <strong>This story can’t be approved yet.</strong>
+      {!failed && ` ${waitWords(story, wait).sentence}`}
+      {waitsForPlayer(story, wait) &&
+        ` Reload the page in a few minutes to ${story.media[0].format === 'audio' ? 'listen to' : 'watch'} it.`}
+    </Notice>
+  );
+}
+
 /** Why there is no player yet: the file is still being processed, or couldn't be. */
-function MediaNote({ story }: { story: ModerationStory }) {
+function MediaNote({
+  story,
+  wait,
+  processed,
+}: {
+  story: ModerationStory;
+  wait: Wait;
+  processed: boolean;
+}) {
   const media = story.media[0];
-  if (!media || media.processing === 'ready') return null;
+  if (!media || media.processing === 'ready' || waitsForPlayer(story, wait))
+    return null;
+  // Processed since: that changed the story, so the page's notice offers the reload.
+  if (processed) return null;
   const what = media.format === 'audio' ? 'audio file' : 'video';
   return (
     <Notice

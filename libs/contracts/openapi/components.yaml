@@ -991,30 +991,37 @@ components:
             shows "The transcript couldn't be made: only an Admin can approve". `null` otherwise
             (always for a draft, a written story and a `processing` one).
         approvalWait:
-          type: [object, 'null']
           description: |
-            Joel, 2026-12-29: on a `processing` story, why a Moderator can't approve it yet; `null` in
-            every other state. When several reasons apply: the upload link's, which has a time, then
-            the files', then the transcript's.
-          required: [code, availableAt]
-          additionalProperties: false
-          properties:
-            code:
-              type: string
-              enum:
-                [
-                  media_recently_uploaded,
-                  media_not_ready,
-                  media_still_processing,
-                  transcript_not_ready,
-                ]
-              description: The `code` its approval would be refused with (`approveStory`).
-            availableAt:
-              type: [string, 'null']
-              format: date-time
-              description: |
-                With `media_recently_uploaded`, when the upload link's wait ends, as the refusal's
-                `availableAt`; `null` with every other code.
+            On a `processing` story, why a Moderator can't approve it yet; `null` in every other
+            state.
+          oneOf:
+            - $ref: '#/components/schemas/ApprovalWait'
+            - type: 'null'
+
+    ApprovalWait:
+      type: object
+      description: |
+        Joel, 2026-12-29: why a Moderator can't approve a waiting story yet. When several reasons
+        apply: the upload link's, which has a time, then the files', then the transcript's.
+      required: [code, availableAt]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+            [
+              media_recently_uploaded,
+              media_not_ready,
+              media_still_processing,
+              transcript_not_ready,
+            ]
+          description: The `code` its approval would be refused with (`approveStory`).
+        availableAt:
+          type: [string, 'null']
+          format: date-time
+          description: |
+            With `media_recently_uploaded`, when the upload link's wait ends, as the refusal's
+            `availableAt`; `null` with every other code.
 
     ModerationListCounts:
       type: object
@@ -1072,6 +1079,7 @@ components:
           transcript,
           themes,
           submittedAt,
+          approvalWait,
           senderIp,
           senderIpBlocked,
           senderEmail,
@@ -1140,6 +1148,15 @@ components:
           description: |
             When it was last sent for review (its newest `sent` status entry); `null` for a draft
             never sent (Admins only).
+        approvalWait:
+          description: |
+            Joel, 2026-12-29: why a Moderator can't approve it yet, exactly as its row in the
+            moderators' list says (`ModerationListItem.approvalWait`): `null` unless the list has
+            it under `processing`. A wait that ends with time changes neither `version` nor
+            `reviewTag`; a file that is processed changes the story.
+          oneOf:
+            - $ref: '#/components/schemas/ApprovalWait'
+            - type: 'null'
         senderIp:
           type: [string, 'null']
           description: |

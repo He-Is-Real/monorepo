@@ -46,7 +46,7 @@ import {
   stateTone,
   waitingAlert,
   waitingFor,
-  waitLine,
+  waitWords,
 } from './moderation-api';
 import { cleared, SidePanel, StateTabs } from './list-filters';
 
@@ -407,7 +407,7 @@ function List({
                       className="block xl:mt-1"
                       data-list-wait={s.approvalWait.code}
                     >
-                      {waitLine(s, s.approvalWait)}
+                      {waitWords(s, s.approvalWait).line}
                     </Text>
                   )}
                   {s.mediaProblem === 'transcript_unavailable' && (

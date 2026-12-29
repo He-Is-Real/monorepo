@@ -479,7 +479,7 @@ export class ModerationController {
     if (!isStoryId(id)) throw new NotFoundException();
     const found = await this.store.story(id);
     if (!found) throw new NotFoundException();
-    const { story: s, log } = found;
+    const { story: s, log, wait } = found;
     currentEvent()?.set({ story: { id, title: s.title } });
     const { role } = await this.people.authenticate(req);
     // A draft never sent (no status entry) opens for Admins only; to a Moderator it isn't
@@ -501,6 +501,7 @@ export class ModerationController {
       {
         ...this.storyView(s),
         submittedAt: sent ? iso(sent.at) : null,
+        approvalWait: wait ? waitOf(wait) : null,
         senderIp,
         senderIpBlocked: senderIp ? blocked.ip : null,
         senderEmail,
