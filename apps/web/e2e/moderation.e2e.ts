@@ -103,6 +103,7 @@ test('/moderation and a story under review fit, with 44 px targets (REQ-MOD-043)
   expect(column?.width ?? 0).toBeLessThanOrEqual(1200);
   // The side panel open, with every theme shown, and an Admin's tabs.
   const panel = await filters(page);
+  await expect(panel.getByRole('heading', { name: 'Themes' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'More themes' }).click();
   await expect(
     panel.getByRole('link', { name: 'Doubt', exact: true }),

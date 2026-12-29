@@ -5,6 +5,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 
 | Id     | Date       | Decided, in plain words                                                                                                                | Now at                                                                      | Status             | Source                              |
 | ------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------ | ----------------------------------- |
+| J-2026-12-29l | 2026-12-29 | The theme filter has no title of its own; its categories' names are enough | REQ-BRW-093 | in force | chat (Joel: "remove themes title on the story search tag selector. The category titles by themselves are enough") |
 | RM2 | 2026-12-29 | A release keeps its order, servers first, so every new server also works with the old database | WORK-033 | in force | remaining-choices.html (Joel: "RM2 B") |
 | J-2026-12-29j | 2026-12-29 | Admins have no hourly or weekly upload limit | REQ-SHR-190 | in force | chat (Joel: "remove upload frequency rate limits for admins too") |
 | J-2026-12-29g | 2026-12-29 | No word in a tag, badge or column heading is split across lines when it fits | REQ-MOD-043 | in force | chat (Joel: "also the themes shouldnt be squished like this, bundle a fix for this in the current changes with a test for tag text squishing") |
