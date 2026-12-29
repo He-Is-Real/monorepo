@@ -72,7 +72,12 @@ async function person(
         }
       ).requests,
     /** What the TUS server does with the next PATCHes, and how far its clock runs ahead. */
-    tus: async (set: { fail?: number; hold?: boolean; aheadMs?: number }) =>
+    tus: async (set: {
+      fail?: number;
+      partial?: number;
+      hold?: boolean;
+      aheadMs?: number;
+    }) =>
       expect(
         (
           await request.post(`${STUB_USER_URL}/__e2e/sessions/${id}/tus`, {
@@ -1399,9 +1404,16 @@ test.describe('behaviour', () => {
       if (r.method() === 'POST' && r.url().endsWith('/upload-url'))
         links.push(r.postDataJSON().resume ?? false);
     });
-    await me.tus({ fail: 1 });
+    const offsets: number[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && r.url().includes('/tusupload/'))
+        offsets.push(Number(r.headers()['upload-offset']));
+    });
+    // 100,000 bytes arrive before it stops.
+    await me.tus({ fail: 1, partial: 100_000 });
     await page.getByLabel('Choose a file').setInputFiles(path);
     await expect(phase(page)).toHaveAttribute('data-upload-phase', 'failed');
+    expect((await me.uploads()).videos).toMatchObject([{ received: 100_000 }]);
 
     await page.clock.fastForward('02:00:00');
     await me.tus({ aheadMs: 2 * 3600_000 });
@@ -1411,6 +1423,8 @@ test.describe('behaviour', () => {
       0,
     );
     expect(links).toEqual([false]);
+    // Only the rest was sent.
+    expect(offsets).toEqual([0, 100_000]);
     const { videos } = await me.uploads();
     expect(videos).toMatchObject([{ done: true, creations: 1 }]);
     expect(videos[0].received).toBe(videos[0].length);
@@ -1430,9 +1444,16 @@ test.describe('behaviour', () => {
       if (r.method() === 'POST' && r.url().endsWith('/upload-url'))
         links.push(r.postDataJSON().resume ?? false);
     });
-    await me.tus({ fail: 1 });
+    const offsets: number[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'PATCH' && r.url().includes('/tusupload/'))
+        offsets.push(Number(r.headers()['upload-offset']));
+    });
+    // 100,000 bytes arrive before it stops.
+    await me.tus({ fail: 1, partial: 100_000 });
     await page.getByLabel('Choose a file').setInputFiles(path);
     await expect(phase(page)).toHaveAttribute('data-upload-phase', 'failed');
+    expect((await me.uploads()).videos).toMatchObject([{ received: 100_000 }]);
 
     // Just past the first link's 10 hours: Bunny has dropped what arrived.
     await page.clock.fastForward('10:01:00');
@@ -1445,6 +1466,7 @@ test.describe('behaviour', () => {
       ),
     ).toBeVisible();
     expect(links).toEqual([false, true]);
+    expect(offsets).toEqual([0, 0]);
     const { videos } = await me.uploads();
     // The same video, sent whole a second time.
     expect(videos).toMatchObject([{ done: true, creations: 2 }]);

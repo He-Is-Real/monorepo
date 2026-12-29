@@ -1557,7 +1557,7 @@ function newSession(id, seed = {}) {
     uploadRequests: 0,
     // `aheadMs`: this session's stand-in for our server and Bunny runs that far ahead of the real
     // clock, as a test's page clock does (links end, Bunny drops unfinished uploads, by it).
-    tus: { fail: 0, hold: false, aheadMs: 0 },
+    tus: { fail: 0, partial: 0, hold: false, aheadMs: 0 },
     // Pictures by path: { story, size, bytes (a Buffer once PUT) }.
     images: new Map(),
     // Erasure: `DELETE /v1/account` erases, then answers 500 (the queue failed after the commit).
@@ -2634,8 +2634,20 @@ async function handleTus(req, res, path) {
     let closed = false;
     res.on('close', () => (closed = !res.writableEnded));
     for await (const c of req) chunks.push(c);
+    const keep = (bytes) => {
+      upload.received += bytes.length;
+      const v = s.videos.get(upload.videoId);
+      v.received = upload.received;
+      // What left the browser, as it arrived (M2: no location or device in it).
+      v.bytes = Buffer.concat([v.bytes ?? Buffer.alloc(0), bytes]);
+    };
     if (s.tus.fail > 0) {
       s.tus.fail -= 1;
+      // The connection dropped part-way: the first `partial` bytes arrived.
+      if (s.tus.partial > 0) {
+        keep(Buffer.concat(chunks).subarray(0, s.tus.partial));
+        s.tus.partial = 0;
+      }
       res.writeHead(403, tusHeaders);
       return res.end();
     }
@@ -2646,12 +2658,8 @@ async function handleTus(req, res, path) {
       res.writeHead(409, tusHeaders);
       return res.end();
     }
-    const body = Buffer.concat(chunks);
-    upload.received += body.length;
+    keep(Buffer.concat(chunks));
     const video = s.videos.get(upload.videoId);
-    video.received = upload.received;
-    // What left the browser, as it arrived (M2: no location or device in it).
-    video.bytes = Buffer.concat([video.bytes ?? Buffer.alloc(0), body]);
     if (upload.received >= upload.length) video.done = !video.deleted;
     res.writeHead(204, {
       ...tusHeaders,
@@ -2792,7 +2800,7 @@ async function handle(req, res) {
     res.writeHead(204);
     return res.end();
   }
-  // Test set-up only: what the TUS server does with the next PATCHes ({ fail: n, hold: bool }),
+  // Test set-up only: what the TUS server does with the next PATCHes ({ fail: n, partial: bytes kept of a failed one, hold: bool }),
   // and how far its clock for the session runs ahead ({ aheadMs }).
   const tusSet = /^\/__e2e\/sessions\/([a-z0-9-]{1,64})\/tus$/.exec(path);
   if (tusSet && req.method === 'POST') {
