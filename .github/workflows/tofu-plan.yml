@@ -50,8 +50,13 @@ defaults:
     shell: bash # -eo pipefail: any failing command fails the step
 
 env:
+  # For every download with curl: up to 5 more tries, 1 to 16 seconds apart, after any error; a try
+  # may take 2 minutes, and none starts after 5. Unquoted where it is used: one word per option.
+  CURL_RETRY: --retry 5 --retry-all-errors --retry-max-time 300 --max-time 120
   # Keep in step with mise.toml (tf.sh refuses any other OpenTofu version).
   TOFU_VERSION: 1.13.13
+  # How often OpenTofu asks again for a provider's version and checksums (its own default is 1).
+  TF_REGISTRY_DISCOVERY_RETRY: 5
   # Keep in step with mise.toml and ci.yml (Renovate bumps all three; the checksum by hand, from
   # the release's CHECKSUMS file).
   KUBECONFORM_VERSION: v0.8.0
@@ -124,7 +129,7 @@ jobs:
       - name: Install kubeconform
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
-          curl -fsSLo "$RUNNER_TEMP/kubeconform.tar.gz" "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/kubeconform.tar.gz" $CURL_RETRY "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
           echo "$KUBECONFORM_SHA256  $RUNNER_TEMP/kubeconform.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP/bin" kubeconform
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"

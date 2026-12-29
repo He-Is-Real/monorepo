@@ -5,12 +5,15 @@
 //
 //   node --test tools/scripts/tests/*.test.mjs
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { parse } from 'yaml';
+import { tempFolder } from './temp-folder.mjs';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
 const dir = join(repo, '.github/workflows');
@@ -104,6 +107,52 @@ test('every checkout in every workflow and local action keeps its token off disk
     }
   }
   assert.ok(checkouts > 0);
+});
+
+// Another site's bad moment must not fail a run (#354): each download runs here as its step writes it,
+// but from a local server whose first answer is 504 and whose second breaks off half-way.
+const downloads = Object.entries(workflows).flatMap(([file, { env, jobs }]) =>
+  Object.entries(jobs ?? {}).flatMap(([name, { steps }]) =>
+    (steps ?? [])
+      .flatMap(({ run }) => (run ?? '').match(/^\s*curl .*$/gm) ?? [])
+      .map((line) => ({ file, name, env, line: line.trim() })),
+  ),
+);
+test('every download in a workflow tries again after a 504 and a reply that breaks off', async () => {
+  assert.ok(downloads.length > 0);
+  await Promise.all(
+    downloads.map(async ({ file, name, env, line }) => {
+      let tries = 0;
+      const server = createServer((_req, res) => {
+        tries++;
+        if (tries === 1) res.writeHead(504).end('bad gateway page');
+        else if (tries === 2)
+          res
+            .writeHead(200, { 'content-length': 1000 })
+            .write('half of a tool', () => res.destroy());
+        else res.end('the tool');
+      });
+      await new Promise((done) => server.listen(0, '127.0.0.1', done));
+      const local = line.replace(
+        /"?https:\/\/[^\s"]+"?/,
+        `http://127.0.0.1:${server.address().port}/`,
+      );
+      const [, saved] = line.match(/-fsSLo "\$RUNNER_TEMP\/([^"]+)"/) ?? [];
+      const temp = tempFolder('download-');
+      mkdirSync(join(temp, 'bin'));
+      try {
+        assert.ok(saved && local !== line, 'not written like the others');
+        await promisify(execFile)('bash', ['-c', local], {
+          env: { PATH: process.env.PATH, RUNNER_TEMP: temp, ...env },
+        });
+        assert.equal(readFileSync(join(temp, saved), 'utf8'), 'the tool');
+      } catch (error) {
+        assert.fail(`${file}: ${name}: ${line}\n${error.message}`);
+      } finally {
+        server.close();
+      }
+    }),
+  );
 });
 
 // Dev's staff test accounts (apps/dev-seed/src/app/staff.ts): whoever knows an address can sign in
