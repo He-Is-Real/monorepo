@@ -2,7 +2,7 @@
 
 Who: Moderator, Admin, Visitor and Signed-in person (the navigation link, reading themes, and their own limits).
 Data: `docs/db-permissions.md` ("Themes", "Settings and limits").
-Next id: REQ-ADM-047
+Next id: REQ-ADM-046
 
 ## Header and navigation
 
@@ -33,7 +33,6 @@ Next id: REQ-ADM-047
 - **REQ-ADM-043** On the Limits page an Admin sets the largest upload allowed, up to 10 GB for a video, 2 GB for an audio file and 3 hours long. [BE-14]
 - **REQ-ADM-044** The Limits page shows each longest upload time (REQ-SHR-176) in whole minutes. [MA4]
 - **REQ-ADM-045** On the Limits page, the "Media and uploads" group has two headed sections: Media (the largest video, audio and picture file, and the longest playing time), then Uploads (the time allowed to upload a video, an audio file and a picture). [J-2026-12-29b]
-- **REQ-ADM-046** On the Limits page, the "Rate limit" group says which of its limits trusted submitters (REQ-SHR-044) and Admins (REQ-SHR-190) don't have. [J-2026-12-29j]
 - **REQ-ADM-016** The Limits page shows one group at a time, picked from a side list, or from a "Group" drop-down on phones. [J-2026-11-17-ADMb]
 - **REQ-ADM-017** On the Limits page a changed box is outlined in teal, and a save bar lists every unsaved change with Undo and Save. [J-2026-11-17-ADMb]
 - **REQ-ADM-018** When an Admin presses Save on the Limits page, it lists the changes and asks to confirm. [RQ-36]

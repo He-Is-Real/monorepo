@@ -348,7 +348,7 @@ test.describe('/admin/limits', () => {
     await expect(page.getByLabel('Largest picture file')).toHaveValue('2048');
   });
 
-  test('the “Rate limit” group says which limits trusted submitters and Admins don’t have (REQ-ADM-046)', async ({
+  test('the “Rate limit” group says which limits trusted submitters and Admins don’t have (REQ-SHR-044, REQ-SHR-190)', async ({
     page,
   }) => {
     await useSession(page, `admin-${randomUUID().slice(0, 8)}`);

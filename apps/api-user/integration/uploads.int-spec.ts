@@ -800,6 +800,16 @@ describe('video and audio uploads', () => {
       expect((await limits(undefined, said)).perHour).toBe(1);
       expect(bunny.videos.size).toBe(before);
       expect(await grants('una')).toHaveLength(4);
+
+      // The same key across a role change: refused without the role, it starts the upload with it,
+      // and a retry once the role is gone gets that same upload, counted once.
+      const again = { headers: { 'idempotency-key': key() } };
+      expect((await ask(id, 4, undefined, again)).status).toBe(409);
+      const started = await ask(id, 4, ADMIN, again);
+      const replayed = await ask(id, 4, undefined, again);
+      expect([started.status, replayed.status]).toEqual([200, 200]);
+      expect(replayed.body.headers.VideoId).toBe(started.body.headers.VideoId);
+      expect(await grants('una')).toHaveLength(5);
     } finally {
       await settings({ uploadRequestsPerHour: 10, uploadsPer7Days: 5 });
     }

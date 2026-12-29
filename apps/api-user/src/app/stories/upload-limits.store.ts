@@ -6,7 +6,9 @@ import type { UploadRequest } from './upload-request';
 /**
  * How often a person may upload. An Admin has no hourly or weekly upload limit, and the database
  * takes that only from api-user's own login (fn::limits::effective), so these are read on it, for
- * the person whose session is open, never in that session.
+ * the person whose session is open, never in that session. The database is told only of an Admin:
+ * for anyone else the functions are called as before, so a release that starts the servers before
+ * it updates the database (He-Is-Real/project#360) leaves everyone else's uploads working.
  */
 
 /** Whose uploads these are, and whether their verified sign-in says they are an Admin. */
@@ -38,8 +40,8 @@ export async function effectiveLimits(
 ): Promise<EffectiveLimits> {
   const [limits] = (await runQuery(
     service,
-    'RETURN fn::limits::effective($person, $uploaderIsAdmin)',
-    { person: user, uploaderIsAdmin: isAdmin },
+    `RETURN fn::limits::effective($person${isAdmin ? ', true' : ''})`,
+    { person: user },
   )) as [EffectiveLimits];
   return limits;
 }
@@ -55,8 +57,8 @@ export async function nextUploadAt(
 ): Promise<string | undefined> {
   const [at] = (await runQuery(
     service,
-    'RETURN fn::upload::next_allowed_at($person, $format, $uploaderIsAdmin)',
-    { person: user, format, uploaderIsAdmin: isAdmin },
+    `RETURN fn::upload::next_allowed_at($person, $format${isAdmin ? ', true' : ''})`,
+    { person: user, format },
   )) as [string | null | undefined];
   return at ? new Date(at).toISOString() : undefined;
 }
