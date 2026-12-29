@@ -644,11 +644,27 @@ test.describe('behaviour', () => {
     );
   });
 
-  for (const [format, noun, name] of [
-    ['video', 'video', 'Upload your video'],
-    ['audio', 'recording', 'Upload your audio file'],
+  for (const [format, noun, name, reason, is, wanted] of [
+    ['video', 'video', 'Upload your video', 'too_long', 'longer', 'shorter'],
+    [
+      'audio',
+      'recording',
+      'Upload your audio file',
+      'too_long',
+      'longer',
+      'shorter',
+    ],
+    ['video', 'video', 'Upload your video', 'too_big', 'bigger', 'smaller'],
+    [
+      'audio',
+      'recording',
+      'Upload your audio file',
+      'too_big',
+      'bigger',
+      'smaller',
+    ],
   ] as const) {
-    test(`a story sent back because its ${noun} is too long says so, at the upload step and on “Review and submit” (REQ-PRO-039)`, async ({
+    test(`a story sent back because its ${noun} is ${is} than the limit says so, at the upload step and on “Review and submit” (${reason === 'too_long' ? 'REQ-PRO-039' : 'REQ-PRO-040'})`, async ({
       page,
       request,
     }) => {
@@ -671,7 +687,7 @@ test.describe('behaviour', () => {
                 submittedAt: '2026-10-20T12:00:00.000Z',
                 mediaProblem: 'unusable',
                 unusableFile: 'recording',
-                unusableReason: 'too_long',
+                unusableReason: reason,
               },
             ],
           },
@@ -681,7 +697,7 @@ test.describe('behaviour', () => {
       await page.addInitScript((session) => {
         window.localStorage.setItem('e2e-session', session);
       }, id);
-      const words = `Your ${noun} is longer than we can take. Please upload a shorter one.`;
+      const words = `Your ${noun} is ${is} than we can take. Please upload a ${wanted} one.`;
       await page.goto(`${SHARE}?draft=s_long`);
       await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
       await expect(page.locator('[data-media-problem="unusable"]')).toHaveText(

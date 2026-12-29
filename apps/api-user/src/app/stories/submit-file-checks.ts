@@ -25,14 +25,19 @@ import { currentEvent } from '@heisreal/logging/event';
 const ARRIVED = [1, 2, 3, 4, 5, 7, 8];
 const ENCODING_FAILED = 5;
 
-function overLimit(
-  format: string,
-  is: 'bigger' | 'longer',
-  wanted: 'smaller' | 'shorter',
-) {
+function overLimit(format: string, is: 'bigger' | 'longer') {
+  const wanted = is === 'bigger' ? 'smaller' : 'shorter';
   return new ConflictException({
     code: 'media_over_limit',
     message: `Your ${format} is ${is} than we can take now. Please upload a ${wanted} one, then submit your story.`,
+  });
+}
+
+/** Bunny can't read the file, or no longer has the recording it was made of. */
+function unreadable(format: string) {
+  return new ConflictException({
+    code: 'media_failed',
+    message: `We couldn’t read that ${format} file. Please upload it again, or try another file.`,
   });
 }
 
@@ -47,7 +52,7 @@ function overLimit(
  * uploads_unavailable` when it doesn't; REQ-SHR-188). Submit doesn't wait for Bunny to read the file
  * (Joel, 2026-12-29): until then the length checked is the one the browser declared, and the
  * check job that sending opens sends the story back if the real one is over the limit
- * (fn::media::too_long). A video's picture is checked here like any other, but Bunny shows it only
+ * (fn::media::over_limit, which judges the real size again too). A video's picture is checked here like any other, but Bunny shows it only
  * once it has processed the video: the result writer sees to that (apps/workflow video-picture.ts;
  * TL2, Joel, 2026-12-29).
  */
@@ -94,20 +99,18 @@ export class SubmitFileChecks {
       throw notUploaded();
     }
     if (video.status === ENCODING_FAILED) {
-      throw new ConflictException({
-        code: 'media_failed',
-        message: `We couldn’t read that ${draft.primaryFormat} file. Please upload it again, or try another file.`,
-      });
+      throw unreadable(draft.primaryFormat);
     }
     await this.checkWithinLimits(person, draft, grant, video, bunny, until);
   }
 
   /**
-   * The file within the limits in force now (`409 media_over_limit`), by the longest of the lengths
-   * known: declared, stored, and Bunny's now (a longer file may have been sent since the stored one).
+   * The file within the limits in force now (`409 media_over_limit`): its size first, so a file both
+   * too big and too long is called too big, as the database calls it (fn::media::over_limit); then
+   * the longest of the lengths known: declared, stored, and Bunny's now (a longer file may have been
+   * sent since the stored one). A file already found over a limit is refused for that same reason.
    * An audio story's picture video is judged by its recording's length and size alone: Bunny may
-   * round the video up past a limit the recording is within, and its picture adds to its size. We
-   * made that video, and only of a recording already checked here, so Bunny isn't asked its size.
+   * round the video up past a limit the recording is within, and its picture adds to its size.
    */
   private async checkWithinLimits(
     person: SurrealQueryable,
@@ -117,9 +120,10 @@ export class SubmitFileChecks {
     bunny: BunnyStream,
     until: number,
   ): Promise<void> {
-    const limits = await this.store.limits(person);
-    const most = (now: typeof limits) =>
-      grant.format === 'audio' ? now.audioMaxBytes : now.videoMaxBytes;
+    const format = draft.primaryFormat;
+    if (grant.tooBig) throw overLimit(format, 'bigger');
+    if (grant.tooLong) throw overLimit(format, 'longer');
+    await this.checkSize(person, draft, grant, bunny, until);
     const seconds =
       grant.recordingSeconds ??
       Math.max(
@@ -127,26 +131,63 @@ export class SubmitFileChecks {
         grant.lengthSeconds ?? 0,
         Math.ceil(video.length),
       );
-    const recorded = grant.pictureVideo
-      ? (grant.recordingBytes ?? 0)
-      : grant.sizeBytes;
-    if (recorded > most(limits)) {
-      throw overLimit(draft.primaryFormat, 'bigger', 'smaller');
-    }
-    if (grant.tooLong || seconds > limits.mediaMaxSeconds) {
-      throw overLimit(draft.primaryFormat, 'longer', 'shorter');
-    }
-    if (grant.pictureVideo) return;
+    // Bunny may have taken seconds over the size: the limit in force now.
+    const { mediaMaxSeconds } = await this.store.limits(person);
+    if (seconds > mediaMaxSeconds) throw overLimit(format, 'longer');
+  }
+
+  /**
+   * The person's own upload by the larger of its declared size and the real one Bunny gives now; a
+   * picture video by its recording's real size ({@link recordingBytes}).
+   */
+  private async checkSize(
+    person: SurrealQueryable,
+    draft: DraftMedia,
+    grant: RecordedFile,
+    bunny: BunnyStream,
+    until: number,
+  ): Promise<void> {
     const videoId = draft.videoId as string;
-    const bytes = await realSize(bunny, videoId, draft.primaryFormat, until);
-    // Bunny may have taken seconds: the limit in force now, not the one read before.
-    const maxBytes = most(await this.store.limits(person));
+    const most = async () => {
+      const now = await this.store.limits(person);
+      return grant.format === 'audio' ? now.audioMaxBytes : now.videoMaxBytes;
+    };
+    if (!grant.pictureVideo && grant.sizeBytes > (await most())) {
+      throw overLimit(draft.primaryFormat, 'bigger');
+    }
+    const bytes = grant.pictureVideo
+      ? (grant.recordingBytes ??
+        (await this.recordingBytes(person, draft, bunny, until)))
+      : await realSize(bunny, videoId, draft.primaryFormat, until);
+    // Read after Bunny answered, which may have taken seconds: the limit in force now.
+    const maxBytes = await most();
     if (bytes > maxBytes) {
       currentEvent()?.set({
         upload: { video_id: videoId, bytes, max_bytes: maxBytes },
       });
-      throw overLimit(draft.primaryFormat, 'bigger', 'smaller');
+      throw overLimit(draft.primaryFormat, 'bigger');
     }
+  }
+
+  /**
+   * The real size of a picture video's recording when none was saved: Bunny's answer while it still
+   * has the recording. Once that is gone its size can't be known, so the person is asked to upload it
+   * again (`409 media_failed`), which starts afresh.
+   */
+  private async recordingBytes(
+    person: SurrealQueryable,
+    draft: DraftMedia,
+    bunny: BunnyStream,
+    until: number,
+  ): Promise<number> {
+    const recording = await this.store.recordingOf(
+      person,
+      draft.videoId as string,
+    );
+    if (!recording || !(await bunny.video(recording))) {
+      throw unreadable(draft.primaryFormat);
+    }
+    return realSize(bunny, recording, draft.primaryFormat, until);
   }
 
   /**

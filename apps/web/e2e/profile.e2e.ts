@@ -326,6 +326,22 @@ test.describe('behaviour', () => {
           unusableReason: 'too_long',
         },
         {
+          ...media('s_big_video', 'video'),
+          status: 'editing',
+          title: 'Big video',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_big',
+        },
+        {
+          ...media('s_big_audio', 'audio'),
+          status: 'editing',
+          title: 'Big recording',
+          mediaProblem: 'unusable',
+          unusableFile: 'recording',
+          unusableReason: 'too_big',
+        },
+        {
           ...media('s_ready', 'video'),
           status: 'editing',
           title: 'New file in',
@@ -363,17 +379,19 @@ test.describe('behaviour', () => {
     await expect(
       row(page, 'Unusable recording').locator('[data-media-problem]'),
     ).toHaveText('We couldn’t use your recording. Please upload another file.');
-    // Longer than the limit, found once it was sent (TL1).
-    for (const [title, what] of [
-      ['Long video', 'video'],
-      ['Long recording', 'recording'],
+    // Longer or bigger than the limit, found once it was sent (TL1, RM1).
+    for (const [title, what, is, wanted] of [
+      ['Long video', 'video', 'longer', 'shorter'],
+      ['Long recording', 'recording', 'longer', 'shorter'],
+      ['Big video', 'video', 'bigger', 'smaller'],
+      ['Big recording', 'recording', 'bigger', 'smaller'],
     ]) {
       const long = row(page, title);
       await expect(long.locator('[data-status]')).toHaveText(
         'Needs a new file',
       );
       await expect(long.locator('[data-media-problem]')).toHaveText(
-        `Your ${what} is longer than we can take. Please upload a shorter one.`,
+        `Your ${what} is ${is} than we can take. Please upload a ${wanted} one.`,
       );
       await expect(
         long.getByRole('link', { name: 'Upload another file' }),

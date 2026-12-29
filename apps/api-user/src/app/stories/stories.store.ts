@@ -19,6 +19,10 @@ import {
 } from '@heisreal/story-cards';
 import { type Agreement, agreementOf } from '../account/agreements';
 
+/** The contract's `unusableReason` (components.yaml); any other value is answered as null. */
+const UNUSABLE_REASONS = ['unreadable', 'too_big', 'too_long'] as const;
+type UnusableReason = (typeof UNUSABLE_REASONS)[number];
+
 /** The contract's `StoryMine` (components.yaml). */
 export interface StoryMine {
   id: string;
@@ -40,9 +44,9 @@ export interface StoryMine {
   unusableFile: 'recording' | 'picture' | null;
   /**
    * TL1 (Joel, 2026-12-29): why that file couldn't be used, `unreadable` (Bunny couldn't process
-   * it) or `too_long` (its real length is over the limit); null whenever `unusableFile` is.
+   * it), `too_big` or `too_long` (its real size, RM1, or length is over the limit); null whenever `unusableFile` is.
    */
-  unusableReason: 'unreadable' | 'too_long' | null;
+  unusableReason: UnusableReason | null;
   title: string;
   body: string | null;
   bylineName: string | null;
@@ -397,9 +401,7 @@ export class StoryStore {
           ? r.unusableFile
           : null,
       unusableReason:
-        r.unusableReason === 'unreadable' || r.unusableReason === 'too_long'
-          ? r.unusableReason
-          : null,
+        UNUSABLE_REASONS.find((reason) => reason === r.unusableReason) ?? null,
       title: r.title,
       body: r.body ?? null,
       bylineName: r.bylineName ?? null,

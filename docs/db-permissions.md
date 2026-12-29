@@ -224,7 +224,7 @@ their fence (see "Transactions").
   (`media_unavailable`, `media_changed`), `unusableFile` (the system's `fileUnusable` entries
   only, required there: `recording` or `picture`, which file couldn't be used; Joel
   2026-11-14; owner and api-admin read it), `unusableReason` (the same entries only, required
-  there: `unreadable` or `too_long`, why it couldn't be used; TL1, Joel 2026-12-29; written only by
+  there: `unreadable`, `too_big` or `too_long`, why it couldn't be used; TL1, RM1, Joel 2026-12-29; written only by
   the database, read by the owner and api-admin),
   `reviewedMediaFile`/`reviewedImageFile` (approved
   entries: the files approved), `skippedMediaWait` (an Admin's approval during the media wait;
@@ -264,12 +264,13 @@ their fence (see "Transactions").
     consent) and keeps the story's first `publishedAt`. The system hides and shows again for media
     (`hiddenBySystem` needs a `hiddenReason`) and sends a story back when its video or audio file
     can't be used (`fileUnusable`, from pending, approved or hidden: `fn::story::check_files`, in
-    the same write as the file becomes `failed`; Part 1a), or, from pending only, when the length
-    the result writer records is over the owner's limit (`fn::media::too_long`, which also makes the
-    file `failed` and keeps it so; TL1). The same length makes a rejected story's file `failed` and
+    the same write as the file becomes `failed`; Part 1a), or, from pending only, when the
+    length or real size the result writer records is over the owner's limit (`fn::media::over_limit`,
+    which also makes the file `failed` and keeps it so; TL1, RM1; both over: `too_big`). The same finding makes a rejected story's file `failed` and
     leaves the story rejected. A `returnedToQueue` entry of a story whose file is `failed` is followed
     by a `fileUnusable` one in the same write (`storyStatusLog_step`): `too_long` when the file still
-    has its length (`fn::media::found_too_long`), else `unreadable`. A `fileUnusable` entry's `actor`
+    has its length, `too_big` when it has only its real size (`fn::media::found_over_limit`), else
+    `unreadable`. A `fileUnusable` entry's `actor`
     is always `system`. Sending back and rejecting need a note.
     History-only entries (`storyFile_attach`'s new file or picture, actor `system`, and
     `story_words_changed`'s once-per-round changed words, actor `person`, while editing a story
@@ -307,6 +308,12 @@ their fence (see "Transactions").
     only, never api-user's login, the person or the public read, even while the story is published.
     Only workflow writes it, with the transcript (the transcribe answer); nobody creates a row
     with it. Specs: libs/database's `transcripts` and `story-field-visibility`.
+  - **`realSizeBytes` (RM1, Joel 2026-12-29):** the real size of the person's own upload, a whole number
+    above 0. Only workflow writes it, in the write that saves a media check's answer: Bunny's own
+    figure for a person's upload, its recording's for a picture video (`renderOf`), so it outlives the
+    recording's row. `fn::media::over_limit` judges it. Its own select rule, like `sizeBytes`: the
+    person and the four services, never the public. api-user reads it at submit. Specs: workflow's
+    `real-size`, `write-scope`, api-user's `uploads`.
   - **`reviewableFrom` (MA4 D):** when a moderator may first approve a story showing the file: the
     end of its last upload link for a video or audio file. Only the database sets it, from its own
     clock (`storyFile_link`): on create and on each renewal (`renewedAt`), the link's start plus
@@ -344,7 +351,7 @@ their fence (see "Transactions").
     `thumbnailPath` a value `fn::media::own_thumbnail` accepts (`picture_not_shown:`). The writer,
     whose login can't read a waiting story's status, learns from this refusal that the picture is
     needed. api-admin's approval compares the path with Bunny's current file name (no database write).
-  - **Update:** workflow the processing fields (`width`, `height`, `lengthSeconds`,
+  - **Update:** workflow the processing fields (`width`, `height`, `lengthSeconds`, `realSizeBytes`,
     `thumbnailPath`, `thumbnailOf`, `processing`) and `checkedAt` (when the newest answer applied reached the result
     writer; it applies only later ones, in the same transaction, Joel 2026-11-07; read like `processing`); api-user `renewedAt` (server time, through `fn::upload::renew`,
     which refuses unless the story still exists, is the person's, is editable and shows that file:

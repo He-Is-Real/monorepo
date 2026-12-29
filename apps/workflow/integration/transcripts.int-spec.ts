@@ -66,6 +66,9 @@ class FakeStream {
     const method = init?.method ?? 'GET';
     const langs = this.has.get(video) ?? new Set<string>();
     this.has.set(video, langs);
+    if (method === 'GET' && action === 'storage') {
+      return json(200, { success: true, data: { originals: 1000 } });
+    }
     if (method === 'GET' && action === undefined) {
       return json(200, {
         guid: video,

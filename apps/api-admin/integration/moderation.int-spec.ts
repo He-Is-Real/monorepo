@@ -893,7 +893,7 @@ describe('moderation, the read side (api-admin)', () => {
   });
 
   // Last of the reads: its stories would change the lists above.
-  it('a story sent back automatically says in its history why its file couldn’t be used (REQ-MOD-163)', async () => {
+  it('a story sent back automatically says in its history why its file couldn’t be used (REQ-MOD-163, REQ-MOD-182)', async () => {
     const log = async (id: string) =>
       (await get(`/v1/moderation/stories/${id}`)).body.statusLog.map(
         (e: { action: string; unusableReason: string | null }) => [
@@ -907,6 +907,12 @@ describe('moderation, the read side (api-admin)', () => {
         '3c3c3c3c-4b5a-4978-8796-000000000001',
         `processing = 'ready', lengthSeconds = 100000`,
         'too_long',
+      ],
+      [
+        'ann_too_big',
+        '3c3c3c3c-4b5a-4978-8796-000000000003',
+        `processing = 'ready', lengthSeconds = 30, realSizeBytes = 20000000000`,
+        'too_big',
       ],
       [
         'ann_unreadable',

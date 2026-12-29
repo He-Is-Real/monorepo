@@ -66,7 +66,7 @@ export interface MyStory {
   socialMediaSharingConsent?: Agreement | null;
   /**
    * Part 1a: `unusable` while its video or audio file can't be used (Bunny failed it for good, or it
-   * is too long);
+   * is too big or too long);
    * api-user works it out from the file, so it is null again once a new one is on it.
    */
   mediaProblem?: 'unusable' | null;

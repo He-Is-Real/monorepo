@@ -210,10 +210,11 @@ function MediaAnswer({
           onAction={() => onEdit('write')}
         >
           {state === 'failed'
-            ? own?.unusableReason === 'too_long'
+            ? own?.unusableReason === 'too_big' ||
+              own?.unusableReason === 'too_long'
               ? unusableWords(
                   draft.format === 'audio' ? 'recording' : 'video',
-                  'too_long',
+                  own.unusableReason,
                 )
               : `We couldn’t read that ${noun} file. Please upload it again, or try another file.`
             : `Your ${noun} may not have finished uploading. We’ll check when you submit.`}

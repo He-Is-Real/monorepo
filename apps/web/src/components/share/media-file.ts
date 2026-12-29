@@ -81,16 +81,21 @@ export function contentTypeOf(
 }
 
 /** Why a sent story's file couldn't be used (the contract's `unusableReason`); null: none given. */
-export type UnusableReason = 'unreadable' | 'too_long' | null;
+export type UnusableReason = 'unreadable' | 'too_big' | 'too_long' | null;
 
 /** What the owner is told of a video or recording that couldn't be used. */
 export function unusableWords(
   what: 'video' | 'recording',
   reason?: UnusableReason,
 ): string {
-  return reason === 'too_long'
-    ? `Your ${what} is longer than we can take. Please upload a shorter one.`
-    : `We couldn’t use your ${what}. Please upload another file.`;
+  switch (reason) {
+    case 'too_big':
+      return `Your ${what} is bigger than we can take. Please upload a smaller one.`;
+    case 'too_long':
+      return `Your ${what} is longer than we can take. Please upload a shorter one.`;
+    default:
+      return `We couldn’t use your ${what}. Please upload another file.`;
+  }
 }
 
 /** The refusal of a file that isn't all there (`looksIncomplete`). */

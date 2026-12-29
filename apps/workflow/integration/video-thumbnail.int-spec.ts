@@ -39,6 +39,9 @@ class FakeStream {
     const [id, action] = url.pathname
       .replace(`/library/${LIBRARY}/videos/`, '')
       .split('/');
+    if (action === 'storage') {
+      return Response.json({ success: true, data: { originals: 1000 } });
+    }
     if (action === 'thumbnail') {
       this.sources.push(url.searchParams.get('thumbnailUrl') ?? '');
       await this.whileSetting?.();

@@ -514,13 +514,15 @@ test.describe('moderation', () => {
     await expectNoHorizontalOverflow(page);
   });
 
-  test('a story sent back for its length says so in its history, for a video and a recording (REQ-MOD-163)', async ({
+  test('a story sent back for its length or size says so in its history, for a video and a recording (REQ-MOD-163, REQ-MOD-182)', async ({
     page,
   }) => {
     await useSession(page, 'moderator-left');
-    for (const [format, what] of [
-      ['video', 'video'],
-      ['audio', 'recording'],
+    for (const [format, what, reason, is] of [
+      ['video', 'video', 'too_long', 'longer'],
+      ['audio', 'recording', 'too_long', 'longer'],
+      ['video', 'video', 'too_big', 'bigger'],
+      ['audio', 'recording', 'too_big', 'bigger'],
     ]) {
       await page.route('**/v1/moderation/stories/mod_video', async (route) => {
         const response = await route.fetch({
@@ -528,13 +530,13 @@ test.describe('moderation', () => {
         });
         const body = await response.json();
         body.primaryFormat = format;
-        body.statusLog[1].unusableReason = 'too_long';
+        body.statusLog[1].unusableReason = reason;
         return route.fulfill({ response, json: body });
       });
       await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_video`);
       const entry = page.locator('[data-history-entry="fileUnusable"] strong');
       await expect(entry).toHaveText(
-        `Sent back automatically: the ${what} is longer than we can take`,
+        `Sent back automatically: the ${what} is ${is} than we can take`,
       );
     }
   });

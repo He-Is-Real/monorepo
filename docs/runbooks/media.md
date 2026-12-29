@@ -32,8 +32,10 @@ loading again; we don't approve the story again.
   (REQ-MOD-162). The job still ends `applied`: no `render` or `transcribe` job follows, and no
   later answer makes that file usable (REQ-MOD-164). A rejected story's file is judged the same way,
   but the story stays rejected; put back in the queue, it goes back to its owner in that write
-  (REQ-MOD-166, REQ-MOD-167). A `failed` file that still has its `lengthSeconds` was too long; one
-  Bunny couldn't process has none.
+  (REQ-MOD-166, REQ-MOD-167). The file's real size (`realSizeBytes`) is judged in the same way, with
+  `unusableReason: 'too_big'` (REQ-MOD-180 to REQ-MOD-184). A `failed` file that still has its
+  `lengthSeconds` was too long; one with a `realSizeBytes` but no `lengthSeconds` was too big; one
+  Bunny couldn't process has neither.
 - If an approved story's media otherwise stops being ready (it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
@@ -111,7 +113,9 @@ How a video or audio file becomes `ready` (M2 plan item 13; design:
    `POST /v1/media-jobs/<job id>/answer` (worker.yaml). Bunny still encoding answers `encoding`,
    Bunny's error or failed upload `failed`, and no such video at Bunny (404) `gone`.
 3. The result writer (`apps/workflow`, the Cloud Run service `workflow`; only `media-worker` may
-   call it) writes the video's `storyFile` row as `service:workflow` and ends the job, in one
+   call it) asks Bunny for the real size of a `ready` file that a person uploaded (the call in "Size
+   check at submit" below, 10 seconds at most; never for a picture video, which gets its recording's
+   saved size). It then writes the video's `storyFile` row as `service:workflow` and ends the job, in one
    transaction: `applied` (the answer is saved), `stale` (an answer that reached the writer later
    is already in: `storyFile.checkedAt`) or `gone` (the story no longer shows that file, or the
    video's title isn't the story's id). The database then hides or shows the story again as
@@ -137,6 +141,12 @@ How a video or audio file becomes `ready` (M2 plan item 13; design:
    queue redelivers the job later; at 3 the job ends as `gave_up` (with a `retry_limit` ERROR line,
    `what: media_job`) and the story's later jobs carry on. If the writer can't be reached at all,
    the worker leaves the job in the queue and it comes back later, three tries at most (below). There are no dead-letter queues (Joel, 2026-11-07): the table is the record.
+
+**Bunny gave no real size (REQ-MOD-185):** the check job fails with `bunny_size_missing` (no size
+yet, too many calls, or no answer) or `bunny_refused` in `lastError`, and nothing is written: the file
+isn't `ready`. It has the usual retries: three tries, then a new check each night for 3 nights while
+the story waits for review; a draft's file is checked again when the story is sent. If every check
+fails this way, see "Size check at submit".
 
 ### Audio picture videos
 
@@ -183,7 +193,7 @@ A video's own picture is set at Bunny by the writer, once Bunny has processed th
 video is processed, Bunny answers yes but keeps a broken picture for good.
 
 When the writer applies a `ready` answer for the video of a sent story (any state but `editing`)
-that isn't too long:
+that isn't too big or too long:
 
 1. It asks Bunny nothing when `thumbnailOf` is already the story's picture and Bunny still names the
    file recorded in `thumbnailPath`. With no picture and Bunny's untouched `thumbnail.jpg`, it only
@@ -851,7 +861,10 @@ larger than we can take now…" and logs `Picture <path> refused at submit: over
 **Size check at submit (REQ-SHR-188):** when a person sends a video or audio story, api-user asks
 Bunny for the size of the file it holds (`GET /library/<library id>/videos/<video id>/storage`, field
 `data.originals`, in bytes) and refuses one over the person's limit (`409 media_over_limit`). An audio
-story whose file is already its picture video is judged by its recording's row instead. Bunny has the
+story whose file is already its picture video is judged by the size the media check saved for its
+recording (`realSizeBytes`, on the picture video's row or its recording's). If none was saved, api-user
+asks Bunny the recording's; once Bunny or our database no longer has the recording, it answers `409
+media_failed` and the person uploads it again (REQ-SHR-200). Bunny has the
 size as soon as the file has arrived, before processing it, and answers in about 0.04 to 0.25 s.
 
 - When several are asked at once, Bunny answers some with an empty `429` and no `Retry-After`; a

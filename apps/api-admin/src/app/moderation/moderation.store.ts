@@ -283,7 +283,7 @@ export interface EntryRow {
   status: string;
   actor: string;
   comment?: Opt<string>;
-  /** On a fileUnusable entry: `unreadable` or `too_long`. */
+  /** On a fileUnusable entry: `unreadable`, `too_big` or `too_long`. */
   unusableReason?: Opt<string>;
   /** On a moderator's entry: the Moderator's or Admin's email. */
   staffEmail?: Opt<string>;

@@ -62,7 +62,11 @@ class FakeStream {
       this.videos.set(guid, { title, thumbnailFileName: 'thumbnail.jpg' });
       return json(200, { guid });
     }
-    const [, id] = path.split('/');
+    const [, id, action] = path.split('/');
+    // An uploaded file's real size, which the writer asks before it takes a ready answer.
+    if (action === 'storage') {
+      return json(200, { success: true, data: { originals: 1000 } });
+    }
     const video = this.videos.get(id);
     if (!video) return json(404, {});
     return json(200, { guid: id, ...video });
@@ -97,6 +101,7 @@ describe('result writer: picture videos', () => {
       height: 1280,
       lengthSeconds: 95,
       thumbnailFileName: 'thumbnail.jpg',
+      realSizeBytes: 1000,
       ...extra,
     }) as WriterAnswer;
   let clock = Date.parse('2026-11-08T10:00:00Z');

@@ -35,11 +35,13 @@ export interface RecordedFile {
   /** Made by us of an audio story's recording and its picture; no person can upload to it. */
   pictureVideo: boolean;
   /**
-   * A picture video's recording's size; absent for the person's own upload, and once the recording
-   * is gone or when the video was made of an earlier picture video.
+   * A picture video's recording's real size, as the result writer saved it (RM1, Joel, 2026-12-29).
+   * Absent for the person's own upload, and when none was saved: the recording was checked before
+   * sizes were, or the picture video wasn't checked before its recording's row went.
    */
   recordingBytes?: number;
-  /** This very file was found too long after it was sent: only another file will do. */
+  /** This very file was found too big or too long after it was sent: only another file will do. */
+  tooBig: boolean;
   tooLong: boolean;
 }
 
@@ -140,7 +142,11 @@ export class UploadsStore {
     );
   }
 
-  /** A video or audio file's row, read in the person's session. */
+  /**
+   * A video or audio file's row, read in the person's session. `tooBig` is
+   * fn::media::found_over_limit's `too_big`, written out: this server may be live a minute or two
+   * before the database has that function.
+   */
   async recordedFile(
     person: SurrealQueryable,
     videoId: string,
@@ -150,12 +156,35 @@ export class UploadsStore {
       `SELECT sizeBytes, durationSeconds, format,
          lengthSeconds, IF renderOf != NONE { renderOf.lengthSeconds } AS recordingSeconds,
          renderOf != NONE AS pictureVideo,
-         IF renderOf != NONE AND renderOf.renderOf = NONE { renderOf.sizeBytes } AS recordingBytes,
+         IF renderOf != NONE { realSizeBytes ?? renderOf.realSizeBytes } AS recordingBytes,
+         processing = 'failed' AND lengthSeconds = NONE AND realSizeBytes != NONE AS tooBig,
          fn::media::found_too_long($this) AS tooLong
        FROM ONLY type::record('storyFile', $v)`,
       { v: videoId },
     )) as [RecordedFile | null];
     return grant;
+  }
+
+  /**
+   * The person's own recording that the picture video `videoId` was first made of, through any
+   * earlier picture videos; null once a row on the way is gone.
+   */
+  async recordingOf(
+    person: SurrealQueryable,
+    videoId: string,
+  ): Promise<string | null> {
+    // Each file is made of an older one, so this ends.
+    for (let id = videoId; ;) {
+      const [row] = (await runQuery(
+        person,
+        `SELECT IF renderOf != NONE { <string> record::id(renderOf) } AS madeOf
+           FROM ONLY type::record('storyFile', $id)`,
+        { id },
+      )) as [{ madeOf?: string | null } | null | undefined];
+      if (!row) return null;
+      if (!row.madeOf) return id;
+      id = row.madeOf;
+    }
   }
 
   /** A picture's row, read in the person's session. */

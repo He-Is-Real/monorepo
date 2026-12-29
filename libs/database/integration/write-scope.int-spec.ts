@@ -121,6 +121,48 @@ describe('write scope on story fields (D41)', () => {
     });
   });
 
+  it('a file’s real size is written by workflow alone, a whole number above 0, and isn’t public (REQ-MOD-180)', async () => {
+    const size = async (db = migrator) =>
+      (
+        await rows<number | undefined>(
+          db,
+          `SELECT VALUE realSizeBytes FROM storyFile:vidorig`,
+        )
+      )[0];
+    await run(workflow, `UPDATE storyFile:vidorig SET realSizeBytes = 5000`);
+    for (const db of [
+      admin,
+      await t.person('user_bob'),
+      await t.service('api_user'),
+      await t.service('housekeeping'),
+      await t.service('api_public_read'),
+    ]) {
+      await run(db, `UPDATE storyFile:vidorig SET realSizeBytes = 1`).catch(
+        () => undefined,
+      );
+    }
+    for (const bad of ['0', '-1', '1.5', `'5000'`]) {
+      await expect(
+        run(workflow, `UPDATE storyFile:vidorig SET realSizeBytes = ${bad}`),
+      ).rejects.toThrow('realSizeBytes');
+    }
+    expect(await size()).toBe(5000);
+    expect(await size(await t.person('user_bob'))).toBe(5000);
+    // An upload's row is made without one, whatever api-user's login says.
+    await run(
+      await t.service('api_user'),
+      `CREATE storyFile:sized CONTENT { story: story:bob_pending, person: user:bob,
+         format: 'video', contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1,
+         realSizeBytes: 1 }`,
+    ).catch(() => undefined);
+    expect(
+      await rows(
+        migrator,
+        `SELECT VALUE realSizeBytes FROM storyFile WHERE realSizeBytes = 1`,
+      ),
+    ).toEqual([]);
+  });
+
   describe('api_admin', () => {
     it.each(CONTENT_WRITES)(
       'cannot change testimony content or its files: SET %s (REQ-SHR-130)',

@@ -564,8 +564,8 @@ paths:
         Command `ReturnStoryToQueue` (Joel 2026-11-20): a `returnedToQueue` entry
         (`rejected` → `pending`). The story goes back to "Waiting for review" unchanged, for any
         moderator to decide again; no note, no body. If its video or audio file was found unreadable
-        or too long while it was rejected, the system sends it back to its owner in the same write
-        (`fileUnusable`; the story is then `editing`; TL1). Only from `rejected` (else `409`
+        or over the size or length limit while it was rejected, the system sends it back to its owner in the same write
+        (`fileUnusable`; the story is then `editing`; TL1, RM1). Only from `rejected` (else `409`
         `wrong_status`). It stops the rejected story's deletion clock (only rejected stories and
         ones left in editing have one).
         Every decision names what the moderator reviewed in `If-Match` (`reviewTag`), and is

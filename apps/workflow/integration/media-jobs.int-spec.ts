@@ -32,12 +32,22 @@ import {
   parseMediaAnswer,
   type WriterAnswer,
 } from '../src/app/media-jobs';
-import { BunnyCallFailed, type BunnyVideoStatus } from '../src/app/bunny';
+import {
+  BunnyCallFailed,
+  type BunnyVideoStatus,
+  WRITER_BUNNY,
+  type WriterBunny,
+} from '../src/app/bunny';
 
 /**
- * The writer's answer, as its outcome (the render jobs it opens: picture-video.int-spec.ts). With
- * Bunny off: no story here has a picture (video-thumbnail.int-spec.ts).
+ * Bunny, as asked a file's real size (real-size.int-spec.ts). No story here has a picture
+ * (video-thumbnail.int-spec.ts), so nothing else is asked for a ready answer.
  */
+const sizedBunny = {
+  originalBytes: async () => 1000,
+} as unknown as WriterBunny;
+
+/** The writer's answer, as its outcome (the render jobs it opens: picture-video.int-spec.ts). */
 const answerJob = async (
   db: Surreal,
   job: string,
@@ -46,7 +56,7 @@ const answerJob = async (
   at: string,
 ) =>
   (answer.outcome === 'ready'
-    ? await answerReady(db, null, job, video, answer, at)
+    ? await answerReady(db, sizedBunny, job, video, answer, at)
     : await writeAnswer(db, job, video, answer, at)
   ).outcome;
 
@@ -81,6 +91,10 @@ describe('result writer: the worker’s answers → the job’s file row and the
       thumbnailFileName: 'thumbnail.jpg',
       ...extra,
     }) as WriterAnswer;
+
+  /** The same with the size the writer asked Bunny for. */
+  const sized = (story: string) =>
+    ({ ...ready(story), realSizeBytes: 1000 }) as WriterAnswer;
 
   /** A submitted video (or audio) story whose file is the Bunny video `video`, as api-user records it. */
   const videoStory = async (format: 'video' | 'audio' = 'video') => {
@@ -296,7 +310,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
       // The newer answer ("ready") reads and writes inside its transaction...
       const tx = await workflow.beginTransaction();
       await tx
-        .query(ANSWER_SQL, answerVars(first, video, ready(story), newerAt))
+        .query(ANSWER_SQL, answerVars(first, video, sized(story), newerAt))
         .collect();
       // ...while an older one ("encoding", from an earlier job's check) commits in between.
       const second = await queue(video, 'bunny_failed');
@@ -494,7 +508,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
         workflow,
         first,
         video,
-        ready(story),
+        sized(story),
         next(),
       );
       expect(result.render).toBeNull();
@@ -524,7 +538,7 @@ describe('result writer: the worker’s answers → the job’s file row and the
         workflow,
         first,
         video,
-        ready(story),
+        sized(story),
         next(),
       );
       expect(result).toMatchObject({ outcome: 'applied' });
@@ -817,6 +831,8 @@ describe('result writer: the worker’s answers → the job’s file row and the
 
   describe('the routes the worker calls', () => {
     let app: INestApplication;
+    /** The same with Bunny off. Closed with the other: closing one ends the database login they share. */
+    let off: INestApplication | undefined;
     let url: string;
     const post = async (path: string, body: unknown) => {
       const res = await fetch(`${url}${path}`, {
@@ -884,22 +900,30 @@ describe('result writer: the worker’s answers → the job’s file row and the
         },
       });
 
-    beforeAll(async () => {
+    const start = async (bunny: WriterBunny | null) => {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
         .overrideProvider(SURREAL)
         .useValue(holdable(workflow))
+        .overrideProvider(WRITER_BUNNY)
+        .useValue(bunny)
         .overrideProvider(SECRET_MANAGER_CLIENT)
         .useValue({})
         .overrideProvider(SECRETS_PROJECT)
         .useValue('test-project')
         .compile();
-      app = moduleRef.createNestApplication({ logger: false });
+      const started = moduleRef.createNestApplication({ logger: false });
+      started.use(wideEvents('workflow', 'job'));
+      await started.listen(0);
+      return started;
+    };
+
+    beforeAll(async () => {
       LOG_SINKS.splice(0, LOG_SINKS.length, sink);
-      app.use(wideEvents('workflow', 'job'));
-      await app.listen(0);
+      app = await start(sizedBunny);
       url = await app.getUrl();
     });
     afterAll(async () => {
+      await off?.close();
       await app?.close();
       LOG_SINKS.splice(0, LOG_SINKS.length, ...sinksBefore);
     });
@@ -981,15 +1005,21 @@ describe('result writer: the worker’s answers → the job’s file row and the
       expect(await job(id)).toMatchObject({ failures: 1, done: false });
     });
 
-    it('answer "failed" with Bunny off: 503, nothing written (Part 1a: the writer must confirm it with Bunny)', async () => {
-      const { video } = await videoStory();
+    it('answer "failed" or "ready" with Bunny off: 503, nothing written (the writer asks Bunny itself: Part 1a, RM1)', async () => {
+      const { story, video } = await videoStory();
       const id = await queue(video);
-      expect(
-        await post(`/v1/media-jobs/${id}/answer`, {
-          videoId: video,
-          outcome: 'failed',
-        }),
-      ).toMatchObject({ status: 503 });
+      off = await start(null);
+      for (const answer of [{ outcome: 'failed' }, ready(story)]) {
+        const res = await fetch(
+          `${await off.getUrl()}/v1/media-jobs/${id}/answer`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ videoId: video, ...answer }),
+          },
+        );
+        expect(res.status).toBe(503);
+      }
       expect(await file(video)).toEqual({});
       expect(await job(id)).toMatchObject({ done: false, failures: 0 });
     });

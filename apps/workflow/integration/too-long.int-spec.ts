@@ -22,7 +22,12 @@ import {
 } from '../src/app/media-jobs';
 import { renderedJob, uploadPassFor } from '../src/app/render';
 
-/** The writer's answer. With Bunny off: no video here has a picture. */
+/** Bunny, as asked a file's real size: small. No video here has a picture, so nothing else is asked. */
+const smallFiles = {
+  originalBytes: async () => 1000,
+} as unknown as WriterBunny;
+
+/** The writer's answer. */
 const answerJob = async (
   db: Surreal,
   job: string,
@@ -31,7 +36,14 @@ const answerJob = async (
   at: string,
 ) =>
   answer.outcome === 'ready'
-    ? ((await answerReady(db, null, job, video, answer, at)) as AnswerResult)
+    ? ((await answerReady(
+        db,
+        smallFiles,
+        job,
+        video,
+        answer,
+        at,
+      )) as AnswerResult)
     : writeAnswer(db, job, video, answer, at);
 
 /**

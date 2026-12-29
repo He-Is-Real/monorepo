@@ -63,9 +63,14 @@ function stepLabel(
   // Part 1a: the system's own line ("automatically" is in the label, so no actor after it).
   if (e.action === 'fileUnusable') {
     const what = format === 'audio' ? 'recording' : 'video';
-    return e.unusableReason === 'too_long'
-      ? `Sent back automatically: the ${what} is longer than we can take`
-      : `Sent back automatically: the ${what} couldn’t be processed`;
+    switch (e.unusableReason) {
+      case 'too_big':
+        return `Sent back automatically: the ${what} is bigger than we can take`;
+      case 'too_long':
+        return `Sent back automatically: the ${what} is longer than we can take`;
+      default:
+        return `Sent back automatically: the ${what} couldn’t be processed`;
+    }
   }
   return STEP_LABEL[e.action] ?? e.action;
 }

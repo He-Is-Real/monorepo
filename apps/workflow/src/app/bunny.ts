@@ -1,6 +1,7 @@
 import { timedFetch } from '@heisreal/logging/event';
 import type { SecretsService } from '@heisreal/secrets';
 import { signCdnUrl, tusSignature } from '@heisreal/story-cards';
+import { BunnyStreamApi } from '@heisreal/story-cards/bunny-stream';
 
 /**
  * Bunny, as the result writer uses it (Joel, 2026-11-07: audio-picture-video.html
@@ -46,6 +47,11 @@ export const SOUND_LINK_SECONDS = 120;
 /** The MP4 copies Bunny makes (its docs, "MP4 downloads"): the only files a sound link may name. */
 export const SOUND_HEIGHTS = [240, 360, 480, 720, 1080] as const;
 const TIMEOUT_MS = 15_000;
+/**
+ * How long the question about a file's real size may take. With a picture's 20 seconds
+ * (video-picture.ts) it stays under the 50 the worker waits for the writer.
+ */
+const SIZE_TIMEOUT_MS = 10_000;
 
 /** Bunny's video ids are GUIDs; anything else never reaches a URL. */
 export const VIDEO_ID =
@@ -97,6 +103,12 @@ export interface WriterBunny {
    * `gone` (no such video).
    */
   videoStatus(videoId: string): Promise<BunnyVideoStatus>;
+  /**
+   * The real size in bytes of the file uploaded for the video (RM1, Joel, 2026-12-29). Throws
+   * {@link BunnyCallFailed} when Bunny gives none: `bunny_size_missing` when the same question may
+   * be answered soon, `bunny_refused` when Bunny refuses it.
+   */
+  originalBytes(videoId: string): Promise<number>;
   /** The thumbnail file Bunny names for the video now. Cut off once `signal` aborts. */
   thumbnailName(videoId: string, signal?: AbortSignal): Promise<string>;
   /**
@@ -243,6 +255,23 @@ export class BunnyLibrary implements WriterBunny {
       throw new BunnyCallFailed('bunny_bad_reply');
     if (FAILED.has(status)) return 'failed';
     return status === FINISHED ? 'ready' : 'encoding';
+  }
+
+  async originalBytes(videoId: string): Promise<number> {
+    await this.refreshKeys();
+    const stream = new BunnyStreamApi(
+      this.config.libraryId,
+      this.keys().library,
+      this.fetcher,
+    );
+    let bytes: number | null;
+    try {
+      bytes = await stream.originalBytes(videoId, SIZE_TIMEOUT_MS);
+    } catch {
+      throw new BunnyCallFailed('bunny_refused');
+    }
+    if (bytes === null) throw new BunnyCallFailed('bunny_size_missing');
+    return bytes;
   }
 
   async thumbnailName(videoId: string, signal?: AbortSignal): Promise<string> {
