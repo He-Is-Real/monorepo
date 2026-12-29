@@ -518,8 +518,8 @@ test('entries sorted by score, equal scores by id, then security entries by id, 
     REGISTER,
     ordered(
       entry('RISK-001', 'One copy of the store', FULL),
-      scored('RISK-005', 2, 4),
-      scored('RISK-006', 4, 2),
+      scored('RISK-005', 4, 4),
+      scored('RISK-006', 8, 2),
       scored('RISK-003', 1, 1),
       entry('RISK-002', 'Security risk, details in project#12', SECURITY),
       entry(
@@ -541,11 +541,11 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
   const top = entry('RISK-001', 'One copy of the store', FULL);
   failsWith(
     run(scored('RISK-003', 1, 1), top),
-    'RISK-001 (score 8) is out of place; move it to just before RISK-003 (score 1)',
+    'RISK-001 (score 16) is out of place; move it to just before RISK-003 (score 1)',
   );
   failsWith(
-    run(top, scored('RISK-006', 4, 2), scored('RISK-005', 2, 4)),
-    'RISK-005 (score 8) is out of place; move it to just before RISK-006 (score 8)',
+    run(top, scored('RISK-006', 8, 2), scored('RISK-005', 4, 4)),
+    'RISK-005 (score 16) is out of place; move it to just before RISK-006 (score 16)',
   );
   const security = (id, ticket) =>
     entry(
@@ -559,7 +559,7 @@ test('fails: entries out of order, naming the entry and where it belongs', () =>
   );
   failsWith(
     run(security('RISK-002', 12), top),
-    'RISK-001 (score 8) is out of place; move it to just before RISK-002',
+    'RISK-001 (score 16) is out of place; move it to just before RISK-002',
   );
 });
 
@@ -696,7 +696,7 @@ test('two branches that take the same id conflict in git, however far apart thei
   };
   branch(
     'high',
-    scored('RISK-002', 4, 4).replace('Risk RISK-002', 'Disk fills up'),
+    scored('RISK-002', 8, 4).replace('Risk RISK-002', 'Disk fills up'),
     first,
   );
   branch('low', first, scored('RISK-002', 1, 1));

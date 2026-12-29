@@ -814,7 +814,7 @@ test('the full register is written again only when a risk changed, and keeps its
   build(w, '2026-06-03');
   const t = fullTicket(w);
   assert.match(t.body, /Last changed: 2026-06-03/);
-  assert.match(rows(t.body)[0], /RISK-002.*10 \(high\)/);
+  assert.match(rows(t.body)[0], /RISK-002.*20\/100 \(medium\)/);
 });
 
 test('a full register that someone edited, renamed or closed is put back', () => {
