@@ -111,7 +111,7 @@ export async function encodeWebp(
 
 /**
  * The largest part of a `width` × `height` picture at `aspect`, around its middle: a video frame
- * outside the shapes we take, or a card preview of another shape.
+ * outside the shapes we take.
  */
 export function centred(
   width: number,

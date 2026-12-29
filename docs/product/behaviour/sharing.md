@@ -191,7 +191,7 @@ Next id: REQ-SHR-177
 
 - **REQ-SHR-081** On a video story's upload step, once the video is chosen, "Add a thumbnail (optional)" offers two tabs: "A picture" and "A moment from your video". [TC-1]
 - **REQ-SHR-082** In "A picture", the chosen photo opens in a crop box with the video's own shape (kept within 1:3 to 3:1) that cannot be resized; the person moves and zooms the photo under it, which starts centred and as large as it can be. [TC-2]
-- **REQ-SHR-083** Nothing is uploaded or saved to the draft until "Use this thumbnail"; Cancel goes back. Below the crop box, small previews show the Browse card and the story page's player. [TC-6]
+- **REQ-SHR-083** Nothing is uploaded or saved to the draft until "Use this thumbnail"; Cancel goes back. The crop box is the only picture shown; there are no small previews. [J-2026-12-29]
 - **REQ-SHR-084** When the person presses Continue while a crop is open, the page says "Use this thumbnail, or cancel it, before you go on." [TC-6]
 - **REQ-SHR-085** Only the cropped picture leaves the device, never the original photo; once added, "Change how it's cropped" reopens the cropper on the same photo while this tab still has it. [TC-1]
 - **REQ-SHR-086** In "A moment from your video", a slider moves through the video and "Use this moment" grabs that frame in the browser, adds it like any picture and goes back to "A picture", so the thumbnail shows once; the tab appears only when this browser can play the chosen video. [J-2026-12-13b]
