@@ -80,7 +80,7 @@ export function contentTypeOf(
   return TYPES[format][file.type] ?? TYPES[format][ext];
 }
 
-/** Why a sent story's file couldn't be used (the contract's `unusableReason`); null: unreadable. */
+/** Why a sent story's file couldn't be used (the contract's `unusableReason`); null: none given. */
 export type UnusableReason = 'unreadable' | 'too_long' | null;
 
 /** What the owner is told of a video or recording that couldn't be used. */

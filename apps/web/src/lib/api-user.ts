@@ -181,7 +181,7 @@ export const INPUT_REFUSALS: ReadonlySet<string> = new Set([
   // that no longer allows it
   'already_decided',
   'wrong_status',
-  // A video's picture at Bunny isn't the one recorded when it was sent (Joel, 2026-11-17)
+  // A video's picture at Bunny isn't the recorded one (Joel, 2026-11-17)
   'picture_changed_at_bunny',
   // Their story's state
   'story_locked',

@@ -721,6 +721,68 @@ describe('video and audio uploads', () => {
     expect((await submit('dan', id, 2)).status).toBe(200);
   });
 
+  it('submit judges the person’s own upload by the longest length known, and an audio story’s picture video by its recording’s (REQ-SHR-187)', async () => {
+    await person('len');
+    const known = (videoId: string, seconds: number) =>
+      rows(
+        migrator,
+        `UPDATE type::record('storyFile', $videoId) SET lengthSeconds = $seconds`,
+        { videoId, seconds },
+      );
+    const versionOf = async (story: string) =>
+      (
+        await rows<number>(
+          migrator,
+          `SELECT VALUE version FROM type::record('story', $story)`,
+          { story },
+        )
+      )[0];
+    // A longer file sent through the same link after the first was read: Bunny says so now.
+    const id = await draft('len');
+    const first = await upload('len', id, 1);
+    const videoId = first.body.headers.VideoId as string;
+    await known(videoId, 60);
+    bunny.arrived(videoId, 901);
+    const over = await submit('len', id, await versionOf(id));
+    expect([over.status, over.body.code]).toEqual([409, 'media_over_limit']);
+    // Stored longer than Bunny says now, and than the page declared.
+    await known(videoId, 901);
+    bunny.arrived(videoId, 60);
+    const stored = await submit('len', id, await versionOf(id));
+    expect([stored.status, stored.body.code]).toEqual([
+      409,
+      'media_over_limit',
+    ]);
+
+    // The picture video in its recording's place, rounded up a second by Bunny.
+    const audio = await draft('len', 'audio');
+    const sound = await upload('len', audio, 1, {
+      format: 'audio',
+      contentType: 'audio/mpeg',
+      fileSizeBytes: 3_000_000,
+      durationSeconds: 900,
+    });
+    const recording = sound.body.headers.VideoId as string;
+    await known(recording, 900);
+    const made = randomUUID();
+    await rows(
+      migrator,
+      `CREATE type::record('storyFile', $made) CONTENT {
+         story: type::record('story', $audio), person: (SELECT VALUE submitter FROM ONLY type::record('story', $audio)),
+         format: 'audio', contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1, lengthSeconds: 901,
+         renderOf: type::record('storyFile', $recording) };
+       UPDATE type::record('story', $audio) SET mediaFile = type::record('storyFile', $made)`,
+      { made, audio, recording },
+    );
+    bunny.videos.set(made, {
+      ...bunny.videos.get(videoId)!,
+      status: 4,
+      length: 901,
+    });
+    const sent = await submit('len', audio, await versionOf(audio));
+    expect([sent.status, sent.body.code]).toEqual([200, undefined]);
+  });
+
   it('an audio story takes an Ogg recording, as Firefox records one in the page (REQ-SHR-147)', async () => {
     await person('oli');
     const id = await draft('oli', 'audio');

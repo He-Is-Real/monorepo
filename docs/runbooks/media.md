@@ -30,7 +30,10 @@ loading again; we don't approve the story again.
   limit while the story waits for review, the database makes the file `failed`, keeps its
   `lengthSeconds` and sends the story back in the same write, with `unusableReason: 'too_long'`
   (REQ-MOD-162). The job still ends `applied`: no `render` or `transcribe` job follows, and no
-  later answer makes that file usable (REQ-MOD-164).
+  later answer makes that file usable (REQ-MOD-164). A rejected story's file is judged the same way,
+  but the story stays rejected; put back in the queue, it goes back to its owner in that write
+  (REQ-MOD-166, REQ-MOD-167). A `failed` file that still has its `lengthSeconds` was too long; one
+  Bunny couldn't process has none.
 - If an approved story's media otherwise stops being ready (it is checked again, or it loses its
   size or duration), the database hides the story in the same write: it adds a `hidden` entry
   (by the system) to the story's status log, so the public site and API no longer show it. Its
@@ -190,14 +193,15 @@ that isn't too long:
    every picture set gets a new `thumbnail_<random>.jpg`.
 3. It writes `ready`, `thumbnailOf` and `thumbnailPath` (`<video id>/<file name>`) together. If the
    story's picture or video changed meanwhile, nothing is recorded for the old one and the worker
-   tries the job again.
+   tries the job again. A Bunny call that failed for the old one counts no failure (REQ-SHR-185).
 
-All of Bunny's calls get 20 seconds together. The link lasts 15 (`BUNNY_PICTURE_LINK_SECONDS`), so a
+All of Bunny's calls get 20 seconds together. The link lasts 15 (`BUNNY_PICTURE_LINK_SECONDS`), or
+less when Bunny's first answer was slow: it always ends before the 20 are over, so a
 call the writer gave up on can't fetch the picture later: Bunny refuses an expired link with "Origin
 returned HTTP 403" and leaves the thumbnail as it was. The worker waits 50 seconds for the writer.
 
 **"The picture changed at Bunny"** (api-admin logs `Video <id>: Bunny shows another picture than
-the one recorded at send; approval refused`): a moderator's approval or Show again (the
+the one recorded; approval refused`): a moderator's approval or Show again (the
 story stays hidden) found Bunny showing another
 thumbnail file than the video's `thumbnailPath`. Usually a picture the writer gave up on
 reached Bunny late. Nothing to fix by hand: the moderator sends the story
@@ -218,7 +222,7 @@ picture with no `Checksum`, can't be approved.
 `lastError`, and has the usual retries: three tries, then a new check each night for 3 nights.
 The story stays waiting for review and can't be approved. If it happens to everyone, check
 Bunny's status and the writer's `BUNNY_IMAGES_*` settings and images token key. Bunny answering
-`Origin returned HTTP 403` means the images pull zone refused the 15-second link: Bunny took longer
+`Origin returned HTTP 403` means the images pull zone refused the link (15 seconds at most): Bunny took longer
 than that to fetch it, or the signing machine's clock is off by more than a few seconds.
 
 **A removed picture showing on a published video** (accepted as known, Joel, 2026-11-17):
@@ -623,7 +627,9 @@ A story's video stays "not processed yet" (no `processing`) or `processing`.
      `retry_limit` ERROR line (`what: media_nightly_retry`); after that the moderators' list shows
      "a problem on our side", and a story off the site stays off (never deleted automatically,
      Joel 2026-11-14). The jobs of a waiting story or one the site took off aren't tidied away after 30
-     days, so the count holds and the retries never start again. Once the
+     days, so the count holds and the retries never start again. `media-retry` also opens a check of
+     such a story's file that is still `processing` when its newest job ended in an answer over 4
+     hours ago (Bunny's last notice was lost), any number of nights, not counted (REQ-MOD-168). Once the
      3 retries are used, the database refuses every new job of that file, from whatever sends it
      (`fn::media::retries_used`, in `mediaJob_rules`): re-encoding the video at Bunny doesn't
      help, because Bunny's "finished" notice is refused like the rest, and nor does the owner

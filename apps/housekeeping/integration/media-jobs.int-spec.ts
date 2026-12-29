@@ -938,6 +938,82 @@ describe('housekeeping: media jobs', () => {
     ).toEqual([{ retry: false, ours: true, unanswered: false }]);
   });
 
+  it('the nightly run also checks a waiting story’s file again when the video host’s last notice never came: not counted as a retry, and only when nothing else is under way (REQ-MOD-168)', async () => {
+    const waiting = async (processing: string | undefined = 'processing') => {
+      const j = await openJob();
+      await run(
+        pat,
+        `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: 'sent' }`,
+        { story: j.story },
+      );
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $video) SET processing = $processing`,
+        { video: j.video, processing },
+      );
+      return j;
+    };
+    const openChecks = (video: string) =>
+      rows<{ id: string; reasons: string[] }>(
+        migrator,
+        `SELECT <string> record::id(id) AS id, reasons FROM mediaJob
+           WHERE file = type::record('storyFile', $video) AND kind = 'check'
+             AND doneAt = NONE`,
+        { video },
+      );
+    const retried = async () => {
+      expect(await sweep(RUNS.nightly)).toBe(0);
+      return (lastLog('media-retry')?.['ids'] as string[]) ?? [];
+    };
+
+    // The first check found it still encoding (`applied`), and no other notice came.
+    const stranded = await waiting();
+    await ended(stranded.job, 'applied', '5h');
+    // Left alone: asked about only just now, with a job open, ready, or a draft.
+    const justAsked = await waiting();
+    await ended(justAsked.job, 'applied', '1h');
+    const open = await waiting();
+    const done = await waiting('ready');
+    await ended(done.job, 'applied', '5h');
+    const unsent = await openJob();
+    await run(
+      migrator,
+      `UPDATE type::record('storyFile', $video) SET processing = 'processing'`,
+      { video: unsent.video },
+    );
+    await ended(unsent.job, 'applied', '5h');
+
+    // Still encoding every night: no give-up is counted, so it is never the last try.
+    for (let night = 1; night <= 5; night++) {
+      let ids: string[] = [];
+      expect(await retryLimits(async () => (ids = await retried()))).toEqual(
+        [],
+      );
+      expect(ids).toEqual([stranded.video]);
+      const [check] = await openChecks(stranded.video);
+      expect(check.reasons).toEqual(['resent']);
+      // Open now, so another run the same night adds nothing.
+      expect(await retried()).toEqual([]);
+      await ended(check.id, 'applied', '5h');
+    }
+    expect(queue.sent).toEqual([]);
+    expect((await openChecks(open.video)).map((j) => j.id)).toEqual([open.job]);
+    for (const { video } of [justAsked, done, unsent]) {
+      expect(await openChecks(video)).toEqual([]);
+    }
+
+    // Our own give-up afterwards still has all its nights.
+    expect(await retried()).toEqual([stranded.video]);
+    let nights = 0;
+    for (;;) {
+      const [check] = await openChecks(stranded.video);
+      if (!check) break;
+      await ended(check.id, 'gave_up');
+      if ((await retried()).length) nights++;
+    }
+    expect(nights).toBe(3);
+  });
+
   // Joel, 2026-11-14: the same nightly retry for a published story the site took off itself
   // while its file isn't ready; never for one a moderator hid. After 3 nights it stays off.
   it('the nightly run also re-checks a story the site took off itself, for 3 nights, never one a moderator hid (REQ-MOD-109)', async () => {

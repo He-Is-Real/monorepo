@@ -7,7 +7,8 @@ import type { Movie } from 'mp4box';
  *
  * The browser's own quick look comes first. What it can't tell is read from an MP4, MOV or M4A
  * file's header with mp4box.js (its `moov` box, wherever it is in the file), which phones record.
- * `looksIncomplete` finds a file that isn't all there. Nothing is uploaded for any of it.
+ * A file that isn't all there is found too. Nothing is uploaded for any of it, and all of it has one
+ * time limit (`lookAtFile`), as a file still in the cloud can be read slowly or never.
  */
 export interface MediaFacts {
   /** Whole seconds, when the browser or the file's header says. */
@@ -113,9 +114,6 @@ async function topBoxes(
   return { found, ended: 'unsure' };
 }
 
-/** How long the check for an incomplete file may take before the file goes on without it. */
-const INCOMPLETE_CHECK_MS = 5000;
-
 /** Whether the browser can't read the file's first or last bytes. */
 async function unreadable(file: File): Promise<boolean> {
   try {
@@ -141,20 +139,10 @@ async function endsTooSoon(file: File): Promise<boolean> {
 
 /**
  * Whether the file surely isn't all there: empty, unreadable (one still in the cloud), or an MP4,
- * MOV or M4A that ends too soon. Any doubt, or a slow read, answers false: Bunny judges it then.
+ * MOV or M4A that ends too soon. Any doubt answers false: Bunny judges it then.
  */
-export async function looksIncomplete(file: File): Promise<boolean> {
-  if (file.size === 0) return true;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<boolean>((resolve) => {
-    timer = setTimeout(() => resolve(false), INCOMPLETE_CHECK_MS);
-  });
-  const checked = unreadable(file).then((bad) => bad || endsTooSoon(file));
-  try {
-    return await Promise.race([checked, slow]);
-  } finally {
-    clearTimeout(timer);
-  }
+async function looksIncomplete(file: File): Promise<boolean> {
+  return file.size === 0 || (await unreadable(file)) || endsTooSoon(file);
 }
 
 /** The largest header we read: a phone video's `moov` is well under this. */
@@ -231,19 +219,62 @@ async function headerFacts(file: File): Promise<HeaderFacts | undefined> {
   }
 }
 
-/** The file's facts: the browser's look, then the file's header for what it couldn't tell. */
-export async function readMediaFacts(
+/**
+ * The file's facts: the browser's look, then the file's header for what it couldn't tell. `found` is
+ * told each time more is known.
+ */
+async function readMediaFacts(
   file: File,
   kind: 'video' | 'audio',
-): Promise<MediaFacts> {
+  found: (facts: MediaFacts) => void,
+): Promise<void> {
   const seen = await look(file, kind);
+  found(seen);
   const shapeKnown = kind === 'audio' || seen.width !== undefined;
-  if (shapeKnown && seen.seconds) return seen;
+  if (shapeKnown && seen.seconds) return;
   const header = await headerFacts(file);
-  if (!header) return seen;
-  return {
+  if (!header) return;
+  found({
     ...seen,
     ...(shapeKnown ? {} : { width: header.width, height: header.height }),
     seconds: seen.seconds ?? header.seconds,
+  });
+}
+
+/** `work`'s answer, or undefined when it hasn't come after `ms`. */
+export async function inTime<T>(
+  work: Promise<T>,
+  ms: number,
+): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([work, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** How long the page looks at a chosen file, in all, before it goes on with what it knows. */
+const LOOK_AT_FILE_MS = 10_000;
+
+/**
+ * Everything the page wants to know of a chosen file before it asks for an upload: whether it surely
+ * isn't all there, and its facts. What isn't known within {@link LOOK_AT_FILE_MS} stays unknown.
+ */
+export async function lookAtFile(
+  file: File,
+  kind: 'video' | 'audio',
+): Promise<{ incomplete: boolean; facts: MediaFacts }> {
+  const known = { incomplete: false, facts: { playable: false } as MediaFacts };
+  const all = async () => {
+    // An incomplete file is refused, so its facts aren't waited for.
+    known.incomplete = await looksIncomplete(file);
+    if (!known.incomplete) await facts;
   };
+  const facts = readMediaFacts(file, kind, (f) => (known.facts = f));
+  await inTime(all(), LOOK_AT_FILE_MS);
+  return { ...known };
 }

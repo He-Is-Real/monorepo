@@ -6,11 +6,7 @@ import { ApiUserProblem } from '@/lib/api-user';
 import type { StaleOutcome } from './use-draft';
 import { MAX_TRIES } from '@/lib/retries';
 import { stripMediaMetadata } from '@/lib/strip-media-metadata';
-import {
-  looksIncomplete,
-  type MediaFacts,
-  readMediaFacts,
-} from '@/lib/video-shape';
+import { inTime, lookAtFile, type MediaFacts } from '@/lib/video-shape';
 import { formatWhen, uploadsState } from './allowance';
 import {
   checkFile,
@@ -77,6 +73,9 @@ export type FileState =
   | 'uploaded'
   /** The story has a file from earlier (another tab or device): submit checks it arrived. */
   | 'earlier';
+
+/** How long taking a file's location and device out of it may take: it reads only the file's index. */
+const STRIP_MS = 30_000;
 
 /** The waits before a failed piece's second and third tries (the retries rule). */
 const UPLOAD_RETRY_DELAYS = [1000, 3000].slice(0, MAX_TRIES - 1);
@@ -293,8 +292,13 @@ export function UploadPanel({
       setRecorded(recording);
       onVideo?.(file, facts);
       // The same bytes every time for the same file, so a resume carries on where it stopped.
-      const body = await stripMediaMetadata(file);
+      const body = await inTime(stripMediaMetadata(file), STRIP_MS);
       if (gone()) return false;
+      if (!body) {
+        // Never sent with its location still in it: it waits, as a stopped upload, for Try again.
+        setPhase({ at: 'failed', name: file.name, sent: 0, total: file.size });
+        return true;
+      }
       const tus = tusUpload({
         body,
         file,
@@ -364,15 +368,13 @@ export function UploadPanel({
     }
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
-    const incomplete = await looksIncomplete(file);
+    const { incomplete, facts } = await lookAtFile(file, format);
     if (gone()) return;
     if (incomplete) {
       setPhase({ at: 'idle' });
       setProblem(INCOMPLETE_FILE);
       return;
     }
-    const facts = await readMediaFacts(file, format);
-    if (gone()) return;
     const seconds = facts.seconds;
     if (seconds && seconds > limits.maxDurationSeconds) {
       setPhase({ at: 'idle' });
@@ -411,7 +413,7 @@ export function UploadPanel({
     setCancelled(false);
     setPhase({ at: 'checking', name: file.name });
     const gone = begin();
-    const facts = await readMediaFacts(file, format);
+    const { facts } = await lookAtFile(file, format);
     if (gone()) return false;
     return run(
       file,

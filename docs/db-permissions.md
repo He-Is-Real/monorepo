@@ -224,7 +224,7 @@ their fence (see "Transactions").
   only, required there: `recording` or `picture`, which file couldn't be used; Joel
   2026-11-14; owner and api-admin read it), `unusableReason` (the same entries only, required
   there: `unreadable` or `too_long`, why it couldn't be used; TL1, Joel 2026-12-29; written only by
-  the database, read by the owner and api-admin; an entry older than the field has none),
+  the database, read by the owner and api-admin),
   `reviewedMediaFile`/`reviewedImageFile` (approved
   entries: the files approved), `skippedMediaWait` (an Admin's approval during the media wait;
   api-admin alone reads it), `senderIp` (block list: the IP address a person's own
@@ -265,7 +265,11 @@ their fence (see "Transactions").
     can't be used (`fileUnusable`, from pending, approved or hidden: `fn::story::check_files`, in
     the same write as the file becomes `failed`; Part 1a), or, from pending only, when the length
     the result writer records is over the owner's limit (`fn::media::too_long`, which also makes the
-    file `failed` and keeps it so; TL1). Sending back and rejecting need a note.
+    file `failed` and keeps it so; TL1). The same length makes a rejected story's file `failed` and
+    leaves the story rejected. A `returnedToQueue` entry of a story whose file is `failed` is followed
+    by a `fileUnusable` one in the same write (`storyStatusLog_step`): `too_long` when the file still
+    has its length (`fn::media::found_too_long`), else `unreadable`. A `fileUnusable` entry's `actor`
+    is always `system`. Sending back and rejecting need a note.
     History-only entries (`storyFile_attach`'s new file or picture, actor `system`, and
     `story_words_changed`'s once-per-round changed words, actor `person`, while editing a story
     sent before) never
@@ -393,7 +397,7 @@ their fence (see "Transactions").
   reads them for the moderators' list's "a problem on our side" (`fn::media::our_problem`).
   **Create:** api-user and
   workflow, and housekeeping only a `check` with the reason `resent` (the nightly retry of a
-  waiting story's file after our own give-up, Part 1a), through `fn::media::queue_job`, which adds a reason to the file's open job of that
+  waiting story's file after our own give-up, Part 1a, or after a lost notice, REQ-MOD-168), through `fn::media::queue_job`, which adds a reason to the file's open job of that
   kind instead (the `mediaJob_rules` event refuses a second open one). The same event (elevated,
   since workflow and api-user can't read a waiting story's status) takes a new job away at once
   when its file's story is waiting for review or off the site because the site took it off, and

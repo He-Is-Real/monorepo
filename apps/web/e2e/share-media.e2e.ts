@@ -1302,20 +1302,18 @@ test.describe('behaviour', () => {
     expect((await me.uploads()).requests).toBe(files.length);
   });
 
-  test('a file the browser is slow to read goes on without the check (REQ-SHR-184)', async ({
+  test('a file the page can’t read in time goes on with what is known, and is never sent before its location is taken off (REQ-SHR-186, REQ-SHR-117)', async ({
     page,
     request,
   }) => {
-    await person(page, request);
+    const me = await person(page, request);
     await page.clock.install();
-    // The first read never answers; the later ones do.
+    // No read of the file answers until the session says so.
     await page.addInitScript(() => {
       const slice = File.prototype.slice;
-      let first = true;
       File.prototype.slice = function (...args) {
         const part = slice.apply(this, args);
-        if (first && this.name === 'slow.mp4') {
-          first = false;
+        if (this.name === 'slow.mp4' && !sessionStorage.getItem('readable')) {
           part.arrayBuffer = () => {
             document.documentElement.dataset.slowRead = '';
             return new Promise(() => undefined);
@@ -1326,14 +1324,31 @@ test.describe('behaviour', () => {
     });
     await toUpload(page);
     await page.getByLabel('Title').fill('My video');
+    const asked = page.waitForRequest(
+      (r) => r.url().endsWith('/upload-url') && r.method() === 'POST',
+    );
+    // This browser can't tell its length, so the page needs the header too.
     await page.getByLabel('Choose a file').setInputFiles({
       name: 'slow.mp4',
       mimeType: 'video/mp4',
-      buffer: readFileSync(FASTSTART),
+      buffer: unplayable(readFileSync(FASTSTART), 61),
     });
     await expect(page.locator('html[data-slow-read]')).toBeAttached();
     await expect(phase(page)).toHaveAttribute('data-upload-phase', 'checking');
-    await page.clock.fastForward(5_000);
+    await page.clock.fastForward(10_000);
+    // Its length stays unknown: the video host judges it.
+    expect((await asked).postDataJSON()).not.toHaveProperty('durationSeconds');
+
+    // Its location can't be taken off either: it stops there, with nothing sent.
+    await expect.poll(async () => (await me.uploads()).requests).toBe(1);
+    await expect
+      .poll(async () => {
+        await page.clock.fastForward(30_000);
+        return phase(page).getAttribute('data-upload-phase');
+      })
+      .toBe('failed');
+    await page.evaluate(() => sessionStorage.setItem('readable', 'yes'));
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('Uploaded: slow.mp4')).toBeVisible();
   });
 

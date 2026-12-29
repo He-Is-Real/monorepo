@@ -214,7 +214,7 @@ export interface StatusEntry {
   status: string;
   actor: 'person' | 'moderator' | 'system';
   comment: string | null;
-  /** On a `fileUnusable` entry: why the file couldn't be used; null: unreadable. */
+  /** On a `fileUnusable` entry: why the file couldn't be used; null on every other entry. */
   unusableReason: 'unreadable' | 'too_long' | null;
   /** On a moderator's entry: the Moderator's or Admin's email; else null. */
   staffEmail: string | null;

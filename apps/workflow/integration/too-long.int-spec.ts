@@ -393,6 +393,126 @@ describe('a file whose real length is over the limit', () => {
     );
   });
 
+  describe('of a story rejected before the video host reported it', () => {
+    const decide = (story: string, action: string, more = '') =>
+      rows(
+        admin,
+        `CREATE storyStatusLog CONTENT { story: type::record('story', $story), action: $action,
+           by: user:moderator, staffEmail: 'moderator@heisreal.today' ${more} } RETURN NONE`,
+        { story, action },
+      );
+    const NOTE = `, comment: 'Not this one'`;
+    /** Sent, rejected, and only then its check is answered. */
+    const rejected = async (
+      format: 'video' | 'audio',
+      answer: (story: string) => WriterAnswer,
+    ) => {
+      const { story, video } = await newStory(format);
+      await submit(pat, story);
+      await decide(story, 'rejected', NOTE);
+      expect(await answerOpenCheck(video, answer(story))).toEqual({
+        outcome: 'applied',
+        render: null,
+        transcribe: null,
+      });
+      return { story, video };
+    };
+    const tooLong = (story: string) => ready(story, LIMIT + 1);
+
+    it.each(['video', 'audio'] as const)(
+      'a %s too long is unusable and the story stays rejected; put back in the queue, it goes back to its owner at once (REQ-MOD-166, REQ-MOD-167)',
+      async (format) => {
+        const { story, video } = await rejected(format, tooLong);
+        expect(await file(video)).toEqual({
+          processing: 'failed',
+          lengthSeconds: LIMIT + 1,
+        });
+        expect(await history(story)).toEqual(['sent', 'rejected']);
+        expect(await openJobs(video)).toEqual([]);
+
+        // The limit in force when the host reported the length is the one that counts.
+        await limit(LIMIT * 2);
+        await answerJob(
+          workflow,
+          await notice(video),
+          video,
+          tooLong(story),
+          next(),
+        );
+        expect((await file(video))['processing']).toBe('failed');
+        await decide(story, 'returnedToQueue');
+        expect(await status(story)).toBe('editing');
+        expect(await history(story)).toEqual([
+          'sent',
+          'rejected',
+          'returnedToQueue',
+          'fileUnusable recording too_long',
+        ]);
+        // The system's own step, not the moderator's.
+        expect(
+          await rows(
+            migrator,
+            `SELECT VALUE [currentStatus.actor, currentStatus.by]
+               FROM type::record('story', $story)`,
+            { story },
+          ),
+        ).toEqual([['system', undefined]]);
+      },
+    );
+
+    it('can’t be approved, not even with Approve anyway (REQ-MOD-166)', async () => {
+      const { story } = await rejected('video', tooLong);
+      for (const more of ['', ', skippedMediaWait: true']) {
+        await expect(decide(story, 'approved', more)).rejects.toThrow('media_');
+      }
+      expect(await status(story)).toBe('rejected');
+    });
+
+    it('sent back by a moderator, no later answer makes the file usable (REQ-MOD-164)', async () => {
+      const { story, video } = await rejected('video', tooLong);
+      await decide(story, 'changesRequested', NOTE);
+      await limit(LIMIT * 2);
+      await answerJob(
+        workflow,
+        await notice(video),
+        video,
+        tooLong(story),
+        next(),
+      );
+      expect((await file(video))['processing']).toBe('failed');
+    });
+
+    it('within the limit, it can be put back in the queue as before (REQ-MOD-072)', async () => {
+      const { story, video } = await newStory();
+      await submit(pat, story);
+      await decide(story, 'rejected', NOTE);
+      await answerOpenCheck(video, ready(story, LIMIT));
+      expect((await file(video))['processing']).toBe('ready');
+      await decide(story, 'returnedToQueue');
+      expect(await status(story)).toBe('pending');
+    });
+
+    it('unreadable after its length was known: put back in the queue, it goes back as unreadable (REQ-MOD-167)', async () => {
+      const { story, video } = await newStory();
+      await submit(pat, story);
+      await answerOpenCheck(video, ready(story, 60));
+      await decide(story, 'rejected', NOTE);
+      await answerFailed(
+        workflow,
+        { videoStatus: async () => 'failed' as const },
+        await notice(video),
+        video,
+        next(),
+      );
+      expect(await status(story)).toBe('rejected');
+      await decide(story, 'returnedToQueue');
+      expect((await history(story)).slice(-2)).toEqual([
+        'returnedToQueue',
+        'fileUnusable recording unreadable',
+      ]);
+    });
+  });
+
   describe('a picture video', () => {
     const bunny = {
       exists: async () => true,

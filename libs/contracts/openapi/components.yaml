@@ -813,8 +813,7 @@ components:
           description: |
             TL1 (Joel, 2026-12-29): why the `unusableFile` couldn't be used: `unreadable` (Bunny failed
             to process it) or `too_long` (its real length, known only once Bunny has read it, is over
-            the limit). `null` whenever `unusableFile` is, and for a story sent back before reasons were
-            kept, whose file was unreadable.
+            the limit). `null` whenever `unusableFile` is.
         title:
           type: string
         body:
@@ -1157,8 +1156,7 @@ components:
           enum: [unreadable, too_long, null]
           description: |
             TL1 (Joel, 2026-12-29): on a `fileUnusable` entry, why the file couldn't be used:
-            `unreadable` or `too_long` (over the owner's length limit). `null` on every other entry,
-            and on one older than this field, whose file was unreadable.
+            `unreadable` or `too_long` (over the owner's length limit). `null` on every other entry.
         staffEmail:
           type: [string, 'null']
           description: |

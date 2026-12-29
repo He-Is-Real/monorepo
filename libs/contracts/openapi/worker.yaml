@@ -118,7 +118,7 @@ paths:
         none, and records it in the same write (TL2, Joel, 2026-12-29). Nothing is asked of Bunny when it
         already shows the recorded one. A Bunny call that fails, or takes over 20 seconds, counts as
         the job's failure (reply as `/failed`'s). If the story's picture changed meanwhile, nothing is
-        written and the reply is `retry: true`. 503 with Bunny off.
+        written, a failed call counts nothing, and the reply is `retry: true`. 503 with Bunny off.
 
         The worker's answer about the job's Bunny video, made fresh at Bunny just before the call. In one
         database transaction, signed in as `service:workflow` (Joel, 2026-11-07: an older answer never undoes a newer one, the worker calling the writer directly, and the round 3
@@ -134,6 +134,7 @@ paths:
           ready and shows it again when the same file is. When a `ready` answer's length is over the
           owner's limit and the story waits for review, the database instead sets `processing` to
           `failed`, keeps the length and sends the story back to its owner (TL1, Joel, 2026-12-29):
+          a rejected story's file is `failed` too, and the story stays rejected;
           the outcome is still `applied`, no `render` or `transcribe` job opens, and no later answer
           makes that file usable.
         - Part 1a (Joel, 2026-11-10; P1a-4 A): `failed` is believed only once Bunny tells the writer

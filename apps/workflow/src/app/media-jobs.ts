@@ -245,14 +245,16 @@ export function parseFailure(input: unknown): string {
  * Part 1a (Joel, 2026-11-10; P1a-4 A): what a not-ready answer writes (`$failure`, set by
  * {@link answerVars}):
  * - `unusable`: Bunny's "failed to process", which the writer confirmed ({@link answerFailed}):
- *   the file is `failed` and the job gives up with errorType file_unusable, together. No
+ *   the file is `failed`, with no length, and the job gives up with errorType file_unusable,
+ *   together. No
  *   automatic re-encode (Joel, 2026-11-17). The database then sends a story waiting for
  *   review, published or off the site back to its owner at once (fn::story::check_files);
  * - `gone`: Bunny has no such video (never the person's fault): the file is `processing` and the
  *   job gives up with errorType other, for the housekeeping to try again and the moderators to see.
  * A failure is recorded only on a job still open (else `stale`).
  * A ready answer whose file is too long (TL1, Joel, 2026-12-29): the database itself makes it
- * `failed`, with its length, in the same write, and sends a waiting story back to its owner
+ * `failed`, with its length, in the same write, and sends a waiting story back to its owner (a
+ * rejected one stays rejected)
  * (fn::media::too_long: this login can read neither the story's status nor the limit). The job is
  * still `applied`, as its answer was saved, and no render or transcribe job opens.
  * Answers the outcome, and the render or transcribe job opened, if any (the writer sends it after
@@ -263,7 +265,8 @@ export const ANSWER_SQL = `
   IF $j = NONE { THROW 'media_job_not_found' };
   IF <string> record::id($j.file) != $videoId { THROW 'media_job_wrong_video' };
   IF $j.kind != 'check' { THROW 'media_job_not_a_check' };
-  LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf
+  LET $f = (SELECT id, format, story, checkedAt, detachedAt, renderOf, thumbnailOf, processing,
+      lengthSeconds
     FROM ONLY $j.file);
   LET $shown = $f != NONE AND $f.format IN ['video', 'audio'] AND $f.detachedAt = NONE
     AND record::exists($f.story) AND $f.story.mediaFile = $f.id
@@ -283,7 +286,14 @@ export const ANSWER_SQL = `
     IF $picture != $of { THROW 'picture_changed' };
   };
   IF $outcome = 'applied' {
-    LET $facts = IF !$ready { $notReady }
+    -- An unreadable file keeps no length, unless it was already found too long: a failed file with
+    -- one is too long (fn::media::found_too_long).
+    LET $facts = IF $failure = 'unusable' {
+        object::extend($notReady, {
+          lengthSeconds: IF $f.processing = 'failed' { $f.lengthSeconds }
+        })
+      }
+      ELSE IF !$ready { $notReady }
       ELSE IF $source { { processing: 'processing', lengthSeconds: $video.lengthSeconds } }
       ELSE IF $f.format = 'video' AND $probe = true {
         object::extend($video, { thumbnailPath: NONE })
@@ -479,7 +489,7 @@ const VIDEO_PICTURE_SQL = `
  * records it. Bunny is called outside the transaction, so the write checks again that the story
  * still has that video and that picture: if not, nothing is recorded and the worker tries the job
  * again later (`retry`, counting nothing). A Bunny call that fails is the job's failure
- * ({@link failJob}).
+ * ({@link failJob}), unless the story no longer wants that picture: then it counts nothing either.
  */
 export async function answerReady(
   db: SurrealQueryable,
@@ -510,18 +520,30 @@ async function pictureFor(
   answer: Extract<WriterAnswer, { outcome: 'ready' }>,
   arrivedAt: string,
 ): Promise<ShownPicture | undefined> {
-  const results = await runQuery(db, VIDEO_PICTURE_SQL, { video });
-  const now = results[results.length - 1] as VideoPicture & { video: boolean };
+  const pictureNow = async () =>
+    (await runQuery(db, VIDEO_PICTURE_SQL, { video })).at(
+      -1,
+    ) as VideoPicture & { video: boolean };
+  const needed = () =>
+    needsPicture(db, answerVars(job, video, answer, arrivedAt));
+  const now = await pictureNow();
   if (!now.video || shownAlready(now, video, answer.thumbnailFileName)) {
     return undefined;
   }
-  if (!(await needsPicture(db, answerVars(job, video, answer, arrivedAt)))) {
-    return undefined;
+  if (!(await needed())) return undefined;
+  const recorded = untouched(now, video, answer.thumbnailFileName);
+  if (recorded) return recorded;
+  try {
+    return await showPicture(bunny, video, now);
+  } catch (err) {
+    if (!(err instanceof BunnyCallFailed)) throw err;
+    const { wanted } = await pictureNow();
+    // Another picture, another video, or a story being edited: that failure isn't this job's.
+    if ((wanted ?? null) !== (now.wanted ?? null) || !(await needed())) {
+      throw new PictureChanged();
+    }
+    throw err;
   }
-  return (
-    untouched(now, video, answer.thumbnailFileName) ??
-    (await showPicture(bunny, video, now))
-  );
 }
 
 /**

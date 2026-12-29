@@ -31,7 +31,8 @@ import type { Task, TaskContext, TaskResult } from './tasks';
  *   the tidy-up skips them; once that ends, the next run deletes those already over
  *   30 days. The database lets housekeeping delete only those (mediaJob's permissions,
  *   schema-04-stories.surql), so the query only picks;
- * - the nightly new check of a waiting story whose newest job gave up on our side (Part 1a).
+ * - the nightly new check of a waiting story whose newest job gave up on our side (Part 1a), or
+ *   whose video host's last notice never came.
  * Job ids are ULIDs: no personal data, so the logs carry them.
  */
 
@@ -473,6 +474,12 @@ function resendAllEvent(
 }
 
 /**
+ * How long after a file's newest job ended its next notice counts as lost: Bunny tries a notice
+ * again for about 4 hours (docs/runbooks/media.md, "Media ready").
+ */
+const NOTICE_OVERDUE = '4h';
+
+/**
  * Part 1a (Joel, 2026-11-10): the video or audio files of stories waiting for review, or taken off
  * the site by the system (Joel, 2026-11-14; fn::story::keeps_media_jobs), whose
  * newest job gave up for a reason of ours (never Bunny's final failure: that file is failed and
@@ -481,21 +488,38 @@ function resendAllEvent(
  * from the jobs that gave up (few, and kept while they count), the longest-stuck first; the file
  * must still be its story's video or audio. Housekeeping never reads a waiting story's status
  * entry (block list), so fn::story::waiting tells it. A story a moderator hid isn't re-checked.
+ *
+ * After them, the same stories' files still `processing` whose newest job ended in an answer over
+ * {@link NOTICE_OVERDUE} ago, with none open (`unheard`): Bunny was still encoding, or its picture
+ * video never came, and no later notice opened a job. Such a check is no retry of a failure: it
+ * counts as no give-up, so it is never the file's last.
  */
-const OUR_GIVE_UPS = `LET $files = array::distinct((SELECT file, doneAt FROM mediaJob
-    WHERE outcome = 'gave_up' ORDER BY doneAt ASC).file);
-  RETURN $files.filter(|$f| $f.story.mediaFile = $f
+const OUR_GIVE_UPS = `LET $gaveUp = array::distinct((SELECT file, doneAt FROM mediaJob
+    WHERE outcome = 'gave_up' ORDER BY doneAt ASC).file)
+  .filter(|$f| $f.story.mediaFile = $f
       AND fn::story::keeps_media_jobs($f.story)
       AND fn::media::our_problem($f).retry)
-    .slice(0, $limit).map(|$f| {
-      video: record::id($f),
-      last: array::len(SELECT VALUE id FROM mediaJob WHERE file = $f AND outcome = 'gave_up')
-        >= fn::media::nightly_retries()
-    });`;
+  .map(|$f| {
+    video: record::id($f),
+    last: array::len(SELECT VALUE id FROM mediaJob WHERE file = $f AND outcome = 'gave_up')
+      >= fn::media::nightly_retries()
+  });
+  LET $unheard = array::distinct((SELECT id, at FROM storyFile WHERE processing = 'processing'
+      AND format IN ['video', 'audio'] AND story.mediaFile = id
+      AND fn::story::keeps_media_jobs(story) ORDER BY at ASC).id)
+  .filter(|$f| {
+    LET $jobs = (SELECT outcome, doneAt, queuedAt FROM mediaJob WHERE file = $f
+      AND kind != 'transcribe' ORDER BY queuedAt DESC);
+    RETURN $jobs != [] AND $jobs.all(|$j| $j.doneAt != NONE)
+      AND $jobs[0].outcome != 'gave_up' AND $jobs[0].doneAt < time::now() - ${NOTICE_OVERDUE};
+  })
+  .map(|$f| { video: record::id($f), last: false });
+  RETURN array::concat($gaveUp, $unheard).slice(0, $limit);`;
 
 /**
  * Our own give-ups on a waiting story (Part 1a; Joel, 2026-11-10): "the nightly housekeeping opens
- * a new check for a waiting story whose newest check gave up, for up to 3 nights"; and the same
+ * a new check for a waiting story whose newest check gave up, for up to 3 nights"; one whose last
+ * notice was lost, each night until it is answered (REQ-MOD-168); and the same
  * for a published story the site took off itself (2026-11-14), which stays off the site
  * after the third night while its owner keeps seeing "We're fixing your video". It opens a
  * check of the story's file (reason `resent`, the only job housekeeping may open) and sends

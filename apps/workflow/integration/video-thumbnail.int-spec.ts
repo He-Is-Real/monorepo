@@ -385,6 +385,34 @@ describe('a video’s own thumbnail', () => {
     },
   );
 
+  it.each(['changed', 'taken off', 'video replaced'] as const)(
+    'Bunny fails over a picture the story no longer wants (%s): no try is used up, and the job goes on with what it wants now (REQ-SHR-185)',
+    async (how) => {
+      const { story, video } = await newStory();
+      const first = await addPicture(story);
+      await submit(pat, story);
+      const id = await notice(video);
+      let second: string | undefined;
+      stream.mode = 'refuse';
+      stream.whileSetting = async () => {
+        stream.whileSetting = undefined;
+        await edit(pat, story);
+        if (how === 'changed') second = await addPicture(story);
+        else if (how === 'taken off') await removePicture(story);
+        else await upload(story);
+        await submit(pat, story);
+      };
+      expect(await ready(story, video, { job: id })).toEqual({ retry: true });
+      expect(await job(id)).toEqual({ failures: 0 });
+
+      stream.mode = 'take';
+      expect(await ready(story, video, { job: id })).toMatchObject({
+        outcome: how === 'video replaced' ? 'gone' : 'applied',
+      });
+      expect(stream.pictures).toEqual(second ? [first, second] : [first]);
+    },
+  );
+
   it('a job gives up after the third failure, and a later check sets the thumbnail (REQ-SHR-183)', async () => {
     const { story, video } = await newStory();
     const path = await addPicture(story);

@@ -28,9 +28,9 @@ export const UPLOAD_PASS_SECONDS = 3600;
 /** How long a link for the worker to read a story's picture lasts: 10 minutes. */
 export const PICTURE_LINK_SECONDS = 600;
 /**
- * How long the link Bunny fetches a video's picture through lasts (RE-4, Joel, 2026-11-17): 15
- * seconds, under the 20 the writer gives Bunny (video-picture.ts PICTURE_BUDGET_MS), so a call the
- * writer gave up on can't fetch the picture later. Bunny refuses an expired link ("Origin returned
+ * How long at most the link Bunny fetches a video's picture through lasts (RE-4, Joel, 2026-11-17):
+ * 15 seconds, and never past the moment the writer gives up on Bunny ({@link WriterBunny.setPicture},
+ * `giveUpAt`), so a call the writer gave up on can't fetch the picture later. Bunny refuses an expired link ("Origin returned
  * HTTP 403") and leaves the thumbnail as it was.
  */
 export const BUNNY_PICTURE_LINK_SECONDS = 15;
@@ -100,13 +100,15 @@ export interface WriterBunny {
   /** The thumbnail file Bunny names for the video now. Cut off once `signal` aborts. */
   thumbnailName(videoId: string, signal?: AbortSignal): Promise<string>;
   /**
-   * Tells Bunny to show the story's picture `path` for the video, fetched through a 15-second link
-   * signed for this call only, or its own frame (null). Bunny answers once it is saved. Bunny
+   * Tells Bunny to show the story's picture `path` for the video, fetched through a link signed for
+   * this call only, or its own frame (null). The link lasts 15 seconds, or until `giveUpAt` (when the
+   * writer stops waiting, in ms) if that is sooner; with no whole second left, Bunny isn't asked. Bunny answers once it is saved. Bunny
    * must have processed the video: asked earlier, it answers yes but keeps no picture.
    */
   setPicture(
     videoId: string,
     path: string | null,
+    giveUpAt: number,
     signal?: AbortSignal,
   ): Promise<void>;
   /** The worker's upload pass for that one video, for an hour from now. */
@@ -262,14 +264,22 @@ export class BunnyLibrary implements WriterBunny {
   async setPicture(
     videoId: string,
     path: string | null,
+    giveUpAt: number,
     signal?: AbortSignal,
   ): Promise<void> {
     if (!VIDEO_ID.test(videoId)) throw new BunnyCallFailed('bunny_error');
     await this.refreshKeys();
+    const now = Date.now();
+    // Whole seconds, both rounded down: a link ends on one.
+    const seconds = Math.min(
+      BUNNY_PICTURE_LINK_SECONDS,
+      Math.floor(giveUpAt / 1000) - Math.floor(now / 1000),
+    );
+    if (path !== null && seconds < 2) {
+      throw new BunnyCallFailed('bunny_unreachable');
+    }
     const source =
-      path === null
-        ? BUNNY_FRAME
-        : this.signPicture(path, Date.now(), BUNNY_PICTURE_LINK_SECONDS);
+      path === null ? BUNNY_FRAME : this.signPicture(path, now, seconds);
     if (!source) throw new BunnyCallFailed('picture_unsafe');
     const res = await this.call(
       'POST',

@@ -82,11 +82,12 @@ export async function showPicture(
 ): Promise<ShownPicture> {
   if (!bunny) throw new ServiceUnavailableException('Bunny is off');
   const picture = now.wanted ?? null;
+  const giveUpAt = Date.now() + budgetMs;
   const name = await within(budgetMs, async (signal) => {
     const before = await bunny.thumbnailName(video, signal);
     // The worker's look was older than this one: Bunny shows the recorded picture after all.
     if (shownAlready(now, video, before)) return before;
-    await bunny.setPicture(video, picture, signal);
+    await bunny.setPicture(video, picture, giveUpAt, signal);
     const after = await bunny.thumbnailName(video, signal);
     if (after === before) throw new BunnyCallFailed('bunny_picture_not_shown');
     return after;

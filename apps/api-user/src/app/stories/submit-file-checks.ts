@@ -84,7 +84,9 @@ export class SubmitFileChecks {
 
   /**
    * The file within the limits in force now (`409 media_over_limit`), by the longest of the lengths
-   * known: declared, and the real one once there is one.
+   * known: declared, stored, and Bunny's now (a longer file may have been sent since the stored one).
+   * An audio story's picture video is judged by its recording's length alone: Bunny may round the
+   * video up past a limit the recording is within.
    */
   private async checkWithinLimits(
     person: SurrealQueryable,
@@ -95,10 +97,13 @@ export class SubmitFileChecks {
     const limits = await this.store.limits(person);
     const maxBytes =
       grant.format === 'audio' ? limits.audioMaxBytes : limits.videoMaxBytes;
-    const seconds = Math.max(
-      grant.durationSeconds ?? 0,
-      grant.lengthSeconds ?? Math.ceil(video.length),
-    );
+    const seconds =
+      grant.recordingSeconds ??
+      Math.max(
+        grant.durationSeconds ?? 0,
+        grant.lengthSeconds ?? 0,
+        Math.ceil(video.length),
+      );
     const tooBig = grant.sizeBytes > maxBytes;
     if (tooBig || grant.tooLong || seconds > limits.mediaMaxSeconds) {
       throw new ConflictException({
