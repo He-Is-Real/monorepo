@@ -90,7 +90,7 @@ test('validate.sh fails when the site stays down, its waits under 5 minutes in a
   assert.ok(waits.reduce((sum, w) => sum + Number(w), 0) < 300);
 });
 
-test('validate.sh near its 5 minutes gives each step only the time left, and starts no wait', () => {
+test('validate.sh near its 5 minutes gives each check only the time left, and waits no longer than that', () => {
   const { status, waits, limits } = validate([outage], { started: 280 });
   assert.notEqual(status, 0);
   assert.ok(limits.length > 0 && limits.every((s) => s > 0 && s <= 20));
