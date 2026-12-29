@@ -40,6 +40,7 @@ import {
   UploadsStore,
   videoGrant,
 } from './uploads.store';
+import { nextUploadAt, type Uploader } from './upload-limits.store';
 import { SubmitFileChecks } from './submit-file-checks';
 
 /**
@@ -157,15 +158,23 @@ export class Uploads {
    */
   async request(
     person: SurrealQueryable,
-    user: RecordId,
+    uploader: Uploader,
     id: string,
     ifMatch: number,
     input: UploadRequest,
     idempotency: Idempotency,
   ): Promise<UploadTarget> {
     if (input.format === 'image') {
-      return this.requestImage(person, user, id, ifMatch, input, idempotency);
+      return this.requestImage(
+        person,
+        uploader,
+        id,
+        ifMatch,
+        input,
+        idempotency,
+      );
     }
+    const { user } = uploader;
     const bunny = this.stream();
     if (input.resume) {
       const draft = await this.checkDraft(person, id, ifMatch, input);
@@ -181,13 +190,17 @@ export class Uploads {
     let replaced: string | undefined;
     const prepare = async (): Promise<PreparedCommand> => {
       const draft = await this.checkDraft(person, id, ifMatch, input);
-      const availableAt = await this.store.nextAllowedAt(person, input.format);
+      const availableAt = await nextUploadAt(
+        person,
+        uploader.isAdmin,
+        input.format,
+      );
       if (availableAt) throw limitReached(availableAt);
       videoId ??= await bunny.createVideo(id);
       replaced = draft.videoId;
       return videoGrant(videoId, {
         id,
-        person: user,
+        uploader,
         input,
         version: ifMatch,
       });
@@ -265,13 +278,14 @@ export class Uploads {
    */
   private async requestImage(
     person: SurrealQueryable,
-    user: RecordId,
+    uploader: Uploader,
     id: string,
     ifMatch: number,
     input: UploadRequest,
     idempotency: Idempotency,
   ): Promise<UploadTarget> {
     const images = this.imageStore();
+    const { user } = uploader;
     const scope = scopeOf(user, idempotency);
     const path = `stories/${id}/${randomBytes(16).toString('hex')}.webp`;
     const prepare = async (): Promise<PreparedCommand> => {
@@ -280,9 +294,9 @@ export class Uploads {
       if ((draft.imagePath ?? null) !== input.expectedImage)
         throw imageChanged();
       // Per hour only: pictures never count towards the weekly limit (Joel, 2026-10-30).
-      const availableAt = await this.store.nextAllowedAt(person, 'image');
+      const availableAt = await nextUploadAt(person, uploader.isAdmin, 'image');
       if (availableAt) throw limitReached(availableAt);
-      return imageGrant(path, { id, person: user, input, version: ifMatch });
+      return imageGrant(path, { id, uploader, input, version: ifMatch });
     };
     let outcome: Outcome;
     try {
@@ -525,13 +539,16 @@ export class Uploads {
     };
   }
 
-  /** The database's refusals of a grant (the API's checks can lose a race) as problems. */
+  /**
+   * The database's refusals of a grant (the API's checks can lose a race) as problems. A limit it
+   * refused applies whoever the person is, so its time is always given.
+   */
   private refusal(
     err: unknown,
     person: SurrealQueryable,
     format: UploadRequest['format'],
   ): Promise<unknown> {
-    return grantRefusal(err, () => this.store.nextAllowedAt(person, format));
+    return grantRefusal(err, () => nextUploadAt(person, false, format));
   }
 }
 
