@@ -24,6 +24,14 @@ export const fieldVariants = cva('', {
       compact: `${COMPACT_FIELD} px-3 placeholder:text-faint aria-[invalid=true]:border-danger`,
       standard: `${FIELD_BASE} min-h-11 px-3 py-2.5 text-base placeholder:text-faint focus-visible:border-ring focus-visible:ring-ring/30 aria-[invalid=true]:border-danger`,
     },
+    /**
+     * The theme's teal edge and a soft ring at all times, for the one box a page waits for.
+     * Focus adds the site's outline around the ring. Forced colours drop the ring, so the edge
+     * takes the system's highlight colour.
+     */
+    glow: {
+      true: 'border-ring ring-[3px] ring-ring/35 focus-visible:ring-ring/35 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring focus-visible:outline-solid forced-colors:border-[Highlight]',
+    },
   },
   defaultVariants: { size: 'compact' },
 });

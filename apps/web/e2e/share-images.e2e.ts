@@ -9,6 +9,7 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow } from './helpers';
+import { fromPrepare, giveTitle } from './recorder';
 import { STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // Pictures on /share (M2 plan PR 10): a written story's image and a video's own
@@ -173,9 +174,8 @@ async function toVideo(page: Page) {
   await page.getByRole('button', { name: 'Share my video' }).click();
   await page.locator('label').filter({ hasText: ART9 }).click();
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('button', { name: 'Upload my video' }).click();
-  await step(page, 'Upload your video');
-  await field(page, 'Title').fill('Twenty years of searching');
+  await fromPrepare(page);
+  await giveTitle(page, 'Twenty years of searching');
 }
 
 const step = (page: Page, name: string) =>

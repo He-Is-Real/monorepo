@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
 import { buttonVariants, Icon, Text } from '@heisreal/web-ui';
 import { centred, clampAspect } from './picture-encode';
-import { useTitleFirst } from './title-first';
 
 /**
  * A video's thumbnail, cut to the video's shape in the browser (thumbnail crop, Joel 2026-11-21).
@@ -76,7 +75,6 @@ export function ThumbnailCropper({
   onUse: (pixels: Area) => void;
   onCancel: () => void;
 }) {
-  const { waits, why } = useTitleFirst();
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area | null>(null);
@@ -230,8 +228,7 @@ export function ThumbnailCropper({
         <button
           type="button"
           className={primary}
-          disabled={busy || waits || !area || !natural}
-          aria-describedby={why}
+          disabled={busy || !area || !natural}
           onClick={() => area && natural && onUse(sourceRect(area, natural))}
         >
           Use this thumbnail
@@ -284,7 +281,6 @@ export function VideoMoment({
     name: string,
   ) => void;
 }) {
-  const { waits, why } = useTitleFirst();
   const video = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [length, setLength] = useState(0);
@@ -367,8 +363,7 @@ export function VideoMoment({
         <button
           type="button"
           className={primary}
-          disabled={busy || waits || !length}
-          aria-describedby={why}
+          disabled={busy || !length}
           onClick={() => void use()}
         >
           Use this moment

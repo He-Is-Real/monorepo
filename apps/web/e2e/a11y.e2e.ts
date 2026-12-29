@@ -11,7 +11,14 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { browseFilters } from './helpers';
-import { FAKE_MEDIA, imitate, recorderScreen, timer } from './recorder';
+import {
+  FAKE_MEDIA,
+  imitate,
+  recorderScreen,
+  timer,
+  toTitle,
+  toUpload,
+} from './recorder';
 import {
   SIGNED_IN_NAME,
   STUB_USER_URL,
@@ -258,26 +265,6 @@ async function drawn(page: Page, width: number, height: number) {
     mimeType: 'image/png',
     buffer: Buffer.from(bytes),
   };
-}
-
-/** Choose → consent → Prepare → the upload step of a new video or audio story. */
-async function toUpload(page: Page, format: 'video' | 'audio') {
-  await page.goto(`${WEB_SIGNED_IN_URL}/share`);
-  await page
-    .locator('label')
-    .filter({
-      hasText:
-        format === 'audio' ? 'Upload an audio file' : 'Upload a video file',
-    })
-    .click();
-  await page.getByRole('button', { name: `Share my ${format}` }).click();
-  await step(page, 'Your story and your data');
-  await tick(page, ART9);
-  await continueButton(page).click();
-  await step(page, 'Prepare your story');
-  const file = format === 'video' ? 'video' : 'audio file';
-  await page.getByRole('button', { name: `Upload my ${file}` }).click();
-  await step(page, `Upload your ${file}`);
 }
 
 const STORY_CARDS = (page: Page) => page.locator('main ul.masonry > li');
@@ -575,17 +562,28 @@ for (const scheme of ['light', 'dark'] as const) {
       await expectAccessible(done);
     });
 
+    test('signed in: the Title step of a video story, empty and with its error, meets WCAG 2.2 AA (REQ-LOOK-051, REQ-SHR-194)', async ({
+      page,
+      request,
+    }) => {
+      await person(page, request);
+      await toTitle(page);
+      await expectAccessible(page);
+      await page.getByRole('button', { name: '4. Upload' }).click();
+      await expect(page.getByText('Give your story a title.')).toBeVisible();
+      await expectAccessible(page);
+    });
+
     test('signed in: sharing a video, its upload and its thumbnail, to Review, meets WCAG 2.2 AA (REQ-LOOK-051)', async ({
       page,
       request,
     }, info) => {
       await person(page, request);
-      await toUpload(page, 'video');
+      await toUpload(page, 'Video', 'Twenty years of searching');
       await expect(
         page.getByText(/MP4, MOV or WebM, up to 4 GB and 15 minutes/),
       ).toBeVisible();
       await expectAccessible(page);
-      await page.getByLabel('Title').fill('Twenty years of searching');
       const video = info.outputPath('clip.mp4');
       copyFileSync(join(FIXTURES, 'portrait.mp4'), video);
       await page.getByLabel('Choose a file').setInputFiles(video);
@@ -621,9 +619,8 @@ for (const scheme of ['light', 'dark'] as const) {
       request,
     }, info) => {
       await person(page, request);
-      await toUpload(page, 'audio');
+      await toUpload(page, 'Audio', 'My testimony, spoken');
       await expectAccessible(page);
-      await page.getByLabel('Title').fill('My testimony, spoken');
       const audio = info.outputPath('spoken.mp3');
       writeFileSync(audio, Buffer.alloc(256 * 1024, 7));
       await page.getByLabel('Choose a file').setInputFiles(audio);
@@ -645,8 +642,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }) => {
         await person(page, request);
         await imitate(page);
-        await toUpload(page, format);
-        await page.getByLabel('Title').fill('Recorded in the page');
+        await toUpload(page, format === 'video' ? 'Video' : 'Audio');
         await page.getByRole('button', { name: 'Record now' }).click();
         await expect(recorderScreen(page, 'intro')).toBeVisible();
         await expect(
@@ -691,8 +687,7 @@ for (const scheme of ['light', 'dark'] as const) {
         }) => {
           await person(page, request);
           await imitate(page, { permission });
-          await toUpload(page, format);
-          await page.getByLabel('Title').fill('Recorded in the page');
+          await toUpload(page, format === 'video' ? 'Video' : 'Audio');
           // getUserMedia refuses, as share-recorder-permission.e2e.ts makes it.
           await page.evaluate(() => {
             (window as unknown as { __gumError?: string }).__gumError =

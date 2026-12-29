@@ -10,6 +10,13 @@ import {
 } from './policy-watch';
 import { BEHAVIOUR_DEVICES } from './devices';
 import { expectAllTargets, expectNoHorizontalOverflow, shots } from './helpers';
+import {
+  backToTitle,
+  fromPrepare,
+  giveTitle,
+  step,
+  toUpload,
+} from './recorder';
 import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 
 // Video and audio stories (M2 plan PR 7) on /share, against the stub api-user and its stand-in
@@ -19,8 +26,6 @@ import { fixtureToken, STUB_USER_URL, WEB_SIGNED_IN_URL } from './servers';
 // a real upload to Bunny is the dev behavioural suite's. Each test is its own person.
 
 const SHARE = `${WEB_SIGNED_IN_URL}/share`;
-/** The testimony consent's box (plan 4e), before a first story. */
-const ART9 = /I agree to the testimony consent/;
 
 interface Video {
   id: string;
@@ -130,29 +135,6 @@ async function person(
         media: unknown[];
       }[],
   };
-}
-
-const step = (page: Page, name: string) =>
-  expect(page.getByRole('heading', { level: 2, name })).toBeFocused();
-
-/** Choose → consent → Prepare → the upload step, as a new video (or audio) story. */
-async function toUpload(page: Page, format: 'Video' | 'Audio' = 'Video') {
-  await page.goto(SHARE);
-  const noun = format === 'Video' ? 'video' : 'audio';
-  await page
-    .locator('label')
-    .filter({
-      hasText: `Upload a${format === 'Audio' ? 'n audio' : ' video'} file`,
-    })
-    .click();
-  await page.getByRole('button', { name: `Share my ${noun}` }).click();
-  await step(page, 'Your story and your data');
-  await page.locator('label').filter({ hasText: ART9 }).click();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await step(page, 'Prepare your story');
-  const file = format === 'Video' ? 'video' : 'audio file';
-  await page.getByRole('button', { name: `Upload my ${file}` }).click();
-  await step(page, `Upload your ${file}`);
 }
 
 /** A file on disk (so a reload can choose the very same one again: same name, size, date). */
@@ -297,9 +279,8 @@ async function videoDraft(
     .click();
   await page.getByRole('button', { name: 'Share my video' }).click();
   await step(page, 'Prepare your story');
-  await page.getByRole('button', { name: 'Upload my video' }).click();
-  await step(page, 'Upload your video');
-  await page.getByLabel('Title').fill('Twenty years of searching');
+  await fromPrepare(page, 'Video');
+  await giveTitle(page, 'Twenty years of searching', 'Video');
   await expect.poll(async () => (await me.stories()).length).toBe(2);
 }
 
@@ -321,8 +302,7 @@ async function carryOn(page: Page, title: string, heading: string) {
 
 /** An audio draft with its title and file, open on its upload step. */
 async function audioDraft(page: Page, info: TestInfo) {
-  await toUpload(page, 'Audio');
-  await page.getByLabel('Title').fill('My testimony, spoken');
+  await toUpload(page, 'Audio', 'My testimony, spoken');
   await page
     .getByLabel('Choose a file')
     .setInputFiles(clip(info.outputPath('spoken.mp3')));
@@ -365,9 +345,10 @@ async function draftKept(page: Page, me: Person, draft: Draft) {
   ]);
   await page.getByRole('button', { name: '1. Choose' }).click();
   await carryOn(page, draft.title, 'Upload your audio file');
-  await expect(page.getByLabel('Title')).toHaveValue(draft.title);
   // Its own file, as uploaded earlier in this visit.
   await expect(page.getByText(/^Uploaded: spoken\.mp3/)).toBeVisible();
+  await backToTitle(page);
+  await expect(page.getByLabel('Title')).toHaveValue(draft.title);
 }
 
 const phase = (page: Page) => page.locator('[data-upload-phase]');
@@ -380,7 +361,7 @@ test('the upload step fits the screen before and after the upload, with 44 px ta
   request,
 }, info) => {
   await person(page, request);
-  await toUpload(page);
+  await toUpload(page, 'Video', 'Twenty years of searching');
   const fits = async (name: string) => {
     await expectNoHorizontalOverflow(page);
     await expectAllTargets(page);
@@ -392,7 +373,6 @@ test('the upload step fits the screen before and after the upload, with 44 px ta
     page.getByText(/MP4, MOV or WebM, up to 4 GB and 15 minutes/),
   ).toBeVisible();
   await fits('upload');
-  await page.getByLabel('Title').fill('Twenty years of searching');
   await page
     .getByLabel('Choose a file')
     .setInputFiles(clip(info.outputPath('clip.mp4')));
@@ -415,8 +395,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('Twenty years of searching');
+    await toUpload(page, 'Video', 'Twenty years of searching');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
@@ -447,8 +426,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('Twenty years of searching');
+    await toUpload(page, 'Video', 'Twenty years of searching');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
@@ -491,8 +469,7 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('Filmed somewhere');
+    await toUpload(page, 'Video', 'Filmed somewhere');
     // A MOV as a phone writes one: its location and the phone's make and model in QuickTime's
     // keys and `loci` (apps/web/src/lib/fixtures).
     const path = join(__dirname, '../src/lib/fixtures/phone.mov');
@@ -520,8 +497,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await me.tus({ hold: true });
     await page
       .getByLabel('Choose a file')
@@ -548,8 +524,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await me.tus({ fail: 1 });
     await page
       .getByLabel('Choose a file')
@@ -570,8 +545,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await me.tus({ hold: true });
     await page
       .getByLabel('Choose a file')
@@ -695,8 +669,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('first.mp4')));
@@ -788,8 +761,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page, 'Audio');
-    await page.getByLabel('Title').fill('My testimony, spoken');
+    await toUpload(page, 'Audio', 'My testimony, spoken');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('spoken.mp3')));
@@ -811,10 +783,9 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my video' }).click();
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await step(page, 'Upload your video');
+    await fromPrepare(page, 'Video');
     await expect(page.getByLabel('Title')).toHaveValue('');
-    await page.getByLabel('Title').fill('Twenty years of searching');
+    await giveTitle(page, 'Twenty years of searching', 'Video');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
@@ -844,10 +815,9 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Share my video' }).click();
     // Agreed to the testimony consent earlier in this visit: not asked again.
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await step(page, 'Upload your video');
+    await fromPrepare(page, 'Video');
     await expect(page.getByLabel('Title')).toHaveValue('');
-    await page.getByLabel('Title').fill('Twenty years of searching');
+    await giveTitle(page, 'Twenty years of searching', 'Video');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('clip.mp4')));
@@ -874,13 +844,12 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my audio' }).click();
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my audio file' }).click();
-    await step(page, 'Upload your audio file');
+    await fromPrepare(page, 'Audio');
     // A new story: nothing carried over from the draft.
     await expect(page.getByLabel('Title')).toHaveValue('');
     await expect(page.getByText(/^Uploaded: /)).toHaveCount(0);
     await expect(page.getByText(/^This story already has/)).toHaveCount(0);
-    await page.getByLabel('Title').fill('A second testimony');
+    await giveTitle(page, 'A second testimony', 'Audio');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('second.mp3')));
@@ -902,6 +871,7 @@ test.describe('behaviour', () => {
     await audioDraft(page, info);
     const hold = await holdSaves(page);
     await clock.pause();
+    await backToTitle(page);
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await clock.typingPause();
     await hold.reached;
@@ -945,6 +915,7 @@ test.describe('behaviour', () => {
     await audioDraft(page, info);
     const hold = await holdSaves(page);
     await clock.pause();
+    await backToTitle(page);
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await clock.typingPause();
     await hold.reached;
@@ -963,8 +934,7 @@ test.describe('behaviour', () => {
     ).toBeDisabled();
     hold.release();
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await step(page, 'Upload your video');
+    await fromPrepare(page);
     await expect(page.getByLabel('Title')).toHaveValue('');
     expect((await me.stories()).map((s) => s.title)).toEqual([
       'My testimony, spoken again',
@@ -984,12 +954,14 @@ test.describe('behaviour', () => {
     await carryOn(page, 'My testimony, spoken', 'Upload your audio file');
     const hold = await holdSaves(page);
     await clock.pause();
+    await backToTitle(page);
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await clock.typingPause();
     await hold.reached;
     await clock.resume();
     await page.getByRole('button', { name: '1. Choose' }).click();
     await carryOn(page, 'Twenty years of searching', 'Upload your video');
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue(
       'Twenty years of searching',
     );
@@ -1025,6 +997,7 @@ test.describe('behaviour', () => {
       .getByRole('button', { name: 'Continue “My testimony, spoken”' })
       .click();
     await step(page, 'Upload your audio file');
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue('My testimony, spoken');
   });
 
@@ -1050,6 +1023,7 @@ test.describe('behaviour', () => {
     // Edited, then the video draft opened before the edit's pause in typing is over: the clock
     // stays paused, so only opening the other draft starts the save.
     await clock.pause();
+    await backToTitle(page);
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await page.getByRole('button', { name: '1. Choose' }).click();
     await step(page, 'How would you like to share?');
@@ -1060,6 +1034,7 @@ test.describe('behaviour', () => {
     await reads.reached;
     reads.release();
     await step(page, 'Upload your video');
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue(
       'Twenty years of searching',
     );
@@ -1106,6 +1081,7 @@ test.describe('behaviour', () => {
     const audioReads = await holdReads(page, audio.id);
     const videoReads = await holdReads(page, video.id);
     await clock.pause();
+    await backToTitle(page);
     await page.getByLabel('Title').fill('My testimony, spoken again');
     await page.getByRole('button', { name: '1. Choose' }).click();
     await step(page, 'How would you like to share?');
@@ -1128,6 +1104,7 @@ test.describe('behaviour', () => {
     await settled(page);
     await clock.resume();
     await expect(page.getByText(/changed in another tab/)).toHaveCount(0);
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue(
       'Twenty years of searching',
     );
@@ -1149,6 +1126,7 @@ test.describe('behaviour', () => {
     await expect(
       alert(page, 'This story was changed in another tab or window.'),
     ).toBeVisible();
+    await backToTitle(page);
     await expect(page.getByLabel('Title')).toHaveValue(
       'My testimony, spoken again',
     );
@@ -1185,10 +1163,9 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my video' }).click();
     await step(page, 'Prepare your story');
-    await page.getByRole('button', { name: 'Upload my video' }).click();
-    await step(page, 'Upload your video');
+    await fromPrepare(page, 'Video');
     reads.release();
-    await page.getByLabel('Title').fill('Twenty years of searching');
+    await giveTitle(page, 'Twenty years of searching', 'Video');
     const titles = async () =>
       (await me.stories()).map((s) => [s.primaryFormat, s.title]).sort();
     await expect.poll(titles).toEqual([
@@ -1206,9 +1183,8 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page, 'Audio');
+    await toUpload(page, 'Audio', 'My testimony, spoken');
     await expect(page.getByText(/MP3, M4A or WAV, up to 500 MB/)).toBeVisible();
-    await page.getByLabel('Title').fill('My testimony, spoken');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('first.mp3')));
@@ -1240,8 +1216,7 @@ test.describe('behaviour', () => {
     const me = await person(page, request);
     // A file the browser can't read, as one still in the cloud: a stand-in, as a test has none.
     await unreadable(page, 'cloud.mp4');
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const good = topBoxes(readFileSync(FASTSTART));
     const whole = Buffer.concat(good.map((b) => b.bytes));
     const withoutIndex = good.filter((b) => b.type !== 'moov');
@@ -1275,8 +1250,7 @@ test.describe('behaviour', () => {
     request,
   }) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const boxes = topBoxes(readFileSync(FASTSTART));
     const only = (type: string) => boxes.filter((b) => b.type === type);
     const rest = boxes.filter((b) => b.type !== 'moov');
@@ -1322,8 +1296,7 @@ test.describe('behaviour', () => {
         return part;
       };
     });
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const asked = page.waitForRequest(
       (r) => r.url().endsWith('/upload-url') && r.method() === 'POST',
     );
@@ -1340,7 +1313,10 @@ test.describe('behaviour', () => {
     expect((await asked).postDataJSON()).not.toHaveProperty('durationSeconds');
 
     // Its location can't be taken off either: it stops there, with nothing sent.
-    await expect.poll(async () => (await me.uploads()).requests).toBe(1);
+    // The answer first: moving the clock on before it would time the request out.
+    await (await (await asked).response())?.finished();
+    await settled(page);
+    expect((await me.uploads()).requests).toBe(1);
     await expect
       .poll(async () => {
         await page.clock.fastForward(30_000);
@@ -1371,8 +1347,7 @@ test.describe('behaviour', () => {
           seconds,
         ),
       });
-      await toUpload(page, format);
-      await page.getByLabel('Title').fill('A long one');
+      await toUpload(page, format, 'A long one');
       await page.getByLabel('Choose a file').setInputFiles(file(1201));
       await expect(
         alert(
@@ -1397,9 +1372,8 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request, { videoMaxBytes: 100_000 });
-    await toUpload(page);
+    await toUpload(page, 'Video', 'My video');
     await expect(page.getByText(/up to 98 KB/)).toBeVisible();
-    await page.getByLabel('Title').fill('My video');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('big.mp4'), 200_000));
@@ -1419,8 +1393,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     await me.tus({ hold: true });
     await page.getByLabel('Choose a file').setInputFiles(path);
@@ -1445,8 +1418,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     // The first request reaches api-user, which makes the video and moves the draft on a
     // version; its answer never arrives.
@@ -1492,8 +1464,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await page
       .getByLabel('Choose a file')
       .setInputFiles(clip(info.outputPath('first.mp4')));
@@ -1543,8 +1514,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     // api-user makes the video and moves the draft on, but the browser gets an empty success,
     // one with an empty object, then the link without each of Bunny's four headers in turn.
@@ -1612,8 +1582,7 @@ test.describe('behaviour', () => {
     }, info) => {
       const me = await person(page, request);
       await page.clock.install({ time: Date.now() + hours * 3600_000 });
-      await toUpload(page);
-      await page.getByLabel('Title').fill('My video');
+      await toUpload(page, 'Video', 'My video');
       const path = clip(info.outputPath('clip.mp4'));
       const links: unknown[] = [];
       page.on('request', (r) => {
@@ -1653,8 +1622,7 @@ test.describe('behaviour', () => {
   }, info) => {
     const me = await person(page, request);
     await page.clock.install();
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     const links: unknown[] = [];
     page.on('request', (r) => {
@@ -1693,8 +1661,7 @@ test.describe('behaviour', () => {
   }, info) => {
     const me = await person(page, request);
     await page.clock.install();
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     const links: unknown[] = [];
     page.on('request', (r) => {
@@ -1735,8 +1702,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     const path = clip(info.outputPath('clip.mp4'));
     let creations = 0;
     page.on('request', (r) => {
@@ -1793,11 +1759,11 @@ test.describe('behaviour', () => {
       await page.getByLabel('Choose a file').setInputFiles(path);
       await now.arrival;
       await page.getByRole('button', { name: 'Back', exact: true }).click();
-      await step(page, 'Prepare your story');
+      await step(page, 'Give your story a title');
       const answered = page.waitForResponse(/\/upload-url$/);
       release();
       await answered;
-      await page.getByRole('button', { name: 'Upload my video' }).click();
+      await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Upload your video');
     };
     await leaveWhileHeld();
@@ -1826,8 +1792,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await expect(page).toHaveURL(/\/share\?draft=/);
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
@@ -1851,8 +1816,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await expect(page).toHaveURL(/\/share\?draft=/);
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
@@ -1880,8 +1844,7 @@ test.describe('behaviour', () => {
     request,
   }, info) => {
     const me = await person(page, request);
-    await toUpload(page);
-    await page.getByLabel('Title').fill('My video');
+    await toUpload(page, 'Video', 'My video');
     await expect(page.locator('[data-save-state]')).toHaveAttribute(
       'data-save-state',
       'saved',
@@ -1948,8 +1911,7 @@ test.describe('behaviour', () => {
       request,
     }, info) => {
       const me = await person(page, request);
-      await toUpload(page);
-      await page.getByLabel('Title').fill('My video');
+      await toUpload(page, 'Video', 'My video');
       await expect(page.locator('[data-save-state]')).toHaveAttribute(
         'data-save-state',
         'saved',
@@ -1968,6 +1930,7 @@ test.describe('behaviour', () => {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       await step(page, 'Upload your video');
       await expect(page.getByText(/^Uploaded: clip\.mp4/)).toBeVisible();
+      await backToTitle(page);
       await expect(page.getByLabel('Title')).toHaveValue('My video');
       expect(await me.agreed()).toEqual([
         { document: 'testimony-consent', version: 3 },
@@ -1985,8 +1948,7 @@ test.describe('behaviour', () => {
       request,
     }, info) => {
       const me = await person(page, request);
-      await toUpload(page);
-      await page.getByLabel('Title').fill('My video');
+      await toUpload(page, 'Video', 'My video');
       await expect(page.locator('[data-save-state]')).toHaveAttribute(
         'data-save-state',
         'saved',

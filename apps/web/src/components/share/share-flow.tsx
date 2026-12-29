@@ -27,6 +27,7 @@ import {
   draftInAddress,
   isLoading,
   type Loaded,
+  nameInAddress,
   openAt,
   opened,
   resumeWith,
@@ -44,6 +45,7 @@ import { failure } from './submit-problems';
 import { UnsentNotice } from './unsent-notice';
 import type { FileState } from './upload-panel';
 import { AgreeAgain } from './upload-request';
+import { TitleStep } from './title-step';
 import { useDraft } from './use-draft';
 import { UnsavedChanges } from './unsaved-changes';
 import { WriteStep } from './write-step';
@@ -54,9 +56,8 @@ import { WriteStep } from './write-step';
  * the person hasn't agreed to its latest version, with what changed if they agreed to an older
  * one) → Prepare (prompts, guidance only, never stored) → Write → Details (optional first name, no
  * email: Clerk has it) → Review (the optional social media sharing box; 18+ is in the terms of use
- * agreed at sign-up) → submitted for review. A video or audio story uploads its file where a
- * written one is written (M2 plan PR 7: upload-panel.tsx), with its title; recording in the
- * browser is left out of M2.
+ * agreed at sign-up) → submitted for review. Where a written story is written, a video or audio
+ * one gets its title (title-step.tsx), then uploads its file on the next step (upload-panel.tsx).
  *
  * Everything personal happens in the browser, against api-user. Nothing is stored
  * before the testimony consent is agreed; the draft is created once it has a title and text, and autosaves
@@ -105,7 +106,7 @@ function SignedInFlow({
   const draft = useDraft(calls, owner);
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const nav = useStepNav();
-  const { step, showing, setStep, go, moved } = nav;
+  const { step, showing, setStep, go, moved, heading } = nav;
   const guard = useLeaveGuard();
   useShareOpen(draft.openAs);
   /** Where to go back to after the consent step, when a save or submission asked for it. */
@@ -135,7 +136,6 @@ function SignedInFlow({
    * its Continue tries again.
    */
   const [notOpened, setNotOpened] = useState<NotOpened | null>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
 
   // The draft turned out to be submitted already (a submission whose answer was lost):
   // "Thank you", wherever the person was.
@@ -150,13 +150,6 @@ function SignedInFlow({
   useEffect(() => {
     if (step !== 'write') resetPicture();
   }, [step, resetPicture]);
-
-  // Each step's heading takes focus, so keyboard and screen-reader users start at its top.
-  useEffect(() => {
-    if (!moved.current) return;
-    heading.current?.focus();
-    heading.current?.scrollIntoView({ block: 'start' });
-  }, [step]);
 
   const { startNew } = draft;
   /**
@@ -174,11 +167,7 @@ function SignedInFlow({
         if (!(await startNew(format))) return false;
         // The address no longer names the draft before (a reload, and the consent step, read it).
         addressed.current = null;
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('draft')) {
-          url.searchParams.delete('draft');
-          window.history.replaceState(window.history.state, '', url);
-        }
+        nameInAddress(null);
         return true;
       } finally {
         resetting.current--;
@@ -230,7 +219,7 @@ function SignedInFlow({
           setStarted(true);
           const editable = await draft.load(id, true);
           if (visit.current !== mine) return;
-          const next = stepOnceRead(editable, resumeAt);
+          const next = stepOnceRead(editable, draft.needsTitle(), resumeAt);
           if (next) setStep(next);
         } catch (err) {
           if (visit.current !== mine) return;
@@ -317,10 +306,7 @@ function SignedInFlow({
     const id = draft.current().draftId;
     if (!id || resetting.current || addressed.current === id) return;
     addressed.current = id;
-    const url = new URL(window.location.href);
-    if (url.searchParams.get('draft') === id) return;
-    url.searchParams.set('draft', id);
-    window.history.replaceState(window.history.state, '', url);
+    nameInAddress(id);
   }, [draft.draftId]);
 
   if (isLoading(loaded)) return <LoadingStory />;
@@ -339,7 +325,7 @@ function SignedInFlow({
   const { account, limits, themes, drafts, askConsent } = loaded;
   if (!account.termsOfUse.upToDate) return <TermsFirst />;
 
-  const order = stepOrder(askConsent);
+  const order = stepOrder(askConsent, draft.format);
   const { after, before } = order;
   /** A new story or another draft: nothing of the last one's upload step carries over. */
   const startStory = () => {
@@ -369,7 +355,7 @@ function SignedInFlow({
       }
       return;
     }
-    const next = openAt(editable);
+    const next = openAt(editable, draft.needsTitle());
     if (next) {
       startStory();
       go(next);
@@ -413,14 +399,11 @@ function SignedInFlow({
               go(after('choose'));
             }}
             onContinue={async (id) => {
-              if (askConsent) {
-                startStory();
-                setNotOpened(null);
-                window.history.replaceState(null, '', `/share?draft=${id}`);
-                go('consent');
-                return;
-              }
-              await openDraft(id);
+              if (!askConsent) return openDraft(id);
+              startStory();
+              setNotOpened(null);
+              window.history.replaceState(null, '', `/share?draft=${id}`);
+              go('consent');
             }}
           />
         );
@@ -478,6 +461,16 @@ function SignedInFlow({
             format={draft.format}
             onNext={() => go(after('prepare'))}
             onBack={() => go(before('prepare'))}
+          />
+        );
+      case 'title':
+        return (
+          <TitleStep
+            heading={heading}
+            draft={draft}
+            checks={nav.checksFor('title')}
+            onNext={() => go(after('title'))}
+            onBack={() => go(before('title'))}
           />
         );
       case 'write':

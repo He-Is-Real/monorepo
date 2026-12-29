@@ -96,15 +96,12 @@ export function StepActions({
   exit,
   onBack,
   continueOff = false,
-  continueWhy,
 }: {
   draft: Draft;
   exit: SaveAndExit;
   onBack: () => void;
-  /** Continue is greyed out (BR19: a recording not yet uploaded; REQ-SHR-179: no title). */
+  /** Continue is greyed out (BR19: a recording not yet uploaded; REQ-SHR-193: no title). */
   continueOff?: boolean;
-  /** The id of the line that says why Continue is greyed out. */
-  continueWhy?: string;
 }) {
   return (
     <Actions>
@@ -114,12 +111,7 @@ export function StepActions({
         </button>
         <SaveAndExitButton exit={exit} saving={draft.status === 'saving'} />
       </div>
-      <button
-        type="submit"
-        className={primary}
-        disabled={continueOff}
-        aria-describedby={continueWhy}
-      >
+      <button type="submit" className={primary} disabled={continueOff}>
         Continue
       </button>
     </Actions>
@@ -141,8 +133,11 @@ export const nextText = (tryingAgain: boolean, offline: boolean): string =>
 function saveText(draft: Draft, next: string): string {
   const text: Record<string, string> = {
     idle: '',
-    unsaved:
-      draft.format === 'written'
+    // Only until it can be saved (REQ-SHR-027): a phone's keyboard hands its word over as a button
+    // is pressed, and this line coming in then would move the button from under the finger.
+    unsaved: canCreate(draft.fields, draft.format)
+      ? ''
+      : draft.format === 'written'
         ? 'Not saved yet. It will save once it has a title and some text.'
         : 'Not saved yet. It will save once it has a title.',
     saving: 'Saving…',
