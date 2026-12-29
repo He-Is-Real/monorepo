@@ -50,7 +50,8 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
    or hasn't tried: an erased person's Bunny videos and Clerk account (the previous chore's too), and every deleted story's
    picture folder in the images storage. A failed try waits longer each time (1 hour, doubling, at
    most a week), so a stuck row never holds up the others. A picture folder is deleted one last
-   time 15 minutes after its story went, once any upload link signed before then has expired.
+   time 10 hours 5 minutes after its story went (`fn::erasure::final_pass_after`), once any upload
+   link signed before then has ended (the longest lasts 10 hours, MA4 D).
 5. **`expired-drafts`**: deletes drafts nobody has touched for 6 months (186 days), the way a
    person deletes their own draft. Only drafts (never sent).
 6. **`rejected-stories`**: deletes a rejected story 90 days after it was rejected (Joel
@@ -63,7 +64,8 @@ oldest first; the rest wait for the next run. `media-resend-all` is the one exce
    with a story id and in no collection (so site videos and dev-seed's clips are never touched),
    made more than 48 hours ago, and named by no story or recent file record.
 9. **`detached-files`**: deletes a video, audio file or picture its story stopped showing (replaced
-   or removed), once no upload link for it can still be used (2 hours), then its file record, with
+   or removed), once no upload link for it can still be used (11 hours: the longest link's 10 and an hour to
+   spare, `fn::upload::links_expire_after`), then its file record, with
    its transcript, captions and media jobs. Already gone counts as done. A file that couldn't be
    deleted keeps its record for the next night. Of a picture outside the stories' folders only the record goes.
 10. **`media-retry`** (Part 1a, Joel 2026-11-10): opens a check job (reason `resent`) of the file

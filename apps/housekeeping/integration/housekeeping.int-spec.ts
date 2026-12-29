@@ -380,7 +380,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     );
   });
 
-  it('queues the deleted drafts’ picture folders, and deletes them once the images zone can be used, the last time after a PUT link’s 10 minutes (REQ-DAT-001)', async () => {
+  it('queues the deleted drafts’ picture folders, and deletes them once the images zone can be used, the last time after the slowest upload a PUT link allows (REQ-DAT-001)', async () => {
     const folders = ['stories/old_video_draft/', 'stories/old_written_draft/'];
     expect(await queued()).toEqual(
       folders.map((ref) => ({ kind: 'image', ref })),
@@ -395,7 +395,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     expect(
       await rows(
         migrator,
-        `SELECT VALUE [attempts, nextAttemptAt = finalPassAt, finalPassAt > time::now() + 14m]
+        `SELECT VALUE [attempts, nextAttemptAt = finalPassAt, finalPassAt > time::now() + 10h4m]
          FROM pendingDeletion`,
       ),
     ).toEqual([
@@ -404,7 +404,7 @@ describe('housekeeping: abandoned drafts and orphaned videos', () => {
     ]);
     expect(await sweep({ images: zone })).toBe(0);
     expect(zone.deleted).toHaveLength(2);
-    // Fifteen minutes on: the final pass deletes them again, and they're done.
+    // Once the final pass is due (10 hours 5 minutes on), it deletes them again, and they’re done.
     await run(
       migrator,
       `UPDATE pendingDeletion SET finalPassAt = time::now() - 1s, nextAttemptAt = time::now() - 1s`,
@@ -1106,11 +1106,15 @@ describe('housekeeping: files stories stopped showing', () => {
   /** Housekeeping's own delete of a row, outside its chore. */
   const deleteRow = (key: string) =>
     run(housekeeping, `DELETE type::record('storyFile', $key)`, { key });
-  /** As if the story stopped pointing at them three hours ago. */
-  const detachedLongAgo = () =>
+  /**
+   * As if the story stopped pointing at them `ago` ago (a SurrealQL duration): by default past
+   * the longest upload link (10 hours) and its hour's room.
+   */
+  const detachedLongAgo = (ago = '11h1m') =>
     run(
       migrator,
-      `UPDATE storyFile SET detachedAt = time::now() - 3h WHERE detachedAt != NONE`,
+      `UPDATE storyFile SET detachedAt = time::now() - <duration> $ago WHERE detachedAt != NONE`,
+      { ago },
     );
 
   beforeAll(async () => {
@@ -1194,6 +1198,16 @@ describe('housekeeping: files stories stopped showing', () => {
     expect(library.deleted).toEqual([]);
     expect(zone.files).toEqual([]);
     // Nor may housekeeping delete its row yet.
+    await deleteRow(OLD_VIDEO);
+    expect(await withRow(OLD_VIDEO)).toEqual([OLD_VIDEO]);
+  });
+
+  it('still leaves them 10 hours on: a link given out just before could still be in use (REQ-DAT-046)', async () => {
+    await detachedLongAgo('10h59m');
+    const zone = new FakeZone();
+    expect(await sweep({ images: zone })).toBe(0);
+    expect(last('detached-files')).toMatchObject({ selected: 0, deleted: 0 });
+    expect(library.deleted).toEqual([]);
     await deleteRow(OLD_VIDEO);
     expect(await withRow(OLD_VIDEO)).toEqual([OLD_VIDEO]);
   });

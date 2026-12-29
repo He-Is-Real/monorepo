@@ -16,7 +16,11 @@ import { wideEvents } from '@heisreal/http';
 import { SECRET_MANAGER_CLIENT, SECRETS_PROJECT } from '@heisreal/secrets';
 import type { Surreal } from 'surrealdb';
 import { AppModule } from '../src/app/app.module';
-import { BunnyLibrary, WRITER_BUNNY } from '../src/app/bunny';
+import {
+  BunnyLibrary,
+  UPLOAD_PASS_SECONDS,
+  WRITER_BUNNY,
+} from '../src/app/bunny';
 import { answerJob, type WriterAnswer } from '../src/app/media-jobs';
 import {
   MEDIA_QUEUE,
@@ -369,6 +373,18 @@ describe('result writer: picture videos and Bunny’s picture', () => {
         detached: false,
       });
       expect(await file(audio)).toMatchObject({ detached: true });
+      // No person ever had a link for it: a Moderator waits only for the worker's pass, an hour
+      // from the row, which outlasts the pass signed before it (REQ-MOD-088, REQ-MOD-089).
+      const [wait] = await rows<{ seconds: number; ends: string }>(
+        migrator,
+        `SELECT duration::secs(reviewableFrom - at) AS seconds, <string> reviewableFrom AS ends
+         FROM ONLY type::record('storyFile', $made)`,
+        { made },
+      );
+      expect(wait.seconds).toBe(UPLOAD_PASS_SECONDS);
+      expect(Date.parse(wait.ends)).toBeGreaterThanOrEqual(
+        Number(pass.upload.headers.AuthorizationExpire) * 1000,
+      );
       expect(await openJob(made, 'check')).toMatchObject({
         reasons: ['rendered'],
       });

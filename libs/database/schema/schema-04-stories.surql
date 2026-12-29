@@ -327,9 +327,8 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- about the files being fit to show, so only a moderator's approval checks it (storyStatusLog_step):
 -- a system restore and the hiding of an approved story never do.
 -- - The upload cooldown: a file's upload link may still be used to replace what the moderator
---   watched, until the last link signed for it (storyFile at, or renewedAt for a resume or a
---   picture's replayed request) has run
---   its length (fn::upload::link_lifetime). Refused while $now is before that; the message gives
+--   watched until the file's reviewableFrom (the last link given out for it, plus the time to
+--   start and to send it: storyFile_link). Refused while $now is before that; the message gives
 --   the time, rounded up to the second, from which it can be approved.
 -- - An open media job: a check or render for the story's media file or picture that hasn't
 --   ended (mediaJob doneAt), e.g. the picture video of an audio story whose picture changed.
@@ -338,20 +337,16 @@ DEFINE FUNCTION OVERWRITE fn::story::approval_problem($s: any) {
 -- These are here, not in approval_problem: they are a moment of the review, not the files being
 -- unfit to show, so they must never hide an approved story or stop one coming back (check_files,
 -- restorable).
--- An Admin may approve anyway while the media is still being processed or has no transcript (not
--- during the upload cooldown), and the entry records it (storyStatusLog.skippedMediaWait).
+-- An Admin may approve anyway past every one of these, the upload cooldown too (MA4 D, Joel,
+-- 2026-12-29), and the entry records it (storyStatusLog.skippedMediaWait).
 -- Messages start with a code for api-admin (409). $now: the time to judge at (the approval's).
 -- The time after "approved after" is a UTC timestamp that api-admin reads back out of the text
 -- (decisions.ts availableAtOf; approval-wait.int-spec.ts pins the wording): keep it the last word.
 -- Runs elevated from the event (only the services read mediaJob).
 DEFINE FUNCTION OVERWRITE fn::story::approval_wait($s: any, $now: datetime) {
   LET $files = [$s.mediaFile, $s.image.file].filter(|$f| $f != NONE);
-  LET $until = array::max($files.map(|$f| {
-    LET $r = (SELECT format, at, renewedAt FROM ONLY $f);
-    RETURN IF $r = NONE { NONE } ELSE {
-      array::max([$r.at, $r.renewedAt].filter(|$t| $t != NONE)) + fn::upload::link_lifetime($r.format)
-    };
-  }).filter(|$t| $t != NONE));
+  LET $until = array::max($files.map(|$f| (SELECT VALUE reviewableFrom FROM ONLY $f))
+    .filter(|$t| $t != NONE));
   IF $until != NONE AND $now < $until {
     RETURN 'media_recently_uploaded: the story’s file was uploaded recently; it can be approved after '
       + <string> time::ceil($until, 1s);
@@ -757,8 +752,9 @@ DEFINE EVENT OVERWRITE story_erasure_cascade ON story
 -- story lives in `stories/<its id>/`, so the folder is queued from the story row itself, never
 -- from its storyFile rows (a replaced picture's is gone once its file is, Codex #140 r4). One queue
 -- row per folder (its key is the story's id), with its final pass (fn::erasure::final_pass_after):
--- a PUT link signed just before the delete stays valid for 10 minutes, so the row isn't done until
--- a delete after that (pendingDeletion FOR delete). A story without pictures costs one delete that
+-- a PUT link given out just before the delete can still finish an upload until the longest link
+-- ends (fn::upload::longest_link), so the row isn't done until a delete after that
+-- (pendingDeletion FOR delete). A story without pictures costs one delete that
 -- answers 404. A repeat delete of the same id (Codex #140 round 6) moves the final pass to the
 -- later of the two and makes the row due now, so a link signed for the newer story is covered too.
 -- An id is never reused while its folder is still queued: the outstanding row would delete the new
@@ -1039,9 +1035,9 @@ DEFINE FIELD OVERWRITE reviewedImageFile ON storyStatusLog TYPE option<record<st
   VALUE IF fn::story::approves($this.action) { $this.story.image.file }
   PERMISSIONS FOR select WHERE story.submitter = $auth OR $auth = service:api_admin;
 -- On a moderator's approved (or shown again) entry: true when an Admin approved anyway while
--- the media was still being processed (an open media job, or no transcript,
--- fn::story::approval_wait; Joel, 2026-11-07: "the approval records that it
--- did"). Never the upload cooldown (Joel 2026-11-11): that refusal stands for Admins too.
+-- fn::story::approval_wait would have refused it: the upload cooldown (MA4 D, Joel, 2026-12-29:
+-- "ensure admins can override the timer and approve anyway"), an open media job or no
+-- transcript (Joel, 2026-11-07: "the approval records that it did").
 -- Roles live in Clerk, so api-admin sets it, only for an Admin (as it names the
 -- moderator in `by`); the database refuses it on any other entry, or when there was nothing to
 -- skip, so it is true exactly when the wait was skipped. api-admin's alone to read.
@@ -1139,18 +1135,16 @@ DEFINE EVENT OVERWRITE storyStatusLog_step ON storyStatusLog
       THROW 'status_step: a fileUnusable entry says which file (unusableFile)';
     };
     -- A moderator's approval waits for the media: refused while
-    -- fn::story::approval_wait says so, unless an Admin skips it (skippedMediaWait). System
-    -- users (the migrator, dev-seed) load approved stories as given. Joel, 2026-11-11:
-    -- "approve anyway" never skips the upload-link hour, only the processing (an open media job,
-    -- no transcript yet), so what was watched is what gets published.
+    -- fn::story::approval_wait says so, unless an Admin skips it (skippedMediaWait), the upload
+    -- cooldown included (MA4 D). System users (the migrator, dev-seed) load approved stories as
+    -- given.
     LET $wait = IF $action IN ['approved', 'shownByModerator'] AND $auth != NONE {
       fn::story::approval_wait($s, time::now())
     };
     IF $after.skippedMediaWait = true AND $wait = NONE {
       THROW 'status_step: skippedMediaWait is only for a moderator’s approval that the media wait would refuse';
     };
-    IF $wait != NONE AND ($after.skippedMediaWait != true
-        OR string::starts_with($wait, 'media_recently_uploaded:')) { THROW $wait };
+    IF $wait != NONE AND $after.skippedMediaWait != true { THROW $wait };
     -- Shown again: by the system only with the files that were reviewed, ready; a moderator's
     -- "show again" is their review of what the story shows now (its approval checks still run,
     -- on the moved pointer, and the entry records the files it shows), so a hidden story with
@@ -1402,6 +1396,18 @@ DEFINE FIELD OVERWRITE renewedAt       ON storyFile TYPE option<datetime>   -- s
   PERMISSIONS FOR select WHERE person = $auth
       OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
     FOR create NONE, FOR update WHERE $auth = service:api_user;
+-- When a Moderator can first approve what this file shows (MA4 D, Joel, 2026-12-29): until then
+-- the file could still be replaced through an upload link (fn::story::approval_wait). Set only by
+-- the database, from its own clock, each time a link is given out (storyFile_link):
+-- linkIssuedAt (`at`, or `renewedAt` for a resume or a replayed picture request) +
+-- fn::upload::start_window() + fn::upload::max_time(format), the setting in force then; never
+-- lowered, so a shorter setting later doesn't shorten a wait already running. An audio story's
+-- picture video, which no person ever has a link for: `at` + fn::upload::worker_pass(). Callers
+-- can't write it; system users (the migrator, dev-seed, the tests) may supply one.
+DEFINE FIELD OVERWRITE reviewableFrom  ON storyFile TYPE option<datetime>
+  PERMISSIONS FOR select WHERE person = $auth
+      OR $auth IN [service:api_user, service:api_admin, service:workflow, service:housekeeping],
+    FOR create, update NONE;
 -- Audio picture video (Joel, 2026-11-07, audio-picture-video): on a picture video the
 -- result writer made of an audio file (a new Bunny video), the file whose sound it holds. Only
 -- workflow sets it, when it makes the row (storyFile_render); never changed. Such a row isn't the
@@ -1508,21 +1514,59 @@ DEFINE INDEX OVERWRITE storyFile_person   ON storyFile FIELDS person, at;
 DEFINE INDEX OVERWRITE storyFile_story    ON storyFile FIELDS story;
 -- The clean-up's list, and the check that it is keeping up.
 DEFINE INDEX OVERWRITE storyFile_detached ON storyFile FIELDS detachedAt;
--- How long after its story stops pointing at a file an upload link for it may still be used: a
--- TUS link lives an hour (api-user's UPLOAD_LINK_SECONDS) and a picture's PUT 10 minutes
--- (IMAGE_LINK_SECONDS), with room for one signed just before. No new link is signed for a file
--- its story no longer shows (storyFile_update, and api-user's replay checks). The clean-up
--- deletes a detached file, then its row, only after this.
-DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
-  RETURN 2h;
+-- Upload times (MA4 D, Joel, 2026-12-29): a file given out with an upload link can be replaced
+-- through it until its reviewableFrom, linkIssuedAt + fn::upload::start_window() +
+-- fn::upload::max_time(format). The one place these times live: api-user signs each link with
+-- fn::upload::link_ends's answer, never a length of its own.
+-- How long a person has to start an upload once its link is given out: a picture's PUT link
+-- lasts this long; a video's or audio file's TUS upload must begin within it too.
+REMOVE FUNCTION IF EXISTS fn::upload::link_lifetime;
+DEFINE FUNCTION OVERWRITE fn::upload::start_window() {
+  RETURN 10m;
 };
--- How long one upload link for a file of `$format` lasts once signed: a video or audio
--- file's TUS link an hour, a picture's PUT 10 minutes. The one place these lengths live:
--- api-user's UPLOAD_LINK_SECONDS and IMAGE_LINK_SECONDS must match (their comments point here).
--- A file can be replaced through its link until then, so a moderator waits for it before
--- approving (fn::story::approval_wait).
-DEFINE FUNCTION OVERWRITE fn::upload::link_lifetime($format: string) {
-  RETURN IF $format = 'image' { 10m } ELSE { 1h };
+-- The longest any of the three upload times may be set to (35,400 seconds, 9 h 50 min), so no
+-- wait is over 10 hours (fn::upload::longest_link). The settings' own bounds (schema-06) say the same.
+DEFINE FUNCTION OVERWRITE fn::upload::longest_upload() {
+  RETURN 35400s;
+};
+-- The longest a file can be replaced through a link after it was given out, whatever the
+-- settings were then: the clean-ups that wait for links to end (fn::upload::links_expire_after,
+-- fn::erasure::final_pass_after) wait at least this long.
+DEFINE FUNCTION OVERWRITE fn::upload::longest_link() {
+  RETURN fn::upload::start_window() + fn::upload::longest_upload();
+};
+-- The longest we allow for sending a file of `$format` ('video', 'audio' or 'image'): the Admin's
+-- setting in force now (videoMaxUploadSeconds, audioMaxUploadSeconds, imageMaxUploadSeconds).
+DEFINE FUNCTION OVERWRITE fn::upload::max_time($format: string) {
+  LET $set = fn::settings::submission();
+  RETURN type::duration(string::concat(
+    IF $format = 'image' { $set.imageMaxUploadSeconds }
+    ELSE IF $format = 'audio' { $set.audioMaxUploadSeconds }
+    ELSE { $set.videoMaxUploadSeconds }, 's'));
+};
+-- How long workflow's upload pass for an audio story's picture video lasts (apps/workflow
+-- bunny.ts UPLOAD_PASS_SECONDS says the same). No person ever has a link for that video, so
+-- its row waits only this long from when it is made (storyFile_link).
+DEFINE FUNCTION OVERWRITE fn::upload::worker_pass() {
+  RETURN 1h;
+};
+-- When the link last given out for `$file` ends, the time api-user signs it with, or NONE for no
+-- such file: a picture's PUT, linkIssuedAt + fn::upload::start_window(); a video's or audio
+-- file's TUS link, its reviewableFrom. A TUS upload that began in time and isn't finished by
+-- then is dropped at the video host. api-user's login reads the row.
+DEFINE FUNCTION OVERWRITE fn::upload::link_ends($file: record<storyFile>) {
+  LET $f = (SELECT format, at, renewedAt, reviewableFrom FROM ONLY $file);
+  IF $f = NONE { RETURN NONE };
+  RETURN IF $f.format = 'image' {
+    array::max([$f.at, $f.renewedAt].filter(|$t| $t != NONE)) + fn::upload::start_window()
+  } ELSE { $f.reviewableFrom };
+};
+-- How long after its story stops pointing at a file an upload link for it may still be used:
+-- the longest link (fn::upload::longest_link, 10 hours), with an hour's room for one given out
+-- just before. No new link is signed for a file its story no longer shows (storyFile_update, and
+-- api-user's replay checks). The clean-up deletes a detached file, then its row, only after this.
+DEFINE FUNCTION OVERWRITE fn::upload::links_expire_after() {
+  RETURN fn::upload::longest_link() + 1h;
 };
 -- When the person may next start an upload of `$format` ('video', 'audio' or 'image'): NONE if
 -- now, else when the hourly count (every file) or, for a video or audio file, the weekly count
@@ -1689,6 +1733,24 @@ DEFINE EVENT OVERWRITE storyFile_fence ON storyFile
     IF $event = 'DELETE' { fn::fence::touch('person', $before.person) }
     ELSE { fn::person::live($after.person) };
   };
+-- Each link given out for a file sets its reviewableFrom (MA4 D): when the row is made (its `at`)
+-- and on each renewal (its new `renewedAt`), from the database's clock and the settings in force
+-- then, never lower than before. A system user's row that names one keeps it (dummy data, tests).
+-- Elevated (an event): no caller can write the field.
+DEFINE EVENT OVERWRITE storyFile_link ON storyFile
+  WHEN ($event = 'CREATE' AND ($auth != NONE OR $after.reviewableFrom = NONE))
+    OR ($event = 'UPDATE' AND $after.renewedAt != NONE AND $after.renewedAt != $before.renewedAt)
+  THEN {
+    LET $from = IF $event = 'CREATE' AND $after.renderOf != NONE {
+      $after.at + fn::upload::worker_pass()
+    } ELSE {
+      (IF $event = 'CREATE' { $after.at } ELSE { $after.renewedAt })
+        + fn::upload::start_window() + fn::upload::max_time($after.format)
+    };
+    IF $after.reviewableFrom = NONE OR $from > $after.reviewableFrom {
+      UPDATE $after.id SET reviewableFrom = $from RETURN NONE;
+    };
+  };
 -- After a change to a file:
 -- - a resume or a replayed picture request (renewedAt, a video's or a picture's): the link is
 --   signed again only if this commits. The story must still be the person's, editable and
@@ -1755,8 +1817,8 @@ DEFINE EVENT OVERWRITE storyFile_update ON storyFile
   };
 -- api-user's login, before it signs a link for `$video` again (a video or audio file's resume,
 -- or a picture's replayed request: then `$video` is the picture's path): renews the row (above),
--- so the moderators' wait (fn::story::approval_wait) runs from the new link. NONE if there is no
--- such file for this person's story.
+-- so the moderators' wait (reviewableFrom, storyFile_link) runs from the new link. NONE if there
+-- is no such file for this person's story. api-user then signs with fn::upload::link_ends.
 DEFINE FUNCTION OVERWRITE fn::upload::renew($story: record<story>, $person: record<user>, $video: string) {
   RETURN (UPDATE type::record('storyFile', $video) SET renewedAt = time::now()
     WHERE story = $story AND person = $person RETURN VALUE renewedAt)[0];

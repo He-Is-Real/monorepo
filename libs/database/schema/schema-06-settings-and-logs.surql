@@ -61,9 +61,18 @@ DEFINE INDEX OVERWRITE idem_expiry ON idempotencyKey FIELDS expiresAt;     -- ho
 --   imageMaxBytes: one picture's file, as the browser prepared it (Joel, 2026-11-20: "admin
 --     modifiable limitations for image object size when uploading to bunny.net storage"): 3 MiB
 --     by default (a 2048 px WebP of pure noise, the worst a browser makes, is just under it;
---     photos are 0.2 to 1 MB), from 200 KiB to 20 MiB. The same for everyone, trusted too.
+--     photos are 0.2 to 1 MB), from 200 KiB to 7,080,000 bytes (the longest picture time at 200
+--     bytes a second, below). The same for everyone, trusted too.
 --     Checked when a picture's upload is recorded (fn::upload::image_limits, storyFile_attach)
 --     and again by api-user when the story is sent.
+--   imageMaxUploadSeconds / audioMaxUploadSeconds / videoMaxUploadSeconds (MA4 D, Joel,
+--     2026-12-29): the longest we allow for sending a picture, an audio file or a video once its
+--     upload has started: 4 h 30 min, 2 h and 9 h 50 min by default, at most 35,400 seconds each
+--     (fn::upload::longest_upload), audio and video at least 600. A picture's is at least
+--     imageMaxBytes / 200 (seconds), the slowest upload the images zone accepts, whichever of the
+--     two changes (submissionSettings_check). Each sets how long a file's upload link lasts and
+--     when a Moderator can first approve it (storyFile.reviewableFrom); a change applies to links
+--     given out after it.
 --   rejectedRetentionDays / editingRetentionDays: how long the nightly housekeeping keeps a
 --     rejected story (from its rejection) and a story left in editing after it was sent at least
 --     once (from when it was last touched, the drafts' clock): 90 and 186 days (Joel
@@ -105,7 +114,13 @@ DEFINE FIELD OVERWRITE audioMaxBytes ON submissionSettings TYPE int DEFAULT 5242
 DEFINE FIELD OVERWRITE mediaMaxSeconds ON submissionSettings TYPE int DEFAULT 900        -- 15 minutes
   ASSERT $value >= 1 AND $value <= fn::settings::upload_ceilings().mediaMaxSeconds;
 DEFINE FIELD OVERWRITE imageMaxBytes ON submissionSettings TYPE int DEFAULT 3145728      -- 3 MiB
-  ASSERT $value >= 204800 AND $value <= 20971520;                    -- 200 KiB to 20 MiB
+  ASSERT $value >= 204800 AND $value <= 7080000;          -- 200 KiB to 35,400 s at 200 B/s
+DEFINE FIELD OVERWRITE imageMaxUploadSeconds ON submissionSettings TYPE int DEFAULT 16200  -- 4 h 30 min
+  ASSERT $value >= 600 AND $value <= 35400;
+DEFINE FIELD OVERWRITE audioMaxUploadSeconds ON submissionSettings TYPE int DEFAULT 7200   -- 2 h
+  ASSERT $value >= 600 AND $value <= 35400;
+DEFINE FIELD OVERWRITE videoMaxUploadSeconds ON submissionSettings TYPE int DEFAULT 35400  -- 9 h 50 min
+  ASSERT $value >= 600 AND $value <= 35400;
 -- Joel, 2026-11-11: days, 7 to 3650 (ten years) each, so a typo can neither delete a
 -- story days after its feedback nor keep it for ever.
 DEFINE FIELD OVERWRITE rejectedRetentionDays ON submissionSettings TYPE int DEFAULT 90
@@ -125,6 +140,13 @@ DEFINE EVENT OVERWRITE submissionSettings_check ON submissionSettings
     IF $after.id != submissionSettings:current { THROW 'there is one settings record: submissionSettings:current' };
     IF $after.storyTextMin > $after.storyTextMax { THROW 'storyTextMin is more than storyTextMax' };
     IF $after.themesMin > $after.themesMax { THROW 'themesMin is more than themesMax' };
+    -- The slowest picture upload the images zone accepts is 200 bytes a second.
+    LET $imageSeconds = $after.imageMaxUploadSeconds ?? 16200;
+    IF $after.imageMaxBytes > $imageSeconds * 200 {
+      THROW 'image_upload_too_short: a picture of imageMaxBytes (' + <string> $after.imageMaxBytes
+        + ' bytes) needs imageMaxUploadSeconds of at least '
+        + <string> <int> math::ceil($after.imageMaxBytes * 0.005) + ' (200 bytes a second)';
+    };
     IF $after.changedBy = NONE AND $auth != NONE { THROW 'a settings change names the admin who made it (changedBy)' };
   };
 -- The settings in force, with the defaults for anything missing (also before data/0006 ran).
@@ -139,6 +161,9 @@ DEFINE FUNCTION OVERWRITE fn::settings::submission() {
     videoMaxBytes: $s.videoMaxBytes ?? 4294967296, audioMaxBytes: $s.audioMaxBytes ?? 524288000,
     mediaMaxSeconds: $s.mediaMaxSeconds ?? 900,
     imageMaxBytes: $s.imageMaxBytes ?? 3145728,
+    imageMaxUploadSeconds: $s.imageMaxUploadSeconds ?? 16200,
+    audioMaxUploadSeconds: $s.audioMaxUploadSeconds ?? 7200,
+    videoMaxUploadSeconds: $s.videoMaxUploadSeconds ?? 35400,
     rejectedRetentionDays: $s.rejectedRetentionDays ?? 90,
     editingRetentionDays: $s.editingRetentionDays ?? 186
   };

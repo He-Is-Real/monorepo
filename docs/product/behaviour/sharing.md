@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-175
+Next id: REQ-SHR-177
 
 ## Contents
 
@@ -117,6 +117,7 @@ Next id: REQ-SHR-175
 - **REQ-SHR-051** A story has one video or audio file; replacing it deletes the old one at the video host at once. [J-2026-10-25-SHR]
 - **REQ-SHR-053** When the person leaves the upload step while a video, audio file or picture is still uploading, by Back or the steps at the top, the step changes and the upload stops, with no question and no message; a recording made in the page is the exception (REQ-SHR-152). [BR6]
 - **REQ-SHR-054** A stopped video or audio upload carries on from where it stopped when the person chooses the same file again; a stopped picture is chosen again. [J-2026-11-11-SHR]
+- **REQ-SHR-175** When the upload link a stopped video or audio upload began with has ended, choosing the same file again sends it from the beginning, and the page says so. [MA4]
 - **REQ-SHR-055** Going forward past the upload step, and sending, wait until its file and picture are complete. [J-2026-11-11-SHR]
 
 ## Recording in the browser
@@ -153,7 +154,8 @@ Next id: REQ-SHR-175
 - **REQ-SHR-122** An audio file is at most 500 MB. [M2-A4]
 - **REQ-SHR-123** A video file is at most 15 minutes long. [M2-A4]
 - **REQ-SHR-124** An audio file is at most 15 minutes long. [PR-133]
-- **REQ-SHR-060** The largest picture file is 3 MB; an Admin sets it between 200 KB and 20 MB. [J-2026-11-20-SHR]
+- **REQ-SHR-060** The largest picture file is 3 MB; an Admin sets it between 200 KB and 6,914 KB, and never above what the longest picture upload time sends at 200 bytes a second. [MA4]
+- **REQ-SHR-176** An Admin sets the longest upload time of a picture (4 h 30 min to start), an audio file (2 hours) and a video (9 h 50 min), each between 10 minutes and 9 h 50 min. [MA4]
 - **REQ-SHR-061** The largest picture file is the same for everyone, trusted submitters too, and covers every picture: a written story's, an audio story's and a video's thumbnail. [J-2026-11-20-SHR]
 - **REQ-SHR-062** The largest picture file is measured after the browser has made the picture smaller. [J-2026-11-20-SHR]
   Example: most photos come to 200 KB to 1 MB; a 2048-pixel picture of pure noise, the worst case, is just under 3 MB.

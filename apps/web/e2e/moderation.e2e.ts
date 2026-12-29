@@ -336,7 +336,7 @@ test.describe('moderation', () => {
     ]);
   });
 
-  test('approval waits for the media, in plain words; only an Admin approves anyway, never in the upload-link hour (REQ-SAV-005, REQ-MOD-065, REQ-MOD-088, REQ-MOD-090, REQ-MOD-091)', async ({
+  test('approval waits for the media, in plain words; only an Admin approves anyway, the upload link still live too (REQ-SAV-005, REQ-MOD-065, REQ-MOD-088, REQ-MOD-090, REQ-MOD-091, REQ-MOD-092)', async ({
     page,
   }) => {
     await useSession(page, fresh('moderator-waits'));
@@ -357,9 +357,11 @@ test.describe('moderation', () => {
     await page.getByRole('button', { name: 'Approve anyway' }).click();
     await expect(notice(page)).toHaveText('Approved. It’s on the site now.');
 
-    // …but not while the upload link could still replace the file. The stub's deadline is
-    // 1 November at 14:05:59: not today, so the message names the day too, and the time rounded
-    // up to the minute (moderation-api.spec.ts has the one for today).
+    // While the upload link could still replace the file, a Moderator is told when they can
+    // approve it. The stub's deadline is 1 November at 14:05:59: not today, so the message names
+    // the day too, and the time rounded up to the minute (moderation-api.spec.ts has the one for
+    // today).
+    await useSession(page, fresh('moderator-cooldown'));
     await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
     await decisions(page).getByRole('button', { name: 'Approve' }).click();
     await expect(refused).toHaveText(
@@ -368,6 +370,18 @@ test.describe('moderation', () => {
     await expect(
       page.getByRole('button', { name: 'Approve anyway' }),
     ).toHaveCount(0);
+
+    // An Admin is told the same, and that the file could still be replaced until then, and may
+    // approve anyway (MA4 D).
+    await useSession(page, fresh('admin-cooldown'));
+    await page.goto(`${WEB_SIGNED_IN_URL}/moderation/mod_cooldown`);
+    await decisions(page).getByRole('button', { name: 'Approve' }).click();
+    await expect(refused.locator('p')).toHaveText([
+      'The video is still being processed. You can approve it from 1 November 2026 at 14:06.',
+      'The video could still be replaced until 1 November 2026 at 14:06.',
+    ]);
+    await page.getByRole('button', { name: 'Approve anyway' }).click();
+    await expect(notice(page)).toHaveText('Approved. It’s on the site now.');
   });
 
   for (const { session, approve, show } of [

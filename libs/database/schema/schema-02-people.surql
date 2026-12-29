@@ -256,7 +256,7 @@ DEFINE EVENT OVERWRITE erasedIdentity_fingerprint ON erasedIdentity
 -- the person or story is gone. api-user deletes an erasure's rows straight after the commit; the
 -- nightly housekeeping retries the rest. A failed try counts in `attempts` and waits
 -- (fn::erasure::retry_after), so rows that keep failing go to the back and never hold up the
--- others. finalPassAt (folders only): a picture's PUT link may still be used until then, so a
+-- others. finalPassAt (folders only): an upload through a picture's link may still finish until then, so a
 -- delete before it leaves the row, due again at finalPassAt (pendingDeletion_done), and only a
 -- delete from then on removes it; a repeat delete of the id moves it later (story_picture_folder),
 -- which also refuses the id to anyone but a system user while the row is queued. Only api-user and housekeeping read, delete or count tries on it;
@@ -284,10 +284,12 @@ DEFINE INDEX OVERWRITE pendingDeletion_due ON pendingDeletion FIELDS nextAttempt
 DEFINE FUNCTION OVERWRITE fn::erasure::folder_key($story: record<story>) {
   RETURN 'image-' + <string> record::id($story);
 };
--- How long after a story's deletion its folder's last delete waits: past the 10-minute life of a
--- picture's PUT link (api-user's IMAGE_LINK_SECONDS), with room for a link signed just before.
+-- How long after a story's deletion its folder's last delete waits: past the end of the slowest
+-- picture upload a link given out just before could still finish (fn::upload::longest_link: a PUT
+-- started within its 10 minutes may run for the longest picture time an Admin can set), with 5
+-- minutes' room.
 DEFINE FUNCTION OVERWRITE fn::erasure::final_pass_after() {
-  RETURN 15m;
+  RETURN fn::upload::longest_link() + 5m;
 };
 -- One queued deletion is done (`$key`): the row goes, unless its final pass is still to come,
 -- when it waits for that instead, its tries unchanged.

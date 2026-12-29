@@ -8,7 +8,7 @@ import {
   storedParagraphs,
 } from './dev-database';
 import { expectNoDeployUnderWay, failingOnReset } from './dev-reset';
-import { approve, takeDown } from './moderate';
+import { approveAnyway, takeDown } from './moderate';
 import { runCommand } from '../src/media/run-command';
 import { speak } from '../src/media/speak';
 import {
@@ -29,10 +29,11 @@ import { signInAsStaff } from './staff-session';
 //   Raspberry Pi, REQ-TRN-019) recognises the speech, and the result writer stores the transcript
 //   and the captions on the story's file, sending nothing to Bunny;
 // - while the story waits for review, Bunny lists no captions and the caption URL answers 404;
-// - the Moderator test account (staff-session.ts) approves it in /moderation, and the test prints how
-//   long until the captions are readable. No one can approve a story within an hour of its upload
-//   link (REQ-MOD-088), so the test waits for that first;
-// - the Moderator takes it down, and the test prints how long until Bunny stops listing the
+// - the Admin test account (staff-session.ts) approves it in /moderation, and the test prints how
+//   long until the captions are readable. A Moderator can't approve a video until its upload link
+//   has ended, about 10 hours (REQ-MOD-088, REQ-MOD-089), so the Admin uses Approve anyway, which
+//   skips only that wait (REQ-MOD-092, MA4 D);
+// - the Admin takes it down, and the test prints how long until Bunny stops listing the
 //   captions, until its storage stops serving them, and until a viewer stops getting them (Bunny's
 //   CDN never caches captions, TC17).
 // Those figures are the owner's (TC13: "log the metrics"; TC14: "feedback on the performance of
@@ -52,8 +53,6 @@ const HEARD = ['hello', 'test', 'raspberry'];
  * minutes, not seconds.
  */
 const TRANSCRIPT_WAIT_MS = 20 * 60_000;
-/** An upload link lasts an hour (REQ-MOD-089), and a minute for clocks that differ. */
-const APPROVABLE_AFTER_MS = 61 * 60_000;
 /**
  * How long after a decision the test watches the caption file. Bunny answers in seconds, in its
  * storage and to a viewer (caption-file.ts).
@@ -162,7 +161,6 @@ test('a spoken video story’s captions are stored when it is sent for review an
   test.setTimeout(
     PROCESSING_WAIT_MS +
       TRANSCRIPT_WAIT_MS +
-      APPROVABLE_AFTER_MS +
       2 * CAPTION_WATCH_MS +
       10 * 60_000,
   );
@@ -179,7 +177,6 @@ test('a spoken video story’s captions are stored when it is sent for review an
         clip,
         'Behavioural transcript test',
       );
-      const uploadedAt = Date.now();
       await submitForReview(page, videoId);
       const sentAt = Date.now();
       console.log(`story ${storyId}, video ${videoId}: sent for review`);
@@ -224,18 +221,10 @@ test('a spoken video story’s captions are stored when it is sent for review an
         404,
       );
 
-      const approvableIn = uploadedAt + APPROVABLE_AFTER_MS - Date.now();
-      if (approvableIn > 0) {
-        console.log(
-          `waiting ${Math.ceil(approvableIn / 60_000)} minutes: a story can't be approved within an hour of its upload`,
-        );
-        await new Promise((r) => setTimeout(r, approvableIn));
-      }
-
       // Approved: api-admin puts the captions at Bunny in the same request.
       const moderator = await (await browser.newContext()).newPage();
-      await signInAsStaff(moderator, 'Moderator');
-      const approved = await approve(moderator, storyId);
+      await signInAsStaff(moderator, 'Admin');
+      const approved = await approveAnyway(moderator, storyId);
       const up = await secondsUntil(approved, CAPTION_WATCH_MS, {
         'listed at Bunny': async () =>
           (await video(videoId)).captions.some((c) => c.srclang === 'en'),

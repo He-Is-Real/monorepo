@@ -13,13 +13,15 @@ import { draft, edit, processed, step, submit } from './support/world';
 /**
  * A moderator's approval waits for the media (Joel, 2026-11-07,
  * media-worker-final.html section 3):
- * - the upload cooldown: not while the last upload link signed for the story's video, audio file
- *   or picture could still replace it (an hour for video and audio, 10 minutes for a picture,
- *   from the row's `at` or a resume's `renewedAt`); the refusal says when it can be approved;
+ * - the upload cooldown (MA4 D, Joel, 2026-12-29): not while the last upload link given out for
+ *   the story's video, audio file or picture could still replace it, until the file's
+ *   `reviewableFrom` = linkIssuedAt + 10 minutes to start + the upload time an Admin set for its
+ *   kind (4 h 30 min a picture, 2 h audio, 9 h 50 min video by default); the refusal says when
+ *   it can be approved;
  * - an open media job: not while a check or render for those files hasn't ended;
  * - the transcript (TC21): not while the story's video or audio file has none.
- * An Admin may approve anyway (the last two), and the approval records it. No rule touches the system
- * hiding or showing again an approved story when its files change.
+ * An Admin may approve anyway past all three, and the approval records it. No rule touches the
+ * system hiding or showing again an approved story when its files change.
  */
 describe('a moderator’s approval waits for the media', () => {
   let t: TestDatabase;
@@ -114,15 +116,33 @@ describe('a moderator’s approval waits for the media', () => {
         { id },
       )
     )[0] ?? null;
-  /** When the file's link runs out (its `at` plus the link's length). */
+  /** When a Moderator can first approve the file (its `reviewableFrom`), to the second. */
   const linkEnds = async (key: string) =>
     (
       await truth<string>(
-        `SELECT VALUE <string> time::ceil(at + fn::upload::link_lifetime(format), 1s)
+        `SELECT VALUE <string> time::ceil(reviewableFrom, 1s)
          FROM ONLY type::record('storyFile', $key)`,
         { key },
       )
     )[0];
+  /** The file's `reviewableFrom` minus its `at` (or `renewedAt`), in seconds. */
+  const waitSeconds = async (key: string, from: 'at' | 'renewedAt' = 'at') =>
+    (
+      await truth<number>(
+        `SELECT VALUE duration::secs(reviewableFrom - ${from})
+         FROM ONLY type::record('storyFile', $key)`,
+        { key },
+      )
+    )[0];
+  /** An Admin saves the upload times (seconds), as api-admin writes them. */
+  const uploadTimes = (times: { audio?: number; video?: number }) =>
+    run(
+      admin,
+      `UPDATE submissionSettings:current SET changedBy = user:moderator,
+         changedByRole = 'Admin', audioMaxUploadSeconds = $audio,
+         videoMaxUploadSeconds = $video`,
+      { audio: times.audio ?? 7200, video: times.video ?? 35400 },
+    );
   /** api-user opens a job for the file (fn::media::queue_job); answers the job's id. */
   const openJob = async (key: string, kind = 'check', reason = 'submitted') =>
     (
@@ -165,22 +185,73 @@ describe('a moderator’s approval waits for the media', () => {
       expect(await statusOf(id)).toBe('pending');
     });
 
-    it('approves once the video’s hour is up (REQ-MOD-089)', async () => {
-      const id = await waiting({ video: '61m' });
+    it('waits 10 minutes plus the upload time set for each kind of file: 9 h 50 min a video, 2 h audio, 4 h 30 min a picture (REQ-MOD-089)', async () => {
+      const video = await waiting({ video: '1m' });
+      const audio = await waiting({ audio: '1m' });
+      const picture = await waiting({ picture: '1m' });
+      expect([
+        await waitSeconds(`${video}-media`),
+        await waitSeconds(`${audio}-media`),
+        await waitSeconds(await fileOf(picture, 'image.file')),
+      ]).toEqual([600 + 35400, 600 + 7200, 600 + 16200]);
+    });
+
+    it('approves once the video’s wait is over (REQ-MOD-089)', async () => {
+      const id = await waiting({ video: '601m' });
       expect(await approve(id)).toMatchObject({ ok: true });
       expect(await statusOf(id)).toBe('approved');
     });
 
-    it('a picture’s link lasts 10 minutes (REQ-MOD-089)', async () => {
-      const recent = await waiting({ picture: '5m' });
+    it('a picture can be replaced for 4 h 40 min after its link (REQ-MOD-089)', async () => {
+      const recent = await waiting({ picture: '4h' });
       expect(await approve(recent)).toMatchObject({
         ok: false,
         error: expect.stringContaining(
           `media_recently_uploaded: the story’s file was uploaded recently; it can be approved after ${await linkEnds(await fileOf(recent, 'image.file'))}`,
         ),
       });
-      const older = await waiting({ picture: '11m' });
+      const older = await waiting({ picture: '281m' });
       expect(await approve(older)).toMatchObject({ ok: true });
+    });
+
+    it('a shorter setting doesn’t shorten a wait already running, even on a resume; it applies to links given out after it (REQ-MOD-089)', async () => {
+      const before = await waiting({ video: '1m' });
+      const key = `${before}-media`;
+      try {
+        await uploadTimes({ video: 600 });
+        expect(await waitSeconds(key)).toBe(600 + 35400);
+        expect(await approve(before)).toMatchObject({
+          ok: false,
+          error: expect.stringContaining('media_recently_uploaded:'),
+        });
+        // A link given out again under the shorter setting (a resume) never lowers it.
+        await edit(pat, before);
+        const was = await linkEnds(key);
+        await run(
+          apiUser,
+          `RETURN fn::upload::renew(type::record('story', $id), user:pat, $key)`,
+          { id: before, key },
+        );
+        expect(await linkEnds(key)).toBe(was);
+        const after = await waiting({ video: '1m' });
+        expect(await waitSeconds(`${after}-media`)).toBe(600 + 600);
+      } finally {
+        await uploadTimes({});
+      }
+    });
+
+    it('an audio story’s picture video, which no person has a link for, waits only for the worker’s hour-long pass (REQ-MOD-089)', async () => {
+      const id = await waiting({ audio: '1d', picture: '1d' });
+      const render = `${id}-render`;
+      await run(
+        workflow,
+        `CREATE type::record('storyFile', $render) CONTENT {
+           story: type::record('story', $id), person: user:pat, format: 'audio',
+           contentType: 'video/mp4', sizeBytes: 1000, storyVersion: 1,
+           renderOf: type::record('storyFile', $id + '-media') }`,
+        { id, render },
+      );
+      expect(await waitSeconds(render)).toBe(3600);
     });
 
     it('waits for the later of the story’s two files', async () => {
@@ -191,7 +262,7 @@ describe('a moderator’s approval waits for the media', () => {
       });
     });
 
-    it('a resume’s new link starts the wait again (REQ-MOD-089)', async () => {
+    it('a resume’s new link starts the wait again, from the database’s clock (REQ-MOD-089)', async () => {
       const id = `wait_${++n}`;
       await draft(pat, id, { primaryFormat: 'video', body: undefined });
       await run(
@@ -208,6 +279,7 @@ describe('a moderator’s approval waits for the media', () => {
         `RETURN fn::upload::renew(type::record('story', $id), user:pat, $id + '-media')`,
         { id },
       );
+      expect(await waitSeconds(`${id}-media`, 'renewedAt')).toBe(600 + 35400);
       await processed(workflow, id);
       await submit(pat, id);
       expect(await approve(id)).toMatchObject({
@@ -216,25 +288,39 @@ describe('a moderator’s approval waits for the media', () => {
       });
     });
 
-    it('ends exactly when the link does: refused a millisecond before, approved from then', async () => {
+    it('no caller sets the wait: a service’s write of it is dropped (REQ-MOD-088)', async () => {
+      const id = await waiting({ video: '1m' });
+      const key = `${id}-media`;
+      const was = await linkEnds(key);
+      for (const service of [apiUser, workflow, admin]) {
+        await run(
+          service,
+          `UPDATE type::record('storyFile', $key) SET reviewableFrom = time::now() - 1d`,
+          { key },
+        ).catch(() => undefined);
+      }
+      expect(await linkEnds(key)).toBe(was);
+    });
+
+    it('ends exactly at reviewableFrom: refused a millisecond before, approved from then', async () => {
       const video = await waiting({ video: '1d' });
       const picture = await waiting({ picture: '1d' });
-      for (const [id, key, length] of [
-        [video, `${video}-media`, '1h'],
-        [picture, await fileOf(picture, 'image.file'), '10m'],
+      for (const [id, key] of [
+        [video, `${video}-media`],
+        [picture, await fileOf(picture, 'image.file')],
       ]) {
-        const at = (
+        const end = (
           await truth<string>(
-            `SELECT VALUE <string> at FROM ONLY type::record('storyFile', $key)`,
+            `SELECT VALUE <string> reviewableFrom FROM ONLY type::record('storyFile', $key)`,
             { key },
           )
         )[0];
-        const end = `<datetime> '${at}' + ${length}`;
-        expect({ key, before: await waitAt(id, `${end} - 1ms`) }).toEqual({
+        const at = `<datetime> '${end}'`;
+        expect({ key, before: await waitAt(id, `${at} - 1ms`) }).toEqual({
           key,
           before: expect.stringContaining('media_recently_uploaded:'),
         });
-        expect({ key, atEnd: await waitAt(id, end) }).toEqual({
+        expect({ key, atEnd: await waitAt(id, at) }).toEqual({
           key,
           atEnd: null,
         });
@@ -438,12 +524,7 @@ describe('a moderator’s approval waits for the media', () => {
       }
     });
 
-    it('an Admin still can’t skip the upload link’s time, or a file that isn’t ready (REQ-MOD-086, REQ-MOD-091)', async () => {
-      const recent = await waiting({ video: '5m', transcribed: false });
-      expect(await approve(recent, { skippedMediaWait: true })).toMatchObject({
-        ok: false,
-        error: expect.stringContaining('media_recently_uploaded:'),
-      });
+    it('an Admin still can’t skip a file that isn’t ready (REQ-MOD-086, REQ-MOD-091)', async () => {
       const broken = await waiting({ video: '1d', transcribed: false });
       await run(
         workflow,
@@ -564,17 +645,54 @@ describe('a moderator’s approval waits for the media', () => {
     });
   });
 
-  describe('an Admin may skip the processing, never the upload cooldown (G11)', () => {
-    it('during the cooldown approve anyway is refused too, saying when it can be approved (REQ-SAV-005, REQ-MOD-091)', async () => {
+  describe('an Admin may skip every wait, the upload cooldown too (G11, MA4 D)', () => {
+    it('while the link is still live, a Moderator is refused with the time and an Admin’s approve anyway goes through, recorded (REQ-SAV-005, REQ-MOD-091)', async () => {
       const id = await waiting({ video: '5m' });
-      await openJob(`${id}-media`);
-      expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+      expect(await approve(id)).toMatchObject({
         ok: false,
         error: expect.stringContaining(
           `media_recently_uploaded: the story’s file was uploaded recently; it can be approved after ${await linkEnds(`${id}-media`)}`,
         ),
       });
       expect(await statusOf(id)).toBe('pending');
+      expect(await approve(id, { skippedMediaWait: true })).toMatchObject({
+        ok: true,
+      });
+      expect(await statusOf(id)).toBe('approved');
+      expect(
+        await rows(
+          admin,
+          `SELECT VALUE currentStatus.skippedMediaWait FROM ONLY type::record('story', $id)`,
+          { id },
+        ),
+      ).toEqual([true]);
+    });
+
+    it('Show anyway skips it too (REQ-MOD-091, REQ-MOD-093)', async () => {
+      const id = await waiting({ video: '1d' });
+      expect(await approve(id)).toMatchObject({ ok: true });
+      await step(admin, id, 'hiddenByModerator');
+      // The file could still be replaced for another hour.
+      await run(
+        migrator,
+        `UPDATE type::record('storyFile', $key) SET reviewableFrom = time::now() + 1h`,
+        { key: `${id}-media` },
+      );
+      const show = (extra: Record<string, unknown> = {}) =>
+        outcome(
+          admin,
+          `CREATE storyStatusLog CONTENT object::extend({ story: type::record('story', $id),
+             action: 'shownByModerator', by: user:moderator,
+             staffEmail: 'moderator@heisreal.today' }, $extra)`,
+          { id, extra },
+        );
+      expect(await show()).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('media_recently_uploaded:'),
+      });
+      expect(await show({ skippedMediaWait: true })).toMatchObject({
+        ok: true,
+      });
     });
 
     it('approves with a job still open once the cooldown is over, and the entry records it for api-admin only (REQ-SAV-005, REQ-MOD-091)', async () => {

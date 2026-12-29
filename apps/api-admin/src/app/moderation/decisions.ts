@@ -120,7 +120,10 @@ export function parseNote(body: unknown, field: string): string {
   return note;
 }
 
-/** Approve and Show again: `approveAnyway` (Admin only) skips the waits for processing and the transcript. */
+/**
+ * Approve and Show again: `approveAnyway` (Admin only) skips the waits: the upload cooldown (MA4 D),
+ * processing and the transcript.
+ */
 export function parseAnyway(body: unknown): boolean {
   if (body === undefined || body === null) return false;
   if (typeof body !== 'object' || Array.isArray(body)) {

@@ -283,16 +283,16 @@ paths:
         Approval also waits for the media (Joel, 2026-11-07: no approval while upload links can be used or a media job is open), and the database
         refuses it, nothing written, with `409` and:
         - `code: media_recently_uploaded`: the story's video, audio file or picture could still be
-          replaced through its upload link (an hour after the link was signed, 10 minutes for a
-          picture). `availableAt`: when it can be approved. No one may skip this.
+          replaced through its upload link (until 10 minutes plus the upload time an Admin set for
+          its kind after the link was given out, MA4 D). `availableAt`: when it can be approved.
         - `code: media_still_processing`: a media job for the story's files is still open (e.g. an
           audio story's picture video is being made);
         - `code: transcript_not_ready`: the video or audio file's transcript is still being made;
         - `code: transcript_unavailable`: that file has no transcript and none is coming (for
           example no speech was found in it), so only an Admin can approve.
 
-        An Admin may approve anyway (`approveAnyway`) past the last three; the approval's status
-        entry records that the wait was skipped. `approveAnyway` when the wait has just ended is
+        An Admin may approve anyway (`approveAnyway`) past all four, the link still live or not; the
+        approval's status entry records that the wait was skipped. `approveAnyway` when the wait has just ended is
         an ordinary approval.
         A Moderator sending `approveAnyway: true` gets `403` `role_required`.
 
@@ -498,8 +498,8 @@ paths:
         its first publication date). From `hidden`, whoever hid it: a moderator's "show again" is
         their review of what the story shows now, so it is checked like an approval (the media and
         the testimony consent, the same `409` codes) and records the files it shows; an Admin may
-        show it anyway while its media is still being processed or has no transcript
-        (`approveAnyway`), never during the upload cooldown.
+        show it anyway while a file could still be replaced through its upload link, or its media
+        is still being processed or has no transcript (`approveAnyway`).
 
         The story's files get approval's checks at Bunny (`approveAnyway` too): it stays hidden,
         nothing written, when:

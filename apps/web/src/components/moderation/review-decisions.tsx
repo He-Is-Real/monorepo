@@ -274,6 +274,11 @@ function RefusalNotice({
       data-decision-refused=""
     >
       <p>{refusal.message}</p>
+      {anywayRoute && isAdmin && refusal.anywayNote && (
+        <p className="mt-2" data-anyway-note="">
+          {refusal.anywayNote}
+        </p>
+      )}
       {anywayRoute && isAdmin && (
         <Button
           variant="outline"

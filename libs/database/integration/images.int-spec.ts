@@ -239,13 +239,16 @@ describe('images: server-assigned, in the story’s own folder, only through a g
     expect((await image('sam_w')).image).toMatchObject({ width: 1, height: 1 });
   });
 
-  it('the largest picture file is the admin’s setting: 3 MiB to start, 200 KiB to 20 MiB, for everyone (Joel, 2026-11-20; REQ-SHR-060, REQ-SHR-061)', async () => {
+  it('the largest picture file is the admin’s setting: 3 MiB to start, 200 KiB to 7,080,000 bytes, for everyone (Joel, 2026-11-20; MA4 D; REQ-SHR-060, REQ-SHR-061)', async () => {
     await createPeople(t, { imgadmin: 'user_imgadmin' });
     const admin = await t.service('api_admin');
+    // With the longest picture upload it needs at 200 bytes a second (MA4 D), never shorter
+    // than the default.
     const set = (imageMaxBytes: unknown, who: Surreal = admin) =>
       outcome(
         who,
         `UPDATE submissionSettings:current SET imageMaxBytes = $imageMaxBytes,
+           imageMaxUploadSeconds = math::max([16200, math::min([35400, <int> math::ceil($imageMaxBytes * 0.005)])]),
            changedBy = user:imgadmin`,
         { imageMaxBytes },
       );
@@ -276,7 +279,7 @@ describe('images: server-assigned, in the story’s own folder, only through a g
         await set(204_800, who);
       }
       expect(await max()).toBe(3_145_728);
-      for (const out of [204_799, 20_971_521, 1.5, '300000']) {
+      for (const out of [204_799, 7_080_001, 20_971_520, 1.5, '300000']) {
         expect((await set(out)).ok, String(out)).toBe(false);
       }
       expect(await max()).toBe(3_145_728);
@@ -297,8 +300,8 @@ describe('images: server-assigned, in the story’s own folder, only through a g
       expect(error(await grant(3, 204_801, hex(3)))).toMatch(
         /limit_upload_size:/,
       );
-      expect((await set(20_971_520)).ok).toBe(true);
-      expect(await grant(3, 20_971_520, hex(3))).toMatchObject({ ok: true });
+      expect((await set(7_080_000)).ok).toBe(true);
+      expect(await grant(3, 7_080_000, hex(3))).toMatchObject({ ok: true });
     } finally {
       expect((await set(3_145_728)).ok).toBe(true);
     }
@@ -511,7 +514,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
     rows<Record<string, unknown>>(
       migrator,
       `SELECT record::id(id) AS key, kind, ref,
-         finalPassAt != NONE AND finalPassAt > at + 14m AND finalPassAt <= at + 15m AS waits
+         finalPassAt != NONE AND finalPassAt > at + 10h4m AND finalPassAt <= at + 10h5m AS waits
        FROM pendingDeletion ORDER BY ref`,
     );
   async function person(p: string): Promise<Surreal> {
@@ -608,7 +611,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
     expect(await queued()).toHaveLength(1);
   });
 
-  it('keeps a folder’s row until its final pass, past a PUT link’s 10 minutes, then lets it go', async () => {
+  it('keeps a folder’s row until its final pass, past the slowest upload a PUT link allows, then lets it go', async () => {
     const kit = await person('kit');
     await draft(kit, 'kit_w');
     await run(kit, `DELETE story:kit_w`);
@@ -629,11 +632,11 @@ describe('a deleted story’s picture folder is queued from the story, never its
       await rows(
         migrator,
         `SELECT attempts, nextAttemptAt = finalPassAt AS waiting,
-           finalPassAt > time::now() + 14m AS later
+           finalPassAt > time::now() + 10h4m AS later
          FROM pendingDeletion:⟨image-kit_w⟩`,
       ),
     ).toEqual([{ attempts: 0, waiting: true, later: true }]);
-    // Fifteen minutes on, the next delete is its last.
+    // Once its final pass is due, the next delete is its last.
     await run(
       migrator,
       `UPDATE pendingDeletion:⟨image-kit_w⟩ SET finalPassAt = time::now() - 1s,
@@ -674,7 +677,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
     const max = await person('max');
     await draft(max, 'max_w');
     await run(max, `DELETE story:max_w`);
-    // The first final pass is close (as if its 15 minutes were nearly up) and its row was tried.
+    // The first final pass is close (as if its wait were nearly up) and its row was tried.
     await run(
       migrator,
       `UPDATE pendingDeletion:⟨image-max_w⟩ SET finalPassAt = time::now() + 1m,
@@ -696,7 +699,7 @@ describe('a deleted story’s picture folder is queued from the story, never its
       rows(
         migrator,
         `SELECT attempts, nextAttemptAt <= time::now() AS due,
-           finalPassAt > time::now() + 14m AS later
+           finalPassAt > time::now() + 10h4m AS later
          FROM pendingDeletion:⟨image-max_w⟩`,
       );
     expect(await state()).toEqual([{ attempts: 2, due: true, later: true }]);

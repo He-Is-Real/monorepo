@@ -167,8 +167,8 @@ class FakeStream implements BunnyStream {
     this.videos.delete(id);
     this.deleted.push(id);
   }
-  sign(videoId: string, now?: number) {
-    return signUpload('42', 'library-key', videoId, now);
+  sign(videoId: string, endsAt: Date) {
+    return signUpload('42', 'library-key', videoId, endsAt);
   }
   /** What Bunny would show once the browser's upload finished and it read the file. */
   arrived(id: string, length = 30) {
@@ -460,6 +460,74 @@ describe('video and audio uploads', () => {
   afterAll(async () => {
     await app?.close();
     await t?.close();
+  });
+
+  it('signs each link with the database’s end: a video’s and an audio file’s at the moment a Moderator can first approve them, a picture’s 10 minutes after it was given out (REQ-MOD-088, REQ-MOD-089, REQ-MOD-161)', async () => {
+    await person('qin');
+    /** The row's times, in milliseconds. */
+    const stored = async (key: string) => {
+      const [row] = await rows<{ at: string; reviewableFrom: string }>(
+        migrator,
+        `SELECT <string> at AS at, <string> reviewableFrom AS reviewableFrom
+         FROM ONLY type::record('storyFile', $key)`,
+        { key },
+      );
+      return {
+        at: Date.parse(row.at),
+        reviewableFrom: Date.parse(row.reviewableFrom),
+      };
+    };
+    const MIN = 60_000;
+    for (const [format, file, minutes] of [
+      ['video', FILE, 10 + 590],
+      [
+        'audio',
+        {
+          format: 'audio',
+          contentType: 'audio/mpeg',
+          fileSizeBytes: 2_000_000,
+          durationSeconds: 30,
+        },
+        10 + 120,
+      ],
+    ] as const) {
+      const id = await draft('qin', format);
+      const res = await upload('qin', id, 1, file);
+      expect(res.status).toBe(200);
+      const row = await stored(res.body.headers.VideoId);
+      const expires = Number(res.body.headers.AuthorizationExpire) * 1000;
+      // Bunny's expiry is in whole seconds: the database's moment, rounded down.
+      expect({ format, expires }).toEqual({
+        format,
+        expires: Math.floor(row.reviewableFrom / 1000) * 1000,
+      });
+      expect(Date.parse(res.body.expiresAt)).toBe(expires);
+      expect(row.reviewableFrom - row.at).toBe(minutes * MIN);
+    }
+    const id = await draft('qin', 'audio');
+    const picture = await upload('qin', id, 1, {
+      format: 'image',
+      contentType: 'image/webp',
+      fileSizeBytes: 40_000,
+      width: 900,
+      height: 1200,
+      expectedImage: null,
+    });
+    expect(picture.status).toBe(200);
+    const row = await stored(picture.body.path);
+    const link = new URL(picture.body.uploadUrl);
+    const amz = link.searchParams.get('X-Amz-Date') ?? '';
+    const signedAt = Date.parse(
+      `${amz.slice(0, 4)}-${amz.slice(4, 6)}-${amz.slice(6, 11)}:${amz.slice(11, 13)}:${amz.slice(13)}`,
+    );
+    const ends =
+      signedAt + Number(link.searchParams.get('X-Amz-Expires')) * 1000;
+    // Never past the database's 10 minutes, and short of them by less than the signing took.
+    expect(ends).toBeLessThanOrEqual(row.at + 10 * MIN);
+    expect(ends).toBeGreaterThan(row.at + 10 * MIN - 5_000);
+    expect(Date.parse(picture.body.expiresAt)).toBe(ends);
+    // The picture may still be arriving for its 4 h 30 min after that.
+    expect(row.reviewableFrom - row.at).toBe((10 + 270) * MIN);
   });
 
   it('creates the video, puts it on the draft and signs a link for that video only (REQ-SHR-050, REQ-SHR-119)', async () => {

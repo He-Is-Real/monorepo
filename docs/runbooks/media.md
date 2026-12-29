@@ -147,7 +147,8 @@ An audio story is shown as a video of its picture (or the site's default wavefor
    `render`. For `render` it makes one new Bunny video titled with the story's id (or reuses the
    one an earlier try made: `mediaJob.madeFile`) with the full library key, which never leaves
    Google Cloud, and answers a TUS pass for that one video, valid an hour, and a 10-minute link
-   to the picture.
+   to the picture. The picture video's row waits that hour before approval
+   (`fn::upload::worker_pass`), as no person ever has a link for it.
 3. Holding its render slot, the worker reads Bunny's largest MP4 copy of the audio file. Just
    before each download it asks `POST .../sound-link` (`{ videoId, height }`) for a link to that
    one MP4 copy (Joel, 2026-11-08, single-file links on a need-to-use basis). The writer signs
@@ -549,16 +550,19 @@ runs there. Jobs carry ids only, never a person's name or words. A job is delete
 (erasure, the 7-day tidy-up), and an ended job 30 days after it ended (the nightly
 `old-media-jobs` chore).
 
-While a story's file could still be replaced through its upload link (an hour after the link was
-signed; 10 minutes for a picture), or one of its files' jobs is open, a moderator can't approve it
+While a story's file could still be replaced through its upload link (until its row's
+`reviewableFrom`: the link's start, 10 minutes, and the format's upload time on /admin/limits;
+about 10 hours for a video, 2 h 10 min for audio and 4 h 40 min for a picture by default, MA4 D),
+or one of its files' jobs is open, a moderator can't approve it
 (`media_recently_uploaded`, with the time it can be; `media_still_processing`). Nor can they while
 its video or audio file has no transcript: `transcript_not_ready` while the transcribe job is open,
 `transcript_unavailable` once none is coming (it gave up, for example on `no_speech`, or stayed
 unanswered after the evening resends). Nothing retries a transcribe job that gave up by itself: the
 next check that finds the file ready opens a new one, for example when the person sends the story
 again. An Admin can
-approve while a job is open or the transcript is missing (Approve anyway), but never while the file could be replaced
-(REQ-MOD-091).
+approve while a job is open, the transcript is missing or the file could still be replaced (Approve
+anyway, REQ-MOD-091, REQ-MOD-092); the approval records the skipped wait. The checks of the files
+themselves (at Bunny, and the picture checks) still apply.
 
 ### Processing is stalled
 
@@ -821,14 +825,16 @@ submit answers `400 image_not_uploaded` and the person adds the picture again; a
 `processing = 'ready'` on api-user's login, which is what approval needs for pictures until M7.
 
 **Largest picture file (Joel, 2026-11-20):** an Admin sets it at /admin/limits, "Pictures"
-(`submissionSettings.imageMaxBytes`: 3 MiB by default, 200 KiB to 20 MiB; the same for everyone).
+(`submissionSettings.imageMaxBytes`: 3 MiB by default, 200 KiB to 7,080,000 bytes; the same for
+everyone). It must fit the longest picture upload (`imageMaxUploadSeconds`) at 200 bytes a second:
+the Limits page and the database refuse a size or time that doesn't (MA4 D).
 The presigned PUT binds the exact `Content-Length` declared at RequestUpload, so a file in the zone
 is never bigger than what api-user and the database checked then (`400 validation_failed` on
 `/fileSizeBytes`; the database's `limit_upload_size`). At submit, after the picture check above
 (which matches the zone's size to the recorded one), api-user checks that size against the
 setting in force now: over it, submit answers `400 image_not_uploaded` with "Your picture is
 larger than we can take now…" and logs `Picture <path> refused at submit: over the limit (<size> >
-<limit> bytes)`. The media worker accepts pictures up to the 20 MiB ceiling.
+<limit> bytes)`. The media worker accepts pictures up to 20 MiB, the ceiling before MA4 D.
 
 **MP4 copies (Joel 2026-11-06):** the library also makes an MP4 file of each video and audio
 item per encoded resolution (`<video id>/play_<height>p.mp4`, up to 1080p; stored with the video in
@@ -870,8 +876,8 @@ through its file row (`storyFile`; the person's browser never names a video).
 
 - **Replaced:** choosing another file creates a new video and deletes the old one at Bunny at
   once, because nobody reviewed it. Its file row is marked detached (`detachedAt`); the nightly
-  sweep deletes the file again once no upload link for it can be used (2 hours; a 404 counts as
-  done), then the row, with its transcript and captions. A delete that failed keeps the row, so
+  sweep deletes the file again once no upload link for it can be used (11 hours, `fn::upload::links_expire_after`;
+  a 404 counts as done), then the row, with its transcript and captions. A delete that failed keeps the row, so
   the next night tries again. The same goes for a replaced or removed picture. A row still there
   a day or two after `detachedAt` means the clean-up is failing:
   `SELECT id, detachedAt FROM storyFile WHERE detachedAt < time::now() - 2d`.
@@ -925,9 +931,14 @@ video kept`: never deleted then, since it may be the draft's file; the person's 
   Delete one with `tools/scripts/tf.sh bunny-cli api DELETE /library/<library id>/videos/<guid>`.
   A Stream video has no storage folder to remove (the empty-folder issue is the images zone's).
 
-- **A link still in use after submit:** a TUS link lasts an hour and binds only the video,
-  so a file could be uploaded over an unfinished one until it expires. api-user signs no new
-  link once the story is submitted, and submit needs Bunny's own length of the file.
+- **A link still in use after submit:** a TUS link lasts until the file row's `reviewableFrom`
+  (up to 10 hours) and binds only the video, so a late upload stays possible until it ends, and a
+  moderator's approval waits for that (an Admin may approve anyway). api-user signs no new link
+  once the story is submitted, and submit needs Bunny's own length of the file.
+- **An unfinished upload dropped:** Bunny drops an unfinished upload once the link it began with
+  ends; a newer link carries it on only before then (tested at Bunny, 29 December 2026). It also
+  drops one after about 48 hours without activity. The upload page starts the file again from the
+  beginning after the first link's end, and says so.
 
 ## Replaced and orphaned images
 
@@ -947,15 +958,15 @@ replaced picture's row goes once its file is deleted (a queue built from those r
   above); its row stays queued for the final pass below and as the backup if Bunny failed then.
 - **Abandoned drafts** housekeeping deletes: the next night's pending-deletions chore
   deletes the folder (the dry-run rule applies: in a dry run it only logs it).
-- **Late uploads:** a picture's PUT link lasts 10 minutes, so one signed just before the story's
-  delete could still put a file in the folder after it was deleted. So a folder's row stays
-  queued after a delete until its **final pass**, 15 minutes after the story went
+- **Late uploads:** an upload link signed just before the story's delete could still be used after
+  it was deleted (a picture's for 10 minutes, the longest link for 10 hours). So a folder's row
+  stays queued after a delete until its **final pass**, 10 hours 5 minutes after the story went
   (`finalPassAt`); the database refuses to remove the row before then, and the first delete at
   or after it (housekeeping's next run, or api-user's after a later erasure) removes the row.
   A failed try still waits and counts as usual; dry runs and the per-run limit apply.
 - **Reused story ids:** while a folder's row is queued, the database refuses
   to create a story with that id, except for a system user (dev-seed's reset reuses its ids). A
-  second delete of the same id moves the final pass to 15 minutes after it and makes the row due
+  second delete of the same id moves the final pass to 10 hours 5 minutes after it and makes the row due
   again, so a recreated story's late upload is still caught.
 
 A story that never had a picture costs one delete answering 404. dev-seed's reset queues one per

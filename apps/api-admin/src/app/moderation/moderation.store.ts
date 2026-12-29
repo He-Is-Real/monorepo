@@ -253,8 +253,9 @@ export interface EntryRow {
  * (it only ever sends those six), so a plain 500, never one of the moderator's refusals.
  * `$checkedAt` (Approve and Show again): when the files were looked up at the video host. The
  * upload links must have ended by then, not only by now, or a file could be replaced between the
- * two. `$held`: that look found a reason to refuse; thrown last, so the database's own refusals,
- * which say more, win.
+ * two, unless an Admin approves anyway (`$anyway`, MA4 D: they skip the upload cooldown). `$held`:
+ * that look found a reason to refuse; thrown last, so the database's own refusals, which say more,
+ * win.
  */
 const DECIDE_SQL = `BEGIN TRANSACTION;
   LET $story = type::record('story', $id);
@@ -276,7 +277,7 @@ const DECIDE_SQL = `BEGIN TRANSACTION;
     skippedMediaWait: $skip
   } RETURN id);
   IF $e = NONE { THROW 'moderation_cmd:not_written' };
-  IF $checkedAt != NONE {
+  IF $checkedAt != NONE AND $anyway != true {
     LET $then = fn::story::approval_wait((SELECT * FROM ONLY $story), <datetime> $checkedAt);
     IF $then != NONE AND string::starts_with($then, 'media_recently_uploaded:') { THROW $then };
   };
@@ -438,6 +439,7 @@ export class ModerationStore {
             staffEmail: input.staffEmail,
             comment: input.comment,
             skip: skip ? true : undefined,
+            anyway: input.anyway === true ? true : undefined,
             checkedAt: input.checked?.at,
             held: input.checked?.refusal !== undefined,
           }),

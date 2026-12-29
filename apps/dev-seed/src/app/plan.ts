@@ -82,7 +82,8 @@ export interface SeedVars {
 }
 
 const HOUR_MS = 60 * 60 * 1000;
-const UPLOADED_BEFORE_MS = 2 * HOUR_MS;
+/** Past the longest upload link (fn::upload::longest_link: 10 hours, MA4 D), with an hour to spare. */
+const UPLOADED_BEFORE_MS = 11 * HOUR_MS;
 
 /**
  * The status log from draft to a story's final status, an hour apart, the last one at `end`
@@ -391,8 +392,9 @@ export function buildVars(
 }
 
 /**
- * A processed file was uploaded a while ago: no one can approve a story while its file's upload
- * link lasts (REQ-MOD-088), which it would for a file uploaded at the reset.
+ * A processed file was uploaded a while ago: a moderator can't approve a story while its file's
+ * upload link lasts (REQ-MOD-088), which it would for a file uploaded at the reset. The database
+ * works out its wait from this time when the row is made.
  */
 const uploadedAt = (processing: string | undefined, now: Date) =>
   processing === 'ready'

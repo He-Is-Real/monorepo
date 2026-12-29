@@ -65,8 +65,8 @@ class FakeStream implements BunnyStream {
   async deleteVideo(id: string) {
     this.videos.delete(id);
   }
-  sign(videoId: string, now?: number) {
-    return signUpload('42', 'library-key', videoId, now);
+  sign(videoId: string, endsAt: Date) {
+    return signUpload('42', 'library-key', videoId, endsAt);
   }
   /** Bunny names a new thumbnail file each time a picture is set. */
   async setThumbnail(id: string): Promise<void> {

@@ -206,7 +206,7 @@ CI logs are public. So:
 ## The full caption test
 
 It shares a new spoken video on dev, waits for a worker to transcribe it, approves it and takes it
-down as the Moderator, and checks that the captions are at Bunny only in between. Nobody clicks
+down as the Admin, and checks that the captions are at Bunny only in between. Nobody clicks
 anything.
 
 ```bash
@@ -219,8 +219,9 @@ It prints each step and each timing as it happens.
   the captions or the Raspberry Pi's system image. It is the developer's judgement, never required
   for a merge, and nothing runs it on a schedule. Every deploy already runs the quick check of
   captions on a story that has them (`moderation.behaviour.ts`).
-- **How long:** a little over an hour. Nobody can approve a story within an hour of its upload link
-  (REQ-MOD-088), so the test waits that out; the transcript is ready well before.
+- **How long:** under half an hour, mostly the transcript. A Moderator can't approve a video until
+  its upload link has ended (about 10 hours, REQ-MOD-088), so the Admin test account approves it
+  with Approve anyway (REQ-MOD-092).
 - **Needs:** a worker with transcription on (the Raspberry Pi), your gcloud ADC, `gh` signed in, the
   dev cluster's kubectl context, Podman, and ffmpeg with libx264.
 - **Not during a deploy:** every deploy to dev ends with a reset, which deletes every story, the
