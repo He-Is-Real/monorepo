@@ -2,7 +2,7 @@
 
 Who: Visitor, Signed-in person, the system.
 Data: `docs/db-permissions.md` ("Stories", "Themes").
-Next id: REQ-BRW-094
+Next id: REQ-BRW-095
 
 ## Contents
 
@@ -17,6 +17,7 @@ Next id: REQ-BRW-094
 ## Home
 
 - **REQ-BRW-002** Home shows the 3 newest stories under "Recently shared". [M1O-A4]
+- **REQ-BRW-094** On Home's photo, "Share your story" is dark-filled with a bright edge, so the photo doesn't show behind its words; "Browse stories" stays the main button. [HB1]
 - **REQ-BRW-082** Home shows a row of highlighted themes per category. [D130]
 - **REQ-BRW-003** No public page shows story counts: no totals and no counts per theme. [D62]
 - **REQ-BRW-087** No public page or public answer shows any count of views, hearts or other engagement. [RQ-132]

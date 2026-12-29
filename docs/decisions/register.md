@@ -9,6 +9,7 @@ in the pull request that builds it, in the format in `.agents/skills/writing-the
 | RM2 | 2026-12-29 | A release keeps its order, servers first, so every new server also works with the old database | WORK-033 | in force | remaining-choices.html (Joel: "RM2 B") |
 | TF2 | 2026-12-29 | The last button of Prepare says "Continue" for a video or audio story, as the title comes next | REQ-SHR-204 | in force | chat (Joel: "Yes continue is better") |
 | J-2026-12-29k | 2026-12-29 | A video or audio story's title has its own step before the upload, with a glowing box | REQ-SHR-003, REQ-SHR-025, REQ-SHR-192, REQ-SHR-193, REQ-SHR-194, REQ-SHR-195 | in force | chat (Joel: "TF1 D as its own step, ensure the box is glowing blue as shown.") |
+| HB1 | 2026-12-29 | Home's "Share your story" button has a dark filling and a brighter white edge | REQ-BRW-094 | in force | home-share-button.html (Joel: "HB1 A") |
 | J-2026-12-29j | 2026-12-29 | Admins have no hourly or weekly upload limit | REQ-SHR-190 | in force | chat (Joel: "remove upload frequency rate limits for admins too") |
 | RM5 | 2026-12-29 | Waiting stories turn orange and red on "All" as on their own tab | REQ-MOD-040, REQ-MOD-136, REQ-MOD-174 | in force | remaining-choices.html (Joel: "RM5 A") |
 | J-2026-12-29i | 2026-12-29 | The moderation page has a last tab, "All", with every story its other tabs hold; drafts for Admins only | REQ-MOD-023, REQ-MOD-026, REQ-MOD-040, REQ-MOD-136, REQ-MOD-174, REQ-MOD-175 | in force | chat (Joel: "Can we add a all tab as well, to see everything at once for the moderation page") |
