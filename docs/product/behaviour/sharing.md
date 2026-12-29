@@ -2,7 +2,7 @@
 
 Who: Signed-in person (sharing their own story and its files), Admin (limits), Moderator, the system.
 Data: `docs/db-permissions.md`.
-Next id: REQ-SHR-204
+Next id: REQ-SHR-205
 
 ## Contents
 
@@ -39,6 +39,7 @@ Next id: REQ-SHR-204
 
 - **REQ-SHR-003** The share page goes: choose the type, the testimony consent (only if the person has not agreed to the latest), preparation prompts, write (or title, then upload), details (optional first name, themes), review (with the optional social media box), then "waiting for review". [J-2026-12-29k]
 - **REQ-SHR-192** A video or audio story's title has its own step, "Title", before the upload step. A draft opens at the upload step, or at the Title step when it has no title. [J-2026-12-29k]
+- **REQ-SHR-204** The button that leaves "Prepare your story" for the Title step says "Continue". [TF2]
 - **REQ-SHR-193** On the Title step, Continue is greyed out until the box shows more than spaces, also while a phone's keyboard is still composing a word. Nothing on the upload step is greyed out for lack of a title. [J-2026-12-29k]
 - **REQ-SHR-194** Whenever the Title step is open, its box has the theme's teal edge and a soft ring around it, before the person presses it, in the dark and light theme. Keyboard focus adds an outline. [J-2026-12-29k]
 - **REQ-SHR-195** When a story's title is gone while its upload step is open, no upload starts and the page says to give it one on the Title step. [J-2026-12-29k]

@@ -1,6 +1,6 @@
 import { Text } from '@heisreal/web-ui';
 import type { StoryFormat } from './share-api';
-import { type HeadingRef, NOUN } from './share-steps';
+import type { HeadingRef } from './share-steps';
 import { Actions, primary, secondary, StepHeading } from './step-layout';
 
 /** Prompts to think about before writing or recording: guidance only, never stored. */
@@ -53,7 +53,7 @@ export function PrepareStep({
           Back
         </button>
         <button type="button" className={primary} onClick={onNext}>
-          {format === 'written' ? 'Start writing' : `Upload my ${NOUN[format]}`}
+          {format === 'written' ? 'Start writing' : 'Continue'}
         </button>
       </Actions>
     </div>

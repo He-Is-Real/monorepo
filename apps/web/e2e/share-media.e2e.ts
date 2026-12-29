@@ -288,7 +288,7 @@ async function videoDraft(
     .click();
   await page.getByRole('button', { name: 'Share my video' }).click();
   await step(page, 'Prepare your story');
-  await fromPrepare(page, 'Video');
+  await fromPrepare(page);
   await giveTitle(page, 'Twenty years of searching', 'Video');
   await expect.poll(async () => (await me.stories()).length).toBe(2);
 }
@@ -831,7 +831,7 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my video' }).click();
     await step(page, 'Prepare your story');
-    await fromPrepare(page, 'Video');
+    await fromPrepare(page);
     await expect(page.getByLabel('Title')).toHaveValue('');
     await giveTitle(page, 'Twenty years of searching', 'Video');
     await page
@@ -863,7 +863,7 @@ test.describe('behaviour', () => {
     await page.getByRole('button', { name: 'Share my video' }).click();
     // Agreed to the testimony consent earlier in this visit: not asked again.
     await step(page, 'Prepare your story');
-    await fromPrepare(page, 'Video');
+    await fromPrepare(page);
     await expect(page.getByLabel('Title')).toHaveValue('');
     await giveTitle(page, 'Twenty years of searching', 'Video');
     await page
@@ -892,7 +892,7 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my audio' }).click();
     await step(page, 'Prepare your story');
-    await fromPrepare(page, 'Audio');
+    await fromPrepare(page);
     // A new story: nothing carried over from the draft.
     await expect(page.getByLabel('Title')).toHaveValue('');
     await expect(page.getByText(/^Uploaded: /)).toHaveCount(0);
@@ -1211,7 +1211,7 @@ test.describe('behaviour', () => {
       .click();
     await page.getByRole('button', { name: 'Share my video' }).click();
     await step(page, 'Prepare your story');
-    await fromPrepare(page, 'Video');
+    await fromPrepare(page);
     reads.release();
     await giveTitle(page, 'Twenty years of searching', 'Video');
     const titles = async () =>
