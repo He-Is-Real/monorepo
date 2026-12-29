@@ -1203,6 +1203,18 @@ describe('video and audio uploads', () => {
     });
   }
 
+  it('a file known to be too long is refused as that, even when Bunny gives no size (REQ-SHR-181)', async () => {
+    await person('sin');
+    const id = await draft('sin');
+    const { headers, version } = (await upload('sin', id, 1)).body;
+    bunny.arrived(headers.VideoId, 901);
+    bunny.sizeAnswers = [null, null, null];
+    const res = await submit('sin', id, version);
+    bunny.sizeAnswers = [];
+    expect([res.status, res.body.code]).toEqual([409, 'media_over_limit']);
+    expect(res.body.detail).toContain('longer');
+  });
+
   it('a limit lowered while Bunny is asked for the size holds for the declared size too (REQ-SHR-201)', async () => {
     await person('sil');
     const { videoMaxBytes } = (await call('GET', '/v1/account/limits', 'sil'))

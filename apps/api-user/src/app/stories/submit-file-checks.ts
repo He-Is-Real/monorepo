@@ -107,7 +107,8 @@ export class SubmitFileChecks {
   /**
    * The file within the limits in force now (`409 media_over_limit`): its size first, so a file both
    * too big and too long is called too big, as the database calls it (fn::media::over_limit); then
-   * the longest of the lengths known: declared, stored, and Bunny's now. A file already found over a limit is refused for that same reason.
+   * the longest of the lengths known: declared, stored, and Bunny's now.
+   * A file already found over a limit is refused for that same reason.
    * An audio story's picture video is judged by its recording's length and size alone: Bunny may
    * round the video up past a limit the recording is within, and its picture adds to its size.
    */
@@ -122,7 +123,13 @@ export class SubmitFileChecks {
     const format = draft.primaryFormat;
     if (grant.tooBig) throw overLimit(format, 'bigger');
     if (grant.tooLong) throw overLimit(format, 'longer');
-    await this.checkSize(person, draft, grant, bunny, until);
+    let noSize: ServiceUnavailableException | undefined;
+    try {
+      await this.checkSize(person, draft, grant, bunny, until);
+    } catch (err) {
+      if (!(err instanceof ServiceUnavailableException)) throw err;
+      noSize = err;
+    }
     const seconds =
       grant.recordingSeconds ??
       Math.max(
@@ -133,6 +140,8 @@ export class SubmitFileChecks {
     // Bunny may have taken seconds over the size: the limit in force now.
     const { mediaMaxSeconds } = await this.store.limits(person);
     if (seconds > mediaMaxSeconds) throw overLimit(format, 'longer');
+    // A length already known to be over is said at once (REQ-SHR-181), not "try again".
+    if (noSize) throw noSize;
   }
 
   /**

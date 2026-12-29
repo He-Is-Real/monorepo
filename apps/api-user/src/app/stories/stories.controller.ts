@@ -483,6 +483,7 @@ export class StoriesController {
     const version = ifMatchOf(ifMatch);
     const idempotencyKey = parseIdempotencyKey(key);
     const input = parseUploadRequest(body);
+    const hash = requestHash(['POST', 'upload-url', sid, version, input]);
     const { role } = await this.people.authenticate(req);
     const target = await this.people
       .run(
@@ -497,13 +498,7 @@ export class StoriesController {
             {
               key: idempotencyKey,
               deadline,
-              requestHash: requestHash([
-                'POST',
-                'upload-url',
-                sid,
-                version,
-                input,
-              ]),
+              requestHash: hash,
             },
           ),
         // Creates and deletes videos at Bunny: a fresh pass, and a deadline for retries.
