@@ -78,7 +78,7 @@ function paging(sort: Sort, t: string) {
  *   unanswered after its last evening's resend (fn::media::our_problem): "a problem on our side".
  * - `transcript_unavailable` (TC22 B): a story waiting for review whose video or audio file's
  *   transcript couldn't be made, by the approval's own test (fn::story::transcript_wait), so the
- *   list and the approval never disagree.
+ *   list and the approval agree on it.
  */
 function listLoggedSql(sort: Sort): string {
   const p = paging(sort, sort === 'changed' ? 'story.updatedAt' : 'at');

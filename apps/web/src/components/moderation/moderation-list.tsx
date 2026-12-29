@@ -392,7 +392,7 @@ function List({
                       className="block xl:mt-1"
                       data-list-problem="transcript_unavailable"
                     >
-                      The transcript couldn’t be made: an Admin can approve
+                      The transcript couldn’t be made: only an Admin can approve
                     </Text>
                   )}
                   {s.mediaProblem === 'ours' && (

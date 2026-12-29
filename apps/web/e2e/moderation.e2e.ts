@@ -485,7 +485,7 @@ test.describe('moderation', () => {
       '[data-list-item="mod_video"] [data-list-problem]',
     );
     await expect(mark).toHaveText(
-      'The transcript couldn’t be made: an Admin can approve',
+      'The transcript couldn’t be made: only an Admin can approve',
     );
     await expect(mark).toBeVisible();
     await expect(
